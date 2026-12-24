@@ -397,6 +397,7 @@ struct AttachmentTile: View {
     @State private var failed = false
     @State private var viewing = false
     @ScaledSize(relativeTo: .footnote) private var nameWidth: CGFloat = 180
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var data: Data? { imageData ?? loaded ?? cached?.data }
 
@@ -449,15 +450,21 @@ struct AttachmentTile: View {
             Image(systemName: symbol)
                 .scaledFont(size: 15)
                 .foregroundStyle(Theme.secondaryInk)
-            Text(shownName)
+            let name = Text(shownName)
                 .scaledFont(size: 13)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1, accessibility: 3)
                 .truncationMode(.middle)
-                // As wide as the name, up to a limit that grows with the text; longer names
-                // shorten in the middle.
-                .frame(maxWidth: min(nameWidth, 300), alignment: .leading)
-                .fixedSize(horizontal: true, vertical: false)
+            // As wide as the name, up to a limit that grows with the text; longer names shorten
+            // in the middle. At the accessibility sizes that limit is wider than an iPhone's
+            // message, so there the name wraps in the width it's offered as well.
+            if dynamicTypeSize.isAccessibilitySize {
+                UpToWidth(maximum: min(nameWidth, 300)) { name }
+            } else {
+                name
+                    .frame(maxWidth: min(nameWidth, 300), alignment: .leading)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
         }
         .padding(.horizontal, 12)
         .zoomedFrame(minHeight: 40)

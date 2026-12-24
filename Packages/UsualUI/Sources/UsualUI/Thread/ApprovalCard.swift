@@ -13,6 +13,7 @@ struct ApprovalCard: View {
     let answer: (ApprovalPrompt.Choice) -> Void
     @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
     @State private var showsCommand = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -89,6 +90,14 @@ struct ApprovalCard: View {
             VStack(spacing: 8) {
                 HStack(spacing: 8) { buttons(answers, fill: true) }
                 if !wider.isEmpty { more(Array(wider)) }
+            }
+            // At the accessibility sizes, where two side by side are wider than the card: one
+            // under the next, in the same order.
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: 8) {
+                    buttons(answers, fill: true)
+                    if !wider.isEmpty { more(Array(wider)) }
+                }
             }
         }
     }

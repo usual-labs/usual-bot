@@ -21,50 +21,28 @@ struct PlanLimitNotice: View {
     let text: String
     var switching: Switching? = nil
     @AppStorage(PlanLimitNotice.dismissedKey) private var dismissed = ""
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         if !isDismissed {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: warning.limit.isUsedUp ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
-                        .zoomedFont(size: 12)
-                        .foregroundStyle(warning.limit.isUsedUp ? Theme.danger : Theme.needsYouInk)
-                        .accessibilityHidden(true)
-                    Text(text)
-                        .scaledFont(size: 12.5)
-                        .foregroundStyle(Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                }
-                // A click on the words opens the list too. VoiceOver reads them as text,
-                // with Switch Model as the button after.
-                .modifier(OpensModelList(action: switching?.open))
-                if let switching {
-                    Button(action: switching.open) {
-                        Text("Switch Model").touchTarget(width: 44, height: 16)
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    // Stacked: in a row Switch Model kept its width and the words got a word or
+                    // less a line. Read in the row's order: the words, Switch Model, the ✕.
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            words
+                            switchButton
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        hideButton
                     }
-                    .buttonStyle(.clickable(.borderless))
-                    .scaledFont(size: 12.5, weight: .semibold)
-                    .fixedSize()
-                    .accessibilityHint(Text("Shows the models you can switch this chat to"))
-                    // From the button, whichever was clicked: it's what says "model".
-                    .modelListPopover(
-                        isPresented: switching.isOpen, thread: switching.thread, agentName: switching.agentName)
-                }
-                if !warning.limit.isUsedUp {
-                    Button {
-                        dismissed = Self.adding(warning.dismissKey, to: dismissed)
-                    } label: {
-                        Image(systemName: "xmark")
-                            .zoomedFont(size: 10, weight: .semibold)
-                            .zoomedFrame(width: 22, height: 22)
-                            .contentShape(Rectangle())
-                            .touchTarget(width: 22, height: 22)
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        words
+                        switchButton
+                        hideButton
                     }
-                    .buttonStyle(.clickable(.borderless))
-                    .foregroundStyle(.secondary)
-                    .macTip("Hide", hint: false)
-                    .accessibilityLabel(Text("Hide this warning"))
                 }
             }
             .padding(.leading, 14)
@@ -75,6 +53,58 @@ struct PlanLimitNotice: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .accessibilityElement(children: .contain)
+        }
+    }
+
+    private var words: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: warning.limit.isUsedUp ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
+                .zoomedFont(size: 12)
+                .foregroundStyle(warning.limit.isUsedUp ? Theme.danger : Theme.needsYouInk)
+                .accessibilityHidden(true)
+            Text(text)
+                .scaledFont(size: 12.5)
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        // A click on the words opens the list too. VoiceOver reads them as text,
+        // with Switch Model as the button after.
+        .modifier(OpensModelList(action: switching?.open))
+    }
+
+    @ViewBuilder private var switchButton: some View {
+        if let switching {
+            Button(action: switching.open) {
+                Text("Switch Model").touchTarget(width: 44, height: 16)
+            }
+            .buttonStyle(.clickable(.borderless))
+            .scaledFont(size: 12.5, weight: .semibold)
+            // Whole at its own width in the row; stacked, at the accessibility sizes, its own
+            // width can be wider than the strip, so it wraps there.
+            .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
+            .accessibilityHint(Text("Shows the models you can switch this chat to"))
+            // From the button, whichever was clicked: it's what says "model".
+            .modelListPopover(
+                isPresented: switching.isOpen, thread: switching.thread, agentName: switching.agentName)
+        }
+    }
+
+    @ViewBuilder private var hideButton: some View {
+        if !warning.limit.isUsedUp {
+            Button {
+                dismissed = Self.adding(warning.dismissKey, to: dismissed)
+            } label: {
+                Image(systemName: "xmark")
+                    .zoomedFont(size: 10, weight: .semibold)
+                    .zoomedFrame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+                    .touchTarget(width: 22, height: 22)
+            }
+            .buttonStyle(.clickable(.borderless))
+            .foregroundStyle(.secondary)
+            .macTip("Hide", hint: false)
+            .accessibilityLabel(Text("Hide this warning"))
         }
     }
 

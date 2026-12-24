@@ -45,6 +45,7 @@ struct ConversationScroll<Content: View>: View {
     @Environment(\.scenePhase) private var scenePhase
     #if os(iOS)
         @Environment(\.callTrayShown) private var callTrayShown
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     #endif
     @State private var settledReload = 0
     /// Out of SwiftUI's sight, as the offset in it changes on every frame of a scroll; `chrome` is
@@ -129,7 +130,9 @@ struct ConversationScroll<Content: View>: View {
             }
             .environment(\.zoomStage, tracker.link.zoomStage)
         #else
-            VStack(alignment: .leading, spacing: 12) { content }
+            // At the accessibility sizes a row that can't wrap doesn't widen the rest (`OfferedWidthStack`).
+            let stack = OfferedWidthStack.rows(accessibility: dynamicTypeSize.isAccessibilitySize, spacing: 12)
+            stack { content }
         #endif
     }
 

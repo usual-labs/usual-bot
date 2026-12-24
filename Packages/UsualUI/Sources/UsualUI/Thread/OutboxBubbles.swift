@@ -22,6 +22,7 @@ struct OutboxBubbles: View {
 private struct OutboxBubble: View {
     let message: QueuedMessage
     let thread: ChatThread
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let status = thread.status(of: message)
@@ -51,25 +52,25 @@ private struct OutboxBubble: View {
 
     @ViewBuilder private func statusLine(_ status: OutboxStatus?) -> some View {
         if case .notSent(let reason) = status {
-            VStack(alignment: .trailing, spacing: 3) {
-                HStack(spacing: 4) {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .foregroundStyle(Theme.danger)
-                        .accessibilityHidden(true)
-                    Text("Not sent")
-                        .foregroundStyle(Theme.danger)
-                        .fontWeight(.semibold)
-                    Text(reason)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .lineLimit(2)
-                }
-                .scaledFont(size: 12)
-                .multilineTextAlignment(.trailing)
-                .accessibilityElement(children: .combine)
-                HStack(spacing: 14) {
-                    action("Retry", hint: "Sends it again, first") { thread.retry(message) }
-                    action("Edit", hint: "Moves it to the message box") { thread.editUnsent(message) }
-                    action("Delete", hint: "Deletes it without sending") { thread.deleteUnsent(message) }
+            if dynamicTypeSize.isAccessibilitySize {
+                notSentStacked(reason)
+            } else {
+                VStack(alignment: .trailing, spacing: 3) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "exclamationmark.circle.fill")
+                            .foregroundStyle(Theme.danger)
+                            .accessibilityHidden(true)
+                        Text("Not sent")
+                            .foregroundStyle(Theme.danger)
+                            .fontWeight(.semibold)
+                        Text(reason)
+                            .foregroundStyle(Theme.secondaryInk)
+                            .lineLimit(2)
+                    }
+                    .scaledFont(size: 12)
+                    .multilineTextAlignment(.trailing)
+                    .accessibilityElement(children: .combine)
+                    HStack(spacing: 14) { actions }
                 }
             }
         } else if status == .heldByStop {
@@ -97,6 +98,40 @@ private struct OutboxBubble: View {
             .scaledFont(size: 12)
             .foregroundStyle(Theme.secondaryInk)
             .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        action("Retry", hint: "Sends it again, first") { thread.retry(message) }
+        action("Edit", hint: "Moves it to the message box") { thread.editUnsent(message) }
+        action("Delete", hint: "Deletes it without sending") { thread.deleteUnsent(message) }
+    }
+
+    /// The accessibility sizes' "Not sent": the reason under it, whole, and the actions one under
+    /// the next when a row of them won't fit. Side by side the reason got a word a line, and the
+    /// row ran past the screen's edge. Read as at the other sizes: the words, then the actions.
+    private func notSentStacked(_ reason: String) -> some View {
+        VStack(alignment: .trailing, spacing: 3) {
+            VStack(alignment: .trailing, spacing: 3) {
+                HStack(spacing: 4) {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .foregroundStyle(Theme.danger)
+                        .accessibilityHidden(true)
+                    Text("Not sent")
+                        .foregroundStyle(Theme.danger)
+                        .fontWeight(.semibold)
+                }
+                Text(reason)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .scaledFont(size: 12)
+            .multilineTextAlignment(.trailing)
+            .accessibilityElement(children: .combine)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { actions }
+                VStack(alignment: .trailing, spacing: 8) { actions }
+            }
         }
     }
 

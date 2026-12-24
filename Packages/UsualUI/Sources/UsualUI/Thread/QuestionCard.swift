@@ -14,6 +14,7 @@ struct QuestionCard: View {
     var answersFromBox = false
 
     @Environment(\.messageTextSize) private var messageSize
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledSize(relativeTo: .body) private var scaledChip: CGFloat = 24
     @State private var picked: [String: [String]] = [:]
     @State private var typed: [String: String] = [:]
@@ -87,18 +88,41 @@ struct QuestionCard: View {
             ForEach(prompt.questions) { question in
                 questionView(question)
             }
-            HStack(spacing: 8) {
-                Spacer(minLength: 0)
-                Button("Skip", action: skip)
-                    .cardButton()
-                Button("Send") { answer(answers) }
-                    .cardButton(prominent: true)
-                    .disabled(!isComplete)
+            if dynamicTypeSize.isAccessibilitySize {
+                // Side by side they're wider than the card at these sizes: one under the next,
+                // full width, in the same order.
+                ViewThatFits(in: .horizontal) {
+                    formButtons
+                    VStack(spacing: 8) {
+                        Button(action: skip) { Text("Skip").frame(maxWidth: .infinity) }
+                            .cardButton(fill: true)
+                        Button {
+                            answer(answers)
+                        } label: {
+                            Text("Send").frame(maxWidth: .infinity)
+                        }
+                        .cardButton(prominent: true, fill: true)
+                        .disabled(!isComplete)
+                    }
+                }
+            } else {
+                formButtons
             }
         }
         .cardSurface()
         .accessibilityLabel(
             Text(prompt.questions.count == 1 ? "\(agentName) has a question" : "\(agentName) has some questions"))
+    }
+
+    private var formButtons: some View {
+        HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            Button("Skip", action: skip)
+                .cardButton()
+            Button("Send") { answer(answers) }
+                .cardButton(prominent: true)
+                .disabled(!isComplete)
+        }
     }
 
     private func questionView(_ question: ClarifyPrompt.Question) -> some View {

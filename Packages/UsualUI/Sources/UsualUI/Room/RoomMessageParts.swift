@@ -59,6 +59,7 @@ private struct RoomFileTile: View {
     let room: RoomThread
 
     @Environment(\.openPicture) private var openPicture
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var thumbnail: Image?
     @State private var opened: Opened?
     @State private var problem: String?
@@ -113,13 +114,20 @@ private struct RoomFileTile: View {
                     .foregroundStyle(Theme.secondaryInk)
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(file.name)
+                let name = Text(file.name)
                     .scaledFont(size: 13)
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
+                    .lineLimit(1, accessibility: 3)
                     .truncationMode(.middle)
-                    .frame(maxWidth: 220, alignment: .leading)
-                    .fixedSize(horizontal: true, vertical: false)
+                // At the accessibility sizes it wraps in the width offered, as a chat's does
+                // (`AttachmentTile`): there the name's own width ran past an iPhone's edge.
+                if dynamicTypeSize.isAccessibilitySize {
+                    UpToWidth(maximum: 220) { name }
+                } else {
+                    name
+                        .frame(maxWidth: 220, alignment: .leading)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
                 Text(file.size.formatted(.byteCount(style: .file)))
                     .scaledFont(size: 11)
                     .foregroundStyle(Theme.secondaryInk)

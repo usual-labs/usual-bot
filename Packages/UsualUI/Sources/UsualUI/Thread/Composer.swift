@@ -42,6 +42,11 @@ struct Composer: View {
     @State private var showsAllBars = false
     /// The limit notice's Switch Model has the model list open.
     @State private var picksModelForLimit = false
+    #if os(iOS)
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        /// The window's height and the box's, read at the accessibility sizes (`sideQuestionRoom`).
+        @State private var screen = ComposerScreen()
+    #endif
 
     var body: some View {
         // The goal, the queue, background work, branches and notices float above the box.
@@ -71,6 +76,12 @@ struct Composer: View {
                 .showsOverComposer()
             }
             box
+                #if os(iOS)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
+                        guard dynamicTypeSize.isAccessibilitySize else { return }
+                        screen = ComposerScreen(window: Self.windowHeight, box: height)
+                    }
+                #endif
         }
         .connectionNoticeWait($connectionNoted)
         // Back to one bar when the others go, and in the next chat.
@@ -165,7 +176,7 @@ struct Composer: View {
             BranchesBar(branches: thread.branches).id(chatID)
         case .sideQuestion(let id, _):
             if let question = thread.sideQuestions.first(where: { $0.id == id }) {
-                SideQuestionCard(question: question) { thread.dismiss(question) }
+                SideQuestionCard(question: question, room: sideQuestionRoom) { thread.dismiss(question) }
             }
         case .queue:
             QueuedMessages(thread: thread)
@@ -175,6 +186,28 @@ struct Composer: View {
             AllowedInChat(commands: thread.allowedInChat, hide: thread.hideAllowedInChat, open: showAllowed)
         }
     }
+
+    /// iPhone at the accessibility sizes: the most a side question's card may take. It and the
+    /// box (with a call's tray, when there's one) keep to half the window, so the chat keeps the
+    /// other half less its bars: about 300 pt on a 390 × 844 pt iPhone, with a call or without,
+    /// four or five lines of the newest message at the largest size. What doesn't fit scrolls
+    /// inside the card. At the other sizes the card keeps its own cap.
+    private var sideQuestionRoom: CGFloat? {
+        #if os(iOS)
+            guard dynamicTypeSize.isAccessibilitySize, screen.window > 0 else { return nil }
+            return max(0, screen.window / 2 - screen.box)
+        #else
+            nil
+        #endif
+    }
+
+    #if os(iOS)
+        private static var windowHeight: CGFloat {
+            UIApplication.shared.connectedScenes
+                .compactMap { ($0 as? UIWindowScene)?.windows.first }
+                .first?.bounds.height ?? 0
+        }
+    #endif
 
     private var box: some View {
         MessageBox(
@@ -296,4 +329,10 @@ struct Mention: Identifiable, Equatable {
 extension EnvironmentValues {
     /// Where message boxes keep what's typed and not sent; without it nothing is kept.
     @Entry var drafts: Drafts?
+}
+
+/// The window's height and the message box's (`Composer.sideQuestionRoom`).
+struct ComposerScreen: Equatable {
+    var window: CGFloat = 0
+    var box: CGFloat = 0
 }
