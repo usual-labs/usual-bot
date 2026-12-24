@@ -732,8 +732,8 @@
             else { return nil }
             let all = NSRange(location: 0, length: text.length)
             text.removeAttribute(.attachment, range: all)
-            for (index, unit) in text.string.utf16.enumerated() where unit == 0xFFFC || unit == 0x2060 {
-                text.replaceCharacters(in: NSRange(location: index, length: 1), with: " ")
+            for (index, unit) in text.string.utf16.enumerated() where [0xFFFC, 0x2060, 0x2066, 0x2069].contains(unit) {
+                text.replaceCharacters(in: NSRange(location: index, length: 1), with: unit > 0x2060 ? "\u{200B}" : " ")
             }
             return text
         }

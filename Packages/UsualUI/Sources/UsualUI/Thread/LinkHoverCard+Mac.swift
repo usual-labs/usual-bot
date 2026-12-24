@@ -12,6 +12,8 @@
         var zoom: CGFloat = 1
 
         static let size = CGSize(width: 300, height: 78)
+        /// About what two lines of the card's title hold.
+        static let longestAddress = 72
 
         var body: some View {
             VStack(alignment: .leading, spacing: 3 * zoom) {
@@ -28,6 +30,8 @@
                         .font(.system(size: 13 * zoom, weight: .semibold))
                         .foregroundStyle(Theme.ink)
                         .truncationMode(.middle)
+                        // A page's address may take two lines (`title` cuts a longer one).
+                        .lineLimit(link.kind == .page ? 2 : 1)
                 }
                 if let place = Self.place(link, url: url) {
                     Text(verbatim: place)
@@ -83,9 +87,15 @@
             return "\(status.name) · \(name)"
         }
 
-        /// The title, once Hermes said it; a page's full address.
+        /// The title, once Hermes said it; a page's full address, cut in its middle past what two
+        /// lines hold.
         static func title(_ link: InlineLink, _ status: TrackedLinkStatus?, url: URL) -> String? {
-            if link.kind == .page { return url.absoluteString }
+            if link.kind == .page {
+                let address = url.absoluteString
+                return address.count > longestAddress
+                    ? String(address.prefix(longestAddress / 2)) + "…" + String(address.suffix(longestAddress / 2))
+                    : address
+            }
             return status.map(\.title).flatMap { $0.isEmpty ? nil : $0 }
         }
 

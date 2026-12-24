@@ -470,7 +470,17 @@ read at Hermes `2bd378ed1b`.
     whole range (`WrittenLink`). Copy, Reply's quote and Find read those (`WrittenText`), never the
     label: a selection touching a shortened link copies its address whole, and Find counts what
     `FindText` counts and marks a match inside an address on the whole link, once. A Markdown
-    link's own words map one to one, so Find marks just the words it matched.
+    link's own words map one to one, so Find marks just the words it matched. ⌘C, drag and Services
+    write each pasteboard type by itself (`writeSelection(to:type:)`), and Look Up, Translate,
+    Share and Speech read `attributedSubstring(forProposedRange:)`: all of them give the written
+    words, and a selection touching a link offers plain text only.
+  - **A card says what the label hides.** After the tooltip's delay a pull request, an issue, an
+    address cut short or a link with words of its own shows a card (state, title and repository;
+    a page's site and full address). An address shown whole gets none. The system's link tooltip
+    is off, since it said the address a second time. The card belongs to the text it came from and
+    goes when that text leaves, its link changes, a key is pressed, or the window or app loses focus.
+  - **A detected date is dotted, a link underlined**, at the same place and ink, so a date beside a
+    link doesn't read as a stronger link.
 - **A pull request's state comes from the Bot's own Hermes** (`TrackedLinkStore`). Hermes 1.0's `GET
   /api/git/github-pr` and `/api/linear/issue` answer with the profile's `GH_TOKEN`/`gh` login or
   `LINEAR_API_KEY`, so the app holds no tokens; `profile` is the chat's Bot, or in a room the member

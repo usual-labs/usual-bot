@@ -100,4 +100,25 @@ struct InlineLinkTests {
             #expect(links == [address], "\(text)")
         }
     }
+
+    /// A link whose label hides where it goes gets a card; an address shown whole doesn't.
+    @Test func aCardOnlyWhereTheLabelHidesTheAddress() throws {
+        func hides(_ address: String, written: String? = nil) throws -> Bool {
+            let url = try #require(URL(string: address))
+            return try #require(InlineLink.make(url: url, written: written ?? address)).hidesAddress(of: url)
+        }
+        #expect(try !hides("https://docs.example.com/write"))
+        #expect(try !hides("https://www.docs.example.com/write/"))
+        #expect(try hides("https://search-metrics.example.com/reports/weekly/latency"))
+        #expect(try hides("https://grafana.example.com/d/8f3a2c/search"))
+        #expect(try hides("https://docs.example.com/write?tab=2"))
+        #expect(try hides("https://docs.example.com/write", written: "the guide"))
+        #expect(try hides("https://github.com/acme/web/pull/12"))
+        #expect(try hides("https://github.com/acme/web/issues/3"))
+    }
+
+    @Test func aLabelBreaksOnlyBetweenItsParts() {
+        #expect(InlineLink.breakable("docs.example.com/write") == "docs.\u{200B}example.\u{200B}com/\u{200B}write")
+        #expect(InlineLink.breakable("a-b/") == "a-\u{200B}b/")
+    }
 }

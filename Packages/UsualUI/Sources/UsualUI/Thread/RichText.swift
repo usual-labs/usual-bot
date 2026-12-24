@@ -135,7 +135,7 @@
                 case .center: .center
                 case .trailing: .right
                 }
-            let result = runs(text, size: size, weight: isHeader ? .semibold : .regular, color: ink)
+            let result = runs(text, size: size, weight: isHeader ? .semibold : .regular, color: ink, inCell: true)
             result.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: result.length))
             return result
         }
@@ -156,14 +156,14 @@
         /// bubble, a link's icon takes the bubble's ink too.
         private static func runs(
             _ text: AttributedString, size: CGFloat, weight: NSFont.Weight = .regular, color: NSColor,
-            mine: Bool = false
+            mine: Bool = false, inCell: Bool = false
         ) -> NSMutableAttributedString {
             let result = NSMutableAttributedString()
             // A link's runs, kept until the link ends.
             var linked: (url: URL, runs: [NSAttributedString])?
             func endLink() {
                 guard let done = linked else { return }
-                result.append(link(done.runs, url: done.url, ink: mine ? color : nil, size: size))
+                result.append(link(done.runs, url: done.url, ink: mine ? color : nil, size: size, inCell: inCell))
                 linked = nil
             }
             for run in text.runs {
@@ -192,11 +192,10 @@
                     attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
                 }
                 if let link = run.link { attributes[.link] = link }
-                // A quiet underline in the words' own colour, not a link's: a click shows its menu.
+                // A dotted underline, drawn by the text view (`dateUnderlines`), not a link's: a
+                // click shows its menu.
                 if let item = run[DetectedTextAttribute.self] {
                     attributes[detected] = DetectedTextBox(item)
-                    attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
-                    attributes[.underlineColor] = color.withAlphaComponent(0.5)
                     attributes[.cursor] = NSCursor.pointingHand
                 }
                 let piece = NSAttributedString(string: words, attributes: attributes)

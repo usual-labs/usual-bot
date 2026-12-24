@@ -26,9 +26,9 @@
 
         @Test func theTextShowsShortLabelsAndKeepsALinksOwnWords() {
             let string = view(reply).string
-            #expect(string.contains("\u{FFFC}\u{2060}#128 into main"))
+            #expect(string.contains("\u{FFFC}\u{2060}\u{2066}#128\u{2069} into main"))
             #expect(string.contains("\u{FFFC}\u{2060}the search dashboard"))
-            #expect(string.contains("\u{FFFC}\u{2060}docs.example.com/write today"))
+            #expect(string.contains("\u{FFFC}\u{2060}\u{2066}docs.example.com/write\u{2069} today"))
             #expect(!string.contains("https://"))
         }
 
@@ -120,8 +120,11 @@
                 FindHighlight(query: query, isCurrent: true).ranges(in: text).map { string.substring(with: $0) }
             }
             // In an address shown as "#128": the whole link, once, though "docs" is there twice.
-            #expect(marks("docs-site") == ["\u{FFFC}\u{2060}#128"])
-            #expect(marks("docs") == ["\u{FFFC}\u{2060}#128", "\u{FFFC}\u{2060}docs.example.com/write"])
+            #expect(marks("docs-site") == ["\u{FFFC}\u{2060}\u{2066}#128\u{2069}"])
+            #expect(
+                marks("docs") == [
+                    "\u{FFFC}\u{2060}\u{2066}#128\u{2069}", "\u{FFFC}\u{2060}\u{2066}docs.example.com/write\u{2069}",
+                ])
             // A link's own words: just the words.
             #expect(marks("dashboard") == ["dashboard"])
             #expect(marks("#128").isEmpty)
@@ -205,11 +208,18 @@
             let storage = try #require(view.textStorage)
             let font = NSFont.systemFont(ofSize: 15)
             var middles: [CGFloat] = []
+            var widths: [CGFloat] = []
             storage.enumerateAttribute(.attachment, in: NSRange(location: 0, length: storage.length)) { value, _, _ in
                 guard let cell = (value as? NSTextAttachment)?.attachmentCell as? InlineLinkIcon else { return }
                 middles.append(cell.cellBaselineOffset().y + cell.cellSize().height / 2)
-                #expect(cell.cellSize() == NSSize(width: 16, height: 13))
+                widths.append(cell.cellSize().width)
+                #expect(cell.cellSize().height == 13)
             }
+            // Each box as wide as its own ink, plus half a point before and 3 pt to the label: the
+            // pull request's narrow arrows (7 pt) leave no more room than the globe (about 12).
+            #expect(widths.count == 2)
+            #expect(abs(widths[0] - (0.5 + 7 + 3)) <= 0.5, "\(widths)")
+            #expect(abs(widths[1] - (0.5 + 12 + 3)) <= 0.5, "\(widths)")
             // "#128" on half the cap height, "docs…" on the x-height's middle.
             #expect(middles.count == 2)
             #expect(abs(middles[0] - font.capHeight / 2) < 0.01)
@@ -236,7 +246,7 @@
         @Test func yourBubblesIconsTakeItsInk() throws {
             let view = SelectableTextView()
             view.show(.mine("Can you look at \(pull) before Friday?", size: 15))
-            #expect(view.string.contains("\u{FFFC}\u{2060}#128 before"))
+            #expect(view.string.contains("\u{FFFC}\u{2060}\u{2066}#128\u{2069} before"))
             let icon = try #require(view.writtenLinks.first?.link.icon)
             icon.status = TrackedLinkStatus(state: .merged, name: "Merged", title: "")
             #expect(icon.color == RichText.userInk)
@@ -246,8 +256,10 @@
         @Test func voiceOverReadsTheLabelNotAnAttachment() throws {
             let view = view("I merged \(pull) into main.")
             let value = try #require(view.accessibilityValue() as? String)
-            #expect(value.contains("#128 into main"))
-            #expect(!value.contains("\u{FFFC}") && !value.contains("\u{2060}"))
+            // One character for each stored one, so VoiceOver's ranges hold; the isolate is silent.
+            #expect(value.replacingOccurrences(of: "\u{200B}", with: "").contains("#128 into main"))
+            #expect((value as NSString).length == (view.string as NSString).length)
+            #expect(!value.contains("\u{FFFC}") && !value.contains("\u{2060}") && !value.contains("\u{2066}"))
             let all = NSRange(location: 0, length: (view.string as NSString).length)
             let attributed = try #require(view.accessibilityAttributedString(for: all))
             #expect(!attributed.string.contains("\u{FFFC}"))
@@ -284,6 +296,51 @@
             #expect(LinkHoverCard.stateLine(site, nil, url: web) == "docs.example.com")
             #expect(LinkHoverCard.title(site, nil, url: web) == page)
             #expect(LinkHoverCard.place(site, url: web) == nil)
+            // A page's address past two lines is cut in its middle.
+            let long = URL(
+                string: "https://search-metrics.example.com/reports/weekly/latency/" + String(repeating: "p", count: 60)
+            )!
+            let longLink = try #require(InlineLink.make(url: long, written: long.absoluteString))
+            let cut = try #require(LinkHoverCard.title(longLink, nil, url: long))
+            #expect(
+                cut.count == LinkHoverCard.longestAddress + 1 && cut.contains("…") && cut.hasPrefix("https://search"))
+        }
+
+        /// A detected date (here any detected words) is drawn with dots where a link's underline goes, not with AppKit's underline.
+        @Test func aDateIsDottedNotUnderlinedAsALink() throws {
+            let source = "Send it before Friday, after \(pull)."
+            let item = DetectedItem(text: "before Friday", kind: .phone("before Friday"))
+            let view = SelectableTextView()
+            view.show(
+                .reply(DetectedText.marked(MarkdownBlock.parse(source), source: source, items: [item]), size: 15))
+            view.frame = NSRect(x: 0, y: 0, width: 500, height: view.fittingSize(width: 500).height)
+            let storage = try #require(view.textStorage)
+            var underlined = false
+            storage.enumerateAttribute(.underlineStyle, in: NSRange(location: 0, length: storage.length)) {
+                value, _, _ in
+                if value != nil { underlined = true }
+            }
+            #expect(!underlined)
+            let date = try #require(view.dateUnderlines.first)
+            let link = try #require(view.underlines.first?.rect)
+            #expect(date.height == link.height)
+            #expect(abs(date.minY - link.minY) < 0.01)
+        }
+
+        /// In a table's cell an address breaks only between its parts.
+        @Test func aCellBreaksAnAddressBetweenItsParts() throws {
+            guard case .table(let table) = try #require(MarkdownBlock.parse("| Link |\n| --- |\n| \(page) |").first)
+            else {
+                Issue.record("Expected a table")
+                return
+            }
+            let cell = SelectableTextView()
+            cell.show(.cell(table.rows[0][0], size: 15, isHeader: false, alignment: .leading))
+            #expect(cell.string.contains("docs.\u{200B}example.\u{200B}com/\u{200B}write"))
+            cell.setSelectedRange(NSRange(location: 0, length: (cell.string as NSString).length))
+            #expect(cell.selectedWords == page)
+            // Prose keeps the label as it is.
+            #expect(view(page).string.hasSuffix("docs.example.com/write\u{2069}"))
         }
     }
 #endif

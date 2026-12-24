@@ -55,8 +55,10 @@
 
         /// Where a link's label is: its range without the icon and the joiner before it.
         private func label(of range: NSRange, _ link: WrittenLink) -> NSRange {
-            let skip = link.icon == nil ? 0 : 2
-            return NSRange(location: range.location + skip, length: max(range.length - skip, 0))
+            // The icon, its joiner and the isolate a short label sits in (`RichText.link`).
+            let isolated = link.icon != nil && link.link?.label != link.written
+            let skip = link.icon == nil ? 0 : isolated ? 3 : 2
+            return NSRange(location: range.location + skip, length: max(range.length - skip - (isolated ? 1 : 0), 0))
         }
 
         /// A rectangle per line `range` runs across, as tall as the words, with the baseline and
@@ -103,15 +105,29 @@
         /// Each link's underline, a rectangle per line of its label: 1 pt thick, centred 3 pt
         /// below the baseline, at 15 pt.
         var underlines: [(link: NSRange, rect: NSRect)] {
-            writtenLinks.flatMap { range, link in
-                lines(of: label(of: range, link)).map { span, baseline, size in
-                    let scale = size / 15
-                    // On whole pixels, so it's one crisp line rather than two faint ones, and
-                    // inside the view: the last line's would be clipped at its bottom edge.
-                    let y = min(baseline + 2.5 * scale, bounds.maxY - scale)
-                    let rect = NSRect(x: span.minX, y: y, width: span.width, height: scale)
-                    return (range, window == nil ? rect : backingAlignedRect(rect, options: .alignAllEdgesNearest))
-                }
+            writtenLinks.flatMap { range, link in underline(of: label(of: range, link)).map { (range, $0) } }
+        }
+
+        /// The detected dates and times' underlines: where a link's goes, dotted when drawn.
+        var dateUnderlines: [NSRect] {
+            guard let textStorage else { return [] }
+            var ranges: [NSRange] = []
+            textStorage.enumerateAttribute(
+                RichText.detected, in: NSRange(location: 0, length: textStorage.length)
+            ) { value, range, _ in
+                if value != nil { ranges.append(range) }
+            }
+            return ranges.flatMap(underline(of:))
+        }
+
+        private func underline(of range: NSRange) -> [NSRect] {
+            lines(of: range).map { span, baseline, size in
+                let scale = size / 15
+                // On whole pixels, so it's one crisp line rather than two faint ones, and inside
+                // the view: the last line's would be clipped at its bottom edge.
+                let y = min(baseline + 2.5 * scale, bounds.maxY - scale)
+                let rect = NSRect(x: span.minX, y: y, width: span.width, height: scale)
+                return window == nil ? rect : backingAlignedRect(rect, options: .alignAllEdgesNearest)
             }
         }
 
@@ -120,6 +136,13 @@
         func drawLinkMarks(mine: Bool) {
             let dark = isDark
             let ink = mine ? RichText.userInk : RichText.ink
+            // A date says "something here", not "a link": dots in the link underline's ink.
+            ink.withAlphaComponent(dark ? 0.42 : 0.38).setFill()
+            for rect in dateUnderlines {
+                for x in stride(from: rect.minX, to: rect.maxX, by: rect.height * 2) {
+                    NSRect(x: x, y: rect.minY, width: rect.height, height: rect.height).fill()
+                }
+            }
             for (range, rect) in underlines {
                 let hovered = inlineMarks.hovered == range
                 ink.withAlphaComponent(hovered ? (dark ? 0.78 : 0.72) : (dark ? 0.42 : 0.38)).setFill()
@@ -160,7 +183,9 @@
             inlineMarks.hovered = under?.range
             needsDisplay = true
             inlineMarks.card?.cancel()
-            guard let under, let link = under.link.link, NSEvent.pressedMouseButtons == 0 else {
+            guard let under, let link = under.link.link, link.hidesAddress(of: under.link.url),
+                NSEvent.pressedMouseButtons == 0
+            else {
                 // A moment to cross the gap onto the card.
                 inlineMarks.card = Task { [weak self] in
                     try? await Task.sleep(for: .milliseconds(250))
@@ -257,6 +282,9 @@
         /// The words VoiceOver reads: an icon and its joiner are spaces there, never "attachment".
         static func spoken(_ text: String) -> String {
             text.replacingOccurrences(of: "\u{FFFC}", with: " ").replacingOccurrences(of: RichText.joiner, with: " ")
+                // The isolate around a short label says nothing; a character still, so ranges hold.
+                .replacingOccurrences(of: "\u{2066}", with: "\u{200B}").replacingOccurrences(
+                    of: "\u{2069}", with: "\u{200B}")
         }
     }
 #endif

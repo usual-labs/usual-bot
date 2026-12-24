@@ -104,6 +104,29 @@ struct InlineLink: Equatable {
         return String(label.prefix(13)) + "…" + String(label.suffix(14))
     }
 
+    /// `label` with a zero-width space after each `/`, `.`, `-`, `?`, `&` and `=` inside it: the
+    /// only places a narrow column may break it.
+    static func breakable(_ label: String) -> String {
+        var result = ""
+        for (index, character) in zip(label.indices, label) {
+            result.append(character)
+            if "/.-?&=".contains(character), label.index(after: index) != label.endIndex { result.append("\u{200B}") }
+        }
+        return result
+    }
+
+    /// Whether the label leaves out where the link goes, so its card says it: a pull request's
+    /// or issue's number, an address cut short or words of the reply's own. An address shown
+    /// whole needs no card.
+    func hidesAddress(of url: URL) -> Bool {
+        guard kind == .page else { return true }
+        var host = url.host(percentEncoded: false)?.lowercased() ?? ""
+        if host.hasPrefix("www.") { host.removeFirst(4) }
+        var path = url.path(percentEncoded: false)
+        while path.hasSuffix("/") { path.removeLast() }
+        return label != host + path || url.query(percentEncoded: true) != nil || url.fragment != nil
+    }
+
     /// Whether the reply wrote the address itself, with or without its scheme or a closing
     /// slash, rather than words of its own.
     private static func isAddress(_ written: String, of url: URL) -> Bool {
