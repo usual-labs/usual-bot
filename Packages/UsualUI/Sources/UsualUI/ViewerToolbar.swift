@@ -56,12 +56,54 @@ enum ToolbarStrip {
         static func dismantleNSView(_ view: ToolbarCover, coordinator: ()) { view.stop() }
     }
 
+    /// One window's covers: the items the first cover hid, and how many covers are up. A later
+    /// cover finds those items already hidden, so items come back only when the last cover
+    /// stops. An item hidden before any cover opened is never in this list.
+    @MainActor private enum WindowToolbarCovers {
+        private final class Record {
+            var covers = 0
+            var hiddenItems: [NSToolbarItem] = []
+        }
+
+        private static var records: [ObjectIdentifier: Record] = [:]
+
+        static func start(_ window: NSWindow) {
+            let id = ObjectIdentifier(window)
+            let record: Record
+            if let existing = records[id] {
+                record = existing
+            } else {
+                record = Record()
+                records[id] = record
+            }
+            if record.covers == 0 {
+                record.hiddenItems = (window.toolbar?.items ?? []).filter { item in
+                    // Spaces and the sidebar's tracking separator draw nothing, and hiding the
+                    // separator would move the toolbar's items.
+                    !item.isHidden && !(item is NSTrackingSeparatorToolbarItem)
+                        && ![.space, .flexibleSpace].contains(item.itemIdentifier)
+                }
+                for item in record.hiddenItems { item.isHidden = true }
+            }
+            record.covers += 1
+        }
+
+        static func stop(_ window: NSWindow) {
+            let id = ObjectIdentifier(window)
+            guard let record = records[id] else { return }
+            record.covers -= 1
+            guard record.covers == 0 else { return }
+            for item in record.hiddenItems { item.isHidden = false }
+            records[id] = nil
+        }
+    }
+
     final class ToolbarCover: NSView {
         var keep: [CGRect] = []
         var click: () -> Void = {}
         private weak var home: NSWindow?
-        /// The items this hid, to show again: none another part of the app hid.
-        private var hiddenItems: [NSToolbarItem] = []
+        /// Whether this cover is counted in the window's record.
+        private var covering = false
         private var monitor: Any?
         private var observers: [NSObjectProtocol] = []
         private var press: (at: TimeInterval, point: CGPoint)?
@@ -78,13 +120,8 @@ enum ToolbarStrip {
 
         private func start(_ window: NSWindow) {
             home = window
-            hiddenItems = (window.toolbar?.items ?? []).filter { item in
-                // Spaces and the sidebar's tracking separator draw nothing, and hiding the
-                // separator would move the toolbar's items.
-                !item.isHidden && !(item is NSTrackingSeparatorToolbarItem)
-                    && ![.space, .flexibleSpace].contains(item.itemIdentifier)
-            }
-            for item in hiddenItems { item.isHidden = true }
+            WindowToolbarCovers.start(window)
+            covering = true
             observers = [
                 NSApplication.didBecomeActiveNotification, NSWindow.didBecomeKeyNotification,
                 NSMenu.didEndTrackingNotification,
@@ -102,8 +139,8 @@ enum ToolbarStrip {
         }
 
         func stop() {
-            for item in hiddenItems { item.isHidden = false }
-            hiddenItems = []
+            if covering, let window = home { WindowToolbarCovers.stop(window) }
+            covering = false
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
             for observer in observers { NotificationCenter.default.removeObserver(observer) }
