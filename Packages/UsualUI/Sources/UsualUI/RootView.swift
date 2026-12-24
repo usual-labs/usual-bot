@@ -744,6 +744,9 @@ struct ContactsSplitView<Footer: View>: View {
                                 // drew the clock but never ran the action, so Routines never opened.
                                 Button("Routines", systemImage: "clock") { showsRoutines = true }
                                     .badge(inbox?.unreadCount ?? 0)
+                                    // The bar reads the badge alone as "1 item": the name says
+                                    // what the number means.
+                                    .accessibilityLabel(Text(routinesSpoken(inbox?.unreadCount ?? 0)))
                             }
                         }
                         ToolbarItem(placement: .topBarTrailing) { newButton }
@@ -1242,6 +1245,15 @@ struct ContactsSplitView<Footer: View>: View {
         }
     }
 #endif
+
+/// The chat list's Routines button as VoiceOver names it: "Routines, 1 needs you".
+func routinesSpoken(_ count: Int) -> String {
+    switch count {
+    case 1: String(localized: "Routines, 1 needs you")
+    case 2...: String(localized: "Routines, \(count) need you")
+    default: String(localized: "Routines")
+    }
+}
 
 #if os(macOS)
     /// A box, so writing it doesn't update the view.

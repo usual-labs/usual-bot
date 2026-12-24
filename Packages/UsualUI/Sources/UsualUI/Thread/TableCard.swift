@@ -306,7 +306,14 @@ struct TableCard: View {
     }
 
     private var buttons: some View {
-        HStack(spacing: 0) {
+        // iPhone: each button's tap area is 44 pt, grown 8 pt past its 28 pt frame. 16 pt
+        // between them lets those areas meet without covering each other. The Mac stays at 28.
+        #if os(iOS)
+            let gap: CGFloat = 16
+        #else
+            let gap: CGFloat = 0
+        #endif
+        return HStack(spacing: gap) {
             Button(action: copy) { glyph(copied ? "checkmark" : "doc.on.doc") }
                 .macTip(copied ? String(localized: "Copied") : String(localized: "Copy Table"), hint: false)
                 .accessibilityLabel(copied ? Text("Copied") : Text("Copy Table"))
