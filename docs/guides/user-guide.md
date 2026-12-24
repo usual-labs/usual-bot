@@ -969,7 +969,8 @@ Bot's name above the chat):
   - **Gateway** uses the Bot's own speech-to-text and text-to-speech on Hermes, so it hears you
     and answers in the voice set up there. Your voice goes to your gateway, which may send it on
     to paid services. A pause ends what you're saying, and the reply is spoken sentence by
-    sentence as it's written. Voice, speed and language are set on the gateway. If the gateway
+    sentence as it's written. Voice and language are set on the gateway; Speed in call settings
+    changes how fast that voice plays. If the gateway
     can't hear or speak, the call says why; **Use On-device** carries on with your device's speech.
   - **GPT-Live** uses OpenAI's realtime voice through your gateway, for a more natural
     conversation. It's offered when the gateway has an OpenAI key (OpenAI bills the minutes), a

@@ -727,8 +727,9 @@ read at Hermes `2bd378ed1b`.
   terminal (source finding). If it's refused, the recording is uploaded.
 - **Gateway calls are chosen, never automatic.** Automatic follows `voice.voice_chat_mode` only
   to GPT-Live. Hermes's `chained` mode stays On-device, for the reason dictation is opt-in: Gateway
-  sends your voice off the device and both providers may bill. Voice, speed and language are the
-  gateway's: neither speech route takes them.
+  sends your voice off the device and both providers may bill. Voice and language are the
+  gateway's: neither speech route takes them. Speed is applied on the device, with a time-pitch
+  node on the gateway voice.
 - **On-device and Gateway calls mark each new turn `voice_turn: true`,** as Hermes's own app does
   for its chained voice chat (GPT-Live hand-offs stay `surface: voice-live`, which Hermes says
   isn't a voice turn). From Hermes 1.0.3 the model's copy of the message gets Hermes's note

@@ -76,6 +76,7 @@ final class GatewayCall: CallEngine, CallHearing {
         do {
             // `nil`: the call ended while the microphone started, and it's stopped again.
             guard let audio = try await microphone.start() else { return }
+            audio.followSavedSpeed()
             Self.log.notice(
                 "Gateway call started, echo cancellation \(audio.cancelsEcho ? "on" : "off", privacy: .public)")
         } catch let error as CallAudio.Problem {
