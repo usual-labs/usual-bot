@@ -53,6 +53,13 @@ final class LiveCall: CallEngine {
     @ObservationIgnored private var events = LiveTrace.Events()
     /// The gateway session to end at hang-up (Nous credits), until it's asked for once.
     @ObservationIgnored private var releaseID: String?
+    #if DEBUG
+        /// Tests hold permission so a hang-up can land during it. Production is `nil`.
+        @ObservationIgnored var testPermission: (() async -> Bool)?
+        /// After permission, the page that takes the microphone would load. Tests that hold
+        /// permission return before WebKit, and watch this instead of the real microphone.
+        private(set) var openedMicrophone = false
+    #endif
 
     init(thread: ChatThread, profile: String, service: VoiceLiveService) {
         self.thread = thread
@@ -72,11 +79,16 @@ final class LiveCall: CallEngine {
 
     func start() async {
         guard phase == .starting else { return }
-        RealHardware.reach("microphone (LiveCall.start)")
-        guard await AVAudioApplication.requestRecordPermission() else {
+        guard await permitted() else {
             phase = .failed(String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy."))
             return
         }
+        // Hang-up already ended this call (`CallSession.hangUp`): don't take the microphone.
+        guard phase == .starting else { return }
+        #if DEBUG
+            openedMicrophone = true
+            if testPermission != nil { return }
+        #endif
         #if os(iOS)
             // The agent's voice from the loudspeaker (or headphones), not the earpiece.
             try? AVAudioSession.sharedInstance().setCategory(
@@ -89,6 +101,15 @@ final class LiveCall: CallEngine {
         }
         // A secure origin, so WebKit allows the microphone; nothing is loaded from it.
         webView.loadHTMLString(page, baseURL: URL(string: "https://call.usualbot.invalid/"))
+    }
+
+    /// The microphone prompt, or a test holding it so hang-up can land during the wait.
+    private func permitted() async -> Bool {
+        #if DEBUG
+            if let testPermission { return await testPermission() }
+        #endif
+        RealHardware.reach("microphone (LiveCall.start)")
+        return await AVAudioApplication.requestRecordPermission()
     }
 
     /// The call page with its wire translation inlined, so it loads as one document.

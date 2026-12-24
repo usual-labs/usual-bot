@@ -104,13 +104,15 @@ final class CallSession {
         }
     }
 
-    /// Starts the engine unless something changed since `mine`, and ends it again if something
-    /// did while it started.
+    /// Starts the engine unless hang-up has already cancelled this start (`generation` /
+    /// `isOver`), and ends it again if that happened while it started. An engine's `start` must
+    /// give up after a wait when the phase is no longer `.starting`, or it can still take the
+    /// microphone (`LiveCall` after permission; `VoiceCall` already did).
     private func startCall(_ mine: Int) async {
         guard generation == mine, !isOver else { return }
         let engine = call
         await engine.start()
-        if generation != mine { engine.end() }
+        if generation != mine || isOver { engine.end() }
     }
 
     /// Ends the engine on now for another; what was still on its way to start gives up.
