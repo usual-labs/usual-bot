@@ -504,6 +504,10 @@ struct ConversationScrollState {
         asksForNewestPage = true
     }
 
+    /// A kept chat hidden while it follows its end gives its rows back. Left scrolled up, it
+    /// keeps them.
+    func givesRowsBackWhenHidden() -> Bool { followsEnd && !isScrollingByHand }
+
     /// The jump-to-latest button: back to the newest message, and follow it again.
     mutating func jumpToEnd() -> CGFloat? {
         opening.touched()

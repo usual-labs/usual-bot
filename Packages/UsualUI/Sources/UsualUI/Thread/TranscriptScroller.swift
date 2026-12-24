@@ -39,6 +39,8 @@
         let clicked: () -> Void
         /// A kept chat shown again (`TranscriptScrollView.shownAgain`).
         var shownAgain: () -> Void = {}
+        /// A kept chat put out of sight (`TranscriptScrollView.hiddenOutOfSight`).
+        var hiddenOutOfSight: () -> Void = {}
         /// Moved by the keys or VoiceOver (`TranscriptScrollView.movedByOthers`).
         var movedByOthers: () -> Void = {}
         /// End or ⌘↓ (`TranscriptScrollView.toNewest`).
@@ -78,6 +80,7 @@
             view.marked = marked
             view.clicked = clicked
             view.shownAgain = shownAgain
+            view.hiddenOutOfSight = hiddenOutOfSight
             view.movedByOthers = movedByOthers
             view.toNewest = toNewest
             view.times.cap = revealWidth

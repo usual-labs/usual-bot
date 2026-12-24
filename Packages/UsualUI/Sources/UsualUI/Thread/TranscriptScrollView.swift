@@ -10,6 +10,8 @@
         var clicked: () -> Void = {}
         /// A kept chat shown again, told before the scroll view reports where it is.
         var shownAgain: () -> Void = {}
+        /// A kept chat put out of sight, told after a scroll still under way has ended.
+        var hiddenOutOfSight: () -> Void = {}
         /// Moved by the keys (Page Down, the arrows), VoiceOver or a selection dragged past the edge.
         var movedByOthers: () -> Void = {}
         /// End or ⌘↓: back to the newest message, as the button does. Short of them after a jump far
@@ -28,6 +30,7 @@
                 if !shown {
                     wheel.end()
                     endLiveScroll()
+                    hiddenOutOfSight()
                 }
                 // The window may have been resized while it was out of sight (`tile`).
                 if shown { settle() }

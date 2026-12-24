@@ -163,6 +163,7 @@ struct ConversationScroll<Content: View>: View {
                         marked: { if let pending = tracker.pendingJump { show(pending, tracker.link.show(item:)) } },
                         clicked: { clicks?.count += 1 },
                         shownAgain: { tracker.state.opening.shownAgain() },
+                        hiddenOutOfSight: { giveRowsBackIfHidden() },
                         movedByOthers: { tracker.state.opening.touched() },
                         toNewest: { apply { $0.jumpToEnd() } }
                     ) {
@@ -309,6 +310,13 @@ struct ConversationScroll<Content: View>: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { apply { $0.resume() } }
             }
+            #if os(iOS)
+                // iPhone keeps one chat, so a switch usually unmounts it. If a conversation is
+                // put out of sight and kept, it gives its rows back the same way.
+                .onChange(of: sight.isShown) { _, shown in
+                    if !shown { giveRowsBackIfHidden() }
+                }
+            #endif
             .onChange(of: arrival(), initial: true) {
                 apply {
                     $0.arrived(atReload: reload)
@@ -512,6 +520,14 @@ struct ConversationScroll<Content: View>: View {
         #else
             DispatchQueue.main.async { takeNewestPage() }
         #endif
+    }
+
+    /// A kept chat put out of sight while it follows its end: the newest page, while nobody
+    /// can see it. Left scrolled up, the window stays where it is.
+    private func giveRowsBackIfHidden() {
+        guard tracker.state.givesRowsBackWhenHidden() else { return }
+        tracker.wantsNewestPage = true
+        showLatest()
     }
 
     /// The newest page, once the pass that asked for it is over.

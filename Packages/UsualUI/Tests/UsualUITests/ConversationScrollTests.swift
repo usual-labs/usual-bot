@@ -325,6 +325,21 @@ struct ConversationScrollTests {
         #expect(settled)
     }
 
+    /// A kept chat hidden at its end gives its rows back. Left scrolled up, it keeps them.
+    @Test func aHiddenChatAtItsEndGivesRowsBackAndOneLeftScrolledUpDoesNot() {
+        var atEnd = ConversationScrollState()
+        _ = atEnd.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        #expect(atEnd.followsEnd)
+        #expect(atEnd.givesRowsBackWhenHidden())
+        var scrolled = ConversationScrollState()
+        _ = scrolled.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = scrolled.scrollingByHand(true)
+        _ = scrolled.update(.init(contentHeight: 5_000, height: 700, offset: 400))
+        _ = scrolled.scrollingByHand(false)
+        #expect(!scrolled.followsEnd)
+        #expect(!scrolled.givesRowsBackWhenHidden())
+    }
+
     @Test func theWayBackShowsOnlyAwayFromTheEndAndNotesWhatArrived() {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
