@@ -186,7 +186,8 @@ struct ConversationScroll<Content: View>: View {
                 .onScrollGeometryChange(for: ConversationViewport.self) { geometry in
                     ConversationViewport(
                         contentHeight: geometry.contentSize.height, height: geometry.containerSize.height,
-                        offset: geometry.contentOffset.y + geometry.contentInsets.top)
+                        offset: geometry.contentOffset.y + geometry.contentInsets.top,
+                        bottomInset: geometry.contentInsets.bottom)
                 } action: { _, viewport in
                     viewportChanged(viewport) { scrollTo($0, with: proxy) }
                 }

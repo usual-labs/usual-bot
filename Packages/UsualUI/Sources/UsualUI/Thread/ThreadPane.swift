@@ -282,6 +282,7 @@ struct ThreadPane: View {
             // The message box goes while a chat reloads, and the edit in it.
             .onChange(of: thread?.phase == .ready) { _, ready in
                 if !ready { editing = nil }
+                calling = CallTray.goesOn(calling, chatReady: ready)
             }
             #if DEBUG
                 // A call that hears a sound file (`CallFeed`) starts in the first chat that's ready.

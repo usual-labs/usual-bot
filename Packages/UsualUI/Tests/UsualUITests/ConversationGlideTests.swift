@@ -27,6 +27,39 @@ struct ConversationGlideTests {
         #expect(state.takeMotion() == .jump)
     }
 
+    /// The call's tray takes its room in one step. The height comes a report before the scroll
+    /// view has the inset, so the glide asked for then is held where it is; the inset landing is
+    /// the next report, and it goes to the end at once. Numbers from the Simulator's trace.
+    @Test(arguments: [false, true]) func roomThatComesInOneStepIsMadeWhenTheInsetLands(completedFirst: Bool) {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 2_069, height: 544, offset: 1_525, bottomInset: 214))
+        #expect(state.update(.init(contentHeight: 2_069, height: 498, offset: 1_525, bottomInset: 214)) == 1_571)
+        #expect(state.takeMotion() == .resize)
+        if completedFirst { state.glideCompleted(at: 1_571) }
+        #expect(state.update(.init(contentHeight: 2_069, height: 498, offset: 1_525, bottomInset: 260)) == 1_571)
+        #expect(state.takeMotion() == .jump)
+        // There: nothing more.
+        #expect(state.update(.init(contentHeight: 2_069, height: 498, offset: 1_571, bottomInset: 260)) == nil)
+    }
+
+    /// The scroll view stayed `.animating` after the glide it couldn't make: the inset landing
+    /// still goes to the end. One that has moved on its way is left to finish.
+    @Test func anInsetThatLandsGoesOnlyFromWhereTheGlideWasAsked() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 2_069, height: 544, offset: 1_525, bottomInset: 214))
+        #expect(state.update(.init(contentHeight: 2_069, height: 498, offset: 1_525, bottomInset: 214)) == 1_571)
+        _ = state.takeMotion()
+        _ = state.scrollingByHand(false, animating: true)
+        #expect(state.update(.init(contentHeight: 2_069, height: 498, offset: 1_525, bottomInset: 260)) == 1_571)
+
+        var moving = phone()
+        _ = moving.update(.init(contentHeight: 3_000, height: 700, offset: 2_300, bottomInset: 34))
+        #expect(moving.update(.init(contentHeight: 3_000, height: 333, offset: 2_300, bottomInset: 34)) == 2_667)
+        _ = moving.takeMotion()
+        _ = moving.update(.init(contentHeight: 3_000, height: 333, offset: 2_420, bottomInset: 34))
+        #expect(moving.update(.init(contentHeight: 3_000, height: 333, offset: 2_420, bottomInset: 401)) == nil)
+    }
+
     /// Read a little way up, the line at the bottom of the screen stays there as the keyboard
     /// comes up, in one frame as before: only following the end glides.
     @Test func theBottomLineJumpsWithTheKeyboard() {

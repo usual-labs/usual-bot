@@ -189,6 +189,13 @@ struct TrayVoice: View {
         let count = max(0, Int((size.width + pitch - dot) / pitch))
         let colour = look == .muted || look == .flat ? Self.grey : tint
         let step = Int(date.timeIntervalSinceReferenceDate * 12)
+        // iPhone: what's left of the slot goes half to each side, so the gaps to the picture and to
+        // the time match (16 and 12 pt, they were). The Mac's stay at the right, as they were.
+        #if os(iOS)
+            let right = max(0, size.width - CGFloat(count) * pitch + pitch - dot) / 2
+        #else
+            let right: CGFloat = 0
+        #endif
         for index in 0..<count {
             // From the right: 0 is the newest.
             let age = count - 1 - index
@@ -199,7 +206,7 @@ struct TrayVoice: View {
                 default: 0
                 }
             let height = min(max(dot, (4 + 18 * level) * scale), 22 * scale)
-            let x = size.width - dot - CGFloat(age) * pitch
+            let x = size.width - right - dot - CGFloat(age) * pitch
             let rect = CGRect(x: x, y: (size.height - height) / 2, width: dot, height: height)
             canvas.fill(Path(roundedRect: rect, cornerRadius: dot / 2), with: .color(colour))
         }

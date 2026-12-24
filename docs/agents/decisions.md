@@ -749,9 +749,9 @@ read at Hermes `2bd378ed1b`.
     tray's, not a system popover, which centres on its arrow and ran past the window's edge. A
     narrow window's box is narrower than the settings, so while they show the chat lies over the
     sidebar, which is otherwise over it (`TrayPopUpShown`).
-  - iPhone: the tray's room comes and goes in one step, and the conversation's own resize glide
-    is to carry the chat (`TrayAbove`, `grows: false`; at the chat's end it doesn't yet, see
-    UsualUI's known issues): grown a frame at a time, as the old bar's room was
+  - iPhone: the tray's room comes and goes in one step, and a chat at its end moves up with it
+    in the same frame, once the scroll view has the inset (`TrayAbove`, `grows: false`; UsualUI's
+    known issues): grown a frame at a time, as the old bar's room was
     once, the chat at its end jumped on single frames (#256). The tray fades in where it will
     stay and goes at once with its room, so it never shows outside the box. Its settings are a
     sheet at the medium detent ("Call Settings", ✕), the panel the old bar opened: a pop-up over

@@ -155,16 +155,17 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   as the old call bar came in at the top (12 fps clips missed it, 25 fps caught it; December 2026,
   Simulator). Read a little way up, the chat stayed still. So the call's tray in the message box
   takes its room at once and animates only its look (`TrayAbove`, `grows: false`): it fades in
-  place, and the conversation's own resize glide is to carry the chat (below). Find's bar
+  place, and the chat goes to its end when the room lands (below). Find's bar
   still animates with its inset.
-- **Open: on iPhone a call started at the chat's end hides its last 46 pt behind the tray.** The
-  policy sees the height drop (544.3 → 498.0 pt), following the end, and asks for a glide to the
-  new end; the scroll view doesn't move and reports nothing more, so the tray covers the newest row
-  for the whole call. Ending puts it right without a jump only because the call's line fills the
-  46 pt the tray gives back. Read a little way up, `keepingBottom` moves the chat in one frame, as
-  it should. Asking the same glide again 20 ms later didn't move it either (December 2026, iOS 27
-  Simulator, traced with a print in `viewportChanged`). Not tried: a jump instead of a glide when
-  the box's room changes in one step while following the end.
+- **On iPhone, room that comes in one step reaches the chat a report after its height.** The scroll
+  view reports the smaller height (544.3 → 498.0 pt) first, and the glide to the new end asked for
+  then can't go past the old inset: it doesn't move, and the scroll view stays `.animating`. The
+  inset lands about 25 ms later, in a report that changes nothing else, so a viewport without the
+  inset never heard of it: a call started at the chat's end left the newest 46 pt under the tray
+  for the whole call (December 2026, iOS 27 Simulator, traced in the scroll geometry's transform).
+  `ConversationViewport.bottomInset` makes that landing a report, and `update` goes to the end in
+  one frame when the chat hasn't moved since the glide was asked; `!isAnimating` can't be the test,
+  as the glide it couldn't make stays `.animating`. The Mac's viewport has no inset (always 0).
 - **The Mac's call tray moves the chat a frame behind the box.** The chat's room comes from the
   measured composer height, reported after the frame that grew it, so during the 0.25 s growth the
   newest message's gap to the tray runs up to about 9 pt short or long (traced in Debug,

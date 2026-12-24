@@ -54,6 +54,11 @@ struct CallTray: View {
 
     private var call: any CallEngine { session.call }
 
+    /// Whether the pane's call goes on as its chat's readiness changes. A chat that fails mid-call
+    /// (its sign-in gone, its Bot deleted) takes the box and the tray with it, which ends the call;
+    /// left on, the chat coming back built a new tray, and a new call took the microphone unasked.
+    static func goesOn(_ calling: Bool, chatReady: Bool) -> Bool { calling && chatReady }
+
     /// Around the row's controls, as around the box's: the box's one-line height.
     private var inset: CGFloat { Theme.zoomed(metrics.inset, for: dynamicTypeSize) }
 
@@ -151,7 +156,7 @@ struct CallTray: View {
             roomy: .init(
                 leading: inset, trailing: inset, gap: Theme.zoomed(metrics.gap, for: dynamicTypeSize),
                 buttonGap: Theme.zoomed(metrics.buttonGap, for: dynamicTypeSize)),
-            tight: .init(leading: inset, trailing: inset, gap: Theme.zoomed(4, for: dynamicTypeSize))
+            tight: metrics.tight
         ) {
             AgentAvatar(contact: still, size: metrics.avatar ?? buttonSize).hidesWhenSqueezed().callBarRole(.avatar)
             TrayVoice(look: voiceLook, heard: heard, tint: voiceTint)
@@ -351,10 +356,14 @@ struct TrayMetrics: Equatable {
     /// The picture at actual size, which `AgentAvatar` zooms; `nil` for the box's button size.
     var avatar: CGFloat?
     var timerFont: CGFloat
+    /// Squeezed (`CallBarRow`), not zoomed: the Mac's are the row's own.
+    var tight: CallBarRow.Spacing
 
-    static let mac = TrayMetrics(inset: 8, gap: 12, buttonGap: 8, avatar: MessageBoxMetrics.buttonSize, timerFont: 13)
+    static let mac = TrayMetrics(
+        inset: 8, gap: 12, buttonGap: 8, avatar: MessageBoxMetrics.buttonSize, timerFont: 13, tight: CallBarRow.tight)
     /// The box's 6 pt inset around 34 pt buttons: a 46 pt band.
-    static let phone = TrayMetrics(inset: 6, gap: 12, buttonGap: 8, avatar: nil, timerFont: 15)
+    static let phone = TrayMetrics(
+        inset: 6, gap: 12, buttonGap: 8, avatar: nil, timerFont: 15, tight: .init(leading: 6, trailing: 6, gap: 4))
     #if os(iOS)
         static let platform = phone
     #else

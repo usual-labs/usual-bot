@@ -203,14 +203,14 @@ final class CallSession {
 
     /// The same, for the trace: never words.
     var state: String {
-        CallBar.state(phase: call.phase, muted: call.muted, ear: hearing?.ear, waitsOnCard: waitsOnCard)
+        CallStatus.state(phase: call.phase, muted: call.muted, ear: hearing?.ear, waitsOnCard: waitsOnCard)
     }
 
     private var cards: Set<String> {
         Set(call.thread.approvals.map { "a\($0.id)" } + call.thread.secrets.map { "s\($0.id)" })
     }
 
-    var waitsOnCard: Bool { CallBar.waitsOnCard(cards: cards, before: cardsBefore) }
+    var waitsOnCard: Bool { CallStatus.waitsOnCard(cards: cards, before: cardsBefore) }
 }
 
 /// A call's time, from when it first came up: through an engine switch or a restart, which are
@@ -260,9 +260,8 @@ struct CallClock: Equatable {
     }
 }
 
-/// What a call is doing, in words for its trace and VoiceOver (`CallSession.state`). The call's
-/// old bar is gone (the call is a tray now, `CallTray`); its name stays with these.
-enum CallBar {
+/// What a call is doing, in words for its trace and VoiceOver (`CallSession.state`).
+enum CallStatus {
     static func state(phase: VoiceCall.Phase, muted: Bool, ear: CallEar?, waitsOnCard: Bool) -> String {
         switch phase {
         case .starting: return "connecting"

@@ -5,6 +5,9 @@ struct ConversationViewport: Equatable {
     var contentHeight: CGFloat
     var height: CGFloat
     var offset: CGFloat
+    /// iPhone: the room the scroll view has applied below the content (the box, the keys). It can
+    /// land a report after the height that asked for it; the Mac's is always 0.
+    var bottomInset: CGFloat = 0
 
     var end: CGFloat { max(contentHeight - height, 0) }
     var isNearEnd: Bool { offset >= end - 40 }
@@ -88,6 +91,8 @@ struct ConversationScrollState {
     private var gliding: CGFloat?
     /// That glide's animation is over and the scroll view didn't draw it (`glideCompleted`).
     private var glideNotDrawn = false
+    /// Where the chat was when that glide was asked for.
+    private var glideFrom: CGFloat?
     /// Something came at the end of this load (`arrived`), for the next growth to glide to.
     private var arrivalToGlide = false
     /// You sent a message: the growth it brings shows at once, as Send's own feedback.
@@ -145,6 +150,20 @@ struct ConversationScrollState {
         // A glide the scroll view didn't draw isn't coming: where it stopped is corrected as any
         // other move is, as before.
         if gliding != nil, glideNotDrawn, !isAnimating { gliding = nil }
+        // The room came in one step (the call's tray): the height came a report before the scroll
+        // view had the inset, so the glide it asked for was held where it was, and this report,
+        // the inset landing, changes nothing else. Without it the newest 46 pt rested under the
+        // tray for the whole call (iOS 27 Simulator, December 2026). Go there now, in one frame.
+        // The scroll view stayed `.animating` for the whole call after that glide: what's checked
+        // is that the chat hasn't moved since it was asked, not that nothing animates.
+        if followsEnd, let previous, let target = gliding, abs(viewport.offset - target) > 1,
+            viewport.offset == glideFrom, viewport.bottomInset != previous.bottomInset,
+            viewport.height == previous.height, viewport.contentHeight == previous.contentHeight
+        {
+            gliding = nil
+            motion = .jump
+            return viewport.end
+        }
         // Moved away from where the glide is going while the scroll view isn't drawing it: it
         // isn't going there. A chat reopened while it was gliding ended 330 pt short and was put
         // right only when the glide was overdue, in one frame (iOS 27 Simulator, December 2026).
@@ -190,6 +209,7 @@ struct ConversationScrollState {
         guard glides else { return offset }
         if let target = gliding, abs(target - offset) <= 1 { return nil }
         gliding = offset
+        glideFrom = viewport?.offset
         glideNotDrawn = false
         motion = kind
         return offset
