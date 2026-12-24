@@ -16,24 +16,34 @@ enum PictureActions {
         UTType(filenameExtension: (name as NSString).pathExtension)
     }
 
-    /// Puts the picture on the clipboard as itself, so it pastes as a picture.
-    @MainActor static func copy(_ data: Data, name: String) {
-        #if os(macOS)
-            let pasteboard = NSPasteboard.general
+    #if os(macOS)
+        /// Puts the picture on the clipboard as itself, so it pastes as a picture: its own bytes
+        /// under its own type first, so the message box attaches a PNG as that PNG, then the
+        /// `NSImage`'s TIFF for apps that only read that. The TIFF alone pasted as a re-encoded JPEG.
+        @MainActor static func copy(_ data: Data, name: String, to pasteboard: NSPasteboard = .general) {
             pasteboard.clearContents()
-            if let image = NSImage(data: data) {
-                pasteboard.writeObjects([image])
-            } else if let type = type(of: name) {
-                pasteboard.setData(data, forType: NSPasteboard.PasteboardType(type.identifier))
+            let image = NSImage(data: data)
+            guard let type = type(of: name), type.conforms(to: .image) else {
+                if let image { pasteboard.writeObjects([image]) }
+                return
             }
-        #else
+            let item = NSPasteboardItem()
+            item.setData(data, forType: NSPasteboard.PasteboardType(type.identifier))
+            if !type.conforms(to: .tiff), let tiff = image?.tiffRepresentation {
+                item.setData(tiff, forType: .tiff)
+            }
+            pasteboard.writeObjects([item])
+        }
+    #else
+        /// Puts the picture on the clipboard as itself, so it pastes as a picture.
+        @MainActor static func copy(_ data: Data, name: String) {
             if let type = type(of: name), type.conforms(to: .image) {
                 UIPasteboard.general.setData(data, forPasteboardType: type.identifier)
             } else {
                 UIPasteboard.general.image = UIImage(data: data)
             }
-        #endif
-    }
+        }
+    #endif
 
     #if os(macOS)
         /// Opens the picture's file in Preview, or in what opens pictures here when Preview is gone.
