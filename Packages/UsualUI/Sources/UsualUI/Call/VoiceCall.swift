@@ -89,6 +89,7 @@ final class VoiceCall: CallHearing {
 
     func start() async {
         guard phase == .starting else { return }
+        RealHardware.reach("speech recogniser and microphone (VoiceCall.start)")
         Trace.event(
             "call.start",
             "engine=on-device language=\(CallSettings.language.identifier(.bcp47)) local=\(recognizer?.supportsOnDeviceRecognition == true ? "yes" : "no")"
