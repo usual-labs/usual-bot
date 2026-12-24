@@ -39,9 +39,11 @@
         }
 
         final class Frames {
-            var box = CGRect.zero
-            var last = CGRect.zero
-            var conversation = CGRect.zero
+            var box = CGRect.zero { didSet { changes += 1 } }
+            var last = CGRect.zero { didSet { changes += 1 } }
+            var conversation = CGRect.zero { didSet { changes += 1 } }
+            /// How many times a frame came in: `layOut` waits until it stops.
+            var changes = 0
         }
 
         private struct Probe: ViewModifier {
@@ -65,7 +67,8 @@
         nonisolated static let widths: [CGFloat] = [288, 320, 420, 560, 768]
 
         private func layOut(
-            _ view: some View, width: CGFloat, zoom: DynamicTypeSize = .large, read: (NSView) -> Void = { _ in }
+            _ view: some View, width: CGFloat, zoom: DynamicTypeSize = .large, watching frames: Frames? = nil,
+            read: (NSView) -> Void = { _ in }
         ) {
             let window = NSWindow(
                 contentRect: NSRect(x: 0, y: 0, width: width, height: 900), styleMask: [.borderless],
@@ -80,10 +83,20 @@
                     // SwiftUI makes accessibility elements only with this on (`elements(in:)`).
                     .environment(\.accessibilityEnabled, true)
                     .dynamicTypeSize(zoom))
-            // Geometry changes reach the views on the run loop's next turns, not at once.
-            for _ in 0..<8 {
+            // Geometry changes reach the views on the run loop's next turns, not at once, and only
+            // when it has time to spare: in a full run other tests' work fills those turns, so a
+            // fixed count of them could end before the box took its height. Until the frames are
+            // still for a few turns, then.
+            var turns = 0
+            var still = 0
+            var seen = frames?.changes ?? 0
+            while turns < 8 || (frames != nil && still < 4 && turns < 400) {
                 window.contentView?.layoutSubtreeIfNeeded()
                 RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+                turns += 1
+                let now = frames?.changes ?? 0
+                still = now == seen ? still + 1 : 0
+                seen = now
             }
             if let content = window.contentView { read(content) }
             window.contentView = nil
@@ -139,8 +152,8 @@
         @Test(arguments: zooms) func theTrayIsABandOverTheBoxsRowAndTheRowIsAsItWas(zoom: DynamicTypeSize) {
             let plain = Frames()
             let calling = Frames()
-            layOut(box(tray: nil, frames: plain), width: 768, zoom: zoom)
-            layOut(box(tray: tray(), frames: calling), width: 768, zoom: zoom)
+            layOut(box(tray: nil, frames: plain), width: 768, zoom: zoom, watching: plain)
+            layOut(box(tray: tray(), frames: calling), width: 768, zoom: zoom, watching: calling)
             #expect(calling.box.width == plain.box.width)
             // 44 pt at actual size, and the box's one-line height at every zoom.
             if zoom == .large { #expect(plain.box.height == 44) }
@@ -152,8 +165,8 @@
         @Test func aNoticeGrowsTheTrayByItsLine() {
             let listening = Frames()
             let notice = Frames()
-            layOut(box(tray: tray(), frames: listening), width: 768)
-            layOut(box(tray: tray(FakeCall(notice: .notHeard)), frames: notice), width: 768)
+            layOut(box(tray: tray(), frames: listening), width: 768, watching: listening)
+            layOut(box(tray: tray(FakeCall(notice: .notHeard)), frames: notice), width: 768, watching: notice)
             #expect(notice.box.height > listening.box.height + 30)
             #expect(notice.box.width == listening.box.width)
         }
@@ -161,8 +174,8 @@
         @Test func theChatMovesUpByTheTrayAndKeepsItsGapAndWidth() {
             let plain = Frames()
             let calling = Frames()
-            layOut(Pane(calling: false, frames: plain) { tray() }, width: 900)
-            layOut(Pane(calling: true, frames: calling) { tray() }, width: 900)
+            layOut(Pane(calling: false, frames: plain) { tray() }, width: 900, watching: plain)
+            layOut(Pane(calling: true, frames: calling) { tray() }, width: 900, watching: calling)
             #expect(calling.conversation.width == plain.conversation.width)
             #expect(calling.last.size == plain.last.size)
             let gap = plain.box.minY - plain.last.maxY
