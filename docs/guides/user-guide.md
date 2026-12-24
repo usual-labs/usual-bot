@@ -935,9 +935,16 @@ Bot's name above the chat):
 - **Voice calls.** Tap the waveform button to call the Bot. It hears you, answers aloud as it
   writes, and stops when you talk over it. The conversation is saved in the chat as usual. In an
   On-device or Gateway call the Bot answers briefly, for speaking (Hermes 1.0.3 or later), and the
-  chat keeps your words as you said them. The call
-  bar above the message box has the transcript, mute, end and settings, where you pick the voice,
-  speed and engine:
+  chat keeps your words as you said them.
+
+  On the Mac the call is a tray on the message box: the box grows upward and the chat moves up
+  to make room. The tray shows the Bot's picture, its voice as bars, the call's time (it keeps
+  counting if you switch engines), then settings, mute and end. ⇧⌘H ends the call, and so does
+  switching chats or closing the window. When the call ends, a line such as **Voice call · 1:12**
+  stays in the chat. Your words show in the chat once your turn is sent, not while you speak. On
+  iPhone the call bar sits above the chat with the transcript, mute, end and settings.
+
+  Settings is where you pick the voice, speed and engine:
   - **On-device** speech uses Apple's speech recognition and voices. Free. Your words are
     recognised on the device when it has the language's speech model, otherwise by Apple's
     servers, as with dictation.
@@ -953,7 +960,7 @@ Bot's name above the chat):
     Gateway is never picked for you.
 
   If the call hears sound but not you for a few seconds, or two turns running have no words, a
-  line on the bar says so and what to try: speak up or move closer to the microphone, or check
+  line on the bar (on the Mac, above the tray) says so and what to try: speak up or move closer to the microphone, or check
   the call's language. **Use On-device** or **Use Gateway** there carries on with the other one,
   leaving the setting as it is. VoiceOver says what the call is doing (Listening, Hearing you,
   Didn't catch that, Thinking, Speaking or Muted) and reads the line when it comes. Muting partway

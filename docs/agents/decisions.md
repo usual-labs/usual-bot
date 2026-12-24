@@ -697,6 +697,17 @@ read at Hermes `2bd378ed1b`.
   only the route changes. Words that land mid-reply steer it as typed: Hermes's spoken steer
   (`voice_aside`) isn't sent. The note asks the model to say details are in the chat, which a
   spoken reply may not hold; Hermes's app does the same.
+- **On the Mac a call is a tray on the message box** (December 2026, the owner's mockups), not
+  the bar over the chat that iPhone keeps. The box's own glass grows a 44 pt band and a hairline
+  above its row. The chat's bottom room follows the growth on every frame (`Reveal` is an
+  animatable `Layout`, so the measured composer height changes per frame, not once), so the newest
+  message keeps its gap to the tray. A removed child has no height in a custom layout, so the
+  tray's and the notice line's last heights are held for the way out. The tray has no transcript:
+  your words show once your turn is sent, not while they're recognised. The call's time belongs
+  to the call (`CallSession`'s `CallClock`), from when it first comes up, so switching engines
+  doesn't restart it. When a call that came up ends, a local `Voice call · m:ss` row goes into the
+  transcript, after the reply if one is running, and is carried across reloads like a notice. It
+  isn't the gateway's, so another device doesn't see it.
 - **The device decides when your turn ends,** after 1.1 s of quiet on the microphone
   (`TurnDetector`). A gateway that can't stream sends no words until the end, so its words only
   keep a turn open. Each turn streams to `transcribe-stream` and, without final words, uploads as
