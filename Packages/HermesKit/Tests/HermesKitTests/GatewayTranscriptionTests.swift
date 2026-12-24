@@ -48,6 +48,7 @@ private final class FakeTranscriptionSocket: TranscriptionSocket, @unchecked Sen
 @MainActor
 private final class Heard {
     var words: [String] = []
+    var cantStream = 0
 }
 
 private final class OpenedSockets: Sendable {
@@ -152,15 +153,34 @@ struct GatewayTranscriptionTests {
     @Test func aGatewayThatCantStreamSaysSoAndTheRecordingIsUploaded() async {
         let socket = FakeTranscriptionSocket()
         socket.answer(#"{"type":"error","message":"no live STT for the configured provider"}"#)
-        let stream = transcriber(Self.ticket, socket: socket).stream(profile: "ops") { _ in }
+        let heard = Heard()
+        let stream = transcriber(Self.ticket, socket: socket).stream(
+            profile: "ops", onPartial: { _ in }, cantStream: { heard.cantStream += 1 })
         stream.push(Data([1, 0]))
         #expect(await stream.finish() == nil)
+        #expect(heard.cantStream == 1)
     }
 
     @Test func aSocketThatWontOpenMeansUploading() async {
-        let stream = transcriber(Self.ticket).stream(profile: nil) { _ in }
+        let heard = Heard()
+        let stream = transcriber(Self.ticket).stream(
+            profile: nil, onPartial: { _ in }, cantStream: { heard.cantStream += 1 })
         stream.push(Data([1, 0]))
         #expect(await stream.finish() == nil)
+        #expect(heard.cantStream == 1)
+    }
+
+    /// Live words came: an error after them isn't a gateway that can't stream.
+    @Test func anErrorAfterLiveWordsIsntCantStream() async throws {
+        let socket = FakeTranscriptionSocket()
+        socket.onEnd = { $0.answer(#"{"type":"error","message":"provider never finalized the transcript"}"#) }
+        let heard = Heard()
+        let stream = transcriber(Self.ticket, socket: socket).stream(
+            profile: "ops", onPartial: { heard.words.append($0) }, cantStream: { heard.cantStream += 1 })
+        socket.answer(#"{"type":"partial","text":"Check the"}"#)
+        try await waitUntilOnMain { !heard.words.isEmpty }
+        #expect(await stream.finish() == nil)
+        #expect(heard.cantStream == 0)
     }
 
     @Test func aStreamThatErrsAfterTheRecordingMeansUploading() async {

@@ -72,9 +72,6 @@ struct MessageBox: View {
     @State private var selection: TextSelection?
     @FocusState private var focused: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    #if os(macOS)
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    #endif
     @Environment(\.conversationTaps) private var conversationTaps
     /// Whether this box's window is the one you're at (`takePrefill`).
     @Environment(\.appearsActive) private var appearsActive
@@ -91,6 +88,11 @@ struct MessageBox: View {
     @State private var dictatingIn: Contact.ID?
     /// Push-to-talk is listening (`MicButton.Talk`): when it stops, what it heard sends.
     @State private var talking = false
+    /// iPhone: what a take still has to do in this chat (`DictationBar.Pending`).
+    @State private var pendingTake = DictationBar.Pending()
+    /// iPhone: the field has had focus a while with no keys up: a hardware keyboard's.
+    @State private var typesOnHardware = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.transcriber) private var transcriber
     #if DEBUG
         @Environment(\.dictationFake) private var dictationFakeHere
@@ -153,6 +155,48 @@ struct MessageBox: View {
             dictation.isActive || voiceNotes.isRecording || open && opensForTyping
         #else
             dictation.isActive || voiceNotes.isRecording || hasWrapped
+        #endif
+    }
+
+    /// The iPhone's dictation bar (`DictationBar`); the Mac's box stays as it was.
+    #if os(iOS)
+        static let dictationBar = true
+    #else
+        static let dictationBar = false
+    #endif
+    /// This box's: the platform's, or a Mac test's (`DictationFake.bar`).
+    private var dictationBar: Bool {
+        #if DEBUG
+            if let bar = dictationFake?.bar { return bar }
+        #endif
+        return Self.dictationBar
+    }
+    /// The bar is drawing this take: the field shows the words grey, untouchable, with no caret.
+    private var barDraws: Bool { dictationBar && dictation.isActive }
+    private var barWords: DictationBar.Words {
+        DictationBar.words(text, state: dictation.state, live: dictation.wordsLive)
+    }
+    /// The bar's own motion; none under Reduce Motion.
+    private var barMotion: Animation? { reduceMotion ? nil : .smooth(duration: 0.25) }
+    /// What decides the bar's row. Whatever else animates with it, its controls change at once.
+    private var rowKey: DictationBar.Row {
+        DictationBar.Row(
+            active: dictation.isActive, sending: dictation.sending, transcribing: transcribing,
+            says: !hasNothingToSay, running: isRunning)
+    }
+    private var keysUp: Bool {
+        #if os(iOS)
+            keyboardUp
+        #else
+            false
+        #endif
+    }
+    /// A hardware keyboard types in the field: the Mac's always, the iPhone's per `typesOnHardware`.
+    private var hardwareKeys: Bool {
+        #if os(iOS)
+            typesOnHardware
+        #else
+            true
         #endif
     }
 
@@ -219,25 +263,62 @@ struct MessageBox: View {
                         attaching?.attachments.append(contentsOf: $0)
                     }
                 )
-                .animation(.smooth(duration: 0.25), value: dictation.isActive)
                 // In the keyboard's own animation, which this change arrives in.
-                .onChange(of: keyboardUp) { _, up in open = up && focused }
+                .onChange(of: keyboardUp) { _, up in
+                    if up { typesOnHardware = false }
+                    let starts = dictationBar && !up && pendingTake.waitsForKeys(in: conversation)
+                    guard starts || dictationBar && up && dictation.awaitsKeys else {
+                        open = up && focused
+                        return
+                    }
+                    // A take starting or ending: a turn later, out of UIKit's block, where Core
+                    // Animation would fade the row into itself. A chat switch, or the box going,
+                    // meanwhile clears `pendingTake`, and nothing listens.
+                    let here = conversation
+                    Task { @MainActor in
+                        withAnimation(barMotion) {
+                            open = keyboardUp && focused
+                            if starts, pendingTake.startsOnKeysDown(in: here) { listen(in: here) }
+                            if !starts { dictation.keysUp() }
+                        }
+                    }
+                }
+                // Keys that never moved (none were up yet) don't hold the take.
+                .task(id: pendingTake.keysDownIn) {
+                    guard pendingTake.keysDownIn != nil else { return }
+                    try? await Task.sleep(for: .seconds(0.5))
+                    guard !Task.isCancelled, pendingTake.startsOnKeysDown(in: conversation) else { return }
+                    withAnimation(barMotion) { listen(in: conversation) }
+                }
+                .task(id: dictation.awaitsKeys) {
+                    guard dictation.awaitsKeys else { return }
+                    try? await Task.sleep(for: .seconds(0.6))
+                    guard !Task.isCancelled else { return }
+                    withAnimation(barMotion) { dictation.keysUp() }
+                }
+                .onChange(of: reduceMotion, initial: true) {
+                    if dictationBar { dictation.endMotion = barMotion }
+                }
                 .onChange(of: focused) { _, focused in
                     // Focus came to keys already up, or left with none up: no keyboard will move.
                     if focused == keyboardUp {
                         withAnimation(.smooth(duration: 0.25)) { open = focused }
                     }
+                    if !focused { typesOnHardware = false }
                 }
                 // A hardware keyboard raises no keys, so the box opens a moment after focus instead.
                 .task(id: focused) {
                     guard focused else { return }
                     try? await Task.sleep(for: .seconds(0.6))
-                    guard !Task.isCancelled, focused, !open else { return }
+                    guard !Task.isCancelled, focused else { return }
+                    if !keyboardUp { typesOnHardware = true }
+                    guard !open else { return }
                     withAnimation(.smooth(duration: 0.25)) { open = true }
                 }
             #endif
             .onDisappear {
                 talking = false
+                pendingTake = DictationBar.Pending()
                 dictation.leave()
                 voiceNotes.cancel()
             }
@@ -258,6 +339,17 @@ struct MessageBox: View {
             .onChange(of: dictation.state) { _, state in
                 if case .denied = state { talking = false }
             }
+            // A hardware keyboard gets its focus back once the take ends.
+            .onChange(of: dictation.isActive) { _, active in
+                if dictationBar, !active, pendingTake.refocuses(in: conversation) { focused = true }
+            }
+            // Stop on the bar: the words are in, so the keys come up to edit them.
+            .onChange(of: dictation.awaitsKeys) { _, waits in if dictationBar, waits { focused = true } }
+            .onChange(of: dictation.sending != nil) { _, sending in
+                if dictationBar, sending {
+                    AccessibilityNotification.Announcement(String(localized: "Sending")).post()
+                }
+            }
             // The words shown for it aren't read out, so VoiceOver hears it here.
             .onChange(of: transcribing) { _, transcribing in
                 if transcribing { AccessibilityNotification.Announcement(String(localized: "Transcribing")).post() }
@@ -265,6 +357,8 @@ struct MessageBox: View {
             // The next conversation gets its own text, and none of what was open over the last one.
             .onChange(of: conversation) {
                 talking = false
+                // Nothing of the last chat's take starts or refocuses in this one.
+                pendingTake = DictationBar.Pending()
                 dictation.leave()
                 voiceNotes.cancel()
                 videos.cancelAll()
@@ -364,13 +458,39 @@ struct MessageBox: View {
                 // At accessibility text sizes the text always gets the whole width.
                 ComposerLayout(
                     expanded: expanded || dynamicTypeSize.isAccessibilitySize, expandsAbove: expandsAbove,
-                    wrappedIndent: Self.expandedLeading - fieldLeading
+                    wrappedIndent: Self.expandedLeading - fieldLeading,
+                    fillSpacing: barDraws ? DictationBar.fillSpacing : nil
                 ) {
-                    if dictation.isActive {
+                    if dictationBar, let attaching, !voiceNotes.isRecording {
+                        // `+` stays under ✕, unseen: a menu put back plays its own appearing.
+                        ZStack {
+                            attachButton(attaching)
+                                .opacity(dictation.isActive ? 0 : 1)
+                                .allowsHitTesting(!dictation.isActive)
+                                .accessibilityHidden(dictation.isActive)
+                            if dictation.isActive {
+                                DictationCancelButton(dictation: dictation, cancel: cancelDictation, bar: true)
+                                    .testFrame("cancel")
+                            }
+                        }
+                        .modifier(DictationBar.Slot(row: rowKey, on: true))
+                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
+                        if dictation.isActive {
+                            DictationFill(dictation: dictation, bar: true)
+                                .padding(.trailing, DictationBar.stopShift)
+                                .testFrame("fill")
+                                .modifier(DictationBar.Slot(row: rowKey, on: true))
+                                .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
+                        }
+                    } else if dictation.isActive {
                         // ✕, then your voice, then Stop and Send.
-                        DictationCancelButton(dictation: dictation, cancel: cancelDictation)
+                        DictationCancelButton(dictation: dictation, cancel: cancelDictation, bar: dictationBar)
+                            .testFrame("cancel")
+                            .modifier(DictationBar.Slot(row: rowKey, on: dictationBar))
                             .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
-                        DictationWaveform(levels: dictation.levels, transcribing: transcribing)
+                        DictationFill(dictation: dictation, bar: dictationBar)
+                            .testFrame("fill")
+                            .modifier(DictationBar.Slot(row: rowKey, on: dictationBar))
                             .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
                     } else if voiceNotes.isRecording {
                         // ✕, then how long and how loud, then Stop.
@@ -379,26 +499,35 @@ struct MessageBox: View {
                         VoiceNoteLevels(recorder: voiceNotes)
                             .layoutValue(key: ComposerLayout.RoleKey.self, value: .fill)
                     } else if let attaching {
-                        AttachButton(
-                            add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote,
-                            addVideo: { name, load in
-                                videos.add(name: name, to: attaching.videoDestination, load: load)
-                            },
-                            fileLimit: attaching.fileLimit
-                        )
-                        .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
+                        attachButton(attaching)
+                            .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
                     }
-                    field
+                    ZStack(alignment: .leading) {
+                        field
+                        if barDraws, barWords == .hint || barWords == .preparing {
+                            // Only ever in a take: it goes as the words come, never beside them.
+                            DictationHint(
+                                preparing: barWords == .preparing, leading: fieldLeading, vertical: Self.fieldPadding
+                            )
+                            .transition(.identity)
+                        }
+                    }
+                    // Words first for VoiceOver, then ✕, your voice, Stop and Send.
+                    .accessibilitySortPriority(barDraws ? 2 : 0)
                     buttons
+                        .modifier(DictationBar.Slot(row: rowKey, on: dictationBar))
                         .layoutValue(key: ComposerLayout.RoleKey.self, value: .trailing)
                 }
                 switch dictation.state {
                 case .denied(let message):
                     DictationProblem(message: message, showsSettings: true, dismiss: dictation.dismissProblem)
                 case .failed(let message):
+                    // Goes at once with Try Again and Use On-device, as the row comes back.
                     DictationProblem(
-                        message: message, showsSettings: false, useOnDevice: useOnDevice,
-                        dismiss: dictation.dismissProblem)
+                        message: message, showsSettings: false, retries: retryRecording,
+                        dismiss: dictation.dismissProblem
+                    )
+                    .modifier(DictationBar.Slot(row: rowKey, on: dictationBar))
                 default:
                     EmptyView()
                 }
@@ -414,7 +543,8 @@ struct MessageBox: View {
                 // text: the field's padding and the box's edge took no taps. Buttons and chips
                 // take their own taps first.
                 .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
-                .onTapGesture { focused = true }
+                // While you dictate only the buttons act: the box has no tap of its own then.
+                .gesture(TapGesture().onEnded { focused = true }, isEnabled: !barDraws)
             #endif
             // The tray, grown out of the box frame by frame (`Reveal`), so the room the chat leaves
             // for the box follows it, and clipped to it. Under Reduce Motion it comes whole, and
@@ -631,16 +761,27 @@ struct MessageBox: View {
 
     private var field: some View {
         TextField(
-            transcribing ? "" : quotes?.wrappedValue.isEmpty == false ? String(localized: "Reply") : placeholder,
+            transcribing || barDraws
+                ? "" : quotes?.wrappedValue.isEmpty == false ? String(localized: "Reply") : placeholder,
             text: $text, selection: $selection, axis: .vertical
         )
         .textFieldStyle(.plain)
-        .textInputTint(hidesCursor: transcribing)
+        .textInputTint(hidesCursor: transcribing || barDraws)
         .scaledFont(size: Self.fontSize)
-        .lineLimit(1...8)
+        // The bar's field has every line, shown from its end (`FieldWords`).
+        .lineLimit(barDraws ? 1...1000 : 1...8)
+        // The bar's words are the field's own, grey while you dictate, and never between grey and ink.
+        .animation(nil) {
+            $0.foregroundStyle(barDraws ? AnyShapeStyle(Theme.secondaryInk) : AnyShapeStyle(.foreground))
+        }
+        .modifier(DictationBar.FieldWords(text: text, fontSize: Self.fontSize, on: barDraws, bar: dictationBar))
+        .testFrame("field")
+        .allowsHitTesting(!barDraws)
         // Where the words will land, in place of a row under the box.
         .overlay(alignment: .topLeading) {
-            if transcribing { TranscribingTail(text: text, fontSize: Self.fontSize).lineLimit(1...8) }
+            if transcribing, !barDraws {
+                TranscribingTail(text: text, fontSize: Self.fontSize).lineLimit(1...8)
+            }
         }
         .focused($focused)
         // Menu completion wins over sending. A handled key can still trigger onSubmit on iOS.
@@ -740,7 +881,11 @@ struct MessageBox: View {
                 if !inCall {
                     MicButton(
                         dictation: dictation, throughGateway: dictatesThroughGateway, talk: talk, talking: talking,
-                        sending: dictation.sending != nil, start: startDictation)
+                        sending: dictation.sending != nil, bar: dictationBar, start: startDictation
+                    )
+                    // Drawn left, not given room: the group keeps its width, so nothing slides as a take ends.
+                    .offset(x: barDraws ? -DictationBar.stopShift : 0)
+                    .testFrame("mic")
                 }
                 sendButton
             }
@@ -766,6 +911,7 @@ struct MessageBox: View {
             // In a chat, the call button holds the spot Send takes over once there's something to send.
             if let startCall, !isRunning {
                 CallStartButton(action: startCall)
+                    .testFrame("call")
             }
         } else {
             // While you dictate Send stays: it stops and sends what you said (`sendOnceHeard`).
@@ -780,7 +926,7 @@ struct MessageBox: View {
                             ? String(localized: "Stops dictation, then queues your message for when this reply ends")
                             : String(localized: "Sends when this reply ends"),
                         shortcut: queueShortcut, prominent: queuesOnly, dimsWhenOff: true,
-                        pressed: dictation.sending == true
+                        pressed: dictation.sending == true, spins: dictationBar, inTake: barDraws
                     ) { submit(queueing: true) }
                     .disabled(!canSubmit && dictation.sending != true)
                 }
@@ -788,15 +934,25 @@ struct MessageBox: View {
                     RoundButton(
                         systemImage: "arrow.up", label: String(localized: "Send"),
                         help: dictation.isActive ? String(localized: "Stops dictation and sends what you said") : nil,
-                        shortcut: sendShortcut, dimsWhenOff: true, pressed: dictation.sending == false
+                        shortcut: sendShortcut, dimsWhenOff: true, pressed: dictation.sending == false,
+                        spins: dictationBar, inTake: barDraws
                     ) { submit() }
                     .disabled(!canSubmit && dictation.sending != false)
+                    .testFrame("send")
                 }
             }
         }
     }
 
-    private var transcribing: Bool { dictation.state == .transcribing }
+    private func attachButton(_ attaching: AttachmentSending) -> some View {
+        AttachButton(
+            add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote,
+            addVideo: { name, load in videos.add(name: name, to: attaching.videoDestination, load: load) },
+            fileLimit: attaching.fileLimit)
+    }
+
+    /// Turning the recording into words; not once they're in and only the keys are awaited.
+    private var transcribing: Bool { dictation.state == .transcribing && !dictation.awaitsKeys }
 
     /// The one line under the box's attachments: a video or a dropped or pasted file that couldn't
     /// be added, videos being prepared, or files waiting for a reply to end. While a video's tile
@@ -838,16 +994,42 @@ struct MessageBox: View {
     private func startDictation(focusing: Bool) {
         let here = conversation
         dictatingIn = here
+        if dictationBar {
+            switch DictationBar.start(
+                tapped: focusing, keyboardUp: keysUp, focused: focused, hardwareKeys: hardwareKeys)
+            {
+            case .withKeysDown:
+                pendingTake.keysDownIn = here
+                focused = false
+            case .nowUnfocused:
+                pendingTake.refocusesIn = here
+                focused = false
+                withAnimation(barMotion) { listen(in: here) }
+            case .now:
+                withAnimation(barMotion) { listen(in: here) }
+            }
+        } else {
+            listen(in: here)
+            if focusing { focused = true }
+        }
+    }
+
+    private func listen(in here: Contact.ID) {
         dictation.start(
             after: text, ears: gatewayEars, current: { text },
             update: { words in
                 longPaste.expect(words)
-                text = words
+                // The bar's box grows a line at a time, in one transaction with the conversation
+                // above; not the words Send or ✕ end with, which go at once in the end's.
+                if dictationBar, dictation.sending == nil, !dictation.endsAtOnce {
+                    withAnimation(barMotion) { text = words }
+                } else {
+                    text = words
+                }
                 // The cursor follows the words, so you type on after them; the field would
                 // otherwise keep wherever it was, often the first character.
                 if dictatingIn == here { selection = TextSelection(insertionPoint: text.endIndex) }
             })
-        if focusing { focused = true }
     }
 
     private func startDictation() { startDictation(focusing: true) }
@@ -883,11 +1065,26 @@ struct MessageBox: View {
         dictation.cancel()
     }
 
-    /// "Use On-device", for a recording the gateway couldn't transcribe.
-    private var useOnDevice: (() -> Void)? {
-        guard dictation.canUseOnDevice else { return nil }
+    /// A recording the gateway couldn't transcribe: on iPhone Try Again (`retriable`), then Use On-device.
+    private var retryRecording: [DictationProblem.Retry] {
+        guard dictation.keptRecording else { return [] }
         let dictation = dictation
-        return { dictation.useOnDevice() }
+        let bar = dictationBar
+        let onDevice = DictationProblem.Retry(
+            title: String(localized: "Use On-device"), hint: String(localized: "Transcribes it on this device")
+        ) {
+            // The bar comes back at once: animated, its row slid down from the idle one's place.
+            if bar {
+                withTransaction(\.disablesAnimations, true) { dictation.useOnDevice() }
+            } else {
+                dictation.useOnDevice()
+            }
+        }
+        guard bar, dictation.retriable else { return [onDevice] }
+        let again = DictationProblem.Retry(
+            title: String(localized: "Try Again"), hint: String(localized: "Sends the recording to your gateway again")
+        ) { withTransaction(\.disablesAnimations, true) { dictation.transcribeAgain() } }
+        return [again, onDevice]
     }
 
     private var dictatesThroughGateway: Bool {
@@ -1104,22 +1301,53 @@ private struct RoundButton: View {
     var dimsWhenOff = false
     /// Pressed while dictating: held down until the words are in and it sends, and not again.
     var pressed = false
+    /// Pressed, a spinner takes the arrow's place rather than the button being held down: the
+    /// iPhone's dictation bar.
+    var spins = false
+    /// A take is running: Send and Queue come and go at once (`TakeSwap`), not with `main`'s fade.
+    var inTake = false
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
-            ComposerGlyph(systemImage: systemImage, scale: 12, weight: .bold, prominent: prominent)
+            ComposerGlyph(
+                systemImage: systemImage, scale: 12, weight: .bold, prominent: prominent, spinning: pressed && spins)
         }
         .composerGlass(prominent: prominent)
+        // The bar's Send and its spinner are two buttons: the glass style would fade one into the other.
+        .modifier(SpinSwap(on: spins, spinning: pressed && spins, inTake: inTake))
         .opacity(prominent && dimsWhenOff && !isEnabled ? 0.4 : 1)
-        .scaleEffect(pressed ? 0.86 : 1)
-        .animation(.snappy(duration: 0.15), value: pressed)
+        .scaleEffect(pressed && !spins ? 0.86 : 1)
+        // The bar's Send turns into its spinner at once.
+        .animation(spins ? nil : .snappy(duration: 0.15), value: pressed)
         .allowsHitTesting(!pressed)
         .accessibilityValue(pressed ? Text("Sending once transcribed") : Text(verbatim: ""))
         .accessibilityLabel(Text(label))
         .tip(label, shortcut: shortcut, hint: false)
         .accessibilityHint(Text(verbatim: TipShortcut.said(help ?? label, shortcut)))
+    }
+}
+
+/// `RoundButton`'s arrow and spinner as two views; off (the Mac, a reply's Stop), as on `main`.
+private struct SpinSwap: ViewModifier {
+    let on: Bool
+    let spinning: Bool
+    let inTake: Bool
+
+    func body(content: Content) -> some View {
+        if on { content.id(spinning).modifier(TakeSwap(inTake: inTake)) } else { content }
+    }
+}
+
+extension View {
+    /// Debug builds: where this control is, for a test that asks (`TestFrame`).
+    func testFrame(_ name: String) -> some View {
+        #if DEBUG
+            modifier(TestFrame(name: name))
+        #else
+            self
+        #endif
     }
 }
 

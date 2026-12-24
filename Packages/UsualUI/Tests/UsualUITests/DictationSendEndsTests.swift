@@ -29,8 +29,8 @@
             try await listening()
             dictation.stop()
             ears.fails()
-            await turns { dictation.canUseOnDevice }
-            try #require(dictation.canUseOnDevice)
+            await turns { dictation.keptRecording }
+            try #require(dictation.keptRecording)
         }
 
         @Test func sendDuringUseOnDeviceSendsOnceTheWordsLand() async throws {

@@ -17,6 +17,8 @@ struct ComposerLayout: Layout {
     var wrappedIndent: CGFloat = 0
     var spacing: CGFloat = 8
     var rowSpacing: CGFloat = 4
+    /// Between `fill` and the views either side of it, where it isn't `spacing`.
+    var fillSpacing: CGFloat?
 
     /// `fill` shows only expanded.
     enum Role { case leading, text, fill, trailing }
@@ -63,8 +65,9 @@ struct ComposerLayout: Layout {
         let indent = wraps ? wrappedIndent : 0
         if wraps { text = fitting(.text, width - indent) }
         if expanded || wraps {
-            let fillX = hasLeading ? leading.width + spacing : 0
-            let fillWidth = max(0, width - fillX - trailing.width - spacing)
+            let fillSpacing = fillSpacing ?? spacing
+            let fillX = hasLeading ? leading.width + fillSpacing : 0
+            let fillWidth = max(0, width - fillX - trailing.width - fillSpacing)
             let fill = fitting(.fill, fillWidth)
             let row = max(leading.height, trailing.height, fill.height)
             let height = text.height + rowSpacing + row

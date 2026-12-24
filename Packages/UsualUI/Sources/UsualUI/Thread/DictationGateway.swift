@@ -5,8 +5,8 @@ import SwiftUI
 
 /// Gateway dictation: the microphone is recorded on the device while the Bot's speech-to-text
 /// hears it live, if the gateway streams; when you stop, the live words are final, or the
-/// recording is uploaded. A failure keeps the recording so On-device can try it. Nothing falls
-/// back on its own: you chose where your voice goes.
+/// recording is uploaded. A failure keeps the recording to try again: the gateway once more on
+/// iPhone, On-device on the Mac. Nothing falls back on its own: you chose where your voice goes.
 extension Dictation {
     /// Gateway dictation stops by itself after this long, and transcribes what it has.
     static let limit: Duration = .seconds(600)
@@ -28,10 +28,15 @@ extension Dictation {
             guard state == .starting else { return }  // Stopped while asking.
             let job = GatewayJob(ears: ears, prefix: prefix, current: current, update: update)
             do {
-                try job.begin { [weak self, weak job] level in
-                    guard let self, let job, self.gateway === job else { return }
-                    self.hear(level)
-                }
+                try job.begin(
+                    onLevel: { [weak self, weak job] level in
+                        guard let self, let job, self.gateway === job else { return }
+                        self.hear(level)
+                    },
+                    cantStream: { [weak self, weak job] in
+                        guard let self, let job, self.gateway === job else { return }
+                        self.wordsLive = false
+                    })
             } catch {
                 state = .failed(Self.describe(error))
                 return
@@ -45,13 +50,27 @@ extension Dictation {
     /// Stops the microphone and turns the recording into words.
     func finishGateway() {
         guard let job = gateway else {
-            state = .idle
+            land()
             settle()
             return
         }
         job.limit?.cancel()
         job.end()
         secondsLeft = nil
+        transcribe(job)
+    }
+
+    /// Sends a gateway failure's kept recording to the gateway again (iPhone's Try Again). The
+    /// words land in the box; nothing is sent unless Send waits on them.
+    func transcribeAgain() {
+        guard keptRecording, retriable, let job = gateway else { return }
+        keptRecording = false
+        retriable = false
+        transcribe(job)
+    }
+
+    /// The recording's words from the gateway, into the box; a failure keeps the recording.
+    private func transcribe(_ job: GatewayJob) {
         state = .transcribing
         job.work = Task { [weak self] in
             do {
@@ -60,7 +79,7 @@ extension Dictation {
                 if !Task.isCancelled { job.deliver(words) }
                 guard let self, self.gateway === job else { return }
                 self.gateway = nil
-                self.state = .idle
+                self.land()
                 self.settle()
             } catch {
                 guard let self, !Task.isCancelled, !job.detached, self.gateway === job else {
@@ -68,7 +87,8 @@ extension Dictation {
                     return
                 }
                 job.release()
-                self.canUseOnDevice = true
+                self.keptRecording = true
+                self.retriable = Self.canTryAgain(after: error)
                 self.state = .failed(GatewayTranscriber.problem(for: error))
                 self.settle()
             }
@@ -84,14 +104,15 @@ extension Dictation {
         job.close()
         gateway = nil
         secondsLeft = nil
-        canUseOnDevice = false
+        keptRecording = false
         state = .idle
     }
 
     /// Transcribes the recording the gateway couldn't, with Apple's recognizer.
     func useOnDevice() {
-        guard canUseOnDevice, let job = gateway else { return }
-        canUseOnDevice = false
+        guard keptRecording, let job = gateway else { return }
+        keptRecording = false
+        retriable = false
         state = .transcribing
         let permission = permission
         let recognize = recognizeFile
@@ -123,11 +144,18 @@ extension Dictation {
 
     /// Forgets a recording kept for On-device.
     func discardKeptRecording() {
-        if canUseOnDevice, let job = gateway {
+        if keptRecording, let job = gateway {
             job.close()
             gateway = nil
         }
-        canUseOnDevice = false
+        keptRecording = false
+        retriable = false
+    }
+
+    /// Whether the gateway may yet transcribe a recording it just couldn't: not one too long for
+    /// it, nor one that couldn't be read from the device.
+    static func canTryAgain(after error: any Error) -> Bool {
+        !(error is GatewayRecording.Problem) && !(error is CocoaError)
     }
 
     /// The last seconds before `limit`, then the stop.
@@ -193,9 +221,11 @@ extension Dictation {
 protocol GatewayEars: AnyObject {
     /// What stops it listening (the microphone is off for the app), asked before `begin`.
     func permissionProblem() async -> String?
-    /// Starts hearing: live words, where the gateway streams them, go to `onWords`.
-    func begin(onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void)
-        throws
+    /// Starts hearing: live words, where the gateway streams them, go to `onWords`, and
+    /// `cantStream` hears, before any live words, that none will come.
+    func begin(
+        onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void,
+        cantStream: @escaping @MainActor () -> Void) throws
     /// Stops the microphone; the recording is complete.
     func end()
     /// The live words if the stream gave them, else the uploaded recording's. Empty: nothing heard.
@@ -228,10 +258,11 @@ final class GatewayMicrophone: GatewayEars {
     func permissionProblem() async -> String? { await Dictation.permissionProblem(speech: false) }
 
     /// Opens the stream and starts the microphone.
-    func begin(onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void)
-        throws
-    {
-        let stream = transcriber.stream(profile: profile, onPartial: onWords)
+    func begin(
+        onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void,
+        cantStream: @escaping @MainActor () -> Void
+    ) throws {
+        let stream = transcriber.stream(profile: profile, onPartial: onWords, cantStream: cantStream)
         do {
             let recording = try GatewayRecording(onPCM: { stream.push($0) }, onLevel: onLevel)
             self.stream = stream
@@ -299,7 +330,7 @@ final class GatewayJob {
     }
 
     /// Starts hearing; live words go in the box while it's as they last left it.
-    func begin(onLevel: @escaping @MainActor (Double) -> Void) throws {
+    func begin(onLevel: @escaping @MainActor (Double) -> Void, cantStream: @escaping @MainActor () -> Void) throws {
         try ears.begin(
             onWords: { [weak self] words in
                 guard let self, !words.isEmpty,
@@ -307,7 +338,7 @@ final class GatewayJob {
                 else { return }
                 shown = text
                 update(text)
-            }, onLevel: onLevel)
+            }, onLevel: onLevel, cantStream: cantStream)
     }
 
     func end() { ears.end() }
