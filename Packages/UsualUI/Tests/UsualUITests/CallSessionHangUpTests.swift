@@ -2,6 +2,7 @@ import Foundation
 import HermesKit
 import Observation
 import Testing
+import WebKit
 
 @testable import HermesKit
 @testable import UsualUI
@@ -75,6 +76,20 @@ struct CallSessionHangUpTests {
         #expect(session.isOver)
         #expect(session.call.phase == .ended)
         if started > 0 { #expect(engine.phase == .ended) }
+    }
+
+    /// Automatic choice (`""`) also waits on the gateway.
+    @Test func hangingUpWhileAutomaticChoiceAsksTheGatewayStartsNothing() async throws {
+        let live = Gate()
+        let made = FakeCall()
+        let session = session(choice: "", live: live, engine: made)
+        let begun = Task { await session.begin() }
+        try await poll("the gateway to be asked for automatic choice") { live.isWaiting }
+        #expect(session.hangUp() == nil)
+        live.open()
+        _ = await begun.value
+        atRest(session, engine: made, started: 0)
+        #expect(!(session.call === made))
     }
 
     /// `hooks.liveStatus` (`await ask()`): hang up while the gateway answers.
@@ -178,6 +193,30 @@ struct CallSessionHangUpTests {
         _ = await begun.value
         atRest(session, engine: made, started: 1)
         #expect(session.call === made)
+    }
+
+    /// GPT-Live's own permission wait: hang up while the prompt is up, and load nothing.
+    @Test func endingWhileLiveCallAsksForTheMicrophoneLoadsNothing() async throws {
+        let start = Gate()
+        let call = LiveCall(
+            thread: ChatThread(contactID: "forge") { nil }, profile: "forge",
+            service: VoiceLiveService(auth: { nil }))
+        var asked = false
+        call.permissionForTesting = {
+            asked = true
+            await start.wait()
+            return true
+        }
+        let session = CallSession(engine: call)
+        let begun = Task { await session.begin() }
+        try await poll("the microphone prompt") { asked }
+        #expect(session.hangUp() == nil)
+        start.open()
+        _ = await begun.value
+        #expect(session.isOver)
+        #expect(call.phase == .ended)
+        #expect(!call.webView.isLoading)
+        #expect(call.webView.url == nil)
     }
 
     /// Hang up mid-wait, then a second call: it starts once.
