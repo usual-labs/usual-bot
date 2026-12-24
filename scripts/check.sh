@@ -32,12 +32,12 @@ checks() {
     python3 -m unittest discover -s Integrations/usual-bot/tests
     python3 -m unittest discover -s scripts/tests -p 'test_*.py'
     swift_test 300 --package-path Packages/HermesKit
-    swift_test 660 --package-path Packages/UsualUI
+    swift_test 900 --package-path Packages/UsualUI
 }
 
 # `swift test`, and on CI ended with where it's stuck once it prints nothing for <limit> seconds
-# (`quiet-watch.sh`). The limits are about twice the longest quiet in a passing CI run: under a
-# minute for HermesKit, and 317 s for UsualUI, whose results come in a burst near the end.
+# (`quiet-watch.sh`). The longest quiet in passing CI runs: under a minute for HermesKit, and
+# 253–329 s over nine runs for UsualUI, whose results come in a burst near the end.
 swift_test() {
     limit=$1
     shift

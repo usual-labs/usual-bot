@@ -78,7 +78,7 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   never reported, so the whole process stopped, not only the main actor. A run with one
   cooperative thread (`LIBDISPATCH_COOPERATIVE_POOL_STRICT=1`) passed, so no pool thread waits on
   another. Not explained. On CI, `scripts/quiet-watch.sh` now ends a `swift test` that prints
-  nothing for 5 minutes (UsualUI: 11, as a passing run is quiet for up to 317 s) and prints `ps -M`,
+  nothing for 5 minutes (UsualUI: 15, as a passing run is quiet for up to 329 s) and prints `ps -M`,
   a `sample` of the test process and the tests still running first: read those if it recurs.
 - **A scripted gateway answers off the main actor.** A canonical link closes its socket when a
   call's ping goes unanswered for 19 s (`JSONRPCChannel.probe`), and a `FakeSocket` handed out by

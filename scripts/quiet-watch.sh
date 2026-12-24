@@ -47,15 +47,6 @@ while [ ! -e "$dir/status" ]; do
     echo "---- Threads (ps -M) of $pids"
     # shellcheck disable=SC2086 # one PID a word
     ps -M -p "$(echo $pids | tr ' ' ',')"
-    for p in $pids; do
-        case $(ps -o comm= -p "$p") in
-            *swiftpm-testing* | *xctest*)
-                echo "---- sample $p 5"
-                "$sampler" "$p" 5 -file "$dir/sample-$p.txt"
-                [ -f "$dir/sample-$p.txt" ] && cat "$dir/sample-$p.txt"
-                ;;
-        esac
-    done
     echo "---- The last 40 lines it printed"
     tail -n 40 "$out"
     echo "---- Tests that started and didn't finish"
@@ -69,6 +60,20 @@ while [ ! -e "$dir/status" ]; do
         }
         END { for (name in open) print name }
     ' "$out" | sort
+    # Last: it's the one step not yet tried on a runner, so if it hangs or is refused, the rest is
+    # already in the log.
+    for p in $pids; do
+        case $(ps -o comm= -p "$p") in
+            *swiftpm-testing* | *xctest*)
+                echo "---- sample $p 5"
+                if "$sampler" "$p" 5 -file "$dir/sample-$p.txt"; then
+                    [ -f "$dir/sample-$p.txt" ] && cat "$dir/sample-$p.txt"
+                else
+                    echo "sample $p failed (exit $?)"
+                fi
+                ;;
+        esac
+    done
     echo "==== End of the evidence"
 
     # shellcheck disable=SC2086
