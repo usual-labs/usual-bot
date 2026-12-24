@@ -323,6 +323,8 @@ final class Dictation {
     }
 
     static func permissionProblem(speech: Bool = true) async -> String? {
+        RealHardware.reach(
+            speech ? "speech recogniser and microphone (permissionProblem)" : "microphone (permissionProblem)")
         if speech {
             // `@Sendable`: the answer comes on a background queue, and a closure made here would
             // otherwise be main-actor isolated and stop the app when it runs there.
@@ -428,6 +430,7 @@ private final class SpeechSession: SpeechRecording, @unchecked Sendable {
     private var task: SFSpeechRecognitionTask?
 
     init(callbacks: SpeechCallbacks) throws {
+        RealHardware.reach("speech recogniser and microphone (dictation)")
         let onText = callbacks.onText
         let onLevel = callbacks.onLevel
         let onEnd = callbacks.onEnd

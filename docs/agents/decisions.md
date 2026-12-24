@@ -437,14 +437,13 @@ read at Hermes `2bd378ed1b`.
   and a text field gets Markdown. The sort isn't kept: it goes with the card, and the expanded view
   starts from the card's sort without handing its own back.
 - **No Sources row under a reply** (removed December 2026, the owner's call: a row of page cards
-  under every searched answer took too much attention). Links are to go inline in the reply's text
-  instead, which means changing the Mac's text view per answer (see the chips below). Until then,
-  what the Bot searched and read shows only as its tool rows in the Advanced view. An offline cache
-  written before the removal still holds each search step's `sources`; `ToolStep`'s synthesized
-  decoding ignores the key, and the next save drops it.
+  under every searched answer took too much attention). Links are inline in the reply's text instead
+  (below). What the Bot searched and read shows only as its tool rows in the Advanced view. An
+  offline cache written before the removal still holds each search step's `sources`; `ToolStep`'s
+  synthesized decoding ignores the key, and the next save drops it.
 - **No page card for a link** (removed December 2026 with Sources, the owner's call: a reply's
-  cards weighed more than its words). A link shows only in the reply's text until links are drawn
-  inline, so a bare address no longer gets its page's title. No page is fetched for a link any
+  cards weighed more than its words). A link shows only in the reply's text, so a bare address
+  never gets its page's title. No page is fetched for a link any
   more (the LinkPresentation lookup is gone). What still leaves the device for a message's links:
   a post on X's lookup, which goes to X, and a pull request's or issue's state, which goes to the
   Bot's own Hermes (both below). A reply's web images still load from their sites.
@@ -458,16 +457,48 @@ read at Hermes `2bd378ed1b`.
   card keeps waiting so it's asked again on reconnect. X answers some posts only with a
   `token`, whatever its value, so the app works it out as the embed script does. The data has no
   repost or view counts. The demo's post is made up and asks X nothing.
-- **Pull requests and issues get a state chip from the Bot's own Hermes** (`TrackedLinkChip`,
-  `TrackedLinkStore`). Hermes 1.0's `GET /api/git/github-pr` and `/api/linear/issue` answer with the
-  profile's `GH_TOKEN`/`gh` login or `LINEAR_API_KEY`, so the app holds no tokens; `profile` is the
-  chat's Bot, or in a room the member that wrote the reply. Nothing leaves for a third party, so no
-  switch turns it off. Asked only once the chip is in sight, never in the background; answers kept
-  5 minutes per gateway and Bot, a failure 2 minutes. A failure shows no chip, only the link in the
-  text; offline the chip stays, without a state, so it's asked again on reconnect. The route's 404 says
-  "Not Found" (FastAPI's own) where a missing pull request says why, so `isMissingRoute` tells them
-  apart; that, or a page where JSON was expected, stops asking that gateway until sign-out. The
-  chips sit under the reply, not inline: inline would mean rebuilding the Mac's text view per answer.
+- **A link in a reply reads as an icon and a short label** (`InlineLink`, the owner's pick of 23
+  December 2026; Mac only so far, the iPhone keeps the address in blue and the chips under the reply
+  until its own change). A pull request or issue reads as "#128", a Linear issue as "DOC-42", a page
+  as its site plus a path of words ("docs.example.com/write"), or the site alone when the path holds
+  an id, a hash, a number, a file name or a query, cut in its middle past 28 characters. A Markdown
+  link keeps its words. Mail, `usualbot://` and file links keep their words and get no icon. The
+  label is in the words' own colour, underlined under the label only; the icon says the kind, and a
+  pull request's state colours it. Nothing is fetched for a page, so a page has no title.
+  - **What's copied and found is what was written.** The text view holds the icon (an attachment),
+    a word joiner (so the icon never ends a line alone) and the label, with the written words on the
+    whole range (`WrittenLink`). Copy, Reply's quote and Find read those (`WrittenText`), never the
+    label: a selection touching a shortened link copies its address whole, and Find counts what
+    `FindText` counts and marks a match inside an address on the whole link, once. A Markdown
+    link's own words map one to one, so Find marks just the words it matched. ⌘C, drag and Services
+    write each pasteboard type by itself (`writeSelection(to:type:)`), so every ⌘C's plain text
+    is now `selectedWords` (list markers, no layout tabs), links or not. With a link in the
+    selection the rich text is rebuilt as written (`writtenRichText`): each link in its own words or
+    its address, linked, with the icon and the marks around a label gone, everything else as
+    AppKit writes it. `attributedSubstring(forProposedRange:)` and the selection's accessibility
+    text give the written words too, but which of Look Up, Translate, Share and Speech read them is
+    AppKit's and not shown; Look Up's and Translate's menu titles are rewritten to the written
+    words, and the icon is no attachment to Quick Look.
+  - **A card says what the label hides.** After the tooltip's delay a pull request, an issue, an
+    address cut short or a link with words of its own shows a card (state, title and repository;
+    a page's site and full address). An address shown whole gets none. The system's link tooltip
+    is off, since it said the address a second time. The card belongs to the text it came from and
+    goes when that text leaves, its link changes, a key is pressed, or the window or app loses focus.
+  - **Detected words are dotted, a link underlined**, at the same place and ink: dates, places,
+    phone numbers and paths alike, so none beside a link reads as a stronger link.
+- **A pull request's state comes from the Bot's own Hermes** (`TrackedLinkStore`). Hermes 1.0's `GET
+  /api/git/github-pr` and `/api/linear/issue` answer with the profile's `GH_TOKEN`/`gh` login or
+  `LINEAR_API_KEY`, so the app holds no tokens; `profile` is the chat's Bot, or in a room the member
+  that wrote the reply. Nothing leaves for a third party, so no switch turns it off. Asked only once
+  the words are in sight, never in the background, at most six a text; answers kept 5 minutes per
+  gateway and Bot, a failure 2 minutes. Offline the icon shows without a state, and it's asked again
+  on reconnect. The route's 404 says "Not Found" (FastAPI's own) where a missing pull request says
+  why, so `isMissingRoute` tells them apart; that, or a page where JSON was expected, stops asking
+  that gateway until sign-out. On the Mac an answer changes only the icon's symbol and colour in
+  place (the icon keeps its size), so it never rebuilds the text or drops a selection; this is what
+  kept the state in chips under the reply before. On iPhone it's still a chip (`TrackedLinkChip`)
+  under the reply. Hermes has no route for a GitHub issue, so an issue's icon stays grey: green
+  would say "open" without knowing it.
 - **Dates, places, phone numbers and file paths act on a tap or click** (`DetectedText`), in
   replies and your own messages, chats and rooms, the ⌥Space panel too. Found once per message
   and text, off the main actor (the data detector is slow next to drawing a row), and not while a
@@ -697,6 +728,35 @@ read at Hermes `2bd378ed1b`.
   only the route changes. Words that land mid-reply steer it as typed: Hermes's spoken steer
   (`voice_aside`) isn't sent. The note asks the model to say details are in the chat, which a
   spoken reply may not hold; Hermes's app does the same.
+- **On the Mac a call is a tray on the message box** (December 2026, the owner's mockups), not
+  the bar over the chat that iPhone keeps. The box's own glass grows a 44 pt band and a hairline
+  above its row. The chat's bottom room follows the growth on every frame (`Reveal` is an
+  animatable `Layout`, so the measured composer height changes per frame, not once), so the newest
+  message keeps its gap to the tray. What grows is clipped to the box and fades in place; it
+  stays in the layout while its content comes and goes (`RevealSlot`), because a removed child has
+  no height to shrink from. The tray has no transcript: your words show once your turn is sent,
+  not while they're recognised. Its settings are the app's pop-up glass over the box, right edge
+  on the tray's, not a system popover, which centres on its arrow and ran past the window's edge.
+  A narrow window's box is narrower than the settings, so while they show the chat lies over the
+  sidebar, which is otherwise over it (`TrayPopUpShown`).
+  Its buttons' tooltips go over the box's top, as the box's others do, each over its own button.
+  When the tray comes or goes, the box and the bars over it slide under a pointer left still: for
+  the slide and one double-click's time, one plain left press at that point is dropped with its
+  mouse-up, and the control's tooltip waits (`PointerHold`); a drag from it past 3 pt gets the press
+  back (AppKit calls a click's slight movement a drag, which stays dropped), and anything else goes through and ends the hold. The call's time belongs to the call
+  (`CallSession`'s `CallClock`), from when it first comes up, without the time it spent failed,
+  so switching engines doesn't restart it. Every engine change and the hang-up raise one
+  generation: whatever comes back from a wait on the gateway to find it raised ends the engine it
+  made, so only the newest is ever on, and none after a hang-up.
+- **A call that came up leaves a local `Voice call · m:ss` row in its own chat,** however it ends,
+  written through the call's own thread, since a chat switch ends it after the pane has moved
+  on. It's in at once: during a reply, before the turn's rows, after your words, so it can't cut
+  the reply in two (waiting for the reply's end lost it behind a long one). Just in, it grows as
+  the tray goes, which gives up as much room, so the chat above stays put; its gap in the
+  transcript stack grows with it (`growsIn`), or the gap alone moved the chat 12 pt at once. It isn't news (no New
+  messages, unread or notification), and is put back on a reload after the nearest row the
+  gateway's history has, past Stopped lines, notices and the app's other rows. It isn't the
+  gateway's, so another device doesn't see it. The Mac only for now: iPhone's demo has none.
 - **The device decides when your turn ends,** after 1.1 s of quiet on the microphone
   (`TurnDetector`). A gateway that can't stream sends no words until the end, so its words only
   keep a turn open. Each turn streams to `transcribe-stream` and, without final words, uploads as

@@ -445,6 +445,8 @@ struct ContactsSplitView<Footer: View>: View {
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         /// ⌘ is held, so the sidebar shows which number opens each chat.
         @State private var commandHeld = false
+        /// A call's settings are open, and may reach over the sidebar (`TrayPopUpShown`).
+        @State private var trayPopUpShown = false
         /// The open chat, reopened at the next launch.
         @AppStorage(AppModel.selectedContactKey) private var selection: Contact.ID?
     #else
@@ -656,6 +658,8 @@ struct ContactsSplitView<Footer: View>: View {
                     // past the list's edge (`SlideClock`).
                     .zIndex(1)
                 detailPane
+                    .onPreferenceChange(TrayPopUpShown.self) { trayPopUpShown = $0 }
+                    .zIndex(trayPopUpShown ? 2 : 0)
             }
             // The rail's card for the chat under the pointer, over the conversation.
             .railHoverCards()

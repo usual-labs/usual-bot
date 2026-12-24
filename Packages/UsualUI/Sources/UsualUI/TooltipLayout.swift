@@ -125,6 +125,8 @@ enum TooltipTiming {
         var monitor: (Bool) -> Void
         /// Whether the pointer is still on the control, whatever AppKit just said.
         var pointerStillOn: (Anchor) -> Bool = { _ in false }
+        /// Where the pointer is, on screen.
+        var pointer: () -> CGPoint = { .zero }
     }
 
     private let hooks: Hooks
@@ -137,10 +139,20 @@ enum TooltipTiming {
     /// Clicked, scrolled or typed on: no tooltip for it until the pointer leaves it.
     private weak var quieted: Anchor?
     private var monitoring = false
+    /// Where the pointer rested when things slid under it, and until when (`holdStill`).
+    private var held: (at: CGPoint, until: Date)?
 
     init(hooks: Hooks) { self.hooks = hooks }
 
     func entered(_ view: Anchor) {
+        // Slid under a pointer that hasn't moved: it waits out the hold, then rests as ever.
+        var hold: TimeInterval = 0
+        if let held {
+            self.held = nil
+            let pointer = hooks.pointer()
+            let left = held.until.timeIntervalSince(hooks.now())
+            if left > 0, hypot(pointer.x - held.at.x, pointer.y - held.at.y) < 1 { hold = left }
+        }
         guard view !== quieted, anchor !== view else { return }
         // Onto the next control before leaving the last: the tooltip moves over at once.
         let switching = isShowing
@@ -148,7 +160,10 @@ enum TooltipTiming {
         cancelPending = nil
         anchor = view
         setMonitoring(true)
-        let wait = switching ? 0 : TooltipTiming.wait(now: hooks.now(), warmSince: warmSince)
+        let wait =
+            hold > 0
+            ? hold + TooltipTiming.delay
+            : switching ? 0 : TooltipTiming.wait(now: hooks.now(), warmSince: warmSince)
         if wait == 0 {
             show(fading: false)
         } else {
@@ -172,6 +187,12 @@ enum TooltipTiming {
     func changed(_ view: Anchor) {
         guard anchor === view, isShowing else { return }
         show(fading: false)
+    }
+
+    /// What's around the pointer is about to slide under it (the call tray came or went,
+    /// `PointerHold`): the control it lands on shows nothing before `until`.
+    func holdStill(at pointer: CGPoint, until: Date) {
+        held = (pointer, until)
     }
 
     /// A click, a scroll, a key or the window going to the back: the tooltip goes, and the next

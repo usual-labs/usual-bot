@@ -51,6 +51,10 @@ struct ThreadPane: View {
     /// An edit or Try Again that removes enough to ask first.
     @State private var rewindRequest: RewindRequest?
     @State private var calling = false
+    #if DEBUG
+        /// A call held in one state (`CallShow`), in place of the next real one.
+        @State private var shownCall: CallShow?
+    #endif
     private static let callBarSlide = Animation.smooth(duration: 0.25)
     @State private var isDropTarget = false
     #if os(macOS)
@@ -113,21 +117,21 @@ struct ThreadPane: View {
                 case .tryAgain: Task { await thread.tryAgain() }
                 }
             }
-            // The call bar floats under the name; the conversation scrolls on behind it, faded by
-            // the scroll edge as under the bars.
-            .paneBar(edge: .top) {
-                if calling, let thread {
-                    CallBar(contact: contact, thread: thread) { calling = false }
+            // iPhone: the call bar floats under the name; the conversation scrolls on behind it,
+            // faded by the scroll edge as under the bars. The Mac's call is a tray in the message
+            // box instead (`callTray`), which grows out of the box as the chat moves up for it.
+            #if os(iOS)
+                .paneBar(edge: .top) {
+                    if calling, let thread {
+                        callBar(thread)
                         .padding(.top, 4)
                         .padding(.bottom, 8)
                         // iPhone: only the bar slides. Its room over the conversation comes in one
                         // step: grown a frame at a time with it, the chat at its end jumped down and
                         // back up to 15 pt on single frames (iOS 27 Simulator, December 2026).
                         .transition(.move(edge: .top).combined(with: .opacity).animation(Self.callBarSlide))
+                    }
                 }
-            }
-            #if os(macOS)
-                .animation(Self.callBarSlide, value: calling)
             #endif
             .chatFinding(
                 finder, chat: contact.id, isRoom: false, items: { [thread] in thread?.state.items ?? [] },
@@ -160,7 +164,7 @@ struct ThreadPane: View {
                             thread: thread, chatID: contact.id, agentName: contact.name,
                             attachments: $attachments, attachmentNotice: $attachmentNotice, quotes: quotesBinding,
                             editing: $editing, confirm: { rewindRequest = $0 },
-                            inCall: calling, startCall: { calling = true },
+                            inCall: calling, startCall: { calling = true }, callTray: callTray,
                             showAllowed: offersAllowed ? { showsAllowed = true } : nil,
                             computerAsk: ComposerBar.onPhone ? computerAskCard : nil
                         )
@@ -277,6 +281,9 @@ struct ThreadPane: View {
                 attachments = []
                 attachmentNotice = nil
                 calling = false
+                #if DEBUG
+                    shownCall = nil
+                #endif
                 showsExport = false
                 showsAllowed = false
                 editing = nil
@@ -297,6 +304,10 @@ struct ThreadPane: View {
                 // A call that hears a sound file (`CallFeed`) starts in the first chat that's ready.
                 .onChange(of: thread?.phase == .ready, initial: true) { _, ready in
                     if ready, CallFeed.startsCall() { calling = true }
+                    if ready, let thread, let show = CallShow.engine(thread: thread) {
+                        shownCall = show
+                        calling = true
+                    }
                 }
             #endif
             #if os(macOS)
@@ -308,6 +319,39 @@ struct ThreadPane: View {
                     terminal.map { _ in TerminalCommand(isShown: showsTerminal) { showsTerminal.toggle() } })
             #endif
             .paneChrome()
+    }
+
+    /// Mac: the call, for the message box to draw (`CallTray`). The iPhone's is `callBar`.
+    private var callTray: CallTray? {
+        #if os(macOS)
+            guard calling, let thread else { return nil }
+            #if DEBUG
+                if let shownCall {
+                    return CallTray(contact: contact, engine: shownCall) {
+                        calling = false
+                        self.shownCall = nil
+                    }
+                }
+            #endif
+            return CallTray(contact: contact, thread: thread) { calling = false }
+        #else
+            return nil
+        #endif
+    }
+
+    @ViewBuilder private func callBar(_ thread: ChatThread) -> some View {
+        #if DEBUG
+            if let shownCall {
+                CallBar(contact: contact, engine: shownCall) {
+                    calling = false
+                    self.shownCall = nil
+                }
+            } else {
+                CallBar(contact: contact, thread: thread) { calling = false }
+            }
+        #else
+            CallBar(contact: contact, thread: thread) { calling = false }
+        #endif
     }
 
     private var callAsked: Bool {
@@ -784,6 +828,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
         @State private var fade = HeaderFade()
         /// Mac: how wide the buttons at the header's trailing end are, with their margin.
         @State private var actionsWidth: CGFloat = 0
+        /// Mac: the message box and the bars over it, for the call tray's `PointerHold`.
+        @State private var composerStack = ViewProbe.Box()
     #endif
     /// iPhone: the safe area under the bottom bar, the home indicator's or the keyboard's.
     @State private var bottomInset: CGFloat = 0
@@ -801,6 +847,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
             // own spacing to the box and the conversation's to it.
             macBars(conversation) {
                 bottom
+                    .environment(\.composerStack, composerStack)
+                    .background(ViewProbe(box: composerStack))
                     // Built with the bar it's for, so a switch's bars come with the next chat's ID.
                     .transformPreference(ShowsOverComposer.self) { [chat] in $0.chat = chat }
                     .onPreferenceChange(ShowsOverComposer.self) { bars in

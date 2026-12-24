@@ -72,6 +72,7 @@ final class LiveCall: CallEngine {
 
     func start() async {
         guard phase == .starting else { return }
+        RealHardware.reach("microphone (LiveCall.start)")
         guard await AVAudioApplication.requestRecordPermission() else {
             phase = .failed(String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy."))
             return

@@ -115,15 +115,25 @@ public final class TrackedLinkStore {
     }
 }
 
-/// The demo's links (`Demo.swift`'s Atlas reply): a merged pull request and an open issue.
+/// The demo's links (`Demo.swift`'s reply in Forge's chat): a merged and an open pull request, a
+/// GitHub issue (which Hermes can't look up), and web pages. The Linear issue is for tests.
 enum DemoTrackedLinks {
-    static let pullRequest = "https://github.com/atlas-demo/docs-search/pull/128"
-    static let issue = "https://linear.app/usual-demo/issue/DOC-42/rank-exact-titles-first"
+    static let pullRequest = "https://github.com/usual-demo/docs-site/pull/128"
+    static let openPullRequest = "https://github.com/usual-demo/docs-site/pull/131"
+    static let issue = "https://github.com/usual-demo/docs-site/issues/254"
+    static let page = "https://docs.example.com/write"
+    static let longPage = "https://search-metrics.example.com/reports/weekly/latency"
+    static let dashboard = "https://grafana.example.com/d/8f3a2c/search?from=now-7d"
+    static let linearIssue = "https://linear.app/usual-demo/issue/DOC-42/rank-exact-titles-first"
 
     static func status(of link: TrackedLink) -> TrackedLinkStatus? {
         switch link {
-        case .pullRequest(_, "docs-search", 128):
-            TrackedLinkStatus(state: .merged, name: String(localized: "Merged"), title: "Add hybrid search to the docs")
+        case .pullRequest(_, "docs-site", 128):
+            TrackedLinkStatus(
+                state: .merged, name: String(localized: "Merged"), title: "Build the docs index every night")
+        case .pullRequest(_, "docs-site", 131):
+            TrackedLinkStatus(
+                state: .open, name: String(localized: "Open"), title: "Backfill the search index in batches")
         case .linearIssue("usual-demo", "DOC-42"):
             TrackedLinkStatus(state: .started, name: "In Progress", title: "Rank exact title matches first")
         default:

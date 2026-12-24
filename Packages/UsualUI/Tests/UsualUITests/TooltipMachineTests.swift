@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 
@@ -19,6 +20,7 @@ import Testing
         var pointerOn = true
         /// What the machine hears when it asks, on an exit, whether the pointer is still there.
         var stillOn = false
+        var pointer = CGPoint(x: 100, y: 100)
         lazy var machine = TooltipMachine<Control>(
             hooks: .init(
                 now: { [unowned self] in now },
@@ -31,7 +33,8 @@ import Testing
                 present: { [unowned self] control, fading in shown.append((control.text, fading)) },
                 dismiss: { [unowned self] in dismissed += 1 },
                 monitor: { [unowned self] in monitoring = $0 },
-                pointerStillOn: { [unowned self] _ in stillOn }))
+                pointerStillOn: { [unowned self] _ in stillOn },
+                pointer: { [unowned self] in pointer }))
 
         /// The rest is over: what's still waiting runs.
         func rest() {
@@ -51,6 +54,32 @@ import Testing
         rig.rest()
         #expect(rig.shown.map(\.text) == ["Send"])
         #expect(rig.shown.first?.fading == true)
+    }
+
+    /// The call tray went and the banner's × slid under a pointer that didn't move: its tooltip
+    /// waits out the hold, then shows as for a pointer that came to rest there. One that moved
+    /// there, or came after the hold, shows as ever.
+    @Test func aControlThatSlidUnderAStillPointerWaitsOutTheHold() {
+        let rig = Rig()
+        let hide = Control("Hide")
+        rig.machine.holdStill(at: rig.pointer, until: rig.now.addingTimeInterval(0.75))
+        rig.machine.entered(hide)
+        #expect(rig.shown.isEmpty)
+        #expect(rig.waiting.map(\.delay) == [0.75 + TooltipTiming.delay])
+        rig.rest()
+        #expect(rig.shown.map(\.text) == ["Hide"])
+
+        let moved = Rig()
+        moved.machine.holdStill(at: moved.pointer, until: moved.now.addingTimeInterval(0.75))
+        moved.pointer.x += 5
+        moved.machine.entered(hide)
+        #expect(moved.waiting.map(\.delay) == [TooltipTiming.delay])
+
+        let later = Rig()
+        later.machine.holdStill(at: later.pointer, until: later.now.addingTimeInterval(0.75))
+        later.now = later.now.addingTimeInterval(1)
+        later.machine.entered(hide)
+        #expect(later.waiting.map(\.delay) == [TooltipTiming.delay])
     }
 
     @Test func leavingBeforeTheRestShowsNothing() {

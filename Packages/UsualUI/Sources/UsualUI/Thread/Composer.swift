@@ -21,6 +21,8 @@ struct Composer: View {
     /// A call holds the microphone: no dictation or second call meanwhile.
     var inCall = false
     var startCall: (() -> Void)?
+    /// Mac: the call, drawn in the box above its row (`MessageBox.tray`).
+    var callTray: CallTray? = nil
     /// Opens What You've Allowed, from the line that says what's allowed in this chat.
     var showAllowed: (() -> Void)? = nil
     /// iPhone: the Bot's ask to come to its computer, shown first in the strip of bars. The Mac
@@ -193,7 +195,7 @@ struct Composer: View {
                 (isLast($0) ? nil : thread.rewindUnavailable)
                     ?? RewindRequest.editingLabel(for: thread.rewindCost(of: $0))
             },
-            startCall: thread.isAttached ? startCall : nil, inCall: inCall,
+            startCall: thread.isAttached ? startCall : nil, inCall: inCall, tray: callTray,
             transcriptionProfile: thread.contactID,
             commands: SlashCommands(
                 list: thread.commands, load: { Task { await thread.loadCommands() } },

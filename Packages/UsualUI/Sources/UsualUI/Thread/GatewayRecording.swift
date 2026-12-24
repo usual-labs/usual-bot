@@ -30,6 +30,7 @@ final class GatewayRecording: @unchecked Sendable {
     var seconds: Double { lock.withLock { Double(frames) / 16_000 } }
 
     init(onPCM: @escaping @Sendable (Data) -> Void, onLevel: @escaping @MainActor (Double) -> Void) throws {
+        RealHardware.reach("microphone (GatewayRecording)")
         file = FileManager.default.temporaryDirectory.appending(path: "dictation-\(UUID().uuidString).m4a")
         #if os(iOS)
             let audio = AVAudioSession.sharedInstance()

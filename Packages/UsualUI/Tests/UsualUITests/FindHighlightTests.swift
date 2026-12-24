@@ -118,9 +118,8 @@ struct FindHighlightTests {
             func ink() -> NSColor? {
                 layout.temporaryAttribute(.foregroundColor, atCharacterIndex: at, effectiveRange: nil) as? NSColor
             }
-            // A link's colour is in the text, where the match's ink can take its place.
-            #expect(
-                view.textStorage?.attribute(.foregroundColor, at: at, effectiveRange: nil) as? NSColor == .linkColor)
+            // A link's colour is in the text (the words' own), where the match's ink can take its place.
+            #expect(view.textStorage?.attribute(.foregroundColor, at: at, effectiveRange: nil) is NSColor)
             view.mark(FindHighlight(query: "staging", isCurrent: false))
             #expect(ink() == nil)
             view.mark(FindHighlight(query: "staging", isCurrent: true))

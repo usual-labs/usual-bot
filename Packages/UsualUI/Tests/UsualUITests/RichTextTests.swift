@@ -20,11 +20,11 @@
         @Test func aReplyIsOneTextAcrossItsBlocks() {
             let text = RichText.reply(MarkdownBlock.parse(reply), size: 15)
             #expect(
-                RichText.plain(text.string)
+                RichText.plain(WrittenText.words(of: text, in: NSRange(location: 0, length: text.length)))
                     == "Plan\nTurbopuffer fits best: see https://hermes.example.com.\n• Index nightly\n• Fall back after 300 ms\nKeep the old search"
             )
             let link = text.attribute(
-                .link, at: (text.string as NSString).range(of: "https://").location, effectiveRange: nil)
+                .link, at: (text.string as NSString).range(of: "hermes.example.com").location, effectiveRange: nil)
             #expect((link as? URL)?.host == "hermes.example.com")
         }
 
@@ -180,7 +180,10 @@
             let view = SelectableTextView()
             view.show(.cell(cell, size: 15, isHeader: false, alignment: .trailing))
             // The text view's own links show the hand and open on a click, as in the rest of a reply.
-            #expect(view.string == "see the limits")
+            // A link keeps its own words, after its icon; copied, it's the words alone.
+            #expect(view.string == "see \u{FFFC}\u{2060}the limits")
+            view.selectAll(nil)
+            #expect(view.selectedWords == "see the limits")
             let at = (view.string as NSString).range(of: "limits").location
             #expect(
                 (view.textStorage?.attribute(.link, at: at, effectiveRange: nil) as? URL)?.host == "docs.example.com")

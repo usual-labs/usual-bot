@@ -53,9 +53,21 @@ struct LinkPreviewRow: View {
         var tracked: [Tracked] = []
         var posts: [Post] = []
 
-        /// What the row draws, top to bottom: the chips together, then each post's card.
+        /// What the row draws, top to bottom: the chips together, then each post's card. On the
+        /// Mac a pull request's or issue's state is in its link's icon (`InlineLink`), so there
+        /// are no chips.
         func parts(showingPosts: Bool) -> [Part] {
-            (tracked.isEmpty ? [] : [.chips(tracked)]) + (showingPosts ? posts.map { .post($0.url, id: $0.id) } : [])
+            #if os(macOS)
+                parts(showingPosts: showingPosts, chips: false)
+            #else
+                parts(showingPosts: showingPosts, chips: true)
+            #endif
+        }
+
+        /// The order, on any platform, so the iPhone's is tested on the Mac too.
+        func parts(showingPosts: Bool, chips: Bool) -> [Part] {
+            let row: [Part] = chips && !tracked.isEmpty ? [.chips(tracked)] : []
+            return row + (showingPosts ? posts.map { .post($0.url, id: $0.id) } : [])
         }
     }
 
