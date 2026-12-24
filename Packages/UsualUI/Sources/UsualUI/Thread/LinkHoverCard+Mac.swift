@@ -152,14 +152,36 @@
         override var canBecomeKey: Bool { false }
 
         /// Where the card goes for a link whose line box is `anchor` (left edge on the icon),
-        /// within `room`, in screen points: 6 pt above the line, or below it where there's no
-        /// room above. The card's own frame, without the shadow's inset.
+        /// within `room` (the conversation, never the message box or the header), in screen
+        /// points: 6 pt above the line, or below it where there's no room above. In a window too
+        /// short for either, beside the link on its line, over the words next to it but not the
+        /// link; in one too narrow for that as well, on the side with more room, over the link.
+        /// Always wholly inside `room` where the card fits in it. The card's own frame, without
+        /// the shadow's inset.
         static func frame(anchor: NSRect, room: NSRect, zoom: CGFloat) -> NSRect {
             let size = NSSize(width: LinkHoverCard.size.width * zoom, height: LinkHoverCard.size.height * zoom)
-            var frame = NSRect(origin: NSPoint(x: anchor.minX, y: anchor.maxY + gap), size: size)
-            if frame.maxY > room.maxY { frame.origin.y = anchor.minY - gap - size.height }
-            frame.origin.x = min(max(frame.minX, room.minX + 8), room.maxX - 8 - size.width)
-            return frame
+            let margin: CGFloat = 8
+            /// `value` moved into `low...high`, or to `low` where the card is too big for the room.
+            func clamp(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+                high < low ? low : min(max(value, low), high)
+            }
+            let above = anchor.maxY + gap
+            let below = anchor.minY - gap - size.height
+            func fits(_ y: CGFloat) -> Bool { y >= room.minY && y + size.height <= room.maxY }
+            let x = clamp(anchor.minX, room.minX + margin, room.maxX - margin - size.width)
+            if fits(above) { return NSRect(origin: NSPoint(x: x, y: above), size: size) }
+            if fits(below) { return NSRect(origin: NSPoint(x: x, y: below), size: size) }
+            // Too short above and below: level with the line, after the link or before it.
+            let level = clamp(anchor.midY - size.height / 2, room.minY, room.maxY - size.height)
+            let after = anchor.maxX + gap
+            if after + size.width <= room.maxX - margin {
+                return NSRect(origin: NSPoint(x: after, y: level), size: size)
+            }
+            let before = anchor.minX - gap - size.width
+            if before >= room.minX + margin { return NSRect(origin: NSPoint(x: before, y: level), size: size) }
+            let y = room.maxY - anchor.maxY >= anchor.minY - room.minY ? above : below
+            return NSRect(
+                origin: NSPoint(x: x, y: clamp(y, room.minY, room.maxY - size.height)), size: size)
         }
 
         func show(
@@ -213,14 +235,14 @@
                     if event.window === self, event.type == .leftMouseDown { return event }
                     // Any key may change what's under the card (another chat, Find, the message
                     // box), so the card goes and the key goes on where it was going: Esc too.
-                    hide()
+                    dismiss()
                     return event
                 }
             }
             if resigned.isEmpty {
                 let center = NotificationCenter.default
                 let hide: @Sendable (Notification) -> Void = { [weak self] _ in
-                    MainActor.assumeIsolated { self?.hide() }
+                    MainActor.assumeIsolated { self?.dismiss() }
                 }
                 resigned = [
                     center.addObserver(
@@ -229,6 +251,15 @@
                         forName: NSApplication.didResignActiveNotification, object: nil, queue: .main, using: hide),
                 ]
             }
+        }
+
+        /// Hides the card for something that happened elsewhere, and tells its text: what was
+        /// under the pointer may have moved (Find's bar, a scroll), and the link it still rests
+        /// on shows its card again when the pointer next moves.
+        private func dismiss() {
+            let owner = owner as? SelectableTextView
+            hide()
+            owner?.cardDismissed()
         }
 
         private func clicked() {
