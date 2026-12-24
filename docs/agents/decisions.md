@@ -724,9 +724,11 @@ read at Hermes `2bd378ed1b`.
   top jumped up against them. The words are the field's own text, grey while you dictate, not a
   copy drawn over it: two renderers broke lines differently. No control in the row fades: each
   changes at once, whatever animation the box, the keys and the words are in, and the row stays
-  on the box's bottom edge. Where an end's height couldn't animate without steps or the row
-  moving (Send, ✕, Try Again's start), that end changes in one frame: instant is fine, half
-  animated isn't. ✕ and Stop are on the idle buttons' circle, so `+` turning into ✕ changes only
+  on the box's bottom edge. The keys going down and Stop with the keys up animate, with the keys.
+  Send, ✕, and the starts of Try Again and Use On-device are instant, in one frame: their height
+  couldn't animate without steps or the row moving, and instant is fine where half animated
+  isn't. Try Again's words landing animate, and still step once (about 9 pt in a frame). Outside
+  a take the row's controls come and go as on `main` (`TakeSwap`). ✕ and Stop are on the idle buttons' circle, so `+` turning into ✕ changes only
   the glyph. Live words are grey
   and upright, not italic: grey already says they aren't yours yet, SF Arabic has no italic, and
   italic measures differently, so lines would re-wrap as they turn editable. No swipes to send or

@@ -35,8 +35,8 @@ struct MicButton: View {
         @State private var asking = false
     #endif
 
-    /// The bar's Stop is off, dimmed, once Send is pressed (`DictationBar.stopEnabled`).
-    var stopsOff: Bool { bar && !DictationBar.stopEnabled(sending: sending) }
+    /// The bar's Stop is off once Send is pressed: the words are going; only ✕ takes them back.
+    var stopsOff: Bool { bar && sending }
 
     /// What push-to-talk does: start listening, send what it heard, or drop it.
     struct Talk {
@@ -237,14 +237,7 @@ struct DictationCancelButton: View {
         .composerGlass()
         .tip(label)
         .accessibilityLabel(Text(label))
-        .modifier(DiscardHint(on: bar))
-    }
-
-    private struct DiscardHint: ViewModifier {
-        let on: Bool
-        func body(content: Content) -> some View {
-            if on { content.accessibilityHint(Text("Discards what you said")) } else { content }
-        }
+        .accessibilityHint(bar ? Text("Discards what you said") : Text(verbatim: ""))
     }
 
     private var label: String {

@@ -904,8 +904,9 @@ Bot's name above the chat):
   keyboard stays down. ✕ discards what you said. Taps on the words do nothing while you dictate. On
   the Mac the words show above a row with the waveform: Stop, Send and ✕ do the same, with a
   spinner in the mic's place while Send waits. Return does the same as Send. If nothing was heard,
-  nothing is sent; if the words can't be had, they stay in the box with the reason. Typing while
-  you dictate stops it, so your typing stays; tap the mic again to add more after it. On the Mac,
+  nothing is sent; if the words can't be had, they stay in the box with the reason. On the Mac,
+  typing while you dictate stops it, so your typing stays; tap the mic again to add more after it.
+  On iPhone the keyboard is away while you dictate, until Stop brings it back. On the Mac,
   ⌘D starts it too: press it again to stop, or hold ⌘D while you talk and let go to stop.
 - **Hold to talk (iPhone).** Hold the mic instead of tapping it: it listens while you hold, and
   sends what it heard when you let go, in chats and rooms alike. Slide your finger away before

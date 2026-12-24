@@ -31,9 +31,8 @@ final class Dictation {
     }
 
     // Set here and in DictationGateway.swift; views only read them. A take that ends does so in
-    // `endMotion`, so the box and what sits around it change in one animation. Send's end (with
-    // the message it sends) and ✕'s change at once (`endsAtOnce`): the screen holds for a few
-    // frames as they do their work, which broke the animation into steps.
+    // `endMotion`, in one animation; Send's and ✕'s at once, as the screen holding while they
+    // work broke the animation into steps.
     var state: State {
         get { phase }
         set {
@@ -89,9 +88,8 @@ final class Dictation {
     /// Whether live words come: `nil` until known. On-device's always do; a gateway that can't
     /// stream says so before any (`GatewayEars.begin`), and its words come after Stop.
     var wordsLive: Bool?
-    /// The words landed after Stop was pressed to edit them (`stopToEdit`): the iPhone box raises
-    /// the keys, and the take keeps its look until they're up (`keysUp`), so the box changes once,
-    /// in their animation. Any other end clears it.
+    /// The words landed after Stop to edit (`stopToEdit`): the take keeps its look until the keys
+    /// are up (`keysUp`), so the box changes once, with them. Any other end clears it.
     private(set) var awaitsKeys = false
     /// Stop was pressed to edit the words. Anything else that ends the take clears it.
     @ObservationIgnored private var editsWhenIn = false
@@ -244,9 +242,8 @@ final class Dictation {
         if awaitsKeys { state = .idle }
     }
 
-    /// Stop, on iPhone: stops listening, and once the words are in (On-device's at once, the
-    /// gateway's when its transcript lands), `readyToEdit` ticks. A failure, ✕, Send or leaving
-    /// meanwhile leaves it.
+    /// Stop, on iPhone: stops listening; once the words are in, the take waits for the keys
+    /// (`awaitsKeys`). A failure, ✕, Send or leaving meanwhile ends it.
     func stopToEdit() {
         guard isListening else { return }
         editsWhenIn = true

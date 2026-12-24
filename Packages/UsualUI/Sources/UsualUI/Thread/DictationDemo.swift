@@ -50,8 +50,7 @@
         @Entry var testFrames: (@MainActor (String, CGRect?) -> Void)?
     }
 
-    /// Made-up levels while it listens; live words as a streaming gateway gives them, in the
-    /// modes that stream; and the words about half a second after Stop (`slow`: 4 s).
+    /// Made-up levels, live words where the mode streams, and the words 0.5 s after Stop (`slow`: 4 s).
     @MainActor
     final class DemoEars: GatewayEars {
         fileprivate let mode: DictationDemo.Mode

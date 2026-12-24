@@ -29,10 +29,10 @@ import Testing
         #expect(DictationBar.words("", state: .listening, live: nil) == .none)
         #expect(DictationBar.words("", state: .listening, live: true) == .none)
         #expect(DictationBar.words("", state: .listening, live: false) == .hint)
-        // After Stop, and while Try Again runs, "Transcribing…" holds the words' place, whether or
-        // not the gateway streamed.
-        #expect(DictationBar.words("", state: .transcribing, live: false) == .transcribing)
-        #expect(DictationBar.words("", state: .transcribing, live: nil) == .transcribing)
+        // After Stop, and while Try Again runs, the field's empty line, with "Transcribing…" in the
+        // row, whether or not the gateway streamed.
+        #expect(DictationBar.words("", state: .transcribing, live: false) == .none)
+        #expect(DictationBar.words("", state: .transcribing, live: nil) == .none)
         #expect(DictationBar.words("Note:", state: .transcribing, live: nil) == .words)
         #expect(DictationBar.words("Note:", state: .starting, live: nil) == .words)
         #expect(DictationBar.words("Check", state: .listening, live: false) == .words)
@@ -41,7 +41,7 @@ import Testing
     @Test func outsideATakeTheRowsKeyIsTheTakesAlone() {
         let row = { (active: Bool, says: Bool, running: Bool) in
             DictationBar.Row(
-                active: active, sending: nil, transcribing: false, says: says, running: running, failed: false)
+                active: active, sending: nil, transcribing: false, says: says, running: running)
         }
         // Typing the first letter and a reply starting animate as they always have.
         #expect(row(false, false, false) == row(false, true, false))
@@ -52,8 +52,6 @@ import Testing
     }
 
     @Test func stopIsOffOnceSendIsPressed() {
-        #expect(DictationBar.stopEnabled(sending: false))
-        #expect(!DictationBar.stopEnabled(sending: true))
         // The button's own `.disabled` reads it, in the bar only.
         let dictation = Dictation()
         let stop = { (sending: Bool, bar: Bool) in
@@ -102,6 +100,25 @@ import Testing
         pending = DictationBar.Pending(keysDownIn: "forge", refocusesIn: "forge")
         let here = [pending.startsOnKeysDown(in: "forge"), pending.refocuses(in: "forge")]
         #expect(here == [true, true])
+        #expect(pending == DictationBar.Pending())
+    }
+
+    /// The keys going down start the take a turn later. Seeing it waiting doesn't use it up: a
+    /// chat switch in that turn clears it, as the box does, and then nothing starts.
+    @Test func aChatSwitchBeforeTheTurnStartsNothing() {
+        var pending = DictationBar.Pending(keysDownIn: "forge")
+        let waits = [pending.waitsForKeys(in: "atlas"), pending.waitsForKeys(in: "forge")]
+        #expect(waits == [false, true])
+        #expect(pending.keysDownIn == "forge")
+        // No switch: it starts, once.
+        var stays = pending
+        let starts = stays.startsOnKeysDown(in: "forge")
+        #expect(starts)
+        #expect(stays == DictationBar.Pending())
+        // The switch, as `MessageBox.onChange(of: conversation)` makes it.
+        pending = DictationBar.Pending()
+        let startsAfter = pending.startsOnKeysDown(in: "forge")
+        #expect(!startsAfter)
         #expect(pending == DictationBar.Pending())
     }
 
