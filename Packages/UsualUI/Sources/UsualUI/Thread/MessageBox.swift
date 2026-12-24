@@ -349,6 +349,9 @@ struct MessageBox: View {
             // The tray grows out of the box as the chat moves up for it; under Reduce Motion it
             // only fades, with its room in one step.
             .animation(reduceMotion ? .easeInOut(duration: 0.15) : .smooth(duration: 0.25), value: tray != nil)
+            #if DEBUG
+                .tracesCallMotionBox()
+            #endif
             // The box's own tooltips go over its top, however tall it is, not over its text.
             .tooltipClearance(always: true)
         }
