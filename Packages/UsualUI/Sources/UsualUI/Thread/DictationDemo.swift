@@ -70,8 +70,6 @@
 
         init(mode: DictationDemo.Mode) { self.mode = mode }
 
-        let file = URL(filePath: "/dev/null")
-
         func permissionProblem() async -> String? {
             switch mode {
             case .denied: return String(localized: "Turn on the microphone for Usual Bot in Settings › Privacy.")

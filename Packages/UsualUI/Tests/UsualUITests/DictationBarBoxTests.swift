@@ -120,7 +120,7 @@
             try await expectTheRow()
         }
 
-        /// The idle row after the gateway fails, with Try Again before Use On-device under it; then
+        /// The idle row after the gateway fails, with Try Again under it and no Use On-device; then
         /// Try Again brings the take's row back.
         @Test func tryAgainBringsTheTakesRowBack() async throws {
             try await listening(after: "Note:")
@@ -133,13 +133,11 @@
             let again = String(localized: "Try Again")
             await settle { frames.each[again] != nil }
             var now = await shown()
-            let retries = try [again, String(localized: "Use On-device")].map {
-                try #require(now[$0], "\(now.keys.sorted())")
-            }
-            #expect(retries[0].maxX <= retries[1].minX)
+            let retry = try #require(now[again], "\(now.keys.sorted())")
+            #expect(now[String(localized: "Use On-device")] == nil)
             #expect(now["cancel"] == nil)
             let mic = try #require(now["mic"])
-            #expect(retries[0].minY >= mic.maxY)
+            #expect(retry.minY >= mic.maxY)
             try click(again)
             await settle { ears.transcripts == 2 }
             try #require(ears.transcripts == 2, "Try Again didn't run")

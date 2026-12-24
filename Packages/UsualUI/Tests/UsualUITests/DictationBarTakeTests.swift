@@ -218,7 +218,7 @@
         }
 
         /// A recording too long for the gateway fails the same way every time: no Try Again, and
-        /// Use On-device stays the way out.
+        /// Dismiss is the way out.
         @Test func aRecordingTooLongOffersNoTryAgain() async throws {
             try await listening()
             dictation.stop()
