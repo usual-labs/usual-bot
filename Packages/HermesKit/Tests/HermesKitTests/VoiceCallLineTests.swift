@@ -58,17 +58,15 @@ struct VoiceCallLineTests {
         #expect(calls(state) == [5])
     }
 
-    /// Rewound past it, the line goes with what it followed, and no later turn brings it back.
-    @Test func aRewindTakesTheLineAndNothingBringsItBack() throws {
+    /// Rewound past it, the line goes with what it followed; one before the rewind stays.
+    @Test func aRewindTakesTheLinesAfterItAndKeepsTheOnesBefore() throws {
         var state = answered
+        state.addVoiceCall(seconds: 72)
         state.sendLocally("And tomorrow?")
         state.addVoiceCall(seconds: 5)
         let asked = try #require(state.items.first { $0.content == .user("And tomorrow?") }).id
         state.rewind(from: asked)
-        #expect(calls(state).isEmpty)
-        state.sendLocally("And on Friday?")
-        state.endTurnLocally()
-        #expect(calls(state).isEmpty)
+        #expect(calls(state) == [72])
     }
 
     @Test func aReloadKeepsTheLineAfterWhatItFollowed() {

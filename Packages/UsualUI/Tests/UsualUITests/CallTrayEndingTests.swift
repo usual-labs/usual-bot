@@ -208,10 +208,27 @@
             var hold = PointerHold()
             hold.begin(pointer: onEnd, region: box, until: until)
             let kept = hold.press(at: onEnd, plain: true, now: start)
-            let replay = hold.dragged()
+            let replay = hold.dragged(to: CGPoint(x: onEnd.x + 5, y: onEnd.y))
             let up = hold.release()
-            #expect(kept && replay && !up)
+            #expect(kept && replay == .replay && !up)
             #expect(!hold.isOn)
+        }
+
+        /// A click moves a point or two as the hand presses: AppKit calls that a drag. It's still
+        /// the click dropped, mouse-up and all, not a drag to give back.
+        @Test func aClickThatMovesAPointIsStillDropped() {
+            var hold = PointerHold()
+            hold.begin(pointer: onEnd, region: box, until: until)
+            let kept = hold.press(at: onEnd, plain: true, now: start)
+            let moves = [
+                hold.dragged(to: CGPoint(x: onEnd.x + 1, y: onEnd.y)),
+                hold.dragged(to: CGPoint(x: onEnd.x + 2, y: onEnd.y + 2)),
+            ]
+            let up = hold.release()
+            #expect(kept && moves == [.held, .held] && up)
+            #expect(!hold.isOn)
+            var none = PointerHold()
+            #expect(none.dragged(to: onEnd) == .notKept)
         }
 
         @Test func aPointerAwayFromWhatSlidIsntHeld() {

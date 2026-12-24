@@ -158,6 +158,8 @@
             #expect(calling.box.width == plain.box.width)
             // 44 pt at actual size, and the box's one-line height at every zoom.
             if zoom == .large { #expect(plain.box.height == 44) }
+            // What the pointer's hold takes for the band before the tray has shown.
+            #expect(CallTray.bandHeight(for: zoom) == plain.box.height)
             // The band as tall as the box's row, and its hairline at the row's top.
             let hairline = calling.box.height - 2 * plain.box.height
             #expect(hairline > 0 && hairline <= 1, "\(calling.box.height) \(plain.box.height)")

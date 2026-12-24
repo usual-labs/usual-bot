@@ -53,7 +53,14 @@ struct CallTray: View {
     private var call: any CallEngine { session.call }
 
     /// Around the row's 28 pt controls, as around the box's: a 44 pt band.
-    private var inset: CGFloat { Theme.zoomed(8, for: dynamicTypeSize) }
+    private var inset: CGFloat { Self.inset(for: dynamicTypeSize) }
+    private static func inset(for size: DynamicTypeSize) -> CGFloat { Theme.zoomed(8, for: size) }
+
+    /// The band's height at this size, without its hairline or a notice: for what has to know it
+    /// before the tray is laid out (the pointer's hold, `MessageBox`).
+    static func bandHeight(for size: DynamicTypeSize) -> CGFloat {
+        Theme.zoomed(MessageBoxMetrics.buttonSize, for: size) + 2 * inset(for: size)
+    }
 
     var body: some View {
         VStack(spacing: 0) {

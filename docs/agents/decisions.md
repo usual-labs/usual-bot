@@ -742,8 +742,8 @@ read at Hermes `2bd378ed1b`.
   Its buttons' tooltips go over the box's top, as the box's others do, each over its own button.
   When the tray comes or goes, the box and the bars over it slide under a pointer left still: for
   the slide and one double-click's time, one plain left press at that point is dropped with its
-  mouse-up, and the control's tooltip waits (`PointerHold`); a drag from it gets the press back,
-  and anything else goes through and ends the hold. The call's time belongs to the call
+  mouse-up, and the control's tooltip waits (`PointerHold`); a drag from it past 3 pt gets the press
+  back (AppKit calls a click's slight movement a drag, which stays dropped), and anything else goes through and ends the hold. The call's time belongs to the call
   (`CallSession`'s `CallClock`), from when it first comes up, without the time it spent failed,
   so switching engines doesn't restart it. Every engine change and the hang-up raise one
   generation: whatever comes back from a wait on the gateway to find it raised ends the engine it

@@ -72,7 +72,9 @@ struct MessageBox: View {
     @State private var selection: TextSelection?
     @FocusState private var focused: Bool
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(macOS)
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #endif
     @Environment(\.conversationTaps) private var conversationTaps
     /// Whether this box's window is the one you're at (`takePrefill`).
     @Environment(\.appearsActive) private var appearsActive
@@ -106,11 +108,11 @@ struct MessageBox: View {
     /// empties. Staying open stops the wider field from unwrapping it and the box closing again.
     @State private var wrapped: Contact.ID?
     private var hasWrapped: Bool { wrapped == conversation }
-    /// Mac: the call tray's height, which the pointer's hold reaches over as it comes and goes.
-    @State private var trayHeight: CGFloat = 0
-    /// Mac: the call's settings, drawn over the box (`TrayPopUp`).
-    @State private var trayPopUp = TrayPopUp()
     #if os(macOS)
+        /// The call tray's height, which the pointer's hold reaches over as it comes and goes.
+        @State private var trayHeight: CGFloat = 0
+        /// The call's settings, drawn over the box (`TrayPopUp`).
+        @State private var trayPopUp = TrayPopUp()
         @State private var pointerHold = PointerHold()
         /// The press `pointerHold` kept, for a drag from it to get back.
         @State private var keptPress: NSEvent?
@@ -416,22 +418,27 @@ struct MessageBox: View {
             #endif
             // The tray, grown out of the box frame by frame (`Reveal`), so the room the chat leaves
             // for the box follows it, and clipped to it. Under Reduce Motion it comes whole, and
-            // only fades.
-            .modifier(TrayAbove(tray: tray, height: $trayHeight))
-            .environment(\.trayPopUp, trayPopUp)
+            // only fades. The Mac only: iPhone's box is `main`'s, its call a bar under the name.
+            #if os(macOS)
+                .modifier(TrayAbove(tray: tray, height: $trayHeight))
+                .environment(\.trayPopUp, trayPopUp)
+            #endif
             .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
-            // The tray grows out of the box as the chat moves up for it; under Reduce Motion it
-            // only fades, with its room in one step.
-            .animation(reduceMotion ? .easeInOut(duration: 0.15) : .smooth(duration: 0.25), value: tray != nil)
+            #if os(macOS)
+                // The tray grows out of the box as the chat moves up for it; under Reduce Motion
+                // it only fades, with its room in one step.
+                .animation(
+                    reduceMotion ? .easeInOut(duration: 0.15) : .smooth(duration: 0.25), value: tray != nil)
+            #endif
             // The box's own tooltips go over its top, however tall it is, not over its text.
             .tooltipClearance(always: true)
-            // The call's settings: right edge on the tray's, 8 pt above it, over the chat.
-            // 8 pt clear to the eye: the pop-up's glass rim draws a point past its frame (362 pt
-            // wide for 360), so its frame stands 9 above.
-            .popUp(trayPopUp.content, gap: 9)
-            .preference(key: TrayPopUpShown.self, value: trayPopUp.content != nil)
-            .animation(.easeOut(duration: 0.12), value: trayPopUp.content != nil)
             #if os(macOS)
+                // The call's settings: right edge on the tray's, 8 pt above it, over the chat.
+                // 8 pt clear to the eye: a 9 pt frame gap measured 6–7 on screen from the panel's
+                // glass to the tray's top, at 1100 and 448 pt wide, so the frame stands 10.5 above.
+                .popUp(trayPopUp.content, gap: 10.5)
+                .preference(key: TrayPopUpShown.self, value: trayPopUp.content != nil)
+                .animation(.easeOut(duration: 0.12), value: trayPopUp.content != nil)
                 .background(ViewProbe(box: boxView))
                 .onChange(of: tray != nil) { _, coming in holdPointer(trayComing: coming) }
                 .onKeyEvents(
@@ -454,8 +461,9 @@ struct MessageBox: View {
             let box = window.convertToScreen(boxView.convert(boxView.bounds, to: nil))
             let rowTop = box.maxY - (trayComing ? 0 : trayHeight)
             // Coming, the bars rise by the tray: its last height, or its band and hairline at
-            // actual size before it has ever shown.
-            let top = stack.maxY + (trayComing ? max(trayHeight, 45) : 0)
+            // this size before it has ever shown.
+            let band = CallTray.bandHeight(for: dynamicTypeSize) + 1
+            let top = stack.maxY + (trayComing ? max(trayHeight, band) : 0)
             let region = CGRect(x: stack.minX, y: rowTop, width: stack.width, height: max(top - rowTop, 0))
             let pointer = NSEvent.mouseLocation
             let until = Date.now.addingTimeInterval((reduceMotion ? 0.15 : 0.25) + NSEvent.doubleClickInterval)
@@ -475,11 +483,15 @@ struct MessageBox: View {
                 keptPress = event
                 return true
             case .leftMouseDragged:
-                guard pointerHold.dragged(), let press = keptPress else { return false }
-                // The press first, then the drags after this one: it starts as any drag would.
-                keptPress = nil
-                NSApp.postEvent(press, atStart: true)
-                return true
+                switch pointerHold.dragged(to: point) {
+                case .notKept: return false
+                case .held: return true
+                case .replay:
+                    // The press first, then the drags after this one: it starts as any drag would.
+                    if let press = keptPress { NSApp.postEvent(press, atStart: true) }
+                    keptPress = nil
+                    return true
+                }
             default:
                 keptPress = nil
                 return pointerHold.release()
