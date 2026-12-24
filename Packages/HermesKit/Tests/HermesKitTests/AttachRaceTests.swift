@@ -85,4 +85,27 @@ struct AttachRaceTests {
         #expect(thread.state.isRunning)
         #expect(thread.state.draft == "On it")
     }
+
+    /// Events for a session no chat holds yet are kept while a chat opens. The Mac keeps eight
+    /// chats built, so eight sessions is the limit: more than that, and the oldest session's
+    /// events go, never the newest. A session whose chat is one this model holds stays.
+    @Test func keptEarlySessionsStayAtTheLimitAndDropTheOldest() async throws {
+        let gateway = ScriptedGateway()
+        let model = try await model(on: gateway)
+        model.openThread(for: model.contacts[0])
+        #expect(model.threads["scout"]?.isOpening == true)
+
+        let limit = AppModel.earlySessionLimit
+        let held = "local-1"
+        model.route(GatewayEvent(type: "message.delta", sessionID: held, seq: 1, payload: ["text": "kept"]))
+        for n in 0..<(limit + 3) {
+            model.route(
+                GatewayEvent(type: "message.delta", sessionID: "stray-\(n)", seq: 1, payload: ["text": "x"]))
+        }
+
+        #expect(model.earlyEvents.count == limit)
+        #expect(model.earlyEvents[held] != nil)
+        #expect(model.earlyEvents["stray-0"] == nil)
+        #expect(model.earlyEvents["stray-\(limit + 2)"] != nil)
+    }
 }

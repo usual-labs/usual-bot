@@ -39,7 +39,7 @@ final class ReadSync {
     private var lastSweep: ContinuousClock.Instant?
     var sweepInterval: Duration = .seconds(30)
     private var looksAgain = false
-    /// What's under way, for `settled()`.
+    /// What's under way, for `settled()`. A finished task leaves on its own.
     private var work: [Task<Void, Never>] = []
     /// When this device last heard something may have changed, for `Trace`.
     private var changedAt: ContinuousClock.Instant?
@@ -223,10 +223,19 @@ final class ReadSync {
 
     private func run(_ operation: @escaping @MainActor () async -> Void) {
         work.removeAll { $0.isCancelled }
-        work.append(Task { await operation() })
+        // The app never calls `settled()`, so a finished task leaves here. `settled()` still
+        // waits: it takes whatever is still in `work`, and a task it already holds stays
+        // awaitable after it has left. Both sides run on this actor.
+        let slot = WorkSlot()
+        let task = Task { @MainActor in
+            await operation()
+            if let task = slot.task { work.removeAll { $0 == task } }
+        }
+        slot.task = task
+        work.append(task)
     }
 
-    /// Requests kept for `settled`, finished ones included until it runs: for diagnostics.
+    /// Requests still under way, for `settled()` and diagnostics.
     var workCount: Int { work.count }
 
     /// Waits for every request so far, and those they lead to, for tests.
@@ -236,6 +245,11 @@ final class ReadSync {
             work = []
             for task in current { await task.value }
         }
+    }
+
+    /// Holds the task so its own body can drop it from `work` once it has finished.
+    private final class WorkSlot {
+        var task: Task<Void, Never>?
     }
 
     // MARK: - The gateway
