@@ -110,6 +110,9 @@
             #expect(panel.owner === mine && panel.isVisible)
             // A card about to show still shows after a word arrives.
             let link = try #require(other.writtenLinks.first?.range)
+            // The pointer on it: a rebuild keeps the wait for the link under the pointer.
+            let underline = try #require(other.underlines.first { $0.link == link }).rect
+            other.pointerForTests = NSPoint(x: underline.midX, y: underline.minY - 6)
             other.inlineMarks.hovered = link
             other.armCard(for: link)
             other.show(.reply(MarkdownBlock.parse("See \(page) again, today."), size: 15))
@@ -122,6 +125,31 @@
             mine.removeFromSuperview()
             #expect(panel.owner == nil && !panel.isVisible)
             window.close()
+        }
+
+        /// All of `view`'s words copied as rich text, as pasted.
+        private func pastedRichText(of view: SelectableTextView, board name: String) throws -> NSAttributedString {
+            view.setSelectedRange(NSRange(location: 0, length: (view.string as NSString).length))
+            let board = NSPasteboard(name: NSPasteboard.Name(name))
+            board.declareTypes([.rtf], owner: nil)
+            #expect(view.writeSelection(to: board, type: .rtf))
+            let data = try #require(board.data(forType: .rtf))
+            return try #require(NSAttributedString(rtf: data, documentAttributes: nil))
+        }
+
+        /// Every letter of `words` in `pasted` links to `url`, not just the first.
+        private func expectLinked(
+            _ pasted: NSAttributedString, _ words: String, to url: String,
+            sourceLocation: SourceLocation = #_sourceLocation
+        ) {
+            let range = (pasted.string as NSString).range(of: words)
+            #expect(range.location != NSNotFound, sourceLocation: sourceLocation)
+            for at in range.location..<NSMaxRange(range) {
+                let value = pasted.attribute(.link, at: at, effectiveRange: nil)
+                let linked = value as? URL ?? (value as? String).flatMap(URL.init(string:))
+                #expect(
+                    linked == URL(string: url), "at \(at - range.location) of \(words)", sourceLocation: sourceLocation)
+            }
         }
 
         /// Rich text as written: bold kept, each link's own words or address linked, nothing invisible.
@@ -141,13 +169,24 @@
             }
             let bold = pasted.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
             #expect(bold?.fontDescriptor.symbolicTraits.contains(.bold) == true)
-            func link(at words: String) -> URL? {
-                let at = (pasted.string as NSString).range(of: words).location
-                let value = pasted.attribute(.link, at: at, effectiveRange: nil)
-                return value as? URL ?? (value as? String).flatMap(URL.init(string:))
-            }
-            #expect(link(at: "https://github.com") == URL(string: pull))
-            #expect(link(at: "the search dashboard") == URL(string: dashboard))
+            expectLinked(pasted, pull, to: pull)
+            expectLinked(pasted, "the search dashboard", to: dashboard)
+            // Nothing either side of a link is linked.
+            #expect(
+                pasted.attribute(.link, at: (pasted.string as NSString).range(of: " and").location, effectiveRange: nil)
+                    == nil)
+            #expect(
+                pasted.attribute(
+                    .link, at: (pasted.string as NSString).range(of: " today").location, effectiveRange: nil) == nil)
+            // A link that ends the message, and two with nothing between them.
+            let ending = try pastedRichText(of: self.view("See \(page)"), board: "InlineLinkTextTests.rtf.end")
+            #expect(ending.string == "See \(page)")
+            expectLinked(ending, page, to: page)
+            let touching = try pastedRichText(
+                of: self.view("[one](\(pull))[two](\(page))"), board: "InlineLinkTextTests.rtf.touching")
+            #expect(touching.string == "onetwo")
+            expectLinked(touching, "one", to: pull)
+            expectLinked(touching, "two", to: page)
             #expect(view.writeSelection(to: board, types: [.rtf, .string]))
             #expect(board.string(forType: .string) == "Merged \(pull) and the search dashboard today.")
             // VoiceOver's and Speak Selection's selected text is the same words.

@@ -197,6 +197,13 @@
         private(set) var found: [NSRange] = []
         /// Its links as the pointer and keyboard leave them (`InlineLinkDrawing+Mac`).
         var inlineMarks = InlineLinkMarks()
+        /// `writtenLinks` for the text as it is. Any edit of the text forgets it
+        /// (`textStorage(_:didProcessEditing:…)`), so no way of changing the words can leave it stale.
+        var listedLinks: [(range: NSRange, link: WrittenLink)]?
+        #if DEBUG
+            /// Tests: where `pointerPoint` says the pointer is, as a test window never has one.
+            var pointerForTests: NSPoint?
+        #endif
 
         init() {
             let storage = NSTextStorage()
@@ -223,6 +230,7 @@
             isHorizontallyResizable = false
             focusRingType = .none
             delegate = self
+            storage.delegate = self
             // A view that doesn't clip counts as in sight wherever it is, and one that draws
             // itself is drawn again for it: every message's words, on every frame of a scroll.
             clipsToBounds = true
@@ -307,7 +315,6 @@
             let before = writtenLinks
             let old = inlineMarks
             let isMine = LinkCardPanel.shared.owner === self
-            inlineMarks.card?.cancel()
             inlineMarks = InlineLinkMarks(tracking: inlineMarks.tracking)
             textStorage.setAttributedString(RichText.string(for: content))
             let after = writtenLinks
@@ -317,12 +324,30 @@
                 else { return nil }
                 return range
             }
-            inlineMarks.hovered = kept(old.hovered)
+            // The link the pointer was on, if it's still under the pointer: the same address,
+            // wherever the new words put it. Words before it move its range, not the link.
+            let pointer = pointerPoint
+            func underPointer(_ range: NSRange?) -> NSRange? {
+                guard let pointer else { return kept(range) }
+                guard let range, let was = before.first(where: { $0.range == range }),
+                    let under = writtenLink(at: pointer), under.link.url == was.link.url
+                else { return nil }
+                return under.range
+            }
+            inlineMarks.hovered = underPointer(old.hovered)
             if isMine {
                 inlineMarks.carded = kept(old.carded)
                 if inlineMarks.carded == nil { LinkCardPanel.shared.hide(for: self) }
-            } else if let hovered = inlineMarks.hovered, old.waiting == hovered {
-                armCard(for: hovered)
+            }
+            // A card waiting to show keeps its wait: a reply streaming in rebuilds faster than the
+            // tooltip's delay, so starting it again would mean the card never shows.
+            if let card = old.card, let waiting = old.waiting, let hovered = inlineMarks.hovered,
+                underPointer(waiting) == hovered
+            {
+                inlineMarks.waiting = hovered
+                inlineMarks.card = card
+            } else {
+                old.card?.cancel()
             }
             updateLinkTracking()
             PerfCounts.textBuilt(hidden: isOutOfSight)

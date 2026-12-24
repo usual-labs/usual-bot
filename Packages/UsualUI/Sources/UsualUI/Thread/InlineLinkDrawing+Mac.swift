@@ -19,16 +19,31 @@
     }
 
     extension SelectableTextView {
-        /// Each link in the text, where it is and as it was written.
+        /// Each link in the text, where it is and as it was written: listed once for the text as
+        /// it is, and again only after the text changes (`textStorage(_:didProcessEditing:…)`).
         var writtenLinks: [(range: NSRange, link: WrittenLink)] {
+            if let listedLinks { return listedLinks }
             guard let textStorage else { return [] }
+            #if DEBUG
+                LinkListCounts.shared.add(self)
+            #endif
             var links: [(NSRange, WrittenLink)] = []
             textStorage.enumerateAttribute(
                 RichText.writtenLink, in: NSRange(location: 0, length: textStorage.length)
             ) { value, range, _ in
                 if let link = value as? WrittenLink { links.append((range, link)) }
             }
+            listedLinks = links
             return links
+        }
+
+        /// Where the pointer is over this text now; `nil` outside a window.
+        var pointerPoint: NSPoint? {
+            #if DEBUG
+                if let pointerForTests { return pointerForTests }
+            #endif
+            guard let window else { return nil }
+            return convert(window.mouseLocationOutsideOfEventStream, from: nil)
         }
 
         /// The link under `point`, icon included.
@@ -171,6 +186,7 @@
         func updateLinkTracking() {
             if let tracking = inlineMarks.tracking { removeTrackingArea(tracking) }
             inlineMarks.tracking = nil
+            // `.inVisibleRect`: AppKit keeps the area on the text as it moves (Find's bar, a scroll).
             guard !writtenLinks.isEmpty else { return }
             let area = NSTrackingArea(
                 rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
@@ -209,7 +225,9 @@
             inlineMarks.waiting = range
             inlineMarks.card = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(TooltipTiming.delay))
-                guard !Task.isCancelled, let self else { return }
+                guard !Task.isCancelled, let self, let range = inlineMarks.waiting else { return }
+                // The link's range then, not now: a rebuild keeps the wait for the same link
+                // under the pointer wherever the new words put it (`show(_:)`).
                 inlineMarks.waiting = nil
                 guard inlineMarks.hovered == range, NSEvent.pressedMouseButtons == 0,
                     let under = writtenLinks.first(where: { $0.range == range }), let link = under.link.link
@@ -247,6 +265,19 @@
                 room: window.convertToScreen(room),
                 zoom: first.size / 15
             ) { NSWorkspace.shared.open(url) }
+        }
+
+        /// The card went for a key, a click or a scroll somewhere, or the window going: the
+        /// pointer is forgotten too, so its next move over a link (where the text is now)
+        /// darkens it and waits for its card again, the one it rests on included.
+        func cardDismissed() {
+            inlineMarks.card?.cancel()
+            inlineMarks.waiting = nil
+            inlineMarks.carded = nil
+            if inlineMarks.hovered != nil {
+                inlineMarks.hovered = nil
+                needsDisplay = true
+            }
         }
 
         /// Hides the card and forgets the pointer, for a click, a drag or the pointer leaving.
@@ -318,4 +349,34 @@
                     of: "\u{2069}", with: "\u{200B}")
         }
     }
+
+    extension SelectableTextView: @preconcurrency NSTextStorageDelegate {
+        /// The words or their attributes changed, whichever way: the links are listed again when
+        /// next asked for. Only this view edits its text, on the main thread.
+        func textStorage(
+            _ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions,
+            range editedRange: NSRange,
+            changeInLength delta: Int
+        ) {
+            listedLinks = nil
+        }
+    }
+
+    #if DEBUG
+        /// Tests: how many times each text view a test watches listed its links. Other views
+        /// aren't counted (`ParseCounts`).
+        final class LinkListCounts: @unchecked Sendable {
+            static let shared = LinkListCounts()
+            private let lock = NSLock()
+            private var counts: [ObjectIdentifier: Int] = [:]
+
+            func watch(_ view: NSView) { lock.withLock { counts[ObjectIdentifier(view)] = 0 } }
+            func add(_ view: NSView) {
+                lock.withLock {
+                    if let count = counts[ObjectIdentifier(view)] { counts[ObjectIdentifier(view)] = count + 1 }
+                }
+            }
+            func count(_ view: NSView) -> Int { lock.withLock { counts[ObjectIdentifier(view), default: 0] } }
+        }
+    #endif
 #endif
