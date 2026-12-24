@@ -46,6 +46,8 @@ final class CallSession {
         var liveStatus: (() async -> VoiceLiveStatus?)?
         /// The engine for a choice; `nil` makes the real one.
         var engine: ((CallSettings.Engine) -> (any CallEngine)?)?
+        /// On-device engine from Use On-device; `nil` makes a `VoiceCall`.
+        var onDevice: ((ChatThread) -> any CallEngine)?
         var now: () -> Date = { .now }
     }
 
@@ -68,6 +70,7 @@ final class CallSession {
     /// Picks the engine (`CallSettings.resolve`) and starts the call. `false` when the chosen
     /// engine can't run: the settings should open, to choose another.
     @discardableResult func begin() async -> Bool {
+        guard !isOver else { return true }
         let mine = generation
         guard picksEngine else {
             await startCall(mine)
@@ -82,7 +85,7 @@ final class CallSession {
             }
         }
         // Hung up or switched while the gateway answered: what came later stands.
-        guard generation == mine else { return true }
+        guard stillStarting(mine) else { return true }
         let engine = CallSettings.resolve(choice: choice, status: liveStatus)
         if case .unavailable(let problem) = engine {
             engineProblem = problem
@@ -104,13 +107,21 @@ final class CallSession {
         }
     }
 
-    /// Starts the engine unless something changed since `mine`, and ends it again if something
-    /// did while it started.
+    /// Whether this start is still the call in flight: not ended, not replaced, not cancelled.
+    private func stillStarting(_ mine: Int) -> Bool {
+        !isOver && generation == mine && !Task.isCancelled
+    }
+
+    /// Every path that starts an engine: ends it again if the user hung up or the tray went
+    /// while it was still starting.
     private func startCall(_ mine: Int) async {
-        guard generation == mine, !isOver else { return }
+        guard stillStarting(mine) else { return }
         let engine = call
         await engine.start()
-        if generation != mine { engine.end() }
+        guard stillStarting(mine) else {
+            engine.end()
+            return
+        }
     }
 
     /// Ends the engine on now for another; what was still on its way to start gives up.
@@ -135,7 +146,8 @@ final class CallSession {
     func useOnDevice() async {
         guard !isOver else { return }
         cameFromGateway = call is GatewayCall
-        replace(with: VoiceCall(thread: call.thread))
+        let thread = call.thread
+        replace(with: hooks.onDevice?(thread) ?? VoiceCall(thread: thread))
         await startCall(generation)
     }
 
