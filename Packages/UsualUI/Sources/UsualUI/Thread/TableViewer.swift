@@ -56,7 +56,7 @@ struct TableViewer: View {
     /// the top. Far enough, and more down than across, so a sideways scroll of a wide table
     /// stays open. The offset is where the swipe started: a scroll that reaches the top keeps
     /// the table open.
-    static func swipeCloses(offset: CGFloat, translation: CGSize) -> Bool {
+    nonisolated static func swipeCloses(offset: CGFloat, translation: CGSize) -> Bool {
         offset <= 1 && translation.height > 120 && translation.height > abs(translation.width)
     }
 
