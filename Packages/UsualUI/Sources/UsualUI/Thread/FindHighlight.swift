@@ -17,20 +17,23 @@ struct FindHighlight: Equatable {
     #if os(macOS)
         /// Where the phrase is in a Mac text view's text: within each of its blocks when it holds
         /// a reply's (`RichText.findable`), never in a list's markers or across the line between
-        /// two, as `FindText` counts; otherwise anywhere in it.
+        /// two, as `FindText` counts; otherwise anywhere in it. Searched in the words as written,
+        /// so an address shown as "#128" is found by its address, and marked whole, icon and
+        /// label, once however many times the phrase is in it.
         func ranges(in text: NSAttributedString) -> [NSRange] {
-            let string = text.string as NSString
             var blocks: [NSRange] = []
             let whole = NSRange(location: 0, length: text.length)
             text.enumerateAttribute(RichText.findable, in: whole) { value, range, _ in
                 if value != nil { blocks.append(range) }
             }
-            guard !blocks.isEmpty else { return ranges(in: text.string) }
-            return blocks.flatMap { block in
-                ranges(in: string.substring(with: block)).map {
-                    NSRange(location: block.location + $0.location, length: $0.length)
+            var found: [NSRange] = []
+            for block in blocks.isEmpty ? [whole] : blocks {
+                let written = WrittenText(text, range: block)
+                for range in ranges(in: written.string).map(written.stored) where found.last != range {
+                    found.append(range)
                 }
             }
+            return found
         }
     #endif
 
