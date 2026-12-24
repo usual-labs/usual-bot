@@ -277,9 +277,6 @@ struct ThreadPane: View {
                     ])
                 }
             #endif
-            #if DEBUG
-                .onChange(of: calling) { _, calling in CallMotionTrace.begin(calling ? "start" : "end") }
-            #endif
             .onChange(of: contact.id) {
                 attachments = []
                 attachmentNotice = nil

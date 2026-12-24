@@ -395,9 +395,6 @@ struct TranscriptView: View, @MainActor Equatable {
                 approval: approval, agentName: agentName, showsKeys: approval.id == thread.approvals.first?.id
             ) { thread.answer(approval, with: $0) }
             .transition(.settle)
-            #if DEBUG
-                .tracesCallMotion(row: 1_000_000 + (thread.approvals.firstIndex { $0.id == approval.id } ?? 0))
-            #endif
         }
         ForEach(thread.questions) { prompt in
             QuestionCard(
@@ -566,9 +563,6 @@ struct ItemView: View, Equatable {
             .onChange(of: highlighted == item.id, initial: true) { _, found in
                 if found { TranscriptAnnouncement.post(TranscriptAnnouncement.found(item)) }
             }
-            #if DEBUG
-                .tracesCallMotion(row: item.id)
-            #endif
     }
 
     private var hasBubble: Bool {
