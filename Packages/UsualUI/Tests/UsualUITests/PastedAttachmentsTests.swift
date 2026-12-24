@@ -70,11 +70,13 @@
         }
 
         @Test func onlyCommandVPastes() throws {
-            func key(_ characters: String, _ modifiers: NSEvent.ModifierFlags, code: UInt16 = 9) throws -> NSEvent {
+            func key(
+                _ characters: String, _ modifiers: NSEvent.ModifierFlags, code: UInt16 = 9, plain: String? = nil
+            ) throws -> NSEvent {
                 try #require(
                     NSEvent.keyEvent(
                         with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0,
-                        context: nil, characters: characters, charactersIgnoringModifiers: characters,
+                        context: nil, characters: characters, charactersIgnoringModifiers: plain ?? characters,
                         isARepeat: false, keyCode: code))
             }
             #expect(PastedAttachments.isPaste(try key("v", .command)))
@@ -82,8 +84,8 @@
             #expect(!PastedAttachments.isPaste(try key("v", [.command, .shift, .option])))
             #expect(!PastedAttachments.isPaste(try key("v", [])))
             #expect(!PastedAttachments.isPaste(try key("c", .command, code: 8)))
-            // A Russian layout types м on V's key.
-            #expect(PastedAttachments.isPaste(try key("м", .command)))
+            // A Russian layout types м on V's key, and v there with ⌘ held.
+            #expect(PastedAttachments.isPaste(try key("v", .command, plain: "м")))
         }
     }
 #endif

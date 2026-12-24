@@ -12,7 +12,7 @@
         }
     }
 
-    private struct DictateKey: ViewModifier {
+    struct DictateKey: ViewModifier {
         let enabled: Bool
         let isListening: Bool
         let start: () -> Void
@@ -23,9 +23,14 @@
         /// Held longer than this, letting go stops; a shorter press leaves dictation listening.
         static let hold: TimeInterval = 0.4
 
+        /// D's key, down or let go, whatever else is held.
+        static func isKey(_ event: NSEvent) -> Bool {
+            event.shortcutCharacters?.lowercased() == "d"
+        }
+
         func body(content: Content) -> some View {
             content.onKeyEvents([.keyDown, .keyUp], enabled: enabled) { event in
-                guard event.charactersIgnoringModifiers?.lowercased() == "d" else { return false }
+                guard Self.isKey(event) else { return false }
                 if event.type == .keyUp {
                     guard let pressedAt else { return false }
                     self.pressedAt = nil
