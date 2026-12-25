@@ -105,6 +105,14 @@ struct UsualBotApp: App {
             where demo && ProcessInfo.processInfo.arguments.contains("--demo-needs-\(needs.rawValue)") {
                 model.showDemoNeeds(needs)
             }
+            // --demo-plugin=missing|missing-one|missing-five|main|broken|restart|update|healthy
+            if demo,
+                let raw = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--demo-plugin=") })?
+                    .dropFirst("--demo-plugin=".count),
+                let state = GatewayCheckup.DemoPlugin(rawValue: String(raw))
+            {
+                model.showDemoPlugin(state)
+            }
             // --demo-limit-used-up: the demo's Claude limit is used up, for the limit notice's used-up look.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-limit-used-up") { model.showDemoLimitUsedUp() }
             // --demo-home opens on the Home gateway, whose main Bot is Hermes.

@@ -54,10 +54,16 @@ struct GatewayCheckupTests {
         #expect(MainModelInfo(model: "", provider: "nous").label == nil)
     }
 
+    @Test func theDemoNamesTheBotsMissingThePlugin() {
+        let model = AppModel.demo()
+        #expect(model.worthDoing.first == .pluginMissing(profiles: ["atlas", "ops"]))
+        #expect(model.worthDoing.map(\.id).contains("plugin-missing"))
+    }
+
     @Test func theDemoOffersThePluginAndAnUpdateUntilTheyRun() async throws {
         let model = AppModel.demo()
         #expect(
-            model.worthDoing.map(\.id) == ["notifications", "hermes-update", "config-problems", "plugin-updates"])
+            model.worthDoing.map(\.id) == ["plugin-missing", "hermes-update", "config-problems", "plugin-updates"])
         #expect(model.worthDoingCount == 4)
 
         model.checkup.pollInterval = .zero
@@ -67,6 +73,44 @@ struct GatewayCheckupTests {
         #expect(model.worthDoingCount == 4)
         await model.checkup.restartToFinish()
         #expect(model.worthDoingCount == 3)
+    }
+
+    @Test func missingBrokenAndRestartEachAddOneAndTheQuietUpdateAddsNone() {
+        let model = AppModel.demo()
+        #expect(model.worthDoingCount == 4)
+
+        model.showDemoPlugin(.missing)
+        #expect(model.worthDoing.first == .pluginMissing(profiles: ["atlas", "ops"]))
+        #expect(model.worthDoingNow.contains(.pluginMissing(profiles: ["atlas", "ops"])))
+
+        model.showDemoPlugin(.broken)
+        #expect(model.worthDoing.first == .pluginBroken(profiles: ["default"]))
+        #expect(model.worthDoingNow.contains(.pluginBroken(profiles: ["default"])))
+
+        model.showDemoPlugin(.restart)
+        #expect(model.worthDoing.first == .pluginRestart(notificationsAway: false))
+        #expect(model.worthDoingNow.contains(.pluginRestart(notificationsAway: false)))
+
+        let update = AppModel.demo()
+        update.showDemoPlugin(.update)
+        #expect(update.worthDoing.contains(.usualPluginUpdate(version: UsualPlugin.version)))
+        #expect(!update.worthDoingNow.contains(.usualPluginUpdate(version: UsualPlugin.version)))
+        let healthy = AppModel.demo()
+        healthy.showDemoPlugin(.healthy)
+        #expect(healthy.worthDoingNow.count == update.worthDoingNow.count)
+    }
+
+    @Test func pluginRowsPreferRestartThenBrokenThenMissingThenUpdate() {
+        let model = AppModel.demo()
+        model.showDemoPlugin(.update)
+        #expect(model.worthDoing.contains(.usualPluginUpdate(version: UsualPlugin.version)))
+        model.showDemoPlugin(.missing)
+        #expect(model.worthDoing.first == .pluginMissing(profiles: ["atlas", "ops"]))
+        #expect(!model.worthDoing.contains(.usualPluginUpdate(version: UsualPlugin.version)))
+        model.showDemoPlugin(.broken)
+        #expect(model.worthDoing.first == .pluginBroken(profiles: ["default"]))
+        model.showDemoPlugin(.restart)
+        #expect(model.worthDoing.first == .pluginRestart(notificationsAway: false))
     }
 
     @Test func youreInShowsOncePerAddress() throws {

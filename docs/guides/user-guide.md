@@ -105,8 +105,8 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   gateway and its state, **Gateways** (Settings › Gateway, to switch to your other gateway, add one
   or sign out), **Routines** and **Settings**. A blue count at its right end is the Routines Inbox's
   unread results. Beside it, the round **Needs You** button lists what needs doing on your gateway,
-  with a yellow count; see [Needs You](#needs-you-mac). On iPhone the dot sits on the settings gear at the top
-  left; tap it to open Settings, where your gateways come first, and tap the one in use for its details, Built-in Tailscale and
+  with a yellow count; see [Needs You](#needs-you-mac). On iPhone the connection dot sits on the settings gear at the top
+  left, with a yellow count of the same things when any are waiting; tap it to open Settings, where your gateways come first, and tap the one in use for its details, Built-in Tailscale and
   Sign Out.
 
 ### A chat in its own window (Mac)
@@ -1002,8 +1002,8 @@ the reminder to write like a chat.
 
 **Plugins**, in the Usual Bot menu, is one card with three rows: the Usual Bot plugin, Bot's
 Browser and Bot's Computer. Each says where it stands and has at most one button. **Check Again**
-looks again; **Done** closes it. When a plugin update is waiting, **Needs You** in the sidebar lists
-it.
+looks again; **Done** closes it. When a Usual Bot plugin update is waiting, **Needs You** in the sidebar lists
+it quietly, below the counted rows.
 
 - **Usual Bot plugin** shows Installed, Update available, Older version, Not installed, or the
   error Hermes gave. **Install** or **Update** asks once, then has Hermes install one copy, in
@@ -1023,25 +1023,33 @@ it.
   [A Bot's computer](#a-bots-computer).
 
 The plugin replaces the two older ones, `usual-push` and `usual-browser`, and keeps your devices.
-[Settings › Gateway](#settings--gateway) offers the same install on Mac and iPhone, and restarts
-Hermes when it needs to.
+[Settings › Gateway](#settings--gateway) offers **Fix** or **Update** on Mac and iPhone: each puts a
+message in your main Bot's box, for you to send. The Plugins sheet is what installs.
 
 ## Needs You (Mac)
 
 The round button beside the gateway's capsule, at the bottom of the sidebar, lists what needs you
 on the gateway in use, with a yellow count of the rows: a Hermes update, the Usual Bot plugin
-missing or older than the app's, config problems, other plugins' updates, and, when Hermes answers
-only this Mac, **iPhone can't connect**. A row whose update or install is already running from
-Settings › Gateway leaves the list until it's done. Below a line,
-in grey and not counted, it offers **Set up** for Bot's Browser when no Bot browses signed in as
-you. With nothing there it says "Nothing needs you."; offline it can't check, and says so.
+missing or off in one or more Bots, the plugin broken in the main Bot, a restart owed, config
+problems, other plugins' updates, and, when Hermes answers only this Mac, **iPhone can't connect**.
+A row whose update or install is already running from Settings › Gateway leaves the list until
+it's done. Below a line, in grey and not counted, it offers **Usual Bot plugin 0.22.0** with
+**Update** when the main Bot's copy is older than this app's, and **Set up** for Bot's Browser when
+no Bot browses signed in as you. With nothing there it says "Nothing needs you."; offline it can't
+check, and says so.
 
-**Update**, **Install**, **Fix** and **Set up** don't change anything themselves. Each puts a
-message in your main Bot's message box, after anything you'd typed, and opens its chat, for you to
-read, change and send. An update or install asks the Bot to say what will stop and for how long
-before it restarts Hermes, wait for your OK, and check afterwards. Pressing it again doesn't add the
-message twice. The row stays until what it says changes. With no main Bot in the sidebar, Ask Hermes opens on the message instead. **iPhone can't
-connect** links to [how to reach Hermes from your iPhone](#reach-hermes-from-your-iphone).
+**No plugin in Ops** (or **No plugin in 2 Bots**) means those Bots lack the plugin or have it off.
+**No Usual Bot plugin** means the main Bot lacks it. **Plugin broken in Hermes** means the plugin is
+on in the main Bot but its settings page answers with an error. Hover a missing or broken row to
+see the Bots' names. **Restart to finish** asks first, then Usual Bot restarts Hermes.
+
+**Update**, **Fix** and **Set up** don't change anything themselves. Each puts a message in your
+main Bot's message box, after anything you'd typed, and opens its chat, for you to read, change and
+send. An update or install asks the Bot to finish, then ask you to send `/restart`. Pressing it
+again doesn't add the message twice. The row stays until what it says changes. With no main Bot in
+the sidebar, Ask Hermes opens on the message instead. **iPhone can't connect** links to
+[how to reach Hermes from your iPhone](#reach-hermes-from-your-iphone). On iPhone the same rows
+are in Settings › Gateway › Worth doing, and **Fix** drafts the same way.
 
 ## Ask Hermes
 
@@ -1695,16 +1703,15 @@ Mac, **Check Hermes** in the Usual Bot menu opens this page.
 - **Working** lists what works: the model your main Bot uses, and on the Mac, whether your iPhone
   can connect.
 - **Worth doing** lists only what's missing, each with one button. A yellow dot on the Gateway tab
-  (Mac), the yellow count on **Needs You** in the sidebar (Mac) and a dot by your gateway at the top of Settings
-  (iPhone) says something's there.
-  - **Push notifications** installs the [Usual Bot plugin](#the-usual-bot-plugin),
-    or updates it. Hermes installs it into every Bot from Usual Bot's GitHub. If Hermes says it
-    needs a restart, Usual Bot restarts it and waits for it to come back; a Hermes that can't be
-    restarted from the app says to restart it yourself. Afterwards the row says **Restart Hermes to
-    finish.**, with **Restart**, until Hermes has restarted. If this device can't tell the plugin
-    you're here, the row says **Notifications think you're away**: when an update waits, restarting
-    Hermes finishes it; otherwise the plugin keeps failing, and a restart may fix it. It goes once
-    the plugin hears from this device again. On the Mac, **Needs You** lists the same row.
+  (Mac), the yellow count on **Needs You** in the sidebar (Mac), the same count on the chat list's
+  gear (iPhone) and a dot by your gateway at the top of Settings (iPhone) says something's there.
+  - The Usual Bot plugin rows use the same titles as **Needs You**: **No plugin in 2 Bots**,
+    **No Usual Bot plugin**, **Plugin broken in Hermes**, **Restart to finish**, or the quiet
+    **Usual Bot plugin 0.22.0**. **Fix** and **Update** put a message in your main Bot's box, for
+    you to send; they don't install. **Restart** asks first, then Usual Bot restarts Hermes and
+    waits for it to come back; a Hermes that can't be restarted from the app says to restart it
+    yourself. If this device can't tell the plugin you're here, the row says **Notifications think
+    you're away**. On the Mac, **Needs You** lists the same rows.
   - **Hermes 0.23.7 is out** updates Hermes, when Hermes can update itself (a git install; Docker
     and package installs update where they run). Before it starts, Usual Bot says what stops:
     replies that are running finish first, then Hermes restarts and Bots stop answering for about a

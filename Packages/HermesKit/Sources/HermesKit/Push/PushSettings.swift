@@ -32,6 +32,9 @@ public final class PushSettings {
     }
 
     public private(set) var phase: Phase = .loading
+    /// The last `/settings` read answered HTTP 5xx. The only signal that a plugin that's on
+    /// doesn't run: a load failure in another Bot isn't detectable without a change to the plugin.
+    public private(set) var settingsAnsweredServerError = false
     /// The gateway has this device and pushes to it.
     public private(set) var isConnected = false
     /// Chats and rooms this device doesn't hear about. Everything else notifies.
@@ -172,6 +175,7 @@ public final class PushSettings {
             pluginVersion = known.version
             heard(restartOwed: known.restartOwed, process: known.process)
             phase = .ready
+            settingsAnsweredServerError = false
             if gateway()?.notifies == false {
                 // Turned off here: a device the gateway still has (a failed removal) goes now.
                 isConnected = false
@@ -186,8 +190,14 @@ public final class PushSettings {
             muted = Set(mine?.muted ?? [])
         } catch GatewayError.http(status: 404, _) {
             phase = .notInstalled
+            settingsAnsweredServerError = false
             heard(alerts: nil)
         } catch {
+            if case GatewayError.http(let status, _) = error, (500...599).contains(status) {
+                settingsAnsweredServerError = true
+            } else {
+                settingsAnsweredServerError = false
+            }
             phase = .failed(AppModel.describe(error))
         }
         await connectIfNeeded()
@@ -405,6 +415,11 @@ public final class PushSettings {
             // Each demo gateway sets its own; USUALBOT_DEMO_PLUGIN_UPDATE=1 keeps them on this device.
             showAlerts([:], onGateway: !older)
             alertsSettled = true
+        }
+
+        /// `--demo-plugin=update`: the demo's plugin reads as older than this build's.
+        func setDemoPluginVersion(_ version: String) {
+            pluginVersion = version
         }
     #endif
 }

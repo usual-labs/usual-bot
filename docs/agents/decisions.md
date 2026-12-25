@@ -2225,15 +2225,23 @@ read at Hermes `2bd378ed1b`.
   and turned down). Mac only. Three rows (the plugin, Bot's Browser, Bot's Computer),
   each with its status and at most one button (redesigned December 2026: the per-Bot rows, menus
   and copied commands read as too much). It reads the plugin's status (`PushSettings.phase`, and
-  `BotBrowser.hasPlugin` per Bot; 404 means no plugin) and `display.status` per Bot. The app
-  installs and updates its own plugin through Hermes's installer and restarts Hermes on request
-  (`GatewayCheckup.restartHermes()`, hidden once a Hermes answers that it has no restart route);
-  it changes nothing else. Everything else goes to the main Bot through Ask Hermes (`PluginRequests`):
-  a failed install, a Bot's computer, and the browser picker's choice. The developer asked for a goal
-  rather than commands, so the browser request names each Bot's profile and gives only the facts a
-  Bot can't guess (`browser.use_real_profile` per profile, headless, restart last, stop if
-  sandboxed) and leaves the steps to the Bot. Not yet run with a real Bot. The sheet closes before
-  Ask Hermes opens: the Mac shows one sheet at a time from the main window.
+  `BotBrowser.hasPlugin` per Bot; 404 means no plugin) and `display.status` per Bot. The sheet
+  still installs and updates the Usual Bot plugin through Hermes's installer and restarts Hermes
+  on request (`GatewayCheckup.restartHermes()`, hidden once a Hermes answers that it has no restart
+  route). Needs You and Settings › Gateway's Worth Doing no longer run that installer: **Fix** and
+  **Update** draft a message for the main Bot ("I don't want to run any command from the app, but I
+  want the agent to run those commands"). Per Bot, the checkup reads `plugins.manage` `list` (no
+  network; 15 s each, every reconnect). No row, or a status other than `"enabled"`, counts as
+  missing. `BotBrowser.hasPlugin` is not per Bot: the dashboard answers `status?bot=` for any
+  profile. Broken is only the main Bot's `/settings` answering HTTP 5xx while its `list` row is
+  `"enabled"`; broken in another Bot isn't detectable without a change to the plugin. An older
+  Hermes whose `list` fails on the main Bot falls back to `push.phase`. Everything else goes to the
+  main Bot through Ask Hermes (`PluginRequests`): a failed install, a Bot's computer, and the
+  browser picker's choice. The developer asked for a goal rather than commands, so the browser
+  request names each Bot's profile and gives only the facts a Bot can't guess
+  (`browser.use_real_profile` per profile, headless, restart last, stop if sandboxed) and leaves
+  the steps to the Bot. Not yet run with a real Bot. The sheet closes before Ask Hermes opens: the
+  Mac shows one sheet at a time from the main window.
 - **The Browser button shows only for a Bot whose status says `available`**: real profile on and
   headless. A gateway without the plugin answers 404, so the button stays hidden.
 
@@ -2760,8 +2768,9 @@ read at Hermes `2bd378ed1b`.
   which name a terminal command, go to the main Bot instead.
 - **Config problems never send by themselves.** Ask Hermes to Fix opens Ask Hermes filled in with
   the message, the hint and the Bot's name and profile.
-- **The demo's plugin is missing only in the checkup** (`GatewayCheckup.demoNeedsPlugin`): the
-  Plugins sheet and Notifications keep showing it installed, which other demo states rely on.
+- **The demo's plugin is missing only in the checkup** (`GatewayCheckup.demoPluginMissing`, Atlas
+  and Ops by default): the Plugins sheet and Notifications keep showing it installed, which other
+  demo states rely on. `--demo-plugin=` picks one still.
 
 ## Built-in Tailscale (iPhone)
 

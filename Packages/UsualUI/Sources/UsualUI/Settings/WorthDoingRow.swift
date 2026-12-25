@@ -2,11 +2,14 @@ import HermesKit
 import SwiftUI
 
 /// One thing worth doing on the gateway, with its one button: Settings › Gateway and "You're in".
-/// Install and Update ask first in one sentence, then show how they're getting on in the row.
-/// Config problems and plugin updates open their list in a sheet.
+/// Fix and Update of the Usual Bot plugin draft a message; they don't run Hermes's installer.
+/// A Hermes update and a restart still ask first. Config problems and plugin updates open their
+/// list in a sheet.
 struct WorthDoingRow: View {
     let model: AppModel
     let row: WorthDoing
+    /// Ask Hermes's sheet: put the drafted message in that sheet's own box, rather than closing it.
+    var fillAskHermes: ((String) -> Void)? = nil
 
     @State private var confirms = false
     /// Replies and routines an update would wait for, read when Update is pressed.
@@ -67,19 +70,7 @@ struct WorthDoingRow: View {
     // MARK: - Text
 
     private var title: String {
-        switch row {
-        case .notifications, .pluginRestart: String(localized: "Push notifications")
-        case .hermesUpdate(let version, _):
-            version.map { String(localized: "Hermes \($0) is out") } ?? String(localized: "A Hermes update is out")
-        case .thisMacOnly: String(localized: "iPhone can't connect")
-        case .configProblems(let count):
-            // Through `AttributedString`, which inflects; `String(localized:)` doesn't.
-            String(AttributedString(localized: "^[\(count) config problem](inflect: true)").characters)
-        case .pluginUpdates:
-            pluginUpdateCount > 0
-                ? String(AttributedString(localized: "^[\(pluginUpdateCount) plugin update](inflect: true)").characters)
-                : String(localized: "A plugin needs a look")
-        }
+        NeedsYou.title(row, bot: { model.botName(profile: $0) }, pluginUpdates: pluginUpdateCount)
     }
 
     private var pluginUpdateCount: Int { checkup.plugins.rows.count { !$0.needsFixing } }
@@ -96,16 +87,26 @@ struct WorthDoingRow: View {
 
     @ViewBuilder private var subtitle: some View {
         switch row {
-        case .notifications(let isUpdate):
+        case .pluginMissing(let profiles):
             switch checkup.pluginProgress {
             case nil:
-                secondary(isUpdate ? "The Usual Bot plugin has an update" : "Needs the Usual Bot plugin")
-            case .installing: secondary(isUpdate ? "Updating the plugin…" : "Installing the plugin…")
+                if profiles.contains("default") || profiles.isEmpty {
+                    secondary("Needs the Usual Bot plugin")
+                } else {
+                    Text(NeedsYou.names(profiles, bot: { model.botName(profile: $0) }))
+                        .foregroundStyle(Theme.secondaryInk)
+                }
+            case .installing: secondary("Installing the plugin…")
             case .restarting: secondary("Restarting Hermes…")
             case .needsRestart: Text("Installed. Restart Hermes to finish.").foregroundStyle(Theme.needsYouInk)
             case .done: secondary("On")
             case .failed(let message): Text(message).foregroundStyle(Theme.danger)
             }
+        case .pluginBroken(let profiles):
+            Text(NeedsYou.names(profiles, bot: { model.botName(profile: $0) }))
+                .foregroundStyle(Theme.secondaryInk)
+        case .usualPluginUpdate:
+            secondary("An update is out")
         case .pluginRestart:
             if checkup.isRestarting {
                 secondary("Restarting Hermes…")
@@ -162,13 +163,15 @@ struct WorthDoingRow: View {
 
     @ViewBuilder private var control: some View {
         switch row {
-        case .notifications(let isUpdate):
+        case .pluginMissing, .pluginBroken:
             switch checkup.pluginProgress {
             case .installing, .restarting: ProgressView().controlSize(.small)
             case .done, .needsRestart: done
-            case .failed: button("Try Again")
-            case nil: button(isUpdate ? "Update" : "Install")
+            case .failed: draftButton("Fix")
+            case nil: draftButton("Fix")
             }
+        case .usualPluginUpdate:
+            draftButton("Update")
         case .pluginRestart:
             if checkup.isRestarting {
                 ProgressView().controlSize(.small)
@@ -209,6 +212,22 @@ struct WorthDoingRow: View {
             .clickable()
     }
 
+    /// Drafts: no confirmation, and nothing runs. Settings › Plugins is what installs.
+    private func draftButton(_ title: LocalizedStringKey) -> some View {
+        Button(title) { draft() }
+            .disabled(!model.link.isOnline)
+            .clickable()
+    }
+
+    private func draft() {
+        guard let message = NeedsYou.message(.worthDoing(row), in: model) else { return }
+        if let fillAskHermes {
+            fillAskHermes(message)
+        } else {
+            NeedsYou.draft(.worthDoing(row), in: model)
+        }
+    }
+
     private func ask() {
         switch row {
         case .hermesUpdate: break
@@ -217,6 +236,9 @@ struct WorthDoingRow: View {
                 await checkup.readRunningForRestart()
                 confirms = true
             }
+            return
+        case .pluginMissing, .pluginBroken, .usualPluginUpdate:
+            draft()
             return
         default:
             confirms = true
@@ -235,7 +257,8 @@ struct WorthDoingRow: View {
 
     private var verb: LocalizedStringKey {
         switch row {
-        case .notifications(let isUpdate): isUpdate ? "Update" : "Install"
+        case .pluginMissing, .pluginBroken: "Fix"
+        case .usualPluginUpdate: "Update"
         case .pluginRestart: "Restart"
         default: "Update"
         }
@@ -243,21 +266,14 @@ struct WorthDoingRow: View {
 
     private var confirmTitle: String {
         switch row {
-        case .notifications(let isUpdate):
-            isUpdate
-                ? String(localized: "Update the Usual Bot plugin?") : String(localized: "Install the Usual Bot plugin?")
         case .hermesUpdate: String(localized: "Update Hermes on \(name)?")
         case .pluginRestart: String(localized: "Restart Hermes?")
-        case .thisMacOnly, .configProblems, .pluginUpdates: ""
+        case .pluginMissing, .pluginBroken, .usualPluginUpdate, .thisMacOnly, .configProblems, .pluginUpdates: ""
         }
     }
 
     private var confirmMessage: Text {
         switch row {
-        case .notifications:
-            // Hermes rates it "caution" (it reads the browser's version and mentions sudo), and
-            // installing accepts that: `UsualPlugin.install`.
-            Text("Hermes adds it to every Bot from GitHub, accepting its “caution” rating, and may restart.")
         case .hermesUpdate:
             if let runningWork, runningWork > 0 {
                 Text("Hermes waits for ^[\(runningWork) running reply](inflect: true), then restarts.")
@@ -265,18 +281,19 @@ struct WorthDoingRow: View {
                 Text("Bots stop answering for a minute while Hermes restarts.")
             }
         case .pluginRestart: Text(RestartWords.confirm(running: checkup.runningAtRestart))
-        case .thisMacOnly, .configProblems, .pluginUpdates: Text(verbatim: "")
+        case .pluginMissing, .pluginBroken, .usualPluginUpdate, .thisMacOnly, .configProblems, .pluginUpdates:
+            Text(verbatim: "")
         }
     }
 
     private func run() {
         switch row {
-        case .notifications: Task { await checkup.installThePlugin() }
         case .pluginRestart: Task { await checkup.restartToFinish() }
         case .hermesUpdate:
             checkup.dismissUpdateProgress()
             checkup.startUpdate()
-        case .thisMacOnly, .configProblems, .pluginUpdates: break
+        case .pluginMissing, .pluginBroken, .usualPluginUpdate, .thisMacOnly, .configProblems, .pluginUpdates:
+            break
         }
     }
 

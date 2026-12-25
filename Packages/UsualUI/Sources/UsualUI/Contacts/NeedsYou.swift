@@ -15,7 +15,14 @@ enum NeedsYouItem: Hashable, Identifiable {
         }
     }
 
-    var isSetUp: Bool { self == .browser }
+    /// The quiet Usual Bot plugin update sits with Set Up: below the separator, uncounted.
+    var isSetUp: Bool {
+        switch self {
+        case .browser: true
+        case .worthDoing(.usualPluginUpdate): true
+        default: false
+        }
+    }
 }
 
 /// What needs you, and the message each row puts in the main Bot's box. A press drafts: the app
@@ -23,13 +30,18 @@ enum NeedsYouItem: Hashable, Identifiable {
 /// agent to run those commands", the developer, December 2026).
 @MainActor
 enum NeedsYou {
-    /// `worthDoingNow` in its order, so the count is the rows shown, then what to set up. Empty while offline, as `worthDoing` is.
+    /// `worthDoingNow` in its order, so the count is the rows shown, then the quiet plugin update,
+    /// then what to set up. Empty while offline, as `worthDoing` is.
     /// Email and calendar aren't offered: the app can't tell whether the main Bot has them without
     /// asking the gateway (its connector list covers only Nous Portal apps).
     static func items(in model: AppModel) -> [NeedsYouItem] {
         let worth = model.worthDoingNow.map(NeedsYouItem.worthDoing)
         guard model.isSignedIn, model.link.isOnline else { return worth }
-        return worth + (browserIsOff(in: model) ? [.browser] : [])
+        let update = model.worthDoing.compactMap { row -> NeedsYouItem? in
+            if case .usualPluginUpdate = row { return .worthDoing(row) }
+            return nil
+        }
+        return worth + update + (browserIsOff(in: model) ? [.browser] : [])
     }
 
     /// The yellow count on the button: what's worth doing and not already under way.
@@ -56,6 +68,57 @@ enum NeedsYou {
         return true
     }
 
+    // MARK: - Words
+
+    /// The Mac list's one-line title, and Settings › Gateway's first line.
+    static func title(_ row: WorthDoing, bot: (String) -> String, pluginUpdates: Int = 0) -> String {
+        switch row {
+        case .pluginMissing(let profiles):
+            if profiles.isEmpty || profiles.contains("default") {
+                return String(localized: "No Usual Bot plugin")
+            }
+            if profiles.count == 1 { return String(localized: "No plugin in \(bot(profiles[0]))") }
+            return String(localized: "No plugin in \(profiles.count) Bots")
+        case .pluginBroken(let profiles):
+            if profiles.count == 1 { return String(localized: "Plugin broken in \(bot(profiles[0]))") }
+            return String(localized: "Plugin broken in \(profiles.count) Bots")
+        case .usualPluginUpdate(let version):
+            return String(localized: "Usual Bot plugin \(version)")
+        case .pluginRestart(let away):
+            return away
+                ? String(localized: "Notifications think you're away")
+                : String(localized: "Restart to finish")
+        case .hermesUpdate(let version, _):
+            return version.map { String(localized: "Hermes \($0) is out") }
+                ?? String(localized: "A Hermes update is out")
+        case .pluginUpdates:
+            return pluginUpdates > 0
+                ? String(AttributedString(localized: "^[\(pluginUpdates) plugin update](inflect: true)").characters)
+                : String(localized: "A plugin needs a look")
+        case .configProblems(let count):
+            return String(AttributedString(localized: "^[\(count) config problem](inflect: true)").characters)
+        case .thisMacOnly:
+            return String(localized: "iPhone can't connect")
+        }
+    }
+
+    /// The Bots a missing or broken row names, joined as `and` does: "Atlas and Ops".
+    static func names(_ profiles: [String], bot: (String) -> String) -> String {
+        and(profiles.map(bot))
+    }
+
+    /// VoiceOver: the title, then those names.
+    static func accessibilityTitle(_ row: WorthDoing, bot: (String) -> String) -> String {
+        let title = title(row, bot: bot)
+        switch row {
+        case .pluginMissing(let profiles), .pluginBroken(let profiles):
+            let names = names(profiles, bot: bot)
+            return names.isEmpty ? title : String(localized: "\(title): \(names)")
+        default:
+            return title
+        }
+    }
+
     // MARK: - Messages
 
     /// Every row's message: what to do, then, for an update or install, `restartByYou`, as a Bot
@@ -75,18 +138,24 @@ enum NeedsYou {
                     localized: "Before you restart it, tell me what will stop and for how long, and wait for my OK."),
                 String(localized: "After the restart, check which version is running and tell me."),
             ].joined(separator: " ")
-        case .worthDoing(.notifications(let isUpdate)):
-            let goal =
-                isUpdate
-                ? String(
+        case .worthDoing(.pluginMissing(let profiles)):
+            return pluginMissing(profiles, bot: { model.botName(profile: $0) })
+        case .worthDoing(.pluginBroken):
+            return [
+                String(
+                    localized:
+                        "The Usual Bot plugin is installed on the main Bot (Hermes profile `default`) but doesn't work: its settings page answers with an error. Find out why and fix it. It's the \(PluginRequests.folder) folder of \(PluginRequests.repository) on GitHub."
+                ),
+                BotRestart.askForIt,
+            ].joined(separator: " ")
+        case .worthDoing(.usualPluginUpdate):
+            return [
+                String(
                     localized:
                         "Update the Usual Bot plugin to its newest version on the main Bot (Hermes profile `default`), which the other Bots share. It's the \(PluginRequests.folder) folder of \(PluginRequests.repository) on GitHub."
-                )
-                : String(
-                    localized:
-                        "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share. It's the \(PluginRequests.folder) folder of \(PluginRequests.repository) on GitHub."
-                )
-            return [goal, BotRestart.askForIt].joined(separator: " ")
+                ),
+                BotRestart.askForIt,
+            ].joined(separator: " ")
         case .worthDoing(.pluginUpdates):
             return pluginUpdates(model.checkup.plugins.rows, bot: { model.botName(profile: $0) })
         case .worthDoing(.configProblems):
@@ -104,6 +173,34 @@ enum NeedsYou {
         case .browser:
             return AskHermes.message(PluginRequests.browser(on: [mainBot], off: []), secretTool: model.hasSecretTool)
         }
+    }
+
+    /// Today's install message when the main Bot lacks it; otherwise the copy on the main Bot,
+    /// and the Bots that don't have it.
+    static func pluginMissing(_ profiles: [String], bot: (String) -> String) -> String {
+        let folder = PluginRequests.folder
+        let repo = PluginRequests.repository
+        if profiles.contains("default") {
+            return [
+                String(
+                    localized:
+                        "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share. It's the \(folder) folder of \(repo) on GitHub."
+                ),
+                BotRestart.askForIt,
+            ].joined(separator: " ")
+        }
+        let others = profiles.map { BotProfile(name: bot($0), profile: $0) }
+        let named = list(others)
+        let lack =
+            others.count == 1
+            ? String(localized: "which doesn't have it") : String(localized: "which don't have it")
+        return [
+            String(
+                localized:
+                    "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share, and on \(named), \(lack). It's the \(folder) folder of \(repo) on GitHub."
+            ),
+            BotRestart.askForIt,
+        ].joined(separator: " ")
     }
 
     /// Each plugin with an update, by Bot, and any Hermes won't update until it's fixed, with its
@@ -135,14 +232,14 @@ enum NeedsYou {
     }
 
     /// "Hermes (Hermes profile `default`)".
-    private static func named(_ bot: BotProfile) -> String {
+    static func named(_ bot: BotProfile) -> String {
         String(localized: "\(bot.name) (Hermes profile `\(bot.profile)`)")
     }
 
-    private static func list(_ bots: [BotProfile]) -> String { and(bots.map(named)) }
+    static func list(_ bots: [BotProfile]) -> String { and(bots.map(named)) }
 
     /// "A", "A and B", "A, B and C".
-    private static func and(_ items: [String]) -> String {
+    static func and(_ items: [String]) -> String {
         guard let last = items.last else { return "" }
         guard items.count > 1 else { return last }
         return String(localized: "\(items.dropLast().joined(separator: ", ")) and \(last)")
