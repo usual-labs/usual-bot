@@ -331,6 +331,10 @@ struct TranscriptWindowTests {
         // Near the newest page, a jump joins what's shown, as after the way back.
         window.go(to: newest - 4, in: items)
         #expect(window.start(in: items, including: newest - 4) == newest - 4)
+        // iPhone's jump doesn't make a window of its own: what's shown widens to the message.
+        window.backAtEnd(items)
+        window.go(to: 10, in: items, apart: false)
+        #expect(window.start(in: items, including: 10) == 10)
     }
 
     /// Undo can remove the first item the newest page was held at.

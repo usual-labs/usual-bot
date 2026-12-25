@@ -122,11 +122,13 @@ struct TranscriptWindow: Equatable {
         to target: Int, in items: [TranscriptItem], apart: Bool = jumpsApart,
         shown: (TranscriptItem) -> Bool = { _ in true }
     ) {
-        guard apart else { return }
         guard let index = items.firstIndex(where: { $0.id == target }) else { return }
+        // A jump is a new place to show, even where it doesn't get a window of its own (iPhone):
+        // the newest page the way back left mustn't hide the message `start(including:)` widens to.
+        leftOpening = false
+        guard apart else { return }
         let start = start(in: items)
         let end = end(in: items)
-        leftOpening = false
         if index >= start, index < end { return }
         if index < start, start - index <= Self.near {
             setFirst(index, in: items)
