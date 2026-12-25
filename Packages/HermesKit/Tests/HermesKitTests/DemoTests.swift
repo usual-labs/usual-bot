@@ -249,4 +249,29 @@ struct DemoTests {
         }
         #expect(steps.last?.context == "npm test -- search")
     }
+
+    /// Tutor teaches Dutch. A practice question must not get the software status every other
+    /// demo Bot used to share. The chat starts reconnecting, so the reply is played directly.
+    @Test func tutorAnswersAPracticeMessageAsADutchTeacher() async throws {
+        let model = AppModel.demo()
+        let tutor = try #require(model.threads["tutor"])
+        tutor.demoReplyPace = 0
+        let before = tutor.state.items.count
+        tutor.playDemoReply()
+        try await waitUntilOnMain(seen: { "running \(tutor.state.isRunning) items \(tutor.state.items.count)" }) {
+            !tutor.state.isRunning && tutor.state.items.count > before
+                && tutor.state.items.contains {
+                    if case .assistant(let text) = $0.content { !text.isEmpty } else { false }
+                }
+        }
+        let reply = try #require(
+            tutor.state.items.reversed().compactMap { item -> String? in
+                if case .assistant(let text) = item.content { text } else { nil }
+            }.first)
+        #expect(!reply.contains("I read the notes"), "Tutor answered with the software status: \(reply)")
+        #expect(
+            reply.localizedCaseInsensitiveContains("Dutch") || reply.contains("Goede")
+                || reply.localizedCaseInsensitiveContains("goedemorgen"),
+            "Tutor's reply doesn't fit a Dutch lesson: \(reply)")
+    }
 }

@@ -176,11 +176,7 @@
         /// non-zero does), then a reply as it streams.
         func playDemoReply() {
             if playDemoAskHermesReply() { return }
-            let chunks = [
-                "I read the notes and ran the checks. ", "Everything you asked about still holds, ",
-                "and nothing else needs your attention.\n\n", "- The tests pass on a second run.\n",
-                "- The logs are quiet.",
-            ]
+            let chunks = Demo.demoReplyChunks(for: contactID)
             func todos(_ read: String, _ check: String) -> JSONValue {
                 let list: JSONValue = [
                     ["id": "read", "content": "Read the notes", "status": .string(read)],
@@ -326,6 +322,50 @@
         }
 
         static let tutorReply = "Tomorrow's lesson is ready: ordering at a café, 10 minutes."
+
+        /// What a demo Bot says when you write to it. Each reply fits that Bot's work.
+        static func demoReplyChunks(for id: String) -> [String] {
+            switch id {
+            case "tutor":
+                [
+                    "Let's practise. ", "Goedemorgen means “good morning”. ",
+                    "Try five short questions: greet someone, order a coffee, and ask the price.",
+                ]
+            case "atlas":
+                [
+                    "I compared the three options again. ",
+                    "Turbopuffer is still the cheapest at our size, ",
+                    "and a two-week trial keeps the old search as a fallback.",
+                ]
+            case "scribe":
+                [
+                    "I can draft that. ", "I'll keep the house style, ",
+                    "and send two short versions for you to pick from.",
+                ]
+            case "ops":
+                [
+                    "I checked the servers and last night's backups. ",
+                    "Nothing is down, ", "and I'll flag it if disk or cost moves.",
+                ]
+            case "ledger":
+                [
+                    "The October invoices are still waiting for your review. ",
+                    "I haven't sent any, ", "and the monthly close can wait until you have.",
+                ]
+            case "scout":
+                ["I have three leads ready for next week. ", "Say which to write to first."]
+            case "finch":
+                ["I'm here. ", "Tell me what you'd like to talk through."]
+            case "courier":
+                ["The weekly newsletter is ready to go. ", "I can hold it if you want a last read."]
+            default:
+                [
+                    "I read the notes and ran the checks. ", "Everything you asked about still holds, ",
+                    "and nothing else needs your attention.\n\n", "- The tests pass on a second run.\n",
+                    "- The logs are quiet.",
+                ]
+            }
+        }
 
         private static let product = ContactSection(id: "demo-product", name: "Product")
         private static let backOffice = ContactSection(id: "demo-back-office", name: "Back office")
