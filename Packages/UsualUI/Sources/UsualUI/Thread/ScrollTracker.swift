@@ -42,6 +42,13 @@ import SwiftUI
         /// Stops waiting for later messages that changed no height (`addLater`).
         var addedBelowSoon: Task<Void, Never>?
         var latestQueued = false
+        var trimQueued = false
+        /// A drop that's due and hasn't run (`ConversationScroll.askDrop`).
+        var dropAsked: RowsBack.Ask?
+        /// When the rows' arrival spring last started, on `RowsBackClock`.
+        var springStarted: TimeInterval = -.infinity
+        /// Wakes a waiting drop as the spring ends: the only thing a drop schedules.
+        var springEnds: Task<Void, Never>?
         /// When the jump being shown was asked for, for the log (`transcript.jump`).
         var jumpStarted: ContinuousClock.Instant?
 

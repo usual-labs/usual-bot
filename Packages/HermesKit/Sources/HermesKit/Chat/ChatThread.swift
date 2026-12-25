@@ -276,7 +276,8 @@ public final class ChatThread {
             guard isVisible else {
                 if oldValue {
                     newLines.wentOffScreen()
-                    readBeforeLoad = nil
+                    dropOpening(why: "left")
+                    traceOpening("chat.shown", "chat=\(Trace.tag(contactID)) visible=0")
                 }
                 return
             }
@@ -284,6 +285,15 @@ public final class ChatThread {
                 newLines.cameOnScreen(unread: unreadCount, since: lastViewed)
                 // Attached, no load is coming (`open` refuses).
                 readBeforeLoad = isAttached ? nil : lastViewed ?? .distantFuture
+                traceOpening(
+                    "chat.shown",
+                    Trace.fields(
+                        "chat=\(Trace.tag(contactID))", "visible=1", "attached=\(isAttached ? 1 : 0)",
+                        "unread=\(unreadCount)", "line=\(newLines.placed ? "placed" : "none")",
+                        "read_kept=\(readBeforeLoad == nil ? "none" : "set")",
+                        lastViewed.map { "read_age_s=\(Int(Date.now.timeIntervalSince($0)))" } ?? "",
+                        "running=\(state.isRunning ? 1 : 0)",
+                        detachedAt.map { "detached_age_s=\(Int(Date.now.timeIntervalSince($0)))" } ?? ""))
             }
             markViewed()
             #if DEBUG
@@ -298,9 +308,20 @@ public final class ChatThread {
     }
     /// Where the NEW line goes (`NewLineKeeper`).
     public private(set) var newLine: NewLine?
-    /// The read time the chat had as it came on screen, kept for its first load after that
-    /// (`placeLineAfterLoad`); `.distantFuture` with none, so nothing in that load is newer.
+    /// The read time the chat had as it came on screen, kept for the load that settles its
+    /// opening (`placeLineAfterLoad`); `.distantFuture` with none, so nothing in that load is newer.
     @ObservationIgnored var readBeforeLoad: Date?
+    /// Ends the opening before a load settles it: you did something that makes the end yours.
+    func dropOpening(why: String) {
+        guard readBeforeLoad != nil else { return }
+        readBeforeLoad = nil
+        traceOpening("chat.read_kept_dropped", "chat=\(Trace.tag(contactID)) why=\(why)")
+    }
+    /// How a chat opened, for a problem report: an event on iPhone, where a load decides it; on
+    /// the Mac, which shows chats far more often and decides in the view, only while recording.
+    func traceOpening(_ name: String, _ fields: String) {
+        if placesLineAfterLoad { Trace.event(name, fields) } else { Trace.verbose(name, fields) }
+    }
     /// Counts the loads that left the chat on screen with a NEW line (`placeLineAfterLoad`).
     /// iPhone's conversation opens at the line after each.
     public internal(set) var lineLoads = 0
@@ -328,7 +349,7 @@ public final class ChatThread {
     /// it's slow once it has taken a while.
     public private(set) var loadingSince: Date?
     /// When this chat last let go of its live session: what it shows is the chat as of then.
-    public private(set) var detachedAt: Date?
+    public internal(set) var detachedAt: Date?
     /// Not attached, though nothing went wrong: opening, or waiting for the link.
     public var isCatchingUp: Bool {
         if case .failed = phase { return false }
@@ -467,8 +488,7 @@ public final class ChatThread {
     /// errors, such as a Bot deleted or a sign-in gone, show with Try Again.
     private func openFailed(_ error: any Error) {
         Self.log.error("Chat open failed: \(AppModel.describe(error), privacy: .public)")
-        // A load much later mustn't place a line from this read time.
-        readBeforeLoad = nil
+        // The opening stays for the load that lands: you've been looking at the copy you had.
         guard let gatewayError = error as? GatewayError, [.timedOut, .disconnected].contains(gatewayError) else {
             phase = .failed(AppModel.describe(error))
             loadingSince = nil
@@ -507,17 +527,25 @@ public final class ChatThread {
         }
         state.endReplay()
         guard sessionID == opened.sessionID else { return }
-        placeLineAfterLoad()
-        if isVisible { markViewed() }
         // The replay should have ended a reply that ended while away. If the chat still thinks it
         // runs, its copy is wrong somewhere, or the end is among the frames still on their way
-        // through `route`: either way, loading it in full is right.
-        if state.isRunning, !opened.running, sessionID == opened.sessionID {
-            Self.log.error("A chat caught up still running; loading it in full")
+        // through `route`: either way, loading it in full is right. So it is when the opening's
+        // read time came from a read elsewhere since the drop: the replayed rows are dated as they
+        // arrive, so only the gateway's own times say which of them were read there. Either way
+        // the full load, not this one, opens the chat.
+        let stillRunning = state.isRunning && !opened.running
+        if stillRunning || opensOnReplayedDates(missed: missed) {
+            Self.log.error("A chat caught up but loads in full")
+            Trace.event(
+                "chat.reload_full",
+                Trace.fields("chat=\(Trace.tag(contactID))", "why=\(stillRunning ? "still_running" : "read_elsewhere")"))
+            if isVisible { markViewed() }
             forcesFullOpen = true
             detach()
             return
         }
+        placeLineAfterLoad(.catchUp)
+        if isVisible { markViewed() }
         forcesFullOpen = false
         recoverMissed(rejoined: true, replayed: true)
         checkProcesses()
@@ -580,11 +608,12 @@ public final class ChatThread {
         banner = opened.historyOmitted ? String(localized: "Earlier messages are too long to load here.") : nil
         historyOmitted = opened.historyOmitted
         hasFullHistory = !opened.historyOmitted
+        let load: OpeningLoad = forcesFullOpen ? .reload : .attach
         forcesFullOpen = false
         loadingSince = nil
         openFailures = 0
         adoptOpenState(opened)
-        placeLineAfterLoad()
+        placeLineAfterLoad(load)
         if isVisible {
             markViewed()
         } else if let lastViewed {
@@ -807,7 +836,7 @@ public final class ChatThread {
             lastViewed = Date()
             if event.type == "message.complete", !isMarkedUnread { wasRead?() }
             // A reply you watched come in: what loads next isn't news.
-            if event.type == "message.complete", !state.replayingEvents { readBeforeLoad = nil }
+            if event.type == "message.complete", !state.replayingEvents { dropOpening(why: "watched") }
         }
     }
 
@@ -848,7 +877,7 @@ public final class ChatThread {
     /// model's copy gets a note asking for a short, speakable reply, and the chat keeps the words.
     /// Only a plain new turn carries it; commands, steers and held messages go as typed.
     public func send(_ text: String, spoken: Bool = false) {
-        readBeforeLoad = nil
+        dropOpening(why: "sent")
         // Another message in between: a later `/restart` counts what's running again.
         restartArmedAt = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -925,7 +954,7 @@ public final class ChatThread {
     /// caller keeps the draft. While a reply runs, the message and its files wait in the queue: a
     /// running turn takes only text.
     public func send(_ text: String, attachments: [Attachment]) async -> Bool {
-        readBeforeLoad = nil
+        dropOpening(why: "sent")
         restartArmedAt = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !attachments.isEmpty else {

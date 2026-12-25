@@ -39,6 +39,8 @@
         let clicked: () -> Void
         /// A kept chat shown again (`TranscriptScrollView.shownAgain`).
         var shownAgain: () -> Void = {}
+        /// A kept chat put out of sight (`TranscriptScrollView.hiddenOutOfSight`).
+        var hiddenOutOfSight: () -> Void = {}
         /// Moved by the keys or VoiceOver (`TranscriptScrollView.movedByOthers`).
         var movedByOthers: () -> Void = {}
         /// End or ⌘↓ (`TranscriptScrollView.toNewest`).
@@ -78,6 +80,7 @@
             view.marked = marked
             view.clicked = clicked
             view.shownAgain = shownAgain
+            view.hiddenOutOfSight = hiddenOutOfSight
             view.movedByOthers = movedByOthers
             view.toNewest = toNewest
             view.times.cap = revealWidth
@@ -119,16 +122,21 @@
             let measured: (CGFloat) -> Void
 
             var body: some View {
-                content
-                    // As tall as the messages are at this width, whatever height the hosting view
-                    // has now: offered that height, text truncates to fit it.
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { measured($0) }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .coordinateSpace(.named(ConversationPointer.space))
-                    .environment(\.conversationPointer, pointer)
-                    .environment(\.conversationInSight, inSight)
-                    .environment(\.self, environment)
+                // At the hosting view's top even while taller than it: it takes a new height a
+                // pass after the rows, and centred in between they were put half the growth
+                // higher, a jump the arrival spring drew there and back.
+                TakesOfferedSize {
+                    content
+                        // As tall as the messages are at this width, whatever height the hosting view
+                        // has now: offered that height, text truncates to fit it.
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { measured($0) }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                }
+                .coordinateSpace(.named(ConversationPointer.space))
+                .environment(\.conversationPointer, pointer)
+                .environment(\.conversationInSight, inSight)
+                .environment(\.self, environment)
             }
         }
     }

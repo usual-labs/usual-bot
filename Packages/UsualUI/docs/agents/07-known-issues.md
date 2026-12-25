@@ -47,7 +47,17 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   a couple of pages above what's built gets a window of its own around it, apart from the newest
   (`TranscriptWindow.go`, Mac only: `jumpsApart`), which adds later messages as the reader nears its bottom; its end isn't
   followed and the way back shows, and the way back (or a message you send) builds the newest
-  page in its place (`ConversationScroll.showLatest`). Building down to the match held the Mac
+  page in its place (`ConversationScroll.showLatest`). On the Mac, coming back to the end, and a
+  kept chat hidden while it follows its end, keep the rows within four screens above the fold and
+  give back only what is beyond that, so rows on screen stay. A chat left at the end gives rows
+  back only once more than five screens are above, and then only down to four, which is past the
+  three screens the refill keeps ready. iPhone keeps the newest page as it grows, as before.
+  A drop in the update right after a reply ends took the rows' arrival spring: on screen the rows
+  above jumped, then eased about 60 pt over the NEW line. So a drop waits for the spring's end
+  (`RowsBack.spring`, one wake, as an `.animation` reports no end), and nothing else holds it.
+  Don't make it wait for a zoom's held rows: rows more than 1.5 screens from sight stay held
+  while the reader follows the end, so drops stopped for good after one ⌘+.
+  Building down to the match held the Mac
   for seconds in an 882-item chat. The offscreen harness that measured this hosted `TranscriptView` in an
   `NSHostingView` and timed `layoutSubtreeIfNeeded()`. Following the end, a chat under two screens
   tall counts as near the top, so on a tall window nearly every chat added a page as it opened:
@@ -106,6 +116,16 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   day, and the date line (24 pt at 125 %) to another row. A test that lays out a second window
   of a demo to compare row heights with makes both from one `now` (`StagedZoomFarJumpTests`):
   otherwise it fails only on a slow run at one time of day, as two rows swapping a date line.
+- **Tests: scroll a Mac transcript as a hand does, not by moving its clip view.** A chat that
+  follows its end puts any move that isn't by hand straight back (`correction`): `clip.scroll(to:)`
+  is taken, then undone in the same pass. Whether it follows depends on where the chat opened: Ops
+  in the demo opens at its NEW line only if its unread replies don't fit, decided at the first
+  report, before the bars under the chat have taken their room. On a developer's Mac (25 December
+  2026) they fit (the line's row at 1,023 pt, the end at 668), so a test moving the clip waited out
+  its 6 minutes; on CI it passed, and why it opened otherwise there wasn't checked. Use
+  `startLiveScroll`, `scroll(toOffset:)` and `endLiveScroll` (`FarJumpTests`,
+  `PictureViewerWindowTests`) for a bounded number of turns. Whether the keys or VoiceOver are
+  pulled back the same way in such a chat hasn't been checked.
 - **Tests: a Find bar opening in one window takes the keyboard from a field in another.** The
   bar asks for focus as it appears (`@FocusState`), and in the test run's windows, none of them
   key, SwiftUI then unfocuses Find or the message box in any other window (seen between two
@@ -714,7 +734,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 
 - **macOS 26 swaps the face symbols with the appearance.** `face.smiling` is an outline in light mode and filled in dark mode; `face.smiling.inverse` is the opposite. `MessageRow.reactSymbol` picks by `colorScheme` so React stays an outline. Seen in the app and in `ImageRenderer`; iPhone's long-press sheet doesn't use it.
 - **A Mac menu's palette drops buttons without an image.** A `.palette` `ControlGroup` in a Mac context menu showed only the `+`, not the emoji, so the Mac menu draws each emoji into an `NSImage` for its reaction row, which shows all five and the More Reactions face (seen in the macOS 27 demo). iPhone has no context menu on a message: touch and hold opens `MessageMenuSheet`, as in Grok's app, because a context menu lifted a long reply over the whole screen and pushed its menu half off it. The sheet runs a picked action only once it has closed (`onDismiss`), since Select Text and Reply open a sheet or the keyboard, which can't start while it's still up. Scrolling past a message, Reply and Select Text from the sheet, and the + grid were checked in the iOS 27 Simulator; a reaction from it wasn't, because the demo has no session to react in.
-- **SwiftUI's `onLongPressGesture` on an iPhone message ran its action only when the finger lifted**, so holding on showed nothing. `MessageLongPress` is a `UILongPressGestureRecognizer`, which begins at 0.4 s while the finger is still down, as Messages and Signal do. Message text also doesn't take `.textSelection` on iPhone (`messageTextSelection()`), because its own touch and hold selected a word instead of opening the sheet; Select Text in the sheet is the way to select. Timing was checked in the iOS 27 Simulator by logging; not yet on a device.
+- **SwiftUI's `onLongPressGesture` on an iPhone message ran its action only when the finger lifted**, so holding on showed nothing. `MessageLongPress` is a `UILongPressGestureRecognizer`, which begins at 0.3 s while the finger is still down, as Messages and Signal do. The shrink waits for a 0.15 s lead, so a tap or the start of a scroll shows nothing. Message text also doesn't take `.textSelection` on iPhone (`messageTextSelection()`), because its own touch and hold selected a word instead of opening the sheet; Select Text in the sheet is the way to select. Timing was checked in the iOS 27 Simulator by logging; not yet on a device.
 - **Accessibility modifiers inside a `.contain` group reach each element in it** (checked on the Mac through AX). `MessageRow` puts its actions on the message's content, so every paragraph carries Reply, Copy and React. On the group itself they'd belong to the container, which VoiceOver on iPhone doesn't focus.
 - **iPhone's sideways swipes are UIKit pans, not SwiftUI drags** (`MessageSwipes.swift`). A
   `DragGesture` inside the conversation either stops it scrolling or runs alongside it. `SidewaysPan`

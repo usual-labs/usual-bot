@@ -134,6 +134,7 @@ struct MessageRow<Content: View>: View {
     #if os(iOS)
         @State private var menuShown = false
         @State private var pressing = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         /// What was picked in the menu, run once it has closed.
         @State private var afterMenu: (() -> Void)?
     #endif
@@ -188,8 +189,8 @@ struct MessageRow<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
                 // Pulling the conversation left shows it.
                 .overlay(alignment: .trailing) { if let date = item.date { RevealedTime(date: date) } }
-                .scaleEffect(pressing ? 0.97 : 1)
-                .animation(.easeOut(duration: 0.2), value: pressing)
+                .scaleEffect(pressing && !reduceMotion ? 0.97 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: pressing)
                 .environment(\.selectsTextInPlace, false)
                 .gesture(
                     MessageLongPress { down in

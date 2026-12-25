@@ -384,4 +384,21 @@ struct OpenAtNewLineTests {
         #expect(RoomPane.newLineRow(in: items, from: 0, showingTools: true, line: nil) == nil)
         #expect(RoomPane.newLineRow(in: items, from: 0, showingTools: true, line: 9) == nil)
     }
+
+    /// The line's message has left what's built: the divider is not drawn above a later message.
+    /// Mac only: iPhone keeps `main`'s placement.
+    #if os(macOS)
+        @Test func aDroppedNewLineIsNotDrawnAboveAnotherMessage() {
+            let items = [
+                TranscriptItem(id: 0, content: .user("Hi")),
+                TranscriptItem(id: 1, content: .assistant("Earlier")),
+                TranscriptItem(id: 2, content: .assistant("Later")),
+            ]
+            let rows = TranscriptView.rows(of: items, cardsAt: 3, from: 2, showingTools: true)
+            #expect(TranscriptView.newLineRow(in: rows, items: items, line: 1, from: 2) == nil)
+            #expect(TranscriptView.newLineRow(in: rows, items: items, line: 2, from: 2) == 2)
+            #expect(RoomPane.newLineRow(in: items, from: 2, showingTools: true, line: 1, dropped: true) == nil)
+            #expect(RoomPane.newLineRow(in: items, from: 2, showingTools: true, line: 2, dropped: true) == 2)
+        }
+    #endif
 }

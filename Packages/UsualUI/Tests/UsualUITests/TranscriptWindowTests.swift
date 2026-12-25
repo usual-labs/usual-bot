@@ -297,6 +297,92 @@ struct TranscriptWindowTests {
         #expect(!earlier)
     }
 
+    /// Coming back to the end keeps the rows from the one the kept screens reach, not only the
+    /// newest page. A NEW line above that is left, and comes back as the reader scrolls up.
+    @Test func comingBackToTheEndKeepsTheRowsTheScreensReach() {
+        let items = items(0..<100)
+        var window = TranscriptWindow()
+        window.reset(items)
+        while window.showEarlier(TranscriptWindow.page, in: items) {}
+        #expect(window.start(in: items) == 0)
+        let kept = window.keep(from: 70, in: items)
+        #expect(kept)
+        #expect(window.start(in: items) == 70)
+        #expect(window.start(in: items, including: 40) == 70)
+        #expect(!window.hasLater(in: items))
+        let earlier = window.showEarlier(TranscriptWindow.page, in: items)
+        #expect(earlier)
+        #expect(window.start(in: items) == 70 - TranscriptWindow.page)
+    }
+
+    /// After a catch-up the body still holds the NEW line, so a drop compares against that line
+    /// and can give back the rows between it and the kept screens. The line leaves with them.
+    @Test func aDropPastAHeldNewLineGivesThoseRowsBack() {
+        let items = items(0..<100)
+        let line = 10
+        var window = TranscriptWindow()
+        window.reset(items)
+        #expect(window.start(in: items, including: line) == line)
+        let kept = window.keep(from: 70, in: items, including: line)
+        #expect(kept)
+        #expect(window.start(in: items) == 70)
+        #expect(window.start(in: items, including: line) == 70)
+    }
+
+    /// Shown again, the window reaches up to the NEW line even after a drop passed it. Rows above
+    /// the line stay dropped.
+    @Test func showingAgainReachesTheNewLineAndLeavesRowsAboveIt() {
+        let items = items(0..<100)
+        var window = TranscriptWindow()
+        window.reset(items)
+        while window.showEarlier(TranscriptWindow.page, in: items) {}
+        let kept = window.keep(from: 70, in: items)
+        #expect(kept)
+        window.reachOpening(40, in: items)
+        #expect(window.start(in: items, including: 40) == 40)
+        #expect(window.start(in: items) == 40)
+    }
+
+    /// A reload that follows the end builds the newest page and does not reach up to a NEW line
+    /// far above. The opening still holds that line (`reset`).
+    @Test func aReloadAtTheEndDoesNotReachUpToAFarNewLine() {
+        let items = items(0..<100)
+        let line = 10
+        var opening = TranscriptWindow()
+        opening.reset(items)
+        #expect(opening.start(in: items, including: line) == line)
+        var window = TranscriptWindow()
+        window.followEnd(items)
+        #expect(window.start(in: items, including: line) == 100 - TranscriptWindow.first)
+    }
+
+    /// After a drop, scrolling up brings the earlier rows back page by page, and the first
+    /// message is still reachable.
+    @Test func afterADropScrollingUpStillReachesTheFirstMessage() {
+        let items = items(0..<200)
+        var window = TranscriptWindow()
+        window.reset(items)
+        while window.showEarlier(TranscriptWindow.page, in: items) {}
+        let kept = window.keep(from: 140, in: items)
+        #expect(kept)
+        var pages = 0
+        while window.showEarlier(TranscriptWindow.page, in: items) { pages += 1 }
+        #expect(pages > 1)
+        #expect(window.start(in: items) == 0)
+    }
+
+    /// Undo can remove the first item a keep left at the start.
+    @Test func undoAfterKeepingRowsStartsAtTheItemNowThere() {
+        let opened = items(0..<40)
+        var window = TranscriptWindow()
+        window.reset(opened)
+        while window.showEarlier(TranscriptWindow.page, in: opened) {}
+        let kept = window.keep(from: 20, in: opened)
+        #expect(kept)
+        let without = items((0..<40).filter { $0 != 20 })
+        #expect(window.start(in: without) == 20)
+    }
+
     /// The found message's highlight reaches only its own row; the rest hear nothing change. By
     /// the row's own items: an item placed earlier can have a higher ID than those after it, so
     /// the row of 50 and 900 isn't the range 50...900.
