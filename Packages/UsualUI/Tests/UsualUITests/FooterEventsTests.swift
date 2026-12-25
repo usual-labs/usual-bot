@@ -82,9 +82,10 @@
             #expect(footer.highlighted == "settings")
             footer.hover("settings", false)
             #expect(footer.highlighted == nil)
-            // With nothing lit, Return is the message box's.
-            #expect(footer.send(Self.returnKey, ids: rows) == .pass)
+            // With nothing lit, an open pop-up holds Return: nothing runs, and it stays open.
+            #expect(footer.send(Self.returnKey, ids: rows) == .swallow)
             #expect(footer.ran.isEmpty)
+            #expect(footer.isOpen)
         }
 
         @Test func leavingARowThatIsNotLitKeepsWhatTheKeysLit() {
@@ -102,9 +103,53 @@
             #expect(footer.send(.key(code: 125, modifiers: .command), ids: rows) == .pass)
             #expect(footer.send(.key(code: 126, modifiers: .option), ids: rows) == .pass)
             _ = footer.send(Self.down, ids: rows)
-            #expect(footer.send(.key(code: 36, modifiers: .shift), ids: rows) == .pass)
             #expect(footer.send(.key(code: 0, modifiers: []), ids: rows) == .pass)
             #expect(footer.send(.key(code: 53, modifiers: []), ids: rows) == .close)
+        }
+
+        /// An open pop-up holds Return: with nothing lit it does nothing, and the draft stays.
+        @Test func returnWithNothingLitKeepsThePopUpOpenAndDoesNothing() {
+            var footer = Footer()
+            #expect(footer.send(Self.returnKey, ids: rows) == .swallow)
+            #expect(footer.isOpen)
+            #expect(footer.ran.isEmpty)
+            #expect(footer.highlighted == nil)
+        }
+
+        @Test func returnWithARowLitRunsThatRow() {
+            var footer = Footer()
+            #expect(footer.send(Self.down, ids: rows) == .highlight("gateways"))
+            #expect(footer.send(Self.returnKey, ids: rows) == .run(0))
+            #expect(footer.ran == [0])
+        }
+
+        @Test func returnWithThePopUpClosedGoesOn() {
+            var footer = Footer(isOpen: false)
+            #expect(footer.send(Self.returnKey, ids: []) == .pass)
+        }
+
+        /// Keypad Enter, and Return with ⇧, ⌥ or ⌘, send from the box; an open pop-up holds them too.
+        @Test func enterAndModifiedReturnAreHeldWhileThePopUpIsOpen() {
+            var footer = Footer()
+            #expect(footer.send(.key(code: 76, modifiers: []), ids: rows) == .swallow)
+            #expect(footer.send(.key(code: 36, modifiers: .shift), ids: rows) == .swallow)
+            #expect(footer.send(.key(code: 36, modifiers: .option), ids: rows) == .swallow)
+            #expect(footer.send(.key(code: 36, modifiers: .command), ids: rows) == .swallow)
+            #expect(footer.send(.key(code: 76, modifiers: .numericPad), ids: rows) == .swallow)
+            #expect(footer.isOpen)
+            #expect(footer.ran.isEmpty)
+            // With a row lit they press it, as bare Return does, and still never send.
+            #expect(footer.send(Self.down, ids: rows) == .highlight("gateways"))
+            #expect(footer.send(.key(code: 36, modifiers: .shift), ids: rows) == .run(0))
+            #expect(footer.ran == [0])
+        }
+
+        @Test func enterAndModifiedReturnGoOnOnceThePopUpIsClosed() {
+            var footer = Footer(isOpen: false)
+            #expect(footer.send(.key(code: 76, modifiers: []), ids: []) == .pass)
+            #expect(footer.send(.key(code: 36, modifiers: .shift), ids: []) == .pass)
+            #expect(footer.send(.key(code: 36, modifiers: .option), ids: []) == .pass)
+            #expect(footer.send(.key(code: 36, modifiers: .command), ids: []) == .pass)
         }
     }
 #endif
