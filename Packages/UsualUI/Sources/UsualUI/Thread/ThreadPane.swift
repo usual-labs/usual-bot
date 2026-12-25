@@ -128,9 +128,7 @@ struct ThreadPane: View {
                 #if os(macOS)
                     terminalButton
                 #endif
-                #if os(iOS)
-                    moreMenu
-                #endif
+                moreMenu
             } bottom: {
                 // The Bot's reply asks you to its computer: the card waits over the message box. On
                 // iPhone it leads the message box's strip of bars instead.
@@ -414,34 +412,38 @@ struct ThreadPane: View {
         }
     }
 
-    #if os(iOS)
-        /// Grok's "…" at the chat's top right, beside the computer: the chat's other ways in. The
-        /// message box has the call too, so the bar doesn't show it as a button of its own.
-        private var moreMenu: some View {
+    /// The chat's other ways in. On iPhone, Grok's "…" at the top right: the message box has the
+    /// call too, so the bar doesn't show it as a button of its own. On the Mac the call starts
+    /// here, so Voice Call is first.
+    @ViewBuilder private var moreMenu: some View {
+        #if os(iOS)
             Menu("More", systemImage: "ellipsis") {
-                if let toggleProfile {
-                    Button("View Profile", systemImage: "person.crop.circle", action: toggleProfile)
-                }
-                if thread?.phase == .ready, !calling {
-                    Button("Voice Call", systemImage: "waveform") { calling = true }
-                }
-                ChatAlertsMenu(contact: contact)
-                ChatLinkItems(chat: contact.id, divided: false)
-                if thread?.offersExport == true {
-                    Button("Export Chat", systemImage: "square.and.arrow.up") { showsExport = true }
-                }
-                if offersAllowed {
-                    Button("What You've Allowed", systemImage: "checkmark.shield") { showsAllowed = true }
-                }
-                if thread?.phase == .ready {
-                    Section {
-                        Button("Find in Chat", systemImage: "magnifyingglass", action: finder.open)
-                        Button("Go To", systemImage: "list.bullet.indent") { finder.showsOutline = true }
-                    }
-                }
+                ChatMoreItems(
+                    contact: contact, thread: thread, toggleProfile: toggleProfile, finder: finder,
+                    calling: $calling, showsExport: $showsExport, showsAllowed: $showsAllowed)
             }
-        }
-    #endif
+        #else
+            Menu {
+                ChatMoreItems(
+                    contact: contact, thread: thread, toggleProfile: toggleProfile, finder: finder,
+                    calling: $calling, showsExport: $showsExport, showsAllowed: $showsAllowed)
+            } label: {
+                Label("More", systemImage: "ellipsis")
+                    .labelStyle(.iconOnly)
+                    .zoomedFont(size: 15, weight: .medium)
+                    .foregroundStyle(Theme.ink)
+                    .zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
+                    .contentShape(Circle())
+                    .glassEffect(.regular.interactive(), in: Circle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.clickable)
+            .menuIndicator(.hidden)
+            .tip("More", hint: false)
+            .accessibilityLabel(Text("More"))
+            .testFrame("more")
+        #endif
+    }
 
     /// What You've Allowed: a Bot's chat, where the app can find its rules.
     private var offersAllowed: Bool {
@@ -944,6 +946,71 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                 .first?.safeAreaInsets.bottom ?? 0
         }
     #endif
+}
+
+/// The ••• menu's items. iPhone keeps its order; the Mac puts Voice Call first, then Find.
+struct ChatMoreItems: View {
+    let contact: Contact
+    let thread: ChatThread?
+    var toggleProfile: (() -> Void)?
+    var finder: ChatFinder
+    @Binding var calling: Bool
+    @Binding var showsExport: Bool
+    @Binding var showsAllowed: Bool
+    @Environment(\.allowRules) private var allowRules
+
+    private var offersAllowed: Bool {
+        thread != nil && allowRules != nil && contact.kind == .agent
+    }
+
+    var body: some View {
+        #if os(macOS)
+            if thread?.phase == .ready, !calling {
+                Button("Voice Call", systemImage: "waveform") { calling = true }
+                    .testFrame("voiceCall")
+            }
+            if let toggleProfile {
+                Button("View Profile", systemImage: "person.crop.circle", action: toggleProfile)
+            }
+            ChatAlertsMenu(contact: contact)
+            if thread?.phase == .ready {
+                Divider()
+                Button("Find in Chat", systemImage: "magnifyingglass", action: finder.open)
+                    .keyboardShortcut("f")
+                    .testFrame("findInChat")
+                Button("Go To", systemImage: "list.bullet.indent") { finder.showsOutline = true }
+            }
+            Divider()
+            ChatLinkItems(chat: contact.id, divided: false)
+            if thread?.offersExport == true {
+                Button("Export Chat", systemImage: "square.and.arrow.up") { showsExport = true }
+            }
+            if offersAllowed {
+                Button("What You've Allowed", systemImage: "checkmark.shield") { showsAllowed = true }
+            }
+        #else
+            if let toggleProfile {
+                Button("View Profile", systemImage: "person.crop.circle", action: toggleProfile)
+            }
+            if thread?.phase == .ready, !calling {
+                Button("Voice Call", systemImage: "waveform") { calling = true }
+            }
+            ChatAlertsMenu(contact: contact)
+            ChatLinkItems(chat: contact.id, divided: false)
+            if thread?.offersExport == true {
+                Button("Export Chat", systemImage: "square.and.arrow.up") { showsExport = true }
+            }
+            if offersAllowed {
+                Button("What You've Allowed", systemImage: "checkmark.shield") { showsAllowed = true }
+            }
+            if thread?.phase == .ready {
+                Section {
+                    Button("Find in Chat", systemImage: "magnifyingglass", action: finder.open)
+                    Button("Go To", systemImage: "list.bullet.indent") { finder.showsOutline = true }
+                }
+            }
+        #endif
+    }
 }
 
 /// Counts the clicks and taps on a conversation. An object, so counting one redraws only what

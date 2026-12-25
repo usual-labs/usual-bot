@@ -1076,6 +1076,7 @@ struct MessageBox: View {
     private func attachButton(_ attaching: AttachmentSending) -> some View {
         AttachButton(
             add: { attaching.attachments.append(contentsOf: $0) }, voiceNote: recordVoiceNote,
+            dictate: startDictation,
             addVideo: { name, load in videos.add(name: name, to: attaching.videoDestination, load: load) },
             fileLimit: attaching.fileLimit)
     }

@@ -60,15 +60,9 @@ struct RoomPane: View {
                 NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
                     .accessibilityHint(Text("Shows the room's members"))
             } actions: {
-                #if os(iOS)
-                    if room.phase == .ready {
-                        Menu("More", systemImage: "ellipsis") {
-                            ChatLinkItems(chat: contact.id)
-                            Button("Find in Room", systemImage: "magnifyingglass", action: finder.open)
-                            Button("Go To", systemImage: "list.bullet.indent") { finder.showsOutline = true }
-                        }
-                    }
-                #endif
+                if room.phase == .ready {
+                    roomMoreMenu
+                }
             } bottom: {
                 if room.phase == .ready {
                     VStack(spacing: 0) {
@@ -156,6 +150,33 @@ struct RoomPane: View {
                     try? await Task.sleep(for: room.pollInterval)
                 }
             }
+    }
+
+    /// The room's other ways in. No Voice Call: a room isn't one Bot.
+    @ViewBuilder private var roomMoreMenu: some View {
+        #if os(iOS)
+            Menu("More", systemImage: "ellipsis") {
+                RoomMoreItems(chat: contact.id, finder: finder)
+            }
+        #else
+            Menu {
+                RoomMoreItems(chat: contact.id, finder: finder)
+            } label: {
+                Label("More", systemImage: "ellipsis")
+                    .labelStyle(.iconOnly)
+                    .zoomedFont(size: 15, weight: .medium)
+                    .foregroundStyle(Theme.ink)
+                    .zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
+                    .contentShape(Circle())
+                    .glassEffect(.regular.interactive(), in: Circle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.clickable)
+            .menuIndicator(.hidden)
+            .tip("More", hint: false)
+            .accessibilityLabel(Text("More"))
+            .testFrame("more")
+        #endif
     }
 
     /// The room panel's width until you drag it.
@@ -529,5 +550,25 @@ struct RoomPane: View {
             list: RoomSkills.commands(lists),
             load: { for (_, list) in lists { Task { await list.refresh() } } },
             prefill: .constant(nil))
+    }
+}
+
+/// The room ••• menu's items. iPhone keeps Copy Link first; the Mac puts Find first. No Voice Call.
+struct RoomMoreItems: View {
+    let chat: Contact.ID
+    var finder: ChatFinder
+
+    var body: some View {
+        #if os(macOS)
+            Button("Find in Room", systemImage: "magnifyingglass", action: finder.open)
+                .testFrame("findInRoom")
+            Button("Go To", systemImage: "list.bullet.indent") { finder.showsOutline = true }
+            Divider()
+            ChatLinkItems(chat: chat, divided: false)
+        #else
+            ChatLinkItems(chat: chat)
+            Button("Find in Room", systemImage: "magnifyingglass", action: finder.open)
+            Button("Go To", systemImage: "list.bullet.indent") { finder.showsOutline = true }
+        #endif
     }
 }
