@@ -598,6 +598,9 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   the pointer did it. In glass of its own (`.glassEffect(.identity, …)`, which draws nothing) the
   count is whole, on top, and draws no line (macOS 27.3, December 2026, measured with the pointer).
   The drawn count takes no clicks; the round button's label carries its shape instead, undrawn.
+  Identity glass inside the same container still joined the circle's press: for about four frames
+  the count smeared up and to the right with the glyph. `SidebarFooter` now draws it over the
+  container, still in identity glass, so a press leaves it crisp.
 - **A tooltip's window stops at its control.** The panel keeps room around the label for its
   shadow, and that room reached 6 pt over the control. The panel takes no clicks, but a pointer in
   it showed the arrow, and the next control it went to kept the arrow (the footer's round button,
