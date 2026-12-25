@@ -16,7 +16,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 from . import prompts, relay, store, webpush
-from .plain import plain
+from .plain import banner, plain
 from .turns import asked_by_bot, asked_hidden, said
 
 logger = logging.getLogger(__name__)
@@ -116,6 +116,8 @@ def deliver(
     since = time.time()
     settings = store.settings()
     names = settings["names"]
+    if kind == "message":
+        preview = banner(preview)  # First line; a room's name prefix goes on after.
     if speaker:
         preview = f"{names.get(speaker, speaker)}: {preview}"
     title = title.format(name=names.get(chat, chat))
@@ -133,7 +135,7 @@ def deliver(
     logger.info(
         "usual-bot: push chat=%s kind=%s now=%s later=%s", tag(chat), kind, _tags(first), _tags(rest)
     )
-    _send(first, kind, title, preview, chat, interim, prompt, ask)
+    _send(first, kind, title, preview, chat, interim, prompt, ask, speaker)
     if not rest:
         return
     time.sleep(LATER)
@@ -142,14 +144,14 @@ def deliver(
     elif not store.allows(chat, kind):
         logger.info("usual-bot: push skipped chat=%s later=%s: muted meanwhile", tag(chat), _tags(rest))
     elif not (store.is_open(chat) or store.read_since(chat, since)):
-        _send(rest, kind, title, preview, chat, interim, prompt, ask)
+        _send(rest, kind, title, preview, chat, interim, prompt, ask, speaker)
     else:
         logger.info("usual-bot: push skipped chat=%s later=%s: read meanwhile", tag(chat), _tags(rest))
 
 
 def _send(
     device_ids: list[str], kind: str, title: str, preview: str, chat: str, interim: bool, prompt: str | None = None,
-    ask: dict | None = None,
+    ask: dict | None = None, speaker: str | None = None,
 ) -> None:
     # Read again: a device may have gone, or had clears owed, while the others waited.
     devices = store.devices()
@@ -159,8 +161,15 @@ def _send(
     for device_id in device_ids:
         if (device := devices.get(device_id)) is None:
             continue
-        body = _shorten(preview) if device.get("previews", True) else _HIDDEN[kind]
+        body = _HIDDEN[kind] if not device.get("previews", True) else (
+            _shorten(preview) if kind == "needs_you" else preview
+        )
         payload = {"title": title, "body": body, "chat": chat, "kind": kind, "sound": device.get("sound", True)}
+        # A newer app shows the speaking Bot first. Older apps ignore these; title and the prefixed
+        # body stay as they are. Previews off already replaced the body, so the speaker stays out.
+        if speaker and kind == "message" and chat.startswith("room:") and device.get("previews", True):
+            payload["speaker"] = speaker
+            payload["speaker_name"] = store.settings()["names"].get(speaker, speaker)
         # When it left, so the device can log how long the relay and Apple took (`notification.received`).
         payload["sent_at"] = round(time.time(), 3)
         if interim:
@@ -403,7 +412,7 @@ def _notify(response, platform: str, interim: bool = False) -> None:
     words = said(response)
     if not isinstance(words, str) or not words.strip():
         return
-    text = plain(words)
+    text = words
     if platform in _CHAT_PLATFORMS:
         _push_unless_hidden("message", "{name}", text, _profile(), interim)
     elif platform == _ROOM_PLATFORM:

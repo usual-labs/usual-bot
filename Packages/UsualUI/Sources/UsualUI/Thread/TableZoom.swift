@@ -91,10 +91,20 @@ struct TableZoom: Equatable {
 
     /// The widest word in `text`, bold runs measured bold.
     static func longestWord(_ text: AttributedString, size: CGFloat, bold: Bool) -> CGFloat {
+        #if os(iOS)
+            let text = InlineLinkDisplay.shown(
+                text, size: size, ink: Theme.ink, mine: false, inCell: true, states: [:])
+        #endif
         var widest: CGFloat = 0
         for run in text.runs {
             for word in String(text[run.range].characters).split(whereSeparator: \.isWhitespace) {
-                widest = max(widest, width(String(word), of: run, size: size, bold: bold))
+                var width = width(String(word), of: run, size: size, bold: bold)
+                #if os(iOS)
+                    if word.contains("\u{FFFC}") {
+                        width += InlineLinkDisplay.Metrics(size: size).slot
+                    }
+                #endif
+                widest = max(widest, width)
             }
         }
         return widest
@@ -102,6 +112,10 @@ struct TableZoom: Equatable {
 
     /// The widest line in `text`, each run in its own font.
     static func widestLine(_ text: AttributedString, size: CGFloat, bold: Bool) -> CGFloat {
+        #if os(iOS)
+            let text = InlineLinkDisplay.shown(
+                text, size: size, ink: Theme.ink, mine: false, inCell: true, states: [:])
+        #endif
         var widest: CGFloat = 0
         var line: CGFloat = 0
         for run in text.runs {
@@ -111,7 +125,15 @@ struct TableZoom: Equatable {
                     widest = max(widest, line)
                     line = 0
                 }
-                if !part.isEmpty { line += width(String(part), of: run, size: size, bold: bold) }
+                if !part.isEmpty {
+                    var piece = width(String(part), of: run, size: size, bold: bold)
+                    #if os(iOS)
+                        if part.contains("\u{FFFC}") {
+                            piece += InlineLinkDisplay.Metrics(size: size).slot
+                        }
+                    #endif
+                    line += piece
+                }
             }
         }
         return max(widest, line)

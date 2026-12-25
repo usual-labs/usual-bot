@@ -92,7 +92,7 @@ struct TrackedLinkChip: View {
     }
 
     /// "Pull request 128, Merged: Add hybrid search to the docs"
-    static func spoken(_ link: TrackedLink, _ status: TrackedLinkStatus?) -> String {
+    nonisolated static func spoken(_ link: TrackedLink, _ status: TrackedLinkStatus?) -> String {
         let name =
             switch link {
             case .pullRequest(_, _, let number): String(localized: "Pull request \(number)")
@@ -102,7 +102,7 @@ struct TrackedLinkChip: View {
         return status.title.isEmpty ? "\(name), \(status.name)" : "\(name), \(status.name): \(status.title)"
     }
 
-    static func symbol(for state: TrackedLinkStatus.State?, link: TrackedLink) -> String {
+    nonisolated static func symbol(for state: TrackedLinkStatus.State?, link: TrackedLink) -> String {
         switch state {
         case nil:
             if case .pullRequest = link { "arrow.triangle.pull" } else { "circle" }
@@ -117,7 +117,7 @@ struct TrackedLinkChip: View {
     }
 
     /// As GitHub and Linear colour them, in the app's own shades.
-    static func color(for state: TrackedLinkStatus.State?) -> Color {
+    nonisolated static func color(for state: TrackedLinkStatus.State?) -> Color {
         switch state {
         case .open: Theme.online
         case .merged, .completed: Color(light: 0x8250DF, dark: 0xA371F7)

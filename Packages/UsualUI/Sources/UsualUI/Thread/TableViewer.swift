@@ -129,7 +129,9 @@ struct TableViewer: View {
         #endif
         .environment(\.messageTextSize, textSize)
         .foregroundStyle(Theme.ink)
-        .tint(Theme.link)
+        #if os(macOS)
+            .tint(Theme.link)
+        #endif
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Table"))
     }

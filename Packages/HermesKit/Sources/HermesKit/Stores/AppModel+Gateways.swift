@@ -201,6 +201,7 @@ extension AppModel {
         appLists = [:]
         connectorLists = [:]
         allowLists = [:]
+        voice.clear()
         rosterHolds = RosterHolds()
         renamedAgents = [:]
         // Kept on this device even when forgetting the gateway: its routines stay off until resumed.

@@ -48,8 +48,10 @@ struct FindHighlight: Equatable {
         return "background:\(rgba(fill));\(ink)border-radius:2px"
     }
 
-    /// `text` with the phrase tinted, for a `Text`.
+    /// `text` with the phrase tinted, for a `Text`. A shortened link is searched as written, and
+    /// a match inside its address marks the whole icon and label once.
     func marked(_ text: AttributedString) -> AttributedString {
+        if InlineLinkDisplay.hasWrittenLinks(text) { return markedWritten(text) }
         let plain = String(text.characters)
         var text = text
         for range in ChatFind.ranges(of: query, in: plain) {
@@ -58,6 +60,27 @@ struct FindHighlight: Equatable {
                 text.startIndex, offsetBy: plain.distance(from: plain.startIndex, to: range.lowerBound))
             let upper = text.characters.index(
                 lower, offsetBy: plain.distance(from: range.lowerBound, to: range.upperBound))
+            text[lower..<upper].backgroundColor = fill
+            if isCurrent { text[lower..<upper].foregroundColor = Theme.findCurrentInk }
+        }
+        return text
+    }
+
+    /// Marks in a text whose links have been shortened (`InlineLinkDisplay`).
+    private func markedWritten(_ text: AttributedString) -> AttributedString {
+        let mapped = InlineLinkDisplay.written(in: text)
+        var text = text
+        var marked: [NSRange] = []
+        for range in ranges(in: mapped.string) {
+            guard let stored = InlineLinkDisplay.stored(range, in: mapped.parts), !marked.contains(stored)
+            else { continue }
+            marked.append(stored)
+            let plain = String(text.characters)
+            guard let swift = Range(stored, in: plain) else { continue }
+            let lower = text.characters.index(
+                text.startIndex, offsetBy: plain.distance(from: plain.startIndex, to: swift.lowerBound))
+            let upper = text.characters.index(
+                lower, offsetBy: plain.distance(from: swift.lowerBound, to: swift.upperBound))
             text[lower..<upper].backgroundColor = fill
             if isCurrent { text[lower..<upper].foregroundColor = Theme.findCurrentInk }
         }

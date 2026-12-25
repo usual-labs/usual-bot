@@ -196,7 +196,7 @@
             ears.live("check the backups")
             await settle { draft.text == "check the backups" }
             try expectTheTakeInTheBox()
-            #expect(frames.each["hint"] == nil)
+            try await poll("the hint to go once the words arrive") { frames.each["hint"] == nil }
         }
 
         @Test func aTakesRowIsCancelYourVoiceStopAndSend() async throws {

@@ -469,9 +469,9 @@ sending also puts the keyboard away; tap the message box to write again.
   issue as **ENG-42**. Hold the pointer over it for its state, title and repository. Hermes 1.0
   looks it up with the Bot's own GitHub or Linear access, so the app needs no sign-in. In a room
   it's the Bot that wrote the reply. Without Hermes 1.0, or when the Bot can't see it, the icon
-  stays grey. A GitHub issue's icon is always grey: Hermes can't look issues up yet. On iPhone, for
-  now, a pull request or Linear issue gets a chip under the reply instead, such as **PR #128
-  Merged**; touch and hold it to see its title.
+  stays grey. A GitHub issue's icon is always grey: Hermes can't look issues up yet. On iPhone a
+  link reads the same way: tap it to open it, and touch and hold it for **Open Link** and **Copy
+  Link**.
 - **Pictures.** Click or tap a picture in a chat or room, yours or a Bot's, to see it full size,
   with every other picture in that chat or room before and after it, oldest first. On the Mac it
   opens over the window, in a chat's own window too, and so does a picture waiting in the message
@@ -618,8 +618,8 @@ sending also puts the keyboard away; tap the message box to write again.
 - **Links.** Web and email addresses in messages, yours included, are links. On the Mac a link
   is underlined in the words' own colour, with a small icon before it for a web address, and a long
   address is shortened to its site and path, such as **docs.example.com/write**; copying or finding
-  it still uses the whole address. On iPhone, for now, links are underlined, and blue in the Bot's
-  replies.
+  it still uses the whole address. On iPhone a link reads the same way, in the words' own colour;
+  tap it to open it, and touch and hold it for **Open Link** and **Copy Link**.
 - **Dates, places, phone numbers and file paths.** These get a faint underline once a reply has
   finished. Tap one on iPhone, or click or right-click it on the Mac, for what it can do: a date
   goes to Calendar (you see the event before it's added) or is copied; an address opens in Maps
@@ -905,19 +905,19 @@ Bot's name above the chat):
 
 ## Dictation and voice calls
 
-- **Dictation.** On iPhone, tap the mic beside Send and speak. On the Mac, tap the mic while the
-  box is empty, choose **Dictate** in the **+** menu, or press ⌘D. Dictate and ⌘D work with text
-  already in the box. Your words go after anything already in the box. On iPhone the keyboard goes
-  down, and your words appear in grey as you talk, recognised on
-  the device when it can, above a row of ✕, the bars of your voice, Stop and Send. The box grows a
+- **Dictation.** Tap the mic beside Send and speak; your words go after anything already in the
+  box. On the Mac, choose **Dictate** in the **+** menu, or press ⌘D, with text already in the box
+  too. On iPhone the keyboard goes down, and your words appear as you talk, recognised on
+  the device when it can, above a row of ✕, the bars of your voice, Stop and Send. The first few
+  times, the empty box says **Stop to edit. ✕ to discard.** The box grows a
   line at a time up to three, then shows the newest. **Preparing…** shows until the
   microphone starts. Tap Stop to edit your words: the keyboard comes up with the cursor after them.
   Tap Send to stop and send in one tap: **Sending…** shows until your last words are in, and the
   keyboard stays down. ✕ discards what you said. Taps on the words do nothing while you dictate. On
-  the Mac the box stays on one line: ✕ takes the place of +, your words appear in grey where you
+  the Mac the box stays on one line: ✕ takes the place of +, your words appear where you
   type, and beside Stop and Send are how long you've been talking and the bars of your voice
   (**Preparing…** there until the microphone starts). Stop, Send and ✕ do the same as on iPhone;
-  the words lose their grey at Stop or Send, and words past one line grow the box as typing does.
+  words past one line grow the box as typing does.
   Return does the same as Send. If nothing was heard,
   nothing is sent; if the words can't be had, they stay in the box with the reason. On the Mac,
   typing while you dictate stops it, so your typing stays; press ⌘D to add more after it.
@@ -943,8 +943,8 @@ Bot's name above the chat):
   Monitoring**, which lets Usual Bot notice the key while you're in other apps; if it's off,
   Settings says so with a button to open it in System Settings. Push to talk hears you the way
   dictation does, on the device or through the gateway.
-- **Dictation through your gateway.** In **Settings › Voice › Dictation**, choose **Gateway** to
-  have the Bot's own speech-to-text on Hermes hear you instead. Your voice goes to your gateway,
+- **Dictation through your gateway.** In **Settings › Voice › Dictation**, choose a Gateway
+  provider to have every Bot's speech-to-text on Hermes hear you instead. Your voice goes to your gateway,
   which may send it on to a paid service, depending on how its speech-to-text is set up. Words
   appear as you talk if the gateway streams them; otherwise the box says **Listening. Your words
   appear when you stop.**, and they come all at once after you stop, while **Transcribing…** shows
@@ -979,8 +979,9 @@ Bot's name above the chat):
   - **Gateway** uses the Bot's own speech-to-text and text-to-speech on Hermes, so it hears you
     and answers in the voice set up there. Your voice goes to your gateway, which may send it on
     to paid services. A pause ends what you're saying, and the reply is spoken sentence by
-    sentence as it's written. Voice and language are set on the gateway; Speed in call settings
-    changes how fast that voice plays, and you hear it at once. If the gateway
+    sentence as it's written. The voice is the one in **Settings › Voice**; Language and Speed
+    there, and in call settings, change how it hears you and how fast that voice plays, and you
+    hear a Speed change at once. If the gateway
     can't hear or speak, the call says why; **Use On-device** carries on with your device's speech.
   - **GPT-Live** uses OpenAI's realtime voice through your gateway, for a more natural
     conversation. It's offered when the gateway has an OpenAI key (OpenAI bills the minutes), a
@@ -1613,8 +1614,8 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   [Dictation and voice calls](#dictation-and-voice-calls).
 - **Notifications:** choose what alerts you: messages and replies, a Bot needing you, and
   background tasks finishing, plus sounds and previews. A preview shows a reply's words without its
-  Markdown marks (pushed ones need the push plugin 0.3.2 or later). With previews off, new alerts say only who
-  it's from. System notification settings and Focus also apply. A chat you're reading doesn't alert;
+  Markdown marks, and a reply's preview is its first line (pushed ones need the push plugin 0.23.0
+  or later). With previews off, new alerts say only who it's from. System notification settings and Focus also apply. A chat you're reading doesn't alert;
   any other does, even while you're in the app. Tapping one opens that chat. You can also answer
   from the notification itself, without opening the app: **Allow Once** or **Don't Allow** an approval,
   pick one of a question's choices (when it has four or fewer) or type an answer, and **Reply** to
@@ -1663,11 +1664,13 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   or none, it applies to the device you set it on, and says so: that device's own alerts follow it,
   and what the gateway still pushes there arrives quietly in Notification Center, without a sound,
   banner or badge.
-- **Voice:** choose how dictation hears you (**On-device** or **Gateway**), the call engine,
-  language and voice for on-device speech, and speed for on-device and gateway calls. Speed
-  includes 1.75×. These preferences are shared with the controls inside a call, and Read Aloud
-  uses the language, voice and speed too. Gateway voice and language, and everything for GPT-Live,
-  stay on the gateway. A GPT-Live call's settings say that voice sets its own pace.
+- **Voice:** choose the gateway voice and dictation every Bot uses, speed, the call engine and
+  language, and **Device voice** for Read Aloud and on-device calls. Choosing a voice or a Gateway
+  dictation provider writes it to every Bot. If some Bots differ, a line names them, with **Use for
+  All**. Speed includes 1.75×. These preferences are shared with the controls inside a call, and
+  Read Aloud uses the language, Device voice and speed too. GPT-Live's voice stays on the gateway.
+  A GPT-Live call's settings say that voice sets its own pace. To change the speech provider, use
+  **Set up voice replies**.
 - **Privacy:** on iPhone, **Phone Access** lists the Bots that use this iPhone and what each may
   use, with **Turn Off for All** (see [Phone access](#phone-access)). **Require Face ID** (Touch
   ID, Optic ID, the passcode or your Mac's password,

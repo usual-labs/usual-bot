@@ -41,7 +41,7 @@ struct ChatAlertTests {
     @Test func aReplyAlertsWithoutItsMarkdownMarks() {
         let (thread, box) = makeChat()
         reply(thread, "## Done\n\n- **Two** files changed\n- See [the diff](https://hermes.example.com/diff)")
-        #expect(box.alerts.first?.preview == "Done Two files changed See the diff")
+        #expect(box.alerts.first?.preview == "Done")
     }
 
     @Test func aCommandToApproveAlertsAsWritten() {

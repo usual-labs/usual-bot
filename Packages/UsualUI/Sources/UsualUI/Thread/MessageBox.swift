@@ -184,17 +184,29 @@ struct MessageBox: View {
         #endif
         return Self.dictationBar
     }
-    /// The bar is drawing this take: the field shows the words grey, untouchable, with no caret.
+    /// The bar is drawing this take: the field shows the words, untouchable, with no caret.
     private var barDraws: Bool { dictationBar && dictation.isActive }
     /// The Mac's take, on the box's one row: ✕ in `+`'s place, the words in the field, and how
     /// long and how loud beside Stop and Send.
     private var lineDraws: Bool { !dictationBar && dictation.isActive }
-    /// The words are still coming: grey. The Mac's turn ink at Stop or Send, as they're in or going.
-    private var wordsGrey: Bool { barDraws || lineDraws && dictation.isListening && dictation.sending == nil }
+    /// iPhone draws two-run words over the field while they arrive. The Mac's field stays
+    /// editable, so its take is plain ink: two runs there would fight typing, the caret and IME.
+    private var wordsArriving: Bool { barDraws && dictation.isListening && dictation.sending == nil }
     private var barWords: DictationBar.Words {
         DictationBar.words(
-            text, state: dictation.state, live: dictation.wordsLive, talking: fingerHold, slidAway: holdAway)
+            text, state: dictation.state, live: dictation.wordsLive, talking: fingerHold, slidAway: holdAway,
+            takesSeen: stopHintTakes, bar: dictationBar)
     }
+    /// The chunks the latest writes added, each on its own 0.4 s clock.
+    @State private var dictatedChunks: [DictatedInk.Chunk] = []
+    /// Ticks when a chunk's 0.4 s is up, so its run turns ink.
+    @State private var inkNow = Date.now
+    @AppStorage(DictationBar.stopHintTakesKey) private var stopHintTakes = 0
+    /// This take already counted the Stop hint, so redraws don't add more.
+    @State private var countedStopHint = false
+    /// The Stop hint's three seconds ran out, or words came: it fades, then goes.
+    @State private var stopHintLeaving = false
+    @State private var stopHintGone = false
     /// A hold that started with the keys up, until it ends: the field stays hittable so it can
     /// keep first responder. Letting go clears the finger first; Sending still needs the keys.
     private var keepsKeysDuringHold: Bool {
@@ -204,14 +216,26 @@ struct MessageBox: View {
             false
         #endif
     }
-    /// What the bar says over the field: a tap's Preparing or hint, or a hold's letting-go line.
+    /// What the bar says over the field: a tap's Preparing, listening hint or Stop hint, or a
+    /// hold's letting-go line.
     private var showsBarCaption: Bool {
         switch barWords {
         case .hint: true
+        case .stopHint: barDraws && !stopHintGone
+        case .words: stopHintLeaving && !stopHintGone
         case .preparing: barDraws
         case .hold: true
         default: false
         }
+    }
+    /// The iPhone take's words, ink with the newest chunk grey.
+    private var dictatedRuns: [DictatedInk.Run] {
+        guard wordsArriving else { return [] }
+        return DictatedInk.runs(dictatedChunks, at: inkNow, reduceMotion: reduceMotion)
+    }
+    /// The next moment a grey chunk turns ink, for the settle task.
+    private var nextInkSettle: Date? {
+        dictatedChunks.map { $0.landed.addingTimeInterval(DictatedInk.settle) }.filter { $0 > inkNow }.min()
     }
     /// The bar's own motion; none under Reduce Motion.
     private var barMotion: Animation? { reduceMotion ? nil : .smooth(duration: 0.25) }
@@ -373,6 +397,37 @@ struct MessageBox: View {
             // Typing while dictation listens stops it, so its next words don't replace yours.
             .onChange(of: text) { _, text in dictation.boxChanged(to: text) }
             .onChange(of: text) { old, new in pasteChanged(from: old, to: new) }
+            .onChange(of: dictation.isActive) { _, active in
+                if !active {
+                    dictatedChunks = []
+                    countedStopHint = false
+                    stopHintLeaving = false
+                    stopHintGone = false
+                }
+            }
+            .onChange(of: barWords) { _, words in
+                if words == .stopHint { noteStopHintShown() }
+                if words == .words || words == .hint { leaveStopHint(wordsCame: words == .words) }
+            }
+            .onChange(of: text) { _, text in
+                if !text.isEmpty { leaveStopHint(wordsCame: true) }
+            }
+            .task(id: nextInkSettle) {
+                guard let deadline = nextInkSettle, !reduceMotion else {
+                    inkNow = now()
+                    return
+                }
+                let wait = deadline.timeIntervalSince(now())
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                guard !Task.isCancelled else { return }
+                inkNow = now()
+            }
+            .task(id: barWords == .stopHint && !stopHintLeaving) {
+                guard barWords == .stopHint, !stopHintLeaving else { return }
+                try? await Task.sleep(for: .seconds(3))
+                guard !Task.isCancelled else { return }
+                leaveStopHint(wordsCame: false)
+            }
             .onAppear { longPaste.begin(pasteOwner) }
             #if DEBUG
                 // Tests, and USUALBOT_SHOW_DICTATION=1: the box opens listening (`DictationFake`).
@@ -574,9 +629,12 @@ struct MessageBox: View {
                             DictationHint(
                                 preparing: barWords == .preparing,
                                 hold: DictationBar.holdCaption(talking: fingerHold, slidAway: holdAway),
+                                stopToEdit: barWords == .stopHint || stopHintLeaving,
                                 oneLine: !dictationBar, leading: fieldLeading,
                                 vertical: Self.fieldPadding,
-                                fadesIn: dictationBar && !fingerHold ? barMotion : nil
+                                fadesIn: dictationBar && !fingerHold ? barMotion : nil,
+                                fadesOut: reduceMotion ? nil : .easeOut(duration: 0.2),
+                                leaving: barWords == .stopHint && stopHintLeaving
                             )
                             .transition(.identity)
                         }
@@ -858,11 +916,15 @@ struct MessageBox: View {
             .scaledFont(size: Self.fontSize)
             // The bar's field has every line, shown from its end (`FieldWords`).
             .lineLimit(barDraws ? 1...1000 : 1...8)
-            // The bar's words are the field's own, grey while you dictate, and never between grey and ink.
+            // The Mac's take is ink, as after Stop. The bar draws its words over the field.
             .animation(nil) {
-                $0.foregroundStyle(wordsGrey ? AnyShapeStyle(Theme.secondaryInk) : AnyShapeStyle(.foreground))
+                $0.foregroundStyle(AnyShapeStyle(.foreground))
             }
-            .modifier(DictationBar.FieldWords(text: text, fontSize: Self.fontSize, on: barDraws, bar: dictationBar))
+            .modifier(
+                DictationBar.FieldWords(
+                    text: text, fontSize: Self.fontSize, on: barDraws, bar: dictationBar, runs: dictatedRuns,
+                    reduceMotion: reduceMotion, fadesIn: barMotion)
+            )
             .testFrame("field")
             // A take usually takes the field out of hit testing. A hold that started with the
             // keys up keeps it, through Sending too: letting go ends the finger first, and
@@ -1161,11 +1223,46 @@ struct MessageBox: View {
         }
     }
 
+    /// A take counts when the Stop hint was shown in it.
+    private func noteStopHintShown() {
+        guard !countedStopHint else { return }
+        countedStopHint = true
+        stopHintTakes += 1
+    }
+
+    /// The Stop hint leaves over 0.2 s, or as a cut under Reduce Motion.
+    private func leaveStopHint(wordsCame: Bool) {
+        guard countedStopHint || barWords == .stopHint else { return }
+        guard !stopHintGone else { return }
+        if wordsCame || barWords == .stopHint {
+            stopHintLeaving = true
+            if reduceMotion {
+                stopHintGone = true
+            } else {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(0.2))
+                    stopHintGone = true
+                }
+            }
+        }
+    }
+
     private func startListening(in here: Contact.ID) {
+        dictatedChunks = []
+        countedStopHint = false
+        stopHintLeaving = false
+        stopHintGone = false
+        inkNow = now()
         dictation.start(
             after: text, ears: gatewayEars, current: { text },
             update: { words in
                 longPaste.expect(words)
+                // Newest is what this write added, on-device and gateway alike: both land here.
+                if dictation.isListening || dictation.state == .starting {
+                    dictatedChunks = DictatedInk.chunks(
+                        from: text, to: words, existing: dictatedChunks, at: now())
+                    inkNow = now()
+                }
                 // The bar's box grows a line at a time, in one transaction with the conversation
                 // above; not the words Send or ✕ end with, which go at once in the end's.
                 if dictationBar, dictation.sending == nil, !dictation.endsAtOnce {

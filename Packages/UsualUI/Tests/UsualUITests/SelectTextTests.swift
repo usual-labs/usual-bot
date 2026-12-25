@@ -27,4 +27,9 @@ struct SelectTextTests {
         #expect(SelectableText.plain("Yes, keep the old search.") == "Yes, keep the old search.")
         #expect(SelectableText.plain("MEDIA:/tmp/a.ogg").isEmpty)
     }
+
+    @Test func selectTextKeepsTheAddressWhole() {
+        let address = "https://github.com/usual-demo/docs-site/pull/128"
+        #expect(SelectableText.plain("I merged \(address) into main.").contains(address))
+    }
 }

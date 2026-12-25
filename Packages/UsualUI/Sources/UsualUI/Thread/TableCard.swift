@@ -221,9 +221,6 @@ struct TableCard: View {
     @Zoomed private var top = Self.topRoom
     @Zoomed private var bottom = Self.bottomRoom
     @Zoomed private var button: CGFloat = 28
-    #if os(iOS)
-        private var foundWords = FoundWords()
-    #endif
 
     #if os(macOS)
         static let topRoom: CGFloat = 28
@@ -294,15 +291,13 @@ struct TableCard: View {
             // Expand are on the card.
             .contextMenu { menu }
         #endif
-        .tint(Theme.link)
+        #if os(macOS)
+            .tint(Theme.link)
+        #endif
     }
 
     private func styled(_ text: AttributedString, _ weight: Font.Weight) -> AttributedString {
-        var text = MarkdownStyle.styled(text, size: messageSize, weight: weight)
-        #if os(iOS)
-            if let highlight = foundWords.highlight { text = highlight.marked(text) }
-        #endif
-        return text
+        MarkdownStyle.styled(text, size: messageSize, weight: weight)
     }
 
     private var buttons: some View {

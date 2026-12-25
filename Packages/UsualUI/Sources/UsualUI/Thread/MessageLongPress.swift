@@ -63,6 +63,11 @@ private struct MessageTextSelection: ViewModifier {
             }
 
             override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+                // A hold that starts on a link is the link's menu, not the message's.
+                if let touch = touches.first, InlineLinkAreas.contains(touch) {
+                    state = .failed
+                    return
+                }
                 super.touchesBegan(touches, with: event)
                 if state == .possible { lead.touchDown() }
             }

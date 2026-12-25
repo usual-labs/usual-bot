@@ -139,6 +139,22 @@ struct UsualBotApp: App {
             } else if demo, ProcessInfo.processInfo.arguments.contains("--demo-no-network") {
                 model.showDemoLinkDown(hasNetwork: false)
             }
+            // Stills of Settings › Voice: all the same, twelve Bots, Ledger refused, a write held.
+            if demo {
+                let args = ProcessInfo.processInfo.arguments
+                if args.contains("--demo-voice-same") || args.contains("--demo-voice-twelve")
+                    || args.contains("--demo-voice-fail") || args.contains("--demo-voice-hold")
+                    || args.contains("--demo-voice-confirm")
+                {
+                    model.showDemoVoiceStills(
+                        twelve: args.contains("--demo-voice-twelve") || args.contains("--demo-voice-fail")
+                            || args.contains("--demo-voice-hold"),
+                        refuseLedger: args.contains("--demo-voice-fail"),
+                        holdAtFour: args.contains("--demo-voice-hold"),
+                        allSame: args.contains("--demo-voice-same"))
+                    if args.contains("--demo-voice-confirm") { model.demoVoiceConfirmOnOpen = true }
+                }
+            }
         #else
             let model = live()
             let glanceStore = GlanceStore.appGroup()

@@ -464,8 +464,9 @@ read at Hermes `2bd378ed1b`.
   `token`, whatever its value, so the app works it out as the embed script does. The data has no
   repost or view counts. The demo's post is made up and asks X nothing.
 - **A link in a reply reads as an icon and a short label** (`InlineLink`, the owner's pick of 23
-  December 2026; Mac only so far, the iPhone keeps the address in blue and the chips under the reply
-  until its own change). A pull request or issue reads as "#128", a Linear issue as "DOC-42", a page
+  December 2026). On the Mac a text view draws it; on iPhone the reply's `Text` does, with the
+  same icon and label, and a touch and hold on a link shows that link's menu. A pull request or
+  issue reads as "#128", a Linear issue as "DOC-42", a page
   as its site plus a path of words ("docs.example.com/write"), or the site alone when the path holds
   an id, a hash, a number, a file name or a query, cut in its middle past 28 characters. A Markdown
   link keeps its words. Mail, `usualbot://` and file links keep their words and get no icon. The
@@ -502,8 +503,8 @@ read at Hermes `2bd378ed1b`.
   why, so `isMissingRoute` tells them apart; that, or a page where JSON was expected, stops asking
   that gateway until sign-out. On the Mac an answer changes only the icon's symbol and colour in
   place (the icon keeps its size), so it never rebuilds the text or drops a selection; this is what
-  kept the state in chips under the reply before. On iPhone it's still a chip (`TrackedLinkChip`)
-  under the reply. Hermes has no route for a GitHub issue, so an issue's icon stays grey: green
+  kept the state in chips under the reply before. On iPhone the icon does the same, and the chips
+  under the reply are gone. Hermes has no route for a GitHub issue, so an issue's icon stays grey: green
   would say "open" without knowing it.
 - **Dates, places, phone numbers and file paths act on a tap or click** (`DetectedText`), in
   replies and your own messages, chats and rooms, the ⌥Space panel too. Found once per message
@@ -700,10 +701,12 @@ read at Hermes `2bd378ed1b`.
   codec, packet and level numbers are the evidence for what the voice's track carried. Only the
   first frame of each type is a `live.event` line, with counts of all of them on `live.stats`: a
   line per frame filled `Trace`'s 400-line ring during a call.
-- **Gateway dictation is opt-in, one choice per device** (Settings › Voice › Dictation). On-device
-  stays the default, because Gateway sends your voice off the device and may cost money. Each chat
-  uses its Bot's profile; a room uses the gateway's own (no `profile`), since a room has no owner
-  and its lead changes with routing.
+- **Gateway dictation is opt-in.** Settings › Voice holds one dictation choice for every Bot, and
+  choosing a Gateway provider writes `stt.provider` to each. On-device stays the default, because
+  Gateway sends your voice off the device and may cost money. Choosing On-device or Automatic
+  writes nothing: a key can't be unset, so Automatic is offered only while every Bot's
+  `stt.provider` is absent. Each chat uses its Bot's profile; a room uses the `default` profile,
+  which is one of the Bots written.
 - **The app never calls `/api/audio/voice-config`.** Off the Webapp it returns the STT provider's
   API key, and on the Webapp it names neither the provider nor whether STT is on. So the app
   always tries `/api/audio/transcribe-stream` first (a gateway that can't stream answers an `error`
@@ -728,9 +731,11 @@ read at Hermes `2bd378ed1b`.
   terminal (source finding). If it's refused, the recording is uploaded.
 - **Gateway calls are chosen, never automatic.** Automatic follows `voice.voice_chat_mode` only
   to GPT-Live. Hermes's `chained` mode stays On-device, for the reason dictation is opt-in: Gateway
-  sends your voice off the device and both providers may bill. Voice and language are the
-  gateway's: neither speech route takes them. Speed is applied on the device, with a time-pitch
-  node on the gateway voice.
+  sends your voice off the device and both providers may bill. Settings › Voice holds one gateway
+  voice for every Bot and writes `tts.provider` with that provider's voice; changing the provider
+  stays `hermes setup tts`. Neither speech route takes voice or language. Speed is applied on the
+  device, with a time-pitch node on the gateway voice. The Apple voice stays on the device, as
+  Device voice. The app never writes `voice.voice_chat_mode` or `voice.gpt_live.voice`.
 - **On-device and Gateway calls mark each new turn `voice_turn: true`,** as Hermes's own app does
   for its chained voice chat (GPT-Live hand-offs stay `surface: voice-live`, which Hermes says
   isn't a voice turn). From Hermes 1.0.3 the model's copy of the message gets Hermes's note
@@ -806,9 +811,8 @@ read at Hermes `2bd378ed1b`.
   then Send, which read as a disabled Stop beside a Send that looked on. Rooms are allowed, on both iPhone and
   Mac: a room takes speech as it takes typing, heard by the gateway's own profile.
 - **Dictation in the box follows Grok's** (December 2026). On the Mac it stays on the box's one
-  row (`dictationBar` false, `DictationStatus`): ✕ in `+`'s place, the words grey in the field
-  where you type, and the time · 60 pt of bars · Stop · Send at the right; the words turn ink at
-  Stop or Send, and words past one line grow the box as typing does (`hasWrapped`), the bars
+  row (`dictationBar` false, `DictationStatus`): ✕ in `+`'s place, the words in ink in the field
+  where you type, and the time · 60 pt of bars · Stop · Send at the right; words past one line grow the box as typing does (`hasWrapped`), the bars
   still beside Stop, as the Mac has no wide waveform any more. After a take that did not start
   wrapped, the draft's own lines decide the layout. Pressing ✕ then gives back the one-line box.
   The field keeps 120 pt
@@ -821,8 +825,10 @@ read at Hermes `2bd378ed1b`.
   no button moves, and the control that loses your words isn't next to Stop. The box keeps the
   field's one line from the tap, empty until words come, so neither the keys going down nor the
   first words change its height: as a bare row it grew mid-way through the keys' move, and its
-  top jumped up against them. The words are the field's own text, grey while you dictate, not a
-  copy drawn over it: two renderers broke lines differently. No control in the row fades: each
+  top jumped up against them. While you dictate the iPhone draws the words over the field, ink
+  with only the newest chunk grey for 0.4 s, because the field is untouchable then; the Mac
+  keeps the field's own text in ink, as two runs would fight typing, the caret and IME. The first
+  three tap takes say Stop edits and ✕ discards. No control in the row fades: each
   changes at once, whatever animation the box, the keys and the words are in, and the row stays
   on the box's bottom edge. The keys going down and Stop with the keys up animate, with the keys.
   Send, ✕ and the start of Try Again are instant, in one frame: their height
@@ -833,8 +839,7 @@ read at Hermes `2bd378ed1b`.
   two or three frames, as the gap between them narrows mid-move, and showed it as a 49 pt
   overshoot that the frames don't have (iOS 27.2 Simulator, December 2026). Outside
   a take the row's controls come and go as on `main` (`TakeSwap`). ✕ and Stop are on the idle buttons' circle, so `+` turning into ✕ changes only
-  the glyph. Live words are grey
-  and upright, not italic: grey already says they aren't yours yet, SF Arabic has no italic, and
+  the glyph. Live words are upright, not italic: SF Arabic has no italic, and
   italic measures differently, so lines would re-wrap as they turn editable. No swipes to send or
   cancel. Push-to-talk leaves the keys as they are, as their move would take the mic from under
   the finger: up stays up, down stays down, and after the hold they are as they were. While the
@@ -1231,6 +1236,18 @@ read at Hermes `2bd378ed1b`.
   approvals aren't answerable from a notification: the plugin's room push carries no request.
 - **Once the gateway pushes to a device, its own alerts cover only background tasks,** or each
   message would arrive twice. A build without push keeps local alerts for everything.
+- **A message notification shows the Bot's own picture, drawn on the device.** The push stays
+  sealed: no image, URL or new readable field goes to the relay or Apple. Local alerts draw the
+  picture as the share sheet does; a push reads the PNG `GlanceWatcher` already writes, and only
+  when the extension's App Group, the signature (on the Mac) and a gateway tag beside those
+  pictures all match. The conversation ID is the share sheet's (`ShareTargets.conversationID`);
+  the app writes that key beside the pictures so a push can reuse it. Messages only: "needs
+  you", tasks, goals and routines stay as they are. A room's title is the speaking Bot and the
+  subtitle the room, once plugin 0.23.0 and later seals `speaker`.
+  The Communication Notifications entitlement lands in a later signing change: a Mac build signed
+  to run locally is killed at launch if it carries a restricted entitlement, and the extension
+  needs the App Group in the same signing pass. Communication notifications break through the
+  scheduled summary and Focus by default.
 - **Push is off unless the build sets `USUAL_PUSH = YES`.** It needs a paid team with Push
   Notifications on for the bundle ID, so CI, unsigned and forked builds go without, and say so in
   Settings. Our key reaches only `labs.usual.UsualBot`; a fork runs its own relay.
@@ -2325,9 +2342,10 @@ read at Hermes `2bd378ed1b`.
   locked) and its rows are `privacySensitive`. The widget's timeline never refreshes by itself;
   the app reloads it after a write, at most once per 0.8 s, and only when the content changed. So
   on iPhone it's as current as the app's last moment running, and says when that was.
-- **The notification extension doesn't update the snapshot.** It has no App Group (see Gateways),
-  and adding one means new provisioning profiles for every build; a push also says only that one
-  chat has news, not who waits. The widget catches up when the app runs.
+- **The notification extension doesn't update the snapshot.** Until the signing change that gives
+  it the App Group for Bot pictures, it has no App Group (see Gateways), and adding one means new
+  provisioning profiles for every build; a push also says only that one chat has news, not who
+  waits. The widget catches up when the app runs.
 - **Bots' avatars are drawn by the app for the widgets** (`AvatarSnapshot`,
   `GlanceStore.writePicture`). The extension doesn't link UsualUI's art. So `GlanceWatcher` draws
   each Bot's avatar as the app shows it (its picture, its character, or Hermes's mark) as a
