@@ -257,7 +257,7 @@ struct DictationHint: View {
 
     var body: some View {
         // ellipsis: under way, nothing to press
-        (preparing ? Text("Preparing…") : Text("Listening. Your words appear when you stop."))
+        caption
             .scaledFont(size: 15)
             .lineSpacing(3)
             .foregroundStyle(Theme.secondaryInk)
@@ -266,6 +266,23 @@ struct DictationHint: View {
             .padding(.leading, leading)
             .padding(.vertical, vertical)
             .allowsHitTesting(false)
+            .testFrame("hint")
+    }
+
+    /// "Preparing…" keeps the listening hint's height, so the words can change with none.
+    @ViewBuilder private var caption: some View {
+        if preparing, !oneLine {
+            ZStack(alignment: .topLeading) {
+                Text("Listening. Your words appear when you stop.")
+                    .hidden()
+                    .accessibilityHidden(true)
+                Text("Preparing…")
+            }
+        } else if preparing {
+            Text("Preparing…")
+        } else {
+            Text("Listening. Your words appear when you stop.")
+        }
     }
 }
 

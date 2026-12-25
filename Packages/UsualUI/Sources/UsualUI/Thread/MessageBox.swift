@@ -247,7 +247,9 @@ struct MessageBox: View {
             .environment(\.composerButtonSize, buttonSize)
             .animation(.snappy(duration: 0.16), value: hasNothingToSay)
             #if os(macOS)
-                .animation(.smooth(duration: 0.25), value: expanded)
+                // The bar's row is placed for the tall take at once; animating `expanded` slid
+                // ✕ and the dots in from below the box. The Mac's own take still animates.
+                .animation(dictationBar ? nil : .smooth(duration: 0.25), value: expanded)
                 .onAppear { focused = true }
                 // The picture viewer closed and what had the keyboard before it is gone.
                 .onReceive(NotificationCenter.default.publisher(for: PictureResponder.keyboardUnclaimed)) { note in
@@ -281,6 +283,9 @@ struct MessageBox: View {
                         attaching?.attachments.append(contentsOf: $0)
                     }
                 )
+                // The take's height, once, as `expanded` becomes true. The row itself takes no
+                // animation (`ComposerLayout` below), so it is placed on the buttons' line at once.
+                .animation(barMotion, value: expanded)
                 // In the keyboard's own animation, which this change arrives in.
                 .onChange(of: keyboardUp) { _, up in
                     if up { typesOnHardware = false }
@@ -537,6 +542,7 @@ struct MessageBox: View {
                         .modifier(DictationBar.Slot(row: rowKey))
                         .layoutValue(key: ComposerLayout.RoleKey.self, value: .trailing)
                 }
+                .modifier(BarLayoutSnap(on: dictationBar))
                 switch dictation.state {
                 case .denied(let message):
                     DictationProblem(message: message, showsSettings: true, dismiss: dictation.dismissProblem)
@@ -1056,9 +1062,9 @@ struct MessageBox: View {
             case .nowUnfocused:
                 pendingTake.refocusesIn = here
                 focused = false
-                withAnimation(barMotion) { listen(in: here) }
+                listen(in: here)
             case .now:
-                withAnimation(barMotion) { listen(in: here) }
+                listen(in: here)
             }
         } else {
             listen(in: here)
@@ -1442,5 +1448,15 @@ struct TrayAbove<Tray: View>: ViewModifier {
             }
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
         }
+    }
+}
+
+/// The iPhone bar's layout takes no animation: its row is placed for the tall take at once.
+/// The Mac's box leaves this off, so its wrap still animates.
+private struct BarLayoutSnap: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on { content.animation(nil) } else { content }
     }
 }
