@@ -13,8 +13,18 @@ Chat: Forge. Picture: `search-phone.png`, 4 of 4, whose blue header sits under t
 | --- | --- | --- | --- |
 | Before, light | (207, 211, 250) | (95, 109, 235) | 2.94:1 |
 | Before, dark | (207, 211, 250) | (95, 109, 235) | 2.94:1 |
-| After, light | (255, 255, 255) | (87, 92, 150) | 6.22:1 |
-| After, dark | (255, 255, 255) | (87, 92, 150) | 6.22:1 |
+| After, light | (255, 255, 255) | (91, 97, 163) | 5.70:1 |
+| After, dark | (255, 255, 255) | (91, 97, 163) | 5.70:1 |
+
+
+Retaken after the close button got the same backing and the capsule was set to the buttons' height. Scale 3. Heights are the outer span where the shape differs from the blue header beside it.
+
+| Still | Capsule height | Close button height | Capsule fill | Button fill |
+| --- | --- | --- | --- | --- |
+| After, light | 112 px, 37.3 pt (y 223–334) | 115 px, 38.3 pt (y 222–336) | (71, 77, 143) | (70, 77, 142) |
+| After, dark | 112 px, 37.3 pt | 115 px, 38.3 pt | (70, 77, 143) | (69, 76, 141) |
+
+The fills match within 2 levels. The heights differ by 1 pt, from the antialiased edge.
 
 Same picture, glass capsule only, white caption (tried, not kept): glyph (255, 255, 255) on (112, 126, 247), 3.49:1.
 
