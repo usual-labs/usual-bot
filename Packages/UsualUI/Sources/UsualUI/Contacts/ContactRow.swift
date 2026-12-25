@@ -191,7 +191,7 @@ struct RoleChip: View {
     }
 }
 
-/// The badge on an avatar that stands alone, in the rail and on the Mac's pinned chats: an amber dot
+/// The badge on an avatar that stands alone, in the rail: an amber dot
 /// when the agent needs you, the unread count, a green dot while it works, or a plain dot when the
 /// chat was marked unread (`UnreadMarks`). The count sends out the working ring meanwhile.
 struct AvatarBadge: View {
@@ -224,10 +224,13 @@ struct AvatarBadge: View {
 
 /// Marked unread, which has no count: Hermes keeps only that it's unread, not how much.
 struct UnreadDot: View {
+    /// The list's dot. A Mac pinned tile uses a smaller one, at the same ratio to its capsule.
+    var size: CGFloat = 12
+
     var body: some View {
         Circle()
             .fill(Theme.primary)
-            .zoomedFrame(width: 12, height: 12)
+            .zoomedFrame(width: size, height: size)
             .accessibilityElement()
             .accessibilityLabel(Text("Unread"))
     }
@@ -268,21 +271,33 @@ struct ContactIndicator: View {
     let needsYou: Bool
     let unreadCount: Int
     var isMarkedUnread = false
+    /// The list's capsule. A Mac pinned tile passes a smaller one (`Metrics.macTile`).
+    var metrics = Metrics.row
 
     var body: some View {
         if needsYou {
             NeedsYouDot()
         } else if unreadCount > 0 {
             Text(unreadCount, format: .number)
-                .scaledFont(size: 11.5, weight: .semibold)
+                .scaledFont(size: metrics.number, weight: .semibold)
                 .foregroundStyle(Theme.primaryInk)
-                .padding(.horizontal, 6)
-                .zoomedFrame(minWidth: 20, minHeight: 20)
+                .padding(.horizontal, metrics.horizontalPadding)
+                .zoomedFrame(minWidth: metrics.capsule, minHeight: metrics.capsule)
                 .background(Capsule().fill(Theme.primary))
                 .accessibilityLabel(Text("\(unreadCount) unread"))
         } else if isMarkedUnread {
-            UnreadDot()
+            UnreadDot(size: metrics.dot)
         }
+    }
+
+    /// How large the count and the marked-unread dot are drawn.
+    struct Metrics {
+        var number, capsule, horizontalPadding, dot: CGFloat
+
+        /// The chat list, a folded section, and an iPhone pinned tile.
+        static let row = Metrics(number: 11.5, capsule: 20, horizontalPadding: 6, dot: 12)
+        /// A Mac pinned tile: 16 pt capsule, 10 pt number. The dot keeps the list's 12/20 ratio.
+        static let macTile = Metrics(number: 10, capsule: 16, horizontalPadding: 5, dot: 12 * 16 / 20)
     }
 }
 

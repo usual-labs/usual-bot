@@ -1502,7 +1502,10 @@ read at Hermes `2bd378ed1b`.
   has anything unread, but only when the whole name fits in bold (`TileName`): a message arriving
   must never cost a name letters, as semibold did to "Bookkeeper" in a 76 pt Mac tile. On iPhone the count sits beside the name and the rim keeps only the status
   (needs you, working), larger: on an 88 pt picture an 18 pt count read as part of the line art,
-  and needs you hid it. The Mac's 56 pt tile keeps one badge on the rim (`UnreadMarks`).
+  and needs you hid it. The Mac's 56 pt tile does the same when the whole name and the count fit
+  on its line, as a 16 pt capsule with a 10 pt number so the count doesn't outweigh the picture;
+  a longer name stays whole and the count stays on the rim, 20 pt with a 3 pt ring
+  so it shows on a white picture (`UnreadMarks`). The rail still puts one badge on the rim.
 - **A pinned chat keeps its section but isn't listed in it,** so folding a section can't hide a
   chat you pinned, and unpinning puts it back. Its menu leaves out the section items. On the Mac,
   dragging it to a section unpins it and files it there, and dragging a chat onto the pinned chats

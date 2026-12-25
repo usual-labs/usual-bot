@@ -1,5 +1,8 @@
 import HermesKit
 import SwiftUI
+#if os(macOS)
+    import AppKit
+#endif
 
 /// The pinned chats at the top of the sidebar, as in Grok: a large avatar over the name for each,
 /// in centred rows, in the order you put them. A tile shows no preview, so its badge says what's
@@ -101,6 +104,10 @@ struct PinnedTile: View {
     var metrics = Metrics.current
     let open: () -> Void
     @Environment(\.chatShortcuts) private var shortcuts
+    /// The name line's width, and the width of the whole name with the unread mark, both at
+    /// regular weight. The Mac puts the count beside the name only when those fit.
+    @State private var lineWidth: CGFloat = 0
+    @State private var neededWidth: CGFloat = 0
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 12)
@@ -113,13 +120,7 @@ struct PinnedTile: View {
                     let inward = metrics.avatarSize * 0.146 - 9
                     if number == nil { rim.offset(x: -inward, y: -inward) }
                 }
-                NameBesideMark {
-                    TileName(name: contact.name, size: metrics.nameSize, isBold: marks.nameIsBold)
-                    if marks.besideName != nil {
-                        // The list's own count, or its marked-unread dot.
-                        ContactIndicator(needsYou: false, unreadCount: contact.unreadCount, isMarkedUnread: true)
-                    }
-                }
+                caption
             }
             .padding(.horizontal, 4)
             .padding(.vertical, 8)
@@ -147,18 +148,90 @@ struct PinnedTile: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private var marks: UnreadMarks { UnreadMarks(contact, countBesideName: metrics.countBesideName) }
+    /// The phone always puts the count beside the name. The Mac does too, unless the whole name
+    /// and the count don't fit on the tile's line at regular weight.
+    private var countBesideName: Bool {
+        metrics.countBesideName && (metrics.nameGivesWayToCount || macCountFitsBeside)
+    }
 
-    /// The phone's rim keeps only the status, larger, centred where the Mac's badge is.
-    @ViewBuilder private var rim: some View {
-        if metrics.countBesideName {
-            switch marks.rim {
-            case .needsYou: NeedsYouDot(size: 16).frame(width: 18, height: 18)
-            case .working: WorkingDot(size: 16).frame(width: 18, height: 18)
-            default: EmptyView()
+    private var macCountFitsBeside: Bool {
+        lineWidth > 0 && neededWidth > 0 && neededWidth <= lineWidth + 0.5
+    }
+
+    private var marks: UnreadMarks { UnreadMarks(contact, countBesideName: countBesideName) }
+
+    /// The name, and the unread mark beside it when that mark belongs there. On the phone a long
+    /// name gives way; on the Mac the name stays whole and the count goes back to the rim.
+    @ViewBuilder private var caption: some View {
+        if metrics.nameGivesWayToCount {
+            NameBesideMark {
+                TileName(name: contact.name, size: metrics.nameSize, isBold: marks.nameIsBold)
+                if marks.besideName != nil {
+                    ContactIndicator(needsYou: false, unreadCount: contact.unreadCount, isMarkedUnread: true)
+                }
             }
         } else {
+            Group {
+                if marks.besideName != nil {
+                    NameBesideMark(nameSize: metrics.nameSize) {
+                        TileName(name: contact.name, size: metrics.nameSize, isBold: marks.nameIsBold)
+                        ContactIndicator(
+                            needsYou: false, unreadCount: contact.unreadCount, isMarkedUnread: true,
+                            metrics: .macTile)
+                    }
+                } else {
+                    TileName(name: contact.name, size: metrics.nameSize, isBold: marks.nameIsBold)
+                }
+            }
+            // The line's room is the tile's inner width, not the hugged name.
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                lineWidth = $0
+            }
+            .background(alignment: .leading) {
+                // The same faces the line draws, so a zoom or a text size measures as it lays out.
+                HStack(spacing: NameBesideMark.gap) {
+                    Text(verbatim: contact.name).scaledFont(size: metrics.nameSize).fixedSize()
+                    if contact.hasUnread {
+                        ContactIndicator(
+                            needsYou: false, unreadCount: contact.unreadCount, isMarkedUnread: true,
+                            metrics: .macTile)
+                    }
+                }
+                .hidden()
+                .fixedSize()
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.width
+                } action: {
+                    neededWidth = $0
+                }
+            }
+        }
+    }
+
+    /// The phone's rim, and the Mac's when the count sits beside the name, keep only the status,
+    /// larger, centred where the count badge was. A Mac name that can't share its line keeps the
+    /// count on the rim, drawn larger with a thicker ring so it shows on a white picture.
+    @ViewBuilder private var rim: some View {
+        if metrics.nameGivesWayToCount {
+            statusRim
+        } else if contact.hasUnread, macCountFitsBeside {
+            statusRim
+        } else if contact.hasUnread {
+            MacPinnedRimBadge(contact: contact)
+        } else {
             AvatarBadge(contact: contact)
+        }
+    }
+
+    /// Needs you or working, larger, and nothing else: the count is beside the name.
+    @ViewBuilder private var statusRim: some View {
+        switch marks.rim {
+        case .needsYou: NeedsYouDot(size: 16).frame(width: 18, height: 18)
+        case .working: WorkingDot(size: 16).frame(width: 18, height: 18)
+        default: EmptyView()
         }
     }
 
@@ -169,18 +242,55 @@ struct PinnedTile: View {
     /// Grok's sizes: the phone's tiles are much the larger. Tests lay out the phone's on the Mac.
     struct Metrics {
         var avatarSize, nameSize, gap, minWidth, maxWidth, spacing: CGFloat
-        /// The 88 pt picture's line art swallowed a count on its rim (`UnreadMarks`).
+        /// The picture's line art swallowed a count on its rim (`UnreadMarks`).
         var countBesideName: Bool
+        /// The phone's tile: a long name is cut so the count stays whole. The Mac never cuts a
+        /// name to make room; if they don't fit, the count stays on the rim.
+        var nameGivesWayToCount: Bool
 
         static let phone = Metrics(
-            avatarSize: 88, nameSize: 16, gap: 8, minWidth: 104, maxWidth: 140, spacing: 8, countBesideName: true)
+            avatarSize: 88, nameSize: 16, gap: 8, minWidth: 104, maxWidth: 140, spacing: 8, countBesideName: true,
+            nameGivesWayToCount: true)
         static let mac = Metrics(
-            avatarSize: 56, nameSize: 12, gap: 6, minWidth: 76, maxWidth: 94, spacing: 4, countBesideName: false)
+            avatarSize: 56, nameSize: 12, gap: 6, minWidth: 76, maxWidth: 94, spacing: 4, countBesideName: true,
+            nameGivesWayToCount: false)
         #if os(iOS)
             static let current = phone
         #else
             static let current = mac
         #endif
+    }
+}
+
+/// A Mac pinned tile's rim when the name can't share its line with the unread mark: the same
+/// order as `AvatarBadge`, with a 20 pt count and a 3 pt ring in the window's colour so the
+/// badge reads on a white picture. The rail keeps `AvatarBadge`.
+private struct MacPinnedRimBadge: View {
+    let contact: Contact
+
+    var body: some View {
+        switch UnreadMarks(contact, countBesideName: false).rim {
+        case .needsYou:
+            NeedsYouDot()
+        case .count(let count):
+            Text(count, format: .number)
+                .scaledFont(size: 10.5, weight: .semibold)
+                .foregroundStyle(Theme.primaryInk)
+                .padding(.horizontal, 4)
+                .zoomedFrame(minWidth: 20, minHeight: 20)
+                .background(Capsule().fill(Theme.primary))
+                .background {
+                    if contact.activity == .working { WorkingPulse(color: Theme.online) }
+                }
+                .overlay(Capsule().strokeBorder(Theme.window, lineWidth: 3))
+        case .working:
+            WorkingDot()
+        case .markedUnread:
+            UnreadDot()
+                .overlay(Circle().strokeBorder(Theme.window, lineWidth: 3))
+        case nil:
+            EmptyView()
+        }
     }
 }
 
@@ -216,6 +326,9 @@ struct TileName: View {
 /// make the tile taller, and a count coming or going moves nothing but the name, sideways.
 struct NameBesideMark: Layout {
     static let gap: CGFloat = 6
+    /// When set, the mark sits on the name's cap-height middle rather than the line box's middle.
+    /// A Mac pinned tile passes its name size; the phone leaves this nil.
+    var nameSize: CGFloat? = nil
 
     /// The name's width and where the name and the mark start, in `width`.
     static func columns(name: CGFloat, mark: CGFloat, in width: CGFloat) -> (
@@ -252,8 +365,29 @@ struct NameBesideMark: Layout {
             at: CGPoint(x: bounds.minX + columns.nameX, y: bounds.minY), anchor: .topLeading,
             proposal: ProposedViewSize(width: columns.name, height: name.height))
         subviews[1].place(
-            at: CGPoint(x: bounds.minX + columns.markX, y: bounds.midY), anchor: .leading,
-            proposal: ProposedViewSize(mark))
+            at: CGPoint(x: bounds.minX + columns.markX, y: markMidY(in: bounds, nameHeight: name.height)),
+            anchor: .leading, proposal: ProposedViewSize(mark))
+    }
+
+    /// The name line's middle, or the cap-height middle when `nameSize` is set.
+    private func markMidY(in bounds: CGRect, nameHeight: CGFloat) -> CGFloat {
+        guard let nameSize else { return bounds.midY }
+        return bounds.minY + Self.capHeightMid(nameHeight: nameHeight, nameSize: nameSize)
+    }
+
+    /// Where the cap-height middle sits below the top of a name line of `nameHeight`.
+    /// SwiftUI's line is taller than the font's box; the extra is shared above and below, as
+    /// AppKit shares a label's extra leading.
+    static func capHeightMid(nameHeight: CGFloat, nameSize: CGFloat) -> CGFloat {
+        #if os(macOS)
+            let font = NSFont.systemFont(ofSize: nameSize)
+            let box = font.ascender - font.descender
+            let extra = max(0, nameHeight - box)
+            let baseline = extra / 2 + font.ascender
+            return baseline - font.capHeight / 2
+        #else
+            nameHeight / 2
+        #endif
     }
 }
 
