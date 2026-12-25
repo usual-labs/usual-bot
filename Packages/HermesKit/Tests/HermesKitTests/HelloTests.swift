@@ -222,24 +222,25 @@ struct SessionsChangeTests {
 
     @Test func anotherChatOfABotReadsOnlyTheInbox() {
         let reads = change([["profile": "ops", "seq": 2, "session_ids": ["cron-7"]]])
-        #expect(reads == SessionsChange.Reads(chats: [], roster: false, inbox: true))
+        #expect(reads == SessionsChange.Reads(chats: [], roster: false, inbox: true, inboxProfiles: ["ops"]))
     }
 
     @Test func chatsMadeOrDeletedReadEverythingForThatBot() {
         let made = change([["profile": "ops", "seq": 3, "session_ids": ["cron-8"], "tree_changed": true]])
-        #expect(made == SessionsChange.Reads(chats: ["ops"], roster: true, inbox: true))
+        #expect(made == SessionsChange.Reads(chats: ["ops"], roster: true, inbox: true, inboxProfiles: ["ops"]))
         let deleted = change([["profile": "scout", "seq": 5, "deleted_ids": ["stored-1"], "tree_changed": true]])
-        #expect(deleted == SessionsChange.Reads(chats: ["scout"], roster: true, inbox: true))
+        #expect(deleted == SessionsChange.Reads(chats: ["scout"], roster: true, inbox: true, inboxProfiles: ["scout"]))
         // One profile in full, another named: the named one still reads only its chat.
         let mixed = change([
             ["profile": "ops", "seq": 6, "full_refresh": true, "tree_changed": true],
             ["profile": "scout", "seq": 7, "session_ids": ["stored-1"]],
         ])
-        #expect(mixed == SessionsChange.Reads(chats: ["ops", "scout"], roster: true, inbox: true))
+        #expect(
+            mixed == SessionsChange.Reads(chats: ["ops", "scout"], roster: true, inbox: true, inboxProfiles: ["ops"]))
     }
 
     @Test func aBotThisAppDoesNotKnowReadsTheRoster() {
         let reads = change([["profile": "new-bot", "seq": 1, "session_ids": ["s-1"]]])
-        #expect(reads == SessionsChange.Reads(chats: [], roster: true, inbox: true))
+        #expect(reads == SessionsChange.Reads(chats: [], roster: true, inbox: true, inboxProfiles: ["new-bot"]))
     }
 }

@@ -187,9 +187,11 @@
                 defer: false)
             window.isReleasedWhenClosed = false
             let showing = TableShowing(request: TableShowing.Request(table: Self.tall, sort: nil))
+            TableWords.watch(Self.tall)
             window.contentView = NSHostingView(rootView: TableViewer(showing: showing, close: {}))
             let host = try #require(window.contentView)
-            let count = { TableWords.measured[80, default: 0] }
+            let key = TableWords.measureKey(Self.tall)
+            let count = { TableWords.measured[key, default: 0] }
             settle(window, until: { scrollViews(in: host).contains { $0.documentView?.frame.height ?? 0 > 2000 } }) {
                 count()
             }

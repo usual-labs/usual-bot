@@ -9,7 +9,7 @@
 
     /// How a Mac call ends: its line goes to its own chat however it ends, nothing starts after a
     /// hang-up, and a pointer the tray slid things under presses nothing until it moves.
-    @MainActor struct CallTrayEndingTests {
+    @MainActor @Suite(.timeLimit(.minutes(6))) struct CallTrayEndingTests {
         typealias FakeCall = CallTrayTests.FakeCall
 
         private func calls(_ thread: ChatThread) -> Int {
@@ -19,6 +19,8 @@
         @MainActor @Observable final class Pane {
             var chat: FakeCall
             var calling = true
+            /// The chat the box last appeared for, so a wait can see the switch.
+            var shown = ""
             init(_ chat: FakeCall) { self.chat = chat }
         }
 
@@ -36,18 +38,22 @@
                         : nil,
                     send: { _ in }, stop: {}
                 )
+                .onAppear { pane.shown = pane.chat.thread.contactID }
+                .onChange(of: pane.chat.thread.contactID) { _, id in pane.shown = id }
             }
         }
 
-        private func settle(_ window: NSWindow) {
-            for _ in 0..<8 {
-                window.contentView?.layoutSubtreeIfNeeded()
-                RunLoop.main.run(until: Date().addingTimeInterval(0.01))
-            }
+        private func wait(
+            _ window: NSWindow, _ what: String, sourceLocation: SourceLocation = #_sourceLocation,
+            until done: () -> Bool
+        ) async throws {
+            try await poll(
+                what, sourceLocation: sourceLocation, step: { window.contentView?.layoutSubtreeIfNeeded() }, until: done
+            )
         }
 
         @Test(arguments: [false, true])
-        func aCallEndedBySwitchingChatsLeavesItsLineInItsOwnChat(replying: Bool) {
+        func aCallEndedBySwitchingChatsLeavesItsLineInItsOwnChat(replying: Bool) async throws {
             let forge = FakeCall(phase: .starting, chat: "forge")
             // A reply running in the call's chat, as Ops's long turn in the demo.
             if replying { forge.thread.state.sendLocally("Find what's filling the disk") }
@@ -58,13 +64,13 @@
                 defer: false)
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: SwitchingBox(pane: pane).frame(width: 768, height: 400))
-            settle(window)
+            try await wait(window, "Forge's call to come up") { forge.phase == .listening }
             #expect(forge.phase == .listening)
             // The pane shows Ops first, then its change of chat ends the call.
             pane.chat = ops
-            settle(window)
+            try await wait(window, "the pane showing Ops") { pane.shown == "ops" }
             pane.calling = false
-            settle(window)
+            try await wait(window, "Forge's call line") { calls(forge.thread) == 1 }
             window.contentView = nil
             #expect(calls(forge.thread) == 1)
             #expect(calls(ops.thread) == 0)
@@ -76,6 +82,8 @@
             let chat: FakeCall
             var calling = true
             var ready = true
+            /// The box is on screen again after the chat came back.
+            var back = false
             init(_ chat: FakeCall) { self.chat = chat }
         }
 
@@ -92,13 +100,14 @@
                             : nil,
                         send: { _ in }, stop: {}
                     )
+                    .onAppear { pane.back = true }
                 }
             }
         }
 
         /// The chat fails mid-call (its sign-in gone): the box goes and the call ends with it. Its
         /// coming back starts no call by itself.
-        @Test func aChatThatFailsMidCallDoesntCallAgainWhenItsBack() {
+        @Test func aChatThatFailsMidCallDoesntCallAgainWhenItsBack() async throws {
             let call = FakeCall(phase: .starting)
             let pane = FailingPane(call)
             let window = NSWindow(
@@ -106,14 +115,15 @@
                 defer: false)
             window.isReleasedWhenClosed = false
             window.contentView = NSHostingView(rootView: FailingBox(pane: pane).frame(width: 768, height: 400))
-            settle(window)
+            try await wait(window, "the call to start") { call.starts == 1 }
             #expect(call.starts == 1)
             pane.ready = false
             pane.calling = CallTray.goesOn(pane.calling, chatReady: false)
-            settle(window)
+            try await wait(window, "the call's line once the chat failed") { calls(call.thread) == 1 }
+            pane.back = false
             pane.ready = true
             pane.calling = CallTray.goesOn(pane.calling, chatReady: true)
-            settle(window)
+            try await wait(window, "the chat's box back") { pane.back }
             window.contentView = nil
             #expect(!pane.calling)
             #expect(call.starts == 1)

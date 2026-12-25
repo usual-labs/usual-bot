@@ -351,9 +351,11 @@ public final class AppModel {
     /// Every Bot's routine results filed in the Inbox (`AppModel+Inbox`).
     @ObservationIgnored public internal(set) lazy var inbox = makeInbox(
         GatewayInbox(channel: { [weak self] in self?.channel }, auth: { [weak self] in self?.auth }))
-    /// The Inbox's read in a moment, and when it last read.
+    /// The Inbox's read in a moment, and when it last read every Bot.
     @ObservationIgnored var inboxRead: Task<Void, Never>?
     @ObservationIgnored var inboxReadAt: ContinuousClock.Instant?
+    /// Bots the waiting Inbox read will list; `nil` is every Bot.
+    @ObservationIgnored var inboxSoonProfiles: Set<String>?
     /// Set when a notification asks for the Inbox; the window or sheet that shows it clears it.
     public var requestedInbox = false
     /// How the sidebar is grouped.

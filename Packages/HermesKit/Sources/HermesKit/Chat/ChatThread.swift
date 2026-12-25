@@ -318,6 +318,10 @@ public final class ChatThread {
     /// The next try after an open timed out (`openFailed`).
     @ObservationIgnored private var openRetry: Task<Void, Never>?
     @ObservationIgnored private var openFailures = 0
+    /// The socket an opening found closed. The link says online until its next roster read, and
+    /// every opening that ends asks the chats to open again (`openEnded`): on this socket that
+    /// failed at once, thousands of times a second. The chat waits for the next socket instead.
+    @ObservationIgnored private weak var lostChannel: JSONRPCChannel?
     /// Catching up left the chat wrong once: the next open loads it in full.
     @ObservationIgnored private var forcesFullOpen = false
     /// When this chat started loading with nothing to show, while it still is: the page says why
@@ -396,7 +400,7 @@ public final class ChatThread {
     /// the link while opening keeps what it shows and tries again (`openFailed`).
     func open(knownID: String?, dialect: GatewayReady.Dialect) {
         guard sessionID == nil, openTask == nil else { return }
-        guard let channel = channel() else { return }
+        guard let channel = channel(), channel !== lostChannel else { return }
         queuesOnGateway = dialect == .canonical
         // The gateway may have been updated since it said it had no export.
         exportUnsupported = false
@@ -439,6 +443,7 @@ public final class ChatThread {
                 )
             } catch {
                 traced.end("error=\(Trace.reason(error))")
+                if error as? GatewayError == .disconnected, await !channel.isOpen { lostChannel = channel }
                 openFailed(error)
             }
         }
@@ -469,7 +474,7 @@ public final class ChatThread {
             loadingSince = nil
             return
         }
-        // A lost link reopens every chat once it's back.
+        // A lost link reopens every chat once it's back (`lostChannel`).
         guard gatewayError == .timedOut else { return }
         let delay = Backoff.delay(attempt: openFailures + 3)
         openFailures += 1
