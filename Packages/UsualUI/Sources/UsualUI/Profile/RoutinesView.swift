@@ -153,10 +153,17 @@ struct RoutineRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(routine.title(in: list.profile))
                         .foregroundStyle(Theme.ink)
-                        .lineLimit(2)
-                    RoutineStatus.text(for: routine, isRunning: list.isRunning(routine))
+                        .fixedSize(horizontal: false, vertical: true)
+                    RoutineStatus.scheduleText(for: routine, isRunning: list.isRunning(routine))
                         .zoomedFont(.subheadline)
-                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !list.isRunning(routine), let error = RoutineStatus.errorLine(for: routine) {
+                        Text(error)
+                            .zoomedFont(.subheadline)
+                            .foregroundStyle(Theme.danger)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -173,21 +180,101 @@ struct RoutineRow: View {
     }
 }
 
-/// "Weekdays at 8:00 AM · next tomorrow", with a failed last run in red and its reason after.
+/// "Weekdays at 8:00 AM · next tomorrow". The list row keeps the schedule and the time on their
+/// own line, never cut, and puts a failed run's gateway text under it.
 enum RoutineStatus {
     /// " · " with a no-break space before the dot, so a line never starts with it.
     static let separator = "\u{00A0}· "
 
-    static func text(for routine: Routine, isRunning: Bool, now: Date = .now) -> Text {
-        let schedule = Text(schedule(of: routine)).foregroundStyle(Theme.secondaryInk)
-        let dot = Text(verbatim: separator).foregroundStyle(Theme.secondaryInk)
-        if isRunning { return Text("\(schedule)\(dot)\(Text("Running now…").foregroundStyle(Theme.ink))") }
-        let status = status(for: routine, now: now)
-        guard !status.isEmpty else { return schedule }
-        let wentWrong = routine.lastRunFailed || routine.lastRunBlocked
-        let styled = Text(status).foregroundStyle(wentWrong ? Theme.danger : Theme.secondaryInk)
-        guard !routine.schedule.isEmpty else { return styled }
-        return Text("\(schedule)\(dot)\(styled)")
+    /// The row's schedule and time, in our words. A next time that has passed is left off.
+    static func scheduleLine(for routine: Routine, isRunning: Bool, now: Date = .now) -> String {
+        var parts: [String] = []
+        let words = scheduleWords(of: routine)
+        if !words.isEmpty { parts.append(words) }
+        if isRunning {
+            parts.append(String(localized: "Running now…"))
+        } else if routine.isFinished {
+            parts.append(String(localized: "Finished"))
+        } else if !routine.isOn {
+            parts.append(String(localized: "Paused"))
+        } else if let next = routine.nextRun, next > now {
+            let relative = RoutineDescriptions.relativeWords(next, now: now)
+            parts.append(
+                isOneOff(routine)
+                    ? relative : String(localized: "next \(relative)"))
+        }
+        if !isRunning {
+            if routine.lastRunBlocked {
+                parts.append(String(localized: "Last run didn't start"))
+            } else if routine.lastRunFailed {
+                parts.append(String(localized: "Last run failed"))
+            } else if routine.deliveryError != nil {
+                parts.append(String(localized: "Last result wasn't posted"))
+            }
+        }
+        return keepingNumberWithUnit(parts.joined(separator: separator))
+    }
+
+    /// "7 hours", "6:00 AM": a no-break space between a digit and the word after it, so a wrap
+    /// cannot part them. Only that pair. A narrow no-break space from the clock is made the same.
+    static func keepingNumberWithUnit(_ line: String) -> String {
+        var result = ""
+        let scalars = Array(line.unicodeScalars)
+        for (index, scalar) in scalars.enumerated() {
+            let space = scalar == " " || scalar == "\u{202F}"
+            let afterDigit = index > 0 && CharacterSet.decimalDigits.contains(scalars[index - 1])
+            let beforeWord =
+                index + 1 < scalars.count && CharacterSet.letters.contains(scalars[index + 1])
+            if space && afterDigit && beforeWord {
+                result.append("\u{00A0}")
+            } else {
+                result.unicodeScalars.append(scalar)
+            }
+        }
+        return result
+    }
+
+    static func scheduleText(for routine: Routine, isRunning: Bool, now: Date = .now) -> Text {
+        let line = scheduleLine(for: routine, isRunning: isRunning, now: now)
+        if isRunning, let range = line.range(of: String(localized: "Running now…"), options: .backwards) {
+            let head = String(line[..<range.lowerBound])
+            return Text(
+                "\(Text(head).foregroundStyle(Theme.secondaryInk))\(Text("Running now…").foregroundStyle(Theme.ink))"
+            )
+        }
+        let failed = routine.lastRunFailed || routine.lastRunBlocked || routine.deliveryError != nil
+        guard failed, let mark = failureMark(for: routine), let range = line.range(of: mark, options: .backwards)
+        else {
+            return Text(line).foregroundStyle(Theme.secondaryInk)
+        }
+        let head = String(line[..<range.lowerBound])
+        let tail = String(line[range.upperBound...])
+        return Text(
+            "\(Text(head).foregroundStyle(Theme.secondaryInk))\(Text(mark).foregroundStyle(Theme.danger))\(Text(tail).foregroundStyle(Theme.secondaryInk))"
+        )
+    }
+
+    /// The gateway's text for a run that failed, didn't start, or whose result wasn't posted.
+    static func errorLine(for routine: Routine) -> String? {
+        if routine.lastRunFailed || routine.lastRunBlocked { return routine.lastError }
+        return routine.deliveryError
+    }
+
+    private static func failureMark(for routine: Routine) -> String? {
+        if routine.lastRunBlocked { return String(localized: "Last run didn't start") }
+        if routine.lastRunFailed { return String(localized: "Last run failed") }
+        if routine.deliveryError != nil { return String(localized: "Last result wasn't posted") }
+        return nil
+    }
+
+    /// A one-off reads "Once": the gateway's "once in 3h" is written once and goes stale.
+    private static func scheduleWords(of routine: Routine) -> String {
+        if isOneOff(routine) { return String(localized: "Once") }
+        return schedule(of: routine)
+    }
+
+    private static func isOneOff(_ routine: Routine) -> Bool {
+        routine.isOneOff || RoutineSchedule.isOneOff(routine.schedule)
     }
 
     /// The schedule in words, its times named with their clock when that isn't this device's: a
@@ -201,7 +288,7 @@ enum RoutineStatus {
         if routine.isFinished { return String(localized: "Finished") }
         if !routine.isOn { return String(localized: "Paused") }
         let next = routine.nextRun.map {
-            String(localized: "next \($0.formatted(.relative(presentation: .named, unitsStyle: .wide)))")
+            String(localized: "next \(RoutineDescriptions.relativeWords($0, now: now))")
         }
         if failure, routine.lastRunBlocked {
             let blocked = routine.lastError.map { String(localized: "Last run didn't start: \($0)") }

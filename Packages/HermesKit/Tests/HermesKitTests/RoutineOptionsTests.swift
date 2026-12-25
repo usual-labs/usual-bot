@@ -99,6 +99,11 @@ struct RoutineOptionTests {
         #expect(!RoutineSchedule.isOneOff("every 30m"))
         let posix = Locale(identifier: "en_US_POSIX")
         #expect(RoutineSchedule.plainWords("in 3h", locale: posix) == "Once, in 3 hours")
+        #expect(RoutineSchedule.plainWords("once in 3h", locale: posix) == "Once, in 3 hours")
+        #expect(RoutineSchedule.plainWords("once in 20m", locale: posix) == "Once, in 20 minutes")
+        #expect(RoutineSchedule.plainWords("once in 2d", locale: posix) == "Once, in 2 days")
+        #expect(RoutineSchedule.plainWords("ONCE IN 3H", locale: posix) == "Once, in 3 hours")
+        #expect(RoutineSchedule.plainWords("Once in 20m", locale: posix) == "Once, in 20 minutes")
     }
 }
 
