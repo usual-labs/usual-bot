@@ -220,20 +220,16 @@ struct ConversationScroll<Content: View>: View {
                     if lifted, scroll.nearsTop { addEarlier() }
                     if lifted, scroll.nearsBottom { addLater() }
                 }
-                // The call's tray: only while its room is coming is the inset watched (`roomComesInOneStep`).
+                // The call's tray: while its room comes or goes the inset is watched
+                // (`roomComesInOneStep`), and a reader further up keeps the lines they're reading.
                 .onScrollGeometryChange(for: CGFloat.self) {
                     $0.contentInsets.bottom
                 } action: { _, _ in
                     guard tracker.state.waitsForOneStepRoom else { return }
                     apply { $0.oneStepRoomLanded() }
                 }
-                .onChange(of: callTrayShown) { _, shown in
-                    guard shown else { return }
-                    let mark = tracker.state.roomComesInOneStep()
-                    Task { @MainActor [tracker] in
-                        try? await Task.sleep(for: .milliseconds(500))
-                        tracker.state.oneStepRoomOverdue(mark)
-                    }
+                .onChange(of: callTrayShown) { _, _ in
+                    noteCallTray()
                 },
                 reach: { scrollTo($0, with: proxy) }
             )
@@ -404,6 +400,9 @@ struct ConversationScroll<Content: View>: View {
                 return open(&$0) ?? move
             }
         #else
+            // The tray's height can land before `onChange`: mark it on this report, so
+            // `keepingBottom` doesn't take the height change for the keyboard's.
+            noteCallTray()
             apply {
                 if boxLanding?.atOnce == true {
                     boxLanding?.atOnce = false
@@ -737,6 +736,17 @@ struct ConversationScroll<Content: View>: View {
             let target = min(viewport.offset + hidden, frame.minY - margin, viewport.end)
             guard target > viewport.offset + 1 else { return }
             withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { position.scrollTo(y: target) }
+        }
+
+        /// The tray came or went: mark its room, once, with the same way out as before.
+        private func noteCallTray() {
+            guard tracker.trayShown != callTrayShown else { return }
+            tracker.trayShown = callTrayShown
+            let mark = tracker.state.roomComesInOneStep()
+            Task { @MainActor [tracker] in
+                try? await Task.sleep(for: .milliseconds(500))
+                tracker.state.oneStepRoomOverdue(mark)
+            }
         }
 
         /// The NEW line was laid out: the opening may put it under the bar now (`phoneOpening`).
