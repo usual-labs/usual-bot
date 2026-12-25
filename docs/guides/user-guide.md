@@ -967,6 +967,8 @@ Bot's name above the chat):
   once your turn is sent, not while you speak. On iPhone the settings open as a sheet; the call
   goes on while it's open.
 
+  The gear in the call opens its settings. Speed is a slider you can drag while the Bot talks, in steps of 0.25× from 0.75× to 2×. Engine is last. A GPT-Live voice sets its own pace, so that call shows **This voice sets its own pace** instead of the slider.
+
   Settings is where you pick the voice, speed and engine:
   - **On-device** speech uses Apple's speech recognition and voices. Free. Your words are
     recognised on the device when it has the language's speech model, otherwise by Apple's
@@ -975,7 +977,8 @@ Bot's name above the chat):
     and answers in the voice set up there. Your voice goes to your gateway, which may send it on
     to paid services. A pause ends what you're saying, and the reply is spoken sentence by
     sentence as it's written. The voice is the one in **Settings › Voice**; Language and Speed
-    there, and in call settings, change how it hears you and how fast that voice plays. If the gateway
+    there, and in call settings, change how it hears you and how fast that voice plays, and you
+    hear a Speed change at once. If the gateway
     can't hear or speak, the call says why; **Use On-device** carries on with your device's speech.
   - **GPT-Live** uses OpenAI's realtime voice through your gateway, for a more natural
     conversation. It's offered when the gateway has an OpenAI key (OpenAI bills the minutes), a
@@ -1661,8 +1664,10 @@ and Settings opens with your gateway at the top. Preferences stay on this device
 - **Voice:** choose the gateway voice and dictation every Bot uses, speed, the call engine and
   language, and **Device voice** for Read Aloud and on-device calls. Choosing a voice or a Gateway
   dictation provider writes it to every Bot. If some Bots differ, a line names them, with **Use for
-  All**. These preferences are shared with the controls inside a call. GPT-Live's voice stays on
-  the gateway. To change the speech provider, use **Set up voice replies**.
+  All**. Speed includes 1.75×. These preferences are shared with the controls inside a call, and
+  Read Aloud uses the language, Device voice and speed too. GPT-Live's voice stays on the gateway.
+  A GPT-Live call's settings say that voice sets its own pace. To change the speech provider, use
+  **Set up voice replies**.
 - **Privacy:** on iPhone, **Phone Access** lists the Bots that use this iPhone and what each may
   use, with **Turn Off for All** (see [Phone access](#phone-access)). **Require Face ID** (Touch
   ID, Optic ID, the passcode or your Mac's password,

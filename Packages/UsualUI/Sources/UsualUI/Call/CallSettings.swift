@@ -13,7 +13,7 @@ enum CallSettings {
     static let speedKey = "callSpeed"
     static let languageKey = "callLanguage"
 
-    static let speeds: [Double] = [0.75, 1, 1.25, 1.5, 2]
+    static let speeds: [Double] = [0.75, 1, 1.25, 1.5, 1.75, 2]
 
     static var engine: String { UserDefaults.standard.string(forKey: engineKey) ?? "" }
 
@@ -50,9 +50,38 @@ enum CallSettings {
         return chosen.isEmpty ? Locale.current : Locale(identifier: chosen)
     }
 
+    /// The saved speed, snapped to a step. Missing reads as 1. A value that isn't a step, 0
+    /// included, reads as the nearest step. The stored number stays until the slider moves.
     static var speed: Double {
-        let speed = UserDefaults.standard.double(forKey: speedKey)
-        return speed > 0 ? speed : 1
+        guard UserDefaults.standard.object(forKey: speedKey) != nil else { return 1 }
+        return snappedSpeed(UserDefaults.standard.double(forKey: speedKey))
+    }
+
+    /// The step nearest `value`, clamped to the slider's ends.
+    static func snappedSpeed(_ value: Double) -> Double {
+        speeds.min { abs($0 - value) < abs($1 - value) } ?? 1
+    }
+
+    /// One 0.25 step up (`by` 1) or down (`by` -1), stopping at 0.75 and 2.
+    static func steppedSpeed(_ value: Double, by steps: Int) -> Double {
+        let current = snappedSpeed(value)
+        guard let index = speeds.firstIndex(of: current) else { return current }
+        return speeds[min(max(index + steps, 0), speeds.count - 1)]
+    }
+
+    /// Writes a snapped step. The panel calls this as the slider moves.
+    static func setSpeed(_ value: Double) {
+        UserDefaults.standard.set(snappedSpeed(value), forKey: speedKey)
+    }
+
+    /// `1.25×`, as the panel and Settings write a speed.
+    static func speedLabel(_ value: Double) -> String {
+        snappedSpeed(value).formatted(.number.precision(.fractionLength(0...2))) + "×"
+    }
+
+    /// `1.25 times`, for VoiceOver: the number as written, then "times".
+    static func spokenSpeed(_ value: Double) -> String {
+        snappedSpeed(value).formatted(.number.precision(.fractionLength(0...2))) + " times"
     }
 
     /// Languages the speech recognizer knows, by name.

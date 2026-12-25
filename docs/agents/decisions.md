@@ -755,17 +755,19 @@ read at Hermes `2bd378ed1b`.
     `Layout`, so the measured composer height changes per frame, not once), so the newest message
     keeps its gap to the tray. What grows is clipped to the box and fades in place; it stays in
     the layout while its content comes and goes (`RevealSlot`), because a removed child has no
-    height to shrink from. Its settings are the app's pop-up glass over the box, right edge on the
-    tray's, not a system popover, which centres on its arrow and ran past the window's edge. A
-    narrow window's box is narrower than the settings, so while they show the chat lies over the
-    sidebar, which is otherwise over it (`TrayPopUpShown`).
+    height to shrink from. Its settings are an opaque panel over the box, 444 pt wide, right edge
+    on the tray's, with an arrow on the gear: glass let the chat show through, and a system
+    popover centres on its arrow and ran past the window's edge. The footer keeps its glass
+    pop-ups. A narrow window's box is narrower than the settings, so while they show the chat
+    lies over the sidebar, which is otherwise over it (`TrayPopUpShown`). Speed is a slider;
+    Engine is last.
   - iPhone: the tray's room comes and goes in one step, and a chat at its end moves up with it
     in the same frame, once the scroll view has the inset (`TrayAbove`, `grows: false`; UsualUI's
     known issues): grown a frame at a time, as the old bar's room was
     once, the chat at its end jumped on single frames (#256). The tray fades in where it will
     stay and goes at once with its room, so it never shows outside the box. Its settings are a
-    sheet at the medium detent ("Call Settings", ✕), the panel the old bar opened: a pop-up over
-    the box would cover the chat on a phone, and the call goes on under the sheet.
+    sheet sized to the content ("Call Settings", ✕): a pop-up over the box would cover the chat
+    on a phone, and the call goes on under the sheet.
   Its buttons' tooltips go over the box's top, as the box's others do, each over its own button.
   When the tray comes or goes, the box and the bars over it slide under a pointer left still: for
   the slide and one double-click's time, one plain left press at that point is dropped with its
