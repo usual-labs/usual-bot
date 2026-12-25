@@ -194,7 +194,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                         phone: model.phone, askHermes: { model.askHermes($0) }, gateway: gateway,
                         link: model.link,
                         gatewayDetails: model.gatewayDetails, loadGatewayDetails: { await model.loadGatewayDetails() },
-                        thread: model.thread(for: contact), close: close)
+                        thread: model.thread(for: contact), library: LibraryReading(model), close: close)
                 },
                 update: model.update, planLimits: model.planLimits,
                 routineGroups: { model.routineGroups },
@@ -754,7 +754,9 @@ struct ContactsSplitView<Footer: View>: View {
                     .diagnosticsSheet("routines", isOn: showsRoutines)
                     .sheet(isPresented: $showsRoutines) {
                         if let routineGroups {
-                            RoutinesSheet(groups: routineGroups(), inbox: inbox, refreshInbox: refreshInbox) {
+                            RoutinesSheet(
+                                groups: routineGroups(), inbox: inbox, refreshInbox: refreshInbox, library: library
+                            ) {
                                 showsRoutines = false
                             }
                         }

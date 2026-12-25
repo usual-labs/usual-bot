@@ -4,14 +4,27 @@ import SwiftUI
 extension View {
     /// The window's picture viewer: a picture opened in a chat or room shows over the window on
     /// the Mac and full screen on iPhone, among that chat's pictures from the Library. Without a
-    /// Library, pictures open as they did before. `isShown` follows it, for keys the window
+    /// Library, the viewer isn't offered. `isShown` follows it, for keys the window
     /// shouldn't take meanwhile; `showInChat` scrolls a chat to a message.
     func pictureViewer(
         library: LibraryReading?, chatName: @escaping (Contact.ID) -> String, isShown: Binding<Bool>,
-        showInChat: @escaping (Contact.ID, Int) -> Void
+        showInChat: @escaping (Contact.ID, Int) -> Void, closesWithWindow: Bool = false
     ) -> some View {
         modifier(
-            PictureViewerPresenting(library: library, chatName: chatName, isShown: isShown, showInChat: showInChat))
+            PictureViewerPresenting(
+                library: library, chatName: chatName, isShown: isShown, showInChat: showInChat,
+                closesWithWindow: closesWithWindow))
+    }
+
+    /// A sheet's picture viewer. The chat's file opener is cleared: it would hand the picture to
+    /// the window's viewer, which can't show over the sheet. `library` has no default, so a sheet
+    /// can't leave the viewer off by forgetting it.
+    func sheetPictureViewer(library: LibraryReading?) -> some View {
+        pictureViewer(library: library, chatName: { $0 }, isShown: .constant(false), showInChat: { _, _ in })
+            #if os(iOS)
+                .environment(\.openFile, nil)
+                .environment(\.openPicture, nil)
+            #endif
     }
 }
 
@@ -20,8 +33,12 @@ private struct PictureViewerPresenting: ViewModifier {
     let chatName: (Contact.ID) -> String
     @Binding var isShown: Bool
     let showInChat: (Contact.ID, Int) -> Void
+    /// The Routines window is kept while it's closed, so its viewer would otherwise come back.
+    var closesWithWindow = false
 
     @State private var showing: PictureShowing?
+    /// This presenter's viewer, so a sheet's replaces the window's rather than comparing equal to it.
+    @State private var viewerID = UUID()
     #if DEBUG && os(macOS)
         @Environment(\.isOwnChatWindow) private var isOwnChatWindow
     #endif
@@ -31,13 +48,20 @@ private struct PictureViewerPresenting: ViewModifier {
             .environment(
                 \.pictureViewing,
                 library.map { _ in
-                    PictureViewing(open: { open($0, $1) }) { pictures, start in
+                    PictureViewing(id: viewerID, open: { open($0, $1) }) { pictures, start in
                         showing = PictureShowing(
                             contactID: "", chatName: "", pictures: pictures, start: start, data: nil)
                     }
                 }
             )
             .onChange(of: showing?.id) { isShown = showing != nil }
+            #if os(macOS)
+                .background {
+                    if closesWithWindow {
+                        PictureViewerWindowClose { showing = nil }
+                    }
+                }
+            #endif
             #if DEBUG && os(macOS)
                 .task { await openForStills() }
             #endif
@@ -105,3 +129,40 @@ private struct PictureViewerPresenting: ViewModifier {
         }
     }
 }
+
+#if os(macOS)
+    import AppKit
+
+    /// Clears the viewer when this window closes. A kept window's view stays, and with it the
+    /// picture that was open.
+    private struct PictureViewerWindowClose: NSViewRepresentable {
+        let closed: () -> Void
+
+        func makeNSView(context: Context) -> Watcher {
+            let view = Watcher()
+            view.closed = closed
+            return view
+        }
+
+        func updateNSView(_ view: Watcher, context: Context) {
+            view.closed = closed
+        }
+
+        final class Watcher: NSView {
+            var closed: () -> Void = {}
+            private var observer: NSObjectProtocol?
+
+            override func viewDidMoveToWindow() {
+                super.viewDidMoveToWindow()
+                if let observer { NotificationCenter.default.removeObserver(observer) }
+                observer = nil
+                guard let window else { return }
+                observer = NotificationCenter.default.addObserver(
+                    forName: NSWindow.willCloseNotification, object: window, queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.closed() }
+                }
+            }
+        }
+    }
+#endif

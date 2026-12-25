@@ -6,6 +6,8 @@ import SwiftUI
 struct RoutinesView: View {
     let list: RoutineList
     let agentName: String
+    /// The sheet's picture viewer. Required: a routine's run can hold a picture.
+    let library: LibraryReading?
     /// The Mac panel's page title, above the page.
     var top: AnyView? = nil
     /// The routine page open in place of the list, in a side panel; `nil` opens them as sheets.
@@ -70,6 +72,7 @@ struct RoutinesView: View {
         .sheet(item: $sheet) { sheet in
             RoutinePage(sheet: sheet, list: list, agentName: agentName) { self.sheet = nil }
                 .environment(\.mediaProfile, list.profile)
+                .sheetPictureViewer(library: library)
         }
     }
 }

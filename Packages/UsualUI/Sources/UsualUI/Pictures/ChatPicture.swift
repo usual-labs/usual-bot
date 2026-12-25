@@ -37,7 +37,7 @@ struct ChatPicture: Identifiable, Equatable {
         item = nil
         author = nil
         date = nil
-        data = nil
+        data = request.data
     }
 
     /// A picture in the message box, before it's sent: on no gateway yet, from no one.
@@ -99,8 +99,7 @@ struct PictureRequest {
 }
 
 extension EnvironmentValues {
-    /// Opens a picture of this chat or room in the picture viewer; `nil` where there's none, and
-    /// pictures open as they did before (beside the chat, or in a sheet).
+    /// Opens a picture of this chat or room in the picture viewer; `nil` where there's none.
     @Entry var openPicture: PictureOpener?
     /// The window's picture viewer, for `fileViewer` to hand pictures to (`pictureViewer`).
     @Entry var pictureViewing: PictureViewing?
@@ -117,10 +116,14 @@ struct PictureOpener: Equatable {
 }
 
 /// The window's picture viewer: opens a picture among the pictures of the chat it's in.
+/// Compared by `id`: every viewer used to compare equal, so a sheet's viewer never replaced the
+/// window's, and a picture tapped in the sheet opened behind it.
 struct PictureViewing: Equatable {
+    /// Stable for one presenter, and different from the presenter's own viewer.
+    let id: UUID
     let open: (Contact.ID, PictureRequest) -> Void
     /// Pictures that aren't a chat's yet (the message box's), opened at one of them.
     var show: ([ChatPicture], Int) -> Void = { _, _ in }
 
-    static func == (lhs: Self, rhs: Self) -> Bool { true }
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
 }

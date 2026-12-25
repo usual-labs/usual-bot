@@ -364,6 +364,10 @@ struct PictureViewer: View {
                         .scaledFont(size: 14, weight: .semibold)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                        #if os(macOS)
+                            // Hidden from VoiceOver with the caption; the marker is the name's frame.
+                            .background(PictureNamePlace())
+                        #endif
                     Text(verbatim: caption)
                         .scaledFont(size: 12)
                         .foregroundStyle(.white.opacity(0.7))

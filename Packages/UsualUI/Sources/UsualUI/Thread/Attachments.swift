@@ -354,18 +354,13 @@ struct AttachmentChips: View {
         if copy != nil { marked[now.id] = MarkedPicture(original: original, markup: markup) }
     }
 
-    /// Mac: a picture waiting here opens in the window's picture viewer, among the box's others.
-    /// iPhone keeps its sheet.
+    /// A picture waiting here opens in the window's picture viewer, among the box's others.
     func viewing(_ attachment: Attachment) -> (() -> Void)? {
-        #if os(macOS)
-            let pictures = attachments.filter { $0.kind == .image }
-            guard let pictureViewing, let start = pictures.firstIndex(where: { $0.id == attachment.id }) else {
-                return nil
-            }
-            return { pictureViewing.show(pictures.map(ChatPicture.init(waiting:)), start) }
-        #else
+        let pictures = attachments.filter { $0.kind == .image }
+        guard let pictureViewing, let start = pictures.firstIndex(where: { $0.id == attachment.id }) else {
             return nil
-        #endif
+        }
+        return { pictureViewing.show(pictures.map(ChatPicture.init(waiting:)), start) }
     }
 
     #if os(iOS)
@@ -377,7 +372,7 @@ struct AttachmentChips: View {
 }
 
 /// One attachment: an image as a thumbnail, anything else as a named file. An image, PDF or
-/// Markdown file on the gateway opens in the file viewer; with no viewer, an image opens full size.
+/// Markdown file on the gateway opens in the file viewer; with no file viewer, an image opens in the picture viewer.
 struct AttachmentTile: View {
     let kind: Attachment.Kind
     let name: String
@@ -392,10 +387,10 @@ struct AttachmentTile: View {
     @Environment(\.media) private var store
     @Environment(\.mediaProfile) private var profile
     @Environment(\.openFile) private var openFile
+    @Environment(\.pictureViewing) private var pictureViewing
     @State private var loaded: Data?
     @State private var thumbnail: Image?
     @State private var failed = false
-    @State private var viewing = false
     @ScaledSize(relativeTo: .footnote) private var nameWidth: CGFloat = 180
 
     private var data: Data? { imageData ?? loaded ?? cached?.data }
@@ -427,9 +422,6 @@ struct AttachmentTile: View {
                 .accessibilityLabel(Text("Image \(name)"))
                 .accessibilityHint(canOpenImage ? Text("Opens it full size") : Text(""))
                 .task(id: imageData) { await show() }
-                .sheet(isPresented: $viewing) {
-                    if let data { MediaViewer(data: data, name: name) }
-                }
             } else if kind == .file, let document {
                 Button {
                     openFile?(document)
@@ -485,15 +477,14 @@ struct AttachmentTile: View {
 
     private var canOpenImage: Bool { data != nil || (openFile != nil && gatewayPath != nil) }
 
-    /// In the viewer when the image is on the gateway, or waiting in a Mac window's message box;
-    /// otherwise (iPhone's message box, the ⌥Space panel, no viewer here) full size in a sheet.
+    /// In the viewer when the image is on the gateway or the window has a picture viewer.
     private func openImage() {
         if let openFile, let gatewayPath {
             openFile(ViewedFile(source: .gateway(gatewayPath), name: name, profile: profile, kind: .image, data: data))
         } else if let view {
             view()
-        } else {
-            viewing = data != nil
+        } else if let pictureViewing, let data {
+            pictureViewing.show([ChatPicture(waiting: Attachment(name: name, data: data))], 0)
         }
     }
 

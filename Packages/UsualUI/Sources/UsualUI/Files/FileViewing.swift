@@ -3,7 +3,7 @@ import SwiftUI
 
 extension EnvironmentValues {
     /// Opens a file in the viewer beside the chat or room (`fileViewer`). `nil` where there's no
-    /// viewer: an image opens full size in a sheet there, and other files are only shared.
+    /// viewer: an image opens in the picture viewer there, and other files are only shared.
     @Entry var openFile: FileOpener?
 }
 

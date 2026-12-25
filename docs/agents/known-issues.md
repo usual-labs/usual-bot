@@ -272,6 +272,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   that's any amount short. Any test measuring text should set the scale the same way. The same
   morning `NSScreen.minimumRefreshInterval` read 0 once; `SlideClock.frameInterval(screen:)` falls
   back to 1/60 for that.
+- **Closing the Routines window left its picture open** (December 2026). `Window("Routines")` keeps
+  its view while the window is closed. The Inbox result's `onDisappear` closed the result, and the
+  picture viewer's `showing` stayed, so opening the window again showed the picture over the Inbox.
+  The Routines window now clears the viewer on `NSWindow.willCloseNotification`. `isShown` is not
+  that state: it tells the window the viewer is up, so keys stay with the viewer.
 
 ## Gateway
 
