@@ -115,6 +115,19 @@ struct InboxChangeTests {
         #expect(added.count == 2)
     }
 
+    @Test func aChangeNamingABotTheAppDoesNotListReadsNothing() async throws {
+        let (model, socket, server) = try await signedIn()
+        defer {
+            server.cancel()
+            model.signOut()
+        }
+        let before = inboxLists(socket).count
+        socket.deliver(named("ghost", session: "cron-7"))
+        try await waitUntilOnMain { model.inboxRead != nil }
+        try await waitUntilOnMain { model.inboxRead == nil && !model.inbox.isReading }
+        #expect(inboxLists(socket).count == before)
+    }
+
     @Test func anUnnamedChangeStillReadsEveryBotOnceForABurst() async throws {
         let (model, socket, server) = try await signedIn()
         defer {

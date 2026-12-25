@@ -23,14 +23,13 @@ extension AppModel {
         let groups = routineGroups
         let wanted: [String]
         if let named {
-            var seen: Set<String> = []
-            wanted =
-                groups.map(\.list.profile).filter { named.contains($0) && seen.insert($0).inserted }
-                + named.filter { seen.insert($0).inserted }.sorted()
+            // Only Bots the app lists: a hidden or not-yet-rostered profile waits for a full read.
+            wanted = groups.map(\.list.profile).filter { named.contains($0) }
+            guard !wanted.isEmpty else { return }
         } else {
             wanted = groups.map(\.list.profile)
         }
-        await inbox.refresh(profiles: wanted)
+        await inbox.refresh(profiles: wanted, full: named == nil)
         for group in groups { group.list.offersInbox = inbox.profiles.contains(group.list.profile) }
     }
 
@@ -41,8 +40,8 @@ extension AppModel {
         if inboxRead != nil {
             if profiles == nil {
                 inboxSoonProfiles = nil
-            } else if var pending = inboxSoonProfiles {
-                pending.formUnion(profiles!)
+            } else if let named = profiles, var pending = inboxSoonProfiles {
+                pending.formUnion(named)
                 inboxSoonProfiles = pending
             }
             return

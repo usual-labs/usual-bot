@@ -9,8 +9,23 @@ private final class FakeInbox: InboxBackend {
     var listed: [String: [InboxResult]] = [:]
     var refusesMarks = false
     var marks: [(String, Bool)] = []
+    /// Holds the next `list` until `release`, so a second read can queue behind the first.
+    var holdNext = false
+    private var held: CheckedContinuation<Void, Never>?
+    var isHeld: Bool { held != nil }
 
-    func list(profile: String) async throws -> [InboxResult]? { listed[profile] }
+    func list(profile: String) async throws -> [InboxResult]? {
+        if holdNext {
+            holdNext = false
+            await withCheckedContinuation { held = $0 }
+        }
+        return listed[profile]
+    }
+
+    func release() {
+        held?.resume()
+        held = nil
+    }
 
     func mark(_ result: InboxResult, read: Bool) async throws {
         marks.append((result.id, read))
@@ -59,15 +74,54 @@ struct RoutineInboxTests {
         ]
         let inbox = RoutineInbox(backend: backend)
         // "tutor" answers nothing: a gateway without `inbox.list`.
-        await inbox.refresh(profiles: ["atlas", "ops", "tutor"])
+        await inbox.refresh(profiles: ["atlas", "ops", "tutor"], full: true)
         #expect(inbox.results.map(\.sessionID) == ["o1", "a1"])
         #expect(inbox.profiles == ["atlas", "ops"])
         #expect(inbox.unreadCount == 1)
         #expect(inbox.isAvailable)
 
         let older = RoutineInbox(backend: FakeInbox())
-        await older.refresh(profiles: ["atlas"])
+        await older.refresh(profiles: ["atlas"], full: true)
         #expect(!older.isAvailable)
+    }
+
+    @Test func aFullReadDropsABotThatLeftTheList() async {
+        let backend = FakeInbox()
+        backend.listed = [
+            "atlas": [result("a1", hoursAgo: 5)],
+            "ops": [result("o1", profile: "ops", hoursAgo: 1, unread: true)],
+            "tutor": [result("t1", profile: "tutor", hoursAgo: 2, unread: true)],
+        ]
+        let inbox = RoutineInbox(backend: backend)
+        await inbox.refresh(profiles: ["atlas", "ops", "tutor"], full: true)
+        #expect(inbox.unreadCount == 2)
+        // The Bot left the roster: the next full read no longer asks for it.
+        await inbox.refresh(profiles: ["atlas", "ops"], full: true)
+        #expect(inbox.results.map(\.sessionID) == ["o1", "a1"])
+        #expect(inbox.profiles == ["atlas", "ops"])
+        #expect(inbox.unreadCount == 1)
+    }
+
+    @Test func aPartialReadQueuedDuringAFullReadStillDropsARemovedBot() async throws {
+        let backend = FakeInbox()
+        backend.listed = [
+            "atlas": [result("a1", hoursAgo: 5)],
+            "ops": [result("o1", profile: "ops", hoursAgo: 1, unread: true)],
+            "tutor": [result("t1", profile: "tutor", hoursAgo: 2, unread: true)],
+        ]
+        let inbox = RoutineInbox(backend: backend)
+        await inbox.refresh(profiles: ["atlas", "ops", "tutor"], full: true)
+        backend.holdNext = true
+        let full = Task { await inbox.refresh(profiles: ["atlas", "ops"], full: true) }
+        try await waitUntilOnMain { backend.isHeld }
+        let partial = Task { await inbox.refresh(profiles: ["ops"], full: false) }
+        try await waitUntilOnMain { inbox.isReading }
+        backend.release()
+        await full.value
+        await partial.value
+        #expect(inbox.results.map(\.sessionID) == ["o1", "a1"])
+        #expect(inbox.profiles == ["atlas", "ops"])
+        #expect(inbox.unreadCount == 1)
     }
 
     @Test func readingOneBotKeepsTheOthersResults() async {
@@ -76,9 +130,9 @@ struct RoutineInboxTests {
             "atlas": [result("a1", hoursAgo: 5)], "ops": [result("o1", profile: "ops", hoursAgo: 1, unread: true)],
         ]
         let inbox = RoutineInbox(backend: backend)
-        await inbox.refresh(profiles: ["atlas", "ops"])
+        await inbox.refresh(profiles: ["atlas", "ops"], full: true)
         backend.listed["ops"] = [result("o2", profile: "ops", hoursAgo: 0, unread: true)]
-        await inbox.refresh(profiles: ["ops"])
+        await inbox.refresh(profiles: ["ops"], full: false)
         #expect(inbox.results.map(\.sessionID) == ["o2", "a1"])
         #expect(inbox.profiles == ["atlas", "ops"])
         #expect(inbox.unreadCount == 1)
@@ -90,10 +144,10 @@ struct RoutineInboxTests {
         let inbox = RoutineInbox(backend: backend)
         var announced: [String] = []
         inbox.announce = { announced.append($0.sessionID) }
-        await inbox.refresh(profiles: ["atlas"])
+        await inbox.refresh(profiles: ["atlas"], full: true)
         #expect(announced.isEmpty)
         backend.listed["atlas"] = [result("a2", hoursAgo: 0, unread: true), result("a1", unread: true)]
-        await inbox.refresh(profiles: ["atlas"])
+        await inbox.refresh(profiles: ["atlas"], full: true)
         #expect(announced == ["a2"])
     }
 
@@ -102,7 +156,7 @@ struct RoutineInboxTests {
         backend.listed = ["atlas": [result("a1", unread: true)]]
         backend.refusesMarks = true
         let inbox = RoutineInbox(backend: backend)
-        await inbox.refresh(profiles: ["atlas"])
+        await inbox.refresh(profiles: ["atlas"], full: true)
         inbox.mark(inbox.results[0])
         #expect(inbox.unreadCount == 0)
         try await waitUntilOnMain { inbox.unreadCount == 1 }
@@ -113,10 +167,10 @@ struct RoutineInboxTests {
         let backend = FakeInbox()
         backend.listed = ["atlas": [result("a1", unread: true)]]
         let inbox = RoutineInbox(backend: backend)
-        await inbox.refresh(profiles: ["atlas"])
+        await inbox.refresh(profiles: ["atlas"], full: true)
         inbox.mark(inbox.results[0])
         // The gateway's list still says unread: the mark hasn't reached it.
-        await inbox.refresh(profiles: ["atlas"])
+        await inbox.refresh(profiles: ["atlas"], full: true)
         #expect(inbox.unreadCount == 0)
     }
 
