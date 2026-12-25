@@ -164,6 +164,21 @@
             #expect(boxHeight == Self.restHeight)
         }
 
+        /// A box too narrow for the bars draws the time, or nothing, and not the bars over it.
+        @Test func aNarrowBoxDrawsNoBarsWhenTheyDoNotFit() async throws {
+            try await listening(width: 200)
+            ears.live("check")
+            await settle { draft.text == "check" }
+            #expect(frames.each["bars"] == nil, "\(frames.each)")
+            let status = try require(["status"])[0]
+            if let timer = frames.each["timer"] {
+                #expect(timer.minX >= status.minX - 0.5 && timer.maxX <= status.maxX + 0.5, "\(timer) \(status)")
+            }
+            let send = try require(["send"])[0]
+            #expect(status.maxX <= send.minX + 0.5, "\(status) \(send)")
+            #expect(send.maxX == Self.corner(200), "\(send)")
+        }
+
         /// "Preparing…" and "Sending…" at the narrowest: ✕, Stop and Send in order, with nothing over
         /// another, the words on their own row.
         @Test(arguments: ["starting", "sending"])

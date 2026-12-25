@@ -54,14 +54,11 @@
                     clip.convert(clip.bounds, to: nil).intersects(convert(bounds, to: nil))
                 else { return }
                 if editor.hasMarkedText() { return }
-                // The field editor's layout manager and its `string` commit marked text, so the
-                // line height is measured on a text view of our own, and the line count from how
-                // tall the editor already is.
-                guard let font = editor.font ?? field.font else { return }
-                let lineHeight = Self.lineHeight(font: font, width: field.bounds.width)
-                guard lineHeight > 0 else { return }
-                let lines = Int((editor.bounds.height / lineHeight).rounded())
-                guard lines > 8 else { return }
+                // After the marked-text guard, the editor's own layout is safe to read. Count
+                // lines there too: the editor's bounds can still be the clip's height.
+                // Never touch `layoutManager` while TextKit 2 is on: that switches it for good.
+                let lines = Self.drawnLines(of: editor)
+                guard lines.count > 8 else { return }
                 if clip !== self.clip {
                     self.clip = clip
                     clip.postsFrameChangedNotifications = true
@@ -69,13 +66,12 @@
                         self, selector: #selector(clipChanged), name: NSView.frameDidChangeNotification,
                         object: clip)
                 }
-                // The clip sits 3 pt past the field on each side, so eight lines need that inset
-                // as well as the line heights; without it the eighth line is cut.
-                let cap = GrowingTextHeight(lineHeight: lineHeight, lineSpacing: 0, maxLines: 8, inset: 3)
-                    .lines(8)
-                if abs(clip.frame.height - cap) > 0.5 {
+                // The clip's bottom sits on the eighth line's bottom, which is the ninth's top.
+                let eighth = editor.convert(lines[7], to: clip)
+                let delta = eighth.maxY - clip.bounds.maxY
+                if abs(delta) > 0.5 {
                     var frame = clip.frame
-                    frame.size.height = cap
+                    frame.size.height += delta
                     clip.frame = frame
                 }
             }
@@ -84,17 +80,40 @@
 
             deinit { NotificationCenter.default.removeObserver(self) }
 
-            /// Height of one line of `font`, measured off the field editor so composition stays put.
-            private static func lineHeight(font: NSFont, width: CGFloat) -> CGFloat {
-                let storage = NSTextStorage(string: "Mg", attributes: [.font: font])
-                let layout = NSLayoutManager()
-                let container = NSTextContainer(
-                    size: NSSize(width: max(width, 1), height: .greatestFiniteMagnitude))
-                container.lineFragmentPadding = 0
-                layout.addTextContainer(container)
-                storage.addLayoutManager(layout)
+            /// Line fragments this editor draws, in its own coordinates.
+            private static func drawnLines(of editor: NSTextView) -> [CGRect] {
+                if let manager = editor.textLayoutManager {
+                    manager.ensureLayout(for: manager.documentRange)
+                    var lines: [CGRect] = []
+                    manager.enumerateTextLayoutFragments(
+                        from: manager.documentRange.location, options: [.ensuresLayout]
+                    ) { fragment in
+                        for line in fragment.textLineFragments {
+                            let box = line.typographicBounds
+                            lines.append(
+                                CGRect(
+                                    x: fragment.layoutFragmentFrame.minX + box.minX,
+                                    y: fragment.layoutFragmentFrame.minY + box.minY,
+                                    width: box.width, height: box.height))
+                        }
+                        return true
+                    }
+                    return lines
+                }
+                guard let layout = editor.layoutManager, let container = editor.textContainer else {
+                    return []
+                }
                 layout.ensureLayout(for: container)
-                return layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).height
+                guard layout.numberOfGlyphs > 0 else { return [] }
+                var lines: [CGRect] = []
+                var index = 0
+                while index < layout.numberOfGlyphs {
+                    var range = NSRange()
+                    lines.append(layout.lineFragmentRect(forGlyphAt: index, effectiveRange: &range))
+                    index = NSMaxRange(range)
+                    if range.length == 0 { break }
+                }
+                return lines
             }
         }
     }
