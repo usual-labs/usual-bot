@@ -20,6 +20,12 @@ struct FoldedRow<Label: View, Rows: View>: View {
     @ViewBuilder let label: Label
     @ViewBuilder let rows: Rows
     @State private var chosen: Bool?
+    /// A routine's output stays in the tree through its close, then leaves. Closed, it costs nothing.
+    @State private var mounted = false
+    /// Height the routine's output is showing, 0 closed and 1 open. The close animation ends at 0.
+    @State private var shown: CGFloat = 0
+    /// Bumped on every open and close, so a close that finishes after a reopen leaves the output up.
+    @State private var mountEpoch = 0
     /// Opened by you: shown once laid out, if it opened under the message box (`FoldReveal`).
     @State private var revealing = false
     @Environment(\.foldReveal) private var foldReveal
@@ -30,8 +36,8 @@ struct FoldedRow<Label: View, Rows: View>: View {
     private static var iconInset: CGFloat { 8 }
 
     var body: some View {
-        // A routine's output stays laid out while the line is folded, so closing can shrink
-        // its height. Rail folds keep their gap only while open.
+        // Rail folds keep their gap only while open. A routine's output keeps the gap
+        // inside its own height, and is in the tree only while open or still closing.
         VStack(alignment: .leading, spacing: railsRows ? 4 : 0) {
             if opens {
                 Button {
@@ -49,12 +55,12 @@ struct FoldedRow<Label: View, Rows: View>: View {
                 if expanded {
                     openedRows.transition(.opacity)
                 }
-            } else {
+            } else if expanded || mounted {
                 // The output's top stays under the line. The clip follows the height down,
                 // and the rows below rise with it.
                 openedRows
                     .padding(.top, 4)
-                    .modifier(FoldedHeight(progress: expanded ? 1 : 0))
+                    .modifier(FoldedHeight(progress: reduceMotion ? (expanded ? 1 : 0) : shown))
                     .allowsHitTesting(expanded)
                     .accessibilityHidden(!expanded)
             }
@@ -62,7 +68,45 @@ struct FoldedRow<Label: View, Rows: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         // Only this row: an animation started here used to redraw every message's wrap with it.
         .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: expanded)
+        .onAppear {
+            if expanded {
+                mounted = true
+                shown = 1
+            }
+        }
+        .onChange(of: expanded) { _, open in noteMount(open) }
         .revealsInConversation($revealing)
+    }
+
+    /// Holds a routine's output through the close animation, then lets it go. Reduce Motion
+    /// drops it at once. A reopen bumps `mountEpoch`, so the close that was running cannot
+    /// take the output away under the new open.
+    private func noteMount(_ open: Bool) {
+        guard !railsRows else { return }
+        mountEpoch += 1
+        if open {
+            mounted = true
+            if reduceMotion {
+                shown = 1
+            } else {
+                withAnimation(.smooth(duration: 0.2)) { shown = 1 }
+            }
+            return
+        }
+        if reduceMotion {
+            shown = 0
+            mounted = false
+            return
+        }
+        let epoch = mountEpoch
+        withAnimation(.smooth(duration: 0.2), completionCriteria: .logicallyComplete) {
+            shown = 0
+        } completion: {
+            if mountEpoch == epoch, !expanded {
+                mounted = false
+                shown = 0
+            }
+        }
     }
 
     private var line: some View {

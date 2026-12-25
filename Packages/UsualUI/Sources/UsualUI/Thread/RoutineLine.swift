@@ -38,6 +38,7 @@ struct RoutineLine: View {
                     } action: {
                         recordOutput?($0)
                     }
+                    .onDisappear { recordOutput?(.zero) }
                 #endif
             }
         } else if output.isEmpty {
