@@ -309,15 +309,31 @@ struct RoutineStatusTests {
         #expect(RoutineStatus.status(for: explained, failure: false, now: now) == "")
     }
 
-    /// The schedule already says "Once, in 3 hours", so the row does not add "next in 3 hours".
-    @Test func aOneOffDoesNotSayWhenTwice() {
+    /// The gateway writes "once in 3h" once. An hour later the row says Once and the live time.
+    @Test func aOneOffShowsTheLiveTimeOnce() {
+        let made = now
+        let later = made.addingTimeInterval(3600)
         let once = Routine(
-            id: "6", name: "Invoice", schedule: "once in 3h", isOn: true, nextRun: now.addingTimeInterval(3 * 3600))
-        #expect(RoutineStatus.schedule(of: once) == "Once, in 3 hours")
-        #expect(RoutineStatus.status(for: once, now: now) == "")
-        let daily = Routine(
-            id: "7", name: "Brief", schedule: "0 8 * * *", isOn: true, nextRun: now.addingTimeInterval(3 * 3600))
-        #expect(RoutineStatus.status(for: daily, now: now).hasPrefix("next "))
+            id: "6", name: "Invoice", schedule: "once in 3h", isOn: true, nextRun: made.addingTimeInterval(3 * 3600))
+        #expect(RoutineStatus.schedule(of: once) == "Once")
+        #expect(RoutineStatus.status(for: once, now: later) == "in 2 hours")
+        let done = Routine(id: "8", name: "Invoice", schedule: "once in 3h", isOn: true, isFinished: true)
+        #expect(RoutineStatus.schedule(of: done) == "Once")
+        #expect(RoutineStatus.status(for: done, now: later) == "Finished")
+        let waiting = Routine(id: "9", name: "Invoice", schedule: "once in 3h", isOn: true)
+        #expect(RoutineStatus.schedule(of: waiting) == "Once")
+        #expect(RoutineStatus.status(for: waiting, now: later) == "")
+    }
+
+    /// A next time already past must not read "next … ago".
+    @Test func aNextTimeInThePastIsLeftOut() {
+        let late = Routine(
+            id: "10", name: "Brief", schedule: "0 8 * * *", isOn: true, nextRun: now.addingTimeInterval(-5 * 60))
+        #expect(RoutineStatus.status(for: late, now: now) == "")
+        let failed = Routine(
+            id: "11", name: "Brief", schedule: "0 8 * * *", isOn: true, nextRun: now.addingTimeInterval(-5 * 60),
+            lastRunFailed: true, lastError: "Provider timed out")
+        #expect(RoutineStatus.status(for: failed, now: now) == "Last run failed: Provider timed out")
     }
 }
 

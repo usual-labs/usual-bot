@@ -191,23 +191,25 @@ enum RoutineStatus {
     }
 
     /// The schedule in words, its times named with their clock when that isn't this device's: a
-    /// job set up elsewhere runs on the gateway's.
+    /// job set up elsewhere runs on the gateway's. A one-off's delay is written once, when it is
+    /// made, so the row says only "Once" and the live time comes from `nextRun`.
     static func schedule(of routine: Routine, device: TimeZone = .current) -> String {
-        RoutineSchedule.plainWords(routine.schedule, clock: routine.otherClock(from: device))
+        if RoutineSchedule.isOneOff(routine.schedule) { return String(localized: "Once") }
+        return RoutineSchedule.plainWords(routine.schedule, clock: routine.otherClock(from: device))
     }
 
     /// `failure`: whether a failed last run is part of it, as in the list. The detail says it apart.
     static func status(for routine: Routine, failure: Bool = true, now: Date = .now) -> String {
         if routine.isFinished { return String(localized: "Finished") }
         if !routine.isOn { return String(localized: "Paused") }
-        // A one-off already says when in its schedule ("Once, in 3 hours").
-        let saysWhen = schedule(of: routine).hasPrefix("Once, in ")
-        let next =
-            saysWhen
-            ? nil
-            : routine.nextRun.map {
-                String(localized: "next \($0.formatted(.relative(presentation: .named, unitsStyle: .wide)))")
-            }
+        // A time already past is not "next": the row leaves it out.
+        let next = routine.nextRun.flatMap { run -> String? in
+            guard run > now else { return nil }
+            let words = relative(run, to: now)
+            // A one-off already says "Once", so its time is the live "in 2 hours", not "next …".
+            if RoutineSchedule.isOneOff(routine.schedule) { return words }
+            return String(localized: "next \(words)")
+        }
         if failure, routine.lastRunBlocked {
             let blocked = routine.lastError.map { String(localized: "Last run didn't start: \($0)") }
             return [blocked ?? String(localized: "Last run didn't start"), next].compactMap { $0 }.joined(
@@ -221,5 +223,13 @@ enum RoutineStatus {
             return [String(localized: "Last result wasn't posted"), next].compactMap { $0 }.joined(separator: separator)
         }
         return next ?? ""
+    }
+
+    /// The same relative words the row has always used, against the clock the caller passes.
+    private static func relative(_ date: Date, to now: Date) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .full
+        formatter.dateTimeStyle = .named
+        return formatter.localizedString(for: date, relativeTo: now)
     }
 }
