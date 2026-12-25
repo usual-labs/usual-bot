@@ -538,7 +538,8 @@ public final class ChatThread {
             Self.log.error("A chat caught up but loads in full")
             Trace.event(
                 "chat.reload_full",
-                Trace.fields("chat=\(Trace.tag(contactID))", "why=\(stillRunning ? "still_running" : "read_elsewhere")"))
+                Trace.fields("chat=\(Trace.tag(contactID))", "why=\(stillRunning ? "still_running" : "read_elsewhere")")
+            )
             if isVisible { markViewed() }
             forcesFullOpen = true
             detach()

@@ -114,7 +114,8 @@ extension ChatThread {
         Trace.event(
             "chat.line",
             Trace.fields(
-                tag, "news=\(news)", "placed=\(newLines.placed ? 1 : 0)", since == .distantFuture ? "skip=no_read_time" : "",
+                tag, "news=\(news)", "placed=\(newLines.placed ? 1 : 0)",
+                since == .distantFuture ? "skip=no_read_time" : "",
                 "line_loads=\(lineLoads)"))
     }
 
