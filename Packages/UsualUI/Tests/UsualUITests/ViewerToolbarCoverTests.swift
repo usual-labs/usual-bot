@@ -4,19 +4,21 @@
 
     @testable import UsualUI
 
-    /// Two covers on one window: the first closing while the second is up must leave the
-    /// toolbar's items hidden, and an item hidden before either opened must stay hidden.
-    /// One window, two items, no waits.
-    @MainActor @Suite(.serialized) struct ViewerToolbarCoverTests {
+    /// Covers on a hosted window's toolbar: items stay hidden while a cover is up, even
+    /// if they are shown again or a new item is inserted, and come back as they would
+    /// with no viewer. One window, two or three items; waits on `isHidden`.
+    @MainActor @Suite(.serialized, .timeLimit(.minutes(1))) struct ViewerToolbarCoverTests {
         private final class ToolbarItems: NSObject, NSToolbarDelegate {
             let identifiers: [NSToolbarItem.Identifier]
+            let allowed: [NSToolbarItem.Identifier]
 
-            init(_ names: [String]) {
+            init(_ names: [String], allowed: [String]? = nil) {
                 identifiers = names.map { NSToolbarItem.Identifier($0) }
+                self.allowed = (allowed ?? names).map { NSToolbarItem.Identifier($0) }
             }
 
             func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-                identifiers
+                allowed
             }
 
             func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -41,7 +43,9 @@
                 backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.contentView = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
-            let toolbar = NSToolbar(identifier: NSToolbar.Identifier("viewer-toolbar-covers"))
+            // A shared identifier restores the last window's items, including one a
+            // previous test inserted.
+            let toolbar = NSToolbar(identifier: NSToolbar.Identifier("viewer-toolbar-covers-\(UUID().uuidString)"))
             toolbar.delegate = items
             toolbar.displayMode = .iconOnly
             window.toolbar = toolbar
@@ -116,6 +120,94 @@
             cover.stop()
             #expect(toolbarItems.allSatisfy { $0.isHidden == false })
             window.close()
+        }
+
+        /// While a cover is up, a later update that shows an item again must hide it
+        /// before the next frame. One window, two items; waits on `isHidden`.
+        @Test func anItemShownAgainWhileCoveredIsHiddenAgain() async throws {
+            let items = ToolbarItems(["search", "new"])
+            let window = window(items: items)
+            defer { window.close() }
+            let toolbarItems = try #require(window.toolbar?.items)
+            try #require(toolbarItems.count == 2)
+            let search = toolbarItems[0]
+            let cover = cover(on: window)
+            defer { cover.stop() }
+            #expect(search.isHidden)
+
+            search.isHidden = false
+            try await poll("the shown item to hide again") { search.isHidden }
+        }
+
+        /// A toolbar item added while a cover is up must hide too, including one
+        /// inserted after the cover started. One window, two then three items.
+        @Test func anItemInsertedWhileCoveredIsHidden() async throws {
+            let items = ToolbarItems(["search", "new"], allowed: ["search", "new", "extra"])
+            let window = window(items: items)
+            defer { window.close() }
+            let toolbar = try #require(window.toolbar)
+            try #require(toolbar.items.count == 2)
+            let cover = cover(on: window)
+            defer { cover.stop() }
+            #expect(toolbar.items.allSatisfy { $0.isHidden })
+
+            toolbar.insertItem(withItemIdentifier: NSToolbarItem.Identifier("extra"), at: 2)
+            let extra = try #require(toolbar.items.last)
+            #expect(extra.itemIdentifier.rawValue == "extra")
+            try await poll("the inserted item to hide") { extra.isHidden }
+        }
+
+        /// After the last cover stops, the window is as it would be with no viewer:
+        /// items the cover hid come back, an item hidden before the cover stays
+        /// hidden, and an item added while covered shows.
+        @Test func stoppingTheCoverRestoresTheToolbarAsIfNoViewerHadOpened() async throws {
+            let items = ToolbarItems(["search", "new"], allowed: ["search", "new", "extra"])
+            let window = window(items: items)
+            defer { window.close() }
+            let toolbar = try #require(window.toolbar)
+            let toolbarItems = try #require(window.toolbar?.items)
+            try #require(toolbarItems.count == 2)
+            let search = toolbarItems[0]
+            let alreadyHidden = toolbarItems[1]
+            alreadyHidden.isHidden = true
+
+            let cover = cover(on: window)
+            #expect(search.isHidden)
+            #expect(alreadyHidden.isHidden)
+
+            search.isHidden = false
+            try await poll("the shown item to hide again") { search.isHidden }
+
+            toolbar.insertItem(withItemIdentifier: NSToolbarItem.Identifier("extra"), at: 2)
+            let extra = try #require(toolbar.items.last)
+            try await poll("the inserted item to hide") { extra.isHidden }
+
+            cover.stop()
+            #expect(!search.isHidden)
+            #expect(alreadyHidden.isHidden)
+            #expect(!extra.isHidden)
+        }
+
+        /// An item the app hides while a cover is up stays hidden after the cover
+        /// stops. A new item is inserted and the app hides it, which is a change
+        /// from shown to hidden the cover can see. One window, two then three items.
+        @Test func anItemTheAppHidesDuringTheCoverStaysHiddenAfterTheCoverStops() async throws {
+            let items = ToolbarItems(["search", "new"], allowed: ["search", "new", "extra"])
+            let window = window(items: items)
+            defer { window.close() }
+            let toolbar = try #require(window.toolbar)
+            try #require(toolbar.items.count == 2)
+            let other = toolbar.items[1]
+
+            let cover = cover(on: window)
+            defer { cover.stop() }
+            toolbar.insertItem(withItemIdentifier: NSToolbarItem.Identifier("extra"), at: 2)
+            let extra = try #require(toolbar.items.last)
+            extra.isHidden = true
+            try await poll("the inserted item to stay hidden") { extra.isHidden }
+            cover.stop()
+            #expect(extra.isHidden)
+            #expect(!other.isHidden)
         }
     }
 #endif

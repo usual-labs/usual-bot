@@ -56,16 +56,27 @@ enum ToolbarStrip {
         static func dismantleNSView(_ view: ToolbarCover, coordinator: ()) { view.stop() }
     }
 
-    /// One window's covers: the items the first cover hid, and how many covers are up. A later
-    /// cover finds those items already hidden, so items come back only when the last cover
-    /// stops. An item hidden before any cover opened is never in this list.
+    /// One window's covers: the items the cover is keeping hidden, and how many covers
+    /// are up. A later cover finds those items already hidden, so items come back only
+    /// when the last cover stops. While a cover is up, SwiftUI can show an item again or
+    /// replace the toolbar's items; the record watches and hides them again. An item
+    /// hidden before any cover opened, or hidden by the app while covered, stays hidden.
     @MainActor enum WindowToolbarCovers {
-        private final class Record {
+        private final class Record: @unchecked Sendable {
             /// Weak so a record cannot keep its window alive, and so a later window at the
             /// same address is a different object.
             weak var window: NSWindow?
             var covers = 0
+            /// Items the cover hid that should show again when the last cover stops.
             var hiddenItems: [NSToolbarItem] = []
+            /// What the app last asked for each item, ignoring the cover's own writes.
+            var wantsHidden: [ObjectIdentifier: Bool] = [:]
+            var writing = false
+            var toolbarObservation: NSKeyValueObservation?
+            var itemsObservation: NSKeyValueObservation?
+            var itemObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
+            var addObserver: NSObjectProtocol?
+            weak var watchedToolbar: NSToolbar?
         }
 
         private static var records: [ObjectIdentifier: Record] = [:]
@@ -77,28 +88,148 @@ enum ToolbarStrip {
             if let existing = records[id], existing.window === window {
                 record = existing
             } else {
+                if let stale = records[id] { unwatch(stale) }
                 record = Record()
                 record.window = window
                 records[id] = record
             }
-            if record.covers == 0 {
-                record.hiddenItems = (window.toolbar?.items ?? []).filter { item in
-                    // Spaces and the sidebar's tracking separator draw nothing, and hiding the
-                    // separator would move the toolbar's items.
-                    !item.isHidden && !(item is NSTrackingSeparatorToolbarItem)
-                        && ![.space, .flexibleSpace].contains(item.itemIdentifier)
-                }
-                for item in record.hiddenItems { item.isHidden = true }
-            }
+            let first = record.covers == 0
             record.covers += 1
+            if first {
+                watch(record, window: window)
+                hideVisibleItems(on: record)
+            }
         }
 
         static func stop(_ id: ObjectIdentifier) {
             guard let record = records[id] else { return }
             record.covers -= 1
             guard record.covers == 0 else { return }
-            for item in record.hiddenItems { item.isHidden = false }
+            unwatch(record)
+            restore(record)
             records[id] = nil
+        }
+
+        /// Spaces and the sidebar's tracking separator draw nothing, and hiding the
+        /// separator would move the toolbar's items.
+        private static func draws(_ item: NSToolbarItem) -> Bool {
+            !(item is NSTrackingSeparatorToolbarItem)
+                && ![.space, .flexibleSpace].contains(item.itemIdentifier)
+        }
+
+        private static func hideVisibleItems(on record: Record) {
+            guard let items = record.window?.toolbar?.items else { return }
+            for item in items where draws(item) {
+                let itemID = ObjectIdentifier(item)
+                if record.wantsHidden[itemID] == nil { record.wantsHidden[itemID] = item.isHidden }
+                if item.isHidden { continue }
+                hide(item, on: record)
+            }
+        }
+
+        private static func hide(_ item: NSToolbarItem, on record: Record) {
+            if !record.hiddenItems.contains(where: { $0 === item }) { record.hiddenItems.append(item) }
+            record.writing = true
+            item.isHidden = true
+            record.writing = false
+        }
+
+        private static func restore(_ record: Record) {
+            record.writing = true
+            let current = record.window?.toolbar?.items ?? []
+            for item in current where draws(item) {
+                let wantsHidden = record.wantsHidden[ObjectIdentifier(item)] ?? false
+                item.isHidden = wantsHidden
+            }
+            // Items the cover hid that SwiftUI later took off the toolbar: put their
+            // hidden flag back so a reused item is not left hidden.
+            for item in record.hiddenItems where !current.contains(where: { $0 === item }) {
+                item.isHidden = record.wantsHidden[ObjectIdentifier(item)] ?? false
+            }
+            record.writing = false
+            record.hiddenItems = []
+            record.wantsHidden = [:]
+        }
+
+        private static func watch(_ record: Record, window: NSWindow) {
+            record.toolbarObservation = window.observe(\.toolbar, options: [.new]) { window, _ in
+                MainActor.assumeIsolated {
+                    guard record.covers > 0 else { return }
+                    watchToolbar(record, toolbar: window.toolbar)
+                    hideVisibleItems(on: record)
+                }
+            }
+            watchToolbar(record, toolbar: window.toolbar)
+        }
+
+        private static func watchToolbar(_ record: Record, toolbar: NSToolbar?) {
+            if record.watchedToolbar === toolbar {
+                watchItems(record, toolbar: toolbar)
+                return
+            }
+            if let observer = record.addObserver {
+                NotificationCenter.default.removeObserver(observer)
+                record.addObserver = nil
+            }
+            record.itemsObservation = nil
+            record.itemObservations = [:]
+            record.watchedToolbar = toolbar
+            guard let toolbar else { return }
+            record.itemsObservation = toolbar.observe(\.items, options: [.new]) { toolbar, _ in
+                MainActor.assumeIsolated {
+                    watchItems(record, toolbar: toolbar)
+                    hideVisibleItems(on: record)
+                }
+            }
+            record.addObserver = NotificationCenter.default.addObserver(
+                forName: NSToolbar.willAddItemNotification, object: toolbar, queue: nil
+            ) { notification in
+                let item = notification.userInfo?[NSToolbarUserInfoKey.itemKey] as? NSToolbarItem
+                MainActor.assumeIsolated {
+                    if let item { watchItem(record, item: item) }
+                    hideVisibleItems(on: record)
+                    // willAdd posts before the item is in `items`, so hide it here too.
+                    if let item, draws(item), !item.isHidden {
+                        record.wantsHidden[ObjectIdentifier(item)] = false
+                        hide(item, on: record)
+                    }
+                }
+            }
+            watchItems(record, toolbar: toolbar)
+        }
+
+        private static func watchItems(_ record: Record, toolbar: NSToolbar?) {
+            let items = toolbar?.items ?? []
+            let live = Set(items.map { ObjectIdentifier($0) })
+            record.itemObservations = record.itemObservations.filter { live.contains($0.key) }
+            for item in items { watchItem(record, item: item) }
+        }
+
+        private static func watchItem(_ record: Record, item: NSToolbarItem) {
+            let itemID = ObjectIdentifier(item)
+            guard record.itemObservations[itemID] == nil else { return }
+            record.itemObservations[itemID] = item.observe(\.isHidden, options: [.new]) { item, _ in
+                MainActor.assumeIsolated {
+                    guard !record.writing, draws(item) else { return }
+                    record.wantsHidden[itemID] = item.isHidden
+                    if item.isHidden {
+                        record.hiddenItems.removeAll { $0 === item }
+                    } else if record.covers > 0 {
+                        hide(item, on: record)
+                    }
+                }
+            }
+        }
+
+        private static func unwatch(_ record: Record) {
+            record.toolbarObservation = nil
+            record.itemsObservation = nil
+            record.itemObservations = [:]
+            if let observer = record.addObserver {
+                NotificationCenter.default.removeObserver(observer)
+                record.addObserver = nil
+            }
+            record.watchedToolbar = nil
         }
 
         /// Tests: whether this window still has a cover record.
