@@ -718,7 +718,8 @@ struct ContactsSplitView<Footer: View>: View {
             NavigationSplitView {
                 sidebar(compact: false)
                     .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 380)
-                    .searchable(text: $query)
+                    .searchable(text: $query, prompt: Text("Search").foregroundColor(Theme.placeholderInk))
+                    .placeholderInk("Search")
                     // Shown nowhere on the list, but kept as the back button's label and VoiceOver's name.
                     .navigationTitle("Chats")
                     .navigationBarTitleDisplayMode(.inline)

@@ -113,26 +113,47 @@ private struct FindBar: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(Theme.secondaryInk)
                     .accessibilityHidden(true)
-                TextField(title, text: $finder.query)
-                    .textFieldStyle(.plain)
-                    .textInputTint()
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        .submitLabel(.search)
-                    #endif
-                    .focused($focused)
-                    .onSubmit { finder.step(by: 1) }
-                    .onKeyPress(.return, phases: .down) { press in
-                        guard press.modifiers.contains(.shift) else { return .ignored }
-                        finder.step(by: -1)
-                        return .handled
+                TextField(
+                    title, text: $finder.query,
+                    prompt: findPrompt
+                )
+                // The prompt's colour is ignored, and the system placeholder is too faint.
+                // The empty field draws the same words itself. The Mac keeps the prompt's
+                // words, which Find's tests and VoiceOver read.
+                .overlay(alignment: .leading) {
+                    if finder.query.isEmpty {
+                        Text(title)
+                            .foregroundStyle(Theme.placeholderInk)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                            .accessibilityElement(children: .ignore)
                     }
-                    .onKeyPress(.escape) {
-                        finder.close()
-                        return .handled
-                    }
-                    .accessibilityValue(Text(finder.countText))
+                }
+                #if os(iOS)
+                    .accessibilityLabel(Text(title))
+                #else
+                    .placeholderInk(
+                        isRoom ? String(localized: "Find in this room") : String(localized: "Find in this chat"))
+                #endif
+                .textFieldStyle(.plain)
+                .textInputTint()
+                .autocorrectionDisabled()
+                #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.search)
+                #endif
+                .focused($focused)
+                .onSubmit { finder.step(by: 1) }
+                .onKeyPress(.return, phases: .down) { press in
+                    guard press.modifiers.contains(.shift) else { return .ignored }
+                    finder.step(by: -1)
+                    return .handled
+                }
+                .onKeyPress(.escape) {
+                    finder.close()
+                    return .handled
+                }
+                .accessibilityValue(Text(finder.countText))
                 Text(finder.countText)
                     .scaledFont(size: 12)
                     .monospacedDigit()
@@ -172,6 +193,14 @@ private struct FindBar: View {
     }
 
     private var title: LocalizedStringKey { isRoom ? "Find in this room" : "Find in this chat" }
+
+    private var findPrompt: Text {
+        #if os(iOS)
+            Text(verbatim: "")
+        #else
+            Text(title).foregroundColor(Theme.placeholderInk)
+        #endif
+    }
 
     private func stepButton(_ symbol: String, _ label: String, shortcut: TipShortcut, by step: Int) -> some View {
         Button {
