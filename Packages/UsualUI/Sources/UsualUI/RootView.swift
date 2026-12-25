@@ -848,22 +848,10 @@ struct ContactsSplitView<Footer: View>: View {
         /// The footer (the connection and Needs You, each in its own glass); in the rail, Expand
         /// Sidebar above Needs You, in a circle of its own.
         private func sidebarFooter(compact: Bool) -> some View {
-            // The rail's Expand glass draws into the gap and ignores a clip, so a strip of
-            // the window colour covers that overflow. The wide footer keeps spacing 8.
-            VStack(spacing: compact ? 0 : 8) {
+            VStack(spacing: compact ? railFooterGap : 8) {
                 if compact, canLeaveRail {
                     FooterCircleButton(title: "Expand Sidebar", systemImage: "sidebar.left", action: toggleSidebar)
                         .tip("Expand Sidebar", shortcut: TipShortcut.sidebar.spoken())
-                    // The glass draws past the 36 pt frame and fills the stack gap. A clear
-                    // rim keeps the drawn 44 pt circle whole; a strip of the window colour
-                    // then covers the overflow so the circles sit 8 pt apart
-                    // (`SidebarFooter.railGlassRim`, `railFooterGap`). Drawn before Needs You,
-                    // so the count capsule stays on top.
-                    Color.clear
-                        .frame(height: Theme.zoomed(SidebarFooter.railGlassRim, for: dynamicTypeSize))
-                    Theme.window
-                        .frame(height: Theme.zoomed(SidebarFooter.railFooterGap, for: dynamicTypeSize))
-                        .allowsHitTesting(false)
                 }
                 if !compact, let update { UpdateBanner(update: update) }
                 footer(compact)
@@ -872,6 +860,11 @@ struct ContactsSplitView<Footer: View>: View {
             // top bar; level with the message box at the bottom.
             .padding(.horizontal, compact ? 0 : 10)
             .padding(.bottom, ThreadPane.barEdgeMargin)
+        }
+
+        /// The space between Expand and Needs You in the rail (`SidebarFooter.railFooterGap`).
+        private var railFooterGap: CGFloat {
+            Theme.zoomed(SidebarFooter.railFooterGap, for: dynamicTypeSize)
         }
     #endif
 

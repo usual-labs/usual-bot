@@ -4,20 +4,20 @@
 
     @testable import UsualUI
 
-    /// The rail covers Expand's glass overflow with a strip this tall, so the drawn
-    /// circles sit 8 pt apart at actual size and the gap grows with the Mac's zoom.
+    /// `railFooterGap` is the space between Expand and Needs You in the rail. Each glass
+    /// draws at its frame, so the same number is the gap between the drawn circles.
+    /// The gap grows with the zoom.
     @MainActor
     struct RailFooterSpacingTests {
-        @Test func theRailGapStripLeavesEightPointsBetweenTheCircles() {
-            #expect(SidebarFooter.railGlassRim == 8)
-            #expect(SidebarFooter.railFooterGap == 8)
-            #expect(Theme.zoomed(SidebarFooter.railFooterGap, for: .large) == 8)
+        @Test func theRailGapKeepsTheDrawnCirclesApart() {
+            #expect(SidebarFooter.railFooterGap == 11)
+            #expect(Theme.zoomed(SidebarFooter.railFooterGap, for: .large) == 11)
         }
 
-        @Test func theRailGapStripGrowsWithTheZoom() {
-            #expect(Theme.zoomed(SidebarFooter.railFooterGap, for: .xSmall) == 6)
-            #expect(Theme.zoomed(SidebarFooter.railFooterGap, for: .xxLarge) == 10)
-            #expect(Theme.zoomed(SidebarFooter.railFooterGap, for: .xxxLarge) == 12)
+        @Test func theRailGapGrowsWithTheZoom() {
+            #expect(Theme.zoomed(SidebarFooter.railFooterGap, for: .xSmall) == 9)
+            #expect(Theme.zoomed(SidebarFooter.railFooterGap, for: .xxLarge) == 14)
+            #expect(Theme.zoomed(SidebarFooter.railFooterGap, for: .xxxLarge) == 17)
         }
     }
 #endif
