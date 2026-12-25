@@ -28,8 +28,9 @@ private struct MessageTextSelection: ViewModifier {
     /// A UIKit recognizer, because SwiftUI's `onLongPressGesture` here ran its action only once the
     /// finger lifted, so holding on showed nothing.
     struct MessageLongPress: UIGestureRecognizerRepresentable {
-        var minimumDuration: TimeInterval = 0.4
-        /// The finger is down on the message and may yet hold; false once it lifts, moves or holds.
+        var minimumDuration: TimeInterval = MessagePressTiming.hold
+        /// The finger has stayed down long enough that a hold may yet come; false once it lifts,
+        /// moves or holds.
         var pressing: (Bool) -> Void
         var began: () -> Void
 
@@ -47,25 +48,33 @@ private struct MessageTextSelection: ViewModifier {
 
         func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
             if recognizer.state == .began {
-                recognizer.pressing?(false)
+                recognizer.holdBegan()
                 began()
             }
         }
 
         /// Says when a touch lands, which the action doesn't: a long press reports nothing until
-        /// it begins or fails.
+        /// it begins or fails. The shrink waits for `MessagePressTiming.lead`.
         final class Recognizer: UILongPressGestureRecognizer {
-            var pressing: ((Bool) -> Void)?
+            let lead = MessagePressLeadDriver()
+            var pressing: ((Bool) -> Void)? {
+                get { lead.pressing }
+                set { lead.pressing = newValue }
+            }
 
             override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
                 super.touchesBegan(touches, with: event)
-                if state == .possible { pressing?(true) }
+                if state == .possible { lead.touchDown() }
+            }
+
+            func holdBegan() {
+                lead.holdBegan()
             }
 
             /// After it ends or fails: the finger lifted, moved off to scroll, or a swipe took it.
             override func reset() {
                 super.reset()
-                pressing?(false)
+                lead.reset()
             }
         }
     }
