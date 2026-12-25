@@ -920,7 +920,7 @@ Bot's name above the chat):
   words past one line grow the box as typing does.
   Return does the same as Send. If nothing was heard,
   nothing is sent; if the words can't be had, they stay in the box with the reason. On the Mac,
-  typing while you dictate stops it, so your typing stays; press ⌘D to add more after it.
+  typing while you dictate stops it, so your typing stays; tap the mic again to add more after it.
   On iPhone the keyboard is away while you dictate, until Stop brings it back. On the Mac,
   ⌘D starts it too: press it again to stop, or hold ⌘D while you talk and let go to stop.
 - **Hold to talk (iPhone).** Hold the mic instead of tapping it: it listens while you hold, and
