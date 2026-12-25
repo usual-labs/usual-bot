@@ -109,12 +109,19 @@ enum RoutineDescriptions {
         return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
+    /// The page's relative time: "in 7 hours", "tomorrow". Named and wide, so 2 h 40 min left
+    /// rounds to "in 3 hours". `now` is the clock, so a test can pin it. The list row uses this too.
+    static func relativeWords(_ date: Date, now: Date = .now) -> String {
+        now.formatted(
+            Date.AnchoredRelativeFormatStyle(anchor: date, presentation: .named, unitsStyle: .wide))
+    }
+
     /// "Next run tomorrow at 8:00 AM", or why there's none.
-    static func nextRun(_ routine: Routine) -> String? {
+    static func nextRun(_ routine: Routine, now: Date = .now) -> String? {
         if routine.isFinished { return String(localized: "It has finished and won't run again.") }
         if !routine.isOn { return String(localized: "Paused, so there's no next run.") }
         guard let next = routine.nextRun else { return nil }
-        let relative = next.formatted(.relative(presentation: .named, unitsStyle: .wide))
+        let relative = relativeWords(next, now: now)
         return String(localized: "Next run \(relative), \(next.formatted(date: .abbreviated, time: .shortened))")
     }
 

@@ -142,7 +142,13 @@ public enum RoutineSchedule {
     public static func plainWords(_ schedule: String, clock: TimeZone? = nil, locale: Locale = .current) -> String {
         let text = schedule.trimmingCharacters(in: .whitespaces)
         if let minutes = intervalMinutes(text) { return interval(minutes) }
-        if let match = text.lowercased().wholeMatch(of: /in (\d+)\s*([mhd])/), let count = Int(match.1),
+        // The gateway writes "once in 3h" once, when the routine is made, and never updates it.
+        let delaySource: String = {
+            let lower = text.lowercased()
+            guard lower.hasPrefix("once ") else { return text }
+            return String(text.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+        }()
+        if let match = delaySource.lowercased().wholeMatch(of: /in (\d+)\s*([mhd])/), let count = Int(match.1),
             let unit = Unit(rawValue: String(match.2))
         {
             return String(localized: "Once, in \(delay(count * unit.minutes))")
