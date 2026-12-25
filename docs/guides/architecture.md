@@ -111,7 +111,7 @@ the demo so others can see it without a gateway.
   attachments, the contact list, dictation, spoken replies and the quick message panel.
 - **CI** (`.github/workflows/ci.yml`) lints, runs the repository checks, the HermesKit, UsualUI and
   plugin tests, and builds the app for macOS and the iOS Simulator; it skips the macOS job when only
-  documentation changed.
+  documentation or the web client changed, and the web job when nothing it reads changed.
 
 ## Where to make a change
 

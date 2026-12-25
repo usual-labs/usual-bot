@@ -4,7 +4,8 @@ name: CI
 # client and its Docker image in one Linux job. GitHub runs at most five macOS jobs at once for this
 # repository, so one job a run lets pull requests run side by side instead of queueing behind each
 # other and main. A change to documentation alone skips both; a change to documentation and Web/
-# alone skips the macOS job. The `build` job at the end is the required status check on main: it
+# alone skips the macOS job, and one that touches nothing the web job reads skips the web job. The
+# `build` job at the end is the required status check on main: it
 # passes when every job passed, or was skipped for what changed. Add a job to its `needs` rather
 # than to the ruleset.
 #
@@ -56,9 +57,14 @@ jobs:
           EVENT: ${{ github.event_name }}
           MAC_ON_PULL_REQUESTS: ${{ vars.MAC_ON_PULL_REQUESTS }}
         run: |
-          # The web job runs unless every changed file is documentation, and the macOS job unless
-          # every changed file is documentation or the web client's. When the diff can't be worked
-          # out (a new branch, a rewritten base), both run.
+          # The macOS job runs unless every changed file is documentation or the web client's, and
+          # the web job only when a changed file is one it reads: Web/, the image's .dockerignore,
+          # this workflow, scripts/check.sh and the release scripts' tests it runs (scripts/*.mjs),
+          # the app's version (Config/Shared.xcconfig: vite.config.ts, server/config.ts), the
+          # artwork the page and image use (UsualUI's Resources), the recorded gateway frames its
+          # tests replay (HermesKit's Fixtures), and the plugin whose tests it runs. Add a path here
+          # when Web/ starts reading another file outside it. When the diff can't be worked out (a
+          # new branch, a rewritten base), both run.
           app=true
           web=true
           if files=$(git diff --name-only "$BASE...$HEAD" 2>/dev/null) && [ -n "$files" ]; then
@@ -66,7 +72,10 @@ jobs:
             code=$(printf '%s\n' "$files" \
               | grep -Ev '^docs/|\.md$|^\.github/(ISSUE_TEMPLATE|triage)/|^\.github/CODEOWNERS$|^LICENSE' \
               || true)
-            [ -n "$code" ] || web=false
+            read_by_web=$(printf '%s\n' "$code" \
+              | grep -E '^Web/|^\.dockerignore$|^\.github/workflows/ci\.yml$|^scripts/(check|low-priority)\.sh$|^scripts/[^/]*\.mjs$|^Config/Shared\.xcconfig$|^Packages/UsualUI/Sources/UsualUI/Resources/|^Packages/HermesKit/Tests/HermesKitTests/Fixtures/|^Integrations/usual-bot/' \
+              || true)
+            [ -n "$read_by_web" ] || web=false
             apple=$(printf '%s\n' "$code" | grep -Ev '^Web/|^\.dockerignore$' || true)
             [ -n "$apple" ] || app=false
           fi
@@ -182,6 +191,7 @@ jobs:
           # whatever the variable says.
           if [ "$EVENT" = merge_group ] && [ "$APP" != false ]; then expected=success; fi
           [ "$APP_JOB" = "$expected" ] || exit 1
+          # The web job runs on every event when what it reads changed, and is skipped otherwise.
           expected=success
           [ "$WEB" = true ] || expected=skipped
           [ "$WEB_JOB" = "$expected" ]
