@@ -19,6 +19,7 @@ extension AppModel {
     func refreshVoiceIfLoaded() {
         syncVoiceBots()
         guard voice.spoken != nil || !voice.unread.isEmpty else { return }
+        // A write in progress reads again when it ends (`AllBotsVoice.refresh`).
         Task { await voice.refresh() }
     }
 

@@ -74,6 +74,8 @@ public final class AllBotsVoice {
     private var mainProfile = "default"
     private var known: [String: Reading] = [:]
     private var refreshing = false
+    /// A roster read that arrived while a write was under way. It runs when the write ends.
+    private var refreshAfterWrite = false
     private var lastVoiceWrite: String?
     private var lastDictationWrite: String?
     private var retryKind: Retry?
@@ -115,12 +117,18 @@ public final class AllBotsVoice {
     public func setBots(_ bots: [Bot], main: String) {
         self.bots = bots
         self.mainProfile = main
-        recompute()
+        // A write is still filling `known`. Recomputing now would name Bots that already took
+        // the new voice as different, and the shared row would jump.
+        if writing == nil { recompute() }
     }
 
     /// Reloads every Bot's file. A Bot that appears here is read, never written: the app writes
     /// to the gateway only on a choice.
     public func refresh() async {
+        if writing != nil {
+            refreshAfterWrite = true
+            return
+        }
         unavailableReason = nil
         if isDemo {
             applyDemo()
@@ -227,46 +235,6 @@ public final class AllBotsVoice {
         unavailableReason = nil
     }
 
-    /// Names at most three Bots, then "and N more". Never an ellipsis.
-    public nonisolated static func named(_ bots: [Bot]) -> String {
-        let names = bots.map(\.name)
-        switch names.count {
-        case 0: return ""
-        case 1: return names[0]
-        case 2: return "\(names[0]) and \(names[1])"
-        case 3: return "\(names[0]), \(names[1]) and \(names[2])"
-        default:
-            return "\(names[0]), \(names[1]) and \(names[2]) and \(names.count - 3) more"
-        }
-    }
-
-    public static func displayVoice(_ voice: String) -> String {
-        if voice.hasSuffix("Neural"), let last = voice.split(separator: "-").last, last.hasSuffix("Neural") {
-            return String(last.dropLast(6))
-        }
-        if voice == "pNInz6obpgDQGcFmaJgB" { return "Adam" }
-        return voice.isEmpty ? String(localized: "Default") : voice
-    }
-
-    public static func displayProvider(_ provider: String) -> String {
-        switch provider {
-        case "local": String(localized: "Local")
-        case "groq": "Groq"
-        case "openai": "OpenAI"
-        case "mistral": "Mistral"
-        case "xai": "xAI"
-        case "elevenlabs": "ElevenLabs"
-        case "deepinfra": "DeepInfra"
-        case "gemini": "Gemini"
-        default: provider
-        }
-    }
-
-    /// Hermes `web_server_config.py` `stt.provider`.
-    public static let dictationProviders = [
-        "local", "groq", "openai", "mistral", "xai", "elevenlabs", "deepinfra", "gemini",
-    ]
-
     private var dictationProvider: String? {
         if case .provider(let provider) = dictation { return provider }
         return nil
@@ -320,15 +288,19 @@ public final class AllBotsVoice {
             retryKind = nil
             return
         }
+        writing = (0, targets.count)
         if isDemo {
             await writeDemo(targets, apply: apply)
+            await finishWrite()
             return
         }
         guard isOnline() else {
+            writing = nil
             unavailableReason = String(localized: "Offline. Change voices when the gateway is back.")
             return
         }
         guard auth() != nil else {
+            writing = nil
             unavailableReason = String(localized: "Offline. Change voices when the gateway is back.")
             return
         }
@@ -352,6 +324,14 @@ public final class AllBotsVoice {
             lastWrite = WriteResult(succeeded: succeeded, attempted: targets.count, failures: failures)
             retryKind = kind
         }
+        await finishWrite()
+    }
+
+    private func finishWrite() async {
+        writing = nil
+        guard refreshAfterWrite else { return }
+        refreshAfterWrite = false
+        await refresh()
     }
 
     private var lastFailureLine: String?

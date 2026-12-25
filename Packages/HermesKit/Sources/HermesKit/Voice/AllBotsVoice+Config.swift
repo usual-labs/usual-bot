@@ -107,4 +107,44 @@ extension AllBotsVoice {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
+
+    /// Names at most three Bots, then "and N more". Never an ellipsis.
+    public nonisolated static func named(_ bots: [Bot]) -> String {
+        let names = bots.map(\.name)
+        switch names.count {
+        case 0: return ""
+        case 1: return names[0]
+        case 2: return "\(names[0]) and \(names[1])"
+        case 3: return "\(names[0]), \(names[1]) and \(names[2])"
+        default:
+            return "\(names[0]), \(names[1]) and \(names[2]) and \(names.count - 3) more"
+        }
+    }
+
+    public static func displayVoice(_ voice: String) -> String {
+        if voice.hasSuffix("Neural"), let last = voice.split(separator: "-").last, last.hasSuffix("Neural") {
+            return String(last.dropLast(6))
+        }
+        if voice == "pNInz6obpgDQGcFmaJgB" { return "Adam" }
+        return voice.isEmpty ? String(localized: "Default") : voice
+    }
+
+    public static func displayProvider(_ provider: String) -> String {
+        switch provider {
+        case "local": String(localized: "Local")
+        case "groq": "Groq"
+        case "openai": "OpenAI"
+        case "mistral": "Mistral"
+        case "xai": "xAI"
+        case "elevenlabs": "ElevenLabs"
+        case "deepinfra": "DeepInfra"
+        case "gemini": "Gemini"
+        default: provider
+        }
+    }
+
+    /// Hermes `web_server_config.py` `stt.provider`.
+    public static let dictationProviders = [
+        "local", "groq", "openai", "mistral", "xai", "elevenlabs", "deepinfra", "gemini",
+    ]
 }

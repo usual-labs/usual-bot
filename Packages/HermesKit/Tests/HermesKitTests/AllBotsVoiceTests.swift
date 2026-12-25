@@ -283,6 +283,58 @@ struct AllBotsVoiceTests {
         #expect(voice.voiceDiffers.map(\.name) == ["Scout"])
     }
 
+    @Test func aRefreshDuringAWriteLeavesTheSharedVoice() async throws {
+        var built: [String: String] = [:]
+        for index in 1...12 { built["bot-\(index)"] = edge() }
+        let files = Mutex(built)
+        let hold = Mutex(true)
+        let http = ScriptedHTTP { request in
+            let profile =
+                URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "profile" }?.value ?? ""
+            if request.httpMethod == "PUT" {
+                files.withLock {
+                    $0[profile] = #"{"tts":{"provider":"edge","edge":{"voice":"en-US-JennyNeural"}}}"#
+                }
+                while hold.withLock({ $0 }) { await Task.yield() }
+                return (200, #"{"ok":true}"#)
+            }
+            return (200, files.withLock { $0[profile] } ?? "{}")
+        }
+        let voice = store(http, bots: twelve(), main: "bot-12")
+        await voice.refresh()
+        let write = Task { await voice.setVoice("en-US-JennyNeural") }
+        try await waitUntilOnMain { voice.writing != nil }
+        await voice.refresh()
+        #expect(voice.spoken?.voice == "en-US-AriaNeural")
+        #expect(voice.voiceDiffers.isEmpty)
+        hold.withLock { $0 = false }
+        await write.value
+        #expect(voice.spoken?.voice == "en-US-JennyNeural")
+        #expect(voice.voiceDiffers.isEmpty)
+    }
+
+    @Test func hiddenAndPausedDemoBotsAreWritten() async {
+        let model = AppModel.demo()
+        await model.voice.refresh()
+        await model.voice.setVoice("en-US-JennyNeural")
+        #expect(model.voice.demoConfigs["courier"]?.voices["edge"] == "en-US-JennyNeural")
+        #expect(model.voice.demoConfigs["tutor"]?.voices["edge"] == "en-US-JennyNeural")
+    }
+
+    @Test func automaticDictationIsOfferedOnlyWhileEveryBotIsUnset() async {
+        let unset = store(
+            http(files: ["default": "{}", "ops": "{}"]),
+            bots: [bot("default", "Hermes"), bot("ops", "Ops")])
+        await unset.refresh()
+        #expect(unset.offersAutomaticDictation)
+        let mixed = store(
+            http(files: ["default": "{}", "ops": #"{"stt":{"provider":"groq"}}"#]),
+            bots: [bot("default", "Hermes"), bot("ops", "Ops")])
+        await mixed.refresh()
+        #expect(!mixed.offersAutomaticDictation)
+    }
+
     @Test func theDemoShowsAtlasAndOpsDiffering() async {
         let model = AppModel.demo()
         await model.voice.refresh()

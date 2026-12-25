@@ -99,7 +99,7 @@ struct VoiceSettings: View {
         }
         .onChange(of: botIDs) {
             model.syncVoiceBots()
-            Task { await voice.refresh() }
+            if voice.writing == nil { Task { await voice.refresh() } }
         }
         // An alert, so iPhone shows Cancel beside Use for All; a confirmation dialog there is a
         // popover with only the action.
