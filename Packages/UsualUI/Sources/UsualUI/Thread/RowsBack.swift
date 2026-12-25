@@ -17,17 +17,21 @@ enum RowsBack {
 
     /// The first built row to keep. `rows` are the built rows from the top, each with the bottom
     /// of its laid-out frame, in the same coordinates as `fold` (the top of what's in sight).
-    /// A row stays when any of it is within `screens` above the fold, or on screen. `nil` when
-    /// nothing laid out should go, or when every row would.
+    /// A row stays when any of it is within `screens` above the fold, or on screen, and so does
+    /// `holding`, the row words are selected in: given back, its text view went and the selection
+    /// and its Reply button with it. The window has one start, so the rows below it stay too.
+    /// `nil` when nothing laid out should go, or when every row would.
     static func firstKept(
-        rows: [(id: Int, bottom: CGFloat)], fold: CGFloat, screen: CGFloat, screens: CGFloat
+        rows: [(id: Int, bottom: CGFloat)], fold: CGFloat, screen: CGFloat, screens: CGFloat,
+        holding: Int? = nil
     ) -> Int? {
-        guard screen > 0, let first = rows.first else { return nil }
+        guard screen > 0, !rows.isEmpty else { return nil }
         let line = fold - screens * screen
         // A row stays when any of it is below the keep line. The row that crosses the fold
         // has its bottom below the fold, so it stays too.
-        guard let kept = rows.first(where: { $0.bottom > line }) else { return nil }
-        return kept.id == first.id ? nil : kept.id
+        guard var kept = rows.firstIndex(where: { $0.bottom > line }) else { return nil }
+        if let holding, let held = rows.firstIndex(where: { $0.id == holding }) { kept = min(kept, held) }
+        return kept == 0 ? nil : rows[kept].id
     }
 }
 
