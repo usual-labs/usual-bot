@@ -49,7 +49,8 @@ import SwiftUI
                 }
             }
             .pictureViewer(
-                library: LibraryReading(model), chatName: { $0 }, isShown: .constant(false), showInChat: { _, _ in }
+                library: LibraryReading(model), chatName: { $0 }, isShown: .constant(false), showInChat: { _, _ in },
+                closesWithWindow: true
             )
             .appPreferences()
             .environment(\.media, model.media)

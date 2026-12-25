@@ -8,10 +8,12 @@ extension View {
     /// shouldn't take meanwhile; `showInChat` scrolls a chat to a message.
     func pictureViewer(
         library: LibraryReading?, chatName: @escaping (Contact.ID) -> String, isShown: Binding<Bool>,
-        showInChat: @escaping (Contact.ID, Int) -> Void
+        showInChat: @escaping (Contact.ID, Int) -> Void, closesWithWindow: Bool = false
     ) -> some View {
         modifier(
-            PictureViewerPresenting(library: library, chatName: chatName, isShown: isShown, showInChat: showInChat))
+            PictureViewerPresenting(
+                library: library, chatName: chatName, isShown: isShown, showInChat: showInChat,
+                closesWithWindow: closesWithWindow))
     }
 }
 
@@ -20,6 +22,8 @@ private struct PictureViewerPresenting: ViewModifier {
     let chatName: (Contact.ID) -> String
     @Binding var isShown: Bool
     let showInChat: (Contact.ID, Int) -> Void
+    /// The Routines window is kept while it's closed, so its viewer would otherwise come back.
+    var closesWithWindow = false
 
     @State private var showing: PictureShowing?
     #if DEBUG && os(macOS)
@@ -38,6 +42,13 @@ private struct PictureViewerPresenting: ViewModifier {
                 }
             )
             .onChange(of: showing?.id) { isShown = showing != nil }
+            #if os(macOS)
+                .background {
+                    if closesWithWindow {
+                        PictureViewerWindowClose { showing = nil }
+                    }
+                }
+            #endif
             #if DEBUG && os(macOS)
                 .task { await openForStills() }
             #endif
@@ -105,3 +116,40 @@ private struct PictureViewerPresenting: ViewModifier {
         }
     }
 }
+
+#if os(macOS)
+    import AppKit
+
+    /// Clears the viewer when this window closes. A kept window's view stays, and with it the
+    /// picture that was open.
+    private struct PictureViewerWindowClose: NSViewRepresentable {
+        let closed: () -> Void
+
+        func makeNSView(context: Context) -> Watcher {
+            let view = Watcher()
+            view.closed = closed
+            return view
+        }
+
+        func updateNSView(_ view: Watcher, context: Context) {
+            view.closed = closed
+        }
+
+        final class Watcher: NSView {
+            var closed: () -> Void = {}
+            private var observer: NSObjectProtocol?
+
+            override func viewDidMoveToWindow() {
+                super.viewDidMoveToWindow()
+                if let observer { NotificationCenter.default.removeObserver(observer) }
+                observer = nil
+                guard let window else { return }
+                observer = NotificationCenter.default.addObserver(
+                    forName: NSWindow.willCloseNotification, object: window, queue: .main
+                ) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.closed() }
+                }
+            }
+        }
+    }
+#endif
