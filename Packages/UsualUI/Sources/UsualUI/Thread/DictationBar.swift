@@ -429,7 +429,9 @@ struct DictationStatus: View {
 
     var body: some View {
         // Each state gives way to nothing, so the field keeps its room and nothing overlaps.
-        ViewThatFits(in: .horizontal) {
+        // Not `ViewThatFits`: the row offers this a fraction under the bars' width, and it
+        // drops them, leaving the slot sized for the wider variant and Send short of the corner.
+        StatusFit {
             if dictation.sending != nil {
                 // ellipsis: under way, nothing to press
                 label(String(localized: "Sending…"))
@@ -439,13 +441,15 @@ struct DictationStatus: View {
                     time(since)
                     DictationWaveform(
                         levels: dictation.levels, transcribing: dictation.state == .transcribing,
-                        height: size * 18 / 28
+                        // 60×18 in the Mac's 30 pt row, as the one-row 28 pt box drew them.
+                        height: size * 18 / 30
                     )
-                    .frame(width: size * 60 / 28)
+                    .frame(width: size * 60 / 30)
                     .testFrame("bars")
                 }
+                .frame(height: size)
                 .padding(.trailing, Self.stopGap)
-                time(since).padding(.trailing, Self.stopGap)
+                time(since).frame(height: size).padding(.trailing, Self.stopGap)
             } else {
                 // ellipsis: under way, nothing to press
                 label(String(localized: "Preparing…"))
@@ -484,6 +488,43 @@ struct DictationStatus: View {
             .lineLimit(1)
             .fixedSize()
             .testFrame("label")
+            .frame(height: size)
             .padding(.trailing, Self.stopGap)
+    }
+}
+
+/// Picks the first child that fits the width, as `ViewThatFits` does, but allows half a point
+/// so a slot sized to the bars still draws them.
+private struct StatusFit: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Int) -> CGSize {
+        let chosen = choice(proposal.width, subviews)
+        cache = chosen
+        return subviews[chosen].sizeThatFits(.unspecified)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Int
+    ) {
+        let chosen = min(choice(bounds.width, subviews), max(subviews.count - 1, 0))
+        for (index, subview) in subviews.enumerated() {
+            if index == chosen {
+                let size = subview.sizeThatFits(.unspecified)
+                subview.place(
+                    at: CGPoint(x: bounds.minX, y: bounds.midY - size.height / 2),
+                    proposal: ProposedViewSize(width: bounds.width, height: size.height))
+            } else {
+                subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY), proposal: .zero)
+            }
+        }
+    }
+
+    func makeCache(subviews: Subviews) -> Int { 0 }
+
+    private func choice(_ width: CGFloat?, _ subviews: Subviews) -> Int {
+        let limit = width ?? .infinity
+        for (index, subview) in subviews.enumerated() {
+            if subview.sizeThatFits(.unspecified).width <= limit + 0.5 { return index }
+        }
+        return max(subviews.count - 1, 0)
     }
 }
