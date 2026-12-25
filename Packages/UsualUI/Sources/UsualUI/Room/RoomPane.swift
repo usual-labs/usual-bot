@@ -41,6 +41,8 @@ struct RoomPane: View {
     #if os(macOS)
         @Environment(\.conversationSight) private var sight
         @Environment(\.isOwnChatWindow) private var isOwnWindow
+        /// Heights of cards you can answer, for `GrowsOnly` when one of them leaves.
+        @State var answeredCards = AnsweredCardHeights()
     #endif
     @Environment(\.linkStatus) private var linkStatus
     @Environment(\.chatLinking) private var linking
@@ -211,7 +213,7 @@ struct RoomPane: View {
         #endif
         BuiltTranscripts.note(contact.id, items: items.count, built: end - start, reloads: 0)
         return ConversationScroll(
-            arrival: { arrival },
+            arrival: { arrival }, answeredCards: answeredCardMeasure,
             // A message stays the same count from sending to the room confirming it.
             sent: MessageCount(count: room.state.items.count(where: \.isYours) + room.pending.count),
             received: MessageCount(count: room.state.items.count(where: \.isFromOthers)),
@@ -342,6 +344,18 @@ struct RoomPane: View {
     private func goToTarget() {
         guard let target else { return }
         window.go(to: target, in: room.state.items) { showsTools || !$0.isToolActivity }
+    }
+
+    /// Cards you can answer, read where `GrowsOnly` is laid out.
+    private var answeredCardMeasure: () -> (count: Int, height: CGFloat) {
+        #if os(macOS)
+            {
+                let ids = room.approvals.map(\.id)
+                return (ids.count, answeredCards.height(of: ids))
+            }
+        #else
+            { (0, 0) }
+        #endif
     }
 
     /// Changes when something arrives at the end of the room.
