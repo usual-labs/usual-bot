@@ -29,6 +29,8 @@ import SwiftUI
         var lineMoveTimed = false
         /// A timed retry of the move is waiting: one at a time.
         var lineRetryQueued = false
+        /// Whether the call tray was shown at the last height report (`noteCallTray`).
+        var trayShown = false
     #endif
     #if os(macOS)
         let link = TranscriptScrollLink()

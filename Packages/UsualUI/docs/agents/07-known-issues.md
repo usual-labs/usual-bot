@@ -197,8 +197,10 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   jumped where `main` glides or stays (December 2026, frame by frame against `main`). The Mac
   has no such watch. Read further up, the same height change must not go through
   `keepingBottom`: that kept the bottom line, so a call pushed the reading up by the tray's
-  46 pt and left it there. The mark skips that keep for the tray only; the keyboard still
-  keeps the bottom line (`theBottomLineJumpsWithTheKeyboard`).
+  46 pt and left it there. The mark skips that keep for the tray only, and puts the reading
+  offset back if the scroll view already moved; the keyboard still keeps the bottom line
+  (`theBottomLineJumpsWithTheKeyboard`). The mark covers the tray going as well as coming,
+  and goes when it's overdue, so it can't stay set.
 - **The Mac's call tray moves the chat a frame behind the box.** The chat's room comes from the
   measured composer height, reported after the frame that grew it, so during the 0.25 s growth the
   newest message's gap to the tray runs up to about 9 pt short or long (traced in Debug,

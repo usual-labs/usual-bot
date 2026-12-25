@@ -86,9 +86,13 @@ struct ConversationGlideTests {
         _ = state.scrollingByHand(false)
         _ = state.roomComesInOneStep()
         #expect(state.update(.init(contentHeight: 3_000, height: 498, offset: 1_800)) == nil)
+        // The scroll view can already have moved before the report: the reading goes back.
+        #expect(state.update(.init(contentHeight: 3_000, height: 498, offset: 1_846)) == 1_800)
+        _ = state.update(.init(contentHeight: 3_000, height: 498, offset: 1_800))
         _ = state.oneStepRoomLanded()
         _ = state.roomComesInOneStep()
         #expect(state.update(.init(contentHeight: 3_000, height: 544, offset: 1_800)) == nil)
+        #expect(state.update(.init(contentHeight: 3_000, height: 544, offset: 1_754)) == 1_800)
     }
 
     /// A mark whose inset never came goes when it's overdue; a later mark isn't dropped by an

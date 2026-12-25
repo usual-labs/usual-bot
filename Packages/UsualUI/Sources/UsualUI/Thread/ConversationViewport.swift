@@ -168,11 +168,15 @@ struct ConversationScrollState {
         // took its room, ended at the top of the content (iOS 27 Simulator, December 2026). The
         // keyboard's jump was measured following the end.
         if keepsBottomOnResize, let previous {
-            // The tray's height change, further up: leave the reading where it is. The mark
-            // goes with that change, whether it comes before or after the inset lands.
-            if waitsForOneStepRoom, !followsEnd, viewport.height != previous.height {
-                waitsForOneStepRoom = false
-            } else if let offset = keepingBottom(from: previous, to: viewport) {
+            // The tray's height is taken from the bottom of the visible area. Further up, the
+            // lines being read stay where they are: skip keeping the bottom line, and if the
+            // scroll view already moved, put the reading offset back. The hold lasts until the
+            // mark is overdue, so a later report of the same change can't keep the new bottom.
+            if let hold = trayHoldOffset, !followsEnd, !isScrollingByHand, abs(viewport.offset - hold) > 1 {
+                gliding = nil
+                return hold
+            }
+            if !(waitsForOneStepRoom && !followsEnd), let offset = keepingBottom(from: previous, to: viewport) {
                 gliding = nil
                 return offset
             }
@@ -260,17 +264,23 @@ struct ConversationScrollState {
     /// height change either (`keepingBottom`).
     private(set) var waitsForOneStepRoom = false
     private var oneStepRoom = 0
+    /// Scrolled up, the offset the tray's height change must leave in place, until the mark is overdue.
+    private var trayHoldOffset: CGFloat?
 
     /// The tray is about to take its room. Returns the mark `oneStepRoomOverdue` takes.
     mutating func roomComesInOneStep() -> Int {
         oneStepRoom += 1
         waitsForOneStepRoom = true
+        if keepsBottomOnResize, !followsEnd { trayHoldOffset = viewport?.offset }
         return oneStepRoom
     }
 
     /// The inset never changed in time: the mark goes, so it can't stay set.
     mutating func oneStepRoomOverdue(_ mark: Int) {
-        if mark == oneStepRoom { waitsForOneStepRoom = false }
+        if mark == oneStepRoom {
+            waitsForOneStepRoom = false
+            trayHoldOffset = nil
+        }
     }
 
     /// The scroll view's inset changed: the room it was waiting for, if it was. Following the end
@@ -281,6 +291,7 @@ struct ConversationScrollState {
         guard waitsForOneStepRoom else { return nil }
         guard followsEnd else { return nil }
         waitsForOneStepRoom = false
+        trayHoldOffset = nil
         guard !isScrollingByHand, let viewport, abs(viewport.offset - viewport.end) > 1 else { return nil }
         gliding = nil
         motion = .jump
@@ -421,6 +432,7 @@ struct ConversationScrollState {
             gliding = nil
             afterSend = false
             opening.touched()
+            trayHoldOffset = nil
         }
         isTouching = scrolling && touching
         // A move that hasn't landed by a gesture's end isn't coming.
