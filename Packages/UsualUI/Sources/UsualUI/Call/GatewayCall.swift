@@ -76,6 +76,7 @@ final class GatewayCall: CallEngine, CallHearing {
         do {
             // `nil`: the call ended while the microphone started, and it's stopped again.
             guard let audio = try await microphone.start() else { return }
+            Self.speedGatewayVoice(audio)
             Self.log.notice(
                 "Gateway call started, echo cancellation \(audio.cancelsEcho ? "on" : "off", privacy: .public)")
         } catch let error as CallAudio.Problem {
@@ -416,6 +417,11 @@ final class GatewayCall: CallEngine, CallHearing {
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
+    }
+
+    /// Speed on the gateway's voice, once audio is up. `start` calls this.
+    nonisolated static func speedGatewayVoice(_ audio: CallAudio) {
+        audio.followSavedSpeed()
     }
 
     /// The reply's voice is playing: how long it took from your words to it, once a reply.

@@ -1,7 +1,7 @@
 import HermesKit
 import SwiftUI
 
-/// The engine, and for on-device calls voice, speed and language; kept between calls.
+/// The engine, and for on-device calls voice, speed and language; for Gateway, speed. Kept between calls.
 struct CallSettingsPanel: View {
     /// The call runs on GPT-Live, whose voice is set on the gateway.
     let live: Bool
@@ -27,8 +27,16 @@ struct CallSettingsPanel: View {
                 .clickable()
             }
             if gateway {
+                row("Speed") {
+                    Picker("Speed", selection: $speed) {
+                        ForEach(CallSettings.speeds, id: \.self) { speed in
+                            Text(speed.formatted(.number.precision(.fractionLength(0...2))) + "×").tag(speed)
+                        }
+                    }
+                    .clickable()
+                }
                 Text(
-                    "Set voice, speed and language in Hermes. Its provider may charge you."
+                    "Set voice and language in Hermes. Its provider may charge you."
                 )
                 .scaledFont(size: 12)
                 .foregroundStyle(Theme.secondaryInk)

@@ -13,6 +13,8 @@ final class CallAudio: @unchecked Sendable {
 
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
+    /// Speeds the gateway's voice; pitch stays 0. On-device speech already has Speed in the utterance.
+    private let timePitch = AVAudioUnitTimePitch()
     /// What the agent's voice plays in; synthesizer buffers are converted to it.
     private let voiceFormat = AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)!
     private let lock = NSLock()
@@ -25,17 +27,27 @@ final class CallAudio: @unchecked Sendable {
     /// The call's own switch (`CallMicrophone`), read for every buffer.
     private let mute: MuteSwitch
     private var pending = 0
+    /// When the queued voice ends, from buffer length ÷ rate. Tests read this with an injected clock.
+    private var speakingUntil: TimeInterval = 0
+    /// Last rate applied, so a Speed change can rescale what's still to play.
+    private var appliedRate: Float = 1
+    /// Gateway calls follow `CallSettings.speed`; on-device leaves the node at 1.
+    private var followsSavedSpeed = false
     private var latestDecibels = NoiseFloor.silence
     /// Bumps when playback is cut short, so callbacks of dropped buffers count for nothing.
     private var generation = 0
     private var watch = MicWatch(at: CallAudio.now)
     private var observers: [NSObjectProtocol] = []
+    /// Injected in tests; production uses `Self.now`.
+    private var clock: () -> TimeInterval = { CallAudio.now }
 
     /// Whether the system's echo cancellation is on, so you can speak over the agent.
     let cancelsEcho: Bool
     #if DEBUG
         /// A sound file in place of the microphone (`CallFeed`).
         private var feed: CallFeed.Player?
+        /// Tests attach the graph without starting the engine, and end speech by the clock.
+        private var silentPlayback = false
     #endif
 
     /// With `cancellingEcho`, what the speakers play is taken out of what the microphone hears.
@@ -47,8 +59,7 @@ final class CallAudio: @unchecked Sendable {
         let input = engine.inputNode
         if cancellingEcho { try input.setVoiceProcessingEnabled(true) }
         cancelsEcho = cancellingEcho
-        engine.attach(player)
-        engine.connect(player, to: engine.mainMixerNode, format: voiceFormat)
+        connectPlayback()
         try startEngine()
         observeStops()
         traceInput("start")
@@ -73,15 +84,66 @@ final class CallAudio: @unchecked Sendable {
             cancelsEcho = false
         }
 
+        /// Playback graph for tests: attaches the player without the microphone, speakers, or
+        /// starting the engine. Speed stays off until `followSavedSpeed()`, as after `CallAudio.start`.
+        init(testingPlayback mute: MuteSwitch, now: @escaping () -> TimeInterval = { CallAudio.now }) {
+            self.mute = mute
+            cancelsEcho = false
+            self.clock = now
+            silentPlayback = true
+            connectPlayback()
+        }
+
+        /// The same graph, rendering by hand so player callbacks can run with no output device.
+        init(testingManual mute: MuteSwitch, now: @escaping () -> TimeInterval = { CallAudio.now }) throws {
+            self.mute = mute
+            cancelsEcho = false
+            self.clock = now
+            connectPlayback()
+            try engine.enableManualRenderingMode(.offline, format: voiceFormat, maximumFrameCount: 4096)
+            try engine.start()
+        }
+
+        /// The time-pitch node's rate: the saved Speed on a gateway graph.
+        var playbackRate: Float { timePitch.rate }
+
+        /// Whether the time-pitch unit is skipped, as at 1×.
+        var timePitchBypassed: Bool { timePitch.bypass }
+
+        /// Whether a time-pitch node sits between the player and the output.
+        var hasTimePitch: Bool { engine.attachedNodes.contains(timePitch) }
+
+        /// Buffers still waiting for the player's callback.
+        var pendingPlayback: Int { lock.withLock { pending } }
+
+        /// When the clock says queued speech ends.
+        var speakingEndsAt: TimeInterval { lock.withLock { speakingUntil } }
+
+        /// Renders one slice of manual playback. `false` when the engine has nothing to give.
+        func renderPlayback(frames: AVAudioFrameCount = 4096) -> Bool {
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: frames)
+            else { return false }
+            do {
+                let status = try engine.renderOffline(frames, to: buffer)
+                return status == .success
+            } catch {
+                return false
+            }
+        }
+
+        /// Rebuilds the playback connections, as a restart after the engine stops would.
+        func rebuildPlayback() {
+            connectPlayback()
+        }
+
         /// The call hears `feed`'s clip instead of the microphone, and what it plays goes to its
         /// file instead of the speakers. Never touches the microphone.
         init(feed: CallFeed, mute: MuteSwitch) throws {
             self.mute = mute
             cancelsEcho = false
-            engine.attach(player)
-            engine.connect(player, to: engine.mainMixerNode, format: voiceFormat)
+            connectPlayback()
             engine.mainMixerNode.outputVolume = 0
-            let player = try CallFeed.Player(feed, playback: self.player, format: voiceFormat)
+            let player = try CallFeed.Player(feed, playback: self.player, recordedFrom: timePitch, format: voiceFormat)
             engine.prepare()
             try engine.start()
             self.feed = player
@@ -149,6 +211,7 @@ final class CallAudio: @unchecked Sendable {
     /// Starts the microphone again if it stopped. `false` once that keeps failing and the call
     /// should end. Called on the call's loop, a few times a second.
     func keepListening() -> Bool {
+        applyRate()
         let running = engine.isRunning
         let action = lock.withLock { watch.check(running: running, at: Self.now) }
         switch action {
@@ -176,7 +239,10 @@ final class CallAudio: @unchecked Sendable {
 
     private func restart() throws {
         #if DEBUG
-            if feed != nil { return try engine.start() }
+            if feed != nil {
+                connectPlayback()
+                return try engine.start()
+            }
         #endif
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
@@ -184,10 +250,49 @@ final class CallAudio: @unchecked Sendable {
         lock.withLock {
             generation += 1
             pending = 0
+            speakingUntil = 0
         }
         player.stop()
+        timePitch.reset()
+        connectPlayback()
         try Self.activateSession(cancellingEcho: cancelsEcho)
         try startEngine()
+    }
+
+    /// Player → time-pitch → mixer, at the voice format. Safe to call again after a stop.
+    private func connectPlayback() {
+        if !engine.attachedNodes.contains(player) { engine.attach(player) }
+        if !engine.attachedNodes.contains(timePitch) { engine.attach(timePitch) }
+        engine.connect(player, to: timePitch, format: voiceFormat)
+        engine.connect(timePitch, to: engine.mainMixerNode, format: voiceFormat)
+        timePitch.pitch = 0
+        applyRate()
+    }
+
+    /// Gateway calls: Speed is the node's rate, pitch unchanged. A change applies at once.
+    func followSavedSpeed() {
+        followsSavedSpeed = true
+        applyRate()
+    }
+
+    private func applyRate() {
+        let rate = followsSavedSpeed ? Float(CallSettings.speed) : 1
+        lock.withLock {
+            if appliedRate > 0, rate != appliedRate, speakingUntil > clock() {
+                speakingUntil = clock() + (speakingUntil - clock()) * Double(appliedRate) / Double(rate)
+            }
+            appliedRate = rate
+        }
+        timePitch.rate = rate
+        timePitch.pitch = 0
+        // At 1× the unit would still add delay and change the sound.
+        timePitch.bypass = rate == 1
+    }
+
+    /// Seconds a buffer of `frames` at `sampleRate` lasts at `rate`.
+    static func spokenDuration(frames: AVAudioFrameCount, sampleRate: Double, rate: Float) -> TimeInterval {
+        guard sampleRate > 0, rate > 0 else { return 0 }
+        return Double(frames) / sampleRate / Double(rate)
     }
 
     /// Why a call ended when `keepListening()` gave up.
@@ -257,17 +362,38 @@ final class CallAudio: @unchecked Sendable {
 
     // MARK: Speaking
 
-    /// Buffers of the agent's voice still to play.
-    var isSpeaking: Bool { lock.withLock { pending > 0 } }
+    /// Buffers of the agent's voice still to play. A scheduled buffer lasts its length ÷ rate.
+    var isSpeaking: Bool {
+        lock.withLock { pending > 0 || clock() < speakingUntil }
+    }
 
     /// Queues a piece of the agent's voice.
     func play(_ buffer: AVAudioPCMBuffer) {
         guard let converted = convert(buffer) else { return }
+        applyRate()
+        let duration = Self.spokenDuration(
+            frames: converted.frameLength, sampleRate: converted.format.sampleRate, rate: timePitch.rate)
         let generation = lock.withLock { () -> Int in
+            let start = max(speakingUntil, clock())
+            speakingUntil = start + duration
             pending += 1
             return self.generation
         }
-        player.scheduleBuffer(converted, completionCallbackType: .dataPlayedBack) { [weak self] _ in
+        #if DEBUG
+            // Tests never start the engine: the clock above is when speech ends.
+            if silentPlayback {
+                lock.withLock { pending -= 1 }
+                return
+            }
+        #endif
+        // Offline rendering never plays back to a device, so tests wait for `.dataRendered`.
+        #if DEBUG
+            let played: AVAudioPlayerNodeCompletionCallbackType =
+                engine.isInManualRenderingMode ? .dataRendered : .dataPlayedBack
+        #else
+            let played = AVAudioPlayerNodeCompletionCallbackType.dataPlayedBack
+        #endif
+        player.scheduleBuffer(converted, completionCallbackType: played) { [weak self] _ in
             self?.lock.withLock { if self?.generation == generation { self?.pending -= 1 } }
         }
         if !player.isPlaying { player.play() }
@@ -310,8 +436,10 @@ final class CallAudio: @unchecked Sendable {
         lock.withLock {
             generation += 1
             pending = 0
+            speakingUntil = 0
         }
         player.stop()
+        timePitch.reset()
     }
 
     /// Slow: on `CallAudioQueue` (`CallMicrophone`), not the main thread.

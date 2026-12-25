@@ -969,7 +969,8 @@ Bot's name above the chat):
   - **Gateway** uses the Bot's own speech-to-text and text-to-speech on Hermes, so it hears you
     and answers in the voice set up there. Your voice goes to your gateway, which may send it on
     to paid services. A pause ends what you're saying, and the reply is spoken sentence by
-    sentence as it's written. Voice, speed and language are set on the gateway. If the gateway
+    sentence as it's written. Voice and language are set on the gateway; Speed in call settings
+    changes how fast that voice plays. If the gateway
     can't hear or speak, the call says why; **Use On-device** carries on with your device's speech.
   - **GPT-Live** uses OpenAI's realtime voice through your gateway, for a more natural
     conversation. It's offered when the gateway has an OpenAI key (OpenAI bills the minutes), a
@@ -1644,10 +1645,10 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   or none, it applies to the device you set it on, and says so: that device's own alerts follow it,
   and what the gateway still pushes there arrives quietly in Notification Center, without a sound,
   banner or badge.
-- **Voice:** choose how dictation hears you (**On-device** or **Gateway**), the call engine, and
-  the language, voice and speed for on-device speech. These
+- **Voice:** choose how dictation hears you (**On-device** or **Gateway**), the call engine,
+  language and voice for on-device speech, and speed for on-device and gateway calls. These
   preferences are shared with the controls inside a call, and Read Aloud uses the language, voice
-  and speed too; Gateway and GPT-Live voices stay on the gateway.
+  and speed too. Gateway voice and language, and everything for GPT-Live, stay on the gateway.
 - **Privacy:** on iPhone, **Phone Access** lists the Bots that use this iPhone and what each may
   use, with **Turn Off for All** (see [Phone access](#phone-access)). **Require Face ID** (Touch
   ID, Optic ID, the passcode or your Mac's password,
