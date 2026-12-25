@@ -157,7 +157,9 @@ struct MessageRow<Content: View>: View {
             // ways to share out the room, which made opening a long chat slow.
             // The slot grows with the zoom, as the bar does: at a fixed width a zoomed-in bar
             // spilled over the bubble.
-            let slot: CGFloat = actions == nil ? 0 : barWidth + 6
+            // Replies use the column's full width, so their bar overlays the leading side of the
+            // first line and takes no slot. Yours keep the slot on the left of the bubble.
+            let slot: CGFloat = actions == nil || !isMine ? 0 : barWidth + 6
             // The whole rectangle answers a right-click, from a background: a content shape on the
             // message itself would also stop clicks on what reaches past it, as Reply over a
             // selection's first line does.
@@ -167,7 +169,8 @@ struct MessageRow<Content: View>: View {
                 .padding(isMine ? .leading : .trailing, slot)
                 // Level with the message's middle, not with its reactions' too.
                 .overlay(
-                    alignment: Alignment(horizontal: isMine ? .leading : .trailing, vertical: .messageMiddle)
+                    alignment: Alignment(
+                        horizontal: .leading, vertical: isMine ? .messageMiddle : .firstTextBaseline)
                 ) { barSlot }
                 // Near the message shows the bar: its slot, hidden bar and all, and a margin on
                 // the other side. Not above or below, where it would reach the next message and
@@ -177,7 +180,7 @@ struct MessageRow<Content: View>: View {
                         .padding(isMine ? .trailing : .leading, -Self.nearMargin)
                         .onPointer(hoverMessage)
                 }
-                .padding(isMine ? .leading : .trailing, isMine ? 70 : 6)
+                .padding(isMine ? .leading : .trailing, isMine ? 70 : 0)
                 // A two-finger swipe to the left shows every message's time (`TimeSwipe`).
                 .modifier(RevealSlide(moves: isMine))
                 .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
@@ -396,7 +399,7 @@ struct MessageRow<Content: View>: View {
                 // Room for all three buttons and the time, so every reply wraps at the same width.
                 // A fixed size, so the bar coming and going as the pointer passes doesn't lay the
                 // conversation out again.
-                .zoomedFrame(width: Self.defaultBarWidth, height: 28, alignment: isMine ? .trailing : .leading)
+                .zoomedFrame(width: Self.defaultBarWidth, height: 28, alignment: .leading)
             }
         }
 

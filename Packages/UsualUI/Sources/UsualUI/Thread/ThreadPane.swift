@@ -29,6 +29,8 @@ struct ThreadPane: View {
         /// The header's name and round buttons and the sidebar's footer items are all this tall, so
         /// the window's controls read as one set. The message box is roomier (`MessageBox`).
         static let barItemHeight: CGFloat = 36
+        /// The Mac chat header: the name block on the left, the buttons on the right.
+        static let headerHeight: CGFloat = 60
         /// How far those controls keep from the window's top and bottom edges: the header's below
         /// the top, on the line of the window buttons; the sidebar footer above the bottom.
         static let barEdgeMargin: CGFloat = 9
@@ -687,11 +689,11 @@ struct NamePill: View {
         private static let leading: CGFloat = 6
         private static let trailing: CGFloat = 18
     #else
-        private static let height = ThreadPane.barItemHeight
-        private static let avatar: CGFloat = 28
-        private static let nameSize: CGFloat = 14
+        private static let height: CGFloat = 44
+        private static let avatar: CGFloat = 32
+        private static let nameSize: CGFloat = 16
         private static let noteSize: CGFloat = 12
-        private static let nameWeight: Font.Weight = .medium
+        private static let nameWeight: Font.Weight = .semibold
         private static let leading: CGFloat = 0
         private static let trailing: CGFloat = 0
     #endif
@@ -937,9 +939,10 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                 .paneBar(edge: .top, clips: false) {
                     // Right-click the name: Open in New Window and Copy Link, as on its sidebar row.
                     top.contextMenu { ChatLinkItems(chat: chat, divided: false) }
-                        // Kept clear of the buttons on both sides, so it stays centred.
-                        .padding(.horizontal, actionsWidth + 8)
-                        .frame(maxWidth: .infinity)
+                        // The name block on the left, its avatar 20 pt into the pane.
+                        .padding(.leading, ThreadPane.contentMargin)
+                        .padding(.trailing, actionsWidth + 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         // In a row: an overlay alone would stack the actions on top of each other.
                         .overlay(alignment: .trailing) {
                             HStack(spacing: 8) { actions }.padding(.trailing, ThreadPane.composerMargin)
@@ -947,9 +950,7 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                                 // At the chat's trailing end: with a side panel's edge as it slides.
                                 .slidesWithPanelEdge()
                         }
-                        // 9 + 36 + 9: the header is 54 pt, with the hairline along its bottom.
-                        .padding(.top, ThreadPane.barEdgeMargin)
-                        .padding(.bottom, ThreadPane.barEdgeMargin)
+                        .zoomedFrame(height: ThreadPane.headerHeight)
                         .onGeometryChange(for: CGFloat.self) {
                             $0.frame(in: .named(HeaderGlass.space)).maxY
                         } action: { [fade] in

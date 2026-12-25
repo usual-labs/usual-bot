@@ -22,10 +22,11 @@ extension EnvironmentValues {
 }
 
 extension SplitReply {
-    /// The Mac only (the developer's call, December 2026). On iPhone a bubble is the screen less
-    /// 44 pt, and a card that narrow broke its columns' words ("Cos…", "productio / n"), so iPhone
-    /// keeps the rule it had: a card at least a bubble's 560 pt, the row's whole width on a phone,
-    /// its bubbles each as wide as their words. iPhone is to be decided apart, with pictures.
+    /// The Mac only (the developer's call, December 2026). On the Mac chat a reply and its tables
+    /// take the column's width. On iPhone a bubble is the screen less 44 pt, and a card that narrow
+    /// broke its columns' words ("Cos…", "productio / n"), so iPhone keeps the rule it had: a card
+    /// at least a bubble's 560 pt, the row's whole width on a phone, its bubbles each as wide as
+    /// their words. iPhone is to be decided apart, with pictures. The ⌥Space panel keeps bubbles.
     #if os(macOS)
         nonisolated static let tablesMatchBubbles = true
     #else
