@@ -113,8 +113,9 @@ private struct FindBar: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(Theme.secondaryInk)
                     .accessibilityHidden(true)
-                TextField(title, text: $finder.query)
+                TextField("", text: $finder.query)
                     .textFieldStyle(.plain)
+                    .drawnPlaceholder(findPrompt, text: finder.query)
                     .textInputTint()
                     .autocorrectionDisabled()
                     #if os(iOS)
@@ -172,6 +173,9 @@ private struct FindBar: View {
     }
 
     private var title: LocalizedStringKey { isRoom ? "Find in this room" : "Find in this chat" }
+    private var findPrompt: String {
+        isRoom ? String(localized: "Find in this room") : String(localized: "Find in this chat")
+    }
 
     private func stepButton(_ symbol: String, _ label: String, shortcut: TipShortcut, by step: Int) -> some View {
         Button {

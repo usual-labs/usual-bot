@@ -781,105 +781,126 @@ struct MessageBox: View {
         return .handled
     }
 
-    private var field: some View {
-        TextField(
-            transcribing || dictation.isActive
-                ? "" : quotes?.wrappedValue.isEmpty == false ? String(localized: "Reply") : placeholder,
-            text: $text, selection: $selection, axis: .vertical
-        )
-        .textFieldStyle(.plain)
-        .textInputTint(hidesCursor: transcribing || barDraws)
-        .scaledFont(size: Self.fontSize)
-        // The bar's field has every line, shown from its end (`FieldWords`).
-        .lineLimit(barDraws ? 1...1000 : 1...8)
-        // The bar's words are the field's own, grey while you dictate, and never between grey and ink.
-        .animation(nil) {
-            $0.foregroundStyle(wordsGrey ? AnyShapeStyle(Theme.secondaryInk) : AnyShapeStyle(.foreground))
-        }
-        .modifier(DictationBar.FieldWords(text: text, fontSize: Self.fontSize, on: barDraws, bar: dictationBar))
-        .testFrame("field")
-        .allowsHitTesting(!barDraws)
-        // Where the words will land, in place of a row under the box; once Send is pressed, the
-        // Mac's take says "Sending…" beside Stop instead.
-        .overlay(alignment: .topLeading) {
-            if transcribing, !barDraws, dictation.sending == nil {
-                TranscribingTail(text: text, fontSize: Self.fontSize).lineLimit(1...8)
-            }
-        }
-        .focused($focused)
-        // Menu completion wins over sending. A handled key can still trigger onSubmit on iOS.
-        .onKeyPress(.return, phases: .down) { press in
-            #if os(macOS)
-                guard !input.isComposing else { return .ignored }
-            #endif
-            if Self.bare(press), keysGoToApproval?.pickDefault() == true { return .handled }
-            if !press.modifiers.contains(.shift), pickHighlighted() == .handled { return .handled }
-            #if os(macOS)
-                if !press.modifiers.contains(.shift),
-                    !commandReturn || press.modifiers.contains(.command)
-                {
-                    submit(queueing: press.modifiers.contains(.option))
-                } else {
-                    insertLineBreak()
-                }
-                // No `pickedAt` here: the Mac doesn't submit again for a handled key, and a second
-                // message sent at once must go.
-                return .handled
-            #else
-                guard press.modifiers.contains(.shift) else { return .ignored }
-                insertLineBreak()
-                pickedAt = now()
-                return .handled
-            #endif
-        }
-        .onKeyPress(characters: .decimalDigits, phases: .down) { press in
-            guard Self.bare(press), let key = press.characters.first,
-                keysGoToApproval?.pick(key) == true
-            else { return .ignored }
-            return .handled
-        }
-        .onKeyPress(.downArrow) { moveHighlight(by: 1) }
-        .onKeyPress(.upArrow) { moveHighlight(by: -1) }
-        .onKeyPress(.tab) { pickHighlighted() }
-        .onKeyPress(.escape) {
-            guard !menu.isEmpty else { return .ignored }
-            closeMenu()
-            return .handled
-        }
+    @ViewBuilder private var fieldInput: some View {
         #if os(macOS)
-            // Keypad Enter used to submit through onSubmit. It isn't Return's approval shortcut.
-            .onKeyPress(KeyEquivalent("\u{3}"), phases: .down) { press in
-                guard Self.enter(press), !input.isComposing else { return .ignored }
-                submit()
-                return .handled
-            }
+            // SwiftUI ignores a prompt's colour on the Mac's vertical field.
+            TextField("", text: $text, selection: $selection, axis: .vertical)
+                .textInputTint(hidesCursor: transcribing || barDraws)
         #else
-            // On Mac, onSubmit can fire after the same key commits the marked text.
-            .onSubmit { submit() }
+            TextField(
+                "", text: $text, selection: $selection,
+                prompt: Text(fieldPrompt).foregroundStyle(Theme.placeholderInk), axis: .vertical
+            )
+            .accessibilityLabel(Text(fieldPrompt.isEmpty ? placeholder : fieldPrompt))
+            .textInputTint(hidesCursor: transcribing || barDraws)
         #endif
-        .padding(.leading, fieldLeading)
-        #if os(macOS)
-            // Clear of the scroll knob, and as far from the box's edge as the leading side.
-            .padding(.trailing, expanded ? 8 : 0)
-        #endif
-        .padding(.vertical, Self.fieldPadding)
-        #if os(macOS)
-            // One line of text is 26 pt tall here at actual size. Measured afresh for each
-            // conversation: going from one wrapped draft to another changes nothing here.
-            .background {
-                let oneLine = Theme.zoomed(32, for: dynamicTypeSize)
-                Color.clear
-                .onGeometryChange(for: Bool.self) {
-                    $0.size.height > oneLine
-                } action: { isTall in
-                    tallIn = isTall ? conversation : nil
-                    wrapIfTall()
-                }
-                .id(conversation)
+    }
+
+    private var fieldPrompt: String {
+        transcribing || dictation.isActive
+            ? "" : quotes?.wrappedValue.isEmpty == false ? String(localized: "Reply") : placeholder
+    }
+
+    private var field: some View {
+        fieldInput
+            .textFieldStyle(.plain)
+            #if os(macOS)
+                // Before the font, so the drawn placeholder takes the field's own size.
+                .drawnPlaceholder(
+                    fieldPrompt, text: text, composing: input.isComposing,
+                    hidden: transcribing || dictation.isActive)
+            #endif
+            .scaledFont(size: Self.fontSize)
+            // The bar's field has every line, shown from its end (`FieldWords`).
+            .lineLimit(barDraws ? 1...1000 : 1...8)
+            // The bar's words are the field's own, grey while you dictate, and never between grey and ink.
+            .animation(nil) {
+                $0.foregroundStyle(wordsGrey ? AnyShapeStyle(Theme.secondaryInk) : AnyShapeStyle(.foreground))
             }
-            .fieldScrollKnob()
-            .inlinePredictions()
-        #endif
+            .modifier(DictationBar.FieldWords(text: text, fontSize: Self.fontSize, on: barDraws, bar: dictationBar))
+            .testFrame("field")
+            .allowsHitTesting(!barDraws)
+            // Where the words will land, in place of a row under the box; once Send is pressed, the
+            // Mac's take says "Sending…" beside Stop instead.
+            .overlay(alignment: .topLeading) {
+                if transcribing, !barDraws, dictation.sending == nil {
+                    TranscribingTail(text: text, fontSize: Self.fontSize).lineLimit(1...8)
+                }
+            }
+            .focused($focused)
+            // Menu completion wins over sending. A handled key can still trigger onSubmit on iOS.
+            .onKeyPress(.return, phases: .down) { press in
+                #if os(macOS)
+                    guard !input.isComposing else { return .ignored }
+                #endif
+                if Self.bare(press), keysGoToApproval?.pickDefault() == true { return .handled }
+                if !press.modifiers.contains(.shift), pickHighlighted() == .handled { return .handled }
+                #if os(macOS)
+                    if !press.modifiers.contains(.shift),
+                        !commandReturn || press.modifiers.contains(.command)
+                    {
+                        submit(queueing: press.modifiers.contains(.option))
+                    } else {
+                        insertLineBreak()
+                    }
+                    // No `pickedAt` here: the Mac doesn't submit again for a handled key, and a second
+                    // message sent at once must go.
+                    return .handled
+                #else
+                    guard press.modifiers.contains(.shift) else { return .ignored }
+                    insertLineBreak()
+                    pickedAt = now()
+                    return .handled
+                #endif
+            }
+            .onKeyPress(characters: .decimalDigits, phases: .down) { press in
+                guard Self.bare(press), let key = press.characters.first,
+                    keysGoToApproval?.pick(key) == true
+                else { return .ignored }
+                return .handled
+            }
+            .onKeyPress(.downArrow) { moveHighlight(by: 1) }
+            .onKeyPress(.upArrow) { moveHighlight(by: -1) }
+            .onKeyPress(.tab) { pickHighlighted() }
+            .onKeyPress(.escape) {
+                guard !menu.isEmpty else { return .ignored }
+                closeMenu()
+                return .handled
+            }
+            #if os(macOS)
+                // Keypad Enter used to submit through onSubmit. It isn't Return's approval shortcut.
+                .onKeyPress(KeyEquivalent("\u{3}"), phases: .down) { press in
+                    guard Self.enter(press), !input.isComposing else { return .ignored }
+                    submit()
+                    return .handled
+                }
+            #else
+                // On Mac, onSubmit can fire after the same key commits the marked text.
+                .onSubmit { submit() }
+            #endif
+            .padding(.leading, fieldLeading)
+            #if os(macOS)
+                // Clear of the scroll knob, and as far from the box's edge as the leading side.
+                .padding(.trailing, expanded ? 8 : 0)
+            #endif
+            .padding(.vertical, Self.fieldPadding)
+            #if os(macOS)
+                // One line of text is 26 pt tall here at actual size. Measured afresh for each
+                // conversation: going from one wrapped draft to another changes nothing here.
+                .background {
+                    let oneLine = Theme.zoomed(32, for: dynamicTypeSize)
+                    Color.clear
+                    .onGeometryChange(for: Bool.self) {
+                        $0.size.height > oneLine
+                    } action: { isTall in
+                        tallIn = isTall ? conversation : nil
+                        wrapIfTall()
+                    }
+                    .id(conversation)
+                }
+                .fieldScrollKnob()
+                .inlinePredictions()
+            #endif
     }
 
     #if os(macOS)

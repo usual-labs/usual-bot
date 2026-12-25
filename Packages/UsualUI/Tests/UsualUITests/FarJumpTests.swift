@@ -112,7 +112,8 @@
         private var focusedField: String? {
             guard let editor = window.firstResponder as? NSTextView, let field = editor.delegate as? NSTextField
             else { return nil }
-            return field.placeholderString
+            if let placeholder = field.placeholderString, !placeholder.isEmpty { return placeholder }
+            return field.accessibilityLabel()
         }
 
         /// A message of yours about 50 items in: about 830 up from the newest.

@@ -80,6 +80,10 @@ public enum Theme {
     /// every surface here, the glass message box included.
     public static let ink = Color(light: 0x111111, dark: 0xF0F0F0)
     public static let secondaryInk = Color(light: 0x5C5C5C, dark: 0x9E9E9E)
+    /// Placeholders: `secondaryInk` in light (`0x5C5C5C`), a step lighter in dark (`0xA8A8A8`) so
+    /// they read at 4.5:1 on the glass message box, where `secondaryInk` is 4.38:1. Still lighter
+    /// than typed `ink`.
+    public static let placeholderInk = Color(light: 0x5C5C5C, dark: 0xA8A8A8)
     /// ✕ and Stop on the Mac while you dictate: a clear step from the box, so `ink` on it reads as
     /// a button to press (5.0:1 dark, the mockup's; the idle buttons' fill gave 2.9:1).
     static let takeButton = Color(light: 0xCACAD0, dark: 0x666666)

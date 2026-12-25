@@ -73,7 +73,7 @@ struct ConnectView<Options: View>: View {
                 Section {
                     TextField(
                         "Hermes address", text: $model.gatewayInput,
-                        prompt: Text("hermes.example.com")
+                        prompt: Text("hermes.example.com").foregroundStyle(Theme.placeholderInk)
                     )
                     .textInputTint()
                     .autocorrectionDisabled()

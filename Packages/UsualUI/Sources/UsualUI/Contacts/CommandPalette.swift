@@ -58,8 +58,13 @@
         private var card: some View {
             let entries = entries
             return VStack(spacing: 0) {
-                TextField("Search chats, messages and actions", text: $query)
+                // SwiftUI ignores a prompt's colour on this field.
+                TextField("", text: $query)
                     .textFieldStyle(.plain)
+                    .drawnPlaceholder(
+                        String(localized: "Search chats, messages and actions"),
+                        text: query
+                    )
                     .textInputTint()
                     .scaledFont(size: 15)
                     .focused($fieldIsFocused)
