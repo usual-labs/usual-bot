@@ -1363,6 +1363,11 @@ read at Hermes `2bd378ed1b`.
     always newer than a read time from before the drop: right, as they came after it. A read
     time from after the drop (another device's, `adoptRead`) can't be compared with them, so that
     catch-up loads in full too and decides on the gateway's own row times.
+  - Diagnostics (events, so a problem report has them): `chat.shown` (unread count, line, read
+    time kept, its age), `chat.line` (which load settled, news, placed), `chat.read_kept_dropped`
+    and `chat.read_kept_moved` (why), `chat.reload_full` (why), `scroll.landing` (line, end or
+    kept, and why), `app.hold` (the background hold, and which chat the model still shows). On
+    the Mac the `chat.*` opening lines are recording-only.
 - **iPhone moves by offset to where the NEW line says it's laid out** (`phoneOpening`), 4 pt under
   the bar, and holds it there until anything else moves the chat: a touch, a send, Jump to Latest,
   VoiceOver, the keys, the keyboard. Earlier messages wait meanwhile: loading them above moved the

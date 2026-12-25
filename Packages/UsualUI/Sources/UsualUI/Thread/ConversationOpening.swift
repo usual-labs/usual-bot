@@ -73,6 +73,14 @@ struct ConversationOpening {
     fileprivate(set) var lineTop: CGFloat?
     /// iPhone: touched, sent from, or taken to the end since it opened: a load no longer moves it.
     private var moved = false
+    /// iPhone: where the opening last left the chat and why, for diagnostics (`takeLanding`).
+    fileprivate var landing: String?
+
+    /// The landing since the last asked, once.
+    mutating func takeLanding() -> String? {
+        defer { landing = nil }
+        return landing
+    }
 
     /// A move to the NEW line hasn't landed. Never on the Mac.
     var isAsking: Bool { held != nil && !atLine }
@@ -119,6 +127,7 @@ struct ConversationOpening {
     /// You scrolled, by hand or with the keys, sent or held a message, or went to the end: the
     /// opening's load goes to the end, as any does, and the row isn't kept where it was put.
     mutating func touched() {
+        if held != nil && !atLine || due == .lineLoad { landing = "at=kept why=touched tries=\(asks)" }
         awaited = nil
         landed = nil
         keepsRow = false
@@ -167,6 +176,7 @@ extension ConversationScrollState {
         guard let moment = opening.due, viewport != nil else { return nil }
         guard spot(moment)?.row != nil else {
             opening.due = nil
+            opening.landing = "at=end why=no_line moment=\(moment)"
             // Nothing to open at: the first layout leaves the chat at the end it starts at; a
             // load goes there, as any load does.
             return moment == .first ? nil : placeOpening(followsEnd: true)
@@ -194,6 +204,7 @@ extension ConversationScrollState {
         let offset = max(top - ConversationOpening.phoneGap, 0)
         guard offset < viewport.end - 0.5 else {
             opening.held = nil
+            opening.landing = "at=end why=fits"
             return placeOpening(followsEnd: true)
         }
         opening.held = offset
@@ -210,6 +221,7 @@ extension ConversationScrollState {
         guard let held = opening.held, let viewport else { return }
         if abs(viewport.offset - held) <= 1 {
             guard !opening.atLine else { return }
+            opening.landing = "at=line why=landed tries=\(opening.asks)"
             opening.atLine = true
             opening.sawLine = true
             dismissNew()
@@ -230,6 +242,7 @@ extension ConversationScrollState {
         guard opening.asks > ConversationOpening.maxAsks else { return held }
         let shown = opening.lineTop.map { $0 >= viewport.offset && $0 < viewport.offset + viewport.height } ?? false
         opening.held = nil
+        opening.landing = "at=\(shown || opening.sawLine ? "kept" : "end") why=gave_up tries=\(opening.asks)"
         return shown || opening.sawLine ? nil : placeOpening(followsEnd: true)
     }
 
@@ -237,7 +250,10 @@ extension ConversationScrollState {
     /// moved the chat since it opened, it opens there once the line is laid out, and the load
     /// doesn't take it to the end meanwhile (`reload`).
     mutating func loadLeftLine() {
-        guard opening.lineLoaded() else { return }
+        guard opening.lineLoaded() else {
+            opening.landing = "at=kept why=moved_before_load"
+            return
+        }
         _ = placeOpening(followsEnd: false)
     }
 

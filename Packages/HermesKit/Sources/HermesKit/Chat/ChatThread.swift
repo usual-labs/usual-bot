@@ -276,7 +276,8 @@ public final class ChatThread {
             guard isVisible else {
                 if oldValue {
                     newLines.wentOffScreen()
-                    readBeforeLoad = nil
+                    dropOpening(why: "left")
+                    traceOpening("chat.shown", "chat=\(Trace.tag(contactID)) visible=0")
                 }
                 return
             }
@@ -284,6 +285,15 @@ public final class ChatThread {
                 newLines.cameOnScreen(unread: unreadCount, since: lastViewed)
                 // Attached, no load is coming (`open` refuses).
                 readBeforeLoad = isAttached ? nil : lastViewed ?? .distantFuture
+                traceOpening(
+                    "chat.shown",
+                    Trace.fields(
+                        "chat=\(Trace.tag(contactID))", "visible=1", "attached=\(isAttached ? 1 : 0)",
+                        "unread=\(unreadCount)", "line=\(newLines.placed ? "placed" : "none")",
+                        "read_kept=\(readBeforeLoad == nil ? "none" : "set")",
+                        lastViewed.map { "read_age_s=\(Int(Date.now.timeIntervalSince($0)))" } ?? "",
+                        "running=\(state.isRunning ? 1 : 0)",
+                        detachedAt.map { "detached_age_s=\(Int(Date.now.timeIntervalSince($0)))" } ?? ""))
             }
             markViewed()
             #if DEBUG
@@ -301,6 +311,17 @@ public final class ChatThread {
     /// The read time the chat had as it came on screen, kept for the load that settles its
     /// opening (`placeLineAfterLoad`); `.distantFuture` with none, so nothing in that load is newer.
     @ObservationIgnored var readBeforeLoad: Date?
+    /// Ends the opening before a load settles it: you did something that makes the end yours.
+    func dropOpening(why: String) {
+        guard readBeforeLoad != nil else { return }
+        readBeforeLoad = nil
+        traceOpening("chat.read_kept_dropped", "chat=\(Trace.tag(contactID)) why=\(why)")
+    }
+    /// How a chat opened, for a problem report: an event on iPhone, where a load decides it; on
+    /// the Mac, which shows chats far more often and decides in the view, only while recording.
+    func traceOpening(_ name: String, _ fields: String) {
+        if placesLineAfterLoad { Trace.event(name, fields) } else { Trace.verbose(name, fields) }
+    }
     /// Counts the loads that left the chat on screen with a NEW line (`placeLineAfterLoad`).
     /// iPhone's conversation opens at the line after each.
     public internal(set) var lineLoads = 0
@@ -515,6 +536,9 @@ public final class ChatThread {
         let stillRunning = state.isRunning && !opened.running
         if stillRunning || opensOnReplayedDates(missed: missed) {
             Self.log.error("A chat caught up but loads in full")
+            Trace.event(
+                "chat.reload_full",
+                Trace.fields("chat=\(Trace.tag(contactID))", "why=\(stillRunning ? "still_running" : "read_elsewhere")"))
             if isVisible { markViewed() }
             forcesFullOpen = true
             detach()
@@ -812,7 +836,7 @@ public final class ChatThread {
             lastViewed = Date()
             if event.type == "message.complete", !isMarkedUnread { wasRead?() }
             // A reply you watched come in: what loads next isn't news.
-            if event.type == "message.complete", !state.replayingEvents { readBeforeLoad = nil }
+            if event.type == "message.complete", !state.replayingEvents { dropOpening(why: "watched") }
         }
     }
 
@@ -853,7 +877,7 @@ public final class ChatThread {
     /// model's copy gets a note asking for a short, speakable reply, and the chat keeps the words.
     /// Only a plain new turn carries it; commands, steers and held messages go as typed.
     public func send(_ text: String, spoken: Bool = false) {
-        readBeforeLoad = nil
+        dropOpening(why: "sent")
         // Another message in between: a later `/restart` counts what's running again.
         restartArmedAt = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -930,7 +954,7 @@ public final class ChatThread {
     /// caller keeps the draft. While a reply runs, the message and its files wait in the queue: a
     /// running turn takes only text.
     public func send(_ text: String, attachments: [Attachment]) async -> Bool {
-        readBeforeLoad = nil
+        dropOpening(why: "sent")
         restartArmedAt = nil
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !attachments.isEmpty else {

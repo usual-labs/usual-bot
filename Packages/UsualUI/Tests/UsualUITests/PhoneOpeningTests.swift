@@ -242,19 +242,27 @@ struct PhoneOpeningTests {
     }
 
     /// Opened on the saved copy with no line, touched, then the load that settles the opening
-    /// leaves one: the chat stays where your finger left it.
+    /// leaves one: the chat stays where your finger left it, and says so.
     @Test func aTouchBeforeTheLoadSettlesMeansNoJump() {
         var state = ConversationScrollState()
         _ = report(&state, viewport(2_300), spot: none)
+        #expect(state.opening.takeLanding() == "at=end why=no_line moment=first")
         _ = state.scrollingByHand(true, touching: true)
         _ = state.update(viewport(2_000))
         _ = state.scrollingByHand(false)
         state.loadLeftLine()
+        #expect(state.opening.takeLanding() == "at=kept why=moved_before_load")
         #expect(state.opening.due == nil)
         _ = state.reload(1)
         #expect(state.newLineLaidOut(at: 2_400, spot: row) == nil)
         #expect(state.opening.held == nil)
         #expect(!state.opening.isAsking)
+    }
+
+    @Test func theLandingSaysWhereTheLineLoadLeftTheChat() {
+        var state = landed()
+        #expect(state.opening.takeLanding() == "at=line why=landed tries=0")
+        #expect(state.opening.takeLanding() == nil)
     }
 
     @Test func aTouchASendOrJumpToLatestEndsIt() {

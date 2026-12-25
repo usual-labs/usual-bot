@@ -32,7 +32,7 @@ extension TranscriptItem {
     }
 }
 
-/// The kinds of load that can settle a chat's opening (`placeLineAfterLoad`).
+/// The kinds of load that can settle a chat's opening (`placeLineAfterLoad`), as diagnostics name them.
 enum OpeningLoad: String {
     case attach
     case catchUp = "catch_up"
@@ -104,10 +104,18 @@ extension ChatThread {
     func placeLineAfterLoad(_ load: OpeningLoad) {
         guard placesLineAfterLoad, let since = readBeforeLoad, isVisible else { return }
         readBeforeLoad = nil
-        guard newLine?.isReturnPoint != true else { return }
+        let tag = "chat=\(Trace.tag(contactID)) load=\(load.rawValue)"
+        guard newLine?.isReturnPoint != true else {
+            return Trace.event("chat.line", "\(tag) placed=0 skip=return_point")
+        }
         let news = state.items.count { $0.isNews && ($0.date ?? .distantPast) > since }
         newLines.cameOnScreen(unread: news, since: since)
         if newLines.placed { lineLoads += 1 }
+        Trace.event(
+            "chat.line",
+            Trace.fields(
+                tag, "news=\(news)", "placed=\(newLines.placed ? 1 : 0)", since == .distantFuture ? "skip=no_read_time" : "",
+                "line_loads=\(lineLoads)"))
     }
 
     /// A catch-up whose replayed rows would open the chat, though the read time it would compare
@@ -145,7 +153,10 @@ extension ChatThread {
             returnPoint = nil
         }
         // Read there before the load lands: no line above what was read.
-        if let since = readBeforeLoad { readBeforeLoad = max(since, date) }
+        if let since = readBeforeLoad, date > since {
+            readBeforeLoad = date
+            traceOpening("chat.read_kept_moved", "chat=\(Trace.tag(contactID)) why=adopted")
+        }
         guard date > lastViewed ?? .distantPast else { return }
         lastViewed = date
         let newer = state.items.filter { item in
