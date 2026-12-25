@@ -219,6 +219,10 @@ struct RoomPane: View {
                 jumpedTo = nil
                 window.showNewest(room.state.items)
             },
+            trim: {
+                _ = window.dropAboveNewestPage(
+                    in: room.state.items, followingEnd: true, scrolling: false)
+            },
             opening: { _ in openingSpot }
         ) {
             if !room.driverRunning {

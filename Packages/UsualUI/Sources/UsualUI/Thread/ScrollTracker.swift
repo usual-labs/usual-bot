@@ -45,6 +45,7 @@ import SwiftUI
         /// Stops waiting for later messages that changed no height (`addLater`).
         var addedBelowSoon: Task<Void, Never>?
         var latestQueued = false
+        var trimQueued = false
         /// When the jump being shown was asked for, for the log (`transcript.jump`).
         var jumpStarted: ContinuousClock.Instant?
 

@@ -62,6 +62,10 @@ struct TranscriptView: View, @MainActor Equatable {
                 target = nil
                 window.showNewest(thread.state.items)
             },
+            trim: {
+                _ = window.dropAboveNewestPage(
+                    in: thread.state.items, followingEnd: true, scrolling: false)
+            },
             opening: openingSpot, loading: isLoading, held: heldByYou, lineLoads: thread.lineLoads
         ) {
             if let banner = thread.banner {

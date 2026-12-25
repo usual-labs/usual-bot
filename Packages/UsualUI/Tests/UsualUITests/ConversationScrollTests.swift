@@ -340,6 +340,21 @@ struct ConversationScrollTests {
         #expect(!scrolled.givesRowsBackWhenHidden())
     }
 
+    /// Rows above the end are dropped only while following it, not while scrolling or reading up.
+    @Test func rowsAboveTheEndAreDroppedOnlyWhileFollowingIt() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 8_000, height: 700, offset: 7_300))
+        #expect(state.mayDropRowsAbove())
+        _ = state.scrollingByHand(true)
+        #expect(!state.mayDropRowsAbove())
+        _ = state.scrollingByHand(false)
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 8_000, height: 700, offset: 400))
+        _ = state.scrollingByHand(false)
+        #expect(!state.followsEnd)
+        #expect(!state.mayDropRowsAbove())
+    }
+
     @Test func theWayBackShowsOnlyAwayFromTheEndAndNotesWhatArrived() {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))

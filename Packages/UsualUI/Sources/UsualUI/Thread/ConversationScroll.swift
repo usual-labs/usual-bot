@@ -29,6 +29,8 @@ struct ConversationScroll<Content: View>: View {
     /// Builds the newest page in place of what's shown, for the way back to it from a window
     /// short of them: building everything between would hold the chat for seconds.
     var latest: () -> Void = {}
+    /// Drops rows well above the newest page while the reader stays at the end.
+    var trim: () -> Void = {}
     /// Where the chat opens, asked at each of the opening's moments (`ConversationOpening`);
     /// `nil` leaves it as it is.
     var opening: (ConversationOpening.Moment) -> ConversationOpening.Spot? = { _ in nil }
@@ -423,7 +425,11 @@ struct ConversationScroll<Content: View>: View {
         // the newest page takes its place, also when nothing later was missing, and the chat
         // goes to its end once it's laid out, as after a reload.
         if tracker.state.takeNewestPageAsk() { tracker.wantsNewestPage = true }
-        if tracker.state.followsEnd, tracker.wantsNewestPage || !tracker.state.endIsBuilt { showLatest() }
+        if tracker.state.followsEnd, tracker.wantsNewestPage || !tracker.state.endIsBuilt {
+            showLatest()
+        } else if tracker.state.mayDropRowsAbove() {
+            trimAbove()
+        }
         #if os(macOS)
             tracker.state.unpinUnlessKept(tracker.link.anchor)
         #endif
@@ -519,6 +525,22 @@ struct ConversationScroll<Content: View>: View {
             tracker.later(\.latestQueued) { takeNewestPage() }
         #else
             DispatchQueue.main.async { takeNewestPage() }
+        #endif
+    }
+
+    /// Rows well above the end, dropped once the pass is over: the window is the transcript's
+    /// state, which mustn't change while SwiftUI updates.
+    private func trimAbove() {
+        #if os(macOS)
+            tracker.later(\.trimQueued) {
+                guard tracker.state.mayDropRowsAbove() else { return }
+                trim()
+            }
+        #else
+            DispatchQueue.main.async {
+                guard tracker.state.mayDropRowsAbove() else { return }
+                trim()
+            }
         #endif
     }
 

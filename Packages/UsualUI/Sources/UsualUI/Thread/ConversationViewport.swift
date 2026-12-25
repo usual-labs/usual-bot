@@ -508,6 +508,13 @@ struct ConversationScrollState {
     /// keeps them.
     func givesRowsBackWhenHidden() -> Bool { followsEnd && !isScrollingByHand }
 
+    /// Rows well above the end may be dropped only while the reader follows it and isn't
+    /// scrolling, and only once more than a screen of the conversation is above the fold.
+    func mayDropRowsAbove() -> Bool {
+        guard followsEnd, !isScrollingByHand, !isTouching, endIsBuilt, let viewport else { return false }
+        return viewport.end > viewport.height
+    }
+
     /// The jump-to-latest button: back to the newest message, and follow it again.
     mutating func jumpToEnd() -> CGFloat? {
         opening.touched()

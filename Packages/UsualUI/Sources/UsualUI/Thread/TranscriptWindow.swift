@@ -181,6 +181,35 @@ struct TranscriptWindow: Equatable {
         showNewest(items)
     }
 
+    /// Rows kept above the newest page while the reader stays at the end. The newest page is
+    /// `first`. Eight Mac pages (`page` is 6) are 48, so 60 rows stay: more than the 42 a
+    /// 2,500 pt window built when a chat opened, and more than the three screens the Mac keeps
+    /// ready above the end, so a drop isn't filled straight back in. iPhone adds a page of 30
+    /// at a time, so one page above the newest leaves a like amount.
+    static var aboveEnd: Int {
+        #if os(macOS)
+            page * 8
+        #else
+            page
+        #endif
+    }
+
+    /// Drops rows well above the newest page while the reader stays at the end. Returns how many
+    /// items left the start. Scrolled up, or still scrolling, nothing is dropped. The NEW line
+    /// the chat opened at is left above, as the way back leaves it: kept in what's shown, it
+    /// would build every row between.
+    mutating func dropAboveNewestPage(
+        in items: [TranscriptItem], followingEnd: Bool, scrolling: Bool
+    ) -> Int {
+        guard followingEnd, !scrolling, !hasLater(in: items) else { return 0 }
+        let start = start(in: items)
+        let keepFrom = max(items.count - Self.first - Self.aboveEnd, 0)
+        guard start < keepFrom else { return 0 }
+        setFirst(keepFrom, in: items)
+        leftOpening = true
+        return keepFrom - start
+    }
+
     /// Adds `count` earlier items; `false` when there are none left to add.
     mutating func showEarlier(_ count: Int, in items: [TranscriptItem], including target: Int? = nil) -> Bool {
         let start = start(in: items, including: target)

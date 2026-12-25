@@ -349,6 +349,45 @@ struct TranscriptWindowTests {
         #expect(window.start(in: without) == first)
     }
 
+    /// While the reader stays at the end, rows well above the newest page are given back, down
+    /// to the bound. Scrolled up, or still scrolling, nothing is dropped. Rooms use the same window.
+    @Test func stayingAtTheEndDropsRowsWellAboveTheNewestPage() {
+        let items = items(0..<200)
+        var window = TranscriptWindow()
+        window.reset(items)
+        while window.showEarlier(TranscriptWindow.page, in: items) {}
+        #expect(window.start(in: items) == 0)
+        let dropped = window.dropAboveNewestPage(in: items, followingEnd: true, scrolling: false)
+        #expect(dropped > 0)
+        let kept = items.count - window.start(in: items)
+        #expect(kept <= TranscriptWindow.first + TranscriptWindow.aboveEnd)
+        #expect(kept >= TranscriptWindow.first)
+        // The reader can scroll up again, page by page.
+        let start = window.start(in: items)
+        let earlier = window.showEarlier(TranscriptWindow.page, in: items)
+        #expect(earlier)
+        #expect(window.start(in: items) == start - TranscriptWindow.page)
+        var reading = window
+        while reading.showEarlier(TranscriptWindow.page, in: items) {}
+        let before = reading.start(in: items)
+        #expect(reading.dropAboveNewestPage(in: items, followingEnd: false, scrolling: false) == 0)
+        #expect(reading.start(in: items) == before)
+        #expect(reading.dropAboveNewestPage(in: items, followingEnd: true, scrolling: true) == 0)
+        #expect(reading.start(in: items) == before)
+    }
+
+    /// Undo can remove the first item a drop left at the start.
+    @Test func undoAfterDroppingRowsAboveTheEndStartsAtTheItemNowThere() {
+        let opened = items(0..<200)
+        var window = TranscriptWindow()
+        window.reset(opened)
+        while window.showEarlier(TranscriptWindow.page, in: opened) {}
+        _ = window.dropAboveNewestPage(in: opened, followingEnd: true, scrolling: false)
+        let first = window.start(in: opened)
+        let without = items((0..<200).filter { $0 != first })
+        #expect(window.start(in: without) == first)
+    }
+
     /// The found message's highlight reaches only its own row; the rest hear nothing change. By
     /// the row's own items: an item placed earlier can have a higher ID than those after it, so
     /// the row of 50 and 900 isn't the range 50...900.
