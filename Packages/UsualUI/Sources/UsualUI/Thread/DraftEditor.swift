@@ -1,0 +1,239 @@
+import HermesKit
+import SwiftUI
+
+#if os(macOS)
+    import AppKit
+#endif
+
+/// The larger editor for a long draft. It edits the message box's own text, selection,
+/// attachments and dictation: nothing is copied, and closing leaves the draft in the box.
+struct DraftEditor: View {
+    @Binding var text: String
+    @Binding var selection: TextSelection?
+    var attaching: AttachmentSending?
+    var voiceNotes: VoiceNoteRecorder?
+    var videos: PreparingVideos?
+    var dictation: Dictation
+    var talk: MicButton.Talk?
+    var talking: Bool
+    var inCall: Bool
+    var dictationBar: Bool
+    var isRunning: Bool
+    var canSubmit: Bool
+    var queue: ((String) -> Void)?
+    var hasAttachments: Bool
+    var startDictation: () -> Void
+    var send: () -> Void
+    var queueSend: () -> Void
+    var close: () -> Void
+    var attach: () -> AnyView
+
+    @FocusState private var focused: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.chatContact) private var contact
+    private var accent: Color { contact?.accent ?? Theme.primary }
+
+    var body: some View {
+        #if os(iOS)
+            phone
+        #else
+            mac
+        #endif
+    }
+
+    #if os(iOS)
+        private var phone: some View {
+            NavigationStack {
+                VStack(alignment: .leading, spacing: 8) {
+                    chips
+                    TextEditor(text: $text, selection: $selection)
+                        .scrollContentBackground(.hidden)
+                        .scrollIndicators(.visible)
+                        .font(.system(size: 18))
+                        .focused($focused)
+                        .background(PhoneEditorScrollFlash().accessibilityHidden(true))
+                        .padding(.horizontal, 12)
+                    HStack {
+                        attach()
+                        Spacer()
+                        mic
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+                }
+                .background(Theme.pane)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(action: close) {
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 17, weight: .semibold))
+                                .frame(width: 44, height: 44)
+                                .background(Theme.surface, in: Circle())
+                        }
+                        .accessibilityLabel(Text("Close"))
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        HStack(spacing: 8) {
+                            if queue != nil, isRunning {
+                                Button(action: queueSend) {
+                                    Image(systemName: "text.line.last.and.arrowtriangle.forward")
+                                        .frame(width: 44, height: 44)
+                                }
+                                .accessibilityLabel(Text("Queue"))
+                                .disabled(!canSubmit)
+                            }
+                            Button(action: send) {
+                                Image(systemName: "arrow.up")
+                                    .font(.system(size: 17, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 44, height: 44)
+                                    .background(accent, in: Circle())
+                            }
+                            .accessibilityLabel(Text("Send"))
+                            .disabled(!canSubmit)
+                        }
+                    }
+                }
+                .toolbarBackground(Theme.pane, for: .navigationBar)
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .onAppear { focused = true }
+        }
+    #endif
+
+    #if os(macOS)
+        private var mac: some View {
+            VStack(spacing: 0) {
+                HStack {
+                    Button(action: close) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Theme.secondaryInk)
+                            .frame(width: 30, height: 30)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Close"))
+                    .tip("Close", hint: false)
+                    .testFrame("editorClose")
+                    Spacer()
+                    if queue != nil, isRunning {
+                        Button(action: queueSend) {
+                            Image(systemName: "text.line.last.and.arrowtriangle.forward")
+                                .frame(width: 30, height: 30)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Queue"))
+                        .disabled(!canSubmit)
+                        .testFrame("editorQueue")
+                    }
+                    Button(action: send) {
+                        Image(systemName: "arrow.up")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 30, height: 30)
+                            .background(accent, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Send"))
+                    .disabled(!canSubmit)
+                    .testFrame("editorSend")
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 10)
+                chips
+                    .padding(.horizontal, 16)
+                DraftEditorText(text: $text, selection: $selection, close: close)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                HStack {
+                    attach()
+                    Spacer()
+                    Text("Esc closes · ⌘Return sends")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.secondaryInk)
+                    Spacer()
+                    mic
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 10)
+            }
+            .frame(width: 640, height: 448)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.boxEdge, lineWidth: 1)
+            }
+            .shadow(color: .black.opacity(0.35), radius: 24, y: 8)
+            .onKeyPress(.escape) {
+                close()
+                return .handled
+            }
+            .onKeyPress(.return, phases: .down) { press in
+                if press.modifiers.contains(.command) {
+                    if press.modifiers.contains(.option), queue != nil, isRunning {
+                        queueSend()
+                    } else {
+                        send()
+                    }
+                    return .handled
+                }
+                return .ignored
+            }
+        }
+    #endif
+
+    @ViewBuilder private var chips: some View {
+        if let attaching, !attaching.attachments.isEmpty {
+            AttachmentChips(
+                attachments: attaching.$attachments, voiceNotes: voiceNotes, videos: videos, putBack: nil)
+        }
+    }
+
+    @ViewBuilder private var mic: some View {
+        if !inCall {
+            MicButton(
+                dictation: dictation, talk: talk, talking: talking, start: startDictation
+            )
+        }
+    }
+}
+
+#if os(macOS)
+    /// Covers the chat with the Mac editor panel. The box behind is hidden by the caller.
+    struct DraftEditorMacCover: View {
+        var editor: DraftEditor
+        var close: () -> Void
+        @Environment(\.colorScheme) private var colorScheme
+        @State private var escapeMonitor: Any?
+
+        var body: some View {
+            GeometryReader { geo in
+                // Under the header, centred in what is left: in a 640 pt window that is about y 123.
+                // `ThreadPane.headerHeight`, which is Mac-only in that type's own terms: 60 pt.
+                let top: CGFloat = 60
+                let y = top + max((geo.size.height - top - 448) / 2, 0)
+                ZStack(alignment: .top) {
+                    Color.black.opacity(colorScheme == .dark ? 0.60 : 0.30)
+                        .ignoresSafeArea()
+                        .onTapGesture(perform: close)
+                    editor
+                        .padding(.top, y)
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
+            }
+            .ignoresSafeArea()
+            .onAppear {
+                // The panel's text view keeps Esc, so the cover closes on it itself.
+                escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                    guard event.keyCode == 53 else { return event }
+                    close()
+                    return nil
+                }
+            }
+            .onDisappear {
+                if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
+                escapeMonitor = nil
+            }
+        }
+    }
+#endif

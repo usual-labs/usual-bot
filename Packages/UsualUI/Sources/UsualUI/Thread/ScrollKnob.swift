@@ -109,6 +109,15 @@ extension View {
         /// At rest it's barely there over a conversation. A text field's says more: it's the only
         /// sign of text out of sight.
         var idleOpacity = 0.06
+        /// Today's conversation knob: 5 pt at rest, 8 under the pointer, `Theme.ink`.
+        var restWidth: CGFloat = 5
+        var activeWidth: CGFloat = 8
+        var activeOpacity: CGFloat = 0.25
+        var fill: Color = Theme.ink
+        var trailingInset: CGFloat = 1
+        var trackMargin: CGFloat = 4
+        /// When false the knob is not drawn, even if the text overflows.
+        var visible = true
         /// Scrolls to an offset from the top of the content.
         let scroll: (CGFloat) -> Void
         /// A drag is a scroll by hand: the conversation stops following its end.
@@ -117,21 +126,20 @@ extension View {
         @State private var hovering = false
         @State private var dragStart: CGFloat?
 
-        private static let margin: CGFloat = 4
         private static let minLength: CGFloat = 36
 
         var body: some View {
             let g = model.geometry
             GeometryReader { proxy in
-                if g.maxOffset > 1, g.visibleHeight > 0, g.contentHeight > 0 {
-                    let track = max(proxy.size.height - Self.margin * 2, 0)
+                if visible, g.maxOffset > 1, g.visibleHeight > 0, g.contentHeight > 0 {
+                    let track = max(proxy.size.height - trackMargin * 2, 0)
                     let length = min(max(track * g.visibleHeight / g.contentHeight, Self.minLength), track)
                     let travel = max(track - length, 1)
                     let progress = min(max(g.offset / g.maxOffset, 0), 1)
                     let active = hovering || dragStart != nil
                     Capsule()
-                        .fill(Theme.ink.opacity(active ? 0.25 : idleOpacity))
-                        .frame(width: active ? 8 : 5, height: length)
+                        .fill(fill.opacity(active ? activeOpacity : idleOpacity))
+                        .frame(width: active ? activeWidth : restWidth, height: length)
                         // A wider strip than it draws, so it's easy to grab.
                         .frame(width: 14, height: length)
                         .contentShape(Rectangle())
@@ -152,9 +160,9 @@ extension View {
                                 }
                         )
                         .animation(.easeOut(duration: 0.15), value: active)
-                        .offset(y: Self.margin + travel * progress)
+                        .offset(y: trackMargin + travel * progress)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                        .padding(.trailing, 1)
+                        .padding(.trailing, trailingInset)
                 }
             }
             // VoiceOver scrolls the conversation itself.

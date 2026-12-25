@@ -140,6 +140,14 @@ struct MessageBox: View {
     @State private var afterTake: Contact.ID?
     /// Mac: the conversation whose field measures taller than one line (`wrapIfTall`).
     @State private var tallIn: Contact.ID?
+    /// The larger editor is open: same draft, same caret, same attachments.
+    @State private var editorOpen = false
+    /// The field's laid-out height, so a wrapped line counts toward the expand icon.
+    @State private var fieldHeight: CGFloat = 0
+    #if DEBUG
+        /// The demo seeds the long draft once.
+        @State private var longDraftSeeded = false
+    #endif
 
     #if os(iOS)
         /// Larger than the Mac's, for thumbs: 34 pt buttons in 6 pt of padding. They grow with the
@@ -310,6 +318,11 @@ struct MessageBox: View {
     var body: some View {
         // One container: the menus above the box, the box and its glass buttons are drawn together.
         GlassEffectContainer(spacing: 0) { stack }
+            #if os(macOS)
+                .opacity(editorOpen ? 0 : 1)
+                .allowsHitTesting(!editorOpen)
+                .accessibilityHidden(editorOpen)
+            #endif
             #if os(macOS)
                 // Overlay after the field, so Tab reaches Stop after it. The words wrap, so the
                 // line's height is measured rather than fixed.
@@ -560,6 +573,22 @@ struct MessageBox: View {
             .onChange(of: commands?.prefill, initial: true) { takePrefill() }
             // Left for the window you're at, which may come to the front after it was set.
             .onChange(of: appearsActive) { _, active in if active { takePrefill() } }
+            .modifier(DraftEditorPresenter(open: $editorOpen, editor: { draftEditor }, close: closeEditor))
+            .onAppear { seedLongDraft() }
+            #if os(macOS)
+                .focusedSceneValue(
+                    \.openDraftEditor,
+                    focused && !editorOpen
+                        ? OpenDraftEditorCommand(open: { openEditor() }) : nil
+                )
+                .onKeyPress(keys: [KeyEquivalent("e")], phases: .down) { press in
+                    guard press.modifiers.contains(.command), press.modifiers.contains(.option), focused,
+                        !editorOpen
+                    else { return .ignored }
+                    openEditor()
+                    return .handled
+                }
+            #endif
     }
 
     /// Takes the text Edit or Siri left for this chat's box: ahead of a draft,
@@ -728,6 +757,18 @@ struct MessageBox: View {
             #else
                 .modifier(TrayAbove(tray: tray, grows: false, height: .constant(0)))
             #endif
+            // Inside the box's glass: on iPhone an overlay after `glassEffect` is in the
+            // accessibility tree and never drawn.
+            .overlay(alignment: .topTrailing) {
+                if expandShows {
+                    DraftExpandButton(action: openEditor)
+                        .offset(
+                            x: DraftExpandButton.target / 2 - DraftExpandButton.fromTrailing,
+                            y: DraftExpandButton.fromTop - DraftExpandButton.target / 2
+                        )
+                        .testFrame("expandDraft")
+                }
+            }
             #if os(macOS)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: cornerRadius))
                 .overlay {
@@ -1052,7 +1093,9 @@ struct MessageBox: View {
                 // Clear of the scroll knob, and as far from the box's edge as the leading side.
                 .padding(.trailing, expanded ? 8 : 0)
             #endif
+            .padding(.trailing, expandShows ? DraftExpandButton.extraTrailing : 0)
             .padding(.vertical, Self.fieldPadding)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { fieldHeight = $0 }
             #if os(macOS)
                 // One line of text is 26 pt tall here at actual size. Measured afresh for each
                 // conversation: going from one wrapped draft to another changes nothing here.
@@ -1069,6 +1112,8 @@ struct MessageBox: View {
                 }
                 .fieldScrollKnob()
                 .inlinePredictions()
+            #else
+                .phoneFieldScrollIndicator()
             #endif
     }
 
@@ -1633,6 +1678,123 @@ struct MessageBox: View {
         replaceText(with: words.joined(separator: " ") + " ")
         focused = true
     }
+
+    /// Five laid-out lines, not while a take or a call has the box.
+    private var expandShows: Bool {
+        let line: CGFloat = {
+            #if os(iOS)
+                21.47
+            #else
+                19
+            #endif
+        }()
+        let laid = DraftExpand.lines(fieldHeight: fieldHeight, lineHeight: line)
+        // Hard breaks count even before the field has been measured; wrapping still raises `laid`.
+        let hard = text.split(separator: "\n", omittingEmptySubsequences: false).count
+        let lines = max(laid, hard)
+        let taking = dictation.isActive || voiceNotes.isRecording || inCall || talking
+        return DraftExpand.shows(lines: lines, taking: taking) && !text.isEmpty
+    }
+
+    private func openEditor() {
+        guard !editorOpen else { return }
+        editorOpen = true
+        focused = false
+    }
+
+    private func closeEditor() {
+        // Focusing the box selects its whole draft. Put the caret back where the editor left it.
+        let kept = selection ?? TextSelection(insertionPoint: text.endIndex)
+        editorOpen = false
+        focused = true
+        selection = kept
+        Task { @MainActor in
+            for _ in 0..<8 {
+                await Task.yield()
+                selection = kept
+                #if os(macOS)
+                    if let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor {
+                        let end = (editor.string as NSString).length
+                        if editor.selectedRange().length > 0 {
+                            let at = min(editor.selectedRange().location, end)
+                            editor.setSelectedRange(NSRange(location: at == 0 ? end : at, length: 0))
+                        }
+                    }
+                #endif
+            }
+        }
+    }
+
+    private func sendFromEditor(queueing: Bool = false) {
+        guard canSubmit else { return }
+        submit(queueing: queueing)
+        closeEditor()
+    }
+
+    private var draftEditor: DraftEditor {
+        DraftEditor(
+            text: $text, selection: $selection, attaching: attaching, voiceNotes: voiceNotes, videos: videos,
+            dictation: dictation,
+            talk: MicButton.Talk(
+                begin: { talk.begin() },
+                send: {
+                    talk.send()
+                    closeEditor()
+                }, cancel: { talk.cancel() }),
+            talking: talking, inCall: inCall, dictationBar: dictationBar,
+            isRunning: isRunning, canSubmit: canSubmit, queue: queue, hasAttachments: hasAttachments,
+            startDictation: startDictation,
+            send: { sendFromEditor() },
+            queueSend: { sendFromEditor(queueing: true) },
+            close: closeEditor,
+            attach: {
+                if let attaching {
+                    AnyView(attachButton(attaching))
+                } else {
+                    AnyView(EmptyView())
+                }
+            })
+    }
+
+    /// Debug demo: a 14-line draft, optionally files, optionally the editor already open.
+    private func seedLongDraft() {
+        #if DEBUG
+            guard !longDraftSeeded, let mode = LongDraftDemo.mode else { return }
+            longDraftSeeded = true
+            if text.isEmpty { text = LongDraftDemo.text }
+            if mode == .files, let attaching, attaching.attachments.isEmpty {
+                attaching.attachments.append(contentsOf: LongDraftDemo.images)
+            }
+            focused = true
+            if mode == .editor { editorOpen = true }
+        #endif
+    }
+}
+
+/// iPhone: a large sheet. Mac: a panel over the window.
+private struct DraftEditorPresenter: ViewModifier {
+    @Binding var open: Bool
+    let editor: () -> DraftEditor
+    let close: () -> Void
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+            content.sheet(isPresented: $open, onDismiss: close) {
+                editor()
+            }
+        #else
+            content.background {
+                DraftEditorPortal(shown: open) {
+                    DraftEditorMacCover(editor: editor(), close: close)
+                }
+            }
+        #endif
+    }
+}
+
+/// Mac: File › Open in Editor, ⌥⌘E, while the message box has focus.
+struct OpenDraftEditorCommand {
+    let open: () -> Void
 }
 
 /// Send, in the Bot's colour, and Stop, in plain glass.

@@ -13,11 +13,72 @@
 
     private struct FieldScrollKnob: ViewModifier {
         @State private var scroll = FieldScroll()
+        @State private var style = KnobReveal.systemStyle
+        @State private var scrolling = false
+        @State private var flashing = false
+        @State private var idle = true
+        @State private var overflowed = false
+        @State private var hideTask: Task<Void, Never>?
 
         func body(content: Content) -> some View {
+            let overflowing = scroll.knob.geometry.maxOffset > 1
+            let shown = KnobReveal.shows(
+                style: style, overflowing: overflowing, focused: scroll.fieldFocused, scrolling: scrolling,
+                flashing: flashing, idle: idle)
             content
                 .background(FieldScrollAnchor(scroll: scroll).accessibilityHidden(true))
-                .overlay { ScrollKnob(model: scroll.knob, idleOpacity: 0.16, scroll: scroll.scroll(to:)) { _ in } }
+                .overlay {
+                    ScrollKnob(
+                        model: scroll.knob, idleOpacity: FieldKnobStyle.idleOpacity,
+                        restWidth: FieldKnobStyle.restWidth, activeWidth: FieldKnobStyle.activeWidth,
+                        activeOpacity: FieldKnobStyle.activeOpacity, fill: Theme.secondaryInk,
+                        trailingInset: FieldKnobStyle.trailingInset, trackMargin: 0, visible: shown,
+                        scroll: scroll.scroll(to:)
+                    ) { dragging in
+                        if dragging { noteScroll() }
+                    }
+                    // The field sits in from the box; the knob's trailing edge is 3 pt inside the box.
+                    .padding(.trailing, -FieldKnobStyle.boxOutset)
+                }
+                .onChange(of: scroll.knob.geometry) { old, new in
+                    if new.maxOffset > 1, old.maxOffset <= 1, !overflowed {
+                        overflowed = true
+                        flash()
+                    }
+                    if new.maxOffset <= 1 { overflowed = false }
+                    if new.offset != old.offset || new.contentHeight != old.contentHeight { noteScroll() }
+                }
+                .onReceive(
+                    NotificationCenter.default.publisher(for: NSScroller.preferredScrollerStyleDidChangeNotification)
+                ) { _ in
+                    style = KnobReveal.systemStyle
+                }
+        }
+
+        private func noteScroll() {
+            guard style == .overlay else { return }
+            scrolling = true
+            idle = false
+            hideTask?.cancel()
+            hideTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                scrolling = false
+                idle = true
+            }
+        }
+
+        private func flash() {
+            flashing = true
+            idle = false
+            hideTask?.cancel()
+            hideTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                flashing = false
+                scrolling = false
+                idle = true
+            }
         }
     }
 
@@ -26,6 +87,8 @@
     /// field and scrolls there.
     @MainActor final class FieldScroll: NSObject {
         let knob = ScrollKnobModel()
+        /// The field editor's clip is this field's: only then is the box focused.
+        var fieldFocused: Bool { clip != nil }
         private weak var anchor: NSView?
         private weak var clip: NSClipView?
         private var responder: NSKeyValueObservation?

@@ -138,6 +138,7 @@ struct ChatHistory: Equatable {
         @Entry var windowCommands: WindowCommands?
         @Entry var chatPanel: ChatPanelCommand?
         @Entry var stopReply: StopReplyCommand?
+        @Entry var openDraftEditor: OpenDraftEditorCommand?
     }
 
     /// The menu bar's File, View, Go and Help items for the main window.
@@ -145,6 +146,7 @@ struct ChatHistory: Equatable {
         @FocusedValue(\.windowCommands) private var window
         @FocusedValue(\.chatPanel) private var panel
         @FocusedValue(\.stopReply) private var stopReply
+        @FocusedValue(\.openDraftEditor) private var openDraftEditor
         @FocusedValue(\.chatFind) private var chatFind
         /// The terminal drawer's shell has the keyboard: ⌥↑ and ⌥↓ are its keys then.
         @FocusedValue(\.shellHasFocus) private var shellHasFocus
@@ -227,6 +229,9 @@ struct ChatHistory: Equatable {
                     Button("Export Chat") { exportChat?.open() }
                         .keyboardShortcut("e", modifiers: [.command, .shift])
                         .disabled(exportChat == nil)
+                    Button("Open in Editor") { openDraftEditor?.open() }
+                        .keyboardShortcut("e", modifiers: [.command, .option])
+                        .disabled(openDraftEditor == nil)
                 }
                 .disabled(isLocked || isCovered)
             }
