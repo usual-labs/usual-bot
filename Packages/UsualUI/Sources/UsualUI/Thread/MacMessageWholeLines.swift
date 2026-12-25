@@ -46,7 +46,7 @@
             override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
             func fit() {
-                guard let field = Self.field(over: self) else { return }
+                guard let field = MacTextField.field(over: self) else { return }
                 // `currentEditor()` commits marked text. The window's first responder is the
                 // editor while this field is being typed in, as `fieldScrollKnob` reads it.
                 guard let editor = field.window?.firstResponder as? NSTextView,
@@ -95,25 +95,6 @@
                 storage.addLayoutManager(layout)
                 layout.ensureLayout(for: container)
                 return layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).height
-            }
-
-            /// The editable text field whose frame covers this anchor's centre.
-            private static func field(over anchor: NSView) -> NSTextField? {
-                guard let root = anchor.window?.contentView else { return nil }
-                let point = anchor.convert(NSPoint(x: anchor.bounds.midX, y: anchor.bounds.midY), to: nil)
-                return field(in: root, over: point)
-            }
-
-            private static func field(in view: NSView, over point: NSPoint) -> NSTextField? {
-                if let field = view as? NSTextField, field.isEditable,
-                    field.convert(field.bounds, to: nil).contains(point)
-                {
-                    return field
-                }
-                for child in view.subviews {
-                    if let found = field(in: child, over: point) { return found }
-                }
-                return nil
             }
         }
     }
