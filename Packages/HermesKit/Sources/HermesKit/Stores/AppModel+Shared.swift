@@ -236,7 +236,7 @@ extension AppModel {
 
 extension ShareTargets {
     /// The key for `gateway`: the hash its cached files are named by.
-    static func key(for gateway: GatewayAddress) -> String {
+    public static func key(for gateway: GatewayAddress) -> String {
         String(gateway.fileName.dropLast(".json".count))
     }
 }

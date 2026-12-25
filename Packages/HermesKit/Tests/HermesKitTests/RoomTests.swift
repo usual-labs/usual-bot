@@ -690,6 +690,7 @@ struct RoomAlertTests {
         #expect(box.alerts.map(\.kind) == [.message])
         #expect(box.alerts.first?.subtitle == "Scout")
         #expect(box.alerts.first?.preview == "Found it")
+        #expect(box.alerts.first?.sender == "scout")
     }
 
     /// What the room opens at is the same before and after it counts as looked at.

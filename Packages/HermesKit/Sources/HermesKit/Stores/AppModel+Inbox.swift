@@ -73,8 +73,10 @@ extension AppModel {
                 $0.kind == .agent && ($0.details?.profile ?? $0.id) == result.profile
             })
         else { return }
+        let preview =
+            result.running || result.preview.isEmpty ? result.line : AgentAlert.banner(result.preview)
         var alert = AgentAlert(
-            id: "inbox-\(result.id)", kind: .routineResult, subtitle: result.routineName, preview: result.line)
+            id: "inbox-\(result.id)", kind: .routineResult, subtitle: result.routineName, preview: preview)
         alert.inboxResult = result.id
         agentAlerted?(contact, alert)
     }

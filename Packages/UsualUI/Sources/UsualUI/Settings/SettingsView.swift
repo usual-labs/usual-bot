@@ -35,6 +35,8 @@ public struct SettingsView: View {
     private let connectionControls: AnyView?
     #if os(macOS)
         @State private var page = Page.general
+    #else
+        @State private var phonePath: [Page] = []
     #endif
     /// Messaging apps' sheet and questions: the Mac shows its sections in this form.
     @State private var messagingDialogs = MessagingDialogs()
@@ -66,6 +68,11 @@ public struct SettingsView: View {
                 page = .gateway
                 model.requestedCheckup = false
             }
+            #if DEBUG
+                .onAppear {
+                    if ProcessInfo.processInfo.environment["USUALBOT_OPEN_SETTINGS"] == "voice" { page = .voice }
+                }
+            #endif
             .frame(width: 640, height: 560)
             // The app's ink, as in the main window, not the system's blue; switches take the
             // system's own colour (`SystemSwitchStyle`).
@@ -79,7 +86,7 @@ public struct SettingsView: View {
         #else
             // Grok's phone settings: a close button at the top left, the account (here, the
             // gateway) on top, then plain rows.
-            NavigationStack {
+            NavigationStack(path: $phonePath) {
                 List {
                     Section {
                         gatewayRows
@@ -125,6 +132,13 @@ public struct SettingsView: View {
             .appPreferences()
             // Over Settings, which is itself a sheet.
             .reportsProblems(model: model)
+            #if DEBUG
+                .onAppear {
+                    if ProcessInfo.processInfo.environment["USUALBOT_OPEN_SETTINGS"] == "voice" {
+                        phonePath = [.voice]
+                    }
+                }
+            #endif
         #endif
     }
 
@@ -265,7 +279,7 @@ public struct SettingsView: View {
                     isSignedIn: model.isSignedIn, isOffHere: model.activeGateway?.notifies == false,
                     needsUpdate: model.pushPluginNeedsUpdate)
             case .voice:
-                VoiceSettings()
+                VoiceSettings(model: model)
             case .privacy:
                 PrivacySettings(lock: model.lock)
                 // iPhone only: the Mac answers no Bot's phone tools.

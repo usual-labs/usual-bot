@@ -41,6 +41,11 @@ public struct ShareTargets: Codable, Equatable, Sendable {
 
     public static func conversationID(key: String, contactID: Contact.ID) -> String { key + "/" + contactID }
 
+    /// The conversation a notification names, the same ID the share sheet's suggestions use.
+    public static func conversationID(for gateway: GatewayAddress, contactID: Contact.ID) -> String {
+        conversationID(key: key(for: gateway), contactID: contactID)
+    }
+
     /// The Bot or room a suggestion picked, when it's one of this gateway's.
     public func contact(forConversation id: String?) -> Contact? {
         guard let id, id.hasPrefix(key + "/") else { return nil }

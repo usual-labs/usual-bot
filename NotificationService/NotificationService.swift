@@ -1,8 +1,15 @@
 import CryptoKit
 import Foundation
+import Intents
 import Security
 import UserNotifications
 import os
+
+#if canImport(UIKit)
+    import UIKit
+#elseif canImport(AppKit)
+    import AppKit
+#endif
 
 /// Opens what the gateway sealed for this device, so the banner names the Bot and says what it
 /// said. Usual's relay and Apple carry only the sealed text and a generic title, which is what
@@ -10,12 +17,15 @@ import os
 final class NotificationService: UNNotificationServiceExtension {
     /// The app's `Trace` lines (`subsystem:UsualBot category:perf`), which this extension can't link.
     private static let log = Logger(subsystem: "UsualBot", category: "perf")
+    /// The handler, once: donate has no timeout of its own, so expiry delivers today's look.
+    private let once = OnceDelivery()
 
     override func didReceive(
         _ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
     ) {
+        once.start(fallback: request.content, handler: contentHandler)
         guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else {
-            return contentHandler(request.content)
+            return once.deliver(request.content)
         }
         let sealed = content.userInfo["s"] as? String
         let opened = sealed.flatMap(Sealed.open)
@@ -58,17 +68,24 @@ final class NotificationService: UNNotificationServiceExtension {
             if !silenced, opened.kind == "message", opened.interim != true, let count = Badge.added() {
                 content.badge = NSNumber(value: count)
             }
+            once.setFallback(content)
             let choices = Answers.offer(on: content, opened)
-            let finished = Finished(content: content, handler: contentHandler)
             let threads = opened.read.map { read in
                 Set(read.map { chat in opened.gateway.map { "\($0)/\(chat)" } ?? chat })
             }
-            return Answers.register(choices) {
-                guard let threads, !threads.isEmpty else { return finished.handler(finished.content) }
-                TakeDown.read(threads, then: finished)
+            return Communication.apply(to: content, opened: opened) { [once] shown in
+                let finished = Finished(content: shown, handler: { once.deliver($0) })
+                Answers.register(choices) {
+                    guard let threads, !threads.isEmpty else { return finished.handler(finished.content) }
+                    TakeDown.read(threads, then: finished)
+                }
             }
         }
-        contentHandler(content)
+        once.deliver(content)
+    }
+
+    override func serviceExtensionTimeWillExpire() {
+        once.deliverFallback()
     }
 
     /// `notification.received`, with how long since the gateway sent it (plugin 0.14.0 and later)
@@ -108,13 +125,6 @@ private enum TakeDown {
     }
 }
 
-/// The new notification, held until the read ones are down. iOS calls back on its own queue, and
-/// nothing else touches these meanwhile.
-private struct Finished: @unchecked Sendable {
-    let content: UNNotificationContent
-    let handler: (UNNotificationContent) -> Void
-}
-
 /// What `Integrations/usual-bot` seals: JSON under AES-GCM, as nonce, then ciphertext and tag.
 private struct Sealed: Decodable {
     let title: String
@@ -138,6 +148,10 @@ private struct Sealed: Decodable {
     /// What the notification can answer about `prompt`, without opening the app (plugin 0.18.0
     /// and later).
     let ask: Ask?
+    /// The Bot that spoke in a room, as its profile ID (plugin 0.23.0 and later, previews on).
+    let speaker: String?
+    /// That Bot's name, as the room would show it.
+    let speakerName: String?
 
     struct Ask: Decodable {
         /// `approval` or `question`.
@@ -277,6 +291,129 @@ private enum Badge {
         let saved = SecItemUpdate(
             item as CFDictionary, [kSecValueData as String: Data(String(next).utf8)] as CFDictionary)
         return saved == errSecSuccess ? next : nil
+    }
+}
+
+/// A message as a communication notification, when this device has the Bot's picture. Kept in
+/// step with `NotificationPictures` in HermesKit by hand: this extension doesn't link it.
+private enum Communication {
+    static func apply(
+        to content: UNMutableNotificationContent, opened: Sealed,
+        then: @escaping (UNNotificationContent) -> Void
+    ) {
+        guard opened.kind == "message", let chat = opened.chat else { return then(content) }
+        let room = chat.hasPrefix("room:")
+        let botID: String
+        let botName: String
+        if room {
+            guard let speaker = opened.speaker else { return then(content) }
+            botID = speaker
+            botName = opened.speakerName ?? speaker
+        } else {
+            botID = chat
+            botName = opened.title
+        }
+        guard let picture = picture(for: botID, gateway: opened.gateway) else { return then(content) }
+        let names = GatewayNames.load()
+        var gatewayName: String?
+        if names.count > 1, let gateway = opened.gateway { gatewayName = names[gateway] }
+        let namespace = shareKey() ?? opened.gateway ?? "local"
+        let sender = NotificationPictures.Sender(
+            id: botID, name: botName, conversationID: "\(namespace)/\(botID)")
+        let prepared = NotificationPictures.prepare(
+            content: content, sender: sender, conversationID: "\(namespace)/\(chat)",
+            roomName: room ? opened.title : nil, picture: picture, gatewayName: gatewayName)
+        guard let intent = prepared.intent else { return then(content) }
+        let shown = Shown(content: prepared.content, fallback: content, intent: intent, then: then)
+        let interaction = INInteraction(intent: intent, response: nil)
+        interaction.direction = .incoming
+        interaction.groupIdentifier = shareKey()
+        interaction.donate { _ in shown.finish() }
+    }
+
+    /// Holds the prepared content across `donate`'s callback. The extension touches it on one queue.
+    private struct Shown: @unchecked Sendable {
+        let content: UNMutableNotificationContent
+        let fallback: UNMutableNotificationContent
+        let intent: INSendMessageIntent
+        let then: (UNNotificationContent) -> Void
+
+        func finish() {
+            do {
+                then(try content.updating(from: intent))
+            } catch {
+                then(fallback)
+            }
+        }
+    }
+
+    /// `ShareTargets.key`, written beside the pictures. Without it, incoming donations would not
+    /// match the share sheet's conversation IDs.
+    private static func shareKey() -> String? {
+        guard let pictures = picturesFolder() else { return nil }
+        let key = (try? String(contentsOf: pictures.appending(path: "share-key"), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return (key?.isEmpty == false) ? key : nil
+    }
+
+    /// The Bot's saved PNG, or `nil` unless the App Group, the signature and the gateway tag all
+    /// allow it. Light or dark: the system's appearance when this extension can read it.
+    private static func picture(for speaker: String, gateway: String?) -> Data? {
+        let group = shareGroup()
+        guard let pictures = picturesFolder() else { return nil }
+        return NotificationPictureLookup.picture(
+            speaker: speaker, dark: isDark, group: group, signatureHasGroup: true, pictures: pictures,
+            pushGateway: gateway, savedGatewayIDs: Array(GatewayNames.load().keys))
+    }
+
+    /// The App Group pictures folder, or `nil` until Info.plist names a group and, on the Mac,
+    /// the signature carries it. Touching the container before that check is the trap in
+    /// `ShareContainer.hasGroup`.
+    private static func picturesFolder() -> URL? {
+        guard let group = shareGroup(), hasGroup(group),
+            let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+        else { return nil }
+        return container.appending(path: "Glance", directoryHint: .isDirectory)
+            .appending(path: "Pictures", directoryHint: .isDirectory)
+    }
+
+    private static func shareGroup() -> String? {
+        let group = Bundle.main.object(forInfoDictionaryKey: "UsualShareGroup") as? String
+        let trimmed = group?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (trimmed?.isEmpty == false) ? trimmed : nil
+    }
+
+    private static var isDark: Bool {
+        #if canImport(UIKit)
+            UITraitCollection.current.userInterfaceStyle == .dark
+        #elseif canImport(AppKit)
+            NSAppearance.currentDrawing().bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        #else
+            false
+        #endif
+    }
+
+    /// As `ShareContainer.hasGroup`: on the Mac, the signature must carry the group.
+    private static func hasGroup(_ group: String?) -> Bool {
+        guard let group, !group.isEmpty else { return false }
+        #if os(macOS)
+            guard let task = SecTaskCreateFromSelf(nil),
+                let groups = SecTaskCopyValueForEntitlement(
+                    task, "com.apple.security.application-groups" as CFString, nil) as? [String],
+                groups.contains(group)
+            else { return false }
+            var code: SecCode?
+            var staticCode: SecStaticCode?
+            var info: CFDictionary?
+            guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
+                SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
+                SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info)
+                    == errSecSuccess
+            else { return false }
+            return (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] is String
+        #else
+            return true
+        #endif
     }
 }
 

@@ -138,6 +138,7 @@
             // One Bot hidden, so Settings › General has one to show again.
             hiddenBots = [demo.courier]
             addDemoBot(demo.courier)
+            showDemoVoice()
             media.demoFiles = [Demo.chartPath: Demo.chart()].compactMapValues { $0 }
                 .merging(DemoWidget.files) { $1 }
                 .merging(DemoDocuments.files) { $1 }

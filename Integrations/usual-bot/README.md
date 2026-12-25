@@ -166,7 +166,7 @@ Under `/api/plugins/usual-bot`, behind the gateway's sign-in, like the app's:
   load: browsers renew it, and the plugin forgets a browser whose subscription ended. Answers `200`
   with the device as `/settings` lists it, or `400 {"detail": "…"}` for an endpoint that isn't
   `https://`, keys that aren't a P-256 point and a 16-byte secret, or relay keys in the same body.
-- `GET /settings` answers `{"version": "0.22.0", "devices": [...], "restart_owed": false, "process":
+- `GET /settings` answers `{"version": "0.23.0", "devices": [...], "restart_owed": false, "process":
   "…"}`; find yours by `id`. `restart_owed` is true after the plugin's code changed under the running
   Hermes, until it restarts; `process` changes with each restart (0.22.0 and later). Any route can
   answer `409 {"detail": "Restart Hermes to finish the update."}` if it calls plugin code whose file
@@ -193,7 +193,7 @@ The service worker's `push` event gets JSON (`event.data.json()`):
 | Field | |
 |---|---|
 | `title` | The chat's name (`names`), "<name> needs you", or "Usual Bot" for the test. |
-| `body` | Up to 240 characters of what was said, a room member's prefixed with their name. With previews off, "New message. Open Usual Bot to read it." or "Open Usual Bot to answer." |
+| `body` | A reply's first line, up to 140 characters, a room member's prefixed with their name. A question or approval keeps up to 240 characters. With previews off, "New message. Open Usual Bot to read it." or "Open Usual Bot to answer." |
 | `kind` | `message`, `needs_you` or `test`. |
 | `chat` | The chat to open: a Bot's profile name (`default`, `forge`) for its Bot Chat, or `room:<room ID>`. Not in the test. |
 | `tag` | `<gateway>/<chat>`, or `<chat>` without a `gateway`. Use it as the notification's `tag` (with `renotify: true`), so a chat's new notification replaces its last. Not in the test. |
