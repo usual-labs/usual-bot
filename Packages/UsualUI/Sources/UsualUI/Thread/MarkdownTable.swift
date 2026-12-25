@@ -79,8 +79,6 @@ struct MarkdownTableView: View {
     /// the right until a scroll says otherwise. It started false, so the fade stayed off until a scroll.
     @State private var moreToTheRight = true
     @State private var moreToTheLeft = false
-    @State private var innerWidth: CGFloat = 0
-    @State private var pinRows: [TablePinRow] = []
     @State private var words = TableWordMinimums()
     /// Find's phrase: on the Mac the headers are `Text`; on iPhone every cell is.
     private var foundWords = FoundWords()
@@ -125,36 +123,15 @@ struct MarkdownTableView: View {
     }
 
     /// The scrolling form: picked by `ViewThatFits` when the wrapping form's minimums don't fit.
-    @ViewBuilder private var scrollingForm: some View {
-        let pinning = TablePin.pins(scrolling: true, macRules: TableLayout.macRules)
+    private var scrollingForm: some View {
         ScrollView(.horizontal) {
-            cells(layout(narrowestIsIdeal: false, scrolling: true), pinning: pinning)
-                .padding(.horizontal, inset)
-                .background {
-                    if pinning {
-                        TableScrollOffsetReader { offset, content, container in
-                            let edges = TablePin.fades(offset: offset, content: content, container: container)
-                            moreToTheLeft = edges.left
-                            moreToTheRight = edges.right
-                        }
-                    }
-                }
-        }
-        // Outside the scroller, so the offset never moves it. A pin drawn in the content
-        // scrolled away: that content is not redrawn when only the offset changes.
-        .overlay(alignment: layoutDirection == .rightToLeft ? .topTrailing : .topLeading) {
-            if pinning {
-                let width = (pinRows.map(\.width).max() ?? 0) + inset
-                let height = pinRows.map(\.height).reduce(0, +)
-                TablePinHost(content: pinnedColumn)
-                    .frame(width: max(width, 1), height: max(height, 1), alignment: .topLeading)
-            }
+            cells(layout(narrowestIsIdeal: false, scrolling: true)).padding(.horizontal, inset)
         }
         .scrollIndicators(.hidden)
         .onScrollGeometryChange(for: TableScrollPlace.self) { geometry in
             // This form is only on screen when the table doesn't fit, so at the start there is
             // more to the right even if the first geometry reading says the sizes match.
-            let edges = TablePin.fades(
+            let edges = TableFades.fades(
                 offset: geometry.contentOffset.x, content: geometry.contentSize.width,
                 container: geometry.containerSize.width)
             return TableScrollPlace(offset: geometry.contentOffset.x, left: edges.left, right: edges.right)
@@ -162,78 +139,35 @@ struct MarkdownTableView: View {
             moreToTheLeft = place.left
             moreToTheRight = place.right
         }
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
-            innerWidth = max(0, width - 2 * inset)
-        }
-        .onPreferenceChange(TablePinRowsKey.self) { rows in
-            // A scroll can report no rows for a frame. Keep the last sizes, or the pin drops
-            // and the names slide away until the next layout.
-            if !rows.isEmpty { pinRows = rows }
-        }
         #if os(macOS)
             // The fade the table already draws, a mask at the edge that has more. The Mac goes
             // past the inset so a cut in a gap still shows. Gone at that end of the scroll.
             .mask {
                 HStack(spacing: 0) {
                     LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: moreToTheLeft ? (matchesBubbles ? TablePin.macFadeWidth(inset: inset) : 28) : 0)
+                    .frame(width: moreToTheLeft ? (matchesBubbles ? TableFades.macFadeWidth(inset: inset) : 28) : 0)
                     Rectangle()
                     LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: moreToTheRight ? (matchesBubbles ? TablePin.macFadeWidth(inset: inset) : 28) : 0)
+                    .frame(width: moreToTheRight ? (matchesBubbles ? TableFades.macFadeWidth(inset: inset) : 28) : 0)
                 }
             }
         #else
-            .overlay { if pinning { iphoneFades } }
+            .overlay { iphoneFades }
         #endif
     }
 
-    /// iPhone: the first column, drawn over the scrolled one and kept still against the offset,
-    /// on the card's fill so the scrolled cells don't show through. Hidden from VoiceOver: the
-    /// cells under it are the ones it reads.
-    @ViewBuilder private var pinnedColumn: some View {
-        let rows = pinRows.sorted { $0.row < $1.row }
-        let width = rows.map(\.width).max() ?? 0
-        if width > 0 {
-            VStack(spacing: 0) {
-                ForEach(rows, id: \.row) { pin in
-                    cell(
-                        pin.row == 0 ? table.header[0] : table.rows[pin.row - 1][0], row: pin.row, column: 0,
-                        isLastRow: pin.row == table.rows.count
-                    )
-                    .frame(width: pin.width, height: pin.height, alignment: .top)
-                    .background(Theme.bubble)
-                }
-            }
-            .overlay(alignment: layoutDirection == .rightToLeft ? .leading : .trailing) {
-                Rectangle()
-                    .fill(Theme.cardOnGlassEdge)
-                    .frame(width: 1)
-            }
-            .padding(layoutDirection == .rightToLeft ? .trailing : .leading, inset)
-            // The inset is part of the pin, or the scrolled words show in that gutter.
-            .background(Theme.bubble)
-            .accessibilityHidden(true)
-        }
-    }
-
     /// iPhone's fades: the card's colour over the cut, not a mask. Right at rest, left once
-    /// scrolled, gone at that end of the scroll. The left fade starts after the hairline.
+    /// scrolled, gone at that end of the scroll. The left fade starts at the card's left edge
+    /// and matches the right one, mirrored.
     @ViewBuilder private var iphoneFades: some View {
-        let pinWidth = pinRows.map(\.width).max() ?? 0
         let rtl = layoutDirection == .rightToLeft
         HStack(spacing: 0) {
             if rtl {
                 trailingFade
                 Spacer(minLength: 0)
-                if moreToTheLeft {
-                    leadingFade
-                    Color.clear.frame(width: inset + pinWidth + 1)
-                }
+                if moreToTheLeft { leadingFade }
             } else {
-                if moreToTheLeft {
-                    Color.clear.frame(width: inset + pinWidth + 1)
-                    leadingFade
-                }
+                if moreToTheLeft { leadingFade }
                 Spacer(minLength: 0)
                 trailingFade
             }
@@ -246,13 +180,13 @@ struct MarkdownTableView: View {
             LinearGradient(
                 stops: [
                     .init(color: fadeFill.opacity(0), location: 0),
-                    .init(color: fadeFill, location: TablePin.rightSolidFrom),
+                    .init(color: fadeFill, location: TableFades.solidFrom),
                     .init(color: fadeFill, location: 1),
                 ],
                 startPoint: layoutDirection == .rightToLeft ? .trailing : .leading,
                 endPoint: layoutDirection == .rightToLeft ? .leading : .trailing
             )
-            .frame(width: TablePin.rightFadeWidth)
+            .frame(width: TableFades.rightFadeWidth)
         }
     }
 
@@ -260,13 +194,13 @@ struct MarkdownTableView: View {
         LinearGradient(
             stops: [
                 .init(color: fadeFill, location: 0),
-                .init(color: fadeFill, location: TablePin.leftSolidThrough),
+                .init(color: fadeFill, location: 1 - TableFades.solidFrom),
                 .init(color: fadeFill.opacity(0), location: 1),
             ],
             startPoint: layoutDirection == .rightToLeft ? .trailing : .leading,
             endPoint: layoutDirection == .rightToLeft ? .leading : .trailing
         )
-        .frame(width: TablePin.leftFadeWidth)
+        .frame(width: TableFades.leftFadeWidth)
     }
 
     private func layout(narrowestIsIdeal: Bool, scrolling: Bool = false) -> TableLayout {
@@ -281,13 +215,10 @@ struct MarkdownTableView: View {
                 of: table, size: messageSize, gap: gap,
                 arrow: onSort != nil ? TableLayout.arrowRoom * messageSize / Theme.messageSize : 0)
         }
-        if scrolling, innerWidth > 0, TablePin.pins(scrolling: true, macRules: TableLayout.macRules) {
-            layout.firstColumnCap = TablePin.cap(innerWidth: innerWidth)
-        }
         return layout
     }
 
-    private func cells(_ layout: TableLayout, pinning: Bool = false) -> some View {
+    private func cells(_ layout: TableLayout) -> some View {
         // Rows by their place in the whole table: the header is row 0.
         let rows: Range<Int> =
             switch part {
@@ -300,17 +231,7 @@ struct MarkdownTableView: View {
                 ForEach(table.alignments.indices, id: \.self) { column in
                     cell(
                         row == 0 ? table.header[column] : table.rows[row - 1][column], row: row, column: column,
-                        isLastRow: row == table.rows.count
-                    )
-                    .background {
-                        if pinning, column == 0 {
-                            GeometryReader { geo in
-                                Color.clear.preference(
-                                    key: TablePinRowsKey.self,
-                                    value: [TablePinRow(row: row, width: geo.size.width, height: geo.size.height)])
-                            }
-                        }
-                    }
+                        isLastRow: row == table.rows.count)
                 }
             }
         }
@@ -534,8 +455,6 @@ struct TableLayout: Layout {
     /// what's over (`TableFit.cardAtLeast`, `sharesStretch`).
     var minimumWidth: CGFloat = 0
     var fixed: [CGFloat]? = nil
-    /// iPhone, scrolling: the first column's widest, held at 40 % of the card's inner width.
-    var firstColumnCap: CGFloat? = nil
 
     #if os(macOS)
         static let macRules = true
@@ -583,20 +502,16 @@ struct TableLayout: Layout {
     /// The columns' widths from their natural ones (each column's widest cell).
     func placedWidths(ideal: [CGFloat], offered: CGFloat?) -> [CGFloat] {
         if let fixed { return fixed }
-        var widths = Self.widths(
+        let widths = Self.widths(
             ideal: ideal, capped: capped, minimums: keepsWordsWhole ? minimums : nil,
             narrowestIsIdeal: narrowestIsIdeal, offered: offered, narrowsOthers: keepsWordsWhole)
         if minimumWidth > 0 {
-            widths = Self.widened(widths, to: minimumWidth, offered: offered, toLast: !sharesStretch)
-        } else if fillsWhenWrapping, let offered, widths != ideal.map({ $0.rounded(.up) }) {
-            // Wrapping, the columns already fill it but for the points lost to rounding: the last
-            // takes those.
-            widths = Self.widened(widths, to: .infinity, offered: offered, toLast: true)
+            return Self.widened(widths, to: minimumWidth, offered: offered, toLast: !sharesStretch)
         }
-        if let firstColumnCap, !widths.isEmpty {
-            widths[0] = min(widths[0], firstColumnCap)
-        }
-        return widths
+        // Wrapping, the columns already fill it but for the points lost to rounding: the last
+        // takes those.
+        guard fillsWhenWrapping, let offered, widths != ideal.map({ $0.rounded(.up) }) else { return widths }
+        return Self.widened(widths, to: .infinity, offered: offered, toLast: true)
     }
 
     /// `widths` made as wide as `minimumWidth` (at most `offered`). The extra is shared out in
@@ -644,7 +559,7 @@ struct TableLayout: Layout {
         return fitted(ideal: ideal, minimum: minimum, into: offered, narrowsOthers: narrowsOthers)
     }
 
-    /// One row is as tall as its tallest cell, pinned or scrolled.
+    /// One row is as tall as its tallest cell.
     static func rowHeights(cellHeights: [[CGFloat]]) -> [CGFloat] {
         cellHeights.map { $0.max() ?? 0 }
     }

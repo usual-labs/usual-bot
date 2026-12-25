@@ -441,8 +441,9 @@ read at Hermes `2bd378ed1b`.
   last column read left-heavy), and a column never narrows past its longest word (nor under 90 pt):
   a table whose words don't fit scrolls sideways instead of breaking one mid-letter. iPhone's
   table widths are the owner's own pick and keep the old rules (`TableLayout.macRules`), as does
-  the expanded view on both. On iPhone a table that scrolls pins its first column; the widths
-  rules are unchanged. Touch and hold on that card adds Copy Table and Expand to the message's menu.
+  the expanded view on both. On iPhone a table that scrolls does so as one piece; the owner tried
+  a pinned first column and removed it on 25 December 2026. The widths rules are unchanged. Touch
+  and hold on that card adds Copy Table and Expand to the message's menu.
 - **No Sources row under a reply** (removed December 2026, the owner's call: a row of page cards
   under every searched answer took too much attention). Links are inline in the reply's text instead
   (below). What the Bot searched and read shows only as its tool rows in the Advanced view. An
