@@ -879,10 +879,10 @@ public final class ChatThread {
                 playDemoReply()
                 return
             }
-            // A steer would seal the words already streamed, so the rest of the same reply
-            // would show under the new message. The demo queues instead, as the Queue button does.
+            // Nor one to steer: the message shows, as it would.
             if playsDemoReplies, canSend, !text.isEmpty, channel() == nil {
-                enqueue(text)
+                noteSent()
+                state.steerLocally(text)
                 return
             }
         #endif
