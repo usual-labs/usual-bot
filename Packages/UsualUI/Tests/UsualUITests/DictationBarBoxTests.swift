@@ -17,13 +17,19 @@
             var each: [String: CGRect] = [:]
         }
 
+        @MainActor final class Ears {
+            var current = TestEars()
+        }
+
         private let draft = Draft()
-        private let ears = TestEars()
+        private let earsBox = Ears()
+        private var ears: TestEars { earsBox.current }
         private let frames = Frames()
         private let window = FocusWindow.make(width: 378, height: 220, style: [.borderless])
         private let host = NSHostingView(rootView: AnyView(EmptyView()))
 
         private func listening(after text: String = "") async throws {
+            earsBox.current = TestEars()
             draft.text = text
             @Bindable var draft = draft
             let ears = ears
@@ -35,6 +41,11 @@
             )
             .environment(\.dictationFake, DictationFake(ears: { ears }, bar: true))
             .environment(\.testFrames) { frames.each[$0] = $1 }
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                frames.each["box"] = $0
+            }
             host.rootView = AnyView(box.frame(width: 378, height: 220, alignment: .bottom))
             host.frame = NSRect(x: 0, y: 0, width: 378, height: 220)
             window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
@@ -94,6 +105,98 @@
             #expect(shown["call"] == nil, sourceLocation: sourceLocation)
             let field = try #require(shown["field"], sourceLocation: sourceLocation)
             #expect(field.maxY <= row[0].minY, "\(field) \(row)", sourceLocation: sourceLocation)
+        }
+
+        /// Opens the box already taking, as `USUALBOT_SHOW_DICTATION` does, at this text size.
+        private func openTaking(size: DynamicTypeSize, holdsPreparing: Bool) async {
+            earsBox.current = TestEars()
+            draft.text = ""
+            frames.each = [:]
+            ears.holdsPermission = holdsPreparing
+            @Bindable var draft = draft
+            let ears = ears
+            let frames = frames
+            let height: CGFloat = size.isAccessibilitySize ? 420 : 220
+            let box = MessageBox(
+                conversation: "forge", text: $draft.text, placeholder: "Message", isRunning: false, canSend: true,
+                stopLabel: "Stop", startCall: {}, send: { _ in }, stop: {},
+                now: { Date(timeIntervalSinceReferenceDate: 0) }
+            )
+            .environment(\.dictationFake, DictationFake(ears: { ears }, opensListening: true, bar: true))
+            .environment(\.dynamicTypeSize, size)
+            .environment(\.testFrames) { frames.each[$0] = $1 }
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                frames.each["box"] = $0
+            }
+            host.rootView = AnyView(box.frame(width: 378, height: height, alignment: .bottom))
+            host.frame = NSRect(x: 0, y: 0, width: 378, height: height)
+            window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+            window.contentView = host
+            window.orderFrontRegardless()
+            await settle { frames.each["fill"] != nil && frames.each["cancel"] != nil }
+        }
+
+        /// The first layout that has the take's row: no wait for the 0.25 s motion.
+        private func firstTakeLayout() async throws {
+            await settle { frames.each["fill"] != nil && frames.each["cancel"] != nil }
+            host.layoutSubtreeIfNeeded()
+            try #require(frames.each["fill"] != nil, "no fill in \(frames.each.keys.sorted())")
+        }
+
+        /// (a) the dots inside the box, (b) on the buttons' centre line, (c) the caption clear of ✕.
+        private func expectTheTakeInTheBox(
+            sourceLocation: SourceLocation = #_sourceLocation
+        ) throws {
+            let shown = frames.each
+            let box = try #require(shown["box"], "no box in \(shown.keys.sorted())", sourceLocation: sourceLocation)
+            let fill = try #require(shown["fill"], "no fill in \(shown.keys.sorted())", sourceLocation: sourceLocation)
+            #expect(box.contains(fill), "dots \(fill) outside the box \(box)", sourceLocation: sourceLocation)
+            let buttons = try ["cancel", "mic", "send"].map {
+                try #require(shown[$0], "no \($0) in \(shown.keys.sorted())", sourceLocation: sourceLocation)
+            }
+            let line = buttons.map(\.midY).reduce(0, +) / CGFloat(buttons.count)
+            #expect(
+                abs(fill.midY - line) < 1, "dots \(fill) off the buttons' line \(line) \(buttons)",
+                sourceLocation: sourceLocation)
+            if let hint = shown["hint"], let cancel = shown["cancel"] {
+                #expect(
+                    !hint.intersects(cancel), "caption \(hint) under ✕ \(cancel)", sourceLocation: sourceLocation)
+            }
+        }
+
+        /// After the tap's first layout, while preparing, and while a gateway that can't stream
+        /// listens: the dots stay in the box on the buttons' line, the caption stays off ✕, and
+        /// the box is as tall preparing as listening with the hint.
+        @Test(arguments: [DynamicTypeSize.large, .accessibility1])
+        func aTakesStartKeepsTheDotsInTheBox(size: DynamicTypeSize) async throws {
+            await openTaking(size: size, holdsPreparing: true)
+            try await firstTakeLayout()
+            try expectTheTakeInTheBox()
+            let preparing = try #require(frames.each["box"]).height
+            try #require(frames.each["hint"] != nil, "no Preparing caption")
+            ears.answerPermission()
+            await settle { ears.began }
+            try #require(ears.began, "the box didn't start listening")
+            ears.cannotStream()
+            await settle { frames.each["hint"] != nil }
+            try expectTheTakeInTheBox()
+            let listening = try #require(frames.each["box"]).height
+            #expect(preparing == listening, "preparing \(preparing) listening \(listening)")
+        }
+
+        /// A gateway that streams: live words above the row, the dots still in the box.
+        @Test(arguments: [DynamicTypeSize.large, .accessibility1])
+        func streamedWordsKeepTheDotsInTheBox(size: DynamicTypeSize) async throws {
+            await openTaking(size: size, holdsPreparing: false)
+            try await firstTakeLayout()
+            try expectTheTakeInTheBox()
+            await settle { ears.began }
+            ears.live("check the backups")
+            await settle { draft.text == "check the backups" }
+            try expectTheTakeInTheBox()
+            #expect(frames.each["hint"] == nil)
         }
 
         @Test func aTakesRowIsCancelYourVoiceStopAndSend() async throws {

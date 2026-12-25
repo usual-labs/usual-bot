@@ -247,7 +247,9 @@ struct MessageBox: View {
             .environment(\.composerButtonSize, buttonSize)
             .animation(.snappy(duration: 0.16), value: hasNothingToSay)
             #if os(macOS)
-                .animation(.smooth(duration: 0.25), value: expanded)
+                // The Mac's tests of the iPhone's bar (`DictationFake.bar`) start a take as the
+                // iPhone does, with no animation (`listen(in:)`); the Mac's own take still animates.
+                .animation(dictationBar ? nil : .smooth(duration: 0.25), value: expanded)
                 .onAppear { focused = true }
                 // The picture viewer closed and what had the keyboard before it is gone.
                 .onReceive(NotificationCenter.default.publisher(for: PictureResponder.keyboardUnclaimed)) { note in
@@ -296,9 +298,10 @@ struct MessageBox: View {
                     Task { @MainActor in
                         withAnimation(barMotion) {
                             open = keyboardUp && focused
-                            if starts, pendingTake.startsOnKeysDown(in: here) { listen(in: here) }
                             if !starts { dictation.keysUp() }
                         }
+                        // Outside the animation: a take starts at once (`listen(in:)`).
+                        if starts, pendingTake.startsOnKeysDown(in: here) { listen(in: here) }
                     }
                 }
                 // Keys that never moved (none were up yet) don't hold the take.
@@ -306,7 +309,8 @@ struct MessageBox: View {
                     guard pendingTake.keysDownIn != nil else { return }
                     try? await Task.sleep(for: .seconds(0.5))
                     guard !Task.isCancelled, pendingTake.startsOnKeysDown(in: conversation) else { return }
-                    withAnimation(barMotion) { listen(in: conversation) }
+                    landsAtOnce()
+                    listen(in: conversation)
                 }
                 .task(id: dictation.awaitsKeys) {
                     guard dictation.awaitsKeys else { return }
@@ -526,7 +530,7 @@ struct MessageBox: View {
                             // Only ever in a take: it goes as the words come, never beside them.
                             DictationHint(
                                 preparing: barWords == .preparing, oneLine: !dictationBar, leading: fieldLeading,
-                                vertical: Self.fieldPadding
+                                vertical: Self.fieldPadding, fadesIn: dictationBar ? barMotion : nil
                             )
                             .transition(.identity)
                         }
@@ -1056,9 +1060,11 @@ struct MessageBox: View {
             case .nowUnfocused:
                 pendingTake.refocusesIn = here
                 focused = false
-                withAnimation(barMotion) { listen(in: here) }
+                landsAtOnce()
+                listen(in: here)
             case .now:
-                withAnimation(barMotion) { listen(in: here) }
+                landsAtOnce()
+                listen(in: here)
             }
         } else {
             listen(in: here)
@@ -1066,7 +1072,22 @@ struct MessageBox: View {
         }
     }
 
+    /// The bar's take starts at once, in whatever animation it was asked in, as ✕ ends it: the box
+    /// takes its tall shape in the frame its row changes, and the chat above with it. The box
+    /// grows upward, and SwiftUI animates a view's place from its parent's top, so a view that
+    /// came (the bars, the caption) or changed at once (`DictationBar.Slot`) stood at its new
+    /// place under the old top and was drawn below the box until the growth caught up. Animations
+    /// off, not just none: from the mic's tap, Core Animation cross-faded Stop in and slid it over
+    /// from the mic's place. Only the caption fades in, in its own (`DictationHint.fadesIn`).
     private func listen(in here: Contact.ID) {
+        if dictationBar {
+            withTransaction(\.disablesAnimations, true) { startListening(in: here) }
+        } else {
+            startListening(in: here)
+        }
+    }
+
+    private func startListening(in here: Contact.ID) {
         dictation.start(
             after: text, ears: gatewayEars, current: { text },
             update: { words in
@@ -1109,6 +1130,15 @@ struct MessageBox: View {
     /// failure, or a message that can't go now, stays in the box, unsent.
     private func sendOnceHeard(queueing: Bool = false) {
         dictation.sendOnceHeard(queueing: queueing) { submit(queueing: $0) }
+    }
+
+    /// A take starting with the keys still: the box grows in one frame (`listen(in:)`), and the
+    /// conversation lands with it, as on ✕. Only when it grows: the flag waits for a change of
+    /// height. With the keys moving, the conversation glides with them instead.
+    private func landsAtOnce() {
+        #if os(iOS)
+            if !expanded, !dynamicTypeSize.isAccessibilitySize { boxLanding?.atOnce = true }
+        #endif
     }
 
     /// ✕: the recording goes, with its words, and nothing waiting on it sends.
