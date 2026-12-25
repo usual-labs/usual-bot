@@ -262,9 +262,11 @@ public final class RoomThread {
     private func announceNewestReply() {
         for item in state.items.reversed() {
             guard case .member(let id, let text) = item.content else { continue }
+            let sender = state.anyMember(id)?.profile ?? id
             alert?(
                 AgentAlert(
-                    id: UUID().uuidString, kind: .message, subtitle: state.name(id), preview: AgentAlert.plain(text)))
+                    id: UUID().uuidString, kind: .message, subtitle: state.name(id), preview: AgentAlert.banner(text),
+                    sender: sender))
             return
         }
     }

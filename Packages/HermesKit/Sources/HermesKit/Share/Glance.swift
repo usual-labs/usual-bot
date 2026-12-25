@@ -140,12 +140,52 @@ public struct GlanceStore: Sendable {
         #endif
     }
 
-    /// Removes the pictures of Bots other than `ids`.
+    /// Removes the pictures of Bots other than `ids`. The gateway tag and share key beside them stay.
     public func keepPictures(of ids: Set<Contact.ID>) {
-        let kept = Set(ids.flatMap { id in [false, true].map { pictureFile(for: id, dark: $0).lastPathComponent } })
+        var kept = Set(ids.flatMap { id in [false, true].map { pictureFile(for: id, dark: $0).lastPathComponent } })
+        kept.insert(Self.gatewayFileName)
+        kept.insert(Self.shareKeyFileName)
         let files = (try? FileManager.default.contentsOfDirectory(at: pictures, includingPropertiesForKeys: nil)) ?? []
         for file in files where !kept.contains(file.lastPathComponent) {
             try? FileManager.default.removeItem(at: file)
         }
+    }
+
+    /// Which gateway's Bots the pictures are of (`SavedGateway.id`). The notification extension
+    /// reads a picture only when this matches the push.
+    static let gatewayFileName = "gateway"
+
+    public func writeGateway(_ id: String) throws {
+        try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
+        let file = pictures.appending(path: Self.gatewayFileName)
+        #if os(iOS)
+            try Data(id.utf8).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+            try Data(id.utf8).write(to: file, options: .atomic)
+        #endif
+    }
+
+    public func gatewayTag() -> String? {
+        (try? String(contentsOf: pictures.appending(path: Self.gatewayFileName), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines).nonBlank
+    }
+
+    /// `ShareTargets.key` of the gateway whose pictures these are, so a push can name the same
+    /// conversation the share sheet does. The notification extension reads it beside the pictures.
+    static let shareKeyFileName = "share-key"
+
+    public func writeShareKey(_ key: String) throws {
+        try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
+        let file = pictures.appending(path: Self.shareKeyFileName)
+        #if os(iOS)
+            try Data(key.utf8).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+            try Data(key.utf8).write(to: file, options: .atomic)
+        #endif
+    }
+
+    public func shareKey() -> String? {
+        (try? String(contentsOf: pictures.appending(path: Self.shareKeyFileName), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines).nonBlank
     }
 }

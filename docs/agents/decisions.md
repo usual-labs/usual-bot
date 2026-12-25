@@ -1234,6 +1234,18 @@ read at Hermes `2bd378ed1b`.
   approvals aren't answerable from a notification: the plugin's room push carries no request.
 - **Once the gateway pushes to a device, its own alerts cover only background tasks,** or each
   message would arrive twice. A build without push keeps local alerts for everything.
+- **A message notification shows the Bot's own picture, drawn on the device.** The push stays
+  sealed: no image, URL or new readable field goes to the relay or Apple. Local alerts draw the
+  picture as the share sheet does; a push reads the PNG `GlanceWatcher` already writes, and only
+  when the extension's App Group, the signature (on the Mac) and a gateway tag beside those
+  pictures all match. The conversation ID is the share sheet's (`ShareTargets.conversationID`);
+  the app writes that key beside the pictures so a push can reuse it. Messages only: "needs
+  you", tasks, goals and routines stay as they are. A room's title is the speaking Bot and the
+  subtitle the room, once plugin 0.23.0 and later seals `speaker`.
+  The Communication Notifications entitlement lands in a later signing change: a Mac build signed
+  to run locally is killed at launch if it carries a restricted entitlement, and the extension
+  needs the App Group in the same signing pass. Communication notifications break through the
+  scheduled summary and Focus by default.
 - **Push is off unless the build sets `USUAL_PUSH = YES`.** It needs a paid team with Push
   Notifications on for the bundle ID, so CI, unsigned and forked builds go without, and say so in
   Settings. Our key reaches only `labs.usual.UsualBot`; a fork runs its own relay.
@@ -2328,9 +2340,10 @@ read at Hermes `2bd378ed1b`.
   locked) and its rows are `privacySensitive`. The widget's timeline never refreshes by itself;
   the app reloads it after a write, at most once per 0.8 s, and only when the content changed. So
   on iPhone it's as current as the app's last moment running, and says when that was.
-- **The notification extension doesn't update the snapshot.** It has no App Group (see Gateways),
-  and adding one means new provisioning profiles for every build; a push also says only that one
-  chat has news, not who waits. The widget catches up when the app runs.
+- **The notification extension doesn't update the snapshot.** Until the signing change that gives
+  it the App Group for Bot pictures, it has no App Group (see Gateways), and adding one means new
+  provisioning profiles for every build; a push also says only that one chat has news, not who
+  waits. The widget catches up when the app runs.
 - **Bots' avatars are drawn by the app for the widgets** (`AvatarSnapshot`,
   `GlanceStore.writePicture`). The extension doesn't link UsualUI's art. So `GlanceWatcher` draws
   each Bot's avatar as the app shows it (its picture, its character, or Hermes's mark) as a
