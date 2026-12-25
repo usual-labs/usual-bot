@@ -178,8 +178,9 @@ section.
 - A pinned chat shows its name without a preview, in bold while it has something unread if the
   whole name fits in bold (a long name stays as it was rather than lose letters). A number beside
   the name counts unread replies, or a plain dot says it's marked unread; on its avatar, an amber
-  dot means it needs you and a green dot that it's working. On the Mac, if the name and the number
-  cannot share the tile's line, the name stays whole and the number stays on the avatar.
+  dot means it needs you and a green dot that it's working. On the Mac the number beside the name
+  is smaller than the chat list's, and if the name and the number cannot share the tile's line,
+  the name stays whole and the number stays on the avatar.
 - A search lists pinned chats first, marked with a pin. Quick Message lists them first too.
 
 A Bot's pin is saved on the Bot, so it's pinned on your other devices and in the Hermes desktop

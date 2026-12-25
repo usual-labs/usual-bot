@@ -191,6 +191,7 @@ struct PinnedUnreadTests {
             #expect(frames.name.width < laidOutWidth(wholeName, in: width))
             // The count is centred on the name's line.
             #expect(abs(frames.mark.midY - frames.name.midY) < 0.5)
+            #expect(frames.mark.height == 20)
         }
 
         @Test(arguments: [104, 140] as [CGFloat])
@@ -208,15 +209,16 @@ struct PinnedUnreadTests {
             }
         }
 
-        /// The Mac tile's line, 68 pt inside a 76 pt tile: a short name and the list's count fit,
-        /// and a long name does not, so that count stays on the rim.
+        /// The Mac tile's line, 68 pt inside a 76 pt tile: a short name and the tile's count fit.
+        /// A name that still does not fit keeps the count on the rim.
         @Test func aShortMacNameFitsTheCountAndALongOneDoesNot() {
             let line: CGFloat = 68
             func needed(_ name: String, count: Int = 0, marked: Bool = false) -> CGFloat {
                 laidOutWidth(
                     HStack(spacing: NameBesideMark.gap) {
                         Text(verbatim: name).scaledFont(size: 12).fixedSize()
-                        ContactIndicator(needsYou: false, unreadCount: count, isMarkedUnread: marked)
+                        ContactIndicator(
+                            needsYou: false, unreadCount: count, isMarkedUnread: marked, metrics: .macTile)
                     }
                     .fixedSize(),
                     in: line)
@@ -227,8 +229,38 @@ struct PinnedUnreadTests {
             #expect(scribe <= line, "Scribe \(scribe)")
             let marked = needed("Atlas", marked: true)
             #expect(marked <= line, "marked \(marked)")
+            let capsule = laidOutWidth(
+                ContactIndicator(needsYou: false, unreadCount: 1, metrics: .macTile).fixedSize(), in: line)
+            #expect(capsule == 16, "capsule \(capsule)")
             let long = needed("Wall of Decks", count: 1)
             #expect(long > line, "Wall of Decks \(long)")
+        }
+
+        /// The Mac tile's capsule is 16 pt, and it sits on the name's cap-height middle.
+        @Test func aMacCountIsSixteenPointsAndSitsOnTheCapHeight() {
+            let frames = Frames()
+            let width: CGFloat = 76
+            host(
+                NameBesideMark(nameSize: 12) {
+                    TileName(name: "Atlas", size: 12, isBold: false)
+                        .onGeometryChange(for: CGRect.self) {
+                            $0.frame(in: .global)
+                        } action: {
+                            frames.name = $0
+                        }
+                    ContactIndicator(needsYou: false, unreadCount: 1, metrics: .macTile)
+                        .onGeometryChange(for: CGRect.self) {
+                            $0.frame(in: .global)
+                        } action: {
+                            frames.mark = $0
+                        }
+                }
+                .frame(width: width),
+                width: width, zoom: .large)
+            #expect(frames.mark.height == 16, "height \(frames.mark.height)")
+            let cap = NameBesideMark.capHeightMid(nameHeight: frames.name.height, nameSize: 12)
+            let delta = frames.mark.midY - (frames.name.minY + cap)
+            #expect(abs(delta) <= 0.5, "cap delta \(delta)")
         }
 
         @Test(arguments: [76, 94] as [CGFloat])

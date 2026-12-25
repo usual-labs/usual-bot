@@ -1,5 +1,8 @@
 import HermesKit
 import SwiftUI
+#if os(macOS)
+    import AppKit
+#endif
 
 /// The pinned chats at the top of the sidebar, as in Grok: a large avatar over the name for each,
 /// in centred rows, in the order you put them. A tile shows no preview, so its badge says what's
@@ -170,9 +173,11 @@ struct PinnedTile: View {
         } else {
             Group {
                 if marks.besideName != nil {
-                    NameBesideMark {
+                    NameBesideMark(nameSize: metrics.nameSize) {
                         TileName(name: contact.name, size: metrics.nameSize, isBold: marks.nameIsBold)
-                        ContactIndicator(needsYou: false, unreadCount: contact.unreadCount, isMarkedUnread: true)
+                        ContactIndicator(
+                            needsYou: false, unreadCount: contact.unreadCount, isMarkedUnread: true,
+                            metrics: .macTile)
                     }
                 } else {
                     TileName(name: contact.name, size: metrics.nameSize, isBold: marks.nameIsBold)
@@ -191,7 +196,8 @@ struct PinnedTile: View {
                     Text(verbatim: contact.name).scaledFont(size: metrics.nameSize).fixedSize()
                     if contact.hasUnread {
                         ContactIndicator(
-                            needsYou: false, unreadCount: contact.unreadCount, isMarkedUnread: true)
+                            needsYou: false, unreadCount: contact.unreadCount, isMarkedUnread: true,
+                            metrics: .macTile)
                     }
                 }
                 .hidden()
@@ -320,6 +326,9 @@ struct TileName: View {
 /// make the tile taller, and a count coming or going moves nothing but the name, sideways.
 struct NameBesideMark: Layout {
     static let gap: CGFloat = 6
+    /// When set, the mark sits on the name's cap-height middle rather than the line box's middle.
+    /// A Mac pinned tile passes its name size; the phone leaves this nil.
+    var nameSize: CGFloat? = nil
 
     /// The name's width and where the name and the mark start, in `width`.
     static func columns(name: CGFloat, mark: CGFloat, in width: CGFloat) -> (
@@ -356,8 +365,29 @@ struct NameBesideMark: Layout {
             at: CGPoint(x: bounds.minX + columns.nameX, y: bounds.minY), anchor: .topLeading,
             proposal: ProposedViewSize(width: columns.name, height: name.height))
         subviews[1].place(
-            at: CGPoint(x: bounds.minX + columns.markX, y: bounds.midY), anchor: .leading,
-            proposal: ProposedViewSize(mark))
+            at: CGPoint(x: bounds.minX + columns.markX, y: markMidY(in: bounds, nameHeight: name.height)),
+            anchor: .leading, proposal: ProposedViewSize(mark))
+    }
+
+    /// The name line's middle, or the cap-height middle when `nameSize` is set.
+    private func markMidY(in bounds: CGRect, nameHeight: CGFloat) -> CGFloat {
+        guard let nameSize else { return bounds.midY }
+        return bounds.minY + Self.capHeightMid(nameHeight: nameHeight, nameSize: nameSize)
+    }
+
+    /// Where the cap-height middle sits below the top of a name line of `nameHeight`.
+    /// SwiftUI's line is taller than the font's box; the extra is shared above and below, as
+    /// AppKit shares a label's extra leading.
+    static func capHeightMid(nameHeight: CGFloat, nameSize: CGFloat) -> CGFloat {
+        #if os(macOS)
+            let font = NSFont.systemFont(ofSize: nameSize)
+            let box = font.ascender - font.descender
+            let extra = max(0, nameHeight - box)
+            let baseline = extra / 2 + font.ascender
+            return baseline - font.capHeight / 2
+        #else
+            nameHeight / 2
+        #endif
     }
 }
 
