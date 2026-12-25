@@ -142,7 +142,10 @@ public enum RoutineSchedule {
     public static func plainWords(_ schedule: String, clock: TimeZone? = nil, locale: Locale = .current) -> String {
         let text = schedule.trimmingCharacters(in: .whitespaces)
         if let minutes = intervalMinutes(text) { return interval(minutes) }
-        if let match = text.lowercased().wholeMatch(of: /in (\d+)\s*([mhd])/), let count = Int(match.1),
+        // Hermes shows a delay as "in 3h"; the demo and some gateways write "once in 3h".
+        let lowered = text.lowercased()
+        let delayText = lowered.hasPrefix("once ") ? String(lowered.dropFirst(5)) : lowered
+        if let match = delayText.wholeMatch(of: /in (\d+)\s*([mhd])/), let count = Int(match.1),
             let unit = Unit(rawValue: String(match.2))
         {
             return String(localized: "Once, in \(delay(count * unit.minutes))")

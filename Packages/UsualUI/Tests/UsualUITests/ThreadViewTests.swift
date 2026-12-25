@@ -308,6 +308,17 @@ struct RoutineStatusTests {
         // The detail shows the failure on its own line, so its status leaves it out.
         #expect(RoutineStatus.status(for: explained, failure: false, now: now) == "")
     }
+
+    /// The schedule already says "Once, in 3 hours", so the row does not add "next in 3 hours".
+    @Test func aOneOffDoesNotSayWhenTwice() {
+        let once = Routine(
+            id: "6", name: "Invoice", schedule: "once in 3h", isOn: true, nextRun: now.addingTimeInterval(3 * 3600))
+        #expect(RoutineStatus.schedule(of: once) == "Once, in 3 hours")
+        #expect(RoutineStatus.status(for: once, now: now) == "")
+        let daily = Routine(
+            id: "7", name: "Brief", schedule: "0 8 * * *", isOn: true, nextRun: now.addingTimeInterval(3 * 3600))
+        #expect(RoutineStatus.status(for: daily, now: now).hasPrefix("next "))
+    }
 }
 
 struct WorkingRowTests {

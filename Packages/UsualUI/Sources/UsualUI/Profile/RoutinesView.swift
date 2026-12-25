@@ -200,9 +200,14 @@ enum RoutineStatus {
     static func status(for routine: Routine, failure: Bool = true, now: Date = .now) -> String {
         if routine.isFinished { return String(localized: "Finished") }
         if !routine.isOn { return String(localized: "Paused") }
-        let next = routine.nextRun.map {
-            String(localized: "next \($0.formatted(.relative(presentation: .named, unitsStyle: .wide)))")
-        }
+        // A one-off already says when in its schedule ("Once, in 3 hours").
+        let saysWhen = schedule(of: routine).hasPrefix("Once, in ")
+        let next =
+            saysWhen
+            ? nil
+            : routine.nextRun.map {
+                String(localized: "next \($0.formatted(.relative(presentation: .named, unitsStyle: .wide)))")
+            }
         if failure, routine.lastRunBlocked {
             let blocked = routine.lastError.map { String(localized: "Last run didn't start: \($0)") }
             return [blocked ?? String(localized: "Last run didn't start"), next].compactMap { $0 }.joined(
