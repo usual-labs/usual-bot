@@ -599,12 +599,13 @@ sending also puts the keyboard away; tap the message box to write again.
 - **The NEW line.** Open a chat or room with replies you haven't read and a blue **NEW** line
   sits above the first of them, or above the message you marked unread from, and the chat opens
   there, also from a notification; on iPhone, also when the replies arrive just after the chat
-  opens. When everything new fits on the screen, the chat opens at the end. It stays put while you read, and coming back to the window or the app moves it only if
-  more replies came meanwhile. Open the chat again with nothing new and it's gone. On the Mac, the
-  last eight chats you looked at stay as you left them: going back to one keeps its line, and so
-  does opening it in a window of its own. Replies that came meanwhile move the line and the chat
-  to them, even if you'd scrolled up. The line goes when you open the chat with nothing new after
-  looking at eight other chats, or after you quit the app.
+  opens. When everything new fits on the screen, the chat opens at the end. It stays put while you
+  read. Leaving the chat (opening another, or closing its window) takes the line with it; coming
+  back shows a line only if replies arrived while you were away, above the first of those. Coming
+  back to the window or the app, hiding the app, locking the screen, or a sheet or panel over the
+  chat is not leaving: the line stays, and moves only if more replies came meanwhile. Open the
+  chat again with nothing new and it's gone. Mark as Unread's line stays until you open the chat
+  again. A window of its own keeps the line it had.
 - **Reply to part of a message.** Select some words and choose **Reply**: on the Mac from the
   button over the selection, by right-clicking it, or with ⌘L; on iPhone from the selection's menu
   in **Select Text**, which stays open so you can pick more. Type what you want to say to those

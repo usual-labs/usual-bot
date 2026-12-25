@@ -20,7 +20,7 @@ struct TranscriptView: View, @MainActor Equatable {
     /// What this copy of the chat opened at (`openingSpot`).
     @State private var opening = OpeningLine()
     #if os(macOS)
-        /// Shown before: showing it again keeps its NEW line (`ChatThread.opened(again:)`).
+        /// Shown before: a kept chat shown again is opened with `again`.
         @State private var hasOpened = false
         @Environment(\.isOwnChatWindow) private var isOwnWindow
     #endif
@@ -115,13 +115,35 @@ struct TranscriptView: View, @MainActor Equatable {
         }
         .environment(\.waitingAsks, thread.waitingAsks)
         .onAppear { window.hold(items) }
-        .onDisappear { BuiltTranscripts.forget(thread.contactID) }
-        .modifier(WhenShown(waiting: waiting, agentName: agentName, opened: opened))
+        .onDisappear {
+            BuiltTranscripts.forget(thread.contactID)
+            #if os(macOS)
+                // The pane or this window is gone. A window of its own closing leaves the main
+                // window's copy be: that chat's line stays while the main window still shows it.
+                // iPhone's opening still clears the line when the chat is opened again.
+                if !isOwnWindow { thread.left() }
+            #endif
+        }
+        .modifier(
+            WhenShown(
+                waiting: waiting, agentName: agentName, opened: opened,
+                left: {
+                    #if os(macOS)
+                        thread.left()
+                    #endif
+                })
+        )
         #if os(macOS)
             .onChange(of: sight.isShown) { _, shown in
                 guard shown else { return }
                 let line = thread.openingLine?.itemID(in: items) ?? thread.newLine?.itemID(in: items)
                 if let line { window.reachOpening(line, in: items) }
+            }
+            // The window reaches up to the NEW line without moving `firstID`. Once the line
+            // goes, that reach would fall back to the newest page and the chat shown again
+            // would not be where it was left. Keep the rows the line held, while it's hidden.
+            .onChange(of: newLineID) { was, now in
+                if let was, now == nil { window.reachOpening(was, in: items) }
             }
         #endif
         .modifier(
@@ -181,8 +203,8 @@ struct TranscriptView: View, @MainActor Equatable {
     /// Opening the chat reads it, unless a search is taking you somewhere already.
     private func opened() {
         #if os(macOS)
-            // A kept chat shown again, or a window of its own beside the main window's copy: the
-            // line stays where it's drawn.
+            // A kept chat shown again, or a window of its own beside the main window's copy.
+            // Leaving already cleared the unread line; a window of its own still keeps it.
             let itemID = thread.opened(again: hasOpened || isOwnWindow)
             hasOpened = true
         #else
@@ -1012,13 +1034,16 @@ private struct WhenShown: ViewModifier {
     let waiting: WaitingCards
     let agentName: String
     let opened: () -> Void
+    var left: () -> Void = {}
     @Environment(\.conversationSight) private var sight
 
     func body(content: Content) -> some View {
         let shown = sight.isShown
         content
             .onAppear { if shown { opened() } }
-            .onChange(of: shown) { if shown { opened() } }
+            .onChange(of: shown) {
+                if shown { opened() } else { left() }
+            }
             // A card may be out of sight, or VoiceOver elsewhere in the chat.
             .onChange(of: waiting) { old, new in
                 if shown, let text = TranscriptAnnouncement.appeared(from: old, to: new, agent: agentName) {

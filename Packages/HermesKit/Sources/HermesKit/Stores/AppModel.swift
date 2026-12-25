@@ -664,15 +664,33 @@ public final class AppModel {
 
     /// Shows the chat on screen as read again, and every other as not on screen: one that already
     /// isn't is left alone, so the chats out of sight don't hear of it.
+    /// Another chat or room taking this one's place (`visibleContactID` now names that other)
+    /// is leaving: the NEW line goes while this one is hidden. Looking away sets
+    /// `visibleContactID` to `nil` and leaves the line.
     private func showVisibleChat() {
         for (id, thread) in threads {
             let shown = isShown(id)
-            if shown || thread.isVisible { thread.isVisible = shown }
+            if shown || thread.isVisible {
+                let leaving = thread.isVisible && !shown && leftTheChat(id)
+                thread.isVisible = shown
+                if leaving { thread.left() }
+            }
         }
         for (id, room) in rooms {
             let shown = isShown(id)
-            if shown || room.isVisible { room.isVisible = shown }
+            if shown || room.isVisible {
+                let leaving = room.isVisible && !shown && leftTheChat(id)
+                room.isVisible = shown
+                if leaving { room.left() }
+            }
         }
+    }
+
+    /// `visibleContactID` names another chat or room: this one was left, not merely looked away
+    /// from (`nil`) or unread while you're away from the Mac (still named, `isShown` false).
+    private func leftTheChat(_ id: Contact.ID) -> Bool {
+        guard let visible = visibleContactID else { return false }
+        return visible != id
     }
 
     /// Work the window's next frame doesn't need: telling the gateway and Notification Center.

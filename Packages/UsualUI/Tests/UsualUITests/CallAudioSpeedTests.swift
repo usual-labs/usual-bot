@@ -20,6 +20,19 @@ struct CallAudioSpeedTests {
         try body()
     }
 
+    private func withSpeed(_ speed: Double, _ body: () async throws -> Void) async rethrows {
+        let previous = UserDefaults.standard.object(forKey: CallSettings.speedKey)
+        UserDefaults.standard.set(speed, forKey: CallSettings.speedKey)
+        defer {
+            if let previous {
+                UserDefaults.standard.set(previous, forKey: CallSettings.speedKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: CallSettings.speedKey)
+            }
+        }
+        try await body()
+    }
+
     private func tone(seconds: Double) -> AVAudioPCMBuffer {
         let frames = AVAudioFrameCount(24_000 * seconds)
         let format = AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1)!
@@ -108,8 +121,8 @@ struct CallAudioSpeedTests {
     }
 
     /// Manual rendering: no output device. Offline rendering fires `.dataRendered`, not `.dataPlayedBack`.
-    @Test func queuedBuffersFollowASpeedChangeAndEndWithTheLastCallback() throws {
-        try withSpeed(1) {
+    @Test func queuedBuffersFollowASpeedChangeAndEndWithTheLastCallback() async throws {
+        try await withSpeed(1) {
             var now: TimeInterval = 0
             let audio = try CallAudio(testingManual: MuteSwitch(), now: { now })
             defer { audio.shutdown() }
@@ -130,6 +143,18 @@ struct CallAudioSpeedTests {
                 #expect(audio.renderPlayback())
                 rendered += 4096
                 #expect(audio.pendingPlayback > 0 || rendered >= 12_000)
+            }
+            // The engine calls back on a thread of its own after the render that used a buffer
+            // up, so the render can return first: on a busy runner the last callback hadn't come
+            // when the frames ran out. Bounded by the suite's time limit, which cancels the sleep.
+            do {
+                while audio.pendingPlayback > 0 {
+                    // sleep-ok: the poll for the engine's own thread; no event to await here.
+                    try await Task.sleep(for: .milliseconds(5))
+                }
+            } catch {
+                Issue.record("the last buffer's callback never came: \(audio.pendingPlayback) still pending")
+                throw error
             }
             #expect(audio.pendingPlayback == 0)
             #expect(audio.isSpeaking)

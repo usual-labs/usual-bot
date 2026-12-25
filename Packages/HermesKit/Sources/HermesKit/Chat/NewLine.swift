@@ -38,12 +38,15 @@ public struct NewLine: Equatable, Sendable {
     }
 }
 
-/// The NEW line of one chat or room. It's placed as the chat comes on screen with replies unread,
-/// or as it's opened, whichever is first, and stays while you're in it: a Mac window coming back
-/// to the front comes on screen again, but only replies that arrived meanwhile move the line.
-/// Opening the chat again with none clears it, as iPhone does coming back to it from a page
-/// pushed over it. Showing a kept Mac chat again doesn't, nor opening it in a window of its own
-/// (`again`): the line going would move what you'd left on screen.
+/// The NEW line of one chat or room. It marks what was new when you arrived: placed as the chat
+/// comes on screen with replies unread, or as it's opened, whichever is first, and stays while
+/// you're in it. The window going to the back and coming to the front, the app hiding, the
+/// screen locking, or a sheet or panel over the chat comes on screen again without leaving: the
+/// line stays, and only replies that arrived meanwhile move it. Leaving (another chat or room
+/// taking this one's place, or this window closing) clears it while the chat is hidden, unless
+/// it's Mark as Unread's. Coming back places a line only if replies arrived meanwhile, above the
+/// first of them. Opening the chat again with none also clears it, as iPhone does coming back
+/// from a page pushed over it. A window of its own (`again`) keeps the line.
 struct NewLineKeeper {
     private(set) var line: NewLine?
     /// Placed since the chat last came on screen.
@@ -60,6 +63,14 @@ struct NewLineKeeper {
     mutating func wentOffScreen() {
         placed = false
         isOpen = false
+    }
+
+    /// Another chat or room took this one's place, or its window closed. Mark as Unread's line
+    /// stays until the chat is opened again.
+    mutating func left() {
+        guard line?.isReturnPoint != true else { return }
+        line = nil
+        placed = false
     }
 
     /// Where opening the chat now goes: the line placed since it came on screen, else its unread

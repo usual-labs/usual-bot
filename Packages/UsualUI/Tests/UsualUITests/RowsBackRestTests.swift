@@ -11,7 +11,7 @@
     /// spring's time is a hand-turned clock, so no check here depends on how fast the Mac is.
     /// What's drawn mid-animation isn't in reach of a test: these read the laid-out rows and the
     /// scroll view's applied offset, and the motion itself is for the screen.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(4))) struct RowsBackRestTests {
+    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct RowsBackRestTests {
         private let window = FocusWindow.make(width: 900, height: 600)
         private let clock = HandClock()
         private let sight = ConversationSight(shown: true)
@@ -100,25 +100,31 @@
         }
 
         /// Until `done`, letting the main queue run between layouts. Only how long the Mac takes
-        /// varies; what happens doesn't, as the spring's time moves only with `clock`.
-        private func wait(_ what: String, until done: () -> Bool) async throws {
-            let end = Date().addingTimeInterval(15)
-            while Date() < end {
-                window.contentView?.layoutSubtreeIfNeeded()
-                if done() { return }
-                // sleep-ok: the poll; the hosted chat lays out on the main queue between checks.
-                try await Task.sleep(for: .milliseconds(15))
-            }
-            Issue.record("timed out waiting for \(what)")
+        /// varies; what happens doesn't, as the spring's time moves only with `clock`. Bounded by
+        /// the suite's time limit, as every `poll` is (`Poll.swift`).
+        private func wait(_ what: String, sourceLocation: SourceLocation = #_sourceLocation, until done: () -> Bool)
+            async throws
+        {
+            try await poll(
+                what, every: .milliseconds(15), sourceLocation: sourceLocation,
+                step: { window.contentView?.layoutSubtreeIfNeeded() }, seen: { seen }, until: done)
         }
 
-        /// A few turns of the main queue, each after a layout: whatever is queued runs.
-        private func turns(_ count: Int = 6, each: () -> Void = {}) async {
+        /// What the chat has built and where it's scrolled, for a wait that gives up.
+        private var seen: String {
+            guard let scroll = scrollView() else { return "no scroll view" }
+            return "\(built(scroll)) rows built, at \(scroll.viewport.offset) of \(scroll.viewport.end), "
+                + "\(clock.pending) wakes waiting"
+        }
+
+        /// A few turns of the main queue, each after a layout: whatever is queued runs. Its sleep
+        /// throws: a cancelled sleep returns at once, and a stopped test would lay out back to back.
+        private func turns(_ count: Int = 6, each: () -> Void = {}) async throws {
             for _ in 0..<count {
                 window.contentView?.layoutSubtreeIfNeeded()
                 each()
                 // sleep-ok: lets queued main-queue work run; the clock, not this, times the drop.
-                try? await Task.sleep(for: .milliseconds(15))
+                try await Task.sleep(for: .milliseconds(15))
             }
         }
 
@@ -162,23 +168,30 @@
 
         /// Up until more than the drop screens are built above, then back to the end, which
         /// asks for the kept screens. The clock stands still, so the drop waits.
-        private func scrollUpAndBack(_ scroll: TranscriptScrollView) async {
-            for _ in 0..<60 where scroll.viewport.end < scroll.viewport.height * 7 {
+        private func scrollUpAndBack(_ scroll: TranscriptScrollView) async throws {
+            let first = thread.state.items.first?.id
+            try await walk(
+                "seven screens built, or the first message", seen: { seen },
+                until: {
+                    scroll.viewport.end >= scroll.viewport.height * 7
+                        || first.map { scroll.anchor?.top(of: $0) != nil } ?? true
+                }
+            ) {
                 scroll.startLiveScroll()
                 scroll.scroll(toOffset: max(scroll.viewport.offset - 500, 0))
                 scroll.endLiveScroll()
-                await turns(3)
+                try await turns(3)
             }
-            for _ in 0..<80 where !scroll.viewport.isNearEnd {
+            try await walk("the end", seen: { seen }, until: { scroll.viewport.isNearEnd }) {
                 scroll.startLiveScroll()
                 scroll.scroll(toOffset: min(scroll.viewport.offset + 600, scroll.viewport.end))
                 scroll.endLiveScroll()
-                await turns(2)
+                try await turns(2)
             }
             scroll.startLiveScroll()
             scroll.scroll(toOffset: scroll.viewport.end)
             scroll.endLiveScroll()
-            await turns()
+            try await turns()
         }
 
         /// The spring ends: the drop runs, rows come down to the bound, and nothing is left
@@ -186,7 +199,7 @@
         private func springEnds(_ scroll: TranscriptScrollView, _ what: String) async throws {
             clock.advance(RowsBack.spring)
             try await wait("rows given back \(what)") { atBound(scroll) && clock.pending == 0 }
-            await turns()
+            try await turns()
             #expect(atBound(scroll), "built rows over the bound \(what): \(built(scroll)) built, \(scroll.viewport)")
             #expect(clock.pending == 0, "something still scheduled \(what)")
         }
@@ -194,7 +207,7 @@
         /// Opened, scrolled up and back, given back to the bound.
         private mutating func atRestAtTheEnd() async throws -> TranscriptScrollView {
             let scroll = try await open()
-            await scrollUpAndBack(scroll)
+            try await scrollUpAndBack(scroll)
             try #require(!atBound(scroll), "the chat built more than the kept screens")
             try await springEnds(scroll, "at the end")
             return scroll
@@ -234,10 +247,10 @@
 
         @Test mutating func idleAtTheEndGivesRowsBack() async throws {
             let scroll = try await open()
-            await scrollUpAndBack(scroll)
+            try await scrollUpAndBack(scroll)
             let up = built(scroll)
             // Held clock: the drop waits for the spring the opening started.
-            await turns()
+            try await turns()
             #expect(built(scroll) == up)
             try await springEnds(scroll, "idle at the end")
             #expect(built(scroll) < up)
@@ -249,14 +262,14 @@
         @Test mutating func aFinishingReplyLandsThenGivesRowsBackWithoutAMove() async throws {
             let scroll = try await atRestAtTheEnd()
             reply("Please check the logs again.", lines: 40)
-            await turns()
+            try await turns()
             clock.advance(RowsBack.spring)
             try await wait("the streamed reply laid out") { scroll.viewport.isNearEnd && clock.pending == 0 }
 
             let rows = built(scroll)
             complete()
             var passes: [[Int: (top: CGFloat, bottom: CGFloat)]] = []
-            await turns(10) { passes.append(onScreen(scroll)) }
+            try await turns(10) { passes.append(onScreen(scroll)) }
             #expect(built(scroll) >= rows, "rows were given back in the completion's spring")
             #expect(clock.pending == 1, "the drop waits for one wake, at the spring's end")
             let landed = try #require(passes.last)
@@ -281,9 +294,9 @@
             let anchor = try #require(scroll.anchor)
             _ = anchor.takeHighestOrigin()
             reply("Please check the logs again.", lines: 6)
-            await turns()
+            try await turns()
             complete()
-            await turns(10)
+            try await turns(10)
             let highest = try #require(anchor.takeHighestOrigin())
             #expect(highest >= 0, "the rows were placed \(-highest) pt above the hosting view's top")
         }
@@ -305,15 +318,15 @@
                     GatewayEvent(
                         type: "message.interim", sessionID: "sample", seq: nil,
                         payload: ["already_streamed": true]))
-                await turns(2)
+                try await turns(2)
             }
-            await turns()
+            try await turns()
             #expect(!atBound(scroll), "a drop is due")
             clock.advance(RowsBack.spring)
             try await wait("rows given back mid-turn") { atBound(scroll) && clock.pending == 0 }
             #expect(thread.state.isRunning)
             complete()
-            await turns()
+            try await turns()
             try await springEnds(scroll, "after the long turn")
         }
 
@@ -322,12 +335,12 @@
         @Test mutating func aZoomLeftInPlaceStillGivesRowsBack() async throws {
             let scroll = try await atRestAtTheEnd()
             hosting?.rootView = Pane(thread: thread, clock: clock, sight: sight, catchUp: catchUp, zoom: .xLarge)
-            await turns()
+            try await turns()
             catchUp.catchUp()
-            await turns()
+            try await turns()
             #expect((scroll.zoomStage?.heldCount ?? 0) > 0, "rows far above stay at the earlier zoom")
             arrive(lines: 40)
-            await turns()
+            try await turns()
             #expect(!atBound(scroll), "a drop is due")
             try await springEnds(scroll, "after a zoom step")
         }
@@ -345,7 +358,7 @@
             let scroll = try await atRestAtTheEnd()
             reply("A long one, please.", lines: 30)
             complete()
-            await turns()
+            try await turns()
             #expect(!atBound(scroll), "rows were given back in the reply's spring")
             #expect(clock.pending == 1, "the drop waits for one wake, at the spring's end")
             try await springEnds(scroll, "after a send")
@@ -356,14 +369,14 @@
             let scroll = try await atRestAtTheEnd()
             reply("A long one, please.", lines: 30)
             complete()
-            await turns()
+            try await turns()
             clock.advance(RowsBack.spring / 2)
             thread.receive(
                 ApprovalPrompt(
                     id: "card-1", sessionID: "sample", command: "ls", description: "", choices: [.once, .deny]))
-            await turns()
+            try await turns()
             clock.advance(RowsBack.spring / 2 + 0.01)
-            await turns()
+            try await turns()
             #expect(!atBound(scroll), "rows were given back while the card's spring drew")
             #expect(clock.pending == 1)
             try await springEnds(scroll, "after a card")
@@ -373,7 +386,7 @@
             let scroll = try await atRestAtTheEnd()
             reply("A long one, please.", lines: 30)
             complete()
-            await turns()
+            try await turns()
             #expect(!atBound(scroll), "a drop is due")
             sight.show(false)
             thread.isVisible = false
@@ -381,7 +394,7 @@
             try await wait("rows given back as it hid") { atBound(scroll) && clock.pending == 0 }
             sight.show(true)
             thread.isVisible = true
-            await turns()
+            try await turns()
             try await springEnds(scroll, "shown again")
         }
 
@@ -390,13 +403,13 @@
             scroll.startLiveScroll()
             scroll.scroll(toOffset: max(scroll.viewport.offset - 900, 0))
             scroll.endLiveScroll()
-            await turns()
+            try await turns()
             let held = built(scroll)
             arrive(lines: 40)
-            await turns()
+            try await turns()
             #expect(clock.pending == 0, "a drop that isn't due scheduled a wake")
             clock.advance(RowsBack.spring)
-            await turns()
+            try await turns()
             #expect(built(scroll) >= held)
             #expect(clock.pending == 0)
         }

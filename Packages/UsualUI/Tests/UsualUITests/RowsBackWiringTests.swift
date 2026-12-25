@@ -8,7 +8,7 @@
 
     /// `ConversationScroll.apply` on a real Mac scroll view: coming back to the end, a short
     /// scroll away and back, a drop then a hard scroll up, and a hand on the scroll during a drop.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(4))) struct RowsBackWiringTests {
+    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct RowsBackWiringTests {
         private let model = AppModel.demo()
         private let finder = ChatFinder()
         private let window = FocusWindow.make(width: 900, height: 700)
@@ -42,24 +42,32 @@
             return find(window.contentView)
         }
 
-        private func wait(_ what: String, until done: () -> Bool) async throws {
-            let end = Date().addingTimeInterval(8)
-            while Date() < end {
-                window.contentView?.layoutSubtreeIfNeeded()
-                if done() { return }
-                // sleep-ok: the poll; the hosted chat lays out on the main queue between checks.
-                try await Task.sleep(for: .milliseconds(20))
-            }
-            Issue.record("timed out waiting for \(what)")
+        /// What the chat has built and where it's scrolled, for a wait that gives up.
+        private var seen: String {
+            guard let viewport = scrollView()?.viewport else { return "no scroll view" }
+            return "\(built.count) of \(items.count) rows built, from row \(built.min() ?? -1); "
+                + "at \(viewport.offset) of \(viewport.end)"
         }
 
-        private func pass(_ seconds: Double) async {
+        /// Bounded by the suite's time limit, as every `poll` is (`Poll.swift`).
+        private func wait(_ what: String, sourceLocation: SourceLocation = #_sourceLocation, until done: () -> Bool)
+            async throws
+        {
+            try await poll(
+                what, every: .milliseconds(20), sourceLocation: sourceLocation,
+                step: { window.contentView?.layoutSubtreeIfNeeded() }, seen: { seen }, until: done)
+        }
+
+        /// A stretch of frames, so the drop and the refill can run. Its sleep throws: a cancelled
+        /// sleep returns at once, and a stopped test laid out back to back until the pass's end,
+        /// taking the main actor from every other test in the run.
+        private func pass(_ seconds: Double) async throws {
             let end = Date().addingTimeInterval(seconds)
-            while Date() < end {
+            repeat {
                 window.contentView?.layoutSubtreeIfNeeded()
                 // sleep-ok: the pass is a stretch of frames, so the drop and the refill can run.
-                try? await Task.sleep(for: .milliseconds(16))
-            }
+                try await Task.sleep(for: .milliseconds(16))
+            } while Date() < end
         }
 
         private func opened() async throws {
@@ -67,32 +75,34 @@
             let newest = try #require(items.last?.id)
             try await wait("the newest") { built.contains(newest) }
             // Spare rows come after the chat is drawn.
-            await pass(0.8)
+            try await pass(0.8)
         }
 
         /// Scrolls up until more than the drop line is built, or the top is reached.
         private func scrollUp(_ scroll: TranscriptScrollView) async throws {
-            for _ in 0..<80 where built.count < items.count {
+            try await walk(
+                "more than the drop line built", seen: { seen },
+                until: { built.count >= items.count || scroll.viewport.end > scroll.viewport.height * 6 }
+            ) {
                 scroll.startLiveScroll()
                 scroll.scroll(toOffset: max(scroll.viewport.offset - 400, 0))
                 scroll.endLiveScroll()
-                await pass(0.2)
-                if scroll.viewport.end > scroll.viewport.height * 6 { break }
+                try await pass(0.2)
             }
             #expect(built.count > TranscriptWindow.first)
         }
 
-        private func scrollToEnd(_ scroll: TranscriptScrollView) async {
-            for _ in 0..<80 where !scroll.viewport.isNearEnd {
+        private func scrollToEnd(_ scroll: TranscriptScrollView) async throws {
+            try await walk("the end", seen: { seen }, until: { scroll.viewport.isNearEnd }) {
                 scroll.startLiveScroll()
                 scroll.scroll(toOffset: min(scroll.viewport.offset + 400, scroll.viewport.end))
                 scroll.endLiveScroll()
-                await pass(0.15)
+                try await pass(0.15)
             }
             scroll.startLiveScroll()
             scroll.scroll(toOffset: scroll.viewport.end)
             scroll.endLiveScroll()
-            await pass(0.6)
+            try await pass(0.6)
         }
 
         @Test func arrivingAtTheEndByScrollingKeepsTheRowsOnScreen() async throws {
@@ -101,7 +111,7 @@
             try await scrollUp(scroll)
             let newest = try #require(items.last?.id)
             let up = built.count
-            await scrollToEnd(scroll)
+            try await scrollToEnd(scroll)
             try await wait("the drop") { built.count < up || built.count <= TranscriptWindow.first + 40 }
             #expect(built.contains(newest))
             #expect(scroll.viewport.isNearEnd)
@@ -120,15 +130,15 @@
             try await opened()
             let scroll = try #require(scrollView())
             try await scrollUp(scroll)
-            await scrollToEnd(scroll)
-            await pass(0.5)
+            try await scrollToEnd(scroll)
+            try await pass(0.5)
             let newest = try #require(items.last?.id)
             let before = built
             scroll.startLiveScroll()
             scroll.scroll(toOffset: max(scroll.viewport.end - 60, 0))
             scroll.endLiveScroll()
-            await pass(0.3)
-            await scrollToEnd(scroll)
+            try await pass(0.3)
+            try await scrollToEnd(scroll)
             #expect(built.contains(newest))
             let fold = scroll.viewport.offset
             let anchor = scroll.anchor
@@ -143,16 +153,16 @@
             try await opened()
             let scroll = try #require(scrollView())
             try await scrollUp(scroll)
-            await scrollToEnd(scroll)
-            await pass(0.5)
+            try await scrollToEnd(scroll)
+            try await pass(0.5)
             // Find marks only the rows Simple view shows. The first of those is the first message.
             let showsTools = UserDefaults.standard.bool(forKey: AppPreferences.advancedViewKey)
             let first = try #require(items.first { !$0.isHidden(showingTools: showsTools, keeping: []) }?.id)
-            for _ in 0..<400 where !built.contains(first) {
+            try await walk("the first message", seen: { seen }, until: { built.contains(first) }) {
                 scroll.startLiveScroll()
                 scroll.scroll(toOffset: max(scroll.viewport.offset - 900, 0))
                 scroll.endLiveScroll()
-                await pass(0.08)
+                try await pass(0.08)
             }
             #expect(built.contains(first))
         }
@@ -161,14 +171,14 @@
             try await opened()
             let scroll = try #require(scrollView())
             try await scrollUp(scroll)
-            await scrollToEnd(scroll)
+            try await scrollToEnd(scroll)
             // Hold the scroll as a drop would be asked for.
             scroll.startLiveScroll()
             let held = built
-            await pass(0.8)
+            try await pass(0.8)
             #expect(built == held)
             scroll.endLiveScroll()
-            await pass(0.4)
+            try await pass(0.4)
         }
     }
 #endif
