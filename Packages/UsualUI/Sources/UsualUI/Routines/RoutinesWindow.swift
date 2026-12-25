@@ -2,6 +2,8 @@ import HermesKit
 import SwiftUI
 
 #if os(macOS)
+    import AppKit
+
     /// The Mac's Routines window: every Bot's routines and the Inbox, with the routine or result you
     /// open in a side panel beside them, as a Bot's profile sits beside its chat. Opened from the
     /// sidebar's Routines button, Go › Routines and a result's notification.
@@ -59,7 +61,10 @@ import SwiftUI
             .environment(\.linkStatus, model.linkStatus)
             .background(Theme.pane)
             .navigationTitle(Text("Routines"))
-            .zoomedFrame(minWidth: 520, minHeight: 420)
+            // 520 fits the list alone. With a result open the side panel keeps 390, and the list
+            // needs 233 more before its edges and "4 hours ago" stay inside: 623.
+            .zoomedFrame(minWidth: sidePanelOpen ? 623 : 520, minHeight: 420)
+            .background(RoutinesWindowMinimum(width: sidePanelOpen ? 623 : 520))
             // Another gateway's routines start afresh.
             .id(model.activeGateway?.id)
         }
@@ -84,6 +89,9 @@ import SwiftUI
             model.inbox.close()
         }
 
+        /// A result or a routine is open in the side panel, which keeps 390 points.
+        private var sidePanelOpen: Bool { opened != nil || result != nil }
+
         /// The Bot whose routine is open, while it's still there.
         private func panelGroup(in groups: [RoutineGroup]) -> RoutineGroup? {
             guard let opened else { return nil }
@@ -105,6 +113,42 @@ import SwiftUI
                     .environment(\.mediaProfile, group.list.profile)
                     // Another routine starts on its own first page.
                     .id(opened)
+            }
+        }
+    }
+
+    /// The window can be 520 wide with the list alone. Opening the side panel raises the minimum,
+    /// and a narrower window grows to it. Closing the panel puts the minimum back to 520.
+    private struct RoutinesWindowMinimum: NSViewRepresentable {
+        var width: CGFloat
+        @Environment(\.windowZoom) private var zoom
+
+        func makeNSView(context: Context) -> WidthView {
+            WidthView()
+        }
+
+        func updateNSView(_ view: WidthView, context: Context) {
+            view.minimum = Theme.zoomed(width, for: zoom)
+            view.apply()
+        }
+
+        final class WidthView: NSView {
+            var minimum: CGFloat = 520
+
+            override func viewDidMoveToWindow() {
+                super.viewDidMoveToWindow()
+                apply()
+            }
+
+            func apply() {
+                guard let window else { return }
+                var size = window.minSize
+                size.width = minimum
+                window.minSize = size
+                guard window.frame.width + 0.5 < minimum else { return }
+                var frame = window.frame
+                frame.size.width = minimum
+                window.setFrame(frame, display: true)
             }
         }
     }
