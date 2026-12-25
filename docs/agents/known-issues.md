@@ -19,10 +19,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   macOS job moved to the merge queue, once per merge (docs/guides/releasing.md, "Merging"); in the
   queue a job that never started fails `build` and the pull request leaves the queue: queue it again.
 - The required status check `build` is CI's last job, which passes only when every other job passed
-  or was skipped for a documentation-only change. Add a new CI job to its `needs`, not to the ruleset,
+  or was skipped for what changed (the `changes` job's paths). Add a new CI job to its `needs`, not to the ruleset,
   and keep its name: renaming it also needs the repository's branch rule updated. Filtering the
   workflow itself by path (`paths:`) would leave the required check pending forever on a skipped
-  pull request; the `changes` job skips the macOS job instead.
+  pull request; the `changes` job skips the macOS and web jobs instead. The web job's paths list
+  what Web/ reads outside it: a new such read needs its path added there, or a change to it skips
+  the web job.
 - **GitHub runs at most five macOS jobs at once for the repository**, and pull requests queued
   behind each other and main when CI took three of them a run. CI is one macOS job (lint, tests,
   both builds in turn, about 13 minutes), a newer push to main cancels the older run, and CodeQL's
@@ -123,8 +125,8 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   2026) with `frame → 0.0`: `NSScreen.main` reported a `minimumRefreshInterval` of 0 for a moment,
   and `SlideClock.frameInterval` takes it as it is. In the app that's at most one frame that doesn't
   move. Not fixed.
-- The web's browser test "answers a question with one of its choices" failed on CI (13 and
-  21 December 2026): Scribe's question card wasn't found within 10 s. The 21 December trace: the
+- The web's browser test "answers a question with one of its choices" failed on CI (13, 21 and
+  24 December 2026, and in a merge group on 25 December): Scribe's question card wasn't found within 10 s. The 21 December trace: the
   first look ran before the card was drawn; the screencast then shows the card from about 2 s into
   the wait, yet no later look found it, with no request in flight and no modal on screen; right after
   the wait gave up the page drew Scribe's long history in a burst. So the page's main thread was most
