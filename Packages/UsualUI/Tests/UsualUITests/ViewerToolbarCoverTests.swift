@@ -7,7 +7,11 @@
     /// Covers on a hosted window's toolbar: items stay hidden while a cover is up, even
     /// if they are shown again or a new item is inserted, and come back as they would
     /// with no viewer. One window, two or three items; waits on `isHidden`.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(1))) struct ViewerToolbarCoverTests {
+    ///
+    /// Six minutes, as for the other suites that wait on the main actor (`poll`): a test's time
+    /// counts from when its suite started, behind every other test on the main thread. On CI the
+    /// first test, whose body takes milliseconds, waited 121–140 s for its turn.
+    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct ViewerToolbarCoverTests {
         private final class ToolbarItems: NSObject, NSToolbarDelegate {
             let identifiers: [NSToolbarItem.Identifier]
             let allowed: [NSToolbarItem.Identifier]
