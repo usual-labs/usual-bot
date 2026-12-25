@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Draws a field's placeholder in `Theme.placeholderInk` where SwiftUI ignores a prompt's colour.
 /// The field is given no system placeholder, so only this one is drawn, in the field's own font
-/// at the field's text origin. Hidden from hits and from VoiceOver; the field keeps the words.
+/// at the field's text origin. Hidden from hits and from VoiceOver; the field's name stays the prompt.
 struct DrawnPlaceholder: ViewModifier {
     let prompt: String
     let text: String
@@ -26,27 +26,30 @@ struct DrawnPlaceholder: ViewModifier {
         text.isEmpty && !composing && !hidden
     }
 
-    /// What VoiceOver hears from the field: the prompt while it shows, otherwise the words.
-    static func spoken(prompt: String, text: String, composing: Bool, hidden: Bool) -> String {
-        let showing = shows(text: text, composing: composing, hidden: hidden) && !prompt.isEmpty
-        if showing || text.isEmpty { return prompt.isEmpty ? text : prompt }
-        return text
-    }
+    /// The field's accessibility name: the prompt, empty or not. The typed words are its value.
+    static func name(prompt: String) -> String { prompt }
 
     func body(content: Content) -> some View {
         let showing = Self.shows(text: text, composing: composing, hidden: hidden) && !prompt.isEmpty
         content
             .overlay(alignment: alignment) {
-                if showing {
-                    Text(prompt)
-                        .font(font)
-                        .foregroundStyle(Theme.placeholderInk)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+                // Kept in the tree and cut by opacity: an `if` lets the box's empty-state
+                // animation fade the words out under the first letter.
+                Text(prompt)
+                    .font(font)
+                    .foregroundStyle(Theme.placeholderInk)
+                    .opacity(showing ? 1 : 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .transition(.identity)
+                    .animation(nil)
+                    .transaction {
+                        $0.animation = nil
+                        $0.disablesAnimations = true
+                    }
             }
-            // Empty, VoiceOver hears the prompt; otherwise the words in the field.
-            .accessibilityLabel(Text(Self.spoken(prompt: prompt, text: text, composing: composing, hidden: hidden)))
+            // The name stays the prompt; the typed words are the field's value.
+            .accessibilityLabel(Text(Self.name(prompt: prompt)))
     }
 }
 

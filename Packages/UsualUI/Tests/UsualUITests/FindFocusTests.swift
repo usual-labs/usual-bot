@@ -47,7 +47,7 @@
             return view.subviews.lazy.compactMap { field(placeholder, in: $0) }.first
         }
 
-        /// The system placeholder, or the spoken label when ours is drawn instead.
+        /// The system placeholder, or the accessibility label when ours is drawn instead.
         private static func name(of field: NSTextField) -> String {
             if let placeholder = field.placeholderString, !placeholder.isEmpty { return placeholder }
             return field.accessibilityLabel() ?? ""
