@@ -907,7 +907,8 @@ Bot's name above the chat):
 
 - **Dictation.** On iPhone, tap the mic beside Send and speak. On the Mac, tap the mic while the
   box is empty, choose **Dictate** in the **+** menu, or press ⌘D. Dictate and ⌘D work with text
-  already in the box. Your words go after anything already in the box. On iPhone the keyboard goes down, and your words appear in grey as you talk, recognised on
+  already in the box. Your words go after anything already in the box. On iPhone the keyboard goes
+  down, and your words appear in grey as you talk, recognised on
   the device when it can, above a row of ✕, the bars of your voice, Stop and Send. The box grows a
   line at a time up to three, then shows the newest. **Preparing…** shows until the
   microphone starts. Tap Stop to edit your words: the keyboard comes up with the cursor after them.
