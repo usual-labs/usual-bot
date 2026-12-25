@@ -370,11 +370,27 @@ struct PictureViewer: View {
                         #endif
                     Text(verbatim: caption)
                         .scaledFont(size: 12)
-                        .foregroundStyle(.white.opacity(0.7))
+                        // iPhone: 70% white on the picture measured under 4.5:1, and white on the
+                        // buttons' glass still did, so the counter is white on the dark backing.
+                        #if os(iOS)
+                            .foregroundStyle(.white)
+                        #else
+                            .foregroundStyle(.white.opacity(0.7))
+                        #endif
                         .lineLimit(1)
                 }
                 .foregroundStyle(.white)
                 .accessibilityHidden(true)
+                #if os(iOS)
+                    // Glass alone stayed under 4.5:1 over Forge's blue picture header. The backing
+                    // is the one the viewer's glass buttons use, for the same reason. Height is the
+                    // buttons' side, so the capsule and the close button match; the two lines stay
+                    // centred in that height.
+                    .padding(.horizontal, 10)
+                    .zoomedFrame(height: PictureViewerButton.side)
+                    .glassEffect(.regular, in: Capsule())
+                    .background(Theme.pictureButtonBacking, in: Capsule())
+                #endif
                 #if os(macOS)
                     // A click on the name doesn't reach the backdrop, which would close.
                     .contentShape(Rectangle())
