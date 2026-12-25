@@ -620,12 +620,12 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Identity glass inside the same container still joined the circle's press: for about four frames
   the count smeared up and to the right with the glyph. `SidebarFooter` now draws it over the
   container, still in identity glass, so a press leaves it crisp.
-- **Rail glass blends when Expand and Needs You sit 8 pt apart.** Each circle draws at its 36 pt
-  frame once the two are far enough apart. At 8 pt, and at 9 and 10, the glasses blend and Expand
-  stretches down toward Needs You. A clip or a strip of the window colour does not hold the
-  circle: the strip cuts a flat edge, and glass samples whatever is behind it. 11 pt is the
-  smallest stack gap that keeps both circles whole (December 2026, measured on the rail). The
-  44 pt width in earlier stills was the avatar behind the glass, not the glass.
+- **Rail glass blends when Expand and Needs You sit 8 pt apart.** Outside a container the two
+  glasses blend and Expand stretches down toward Needs You. A clip or a strip of the window
+  colour does not hold the circle: the strip cuts a flat edge, and glass samples whatever is
+  behind it. `GlassEffectContainer(spacing: 0)` around the rail footer keeps each glass on its
+  36 pt frame, so an 8 pt stack gap is 8 pt between the drawn circles (December 2026, measured
+  on the rail). The 44 pt width in earlier stills was the avatar behind the glass, not the glass.
 - **A tooltip's window stops at its control.** The panel keeps room around the label for its
   shadow, and that room reached 6 pt over the control. The panel takes no clicks, but a pointer in
   it showed the arrow, and the next control it went to kept the arrow (the footer's round button,

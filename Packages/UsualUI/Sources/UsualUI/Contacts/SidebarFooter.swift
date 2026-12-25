@@ -32,11 +32,10 @@
         @Zoomed private var listGap: CGFloat = 10
         /// The footer's own spacing between the capsule and the circle.
         private static let spacing: CGFloat = 8
-        /// The rail gap between Expand and Needs You. Each glass draws at its 36 pt frame, so
-        /// this is also the gap between the drawn circles. 8 pt lets the two glasses blend and
-        /// Expand stretch down to Needs You; 11 pt is the smallest gap that keeps both circles
-        /// whole (December 2026, measured on the rail). It follows the zoom.
-        static let railFooterGap: CGFloat = 11
+        /// The rail gap between Expand and Needs You: 8 pt drawn gap + 0 pt overflow below
+        /// Expand + 0 pt overflow above Needs You. The rail's glass container uses spacing 0, so
+        /// each glass draws at its 36 pt frame. It follows the zoom.
+        static let railFooterGap: CGFloat = 8
         /// The rail: the window's three buttons with their margins, and room around its avatars.
         /// `ContactsSplitView` folds the list to this, and the rail's list opens just past it.
         static let railWidth: Double = 88

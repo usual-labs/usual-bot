@@ -848,6 +848,22 @@ struct ContactsSplitView<Footer: View>: View {
         /// The footer (the connection and Needs You, each in its own glass); in the rail, Expand
         /// Sidebar above Needs You, in a circle of its own.
         private func sidebarFooter(compact: Bool) -> some View {
+            Group {
+                if compact {
+                    // Spacing 0: each glass stays its own circle. Outside a container the two
+                    // shapes blend when they sit 8 pt apart, and Expand stretches down to Needs You.
+                    GlassEffectContainer(spacing: 0) { footerStack(compact: true) }
+                } else {
+                    footerStack(compact: false)
+                }
+            }
+            // The list's 10 pt side inset, so the glass lines up with the rows' highlight and the
+            // top bar; level with the message box at the bottom.
+            .padding(.horizontal, compact ? 0 : 10)
+            .padding(.bottom, ThreadPane.barEdgeMargin)
+        }
+
+        private func footerStack(compact: Bool) -> some View {
             VStack(spacing: compact ? railFooterGap : 8) {
                 if compact, canLeaveRail {
                     FooterCircleButton(title: "Expand Sidebar", systemImage: "sidebar.left", action: toggleSidebar)
@@ -856,10 +872,6 @@ struct ContactsSplitView<Footer: View>: View {
                 if !compact, let update { UpdateBanner(update: update) }
                 footer(compact)
             }
-            // The list's 10 pt side inset, so the glass lines up with the rows' highlight and the
-            // top bar; level with the message box at the bottom.
-            .padding(.horizontal, compact ? 0 : 10)
-            .padding(.bottom, ThreadPane.barEdgeMargin)
         }
 
         /// The space between Expand and Needs You in the rail (`SidebarFooter.railFooterGap`).
