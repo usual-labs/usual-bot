@@ -101,6 +101,9 @@ public final class RoomThread {
     /// Where the NEW line goes (`NewLineKeeper`).
     public var newLine: NewLine? { newLines.line }
 
+    /// Another chat or room took this one's place, or its window closed (`NewLineKeeper.left`).
+    public func left() { newLines.left() }
+
     /// The room was opened: a NEW line from an earlier visit goes, and unread messages, if it isn't
     /// on screen yet, place one.
     public func opened() { newLines.opened(unread: unreadCount, since: lastViewed) }

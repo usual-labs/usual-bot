@@ -308,6 +308,13 @@ public final class ChatThread {
     }
     /// Where the NEW line goes (`NewLineKeeper`).
     public private(set) var newLine: NewLine?
+
+    /// Another chat took this one's place, or its window closed: the NEW line goes while this
+    /// chat is hidden. Looking away (the window behind another, the app hidden, the screen
+    /// locked) is `isVisible` going false without this.
+    public func left() {
+        newLines.left()
+    }
     /// The read time the chat had as it came on screen, kept for the load that settles its
     /// opening (`placeLineAfterLoad`); `.distantFuture` with none, so nothing in that load is newer.
     @ObservationIgnored var readBeforeLoad: Date?
