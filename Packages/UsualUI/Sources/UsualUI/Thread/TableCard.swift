@@ -212,6 +212,10 @@ struct TableCard: View {
     @Environment(\.tableViewing) private var viewing
     @Environment(\.bubblesOnGlass) private var onGlass
     @Environment(\.tablesMatchBubbles) private var matchesBubbles
+    #if os(iOS)
+        @Environment(\.tableHold) private var tableHold
+        @State private var holdID = UUID()
+    #endif
     #if os(macOS)
         @Environment(\.windowZoom) private var windowZoom
         @Environment(\.messageMenu) private var messageMenu
@@ -286,6 +290,17 @@ struct TableCard: View {
         .background {
             if let found { FoundHighlight(item: found, cornerRadius: 24, jumpsHere: jumpsHere) }
         }
+        #if os(iOS)
+            .background {
+                GeometryReader { geo in
+                    Color.clear
+                    .onAppear { reportHold(geo.frame(in: .named(TableHold.space))) }
+                    .onChange(of: geo.frame(in: .named(TableHold.space))) { _, frame in reportHold(frame) }
+                    .onChange(of: sort) { _, _ in reportHold(geo.frame(in: .named(TableHold.space))) }
+                }
+            }
+            .onDisappear { tableHold?.remove(holdID) }
+        #endif
         #if os(macOS)
             // iPhone has none: a long press there is the message's own menu, and Copy and
             // Expand are on the card.
@@ -379,4 +394,15 @@ struct TableCard: View {
             copied = false
         }
     }
+
+    #if os(iOS)
+        /// The hold menu copies and expands this card, with the sort it shows now.
+        private func reportHold(_ frame: CGRect) {
+            tableHold?.put(
+                holdID,
+                card: TableHoldRegistry.Card(
+                    frame: frame, copy: copy,
+                    expand: viewing.map { viewing in { viewing.open(request) } }))
+        }
+    #endif
 }
