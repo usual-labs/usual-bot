@@ -302,14 +302,21 @@ private enum Communication {
     ) {
         guard opened.kind == "message", let chat = opened.chat else { return then(content) }
         let room = chat.hasPrefix("room:")
-        if room, opened.speaker == nil { return then(content) }
-        let botID = room ? opened.speaker! : chat
-        let botName = room ? (opened.speakerName ?? botID) : opened.title
+        let botID: String
+        let botName: String
+        if room {
+            guard let speaker = opened.speaker else { return then(content) }
+            botID = speaker
+            botName = opened.speakerName ?? speaker
+        } else {
+            botID = chat
+            botName = opened.title
+        }
         guard let picture = picture(for: botID, gateway: opened.gateway) else { return then(content) }
         let names = GatewayNames.load()
         var gatewayName: String?
         if names.count > 1, let gateway = opened.gateway { gatewayName = names[gateway] }
-        let namespace = opened.gateway ?? "local"
+        let namespace = shareKey() ?? opened.gateway ?? "local"
         let sender = NotificationPictures.Sender(
             id: botID, name: botName, conversationID: "\(namespace)/\(botID)")
         let prepared = NotificationPictures.prepare(
@@ -338,19 +345,40 @@ private enum Communication {
         }
     }
 
+    /// `ShareTargets.key`, written beside the pictures. Without it, incoming donations would not
+    /// match the share sheet's conversation IDs.
+    private static func shareKey() -> String? {
+        guard let pictures = picturesFolder() else { return nil }
+        let key = (try? String(contentsOf: pictures.appending(path: "share-key"), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return (key?.isEmpty == false) ? key : nil
+    }
+
     /// The Bot's saved PNG, or `nil` unless the App Group, the signature and the gateway tag all
     /// allow it. Light or dark: the system's appearance when this extension can read it.
     private static func picture(for speaker: String, gateway: String?) -> Data? {
+        let group = shareGroup()
+        guard let pictures = picturesFolder() else { return nil }
+        return NotificationPictureLookup.picture(
+            speaker: speaker, dark: isDark, group: group, signatureHasGroup: true, pictures: pictures,
+            pushGateway: gateway, savedGatewayIDs: Array(GatewayNames.load().keys))
+    }
+
+    /// The App Group pictures folder, or `nil` until Info.plist names a group and, on the Mac,
+    /// the signature carries it. Touching the container before that check is the trap in
+    /// `ShareContainer.hasGroup`.
+    private static func picturesFolder() -> URL? {
+        guard let group = shareGroup(), hasGroup(group),
+            let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+        else { return nil }
+        return container.appending(path: "Glance", directoryHint: .isDirectory)
+            .appending(path: "Pictures", directoryHint: .isDirectory)
+    }
+
+    private static func shareGroup() -> String? {
         let group = Bundle.main.object(forInfoDictionaryKey: "UsualShareGroup") as? String
         let trimmed = group?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pictures =
-            trimmed.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }?
-            .appending(path: "Glance", directoryHint: .isDirectory)
-            .appending(path: "Pictures", directoryHint: .isDirectory)
-            ?? URL(fileURLWithPath: "/dev/null")
-        return NotificationPictureLookup.picture(
-            speaker: speaker, dark: isDark, group: trimmed, signatureHasGroup: hasGroup(trimmed),
-            pictures: pictures, pushGateway: gateway, savedGatewayIDs: Array(GatewayNames.load().keys))
+        return (trimmed?.isEmpty == false) ? trimmed : nil
     }
 
     private static var isDark: Bool {

@@ -58,7 +58,7 @@ class RoomSpeakerTests(unittest.TestCase):
         # Older apps still see the room as the title and the Bot as a prefix on the body.
         self.assertEqual(payload["title"], "Launch crew")
         self.assertEqual(payload["body"], "Forge: Staging is ready.")
-        self.assertLess(len(json.dumps(payload | {"gateway": "g" * 64})), 2222)
+        self.assertLessEqual(len(json.dumps(payload | {"gateway": "g" * 64})), push._READ_ROOM)
 
     def test_previews_off_hides_the_speaker(self):
         store.put_device("phone", DEVICE | {"previews": False})

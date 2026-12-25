@@ -69,7 +69,10 @@ final class GlanceWatcher {
     /// than stalling a launch.
     private func draw(_ looks: [Contact.ID: AvatarSnapshot.Look]) -> Bool {
         guard let store else { return false }
-        if let id = model.activeGateway?.id { try? store.writeGateway(id) }
+        if let gateway = model.activeGateway {
+            try? store.writeGateway(gateway.id)
+            try? store.writeShareKey(ShareTargets.key(for: gateway.address))
+        }
         guard looks != drawn else { return false }
         for (id, look) in looks.filter({ drawn[$0.key] != $0.value }).prefix(Self.drawnAtOnce) {
             if let contact = model.contacts.first(where: { $0.id == id }) {

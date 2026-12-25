@@ -212,8 +212,10 @@ struct GlanceGatewayTagTests {
         let store = GlanceStore(directory: root)
         try store.writePicture(Data([1]), for: "forge", dark: false)
         try store.writeGateway("home")
+        try store.writeShareKey("k1")
         store.keepPictures(of: ["forge"])
         #expect(store.gatewayTag() == "home")
+        #expect(store.shareKey() == "k1")
         #expect(store.picture(for: "forge", dark: false) == Data([1]))
     }
 }

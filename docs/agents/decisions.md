@@ -1232,8 +1232,10 @@ read at Hermes `2bd378ed1b`.
   sealed: no image, URL or new readable field goes to the relay or Apple. Local alerts draw the
   picture as the share sheet does; a push reads the PNG `GlanceWatcher` already writes, and only
   when the extension's App Group, the signature (on the Mac) and a gateway tag beside those
-  pictures all match. Messages only: "needs you", tasks, goals and routines stay as they are. A
-  room's title is the speaking Bot and the subtitle the room, once the plugin seals `speaker`.
+  pictures all match. The conversation ID is the share sheet's (`ShareTargets.conversationID`);
+  the app writes that key beside the pictures so a push can reuse it. Messages only: "needs
+  you", tasks, goals and routines stay as they are. A room's title is the speaking Bot and the
+  subtitle the room, once the plugin seals `speaker`.
   The Communication Notifications entitlement lands in a later signing change: a Mac build signed
   to run locally is killed at launch if it carries a restricted entitlement, and the extension
   needs the App Group in the same signing pass. Communication notifications break through the
