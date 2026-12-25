@@ -42,7 +42,9 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   questions asked since the snapshot. What arrives between that read and the attach is still lost,
   the same window the dashboard has. Hermes keeps a session's last 512 frames (fewer when they're
   large), and asking from further back returns none, only `truncated`: so the read starts 511 frames
-  back, then 127. A turn longer than that shows its reply so far from partway.
+  back, then 127. A window that does not include the running turn's `message.start` is not used
+  as the reply so far: the chat keeps a longer draft it already held when the tail continues it,
+  otherwise the reply so far stays empty until later deltas or `message.complete`.
 - **Coming back after a drop reads only what was missed,** then attaches without the transcript
   (`omit_messages`). The order matters: `session.events.since` sets the socket's replay cursor, and
   the resume writes the frames after it ahead of its answer. The frames from `since` are translated

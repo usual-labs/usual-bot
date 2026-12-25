@@ -180,3 +180,7 @@ iPhone opening loads in full instead (`opensOnReplayedDates`). A Bot's short lin
 (`message.interim`) is a reply in the transcript but never counts toward `unreadCount`, which only a
 finished turn raises: a copy saved after one shows no NEW line until a load places it from the
 read time.
+
+## A finished reply stays short when completion cannot tell the missing start (2026-12-25)
+
+A tail is left as it streamed when `message.complete` has no text, when the tail is not a suffix of that text, or when the text also holds a line already sealed earlier in the turn.

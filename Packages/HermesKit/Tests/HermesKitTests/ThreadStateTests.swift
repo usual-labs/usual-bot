@@ -110,6 +110,68 @@ struct ThreadStateTests {
         #expect(contents(state) == [.assistant("Whole reply")])
     }
 
+    /// A reconnect can leave only the tail of a running reply; `message.complete` still has the
+    /// last stretch, so the finished message is that stretch, once.
+    @Test func aTailReplyTakesTheCompletionsWholeText() {
+        var state = ThreadState()
+        state.apply(event("message.start"))
+        state.apply(event("message.delta", ["text": "…tail"]))
+        state.apply(event("message.delta", ["text": " more"]))
+        state.apply(event("message.complete", ["text": "The whole reply …tail more", "status": "complete"]))
+        #expect(contents(state) == [.assistant("The whole reply …tail more")])
+    }
+
+    /// What the Bot said before a tool is already sealed; completion's text is only the last
+    /// stretch, so that earlier line must not come back, and the last stretch is whole.
+    @Test func aTailAfterAToolDoesNotRepeatTheEarlierLine() {
+        var state = ThreadState()
+        state.apply(event("message.start"))
+        state.apply(event("message.delta", ["text": "Checking…"]))
+        state.apply(event("tool.start", ["tool_id": "t1", "name": "search", "context": "files"]))
+        state.apply(event("tool.complete", ["tool_id": "t1", "name": "search"]))
+        state.apply(event("message.delta", ["text": "…tail"]))
+        state.apply(event("message.delta", ["text": " more"]))
+        state.apply(event("message.complete", ["text": "The answer …tail more", "status": "complete"]))
+        #expect(
+            contents(state) == [
+                .assistant("Checking…"),
+                .activity([ToolStep(id: "t1", name: "search", context: "files", state: .done)]),
+                .assistant("The answer …tail more"),
+            ])
+    }
+
+    @Test func aStreamedReplyMatchingCompletionStaysOneMessage() {
+        var state = ThreadState()
+        state.apply(event("message.start"))
+        state.apply(event("message.delta", ["text": "Hello"]))
+        state.apply(event("message.delta", ["text": "!"]))
+        state.apply(event("message.complete", ["text": "Hello!", "status": "complete"]))
+        #expect(contents(state) == [.assistant("Hello!")])
+    }
+
+    @Test func anInterruptedOrPartialTailKeepsWhatStreamed() {
+        var interrupted = ThreadState()
+        interrupted.apply(event("message.start"))
+        interrupted.apply(event("message.delta", ["text": "…tail"]))
+        interrupted.apply(event("message.complete", ["text": "The whole reply …tail", "status": "interrupted"]))
+        #expect(contents(interrupted) == [.assistant("…tail"), .notice("Stopped")])
+
+        var cutOff = ThreadState()
+        cutOff.apply(event("message.start"))
+        cutOff.apply(event("message.delta", ["text": "…tail"]))
+        cutOff.apply(event("message.complete", ["text": "The whole reply …tail", "status": "partial"]))
+        #expect(
+            contents(cutOff) == [.assistant("…tail"), .notice("The reply may be incomplete.")])
+    }
+
+    @Test func aFailedTailKeepsTheErrorAndDropsTheFragment() {
+        var state = ThreadState()
+        state.apply(event("message.start"))
+        state.apply(event("message.delta", ["text": "…tail"]))
+        state.apply(event("message.complete", ["text": "Error: provider timed out", "status": "error"]))
+        #expect(contents(state) == [.notice("Error: provider timed out")])
+    }
+
     @Test func completionDoesNotRepeatInterimText() {
         var state = ThreadState()
         state.apply(event("message.start"))

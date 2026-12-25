@@ -56,6 +56,7 @@ struct AttachRaceTests {
             result: [
                 "replay_epoch": "e1", "truncated": false,
                 "events": [
+                    ["type": "message.start", "seq": 8, "admission_id": "a1", "payload": [:]],
                     ["type": "message.delta", "seq": 10, "admission_id": "a1", "payload": ["text": "Done"]],
                     // Read after the snapshot, so it's the live event's to show.
                     ["type": "message.delta", "seq": 11, "admission_id": "a1", "payload": ["text": "."]],
@@ -78,7 +79,10 @@ struct AttachRaceTests {
             1, method: "session.events.since",
             result: [
                 "replay_epoch": "e1", "truncated": false,
-                "events": [["type": "message.delta", "seq": 9, "admission_id": "a1", "payload": ["text": "On it"]]],
+                "events": [
+                    ["type": "message.start", "seq": 8, "admission_id": "a1", "payload": [:]],
+                    ["type": "message.delta", "seq": 9, "admission_id": "a1", "payload": ["text": "On it"]],
+                ],
             ])
         try await waitUntilOnMain { thread.isAttached }
 
@@ -170,6 +174,7 @@ struct AttachRaceTests {
             result: [
                 "replay_epoch": "e1", "truncated": false,
                 "events": [
+                    ["type": "message.start", "seq": 8, "admission_id": "a1", "payload": [:]],
                     ["type": "message.delta", "seq": 10, "admission_id": "a1", "payload": ["text": "Done"]],
                     ["type": "message.delta", "seq": 11, "admission_id": "a1", "payload": ["text": "."]],
                 ],

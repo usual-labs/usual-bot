@@ -617,9 +617,14 @@ public struct ThreadState: Equatable, Sendable, Codable {
             append(.notice((partial ? error : text ?? error) ?? String(localized: "The reply failed.")))
             failure = TurnFailure(failed: payload, noticeID: nextID - 1)
         } else if !streamed.isEmpty {
+            // A reconnect can leave only the tail of what streamed. On a finished turn, Hermes's
+            // `text` is the last stretch (`final_response`), so a tail that is its suffix is
+            // replaced — unless that text also holds a line already sealed earlier in the turn.
+            if status == "complete", let text { streamed = lastStretch(streamed, complete: text) }
             sealDraft()
-        } else if let text, !turnHasReply {
-            // Providers that don't stream send the whole reply here.
+        } else if let text, takesCompletion(text, status: status) {
+            // Providers that don't stream send the whole reply here. After a truncated re-attach
+            // the last stretch may also arrive only here, with earlier lines already sealed.
             append(.assistant(text))
         }
         keepProgress()
@@ -649,6 +654,46 @@ public struct ThreadState: Equatable, Sendable, Codable {
             if case .assistant = $0.content { return true }
             return false
         }
+    }
+
+    /// The last stretch of a finished turn: `complete` when what streamed is a proper suffix of
+    /// it and no earlier sealed reply of this turn is inside it; otherwise what streamed.
+    private func lastStretch(_ streamed: String, complete text: String) -> String {
+        guard text.count > streamed.count, text.hasSuffix(streamed), !earlierReply(in: text) else {
+            return streamed
+        }
+        return text
+    }
+
+    /// Whether a completion with nothing streaming should add its text: a turn with no reply yet,
+    /// or a finished turn whose last stretch is not already on screen and does not repeat a line
+    /// sealed earlier.
+    private func takesCompletion(_ text: String, status: String) -> Bool {
+        if !turnHasReply { return true }
+        guard status == "complete", !turnHasAssistant(text), !earlierReply(in: text) else { return false }
+        return true
+    }
+
+    private func earlierReply(in text: String) -> Bool {
+        items[min(turnStart, items.count)...].contains {
+            guard case .assistant(let said) = $0.content else { return false }
+            let trimmed = said.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !trimmed.isEmpty && text.contains(trimmed)
+        }
+    }
+
+    private func turnHasAssistant(_ text: String) -> Bool {
+        items[min(turnStart, items.count)...].contains { $0.content == .assistant(text) }
+    }
+
+    /// After a full load, a truncated replay is not the reply so far. Keep what this chat already
+    /// held when that is longer and the loaded tail continues it.
+    mutating func keepReplySoFar(from earlier: ThreadState) {
+        guard isRunning else { return }
+        let held = earlier.draft
+        let tail = draft
+        guard held.count > tail.count, tail.isEmpty || held.hasSuffix(tail) else { return }
+        streamed = held
     }
 
     /// The turn's to-do list and the helpers that finished, kept in the transcript. Helpers still
