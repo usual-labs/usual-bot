@@ -9,9 +9,6 @@
 	<array>
 		<string>$(AppIdentifierPrefix)$(BUNDLE_ID_PREFIX).UsualBot.push</string>
 	</array>
-	<!-- A message notification shows the Bot's picture. -->
-	<key>com.apple.developer.usernotifications.communication</key>
-	<true/>
 	<!-- Reads the Bot pictures the app leaves for the widgets. -->
 	<key>com.apple.security.application-groups</key>
 	<array>

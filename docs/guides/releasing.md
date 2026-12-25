@@ -12,7 +12,7 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
 1. A **paid Apple Developer Program membership**, with Push Notifications, Time Sensitive
    Notifications and Communication Notifications on for the App ID `labs.usual.UsualBot` (an
    approval's notification is time-sensitive; a message shows the Bot's picture). Communication
-   Notifications is also on for `labs.usual.UsualBot.NotificationService`.
+   Notifications goes on the app's App ID only, not the notification extension's.
 2. For sharing from other apps, the widgets and a push's Bot picture, in the
    [developer portal](https://developer.apple.com/account/resources/identifiers/list): the App
    Group `group.labs.usual.UsualBot`, the App IDs `labs.usual.UsualBot.Share`,
@@ -188,9 +188,8 @@ An Admin or the Account Holder makes these on a Mac, in the
    | Mac App Store Connect | `labs.usual.UsualBot.Widgets` | `PROFILE_MAC_WIDGETS` |
 
    The app's App ID needs Push Notifications, Time Sensitive Notifications and Communication
-   Notifications on, the notification extension's App ID needs Communication Notifications and
-   App Groups, and the app, the share extension, the widgets and the notification extension need
-   App Groups with `group.labs.usual.UsualBot` (setup steps 1–2). A profile made before a
+   Notifications on, and the app, the share extension, the widgets and the notification extension
+   need App Groups with `group.labs.usual.UsualBot` (setup steps 1–2). A profile made before a
    capability was turned on doesn't carry it: make the app's and the notification extension's
    profiles again after adding the group, Time Sensitive Notifications or Communication
    Notifications. The workflow reads each profile's name from the file, so name them as you like.
