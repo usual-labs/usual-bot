@@ -396,19 +396,23 @@ struct VideoPlanTests {
 
     /// Once every track has finished, `end` must not call `finishWriting` if the writer has
     /// already stopped: that call traps unless the writer is still writing.
-    @Test(.disabled("Spins when the input never becomes ready; being made deterministic in the follow-up"))
-    func finishingAfterTheWriterHasAlreadyStoppedDoesNotTrap() async throws {
+    ///
+    /// The track ends and the writer is cancelled in one block on the export's queue, so `end`,
+    /// queued by the track ending, always runs after the cancel. The encoder is never given a
+    /// frame, so the input, once ready, stays ready and the pump reads the whole clip in one go:
+    /// with real appends a fast encoder let the pump end the track and finish the writer first.
+    @Test func finishingAfterTheWriterHasAlreadyStoppedDoesNotTrap() async throws {
         let folder = try Self.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let clip = try await TestClip.make(seconds: 2, audio: false, in: folder)
+        let clip = try await TestClip.make(seconds: 1, audio: false, in: folder)
         let driven = Driven()
         let frames = Mutex(0)
         var hooks = VideoExport.Hooks()
         hooks.ticks = false
         hooks.schedule = { driven.schedule($0, $1, $2) }
-        hooks.append = { input, buffer in
+        hooks.append = { _, _ in
             frames.withLock { $0 += 1 }
-            return input.append(buffer)
+            return true
         }
         let export = VideoExport(
             asset: AVURLAsset(url: clip), output: folder.appending(path: "out.mp4"), step: .hd, progress: { _ in },
@@ -427,31 +431,16 @@ struct VideoPlanTests {
         // Read the writer off the export's queue: `writerForTesting` syncs on that queue.
         let writer = Driven.WriterBox(export.writerForTesting)
         let pump = driven.pumps.withLock { $0[0] }
-        while frames.withLock({ $0 }) < 30 {
-            // Every round puts a frame in or waits, bounded, for the input: a ready input that
-            // takes nothing means the track ended, and would otherwise loop here for ever.
-            let tookNothing = await driven.onQueue { () -> Bool in
-                while pump.input.isReadyForMoreMediaData && frames.withLock({ $0 }) < 30 {
-                    let had = frames.withLock { $0 }
-                    pump.pump()
-                    if frames.withLock({ $0 }) == had && pump.input.isReadyForMoreMediaData { return true }
-                }
-                return false
-            }
-            if tookNothing {
-                Issue.record("The input was ready but the export put no frame in, at \(frames.withLock { $0 }) frames")
-                return
-            }
-            if frames.withLock({ $0 }) < 30 {
-                try await driven.waitUntilReady(pump.input, of: writer)
-            }
-        }
         try await driven.waitUntilReady(pump.input, of: writer)
-        await driven.onQueue {
-            // The last sample is in; this pump ends the track and queues `end`.
+        let statusBeforeCancel = await driven.onQueue { () -> AVAssetWriter.Status? in
+            // Every frame goes in and the reader runs out: the track ends and queues `end`.
             pump.pump()
+            let status = writer.writer?.status
             writer.writer?.cancelWriting()
+            return status
         }
+        #expect(frames.withLock { $0 } == 15)
+        #expect(statusBeforeCancel == .writing)
         try await waitUntil(seen: { "the export never ended after the writer was cancelled" }) {
             ended.withLock { $0 }
         }
