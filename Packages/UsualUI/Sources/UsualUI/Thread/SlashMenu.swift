@@ -78,7 +78,11 @@ struct SuggestionMenu: View {
                 proxy.scrollTo(items[index].id)
             }
         }
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14))
+        #if os(macOS)
+            .composerOverBox()
+        #else
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14))
+        #endif
     }
 
     @ViewBuilder private func row(_ item: Suggestion) -> some View {

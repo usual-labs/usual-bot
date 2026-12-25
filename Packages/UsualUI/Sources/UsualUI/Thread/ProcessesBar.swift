@@ -39,7 +39,11 @@ struct ProcessesBar: View {
         .padding(.leading, 14)
         .padding(.trailing, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        #if os(macOS)
+            .composerOverBox()
+        #else
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        #endif
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Background commands"))
         // The last one ending closes it, so the next one starts closed.

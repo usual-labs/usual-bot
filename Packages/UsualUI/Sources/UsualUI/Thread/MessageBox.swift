@@ -683,7 +683,16 @@ struct MessageBox: View {
             #else
                 .modifier(TrayAbove(tray: tray, grows: false, height: .constant(0)))
             #endif
-            .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
+            #if os(macOS)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: cornerRadius))
+                .overlay {
+                    RoundedRectangle(cornerRadius: cornerRadius)
+                    .strokeBorder(Theme.boxEdge, lineWidth: 1)
+                    .allowsHitTesting(false)
+                }
+            #else
+                .glassEffect(Self.glass, in: RoundedRectangle(cornerRadius: cornerRadius))
+            #endif
             #if os(macOS)
                 // The tray grows out of the box as the chat moves up for it; under Reduce Motion
                 // it only fades, with its room in one step.
