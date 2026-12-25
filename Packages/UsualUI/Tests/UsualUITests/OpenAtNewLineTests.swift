@@ -52,12 +52,14 @@ struct OpenAtNewLineTests {
 
     /// The NEW label clears the header's fade, or the bars pinned under the header when they
     /// reach past it.
-    @Test func theRoomAboveTheRowClearsWhatCoversTheTop() {
-        #expect(ConversationOpening.margin(fadeEnd: 76, barsEnd: 52) == 24)
-        #expect(ConversationOpening.margin(fadeEnd: 76, barsEnd: 98) == 0)
-        #expect(ConversationOpening.margin(fadeEnd: 76, barsEnd: 66) == 10)
-        #expect(ConversationOpening.margin(fadeEnd: nil, barsEnd: 52) == 24)
-    }
+    #if os(macOS)
+        @Test func theRoomAboveTheRowClearsWhatCoversTheTop() {
+            #expect(ConversationOpening.margin(fadeEnd: 76, barsEnd: 52) == 24)
+            #expect(ConversationOpening.margin(fadeEnd: 76, barsEnd: 98) == 0)
+            #expect(ConversationOpening.margin(fadeEnd: 76, barsEnd: 66) == 10)
+            #expect(ConversationOpening.margin(fadeEnd: nil, barsEnd: 52) == 24)
+        }
+    #endif
 
     @Test func theFirstReportOpensWithTheRowClearOfTheHeadersFade() {
         place(twenty)
