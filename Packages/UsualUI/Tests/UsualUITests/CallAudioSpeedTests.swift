@@ -92,6 +92,15 @@ struct CallAudioSpeedTests {
         }
     }
 
+    @Test func oneSeventyFiveSetsTheNodeRateWithoutBypass() {
+        withSpeed(1.75) {
+            let audio = CallAudio(testingPlayback: MuteSwitch())
+            GatewayCall.speedGatewayVoice(audio)
+            #expect(audio.playbackRate == Float(1.75))
+            #expect(!audio.timePitchBypassed)
+        }
+    }
+
     @Test func gatewayStartTurnsTheSavedSpeedOn() {
         withSpeed(1.5) {
             let audio = CallAudio(testingPlayback: MuteSwitch())

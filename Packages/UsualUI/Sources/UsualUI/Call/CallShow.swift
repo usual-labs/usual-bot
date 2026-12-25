@@ -29,6 +29,24 @@
             ProcessInfo.processInfo.environment["USUALBOT_SHOW_CALL"].flatMap(State.init(rawValue:))
         }
 
+        /// Which engine's settings rows this held call stands in for. `-callEngine` is the same
+        /// launch argument `CallFeed` reads; `USUALBOT_SHOW_CALL_ENGINE` is the environment form.
+        /// Neither writes the stored engine. Default is on-device, as the rows were before.
+        static var standIn: CallSettings.Engine {
+            let environment = ProcessInfo.processInfo.environment["USUALBOT_SHOW_CALL_ENGINE"]
+            let argument =
+                UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["callEngine"] as? String
+            switch environment ?? argument {
+            case "gateway": return .gateway
+            case "gpt-live": return .gptLive
+            default: return .onDevice
+            }
+        }
+
+        /// Made-up GPT-Live voice and model for the held call's read-only row.
+        static let liveStatus = VoiceLiveStatus(
+            mode: "gpt-live", available: true, model: "gpt-realtime", voice: "Marin")
+
         private static var started = false
 
         /// The held call, once a launch, for the first chat that can call.
