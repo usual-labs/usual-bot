@@ -1647,6 +1647,7 @@ read at Hermes `2bd378ed1b`.
 - **⌘F finds in the open chat or room;** ⌘K stays the search across chats, and ⌘F falls back to
   it when no chat is open. ⌘G and ⇧⌘G go further back and forward, as Return and Shift-Return do
   in the bar.
+- **Mac Find and ⌘K colour the field's own placeholder `Theme.macPlaceholderInk`** (light `#4E4E4E`, dark `#9E9E9E`), because `secondaryInk` drew under 4.5:1 on Search's light fill and this stays lighter than typed text; a drawn placeholder was dropped after it stayed under a half-typed accent that AppKit already hides the field's own placeholder for.
 - **Find matches the query as one phrase; ⌘K matches every word in any order.** Find is for
   "where did it say this", and readers expect Safari's, Notes' and Telegram's Find: the characters
   as typed, ignoring case, accents and width, any white space for any white space, starting or

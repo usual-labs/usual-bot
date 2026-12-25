@@ -61,6 +61,7 @@
                 TextField("Search chats, messages and actions", text: $query)
                     .textFieldStyle(.plain)
                     .textInputTint()
+                    .macPlaceholderInk()
                     .scaledFont(size: 15)
                     .focused($fieldIsFocused)
                     .padding(.horizontal, 18)

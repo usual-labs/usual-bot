@@ -121,6 +121,8 @@ private struct FindBar: View {
                         .drawnPlaceholder(findPrompt, text: finder.query)
                         .textInputAutocapitalization(.never)
                         .submitLabel(.search)
+                    #else
+                        .macPlaceholderInk()
                     #endif
                     .focused($focused)
                     .onSubmit { finder.step(by: 1) }
@@ -174,7 +176,8 @@ private struct FindBar: View {
 
     private var title: LocalizedStringKey { isRoom ? "Find in this room" : "Find in this chat" }
     /// iPhone ignores a prompt's colour on this field, so it has no system placeholder and draws
-    /// ours. The Mac keeps the system's: we can't tell there when an input method is composing.
+    /// ours. The Mac keeps the field's own placeholder, coloured on the AppKit field, so a
+    /// half-typed accent hides it as AppKit already does.
     private var fieldTitle: LocalizedStringKey {
         #if os(iOS)
             ""
