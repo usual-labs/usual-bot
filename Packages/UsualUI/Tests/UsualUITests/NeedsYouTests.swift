@@ -13,11 +13,16 @@ struct NeedsYouTests {
 
     // MARK: - Which rows, in which order, and the count
 
+    @Test func theDemoListsTheBotsMissingThePlugin() {
+        let model = AppModel.demo(now: now)
+        #expect(NeedsYou.items(in: model).contains { $0.id == "plugin-missing" })
+    }
+
     @Test func everythingWorthDoingIsListedInItsOrderAndCounted() {
         let model = AppModel.demo(now: now)
         #expect(
             NeedsYou.items(in: model) == [
-                .worthDoing(.notifications(isUpdate: false)),
+                .worthDoing(.pluginMissing(profiles: ["atlas", "ops"])),
                 .worthDoing(.hermesUpdate(version: "0.23.7", current: "0.23.6")),
                 .worthDoing(.configProblems(count: 1)),
                 .worthDoing(.pluginUpdates(count: 1)),
@@ -58,7 +63,69 @@ struct NeedsYouTests {
 
     @Test func setUpRowsComeAfterWhatIsWorthDoingAndAreNotCounted() {
         #expect(NeedsYouItem.browser.isSetUp)
+        #expect(NeedsYouItem.worthDoing(.usualPluginUpdate(version: "0.22.0")).isSetUp)
         #expect(!NeedsYouItem.worthDoing(.thisMacOnly).isSetUp)
+        #expect(!NeedsYouItem.worthDoing(.pluginMissing(profiles: ["ops"])).isSetUp)
+    }
+
+    @Test func theQuietUpdateComesAfterTheSeparatorAndIsNotCounted() {
+        let model = AppModel.demo(now: now)
+        model.showDemoNeeds(.one)
+        model.showDemoPlugin(.update)
+        let items = NeedsYou.items(in: model)
+        #expect(items.first == .worthDoing(.hermesUpdate(version: "0.23.7", current: "0.23.6")))
+        #expect(items.contains(.worthDoing(.usualPluginUpdate(version: UsualPlugin.version))))
+        #expect(items.first { $0.isSetUp } == .worthDoing(.usualPluginUpdate(version: UsualPlugin.version)))
+        #expect(NeedsYou.count(in: model) == 1)
+        #expect(model.worthDoingCount == 1)
+    }
+
+    @Test func missingBrokenAndRestartEachCountAndHealthyDoesNot() {
+        let model = AppModel.demo(now: now)
+        model.showDemoPlugin(.missingOne)
+        #expect(NeedsYou.count(in: model) == 4)
+        model.showDemoPlugin(.broken)
+        #expect(model.worthDoing.first == .pluginBroken(profiles: ["default"]))
+        model.showDemoPlugin(.restart)
+        #expect(model.worthDoing.first == .pluginRestart(notificationsAway: false))
+        model.showDemoPlugin(.healthy)
+        #expect(!model.worthDoing.contains { if case .pluginMissing = $0 { true } else { false } })
+        #expect(!model.worthDoing.contains { if case .pluginBroken = $0 { true } else { false } })
+    }
+
+    // MARK: - Words
+
+    @Test func missingBrokenRestartAndUpdateUseTheApprovedTitles() {
+        let names = ["atlas": "Atlas", "ops": "Ops", "forge": "Forge", "scribe": "Scribe", "tutor": "Tutor"]
+        let bot: (String) -> String = { names[$0] ?? $0 }
+        #expect(NeedsYou.title(.pluginMissing(profiles: ["ops"]), bot: bot) == "No plugin in Ops")
+        #expect(NeedsYou.title(.pluginMissing(profiles: ["atlas", "ops"]), bot: bot) == "No plugin in 2 Bots")
+        #expect(
+            NeedsYou.title(.pluginMissing(profiles: ["atlas", "ops", "forge", "scribe", "tutor"]), bot: bot)
+                == "No plugin in 5 Bots")
+        #expect(NeedsYou.title(.pluginMissing(profiles: ["default"]), bot: bot) == "No Usual Bot plugin")
+        #expect(
+            NeedsYou.title(.pluginMissing(profiles: ["default", "ops"]), bot: bot) == "No Usual Bot plugin")
+        #expect(NeedsYou.title(.pluginBroken(profiles: ["default"]), bot: { _ in "Hermes" }) == "Plugin broken")
+        #expect(NeedsYou.title(.pluginBroken(profiles: ["atlas", "ops"]), bot: bot) == "Plugin broken")
+        #expect(NeedsYou.title(.pluginRestart(notificationsAway: false), bot: bot) == "Restart to finish")
+        #expect(
+            NeedsYou.title(.pluginRestart(notificationsAway: true), bot: bot) == "Notifications think you're away")
+        #expect(NeedsYou.title(.usualPluginUpdate(version: "0.22.0"), bot: bot) == "Usual Bot plugin")
+    }
+
+    @Test func theTooltipAndVoiceOverNameEveryBot() {
+        let names = ["atlas": "Atlas", "ops": "Ops", "forge": "Forge"]
+        let bot: (String) -> String = { names[$0] ?? $0 }
+        #expect(NeedsYou.names(["atlas", "ops"], bot: bot) == "Atlas and Ops")
+        #expect(NeedsYou.names(["atlas", "ops", "forge"], bot: bot) == "Atlas, Ops and Forge")
+        #expect(NeedsYou.names(["ops-east"], bot: { $0 == "ops-east" ? "Ops East" : $0 }) == "Ops East")
+        #expect(
+            NeedsYou.accessibilityTitle(.pluginMissing(profiles: ["atlas", "ops"]), bot: bot)
+                == "No plugin in 2 Bots: Atlas and Ops")
+        #expect(NeedsYou.and(["Atlas"]) == "Atlas")
+        #expect(NeedsYou.and(["Atlas", "Ops"]) == "Atlas and Ops")
+        #expect(NeedsYou.and(["Atlas", "Ops", "Forge"]) == "Atlas, Ops and Forge")
     }
 
     // MARK: - Each row's message
@@ -80,14 +147,45 @@ struct NeedsYouTests {
     @Test func thePluginGoesOnTheMainBotWhichTheOthersShare() {
         let model = AppModel.demo(now: now)
         #expect(
-            NeedsYou.message(.worthDoing(.notifications(isUpdate: false)), in: model)
+            NeedsYou.message(.worthDoing(.pluginMissing(profiles: ["default"])), in: model)
                 == "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
                 + Self.restart)
         #expect(
-            NeedsYou.message(.worthDoing(.notifications(isUpdate: true)), in: model)
+            NeedsYou.message(.worthDoing(.usualPluginUpdate(version: UsualPlugin.version)), in: model)
                 == "Update the Usual Bot plugin to its newest version on the main Bot (Hermes profile `default`), which the other Bots share. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
                 + Self.restart)
         #expect(BotRestart.askForIt == Self.restart)
+    }
+
+    @Test func missingInOtherBotsNamesEachAndAsksToInstallThereToo() {
+        let model = AppModel.demo(now: now)
+        #expect(
+            NeedsYou.message(.worthDoing(.pluginMissing(profiles: ["ops"])), in: model)
+                == "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share, and on Ops (Hermes profile `ops`), which doesn't have it. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
+                + Self.restart)
+        #expect(
+            NeedsYou.message(.worthDoing(.pluginMissing(profiles: ["atlas", "ops"])), in: model)
+                == "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share, and on Atlas (Hermes profile `atlas`) and Ops (Hermes profile `ops`), which don't have it. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
+                + Self.restart)
+        let home = AppModel.demo(now: now)
+        home.showDemoHome()
+        guard case .pluginMissing(let profiles) = home.worthDoing.first else {
+            Issue.record("Home's demo should name missing Bots on Home")
+            return
+        }
+        let shown = NeedsYou.names(profiles, bot: { home.botName(profile: $0) })
+        #expect(shown == NeedsYou.and(profiles.map { home.botName(profile: $0) }))
+        for profile in profiles {
+            #expect(shown.contains(home.botName(profile: profile)))
+            #expect(!shown.contains(profile) || home.botName(profile: profile) == profile)
+            let named = "\(home.botName(profile: profile)) (Hermes profile `\(profile)`)"
+            let draft = NeedsYou.message(.worthDoing(.pluginMissing(profiles: profiles)), in: home)
+            #expect(draft?.contains(named) == true)
+        }
+        #expect(
+            NeedsYou.message(.worthDoing(.pluginBroken(profiles: ["default"])), in: model)
+                == "The Usual Bot plugin is installed on the main Bot (Hermes profile `default`) but doesn't work: its settings page answers with an error. Find out why and fix it. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
+                + Self.restart)
     }
 
     @Test func aRestartOwedIsTheAppsToDoAndDraftsNothing() {
@@ -181,16 +279,32 @@ struct NeedsYouTests {
     @Test func withNoMainBotAskHermesOpensOnTheMessageAsItIs() throws {
         let model = AppModel.demo(now: now)
         #expect(model.mainBotState == .missing)
-        let item = NeedsYouItem.worthDoing(.hermesUpdate(version: "0.23.7", current: "0.23.6"))
+        let item = NeedsYouItem.worthDoing(.pluginMissing(profiles: ["atlas", "ops"]))
         #expect(NeedsYou.draft(item, in: model))
         #expect(model.askHermesRequest?.message == NeedsYou.message(item, in: model))
         #expect(model.requestedContactID == nil)
+        let update = NeedsYouItem.worthDoing(.hermesUpdate(version: "0.23.7", current: "0.23.6"))
+        #expect(NeedsYou.draft(update, in: model))
+        #expect(model.askHermesRequest?.message == NeedsYou.message(update, in: model))
     }
 
     @Test func iPhoneCantConnectDraftsNothing() {
         let model = AppModel.demo(now: now)
         #expect(!NeedsYou.draft(.worthDoing(.thisMacOnly), in: model))
         #expect(model.askHermesRequest == nil)
+    }
+
+    @Test func theGearCountEqualsWorthDoingAndIsZeroWithOnlyTheUpdate() {
+        let model = AppModel.demo(now: now)
+        #expect(model.worthDoingCount == NeedsYou.count(in: model))
+        #expect(model.worthDoingCount == 4)
+        model.showDemoNeeds(.one)
+        model.showDemoPlugin(.update)
+        #expect(model.worthDoing.contains(.usualPluginUpdate(version: UsualPlugin.version)))
+        #expect(model.worthDoingCount == 1)
+        model.showDemoNeeds(.none)
+        model.showDemoPlugin(.update)
+        #expect(model.worthDoingCount == 0)
     }
 }
 

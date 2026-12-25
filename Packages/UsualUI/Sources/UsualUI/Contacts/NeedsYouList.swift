@@ -42,7 +42,11 @@
                     Text(title(item)).foregroundStyle(Theme.ink)
                 } detail: {
                     if item.isSetUp {
-                        Text("Set up").zoomedFrame(width: 71)
+                        if case .worthDoing(.usualPluginUpdate) = item {
+                            Text(quietVerb(item)).foregroundStyle(Theme.secondaryInk)
+                        } else {
+                            Text(quietVerb(item)).foregroundStyle(Theme.secondaryInk).zoomedFrame(width: 71)
+                        }
                     } else {
                         // Drawn, not a nested button: the whole row is the button.
                         Text(verb(item))
@@ -55,7 +59,8 @@
                     }
                 }
             }
-            .accessibilityLabel(Text(title(item)))
+            .tip(help(item), hint: false)
+            .accessibilityLabel(Text(accessibilityTitle(item)))
             .accessibilityHint(Text(hint(item)))
             .accessibilityAddTraits(.isButton)
         }
@@ -64,22 +69,8 @@
 
         private func title(_ item: NeedsYouItem) -> String {
             switch item {
-            case .worthDoing(.hermesUpdate(let version, _)):
-                version.map { String(localized: "Hermes \($0) is out") } ?? String(localized: "A Hermes update is out")
-            case .worthDoing(.notifications(let isUpdate)):
-                // Short enough to sit beside the button at 260 pt; "…isn't installed" wasn't.
-                isUpdate ? String(localized: "New Usual Bot plugin") : String(localized: "No Usual Bot plugin")
-            case .worthDoing(.pluginUpdates):
-                pluginUpdates > 0
-                    ? String(AttributedString(localized: "^[\(pluginUpdates) plugin update](inflect: true)").characters)
-                    : String(localized: "A plugin needs a look")
-            case .worthDoing(.configProblems(let count)):
-                String(AttributedString(localized: "^[\(count) config problem](inflect: true)").characters)
-            case .worthDoing(.thisMacOnly): String(localized: "iPhone can't connect")
-            case .worthDoing(.pluginRestart(let away)):
-                away
-                    ? String(localized: "Notifications think you're away")
-                    : String(localized: "Restart Hermes to finish the update")
+            case .worthDoing(let row):
+                NeedsYou.title(row, bot: { model.botName(profile: $0) }, pluginUpdates: pluginUpdates)
             case .browser: String(localized: "Bot's Browser is off")
             }
         }
@@ -91,13 +82,18 @@
         /// here, opens Settings › Gateway, which says so).
         private func verb(_ item: NeedsYouItem) -> LocalizedStringKey {
             switch item {
-            case .worthDoing(.notifications(let isUpdate)): isUpdate ? "Update" : "Install"
+            case .worthDoing(.pluginMissing), .worthDoing(.pluginBroken), .worthDoing(.configProblems):
+                "Fix"
             case .worthDoing(.pluginUpdates): pluginUpdates > 0 ? "Update" : "Fix"
-            case .worthDoing(.configProblems): "Fix"
             case .worthDoing(.thisMacOnly): "How"
             case .worthDoing(.pluginRestart): model.checkup.canRestart ? "Restart" : "Show"
             default: "Update"
             }
+        }
+
+        private func quietVerb(_ item: NeedsYouItem) -> LocalizedStringKey {
+            if case .worthDoing(.usualPluginUpdate) = item { return "Update" }
+            return "Set up"
         }
 
         private func hint(_ item: NeedsYouItem) -> String {
@@ -109,12 +105,31 @@
             }
         }
 
+        private func help(_ item: NeedsYouItem) -> String {
+            switch item {
+            case .worthDoing(.pluginMissing(let profiles)), .worthDoing(.pluginBroken(let profiles)):
+                NeedsYou.names(profiles, bot: { model.botName(profile: $0) })
+            case .worthDoing(.usualPluginUpdate(let version)):
+                version
+            default: ""
+            }
+        }
+
+        private func accessibilityTitle(_ item: NeedsYouItem) -> String {
+            switch item {
+            case .worthDoing(let row):
+                NeedsYou.accessibilityTitle(row, bot: { model.botName(profile: $0) })
+            case .browser: title(item)
+            }
+        }
+
         private func symbol(_ item: NeedsYouItem) -> String {
             switch item {
             case .worthDoing(.hermesUpdate): "arrow.down.circle"
-            case .worthDoing(.notifications): "bell"
+            case .worthDoing(.pluginMissing), .worthDoing(.pluginBroken), .worthDoing(.usualPluginUpdate),
+                .worthDoing(.pluginUpdates):
+                "puzzlepiece.extension"
             case .worthDoing(.pluginRestart): "arrow.clockwise"
-            case .worthDoing(.pluginUpdates): "puzzlepiece.extension"
             case .worthDoing(.configProblems): "exclamationmark.triangle"
             case .worthDoing(.thisMacOnly): "iphone"
             case .browser: "globe"
