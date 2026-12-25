@@ -169,6 +169,7 @@
 				5B0B00000000000000000802 /* Frameworks */,
 				5B0B00000000000000000803 /* Resources */,
 				5B0B0000000000000000A004 /* Embed Foundation Extensions */,
+				5B0B00000000000000000804 /* Set CFBundleName */,
 			);
 			buildRules = (
 			);
@@ -339,6 +340,30 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		5B0B00000000000000000804 /* Set CFBundleName */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/scripts/set-mac-bundle-name.sh",
+			);
+			name = "Set CFBundleName";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/set-mac-bundle-name.stamp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/scripts/set-mac-bundle-name.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		5B0B00000000000000000801 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -406,12 +431,18 @@
 		5B0B00000000000000000921 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				// The Set CFBundleName script rewrites the plist Xcode just wrote. The sandbox
+				// treats that file as read-only, and naming it as an output collides with ProcessInfoPlistFile.
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 			};
 			name = Debug;
 		};
 		5B0B00000000000000000922 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				// The Set CFBundleName script rewrites the plist Xcode just wrote. The sandbox
+				// treats that file as read-only, and naming it as an output collides with ProcessInfoPlistFile.
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 			};
 			name = Release;
 		};
