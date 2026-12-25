@@ -70,10 +70,15 @@ struct TranscriptView: View, @MainActor Equatable {
             },
             fillEarlier: {
                 window.fill(
+                    window.fillLotNow(
+                        in: items, including: target, shown: shown, exchanges: exchanges),
                     in: items, including: target, shown: shown, exchanges: exchanges)
             },
             needsFill: {
                 window.needsFill(in: items, including: target, shown: shown, exchanges: exchanges)
+            },
+            leavesEarlier: {
+                window.windowLeavesEarlier(in: items, shown: shown)
             },
             loadEarlier: {
                 window.loadEarlier(in: items, including: target, shown: shown, exchanges: exchanges)

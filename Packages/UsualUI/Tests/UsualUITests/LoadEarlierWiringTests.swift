@@ -99,6 +99,52 @@
             }
         }
 
+        /// No rows are added above while a live scroll is under way.
+        @Test func rowsAreNotAddedAboveWhileTheScrollIsMoving() async throws {
+            show()
+            let newest = try #require(items.last?.id)
+            try await wait("the newest") { built.contains(newest) }
+            let scroll = try #require(scrollView())
+            // Hold the fill before it can finish: a live scroll is a finger down or a coast.
+            scroll.startLiveScroll()
+            let held = built.count
+            #expect(held < min(TranscriptWindow.held, items.count), "the fill finished before the scroll")
+            try await pass(0.6)
+            #expect(built.count == held, "rows came in above while the scroll was moving: \(held) → \(built.count)")
+            scroll.scroll(toOffset: max(scroll.viewport.offset - 200, 0))
+            window.contentView?.layoutSubtreeIfNeeded()
+            #expect(built.count == held, "rows came in above during the scroll: \(held) → \(built.count)")
+            scroll.endLiveScroll()
+            try await wait("the fill at rest") {
+                built.count >= min(TranscriptWindow.held, items.count)
+            }
+        }
+
+        /// Resting at the built edge while the window is still filling: the rest arrives above,
+        /// and the row on screen keeps its frame.
+        @Test func restingAtTheBuiltEdgeKeepsTheRowsOnScreen() async throws {
+            show()
+            let newest = try #require(items.last?.id)
+            try await wait("the newest") { built.contains(newest) }
+            let scroll = try #require(scrollView())
+            // Hold the fill, then reach the edge and rest, and measure before the rest arrives.
+            scroll.startLiveScroll()
+            scroll.scroll(toOffset: 0)
+            window.contentView?.layoutSubtreeIfNeeded()
+            scroll.endLiveScroll()
+            window.contentView?.layoutSubtreeIfNeeded()
+            #expect(built.count < min(TranscriptWindow.held, items.count), "the fill finished before the edge")
+            let before = try #require(onScreen(scroll).first)
+            let builtBefore = built.count
+            try await wait("the rest of the window") { built.count >= min(TranscriptWindow.held, items.count) }
+            try await pass(0.3)
+            let after = try #require(scroll.anchor?.top(of: before.id))
+            #expect(built.count > builtBefore)
+            #expect(
+                abs((after - scroll.viewport.offset) - before.place) < 1.5,
+                "row \(before.id) moved from \(before.place) to \(after - scroll.viewport.offset)")
+        }
+
         @Test func aPressKeepsTheRowInSightWhereItWas() async throws {
             try await opened()
             let scroll = try #require(scrollView())

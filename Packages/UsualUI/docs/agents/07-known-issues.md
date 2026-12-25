@@ -158,13 +158,22 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   alone, 910–1,020 with neither). A text view of another kind in a long list needs the same.
 - **Earlier messages come in only at rest, and only from the opening fill or Load earlier messages.**
   A chat opens on its newest 12 rows, then fills to 150 shown rows while nothing is moving.
-  Scrolling never adds older rows: a fling to the top of what's built ends there. On iPhone the
-  fill and a press add rows above and `ConversationScrollState` moves the offset by the growth,
-  so the same message stays put; that move runs only while `isScrollingByHand` is false, because
-  setting the position from code ends a fling. The Mac moves nothing (`WholePixelStack`). A
-  shown chat does not drop rows above: the fill would put them back. A hidden kept chat still
-  gives rows beyond the kept screens back, and the fill at rest restores the window when it is
-  shown again. Later rows below a far jump still come in as you scroll down (`nearsBottom`).
+  `mayAddEarlier` is false while a finger is down or the view is coasting, so no lot is built
+  above then. Scrolling never adds older rows: a fling to the top of what's built ends there.
+  On iPhone the fill and a press add rows above and `ConversationScrollState` moves the offset
+  by the growth, so the same message stays put; that move runs only while `isScrollingByHand`
+  is false, because setting the position from code ends a fling. Resting at the built edge, the
+  rest of the window arrives above and the rows on screen keep their place. The fill must keep
+  waiting for that growth: clearing the wait before a long lot had laid out left the offset
+  at the top and pushed the rows the reader was looking at off screen (December 2026).
+  Loading shows only while older rows of the window are unbuilt and the reader is within a
+  screen of that edge. Leaving the chat cancels the fill's wait and lets that wait go: the
+  tracker outlives the view, and a cancelled wait left in place kept the next visit from
+  filling, so a fling to the top stayed on Loading (iPhone Simulator, December 2026).
+  The Mac moves nothing (`WholePixelStack`). A shown chat does not drop
+  rows above: the fill would put them back. A hidden kept chat still gives rows beyond the
+  kept screens back, and the fill at rest restores the window when it is shown again. Later
+  rows below a far jump still come in as you scroll down (`nearsBottom`).
 - **On iPhone, geometry after a move can still carry the old offset.** `position.scrollTo` lands a layout
   later, so the next `onScrollGeometryChange` may report the new height with the offset from
   before the move. The next fill lot or press waits until the move is reported (`movingAbove`).

@@ -113,6 +113,28 @@ struct LoadEarlierMessagesTests {
         #expect(window.shownCount(in: items) == 150)
     }
 
+    /// No rows are added above while a finger is down or the view is coasting.
+    @Test func rowsAreNotAddedAboveWhileTheScrollIsMoving() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.scrollingByHand(true)
+        #expect(!state.mayAddEarlier)
+        _ = state.scrollingByHand(true, touching: true)
+        #expect(!state.mayAddEarlier)
+        _ = state.scrollingByHand(false)
+        #expect(state.mayAddEarlier)
+    }
+
+    /// A chat whose true start is inside the window never shows Loading, even at the built edge.
+    @Test func aFortyMessageChatNeverShowsLoading() {
+        let items = items(0..<40)
+        var window = TranscriptWindow()
+        window.reset(items)
+        #expect(window.needsFill(in: items))
+        #expect(!window.showsLoading(in: items, nearEdge: true))
+        #expect(!window.showsLoading(in: items, nearEdge: false))
+    }
+
     /// iPhone: rows coming in above while a scroll is under way must not move the offset.
     @Test func rowsComingInAboveDoNotMoveAScrollUnderWay() {
         var state = ConversationScrollState()
@@ -126,16 +148,15 @@ struct LoadEarlierMessagesTests {
         #expect(state.update(.init(contentHeight: 9_000, height: 700, offset: 470)) == nil)
     }
 
-    /// At the top at rest, a fill lot leaves the button's place on screen.
-    @Test func fillingAtTheTopKeepsTheButtonInPlace() {
+    /// At the top at rest, the rest of the window arrives above and the rows on screen stay.
+    @Test func restingAtTheBuiltEdgeKeepsTheRowsOnScreen() {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 800))
         _ = state.scrollingByHand(true)
         _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 0))
         _ = state.scrollingByHand(false)
-        state.addingAbove(holdsTop: true)
-        // The taller content reported away from the top is put back there.
-        #expect(state.update(.init(contentHeight: 2_400, height: 700, offset: 900)) == 0)
+        state.addingAbove()
+        #expect(state.update(.init(contentHeight: 2_400, height: 700, offset: 0)) == 900)
     }
 
     /// A press at the top keeps the row that was under the button, so older rows land above it.

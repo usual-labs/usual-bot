@@ -29,7 +29,7 @@ struct LoadEarlierMessagesButton: View {
         #endif
         .foregroundStyle(Theme.ink)
         .allowsHitTesting(!loading)
-        .accessibilityLabel(Text("Load earlier messages"))
+        .accessibilityLabel(Text(loading ? "Loading earlier messages" : "Load earlier messages"))
         .accessibilityAddTraits(.isButton)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 4)

@@ -25,6 +25,8 @@ struct ConversationScroll<Content: View>: View {
     var fillEarlier: () -> Bool = { false }
     /// Whether the opening window still has rows to fill in at rest.
     var needsFill: () -> Bool = { false }
+    /// Whether the finished window still leaves older rows above it. A short chat does not.
+    var leavesEarlier: () -> Bool = { false }
     /// Adds the next 150 shown rows from the button; `false` when there are no more.
     var loadEarlier: () -> Bool = { false }
     /// Whether there are earlier messages still in memory above the window.
@@ -295,8 +297,10 @@ struct ConversationScroll<Content: View>: View {
             .onAppear { settledReload = reload }
             .onDisappear {
                 tracker.earlierSoon?.cancel()
-                // Let go of, not only stopped: the tracker outlives the view, and a lot still
-                // waited for would hold back every later one when it's back.
+                // Let go of, not only stopped: the tracker outlives the view, and a fill still
+                // waiting would hold back every later one when the chat is shown again. The
+                // cancelled task must not clear a fill started after that (`fillOpening`).
+                tracker.earlierSoon = nil
                 tracker.laterSoon?.cancel()
                 tracker.laterSoon = nil
                 _ = tracker.state.addedBelow()
@@ -488,10 +492,17 @@ struct ConversationScroll<Content: View>: View {
         #endif
     }
 
-    /// The button at the top of what's built, or Loading while the fill or a press is under way.
+    /// The button at the top of what's built, or Loading while a press is under way, or while
+    /// the fill is unfinished and the reader is within a screen of the built edge. A chat whose
+    /// true start is inside the window shows neither: nothing at the top reserves space that
+    /// later collapses.
     @ViewBuilder private var earlierControl: some View {
-        if needsFill() || hasEarlier() || loadingEarlier {
-            LoadEarlierMessagesButton(loading: loadingEarlier || needsFill()) {
+        // A short chat's fill must not put a control at the top that later vanishes and shifts
+        // the rows: only a window that will still leave older rows shows one while it fills.
+        if loadingEarlier || (needsFill() ? leavesEarlier() : hasEarlier()) {
+            LoadEarlierMessagesButton(
+                loading: loadingEarlier || (needsFill() && leavesEarlier() && scroll.nearBuiltEdge)
+            ) {
                 pressLoad()
             }
         }
@@ -499,7 +510,7 @@ struct ConversationScroll<Content: View>: View {
 
     /// A press while coasting waits for rest; a tap on iPhone normally stops the fling anyway.
     private func pressLoad() {
-        guard hasEarlier(), !loadingEarlier else { return }
+        guard hasEarlier(), !loadingEarlier, !needsFill() else { return }
         if scroll.isScrollingByHand {
             pendingLoad = true
             return
@@ -529,8 +540,11 @@ struct ConversationScroll<Content: View>: View {
             DispatchQueue.main.async {
                 defer { loadingEarlier = false }
                 guard sight.isShown, !tracker.state.isScrollingByHand else { return }
-                guard !tracker.state.isScrollingByHand, loadEarlier() else { return }
                 tracker.state.addingAbove()
+                guard !tracker.state.isScrollingByHand, loadEarlier() else {
+                    _ = tracker.state.addedAbove()
+                    return
+                }
             }
         #endif
     }
@@ -538,7 +552,7 @@ struct ConversationScroll<Content: View>: View {
     /// Fills the opening window up to 150 shown rows, only while nothing is moving.
     private func fillOpening() {
         // The closure that builds a lot is `fillEarlier`; this drives it at rest.
-        guard !scroll.isScrollingByHand, needsFill() else { return }
+        guard scroll.mayAddEarlier, needsFill() else { return }
         #if os(macOS)
             if scroll.fillCanWait, !tracker.hasDrawn {
                 guard tracker.earlierSoon == nil else { return }
@@ -552,7 +566,7 @@ struct ConversationScroll<Content: View>: View {
                 return
             }
             tracker.later(\.earlierQueued) {
-                guard tracker.link.isShown, !tracker.state.isScrollingByHand, needsFill() else { return }
+                guard tracker.link.isShown, tracker.state.mayAddEarlier, needsFill() else { return }
                 if let wait = tracker.spareWait() {
                     guard tracker.earlierSoon == nil else { return }
                     tracker.earlierSoon = Task {
@@ -565,13 +579,13 @@ struct ConversationScroll<Content: View>: View {
                 }
                 tracker.link.carryOn()
                 tracker.built = ProcessInfo.processInfo.systemUptime
-                guard !tracker.state.isScrollingByHand, fillEarlier() else { return }
+                guard tracker.state.mayAddEarlier, fillEarlier() else { return }
                 tracker.state.addingAbove(keepsPlace: true)
                 tracker.addedSoon?.cancel()
                 tracker.addedSoon = Task {
                     try? await Task.sleep(for: .milliseconds(100))
                     guard !Task.isCancelled else { return }
-                    if tracker.state.addedAbove(), needsFill(), !tracker.state.isScrollingByHand {
+                    if tracker.state.addedAbove(), needsFill(), tracker.state.mayAddEarlier {
                         fillOpening()
                     }
                 }
@@ -579,14 +593,32 @@ struct ConversationScroll<Content: View>: View {
         #else
             guard tracker.earlierSoon == nil else { return }
             tracker.earlierSoon = Task {
-                tracker.earlierSoon = nil
-                guard !Task.isCancelled, sight.isShown, !tracker.state.isScrollingByHand, needsFill()
-                else { return }
-                guard !tracker.state.isScrollingByHand, fillEarlier() else { return }
-                tracker.state.addingAbove(holdsTop: true)
-                try? await Task.sleep(for: .milliseconds(16))
+                // A fling that starts as the chat opens must take the scroll before a lot is
+                // built: the first screen is the newest rows, already drawn. Cleared after the
+                // wait so a second call cannot start another lot meanwhile. A cancel while
+                // waiting leaves `earlierSoon` for `onDisappear` to clear: clearing it here
+                // could drop a fill the chat started when it came back.
+                try? await Task.sleep(for: .milliseconds(80))
                 guard !Task.isCancelled else { return }
-                if tracker.state.addedAbove() || needsFill(), !tracker.state.isScrollingByHand {
+                tracker.earlierSoon = nil
+                guard sight.isShown, tracker.state.mayAddEarlier, needsFill()
+                else { return }
+                // Capture the height before the lot: a long fill can lay out before the next line.
+                tracker.state.addingAbove()
+                guard tracker.state.mayAddEarlier, fillEarlier() else {
+                    _ = tracker.state.addedAbove()
+                    return
+                }
+                // Wait until the growth is measured. Clearing the wait before that dropped the
+                // offset move, and the rows on screen were pushed off (iOS Simulator, December 2026).
+                // A successful lot that has not laid out yet still needs that move, so the wait
+                // stays until the height changes.
+                for _ in 0..<120 {
+                    try? await Task.sleep(for: .milliseconds(16))
+                    guard !Task.isCancelled else { return }
+                    if !tracker.state.waitingForAbove { break }
+                }
+                if needsFill(), tracker.state.mayAddEarlier, !tracker.state.waitingForAbove {
                     fillOpening()
                 }
             }

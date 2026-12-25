@@ -65,8 +65,6 @@ struct ConversationScrollState {
     /// The scroll view leaves what's shown where it is as they come in (the Mac's), so there's
     /// no move to make for them.
     private var aboveKeepsPlace = false
-    /// The fill at the top leaves the button's place on screen. A press keeps the row instead.
-    private var aboveHoldsTop = false
     /// The move that keeps the reader in place over those messages, from where and to where, until
     /// the scroll view reports it. Geometry before then still has the old offset, so it still looks
     /// near the top: another page added then was measured from there, and its move undid this one's.
@@ -202,11 +200,8 @@ struct ConversationScrollState {
             // only while nothing is moving (`ConversationScroll.fillEarlier` / the button), so
             // this correction never meets `.tracking`, `.interacting` or `.decelerating`.
             if !followsEnd, !aboveKeepsPlace, !isScrollingByHand {
-                // At the top, the fill leaves Loading in the button's place. A press keeps the row.
-                if aboveHoldsTop, let previous, previous.offset <= 1 {
-                    movingAbove = (viewport.offset, 0)
-                    return abs(viewport.offset) > 1 ? 0 : nil
-                }
+                // Resting at the built edge, the rows on screen keep their place: the offset
+                // moves by the growth, the same as a press. Pinning the top would push them down.
                 let offset = viewport.offset + viewport.contentHeight - before
                 movingAbove = (viewport.offset, offset)
                 return offset
@@ -333,6 +328,16 @@ struct ConversationScrollState {
     /// Load earlier messages button.
     var nearsTop: Bool { false }
 
+    /// Rows above may be built only at rest. A finger down or a coasting scroll holds the fill;
+    /// inserting then would move the content under the scroll, even with no offset correction.
+    var mayAddEarlier: Bool { !isScrollingByHand }
+
+    /// Within a screen of the top of what's built.
+    var nearBuiltEdge: Bool {
+        guard let viewport else { return false }
+        return viewport.offset < viewport.height
+    }
+
     /// The fill of the opening window can wait while the newest rows follow the end.
     var fillCanWait: Bool {
         guard let viewport else { return false }
@@ -384,11 +389,13 @@ struct ConversationScrollState {
 
     /// Earlier messages are being added above what's shown. `keepsPlace` when the scroll view
     /// leaves what's shown where it is as they come in, so there's no move to make for them.
-    mutating func addingAbove(keepsPlace: Bool = false, holdsTop: Bool = false) {
+    mutating func addingAbove(keepsPlace: Bool = false) {
         heightBeforeAbove = viewport?.contentHeight
         aboveKeepsPlace = keepsPlace
-        aboveHoldsTop = holdsTop
     }
+
+    /// The growth from those messages hasn't been measured yet.
+    var waitingForAbove: Bool { heightBeforeAbove != nil }
 
     /// The messages being added above changed no height, as rows that show nothing don't: stop
     /// waiting for them. `false` when they were measured already.

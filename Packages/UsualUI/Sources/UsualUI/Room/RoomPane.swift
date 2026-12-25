@@ -247,8 +247,13 @@ struct RoomPane: View {
                 jumped()
                 finder.jumpTaken()
             },
-            fillEarlier: { window.fill(in: room.state.items, including: target, shown: shown) },
+            fillEarlier: {
+                window.fill(
+                    window.fillLotNow(in: room.state.items, including: target, shown: shown),
+                    in: room.state.items, including: target, shown: shown)
+            },
             needsFill: { window.needsFill(in: room.state.items, including: target, shown: shown) },
+            leavesEarlier: { window.windowLeavesEarlier(in: room.state.items, shown: shown) },
             loadEarlier: { window.loadEarlier(in: room.state.items, including: target, shown: shown) },
             hasEarlier: { window.hasEarlier(in: room.state.items, including: target, shown: shown) },
             later: { window.showLater($0, in: room.state.items) },

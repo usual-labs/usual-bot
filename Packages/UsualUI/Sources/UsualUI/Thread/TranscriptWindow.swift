@@ -121,6 +121,33 @@ struct TranscriptWindow: Equatable {
         return (from..<to).count(where: shown)
     }
 
+    /// Whether the finished window still leaves older rows above it. A chat whose true start
+    /// is inside the window never does, so it never shows Loading.
+    func windowLeavesEarlier(
+        in items: [TranscriptItem], shown: (Int) -> Bool = { _ in true }
+    ) -> Bool {
+        items.indices.count(where: shown) > loaded
+    }
+
+    /// Loading only while older rows of this window are still unbuilt and the reader is within
+    /// a screen of the built edge. A short chat never shows it: its start is inside the window.
+    func showsLoading(
+        in items: [TranscriptItem], nearEdge: Bool, including target: Int? = nil,
+        shown: (Int) -> Bool = { _ in true }, exchanges: [BotExchange] = []
+    ) -> Bool {
+        nearEdge && windowLeavesEarlier(in: items, shown: shown)
+            && needsFill(in: items, including: target, shown: shown, exchanges: exchanges)
+    }
+
+    /// How many shown rows the next fill lot builds. At rest the rest of the window comes in
+    /// one lot, so a reader at the edge sees one arrival rather than a push per small lot.
+    func fillLotNow(
+        in items: [TranscriptItem], including target: Int? = nil,
+        shown: (Int) -> Bool = { _ in true }, exchanges: [BotExchange] = []
+    ) -> Int {
+        max(loaded - shownCount(in: items, including: target, shown: shown, exchanges: exchanges), Self.fillLot)
+    }
+
     /// The fill hasn't reached `loaded` yet, and there are older rows to build.
     func needsFill(
         in items: [TranscriptItem], including target: Int? = nil,
