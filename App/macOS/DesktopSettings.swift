@@ -28,7 +28,11 @@
                 Text("Usual Bot stays in the menu bar after you close its window.")
             }
             Section {
-                LabeledContent("Keyboard shortcut") {
+                // The recorder is AppKit and has no text baseline, so a labeled row sits the
+                // name about 6 pt above the button. Centre them on one line instead.
+                HStack {
+                    Text("Keyboard shortcut")
+                    Spacer(minLength: 12)
                     ShortcutRecorder(shortcut: controller.keyboardShortcut)
                         .frame(width: 180, height: 28)
                 }
