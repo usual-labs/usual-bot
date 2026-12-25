@@ -57,6 +57,10 @@ public enum Theme {
         static let columnWidth: CGFloat = 960
     #endif
     public static let border = Color(light: 0xE6E6E6, dark: 0x2E2E2E)
+    /// Mac chat header buttons under the pointer: a fill behind the bare glyph.
+    static let barHover = Color(light: 0xE4E4E4, dark: 0x3A3A3A)
+    /// The Mac message box's edge, a step stronger than `border` so the solid box reads on the pane.
+    static let boxEdge = Color(light: 0xD9D9D9, dark: 0x3A3A3A)
     /// A card on the message box's glass, such as a quote waiting to send, and its edge. The box's
     /// colour moves with what's behind it and whether its window is the one you're at (#101010 to
     /// #393939 in dark mode), so these are see-through: a solid grey was lighter than the box on one

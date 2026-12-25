@@ -1,11 +1,11 @@
 #if os(macOS)
     import SwiftUI
 
-    /// The glass behind the top of the chat and the sidebar, which scroll under it. macOS's soft
-    /// scroll edge only fades, so this glass does the blurring: solid to the window's top edge,
-    /// faded out below so the blur dissolves into what scrolls under it with no rim, line or
-    /// shadow where the glass would end. The chat's reaches `fade` past its header; the sidebar's
-    /// covers only the toolbar's band (its top safe area), so the list at rest isn't under it.
+    /// The glass behind the top of the sidebar, which scrolls under it. macOS's soft scroll edge
+    /// only fades, so this glass does the blurring: solid to the window's top edge, faded out
+    /// below so the blur dissolves into what scrolls under it with no rim, line or shadow where
+    /// the glass would end. The sidebar's covers only the toolbar's band (its top safe area), so
+    /// the list at rest isn't under it. The Mac chat header is solid and doesn't use this.
     struct HeaderGlass: View {
         /// The colour of what it sits on: the pane in a chat, the window in the sidebar.
         let ground: Color
@@ -44,9 +44,10 @@
         nonisolated static let space = "chat pane"
     }
 
-    /// How far down a chat's pane its header's fade reaches, in `HeaderGlass.space` (`ChatBars`).
-    /// The conversation keeps its NEW line clear of it (`ConversationOpening.margin`), reading it
-    /// as it places the line. Not watched: a header laid out again redraws no conversation.
+    /// How far down a chat's pane its header reaches, in `HeaderGlass.space` (`ChatBars`): the
+    /// hairline under the solid Mac header. The conversation keeps its NEW line clear of it
+    /// (`ConversationOpening.margin`), reading it as it places the line. Not watched: a header
+    /// laid out again redraws no conversation.
     final class HeaderFade {
         var end: CGFloat?
     }

@@ -51,7 +51,11 @@ struct ComputerAskCard: View {
             }
         }
         .padding(12)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        #if os(macOS)
+            .composerOverBox()
+        #else
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        #endif
         .accessibilityElement(children: .contain)
     }
 

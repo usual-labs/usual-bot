@@ -37,7 +37,11 @@ struct GoalBar: View {
         .padding(.trailing, 8)
         .padding(.bottom, isOpen ? 10 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        #if os(macOS)
+            .composerOverBox()
+        #else
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+        #endif
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Goal"))
     }

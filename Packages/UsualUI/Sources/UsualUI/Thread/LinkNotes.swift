@@ -75,12 +75,17 @@ struct ConnectionNotice: View {
     var delay: Duration = .seconds(10)
     @Environment(\.linkStatus) private var status
     @State private var isShown = false
+    #if os(macOS)
+        private static let overBoxSpacing: CGFloat = 8
+    #else
+        private static let overBoxSpacing: CGFloat = 6
+    #endif
 
     var body: some View {
         Group {
             if isShown, status.applies, !status.isOnline {
                 ConnectionNoticeBar(subject: subject, asOf: asOf)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, Self.overBoxSpacing)
                     .showsOverComposer()
                     .transition(.opacity)
             } else {
@@ -149,7 +154,11 @@ struct ConnectionNoticeBar: View {
         .padding(.trailing, 12)
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        #if os(macOS)
+            .composerOverBox()
+        #else
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        #endif
         .accessibilityElement(children: .combine)
     }
 

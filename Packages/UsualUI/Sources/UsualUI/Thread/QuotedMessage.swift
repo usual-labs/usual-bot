@@ -254,15 +254,20 @@ struct ReplyChip: View {
         .padding(.trailing, 4)
         .padding(.vertical, note.isEmpty ? 0 : 6)
         .zoomedFrame(minHeight: 34)
-        // A lighter step over whatever colour the box's glass has (`Theme.cardOnGlass`): the
-        // system's fill all but vanished there in dark mode, and a solid grey was darker than the
-        // box in a window you aren't at. The hairline gives the edge in light mode.
-        .background(Theme.cardOnGlass, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+        #if os(macOS)
+            // The box is solid, so a quote is a card on it: `Theme.surface` with `Theme.border`.
+            .composerOverBox()
+        #else
+            // A lighter step over whatever colour the box's glass has (`Theme.cardOnGlass`): the
+            // system's fill all but vanished there in dark mode, and a solid grey was darker than the
+            // box in a window you aren't at. The hairline gives the edge in light mode.
+            .background(Theme.cardOnGlass, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Theme.cardOnGlassEdge, lineWidth: 1)
                 .allowsHitTesting(false)
-        }
+            }
+        #endif
     }
 
     @ViewBuilder private var label: some View {

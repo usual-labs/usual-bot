@@ -223,7 +223,11 @@ struct PausedBar: View {
             .padding(.trailing, 10)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            #if os(macOS)
+                .composerOverBox()
+            #else
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            #endif
             .accessibilityElement(children: .contain)
         }
     }

@@ -26,15 +26,12 @@ struct LiveButton: View {
             Label(title, systemImage: systemImage)
                 .labelStyle(.iconOnly)
                 #if os(macOS)
-                    // The name capsule's glass, level with it and as tall: the system's glass
-                    // button drew a pale disc in the window you're at, unlike the capsule beside it.
-                    .zoomedFont(size: 15, weight: .medium)
-                    .foregroundStyle(Theme.ink)
-                    .zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
-                    .contentShape(Circle())
-                    .glassEffect(.regular.interactive(), in: Circle())
+                    .modifier(MacBarGlyph())
                     .overlay {
-                        if isOn { Circle().strokeBorder(Theme.ink.opacity(0.35), lineWidth: 1.5) }
+                        if isOn {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Theme.ink.opacity(0.35), lineWidth: 1.5)
+                        }
                     }
                 #endif
                 .overlay(alignment: .bottomTrailing) {
@@ -56,3 +53,26 @@ struct LiveButton: View {
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
+
+#if os(macOS)
+    /// A bare header glyph in a 36 pt hit area. Under the pointer, a rounded fill.
+    struct MacBarGlyph: ViewModifier {
+        @State private var hovering = false
+        @Environment(\.windowZoom) private var zoom
+
+        func body(content: Content) -> some View {
+            content
+                .zoomedFont(size: 18, weight: .medium)
+                .foregroundStyle(Theme.ink)
+                .zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
+                .background {
+                    if hovering {
+                        RoundedRectangle(cornerRadius: Theme.zoomed(8, for: zoom), style: .continuous)
+                            .fill(Theme.barHover)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+        }
+    }
+#endif

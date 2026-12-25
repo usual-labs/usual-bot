@@ -143,3 +143,19 @@ struct BarStrip<Bar: View>: View {
         .accessibilityHint(Text("Bars above the message box"))
     }
 }
+
+extension View {
+    /// Mac: a solid card over the message box. iPhone keeps the glass it already draws.
+    @ViewBuilder func composerOverBox(cornerRadius: CGFloat = 12) -> some View {
+        #if os(macOS)
+            background(Theme.surface, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(Theme.border, lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+        #else
+            self
+        #endif
+    }
+}

@@ -598,8 +598,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   progressive blur, but in active-window captures on macOS 27 the Mac's top edge left text under the
   name pale and sharp, with a deeper bar too and with the window toolbar's background shown. At the
   bottom `ComposerFloor` hides what scrolls under the message box instead. No public macOS
-  API gives the iOS look, so the Mac header has a glass strip behind it; an unmasked strip ends in a
-  visible rim and shadow, hence its gradient mask. Judge edges with the window in front (`tell application id … to activate`,
+  API gives the iOS look, so the Mac sidebar has a glass strip behind its top; an unmasked strip ends in a
+  visible rim and shadow, hence its gradient mask. The Mac chat header is solid and needs none. Judge edges with the window in front (`tell application id … to activate`,
   then `screencapture -l`): an inactive window draws them more plainly still.
 - **Regular glass is a flat grey haze, with no blur, in a window you aren't at.** Tinted or not, in
   light and dark, and setting `appearsActive` in the environment doesn't change it. A full-width
@@ -610,7 +610,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   circle and lit it brighter whenever the glass answered the pointer, so the count is drawn over
   the round button, out of its glass. Inside a `GlassEffectContainer` the container draws its glass
   over plain views beside it: the count there was cut where the circle overlaps it, and glass behind
-  a label (`.background { Color.clear.glassEffect(…) }`, as the chat's name capsule has) hid the
+  a label (`.background { Color.clear.glassEffect(…) }`, as iPhone's chat name capsule has) hid the
   capsule's words and the circle's glyph. A plain view anywhere in the footer outside the glass
   (over the container, beside it, or after it) drew a 1 pt line across the sidebar just above the
   glass while the pointer was in the footer; neither the scroll edge effect nor the glass answering
@@ -629,12 +629,13 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   or shows the hand (`.clickable` sets the pointer on the same view): they go inside the label.
   `PressableAreaTests` clicks the footer's buttons and `IconButton` at their edges. What it can't
   see: the pointer's shape itself, and buttons it doesn't host.
-- **A card on the message box's glass needs a fill relative to the box.** A system see-through
+- **A card on the iPhone message box's glass needs a fill relative to the box.** A system see-through
   fill (`.fill.tertiary` and kin) all but vanishes there in dark mode, and looks stronger in a
   screenshot than on screen. A solid grey doesn't work either: the box is #101010 in the window
   you're at, #393939 in an inactive one and #242322 in another capture, so one grey was lighter
   than some and darker than others. Cards there take `Theme.cardOnGlass` and its edge, plain white
   (black for the light edge) at a fixed opacity, so they're always a step lighter than the box.
+  On the Mac the box is solid, so those cards are `Theme.surface` with a 1 pt `Theme.border`.
 - **Hand-made blur behind the bars was tried and dropped (November 2026).** SwiftUI materials turn
   opaque grey in an inactive window; in `.withinWindow` mode `.contentBackground` and `.sheet` are a
   plain fill with no blur (read as a white shadow); Core Image `backgroundFilters` don't see SwiftUI
@@ -725,8 +726,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   it holds vibrant, which turned Find's blue selection near white behind its white words after
   Return selected them (December 2026, seen on screen; light mode was fine). The tint wasn't it:
   `textInputTint()` alone left the white block. A view that holds a field takes `glassBehind(in:)`,
-  glass as its background; Find, ⌘K and the ⌥Space panel do. The message box's glass is tinted and
-  its selection reads, so it keeps `glassEffect`. Seen with the window key, the app in front.
+  glass as its background; Find, ⌘K and the ⌥Space panel do. On iPhone the message box's glass is tinted and
+  its selection reads, so it keeps `glassEffect`. On the Mac the box is solid. Seen with the window key, the app in front.
 - **A Mac window that isn't key draws prominent buttons unfilled,** in their label colour. Screenshots of a demo opened in the background (`open -g`) don't show which button is prominent.
 - **Unverified: the routine pages in a Mac side panel.** `RoutineForm`'s panel chrome (title, bottom bar; no Esc or Return, as the message box beside it takes them), the Routines window, the week view and the Stop states were written without building or opening the app (December 2026); nothing about them has been seen on screen.
 - **Unverified: Return and Esc in Mac sheets.** AX reports no default or cancel button for a SwiftUI sheet, so which toolbar button each key presses was checked only by reading `SheetForm`, not by pressing them.
