@@ -48,6 +48,7 @@
             while Date() < end {
                 window.contentView?.layoutSubtreeIfNeeded()
                 if done() { return }
+                // sleep-ok: the poll; the hosted chat lays out on the main queue between checks.
                 try await Task.sleep(for: .milliseconds(20))
             }
             Issue.record("timed out waiting for \(what)")
@@ -57,6 +58,7 @@
             let end = Date().addingTimeInterval(seconds)
             while Date() < end {
                 window.contentView?.layoutSubtreeIfNeeded()
+                // sleep-ok: the pass is a stretch of frames, so the drop and the refill can run.
                 try? await Task.sleep(for: .milliseconds(16))
             }
         }
