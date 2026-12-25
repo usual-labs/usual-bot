@@ -5,8 +5,8 @@ import HermesKit
 /// "DOC-42", "docs.example.com/write"). A pull request's state comes later, from
 /// `TrackedLinkStore`, and only colours the icon. Nothing is fetched for a page.
 ///
-/// Platform-free, but drawn only on the Mac for now (`RichText`); the iPhone keeps the address
-/// and the chips under the reply until it draws these too.
+/// Platform-free. The Mac draws these in `RichText`; the iPhone draws the same icon and label
+/// in the reply's `Text` (`InlineLinkDisplay`).
 struct InlineLink: Equatable {
     enum Kind: Equatable {
         case pullRequest

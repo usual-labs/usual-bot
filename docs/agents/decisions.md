@@ -463,8 +463,9 @@ read at Hermes `2bd378ed1b`.
   `token`, whatever its value, so the app works it out as the embed script does. The data has no
   repost or view counts. The demo's post is made up and asks X nothing.
 - **A link in a reply reads as an icon and a short label** (`InlineLink`, the owner's pick of 23
-  December 2026; Mac only so far, the iPhone keeps the address in blue and the chips under the reply
-  until its own change). A pull request or issue reads as "#128", a Linear issue as "DOC-42", a page
+  December 2026). On the Mac a text view draws it; on iPhone the reply's `Text` does, with the
+  same icon and label, and a touch and hold on a link shows that link's menu. A pull request or
+  issue reads as "#128", a Linear issue as "DOC-42", a page
   as its site plus a path of words ("docs.example.com/write"), or the site alone when the path holds
   an id, a hash, a number, a file name or a query, cut in its middle past 28 characters. A Markdown
   link keeps its words. Mail, `usualbot://` and file links keep their words and get no icon. The
@@ -501,8 +502,8 @@ read at Hermes `2bd378ed1b`.
   why, so `isMissingRoute` tells them apart; that, or a page where JSON was expected, stops asking
   that gateway until sign-out. On the Mac an answer changes only the icon's symbol and colour in
   place (the icon keeps its size), so it never rebuilds the text or drops a selection; this is what
-  kept the state in chips under the reply before. On iPhone it's still a chip (`TrackedLinkChip`)
-  under the reply. Hermes has no route for a GitHub issue, so an issue's icon stays grey: green
+  kept the state in chips under the reply before. On iPhone the icon does the same, and the chips
+  under the reply are gone. Hermes has no route for a GitHub issue, so an issue's icon stays grey: green
   would say "open" without knowing it.
 - **Dates, places, phone numbers and file paths act on a tap or click** (`DetectedText`), in
   replies and your own messages, chats and rooms, the ⌥Space panel too. Found once per message

@@ -834,10 +834,13 @@ struct UserBubbleContent: View {
                                 let shown = DetectedText.mark(
                                     Links.detect(in: words), with: found, ink: Theme.userBubbleInk
                                 ).underliningLinks()
-                                Text(foundWords.highlight.map { $0.marked(shown) } ?? shown)
-                                    .messageFont()
-                                    .tint(Theme.userBubbleInk)
-                                    .detectedTextActions(found)
+                                InlineLinkReplyText(
+                                    text: shown, ink: Theme.userBubbleInk, mine: true,
+                                    highlight: foundWords.highlight
+                                )
+                                .messageFont()
+                                .tint(Theme.userBubbleInk)
+                                .detectedTextActions(found)
                             #endif
                         }
                     }

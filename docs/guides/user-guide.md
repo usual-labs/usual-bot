@@ -469,9 +469,9 @@ sending also puts the keyboard away; tap the message box to write again.
   issue as **ENG-42**. Hold the pointer over it for its state, title and repository. Hermes 1.0
   looks it up with the Bot's own GitHub or Linear access, so the app needs no sign-in. In a room
   it's the Bot that wrote the reply. Without Hermes 1.0, or when the Bot can't see it, the icon
-  stays grey. A GitHub issue's icon is always grey: Hermes can't look issues up yet. On iPhone, for
-  now, a pull request or Linear issue gets a chip under the reply instead, such as **PR #128
-  Merged**; touch and hold it to see its title.
+  stays grey. A GitHub issue's icon is always grey: Hermes can't look issues up yet. On iPhone a
+  link reads the same way: tap it to open it, and touch and hold it for **Open Link** and **Copy
+  Link**.
 - **Pictures.** Click or tap a picture in a chat or room, yours or a Bot's, to see it full size,
   with every other picture in that chat or room before and after it, oldest first. On the Mac it
   opens over the window, in a chat's own window too, and so does a picture waiting in the message
@@ -618,8 +618,8 @@ sending also puts the keyboard away; tap the message box to write again.
 - **Links.** Web and email addresses in messages, yours included, are links. On the Mac a link
   is underlined in the words' own colour, with a small icon before it for a web address, and a long
   address is shortened to its site and path, such as **docs.example.com/write**; copying or finding
-  it still uses the whole address. On iPhone, for now, links are underlined, and blue in the Bot's
-  replies.
+  it still uses the whole address. On iPhone a link reads the same way, in the words' own colour;
+  tap it to open it, and touch and hold it for **Open Link** and **Copy Link**.
 - **Dates, places, phone numbers and file paths.** These get a faint underline once a reply has
   finished. Tap one on iPhone, or click or right-click it on the Mac, for what it can do: a date
   goes to Calendar (you see the event before it's added) or is copied; an address opens in Maps
