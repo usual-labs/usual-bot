@@ -101,12 +101,14 @@ struct ReplyField: View {
         }
     #else
         private var field: some View {
-            TextField("Reply", text: $note, axis: .vertical)
-                .textFieldStyle(.plain)
-                .textInputTint()
-                .scaledFont(size: 14)
-                .lineLimit(1...6)
-                .onSubmit(submit)
+            TextField(
+                "Reply", text: $note, prompt: Text("Reply").foregroundStyle(Theme.placeholderInk), axis: .vertical
+            )
+            .textFieldStyle(.plain)
+            .textInputTint()
+            .scaledFont(size: 14)
+            .lineLimit(1...6)
+            .onSubmit(submit)
         }
     #endif
 
