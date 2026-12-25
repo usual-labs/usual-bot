@@ -182,9 +182,11 @@ private struct FindBar: View {
             title
         #endif
     }
-    private var findPrompt: String {
-        isRoom ? String(localized: "Find in this room") : String(localized: "Find in this chat")
-    }
+    #if os(iOS)
+        private var findPrompt: String {
+            isRoom ? String(localized: "Find in this room") : String(localized: "Find in this chat")
+        }
+    #endif
 
     private func stepButton(_ symbol: String, _ label: String, shortcut: TipShortcut, by step: Int) -> some View {
         Button {

@@ -783,8 +783,8 @@ struct MessageBox: View {
 
     @ViewBuilder private var fieldInput: some View {
         #if os(macOS)
-            // SwiftUI ignores a prompt's colour on the Mac's vertical field.
-            TextField("", text: $text, selection: $selection, axis: .vertical)
+            TextField(fieldPrompt, text: $text, selection: $selection, axis: .vertical)
+                .textFieldStyle(.plain)
                 .textInputTint(hidesCursor: transcribing || barDraws)
         #else
             TextField(
@@ -803,17 +803,8 @@ struct MessageBox: View {
 
     private var field: some View {
         fieldInput
-            .textFieldStyle(.plain)
-            #if os(macOS)
-                // Before the font, so the drawn placeholder takes the field's own size.
-                .drawnPlaceholder(
-                    fieldPrompt, text: text,
-                    composing: input.isComposing,
-                    hidden: transcribing
-                        || dictation.isActive
-                )
-                // The box animates when it goes from empty; the placeholder must not fade with it.
-                .transaction(value: text.isEmpty) { $0.disablesAnimations = true }
+            #if os(iOS)
+                .textFieldStyle(.plain)
             #endif
             .scaledFont(size: Self.fontSize)
             // The bar's field has every line, shown from its end (`FieldWords`).
