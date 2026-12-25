@@ -23,6 +23,8 @@ struct DiagnosticsSection: View {
     @State private var exporting = false
     @State private var asksToDelete = false
     @State private var problem: String?
+    @State private var keepsCrashes = CrashReports.keeps
+    @State private var crashReports: [CrashKeptReport] = []
 
     var body: some View {
         Section {
@@ -51,16 +53,30 @@ struct DiagnosticsSection: View {
                     .foregroundStyle(.secondary)
                 #endif
             }
-            if usage.map({ $0.bytes > 0 }) == true {
+            Toggle(
+                isOn: Binding(
+                    get: { keepsCrashes },
+                    set: {
+                        keepsCrashes = $0
+                        CrashReports.setKeep($0)
+                    })
+            ) {
+                Text("Keep crash reports")
+                Text("Saves a report on this device when the app quits unexpectedly. Never messages, names or keys.")
+            }
+            ForEach(crashReports) { report in
+                crashRow(report)
+            }
+            if usage.map({ $0.bytes > 0 }) == true || !crashReports.isEmpty {
                 #if os(macOS)
                     HStack {
-                        exportButton
+                        if usage.map({ $0.bytes > 0 }) == true { exportButton }
                         Spacer()
                         deleteButton
                     }
                 #else
                     // A row each, with an icon, as Settings › General's Pause Every Bot and Resume All.
-                    exportButton
+                    if usage.map({ $0.bytes > 0 }) == true { exportButton }
                     deleteButton
                 #endif
             }
@@ -71,9 +87,51 @@ struct DiagnosticsSection: View {
             Text("Diagnostics")
         } footer: {
             Text(
-                "Kept for \(Diagnostics.keptDays) days, \(Diagnostics.keptBytes / 1_000_000) MB at most. Nothing leaves this device unless you export it."
+                "Kept for \(Diagnostics.keptDays) days, \(Diagnostics.keptBytes / 1_000_000) MB at most. Crash reports are kept \(CrashReports.keptDays) days, \(CrashReports.keptCount) at most. Nothing leaves this device unless you export it."
             )
         }
+        .task { refreshCrashes() }
+        .onReceive(NotificationCenter.default.publisher(for: .crashReportsChanged)) { _ in
+            refreshCrashes()
+        }
+    }
+
+    private func crashRow(_ report: CrashKeptReport) -> some View {
+        HStack {
+            Text(Self.crashLine(report.crashedAt))
+            Spacer()
+            Button("Share") { shareCrash(report) }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// "Crash on 24 Dec at 10:41"
+    static func crashLine(_ date: Date, timeZone: TimeZone = .current) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let day = date.formatted(
+            Date.FormatStyle(
+                locale: Locale(identifier: "en_GB"), calendar: calendar, timeZone: timeZone
+            ).day().month(.abbreviated))
+        let time = date.formatted(
+            Date.FormatStyle(
+                locale: Locale(identifier: "en_GB"), calendar: calendar, timeZone: timeZone
+            ).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+        return String(localized: "Crash on \(day) at \(time)")
+    }
+
+    private func refreshCrashes() {
+        keepsCrashes = CrashReports.keeps
+        crashReports = CrashReports.keptReports()
+    }
+
+    private func shareCrash(_ report: CrashKeptReport) {
+        guard let file = try? CrashReports.shareCopy(of: report) else { return }
+        #if os(macOS)
+            CrashSharePicker.presentFromSettings(file)
+        #else
+            ShareSheet.present(file)
+        #endif
     }
 
     private var exportButton: some View {
@@ -114,8 +172,12 @@ struct DiagnosticsSection: View {
         ) {
             Button("Delete", role: .destructive) {
                 Task {
-                    await Task.detached { Diagnostics.deleteAll() }.value
+                    await Task.detached {
+                        Diagnostics.deleteAll()
+                        CrashReports.deleteAll()
+                    }.value
                     await refresh()
+                    refreshCrashes()
                 }
             }
             #if os(iOS)

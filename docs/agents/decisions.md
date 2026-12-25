@@ -2883,6 +2883,10 @@ read at Hermes `2bd378ed1b`.
 - **Error codes say only the kind:** `UB-CONN-…` for the link, `UB-SIGNIN-…` for signing in,
   `UB-REPLY-…` for a failed reply, with an HTTP status where there is one. They're listed in
   `docs/guides/error-codes.md`, and a shipped code keeps its meaning.
+- **Crash reports:** kept by default on the device, offered once on the chat list, an allowlist
+  like the problem report, and never sent. A second MetricKit subscriber keeps crash diagnostics
+  whether Record diagnostics is on or not. The card shows only when an unoffered report file
+  exists, never from the run marker alone. Share hands the person a file; nothing is uploaded.
 
 ## The web client
 
