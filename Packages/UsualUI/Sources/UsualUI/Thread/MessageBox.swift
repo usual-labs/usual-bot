@@ -150,28 +150,36 @@ struct MessageBox: View {
         private static let fontSize: CGFloat = 18
         private static let fieldPadding: CGFloat = 6
     #else
-        private static let macButtonSize: CGFloat = 28
+        private static let macButtonSize: CGFloat = 30
         /// Grows with the window's zoom, as the header's buttons do.
         private var buttonSize: CGFloat { Theme.zoomed(Self.macButtonSize, for: dynamicTypeSize) }
-        /// Around the buttons, on one line and grown: a one-line box is 44 pt, taller than the
-        /// header's 36 pt buttons on purpose, for room like Grok's (December 2026).
+        /// Two rows at rest: the text, then `+` and the corner button.
         private static let inset: CGFloat = 8
         private static let fontSize: CGFloat = 15
         private static let fieldPadding: CGFloat = 4
+        private static let restHeight: CGFloat = 84
+        private static let textLeading: CGFloat = 16
+        private static let buttonBottom: CGFloat = 10
     #endif
-    /// Round ends on one line.
-    private var cornerRadius: CGFloat { buttonSize / 2 + inset }
+    /// Round ends on one line on iPhone; the Mac chat's box is radius 24.
+    private var cornerRadius: CGFloat {
+        #if os(macOS)
+            Theme.zoomed(24, for: dynamicTypeSize)
+        #else
+            buttonSize / 2 + inset
+        #endif
+    }
     private var inset: CGFloat { Theme.zoomed(Self.inset, for: dynamicTypeSize) }
 
     /// The text gets the box's whole width and the buttons move to a row below it: on iPhone
     /// while you dictate, so the words show above the bars, and while you type in a chat; on the
-    /// Mac once your text wraps, a take's words too, so a take there starts on one line. On iPhone
-    /// a chat's wrapped text also expands it, in the layout itself (`expandsAbove`).
+    /// Mac always, so the box is two rows at rest. On iPhone a chat's wrapped text also expands
+    /// it, in the layout itself (`expandsAbove`).
     private var expanded: Bool {
         #if os(iOS)
             dictation.isActive || voiceNotes.isRecording || open && opensForTyping
         #else
-            barDraws || voiceNotes.isRecording || hasWrapped
+            true
         #endif
     }
 
@@ -283,7 +291,11 @@ struct MessageBox: View {
     }
 
     /// The text's leading room: its own when expanded, else beside `+` or ✕, or from the box's edge.
-    private static let expandedLeading: CGFloat = 8
+    #if os(macOS)
+        private static let expandedLeading: CGFloat = 0
+    #else
+        private static let expandedLeading: CGFloat = 8
+    #endif
     private var fieldLeading: CGFloat { expanded ? Self.expandedLeading : (attaching == nil && !lineDraws ? 12 : 0) }
 
     /// Mac chat: Stop lives on the reply line, so the box keeps the mic or Send.
@@ -689,7 +701,15 @@ struct MessageBox: View {
                     }
                 }
             }
-            .padding(inset)
+            #if os(macOS)
+                .padding(.leading, Theme.zoomed(Self.textLeading, for: dynamicTypeSize))
+                .padding(.trailing, Theme.zoomed(Self.textLeading, for: dynamicTypeSize))
+                .padding(.top, inset)
+                .padding(.bottom, Theme.zoomed(Self.buttonBottom, for: dynamicTypeSize))
+                .zoomedFrame(minHeight: Self.restHeight)
+            #else
+                .padding(inset)
+            #endif
             #if os(iOS)
                 // Anywhere in the box that isn't a button opens the keyboard, not just the line of
                 // text: the field's padding and the box's edge took no taps. Buttons and chips

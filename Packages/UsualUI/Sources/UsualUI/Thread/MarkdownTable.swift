@@ -69,7 +69,12 @@ struct MarkdownTableView: View {
     /// On a card in a split reply: the table takes the reply's width (`ReplyParts`).
     @Environment(\.stretchesToReplyWidth) private var stretches
     @Environment(\.tablesMatchBubbles) private var matchesBubbles
+    @Environment(\.bubblesOnGlass) private var onGlass
     @Environment(\.layoutDirection) private var layoutDirection
+    /// Mac chat: the fade sits on the pane, not on a bubble fill.
+    private var fadeFill: Color {
+        ReplyLook.drawsBubble(onGlass: onGlass, matchesBubbles: matchesBubbles) ? Theme.bubble : Theme.pane
+    }
     /// The scrolling form is only chosen when the table doesn't fit, so at rest there is more to
     /// the right until a scroll says otherwise. It started false, so the fade stayed off until a scroll.
     @State private var moreToTheRight = true
@@ -240,9 +245,9 @@ struct MarkdownTableView: View {
         if moreToTheRight {
             LinearGradient(
                 stops: [
-                    .init(color: Theme.bubble.opacity(0), location: 0),
-                    .init(color: Theme.bubble, location: TablePin.rightSolidFrom),
-                    .init(color: Theme.bubble, location: 1),
+                    .init(color: fadeFill.opacity(0), location: 0),
+                    .init(color: fadeFill, location: TablePin.rightSolidFrom),
+                    .init(color: fadeFill, location: 1),
                 ],
                 startPoint: layoutDirection == .rightToLeft ? .trailing : .leading,
                 endPoint: layoutDirection == .rightToLeft ? .leading : .trailing
@@ -254,9 +259,9 @@ struct MarkdownTableView: View {
     @ViewBuilder private var leadingFade: some View {
         LinearGradient(
             stops: [
-                .init(color: Theme.bubble, location: 0),
-                .init(color: Theme.bubble, location: TablePin.leftSolidThrough),
-                .init(color: Theme.bubble.opacity(0), location: 1),
+                .init(color: fadeFill, location: 0),
+                .init(color: fadeFill, location: TablePin.leftSolidThrough),
+                .init(color: fadeFill.opacity(0), location: 1),
             ],
             startPoint: layoutDirection == .rightToLeft ? .trailing : .leading,
             endPoint: layoutDirection == .rightToLeft ? .leading : .trailing
@@ -267,7 +272,8 @@ struct MarkdownTableView: View {
     private func layout(narrowestIsIdeal: Bool, scrolling: Bool = false) -> TableLayout {
         var layout = fit.layout(
             columns: table.alignments.count, narrowestIsIdeal: narrowestIsIdeal, scrolling: scrolling, inset: inset)
-        layout.fillsPlacedWidth = stretches && fit == .card && !scrolling
+        let fillsColumn = !ReplyLook.drawsBubble(onGlass: onGlass, matchesBubbles: matchesBubbles)
+        layout.fillsPlacedWidth = stretches && (fit == .card || fillsColumn) && !scrolling
         // A column never narrows past its longest word, which then broke mid-letter: the table
         // scrolls sideways instead.
         if layout.keepsWordsWhole {

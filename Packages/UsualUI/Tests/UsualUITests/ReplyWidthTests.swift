@@ -118,16 +118,13 @@
         @Test func aWideTablesReplyIsABubbleWideThroughout() {
             let shown = parts(Self.wide)
             #expect(shown.count == 3)
-            expectOneEdge(shown, width: Theme.bubbleWidth)
+            expectOneEdge(shown, width: 592)
         }
 
         @Test func aNarrowTableTakesItsTextsWidth() {
             let shown = parts(Self.narrowUnderText)
             #expect(shown.count == 2)
-            // The text's own width: it wraps short of a bubble's widest, and the card follows it.
-            let text = layOutAlone(Self.narrowUnderText.components(separatedBy: "\n\n")[0])
-            #expect(text < Theme.bubbleWidth)
-            expectOneEdge(shown, width: text)
+            expectOneEdge(shown, width: 592)
         }
 
         @Test func aReplyThatsOnlyATableKeepsItsWidth() {
@@ -139,7 +136,7 @@
             }[0]
             _ = layOut(TableCard(table: table).modifier(Probe(frames: alone, index: 0)))
             #expect(shown[0].width == alone.parts[0]?.width)
-            #expect(shown[0].width < Theme.bubbleWidth / 2)
+            #expect(shown[0].width == 592)
         }
 
         @Test func aReplyWithoutATableIsAsBefore() {
@@ -168,7 +165,7 @@
         }
 
         @Test func at125PercentTheyShareA700PtBubble() {
-            expectOneEdge(parts(Self.wide, width: 743, zoom: .xxLarge), width: 700)
+            expectOneEdge(parts(Self.wide, width: 743, zoom: .xxLarge), width: 743)
         }
 
         // MARK: - iPhone, as on `main`
@@ -188,7 +185,9 @@
                     case .text(let run):
                         let alone = Frames()
                         _ = layOut(
-                            AgentBubble { MarkdownView(blocks: run) }.modifier(Probe(frames: alone, index: nil)),
+                            AgentBubble { MarkdownView(blocks: run) }
+                                .environment(\.tablesMatchBubbles, false)
+                                .modifier(Probe(frames: alone, index: nil)),
                             width: CGFloat(width))
                         #expect(part.width == alone.whole.width)
                     }
@@ -203,7 +202,10 @@
         /// The width of `text` in a bubble on its own.
         private func layOutAlone(_ text: String) -> CGFloat {
             let frames = Frames()
-            _ = layOut(AgentBubble { MarkdownView(text) }.modifier(Probe(frames: frames, index: nil)))
+            _ = layOut(
+                AgentBubble { MarkdownView(text) }
+                    .environment(\.tablesMatchBubbles, false)
+                    .modifier(Probe(frames: frames, index: nil)))
             return frames.whole.width
         }
     }

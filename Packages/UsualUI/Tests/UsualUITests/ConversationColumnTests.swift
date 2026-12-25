@@ -140,17 +140,16 @@
             #expect(frames.mine.width <= column - 70 - barSlot(zoom))
             // Wrapped, it falls short by at most about a word.
             #expect(frames.mine.width > column - 70 - barSlot(zoom) - 80)
-            // The Bot's: on the left edge, a bubble wide at most.
+            // The Bot's: on the left edge, the column's width.
             #expect(frames.agent.minX == frames.column.minX)
-            #expect(frames.agent.width <= Theme.zoomed(Theme.bubbleWidth, for: zoom))
-            // A table card is a reply's width at most, on the bubble's left edge.
+            #expect(frames.agent.width == column)
+            // A table card is the column's width, on the reply's left edge.
             #expect(frames.card.minX == frames.agent.minX)
-            #expect(frames.card.width <= Theme.zoomed(Theme.bubbleWidth, for: zoom))
+            #expect(frames.card.width == column)
             #expect(frames.narrowCard.minX == frames.agent.minX)
-            #expect(frames.narrowCard.width < frames.agent.width)
-            // In a room, against the member's bubble.
+            #expect(frames.narrowCard.width == column)
+            // In a room, against the member's reply.
             #expect(frames.roomCard.minX == frames.roomAgent.minX)
-            #expect(frames.roomCard.width <= Theme.zoomed(Theme.bubbleWidth, for: zoom))
         }
 
         @Test func aWideWindowsColumnIs768AndCentred() {
@@ -159,13 +158,11 @@
                 let frames = layOut(chat: chat)
                 expectRules(frames, column: 768, chat: chat)
                 #expect(frames.mine.width <= 528)
-                // A long reply fills a whole bubble: 560 + the bar's 170 + 6 still fit beside it.
-                #expect(frames.agent.width == Theme.bubbleWidth)
-                // A wide table's card is a full bubble: its edges are the reply's.
+                // A long reply fills the column.
+                #expect(frames.agent.width == 768)
+                // A wide table's card is the column: its edges are the reply's.
                 #expect(frames.card.minX == frames.agent.minX)
                 #expect(frames.card.maxX == frames.agent.maxX)
-                // Beside the avatar a member's bubble has 768 - 176 - 38 = 554 pt; the card too.
-                #expect(frames.roomAgent.width == 554)
                 #expect(frames.roomCard.maxX == frames.roomAgent.maxX)
             }
         }
@@ -185,8 +182,8 @@
             let chat = 1456 - Theme.zoomed(Self.sidebar, for: zoom)
             let frames = layOut(chat: chat, zoom: zoom)
             expectRules(frames, column: 960, chat: chat, zoom: zoom)
-            #expect(frames.agent.width == 700)
-            #expect(frames.card.width == 700)
+            #expect(frames.agent.width == 960)
+            #expect(frames.card.width == 960)
         }
 
         /// The chat rail's marks, wherever it shows, keep off the column, and so off your bubbles'

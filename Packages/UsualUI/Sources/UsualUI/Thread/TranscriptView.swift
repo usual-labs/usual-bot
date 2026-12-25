@@ -664,6 +664,9 @@ struct ItemView: View, Equatable {
     @Environment(\.highlightedItem) private var highlighted
     @Environment(\.editingFrom) private var editingFrom
     @Environment(\.waitingAsks) private var waitingAsks
+    #if os(macOS)
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    #endif
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.item == rhs.item && lhs.agentName == rhs.agentName && lhs.joinsAbove == rhs.joinsAbove
@@ -677,6 +680,10 @@ struct ItemView: View, Equatable {
             // Sending the edit removes what follows the message being edited.
             .opacity(editingFrom.map { item.id > $0 } == true ? 0.4 : 1)
             .animation(.easeOut(duration: 0.15), value: editingFrom)
+            #if os(macOS)
+                // 24 pt between turns: the stack's 12, and this 12 when a reply doesn't join the one above.
+                .padding(.top, joinsAbove ? 0 : Theme.zoomed(Theme.turnSpacing, for: dynamicTypeSize))
+            #endif
             // Behind the row, not over it. A message is outlined round its bubble instead: a box
             // the column's width left a short one sitting at one end.
             .background {

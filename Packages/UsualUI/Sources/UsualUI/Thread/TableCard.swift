@@ -246,13 +246,25 @@ struct TableCard: View {
     }
 
     private var inset: CGFloat { framed ? Theme.bubblePadding : 0 }
+
+    /// Mac chat: a 1 pt outline at the column's width, no fill. Panel and iPhone keep the bubble fill.
+    private var outlined: Bool {
+        framed && !ReplyLook.drawsBubble(onGlass: onGlass, matchesBubbles: matchesBubbles)
+    }
     private var shown: MarkdownTable { table.shown(sortedBy: sort) }
+    private var tableFit: TableFit {
+        guard framed else { return .inline }
+        if matchesBubbles && !outlined { return .card }
+        return .cardAtLeast(minimumWidth: bubble)
+    }
 
     var body: some View {
         Group {
-            if framed, matchesBubbles {
+            if framed, matchesBubbles, !outlined {
                 // As wide as a reply's bubble can be.
                 UpToWidth(maximum: bubble) { card }.padding(.trailing, Theme.agentSideRoom)
+            } else if outlined {
+                card.frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 card
             }
@@ -271,7 +283,7 @@ struct TableCard: View {
     private var card: some View {
         MarkdownTableView(
             table: shown, sort: sort, styled: styled,
-            fit: framed ? (matchesBubbles ? .card : .cardAtLeast(minimumWidth: bubble)) : .inline,
+            fit: tableFit,
             inset: inset, onSort: { sort = TableSort.next(after: sort, column: $0) }
         )
         .padding(.top, top)
@@ -282,13 +294,17 @@ struct TableCard: View {
                 .padding(.trailing, max(0, inset - (button - Self.glyph) / 2))
         }
         .background {
-            if framed {
+            if outlined {
+                RoundedRectangle(cornerRadius: 18)
+                    .strokeBorder(Theme.border, lineWidth: 1)
+            } else if framed {
                 RoundedRectangle(cornerRadius: 18)
                     .fill(onGlass ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(Theme.bubble))
             }
         }
+        .frame(maxWidth: outlined ? .infinity : nil, alignment: .leading)
         .background {
-            if let found { FoundHighlight(item: found, cornerRadius: 24, jumpsHere: jumpsHere) }
+            if let found { FoundHighlight(item: found, cornerRadius: outlined ? 8 : 24, jumpsHere: jumpsHere) }
         }
         #if os(iOS)
             .background {

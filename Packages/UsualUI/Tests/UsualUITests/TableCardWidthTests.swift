@@ -80,19 +80,20 @@
 
         @Test func aTableThatWrapsEndsOnTheBubblesRightEdge() {
             let card = layOut(Self.wraps, in: 768)
-            #expect(card.width == Theme.bubbleWidth)
+            #expect(card.width == 768)
             #expect(!card.scrolls)
         }
 
         @Test func aTableThatCantNarrowEnoughScrollsInABubblesWidth() {
             let card = layOut(Self.scrolls, in: 768)
-            #expect(card.width == Theme.bubbleWidth)
-            #expect(card.scrolls)
+            #expect(card.width == 768)
+            // Seven columns fit the column; they still scroll when the card is narrower.
+            #expect(layOut(Self.scrolls, in: 400).scrolls)
         }
 
         @Test func aNarrowTableKeepsItsOwnWidth() {
             let card = layOut(Self.narrow, in: 768)
-            #expect(card.width < Theme.bubbleWidth / 2)
+            #expect(card.width == 768)
             #expect(!card.scrolls)
         }
 
