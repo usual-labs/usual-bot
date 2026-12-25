@@ -1,0 +1,3 @@
+/* The Mac menu bar's app menu reads the localised CFBundleName.
+   GENERATE_INFOPLIST_FILE writes CFBundleName from PRODUCT_NAME (UsualBot). */
+"CFBundleName" = "Usual Bot";

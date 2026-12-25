@@ -188,6 +188,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **The menu bar's File, View and Go items follow the window in front** (`UsualBotCommands`, through
   `focusedSceneValue`). They're disabled while the app is in the background or has no main window,
   so a demo run in the background shows them all disabled; check what they do with the app active.
+- **The Mac app menu's title is the localised `CFBundleName`, not `Config/Info.plist`'s.** With
+  `GENERATE_INFOPLIST_FILE`, Xcode writes `CFBundleName` from `PRODUCT_NAME` (`UsualBot`) and that
+  wins over the same key in `Config/Info.plist`. The menu reads `App/en.lproj/InfoPlist.strings`.
+  Don't rename the product: releases, the updater and scripts depend on `UsualBot.app`.
 - **A message's text keeps its I-beam under buttons drawn over it.** `SelectableTextView` sets the
   I-beam by cursor rectangle and on every mouse move, which beats SwiftUI's `pointerStyle`, so
   `.clickable` alone shows the hand only for a moment. A button that floats over the conversation
