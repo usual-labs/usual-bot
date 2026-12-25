@@ -36,9 +36,9 @@
 
         /// The chart sits above the newest messages. Turns a wheel up, a few steps each and a pause
         /// after, as a hand does (`FarJumpTests`), until it's well inside the window, for at most
-        /// `turns` turns: a miss fails then, saying what was on screen. Setting the clip view
-        /// directly didn't move the transcript on a developer's Mac (25 December 2026), and the
-        /// wait for the chart ran into the suite's time limit.
+        /// `turns` turns: a miss fails then, saying what was on screen. A move of the clip view
+        /// isn't by hand, so a chat that opened following its end puts it straight back, and the
+        /// wait for the chart ran into the suite's time limit (known issues).
         private func scrollUpToChart(in window: NSWindow, turns: Int = 60) async throws -> NSView {
             func placed() -> NSView? {
                 window.contentView?.layoutSubtreeIfNeeded()
