@@ -247,8 +247,8 @@ struct MessageBox: View {
             .environment(\.composerButtonSize, buttonSize)
             .animation(.snappy(duration: 0.16), value: hasNothingToSay)
             #if os(macOS)
-                // The bar's row is placed for the tall take at once; animating `expanded` slid
-                // ✕ and the dots in from below the box. The Mac's own take still animates.
+                // The Mac's tests of the iPhone's bar (`DictationFake.bar`) start a take as the
+                // iPhone does, with no animation (`listen(in:)`); the Mac's own take still animates.
                 .animation(dictationBar ? nil : .smooth(duration: 0.25), value: expanded)
                 .onAppear { focused = true }
                 // The picture viewer closed and what had the keyboard before it is gone.
@@ -283,9 +283,6 @@ struct MessageBox: View {
                         attaching?.attachments.append(contentsOf: $0)
                     }
                 )
-                // The take's height, once, as `expanded` becomes true. The row itself takes no
-                // animation (`ComposerLayout` below), so it is placed on the buttons' line at once.
-                .animation(barMotion, value: expanded)
                 // In the keyboard's own animation, which this change arrives in.
                 .onChange(of: keyboardUp) { _, up in
                     if up { typesOnHardware = false }
@@ -301,9 +298,10 @@ struct MessageBox: View {
                     Task { @MainActor in
                         withAnimation(barMotion) {
                             open = keyboardUp && focused
-                            if starts, pendingTake.startsOnKeysDown(in: here) { listen(in: here) }
                             if !starts { dictation.keysUp() }
                         }
+                        // Outside the animation: a take starts at once (`listen(in:)`).
+                        if starts, pendingTake.startsOnKeysDown(in: here) { listen(in: here) }
                     }
                 }
                 // Keys that never moved (none were up yet) don't hold the take.
@@ -311,7 +309,8 @@ struct MessageBox: View {
                     guard pendingTake.keysDownIn != nil else { return }
                     try? await Task.sleep(for: .seconds(0.5))
                     guard !Task.isCancelled, pendingTake.startsOnKeysDown(in: conversation) else { return }
-                    withAnimation(barMotion) { listen(in: conversation) }
+                    landsAtOnce()
+                    listen(in: conversation)
                 }
                 .task(id: dictation.awaitsKeys) {
                     guard dictation.awaitsKeys else { return }
@@ -531,7 +530,7 @@ struct MessageBox: View {
                             // Only ever in a take: it goes as the words come, never beside them.
                             DictationHint(
                                 preparing: barWords == .preparing, oneLine: !dictationBar, leading: fieldLeading,
-                                vertical: Self.fieldPadding
+                                vertical: Self.fieldPadding, fadesIn: dictationBar ? barMotion : nil
                             )
                             .transition(.identity)
                         }
@@ -542,7 +541,6 @@ struct MessageBox: View {
                         .modifier(DictationBar.Slot(row: rowKey))
                         .layoutValue(key: ComposerLayout.RoleKey.self, value: .trailing)
                 }
-                .modifier(BarLayoutSnap(on: dictationBar))
                 switch dictation.state {
                 case .denied(let message):
                     DictationProblem(message: message, showsSettings: true, dismiss: dictation.dismissProblem)
@@ -1062,8 +1060,10 @@ struct MessageBox: View {
             case .nowUnfocused:
                 pendingTake.refocusesIn = here
                 focused = false
+                landsAtOnce()
                 listen(in: here)
             case .now:
+                landsAtOnce()
                 listen(in: here)
             }
         } else {
@@ -1072,7 +1072,22 @@ struct MessageBox: View {
         }
     }
 
+    /// The bar's take starts at once, in whatever animation it was asked in, as ✕ ends it: the box
+    /// takes its tall shape in the frame its row changes, and the chat above with it. The box
+    /// grows upward, and SwiftUI animates a view's place from its parent's top, so a view that
+    /// came (the bars, the caption) or changed at once (`DictationBar.Slot`) stood at its new
+    /// place under the old top and was drawn below the box until the growth caught up. Animations
+    /// off, not just none: from the mic's tap, Core Animation cross-faded Stop in and slid it over
+    /// from the mic's place. Only the caption fades in, in its own (`DictationHint.fadesIn`).
     private func listen(in here: Contact.ID) {
+        if dictationBar {
+            withTransaction(\.disablesAnimations, true) { startListening(in: here) }
+        } else {
+            startListening(in: here)
+        }
+    }
+
+    private func startListening(in here: Contact.ID) {
         dictation.start(
             after: text, ears: gatewayEars, current: { text },
             update: { words in
@@ -1115,6 +1130,15 @@ struct MessageBox: View {
     /// failure, or a message that can't go now, stays in the box, unsent.
     private func sendOnceHeard(queueing: Bool = false) {
         dictation.sendOnceHeard(queueing: queueing) { submit(queueing: $0) }
+    }
+
+    /// A take starting with the keys still: the box grows in one frame (`listen(in:)`), and the
+    /// conversation lands with it, as on ✕. Only when it grows: the flag waits for a change of
+    /// height. With the keys moving, the conversation glides with them instead.
+    private func landsAtOnce() {
+        #if os(iOS)
+            if !expanded, !dynamicTypeSize.isAccessibilitySize { boxLanding?.atOnce = true }
+        #endif
     }
 
     /// ✕: the recording goes, with its words, and nothing waiting on it sends.
@@ -1448,15 +1472,5 @@ struct TrayAbove<Tray: View>: ViewModifier {
             }
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
         }
-    }
-}
-
-/// The iPhone bar's layout takes no animation: its row is placed for the tall take at once.
-/// The Mac's box leaves this off, so its wrap still animates.
-private struct BarLayoutSnap: ViewModifier {
-    let on: Bool
-
-    func body(content: Content) -> some View {
-        if on { content.animation(nil) } else { content }
     }
 }

@@ -254,6 +254,10 @@ struct DictationHint: View {
     var oneLine = false
     let leading: CGFloat
     let vertical: CGFloat
+    /// The bar's: it fades in in this as the box takes the take's shape at once. Its own
+    /// animation, not the take's start, which comes with none (`MessageBox.listen(in:)`).
+    var fadesIn: Animation?
+    @State private var shown = false
 
     var body: some View {
         // ellipsis: under way, nothing to press
@@ -266,6 +270,8 @@ struct DictationHint: View {
             .padding(.leading, leading)
             .padding(.vertical, vertical)
             .allowsHitTesting(false)
+            .opacity(fadesIn == nil || shown ? 1 : 0)
+            .onAppear { withAnimation(fadesIn) { shown = true } }
             .testFrame("hint")
     }
 
