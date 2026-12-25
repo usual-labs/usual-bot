@@ -4,9 +4,10 @@ import SwiftUI
 /// The rounded message box shared by chats and rooms: a growing text field, Send, and Stop while
 /// something runs and the box is empty. In rooms, typing `@` suggests members to mention. On
 /// iPhone a chat's box opens up while you type: the text gets its own row, and its buttons a row
-/// below it. Text that wraps keeps that layout with the keys down too. The mic stays beside Send
-/// with text in the box, as in Grok's app; the chat's model, thinking and context are in the
-/// agent's profile.
+/// below it. Text that wraps keeps that layout with the keys down too. On iPhone the mic stays
+/// beside Send with text in the box, as in Grok's app. On the Mac the mic gives way to Send once
+/// there's something to send, and a call starts from the ••• menu. The chat's model, thinking
+/// and context are in the agent's profile.
 struct MessageBox: View {
     /// The chat or room this box writes to. The Mac shows the next one in the same pane, and the
     /// box goes with it.
@@ -963,8 +964,10 @@ struct MessageBox: View {
         }
     #endif
 
-    /// The mic, then Stop, the call button or Send. The mic stays with text in the box, as in
-    /// Grok's app: dictating adds to what's there. A call holds the microphone meanwhile.
+    /// The mic, then Stop or Send (iPhone: the call button while the box is empty). On the Mac
+    /// the mic gives way to Send once there's something to send, and a take keeps both. On
+    /// iPhone the mic stays with text in the box, as in Grok's app: dictating adds to what's
+    /// there. A call holds the microphone meanwhile.
     private var buttons: some View {
         HStack(spacing: 6) {
             if voiceNotes.isRecording {
@@ -974,10 +977,10 @@ struct MessageBox: View {
                     // Its own gap to Stop, so none is left once it gives way.
                     HStack(spacing: 0) {
                         DictationStatus(dictation: dictation).testFrame("status")
-                        micButton
+                        cornerMic
                     }
                 } else {
-                    micButton
+                    cornerMic
                 }
                 sendButton
                     .opacity(DictationBar.offersSend(talking: fingerHold) ? 1 : 0)
@@ -985,6 +988,18 @@ struct MessageBox: View {
                     .accessibilityHidden(!DictationBar.offersSend(talking: fingerHold))
             }
         }
+    }
+
+    /// Mac: the mic while the box is empty, and through a take. iPhone, and a Mac test of its
+    /// bar (`dictationBar`): always, beside Send.
+    @ViewBuilder private var cornerMic: some View {
+        #if os(macOS)
+            if dictationBar || dictation.isActive || (hasNothingToSay && !hasAttachments) {
+                micButton
+            }
+        #else
+            micButton
+        #endif
     }
 
     @ViewBuilder private var micButton: some View {
@@ -1019,11 +1034,15 @@ struct MessageBox: View {
                 )
             #endif
         } else if !inCall, hasNothingToSay, !hasAttachments, !dictation.isActive {
-            // In a chat, the call button holds the spot Send takes over once there's something to send.
-            if let startCall, !isRunning {
-                CallStartButton(action: startCall)
-                    .testFrame("call")
-            }
+            // iPhone: in a chat, the call button holds the spot Send takes over once there's
+            // something to send. The Mac starts a call from the ••• menu, and the mic holds
+            // this spot while the box is empty.
+            #if os(iOS)
+                if let startCall, !isRunning {
+                    CallStartButton(action: startCall)
+                        .testFrame("call")
+                }
+            #endif
         } else {
             // While you dictate Send stays: it stops and sends what you said (`sendOnceHeard`).
             // With files during a reply there's no steering: Queue is the one way they go.

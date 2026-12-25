@@ -905,7 +905,8 @@ Bot's name above the chat):
 
 ## Dictation and voice calls
 
-- **Dictation.** Tap the mic beside Send and speak; your words go after anything already in the
+- **Dictation.** On iPhone, tap the mic beside Send and speak. On the Mac, tap the mic while the
+  box is empty, or press ⌘D even with text in the box. Your words go after anything already in the
   box. On iPhone the keyboard goes down, and your words appear in grey as you talk, recognised on
   the device when it can, above a row of ✕, the bars of your voice, Stop and Send. The box grows a
   line at a time up to three, then shows the newest. **Preparing…** shows until the
@@ -918,7 +919,7 @@ Bot's name above the chat):
   the words lose their grey at Stop or Send, and words past one line grow the box as typing does.
   Return does the same as Send. If nothing was heard,
   nothing is sent; if the words can't be had, they stay in the box with the reason. On the Mac,
-  typing while you dictate stops it, so your typing stays; tap the mic again to add more after it.
+  typing while you dictate stops it, so your typing stays; press ⌘D to add more after it.
   On iPhone the keyboard is away while you dictate, until Stop brings it back. On the Mac,
   ⌘D starts it too: press it again to stop, or hold ⌘D while you talk and let go to stop.
 - **Hold to talk (iPhone).** Hold the mic instead of tapping it: it listens while you hold, and
@@ -953,8 +954,9 @@ Bot's name above the chat):
   can't transcribe, the box says why, with **Try Again** to send the recording to your gateway once
   more when that could work; the words land in the box unsent. It never falls back to your device
   on its own.
-- **Voice calls.** Tap the waveform button to call the Bot. It hears you, answers aloud as it
-  writes, and stops when you talk over it. The conversation is saved in the chat as usual. In an
+- **Voice calls.** On iPhone, tap the waveform button to call the Bot. On the Mac, start a call
+  from the chat's ••• menu. It hears you, answers aloud as it writes, and stops when you talk
+  over it. The conversation is saved in the chat as usual. In an
   On-device or Gateway call the Bot answers briefly, for speaking (Hermes 1.0.3 or later), and the
   chat keeps your words as you said them.
 
