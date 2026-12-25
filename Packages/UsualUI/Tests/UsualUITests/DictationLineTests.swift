@@ -85,6 +85,18 @@
         /// The box's own height, as the chat lays it out.
         private var boxHeight: CGFloat { frames.each["box"]?.height ?? 0 }
 
+        /// The box at rest: the text's row, then `+` and the corner button (#360).
+        private static let restHeight: CGFloat = 84
+
+        /// The corner button's trailing edge in a box `width` wide, as at rest.
+        private static func corner(_ width: CGFloat) -> CGFloat { width - 16 }
+
+        /// The field on its own row, above the buttons'.
+        private func expectFieldAbove(_ row: [CGRect], sourceLocation: SourceLocation = #_sourceLocation) throws {
+            let field = try require(["field"])[0]
+            #expect(field.maxY <= row.map(\.minY).min()!, "\(field) \(row)", sourceLocation: sourceLocation)
+        }
+
         private func require(_ names: [String]) throws -> [CGRect] {
             try names.map { try #require(frames.each[$0], "no \($0) in \(frames.each.keys.sorted())") }
         }
@@ -97,23 +109,27 @@
             #expect(middles.max()! - middles.min()! < 1, "\(row)", sourceLocation: sourceLocation)
         }
 
-        @Test func aTakeStaysOnOneRowAt44() async throws {
+        /// A take keeps the box as at rest, two rows: the words above, then ✕, the time, the bars,
+        /// Stop and Send, Send still in its corner.
+        @Test func aTakeKeepsTheBoxAtRest() async throws {
             try await listening()
             ears.live("check the backups")
             await settle { draft.text == "check the backups" }
-            #expect(boxHeight == 44)
-            let row = try require(["cancel", "field", "timer", "bars", "mic", "send"])
+            #expect(boxHeight == Self.restHeight)
+            let row = try require(["cancel", "timer", "bars", "mic", "send"])
             expectInOrder(row)
+            try expectFieldAbove(row)
+            #expect(row[4].maxX == Self.corner(600), "\(row[4])")
             // ✕ in `+`'s frame, `+` under it unseen.
             #expect(try require(["attach"])[0] == row[0])
             #expect(frames.each["fill"] == nil)
             #expect(frames.each["call"] == nil)
             // Timer · bars 4 pt apart (8 to the eye: the bars start 2 pt in), the bars 8 pt from Stop,
             // Stop 6 pt from Send.
-            #expect(abs(row[3].minX - row[2].maxX - 4) < 0.5, "\(row)")
-            #expect(abs(row[4].minX - row[3].maxX - 8) < 0.5, "\(row)")
-            #expect(abs(row[5].minX - row[4].maxX - 6) < 0.5, "\(row)")
-            #expect(row[3].width == 60 && row[3].height == 18, "\(row[3])")
+            #expect(abs(row[2].minX - row[1].maxX - 4) < 0.5, "\(row)")
+            #expect(abs(row[3].minX - row[2].maxX - 8) < 0.5, "\(row)")
+            #expect(abs(row[4].minX - row[3].maxX - 6) < 0.5, "\(row)")
+            #expect(row[2].width == 60 && row[2].height == 18, "\(row[2])")
         }
 
         /// Words past one line grow the box as typing does: the words above, the row below, the bars
@@ -129,28 +145,27 @@
             let field = try require(["field"])[0]
             #expect(field.maxY <= row[0].minY, "\(field) \(row)")
             #expect(frames.each["fill"] == nil)
-            #expect(boxHeight > 44 + 20)
+            #expect(boxHeight > Self.restHeight)
         }
 
-        /// Short of room the bars go first, then the time; the field keeps its 120 pt, and the row
-        /// never asks for more than it's given.
-        @Test(arguments: [(360.0, true, true), (300.0, true, false), (250.0, false, false)])
-        func aNarrowBoxDropsTheBarsThenTheTime(width: CGFloat, timer: Bool, bars: Bool) async throws {
+        /// In a narrow box the buttons' row still holds ✕, Stop and Send in order, Send in its
+        /// corner, and the row never asks for more than it's given. The words have their own row
+        /// since #360, so the bars and the time no longer give way to them.
+        @Test(arguments: [360.0, 300.0, 250.0])
+        func aNarrowBoxKeepsTheButtonsInOrder(width: CGFloat) async throws {
             try await listening(width: width)
             ears.live("check")
             await settle { draft.text == "check" }
-            #expect((frames.each["timer"] != nil) == timer, "\(frames.each)")
-            #expect((frames.each["bars"] != nil) == bars, "\(frames.each.keys.sorted())")
-            let row = try require(["cancel", "field", "mic", "send"])
+            let row = try require(["cancel", "mic", "send"])
             expectInOrder(row)
-            #expect(row[1].width >= 120, "\(row[1])")
-            #expect(row[3].maxX <= width - 8, "\(row[3])")
+            try expectFieldAbove(row)
+            #expect(row[2].maxX == Self.corner(width), "\(row[2])")
             #expect(frames.each["box"]?.width == width)
-            #expect(boxHeight == 44)
+            #expect(boxHeight == Self.restHeight)
         }
 
-        /// "Preparing…" and "Sending…" give way too, at the narrowest: ✕, the field's 120 pt, Stop and
-        /// Send in order, with nothing over another.
+        /// "Preparing…" and "Sending…" at the narrowest: ✕, Stop and Send in order, with nothing over
+        /// another, the words on their own row.
         @Test(arguments: ["starting", "sending"])
         func aNarrowBoxKeepsTheFieldWhileStartingAndSending(state: String) async throws {
             if state == "starting" {
@@ -166,31 +181,32 @@
                 try #require(ears.transcripts == 1, "Send didn't stop the recording")
             }
             await settle()
-            let row = try require(["cancel", "field", "mic", "send"])
+            let row = try require(["cancel", "mic", "send"])
             expectInOrder(row)
-            #expect(row[1].width >= 120, "\(row[1])")
-            #expect(row[3].maxX <= 250 - 8, "\(row[3])")
-            #expect(frames.each["label"] == nil, "\(frames.each)")
-            #expect(boxHeight == 44)
+            try expectFieldAbove(row)
+            #expect(row[2].maxX == Self.corner(250), "\(row[2])")
+            if let label = frames.each["label"] { expectInOrder([row[0], label, row[1]]) }
+            #expect(boxHeight == Self.restHeight)
             ears.answerPermission()
             ears.hears("")
         }
 
-        /// ✕ after words that wrapped gives back the box as it was: the draft on one row, 44 pt.
+        /// ✕ after words that wrapped gives back the box as it was: the draft's row and the buttons'.
         @Test func cancelAfterWrappedWordsGivesTheOneRowBack() async throws {
             try await listening(after: "hello there")
             ears.live(
                 Array(repeating: "check the backups before the release goes out", count: 3).joined(separator: " "))
             await settle { draft.text.count > 40 }
             await settle()
-            #expect(boxHeight > 44 + 20)
+            #expect(boxHeight > Self.restHeight)
             try click("cancel")
             await settle { draft.text == "hello there" }
             await settle()
             #expect(draft.text == "hello there")
-            #expect(boxHeight == 44, "\(frames.each)")
-            let row = try require(["attach", "field", "send"])
+            #expect(boxHeight == Self.restHeight, "\(frames.each)")
+            let row = try require(["attach", "send"])
             expectInOrder(row)
+            try expectFieldAbove(row)
         }
 
         /// The time from when listening began, not starting; held once it stopped.
