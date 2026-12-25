@@ -151,14 +151,8 @@ import Testing
                 .environment(\.accessibilityEnabled, true)
                 .frame(width: width, alignment: .leading)
             let root = UIHostingController(rootView: view)
-            var scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-            let until = Date().addingTimeInterval(2)
-            while scene == nil, Date() < until {
-                RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-                scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-            }
             let window: UIWindow
-            if let scene {
+            if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
                 window = UIWindow(windowScene: scene)
             } else {
                 window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: 600))
