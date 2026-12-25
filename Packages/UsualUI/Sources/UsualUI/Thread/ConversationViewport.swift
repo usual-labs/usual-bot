@@ -533,12 +533,14 @@ struct ConversationScrollState {
         var heightChanged = false
         /// A drop was due while the transcript wasn't at rest.
         var dropWaiting = false
+        /// A zoom is still laying rows out at the earlier size (`ZoomStage.heldCount`).
+        var zoomSettling = false
 
         /// Rows go back only once nothing else is moving them: no reply, no arrival animation,
-        /// no scroll, no resize, and the opening's row is no longer pinned.
+        /// no scroll, no resize, no zoom still catching up, and the opening's row is no longer pinned.
         func rowsAreAtRest() -> Bool {
-            !replyRunning && !arrivalSettling && !heightChanged && !isScrollingByHand && !isTouching
-                && !isAnimating && (!opening.keepsRow || followsEnd)
+            !replyRunning && !arrivalSettling && !heightChanged && !zoomSettling && !isScrollingByHand
+                && !isTouching && !isAnimating && (!opening.keepsRow || followsEnd)
         }
 
     #endif

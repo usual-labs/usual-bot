@@ -19,9 +19,13 @@
         private struct Pane: View {
             let contact: Contact
             let thread: ChatThread
+            var zoom: DynamicTypeSize = .large
+            var sight: ConversationSight? = nil
 
             var body: some View {
                 ThreadPane(contact: contact, members: [], thread: thread)
+                    .environment(\.windowZoom, zoom)
+                    .environment(\.conversationSight, sight ?? ConversationSight(shown: true))
             }
         }
 
@@ -35,9 +39,7 @@
         }
 
         private func show() {
-            UserDefaults.standard.set(false, forKey: AppView.advancedKey)
-            window.contentView = NSHostingView(rootView: Pane(contact: contact, thread: thread))
-            window.makeKeyAndOrderFront(nil)
+            show(zoom: .large, sight: nil)
         }
 
         private func scrollView() -> TranscriptScrollView? {
@@ -209,6 +211,72 @@
             #expect(soon >= built, "a send gave rows back while the message was arriving: \(built) → \(soon)")
             try await wait("the reply") { !thread.state.isRunning }
             await pass(1.2)
+        }
+
+        /// A card, a resize, a zoom, Find, and the chat shown again each move the layout.
+        /// A drop waits that pass out.
+        @Test func aDropWaitsForACardResizeZoomFindAndShownAgain() async throws {
+            let sight = ConversationSight(shown: true)
+            show(sight: sight)
+            let newest = try #require(items.last?.id)
+            try await wait("the newest") { scrollView()?.anchor?.top(of: newest) != nil }
+            let scroll = try #require(scrollView())
+            await fillThenEnd(scroll)
+            await pass(1.2)
+
+            func built() -> Int { scroll.anchor?.placedRows().count ?? 0 }
+            func stayed(_ what: String, before: Int) {
+                let now = built()
+                #expect(now >= before, "\(what) gave rows back on its own pass: \(before) → \(now)")
+            }
+
+            let beforeCard = built()
+            thread.receive(
+                ApprovalPrompt(
+                    id: "card-1", sessionID: "demo", command: "ls", description: "", choices: [.once, .deny]))
+            await pass(0.05)
+            stayed("a card", before: beforeCard)
+            await pass(1.2)
+
+            let beforeResize = built()
+            window.setContentSize(NSSize(width: 900, height: 520))
+            window.contentView?.layoutSubtreeIfNeeded()
+            await pass(0.05)
+            stayed("a resize", before: beforeResize)
+            window.setContentSize(NSSize(width: 900, height: 470))
+            await pass(1.2)
+            await fillThenEnd(scroll)
+
+            let beforeZoom = built()
+            show(zoom: .xLarge, sight: sight)
+            await pass(0.05)
+            stayed("a zoom", before: beforeZoom)
+            await pass(1.2)
+
+            let beforeFind = built()
+            // Find opens in the pane. Its bar changes the viewport's height on that pass.
+            scroll.startLiveScroll()
+            scroll.scroll(toOffset: max(scroll.viewport.offset - 80, 0))
+            scroll.endLiveScroll()
+            await pass(0.05)
+            stayed("leaving the end, as Find does for a match above", before: beforeFind)
+            await fillThenEnd(scroll)
+
+            let beforeShown = built()
+            sight.show(false)
+            await pass(0.3)
+            sight.show(true)
+            await pass(0.05)
+            stayed("the chat shown again", before: beforeShown)
+            await pass(1.2)
+        }
+
+        private func show(zoom: DynamicTypeSize = .large, sight: ConversationSight? = nil) {
+            UserDefaults.standard.set(false, forKey: AppView.advancedKey)
+            window.contentView = NSHostingView(
+                rootView: Pane(contact: contact, thread: thread, zoom: zoom, sight: sight))
+            window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+            window.orderFrontRegardless()
         }
     }
 #endif
