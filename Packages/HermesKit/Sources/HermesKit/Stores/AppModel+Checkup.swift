@@ -210,6 +210,15 @@ extension AppModel {
         await loadGatewayDetails()
     }
 
+    /// Coming to the front, or opening Needs You: read the plugin again, at most once a minute.
+    /// A reconnect already reads, and stamps the same clock.
+    public func refreshPluginHealthIfDue() async {
+        guard !checkup.isDemo, isSignedIn, link.isOnline else { return }
+        if let at = checkup.usualPluginReadAt, Date.now.timeIntervalSince(at) < 60 { return }
+        await push.refresh()
+        await checkup.refreshUsualPlugin()
+    }
+
     #if DEBUG
         /// `--demo-youre-in`: the demo opens on "You're in" for its main gateway.
         public func showDemoYoureIn() {
@@ -235,15 +244,6 @@ extension AppModel {
             guard checkup.isDemo, checkup.demoNeeds == .several else { return }
             let others = (contacts + hiddenBots).filter { $0.kind == .agent }.map { $0.details?.profile ?? $0.id }
             checkup.showDemoPlugin(.missing, others: others)
-        }
-
-        /// Coming to the front, or opening Needs You: read the plugin again, at most once a minute.
-        /// A reconnect already reads, and stamps the same clock.
-        public func refreshPluginHealthIfDue() async {
-            guard !checkup.isDemo, isSignedIn, link.isOnline else { return }
-            if let at = checkup.usualPluginReadAt, Date.now.timeIntervalSince(at) < 60 { return }
-            await push.refresh()
-            await checkup.refreshUsualPlugin()
         }
 
         /// `--demo-plugin=…`: one plugin state for stills, on either demo gateway.
