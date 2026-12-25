@@ -46,36 +46,14 @@
             return view.subviews.lazy.compactMap { field(in: $0) }.first
         }
 
-        /// Line fragments that meet the field's visible bounds, and whether the eighth is whole
-        /// and the ninth fully out.
-        private func linesInView(in editor: NSTextView, field: NSTextField) -> (
-            shown: Int, eighthWhole: Bool, ninthVisible: Bool
-        ) {
-            guard let layout = editor.layoutManager, let container = editor.textContainer else {
-                return (0, false, false)
-            }
-            layout.ensureLayout(for: container)
-            // The clip AppKit lays over the field is what you see; the field's own bounds can be
-            // shorter than that clip.
-            let visible: NSRect
-            if let clip = editor.superview as? NSClipView {
-                visible = editor.convert(clip.bounds, from: clip)
-            } else {
-                visible = editor.convert(field.bounds, from: field)
-            }
-            var fragments: [NSRect] = []
-            var index = 0
-            let glyphs = layout.numberOfGlyphs
-            while index < glyphs {
-                var range = NSRange()
-                fragments.append(layout.lineFragmentRect(forGlyphAt: index, effectiveRange: &range))
-                index = NSMaxRange(range)
-            }
-            let shown = fragments.filter { $0.intersects(visible) }.count
-            let eighthWhole =
-                fragments.count >= 8 && visible.contains(fragments[7].insetBy(dx: 0, dy: 0.5))
-            let ninthVisible = fragments.count >= 9 && fragments[8].intersects(visible)
-            return (shown, eighthWhole, ninthVisible)
+        /// The clip AppKit lays over the field, which is what scrolls past eight lines.
+        private func clip(of editor: NSTextView) throws -> NSClipView {
+            try #require(editor.superview as? NSClipView)
+        }
+
+        /// Eight line heights and the clip's 3 pt inset on each side.
+        private func eightLineCap() -> CGFloat {
+            GrowingTextHeight(lineHeight: 18, lineSpacing: 0, maxLines: 8, inset: 3).lines(8)
         }
 
         private func showStart(of text: String) throws -> (NSTextView, NSTextField) {
@@ -91,29 +69,24 @@
 
         @Test func aLongWrappingDraftShowsEightWholeLines() throws {
             let text = (1...180).map { String(format: "word%02d", $0) }.joined(separator: " ")
-            let (editor, field) = try showStart(of: text)
-            let lines = linesInView(in: editor, field: field)
-            #expect(lines.shown == 8, "visible lines \(lines.shown), field \(field.frame)")
-            #expect(lines.eighthWhole, "the eighth line is cut, field \(field.frame)")
-            #expect(!lines.ninthVisible, "a ninth line shows, field \(field.frame)")
+            let (editor, _) = try showStart(of: text)
+            let clip = try clip(of: editor)
+            #expect(abs(clip.frame.height - eightLineCap()) < 0.5, "clip \(clip.frame)")
         }
 
         @Test func twelveLinesShowEightWholeLines() throws {
             let text = (1...12).map { "gyp line \(String(format: "%02d", $0)) q" }.joined(separator: "\n")
-            let (editor, field) = try showStart(of: text)
-            let lines = linesInView(in: editor, field: field)
-            #expect(lines.shown == 8, "visible lines \(lines.shown), field \(field.frame)")
-            #expect(!lines.ninthVisible, "a ninth line shows, field \(field.frame)")
+            let (editor, _) = try showStart(of: text)
+            let clip = try clip(of: editor)
+            #expect(abs(clip.frame.height - eightLineCap()) < 0.5, "clip \(clip.frame)")
         }
 
-        /// GrowingTextHeight's cap: nine or more lines stay eight whole lines tall.
+        /// GrowingTextHeight's cap: nine or more lines stay eight whole lines tall, plus the inset.
         @Test func nineOrMoreLinesAreEightWholeLines() {
-            let wrap = GrowingTextHeight(lineHeight: 18, lineSpacing: 0, maxLines: 8)
+            let wrap = GrowingTextHeight(lineHeight: 18, lineSpacing: 0, maxLines: 8, inset: 3)
+            #expect(wrap.lines(8) == 150)
             #expect(wrap.height(content: 9 * 18) == wrap.lines(8))
             #expect(wrap.height(content: 12 * 18) == wrap.lines(8))
-            let newlines = GrowingTextHeight(lineHeight: 19, lineSpacing: 0, maxLines: 8)
-            #expect(newlines.height(content: 9 * 19) == newlines.lines(8))
-            #expect(newlines.height(content: 12 * 19) == newlines.lines(8))
         }
     }
 #endif

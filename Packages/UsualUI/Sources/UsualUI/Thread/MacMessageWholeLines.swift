@@ -69,7 +69,10 @@
                         self, selector: #selector(clipChanged), name: NSView.frameDidChangeNotification,
                         object: clip)
                 }
-                let cap = GrowingTextHeight(lineHeight: lineHeight, lineSpacing: 0, maxLines: 8).lines(8)
+                // The clip sits 3 pt past the field on each side, so eight lines need that inset
+                // as well as the line heights; without it the eighth line is cut.
+                let cap = GrowingTextHeight(lineHeight: lineHeight, lineSpacing: 0, maxLines: 8, inset: 3)
+                    .lines(8)
                 if abs(clip.frame.height - cap) > 0.5 {
                     var frame = clip.frame
                     frame.size.height = cap
