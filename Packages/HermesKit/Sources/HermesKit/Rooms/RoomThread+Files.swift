@@ -129,7 +129,8 @@ extension RoomThread {
         return data
     }
 
-    /// The demo has no gateway: your message shows at once, files and all, and nobody answers.
+    /// The demo has no gateway: your message shows at once, files and all, and the lead answers.
+    /// A waiting approval stays, as a chat's card does when you write while it waits.
     func postSample(_ text: String, files: [Attachment]) {
         let eventID = "demo-\(UUID().uuidString.lowercased())"
         let manifest: [JSONValue] = files.map { file in
@@ -149,6 +150,20 @@ extension RoomThread {
             "created_at": .number(Date.now.timeIntervalSince1970),
         ]
         if let event = RoomEvent(event) { state.apply([event]) }
+        let member = settings?.leadID ?? state.members.first?.id ?? "forge"
+        let reply: JSONValue = [
+            "seq": .number(Double(cursor + 1)), "event_id": .string("demo-reply-\(eventID)"),
+            "kind": "message.member",
+            "actor": ["kind": "member", "id": .string(member)],
+            "payload": [
+                "text":
+                    "Got it. Staging is still waiting on your OK for the migration, and nothing else has moved.",
+                "thread_id": .string(eventID), "member_id": .string(member),
+                "discussion_event_id": .string(eventID),
+            ],
+            "created_at": .number(Date.now.timeIntervalSince1970),
+        ]
+        if let reply = RoomEvent(reply) { state.apply([reply]) }
     }
 }
 
