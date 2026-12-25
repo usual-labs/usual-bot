@@ -699,10 +699,12 @@ read at Hermes `2bd378ed1b`.
   codec, packet and level numbers are the evidence for what the voice's track carried. Only the
   first frame of each type is a `live.event` line, with counts of all of them on `live.stats`: a
   line per frame filled `Trace`'s 400-line ring during a call.
-- **Gateway dictation is opt-in, one choice per device** (Settings › Voice › Dictation). On-device
-  stays the default, because Gateway sends your voice off the device and may cost money. Each chat
-  uses its Bot's profile; a room uses the gateway's own (no `profile`), since a room has no owner
-  and its lead changes with routing.
+- **Gateway dictation is opt-in.** Settings › Voice holds one dictation choice for every Bot, and
+  choosing a Gateway provider writes `stt.provider` to each. On-device stays the default, because
+  Gateway sends your voice off the device and may cost money. Choosing On-device or Automatic
+  writes nothing: a key can't be unset, so Automatic is offered only while every Bot's
+  `stt.provider` is absent. Each chat uses its Bot's profile; a room uses the `default` profile,
+  which is one of the Bots written.
 - **The app never calls `/api/audio/voice-config`.** Off the Webapp it returns the STT provider's
   API key, and on the Webapp it names neither the provider nor whether STT is on. So the app
   always tries `/api/audio/transcribe-stream` first (a gateway that can't stream answers an `error`
@@ -727,9 +729,11 @@ read at Hermes `2bd378ed1b`.
   terminal (source finding). If it's refused, the recording is uploaded.
 - **Gateway calls are chosen, never automatic.** Automatic follows `voice.voice_chat_mode` only
   to GPT-Live. Hermes's `chained` mode stays On-device, for the reason dictation is opt-in: Gateway
-  sends your voice off the device and both providers may bill. Voice and language are the
-  gateway's: neither speech route takes them. Speed is applied on the device, with a time-pitch
-  node on the gateway voice.
+  sends your voice off the device and both providers may bill. Settings › Voice holds one gateway
+  voice for every Bot and writes `tts.provider` with that provider's voice; changing the provider
+  stays `hermes setup tts`. Neither speech route takes voice or language. Speed is applied on the
+  device, with a time-pitch node on the gateway voice. The Apple voice stays on the device, as
+  Device voice. The app never writes `voice.voice_chat_mode` or `voice.gpt_live.voice`.
 - **On-device and Gateway calls mark each new turn `voice_turn: true`,** as Hermes's own app does
   for its chained voice chat (GPT-Live hand-offs stay `surface: voice-live`, which Hermes says
   isn't a voice turn). From Hermes 1.0.3 the model's copy of the message gets Hermes's note

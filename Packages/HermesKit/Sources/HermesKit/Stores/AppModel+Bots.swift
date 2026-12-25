@@ -86,14 +86,29 @@ extension AppModel {
             }
             canReply = await BotProfiles.canReply(profile: profile, on: channel) ?? true
             // In the background: Hermes clones the plugin for it, which can take a while.
-            Task { await installPlugin(into: profile, on: channel) }
+            Task {
+                await installPlugin(into: profile, on: channel)
+                await applySharedVoice(to: contact)
+            }
         }
         if let png, !pictureFailed {
             contact.picture = Contact.Picture(revision: -1, isPhoto: true)
             pictures.show(png, for: contact.id)
         }
         listNewBot(contact)
+        if isDemo {
+            Task { await applySharedVoice(to: contact) }
+        }
         return NewBot(id: contact.id, canReply: canReply, pictureFailed: pictureFailed)
+    }
+
+    /// The new Bot gets the shared voice, and dictation when it isn't Automatic. A failed write
+    /// leaves the Bot in the differs line and doesn't undo the creation.
+    private func applySharedVoice(to contact: Contact) async {
+        syncVoiceBots()
+        if voice.spoken == nil { await voice.refresh() }
+        await voice.applyShared(
+            to: AllBotsVoice.Bot(profile: contact.details?.profile ?? contact.id, name: contact.name))
     }
 
     /// Shows a Bot just made at once, before the gateway's list has it.
