@@ -66,7 +66,14 @@
                     .padding(.horizontal, 18)
                     .zoomedFrame(height: 52)
                     .onSubmit { run(entries) }
-                    .onExitCommand(perform: close)
+                    // The focused field editor takes Esc before onExitCommand, as Find found:
+                    // onKeyPress reaches it. While an input method is composing, Esc ends the
+                    // composing, as the Reply popover does.
+                    .onKeyPress(.escape) {
+                        guard !TypingFocus.isComposing else { return .ignored }
+                        close()
+                        return .handled
+                    }
                     .onKeyPress(.downArrow) { move(1, in: entries) }
                     .onKeyPress(.upArrow) { move(-1, in: entries) }
                 Divider()
