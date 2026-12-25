@@ -32,7 +32,7 @@ private struct MessageTextSelection: ViewModifier {
         /// The finger has stayed down long enough that a hold may yet come; false once it lifts,
         /// moves or holds.
         var pressing: (Bool) -> Void
-        var began: () -> Void
+        var began: (CGPoint) -> Void
 
         func makeUIGestureRecognizer(context: Context) -> Recognizer {
             let press = Recognizer()
@@ -49,7 +49,7 @@ private struct MessageTextSelection: ViewModifier {
         func handleUIGestureRecognizerAction(_ recognizer: Recognizer, context: Context) {
             if recognizer.state == .began {
                 recognizer.holdBegan()
-                began()
+                began(context.converter.location(in: .named(TableHold.space)))
             }
         }
 

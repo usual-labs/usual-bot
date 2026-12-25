@@ -137,6 +137,9 @@ struct MessageRow<Content: View>: View {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         /// What was picked in the menu, run once it has closed.
         @State private var afterMenu: (() -> Void)?
+        @State private var tableHold = TableHoldRegistry()
+        /// The table the hold landed on, if any: its Copy Table and Expand use that card's sort.
+        @State private var heldTable: TableHoldRegistry.Card?
     #endif
 
     var body: some View {
@@ -192,11 +195,16 @@ struct MessageRow<Content: View>: View {
                 .scaleEffect(pressing && !reduceMotion ? 0.97 : 1)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: pressing)
                 .environment(\.selectsTextInPlace, false)
+                .environment(\.tableHold, tableHold)
+                .coordinateSpace(.named(TableHold.space))
                 .gesture(
                     MessageLongPress { down in
                         pressing = down && actions != nil
-                    } began: {
-                        if actions != nil { menuShown = true }
+                    } began: { point in
+                        if actions != nil {
+                            heldTable = tableHold.card(at: point)
+                            menuShown = true
+                        }
                     }
                 )
                 .sensoryFeedback(.impact(weight: .medium), trigger: menuShown) { _, shown in shown }
@@ -579,9 +587,29 @@ struct MessageRow<Content: View>: View {
                         title: pinned ? Text("Unpin") : Text("Pin"), systemImage: pinned ? "pin.slash" : "pin"
                     ) { pins.toggle(item) })
             }
+            var table: [MessageMenuItem] = []
+            if let held = heldTable {
+                table.append(
+                    MessageMenuItem(title: Text("Copy Table"), systemImage: TableHold.copyTableSymbol) {
+                        held.copy()
+                    })
+                if let expand = held.expand {
+                    table.append(
+                        MessageMenuItem(title: Text("Expand"), systemImage: TableHold.expandSymbol, action: expand))
+                }
+            }
+            let groups: [[MessageMenuItem]] =
+                TableHold.menuGroups(onTable: !table.isEmpty).map { name in
+                    switch name {
+                    case "table": table
+                    case "answer": answer
+                    case "words": words
+                    default: rewind
+                    }
+                }
             return MessageMenuSheet(
                 react: canReact(actions) ? { actions.react($0, item) } : nil,
-                groups: [answer, words, rewind],
+                groups: groups,
                 note: rewind.isEmpty ? nil : reason,
                 date: item.date
             ) { action in
