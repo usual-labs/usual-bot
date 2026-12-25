@@ -922,9 +922,12 @@ Bot's name above the chat):
   On iPhone the keyboard is away while you dictate, until Stop brings it back. On the Mac,
   ⌘D starts it too: press it again to stop, or hold ⌘D while you talk and let go to stop.
 - **Hold to talk (iPhone).** Hold the mic instead of tapping it: it listens while you hold, and
-  sends what it heard when you let go, in chats and rooms alike. Slide your finger away before
-  letting go to cancel. The keyboard stays down meanwhile. With VoiceOver, the mic's **Talk, then
-  send** action starts it, and activating the button again sends.
+  sends what it heard when you let go, in chats and rooms alike. The bar says **Let go to send.
+  Slide away to cancel.** Slide your finger away and it says **Let go to cancel**; slide back to
+  send. During the hold the bar shows your voice and the held button, not ✕ and Send. The keyboard
+  stays as it was: up if you were typing, down if it was down, and the mic stays under your finger.
+  With VoiceOver, the mic's **Talk, then send** action starts it, and activating the button again
+  sends.
 - **Push to talk (Mac).** In **Settings › General › Push to Talk**, choose a key to hold: Right ⌥,
   Right ⌘, Right ⌃ or Fn. Hold it in any app and talk; a pill near the bottom of the screen shows
   who's listening and your words so far, with a red dot while the microphone is on. Let go to send.

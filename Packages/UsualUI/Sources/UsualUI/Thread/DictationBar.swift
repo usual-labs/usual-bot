@@ -33,14 +33,61 @@ enum DictationBar {
         /// A gateway that can't stream: "Listening. Your words appear when you stop."
         case hint
         case words
+        /// Hold to talk: what letting go does.
+        case hold(Hold)
+    }
+
+    /// What letting go of a hold does, for the caption.
+    enum Hold: Equatable {
+        case send
+        case cancel
     }
 
     static func words(_ text: String, state: Dictation.State, live: Bool?) -> Words {
+        words(text, state: state, live: live, talking: false, slidAway: false)
+    }
+
+    /// A hold says what letting go does, from the first frame, and never goes empty. A tap
+    /// keeps Preparing, the listening hint, and the empty line between them.
+    static func words(
+        _ text: String, state: Dictation.State, live: Bool?, talking: Bool, slidAway: Bool
+    ) -> Words {
         if !text.isEmpty { return .words }
+        if talking { return .hold(slidAway ? .cancel : .send) }
         switch state {
         case .starting: return .preparing
         default: return live == false && state == .listening ? .hint : .none
         }
+    }
+
+    /// The hold caption, or `nil` outside a hold.
+    static func holdCaption(talking: Bool, slidAway: Bool) -> String? {
+        guard talking else { return nil }
+        return slidAway
+            ? String(localized: "Let go to cancel")
+            : String(localized: "Let go to send. Slide away to cancel.")
+    }
+
+    /// ✕ at the left of a take. Hidden while a finger holds the mic: it can't be pressed then.
+    static func offersCancel(talking: Bool) -> Bool { !talking }
+
+    /// Send at the right of a take. Hidden while a finger holds the mic, so two arrows aren't
+    /// side by side.
+    static func offersSend(talking: Bool) -> Bool { !talking }
+
+    /// The held button's glyph, or `nil` outside a hold.
+    static func holdGlyph(talking: Bool, slidAway: Bool) -> String? {
+        guard talking else { return nil }
+        return slidAway ? "xmark" : "arrow.up"
+    }
+
+    /// After a hold the keys are as they were before it.
+    static func keyboardUpAfterHold(wasUp: Bool) -> Bool { wasUp }
+
+    /// A hold's send leaves the keys as they were: putting them away would jump the box.
+    static func putsKeyboardAwayAfterHold(wasUp: Bool) -> Bool {
+        _ = wasUp
+        return false
     }
 
     /// The box shows the newest three lines; more scroll up out of sight under a fade.
@@ -247,9 +294,11 @@ extension DictationBar {
 }
 
 /// Over the field while a gateway that can't stream listens: the words come after Stop. Or, before
-/// the microphone's first sound, "Preparing…".
+/// the microphone's first sound, "Preparing…". A hold says what letting go does instead.
 struct DictationHint: View {
     var preparing = false
+    /// Hold to talk: the caption for this hold, wrapping rather than truncating.
+    var hold: String? = nil
     /// The Mac's one row: cut short rather than wrap, as the field beside it doesn't grow for it.
     var oneLine = false
     let leading: CGFloat
@@ -265,7 +314,7 @@ struct DictationHint: View {
             .scaledFont(size: 15)
             .lineSpacing(3)
             .foregroundStyle(Theme.secondaryInk)
-            .lineLimit(oneLine ? 1 : nil)
+            .lineLimit(oneLine && hold == nil ? 1 : nil)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.leading, leading)
             .padding(.vertical, vertical)
@@ -277,7 +326,9 @@ struct DictationHint: View {
 
     /// "Preparing…" keeps the listening hint's height, so the words can change with none.
     @ViewBuilder private var caption: some View {
-        if preparing, !oneLine {
+        if let hold {
+            Text(hold)
+        } else if preparing, !oneLine {
             ZStack(alignment: .topLeading) {
                 Text("Listening. Your words appear when you stop.")
                     .hidden()
