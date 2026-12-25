@@ -26,6 +26,9 @@ struct TranscriptView: View, @MainActor Equatable {
     #endif
     /// Read only at the opening's moments, to tell whether you typed since.
     @Environment(\.drafts) private var drafts
+    #if os(macOS)
+        @Environment(\.conversationSight) private var sight
+    #endif
     @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
 
     var body: some View {
@@ -68,7 +71,14 @@ struct TranscriptView: View, @MainActor Equatable {
                 window.showNewest(thread.state.items)
             },
             trim: { id in
-                _ = window.keep(from: id, in: thread.state.items)
+                #if os(macOS)
+                    let held =
+                        target ?? newLineID
+                        ?? ConversationOpening.opensAt(thread.openingLine, in: thread.state.items)
+                    _ = window.keep(from: id, in: thread.state.items, including: held)
+                #else
+                    _ = window.keep(from: id, in: thread.state.items)
+                #endif
             },
             opening: openingSpot, loading: isLoading, held: heldByYou, lineLoads: thread.lineLoads
         ) {
@@ -107,6 +117,13 @@ struct TranscriptView: View, @MainActor Equatable {
         .onAppear { window.hold(items) }
         .onDisappear { BuiltTranscripts.forget(thread.contactID) }
         .modifier(WhenShown(waiting: waiting, agentName: agentName, opened: opened))
+        #if os(macOS)
+            .onChange(of: sight.isShown) { _, shown in
+                guard shown else { return }
+                let line = thread.openingLine?.itemID(in: items) ?? thread.newLine?.itemID(in: items)
+                if let line { window.reachOpening(line, in: items) }
+            }
+        #endif
         .modifier(
             ConversationHaptics(
                 sends: thread.sends, replies: items.count(where: \.isBotReply), running: thread.state.isRunning,
@@ -183,10 +200,21 @@ struct TranscriptView: View, @MainActor Equatable {
         let edits = drafts?.edits(of: thread.contactID) ?? 0
         guard let line = opening.line(at: moment, now: thread.openingLine, edits: edits) else { return nil }
         let lineID = line.itemID(in: items)
-        let rows = Self.rows(
-            of: items, cardsAt: cardsIndex, from: window.start(in: items, including: target ?? lineID),
-            folding: exchanges, showingTools: showsTools, keeping: keptFailures)
-        return ConversationOpening.Spot(row: Self.newLineRow(in: rows, items: items, line: lineID))
+        #if os(macOS)
+            // The shown-again report runs before SwiftUI hears the sight change, so the window
+            // reaches the line here, not in `onChange`.
+            if moment == .shownAgain, let lineID { window.reachOpening(lineID, in: items) }
+            let start = window.start(in: items, including: target ?? lineID)
+            let rows = Self.rows(
+                of: items, cardsAt: cardsIndex, from: start, folding: exchanges, showingTools: showsTools,
+                keeping: keptFailures)
+            return ConversationOpening.Spot(row: Self.newLineRow(in: rows, items: items, line: lineID, from: start))
+        #else
+            let rows = Self.rows(
+                of: items, cardsAt: cardsIndex, from: window.start(in: items, including: target ?? lineID),
+                folding: exchanges, showingTools: showsTools, keeping: keptFailures)
+            return ConversationOpening.Spot(row: Self.newLineRow(in: rows, items: items, line: lineID))
+        #endif
     }
 
     /// Mac: what the opening reads (`ConversationScroll.loading`, `held`). Not read on iPhone,

@@ -175,15 +175,27 @@ struct TranscriptWindow: Equatable {
     }
 
     /// Keeps the rows from `id` down, and stops reaching up to the NEW line the chat opened at:
-    /// that line stays built only while it is still inside what's kept. `false` when `id` isn't
-    /// above what's shown, or the newest aren't shown.
-    @discardableResult mutating func keep(from id: Int, in items: [TranscriptItem]) -> Bool {
+    /// that line stays built only while it is still inside what's kept. `including` is the same
+    /// item the body holds, so a drop past a line the body still reaches gives those rows back.
+    /// `false` when `id` isn't above what's shown, or the newest aren't shown.
+    @discardableResult mutating func keep(
+        from id: Int, in items: [TranscriptItem], including: Int? = nil
+    ) -> Bool {
         guard !hasLater(in: items), let index = items.firstIndex(where: { $0.id == id }) else { return false }
-        let start = start(in: items)
+        let start = start(in: items, including: including)
         guard index > start else { return false }
         setFirst(index, in: items)
         leftOpening = true
         return true
+    }
+
+    /// Shown again with a NEW line: what's built reaches up to that line, even if rows were
+    /// dropped while the chat was away. Rows above the line stay dropped.
+    mutating func reachOpening(_ id: Int, in items: [TranscriptItem]) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        leftOpening = false
+        let first = start(in: items)
+        if first > index { setFirst(index, in: items) }
     }
 
     /// A reload that will follow the end: the newest page, and not up to a NEW line far above.

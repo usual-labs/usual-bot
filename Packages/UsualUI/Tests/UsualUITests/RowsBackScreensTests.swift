@@ -103,9 +103,32 @@ import Testing
             #expect((kept ?? 0) <= firstOnScreen)
         }
 
-        private func settle(row: CGFloat, window: CGFloat, start: Int) -> (
+        /// A drop keeps the row that crosses the keep line, so the screens left above sit a
+        /// little past the keep. With the keep set to `reach`, that leftover is within one row
+        /// of the refill line: nothing separates a drop from a refill. The real keep,
+        /// `reach + 1`, leaves a screen past the refill, and the start settles.
+        @Test func keepingOnlyTheReachLeavesNoScreenPastTheRefill() {
+            let window: CGFloat = 800
+            for row: CGFloat in [20, 60, 140] {
+                let equal = settle(row: row, window: window, start: 80, kept: reach)
+                let equalAbove = CGFloat(equal.built) * row - window
+                #expect(equal.fixed, "kept equal to reach, row \(row): \(equal.starts.suffix(8))")
+                #expect(
+                    equalAbove < window * (reach + 1) - row,
+                    "kept equal to reach, row \(row), left \(equalAbove)")
+                let real = settle(row: row, window: window, start: 80, kept: RowsBack.kept(reach: reach))
+                let realAbove = CGFloat(real.built) * row - window
+                #expect(real.fixed, "real keep row \(row): \(real.starts.suffix(8))")
+                #expect(
+                    realAbove >= window * (reach + 1) - row,
+                    "real keep row \(row) left \(realAbove)")
+            }
+        }
+
+        private func settle(row: CGFloat, window: CGFloat, start: Int, kept: CGFloat? = nil) -> (
             fixed: Bool, starts: [Int], built: Int, start: Int
         ) {
+            let keptScreens = kept ?? RowsBack.kept(reach: reach)
             let items = (0..<480).map { TranscriptItem(id: $0, content: .assistant("\($0)")) }
             var transcript = TranscriptWindow()
             transcript.reset(items)
@@ -122,7 +145,7 @@ import Testing
                 if state.takeKeptScreensAsk() || state.mayDropRowsAbove() {
                     let rows = (from..<items.count).map { (id: $0, bottom: CGFloat($0 - from + 1) * row) }
                     if let id = RowsBack.firstKept(
-                        rows: rows, fold: end, screen: window, screens: RowsBack.kept(reach: reach))
+                        rows: rows, fold: end, screen: window, screens: keptScreens)
                     {
                         _ = transcript.keep(from: id, in: items)
                     }

@@ -545,7 +545,9 @@ struct ConversationScroll<Content: View>: View {
         /// keeps the rows in sight where they are as the ones above leave.
         private func trimAbove() {
             tracker.later(\.trimQueued) {
-                guard tracker.state.mayDropRowsAbove() else { return }
+                // A chat out of sight gives rows back once, as it hides (`giveRowsBackIfHidden`).
+                // Arrivals while it stays hidden must not drop the row its NEW line opens at.
+                guard tracker.link.isShown, tracker.state.mayDropRowsAbove() else { return }
                 dropBeyondKeptScreens()
             }
         }

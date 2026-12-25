@@ -4,9 +4,10 @@ import CoreGraphics
 ///
 /// Earlier messages are built until `reach` screens are above the fold (`ConversationScrollState.nearsTop`).
 /// Rows are given back only once more than `reach + 2` screens are above, and then only down to
-/// `reach + 1`. The two-screen gap is wider than one spare lot of tall rows can overshoot, so a
-/// refill has nothing to drop and a drop has nothing to refill. The count of built rows then
-/// follows the rows' heights, not a fixed number of items.
+/// `reach + 1`. What settles the two is that inequality: a drop leaves `reach + 1` screens, and
+/// the refill runs only while fewer than `reach` are above, so the start stays put. A keep of
+/// only `reach` leaves the screens above within one row of the refill line. The two-screen gap
+/// only keeps one spare lot of tall rows from crossing the drop line.
 enum RowsBack {
     /// Screens left above the fold after a drop, a return to the end, or a kept chat hidden there.
     static func kept(reach: CGFloat) -> CGFloat { reach + 1 }

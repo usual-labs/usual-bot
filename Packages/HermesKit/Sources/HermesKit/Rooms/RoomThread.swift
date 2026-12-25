@@ -595,6 +595,10 @@ public final class RoomThread {
             room.methods = RoomThread.sampleMethods
             return room
         }
+
+        /// Tests: replies that arrived while the room was out of sight. A sample room has no
+        /// gateway, so `sync` cannot count them.
+        func noteUnread(_ count: Int) { unreadCount += count }
     #endif
 }
 

@@ -38,6 +38,9 @@ struct RoomPane: View {
     @State private var composerRooms = ComposerRooms()
     @Environment(\.drafts) private var drafts
     @Environment(\.roomEditing) var roomEditing
+    #if os(macOS)
+        @Environment(\.conversationSight) private var sight
+    #endif
     @Environment(\.linkStatus) private var linkStatus
     @Environment(\.chatLinking) private var linking
     @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
@@ -225,9 +228,22 @@ struct RoomPane: View {
                 window.showNewest(room.state.items)
             },
             trim: { id in
-                _ = window.keep(from: id, in: room.state.items)
+                #if os(macOS)
+                    let held =
+                        target ?? room.newLine?.itemID(in: room.state.items)
+                        ?? ConversationOpening.opensAt(room.openingLine, in: room.state.items)
+                    _ = window.keep(from: id, in: room.state.items, including: held)
+                #else
+                    _ = window.keep(from: id, in: room.state.items)
+                #endif
             },
-            opening: { _ in openingSpot }
+            opening: { moment in
+                #if os(macOS)
+                    openingSpot(moment)
+                #else
+                    openingSpot
+                #endif
+            }
         ) {
             if !room.driverRunning {
                 NoticeLine(
@@ -276,6 +292,14 @@ struct RoomPane: View {
             room.opened()
         }
         .onDisappear { BuiltTranscripts.forget(contact.id) }
+        #if os(macOS)
+            .onChange(of: sight.isShown) { _, shown in
+                guard shown else { return }
+                let line =
+                    room.openingLine?.itemID(in: room.state.items) ?? room.newLine?.itemID(in: room.state.items)
+                if let line { window.reachOpening(line, in: room.state.items) }
+            }
+        #endif
         .onChange(of: room.state.items.isEmpty) {
             #if os(macOS)
                 if room.openingLine == nil {
@@ -319,19 +343,27 @@ struct RoomPane: View {
 
     /// What the room opens at (`ConversationOpening`): the message the NEW line goes above. A room
     /// has no saved copy that a load replaces, so its one moment is the first.
-    private var openingSpot: ConversationOpening.Spot? {
-        guard jump == nil, finder.jump == nil, let line = room.openingLine else { return nil }
-        let items = room.state.items
-        let lineID = line.itemID(in: items)
-        let start = window.start(in: items, including: target ?? lineID)
-        #if os(macOS)
+    #if os(macOS)
+        private func openingSpot(_ moment: ConversationOpening.Moment) -> ConversationOpening.Spot? {
+            guard jump == nil, finder.jump == nil, let line = room.openingLine else { return nil }
+            let items = room.state.items
+            let lineID = line.itemID(in: items)
+            if moment == .shownAgain, let lineID { window.reachOpening(lineID, in: items) }
+            let start = window.start(in: items, including: target ?? lineID)
             let row = Self.newLineRow(
                 in: items, from: start, showingTools: showsTools, line: lineID, dropped: true)
-        #else
+            return ConversationOpening.Spot(row: row)
+        }
+    #else
+        private var openingSpot: ConversationOpening.Spot? {
+            guard jump == nil, finder.jump == nil, let line = room.openingLine else { return nil }
+            let items = room.state.items
+            let lineID = line.itemID(in: items)
+            let start = window.start(in: items, including: target ?? lineID)
             let row = Self.newLineRow(in: items, from: start, showingTools: showsTools, line: lineID)
-        #endif
-        return ConversationOpening.Spot(row: row)
-    }
+            return ConversationOpening.Spot(row: row)
+        }
+    #endif
 
     /// The message the NEW line goes above: the first one shown from the line's on. A tool line
     /// Simple view hides doesn't take it; the next message shown does.

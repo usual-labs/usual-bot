@@ -315,6 +315,34 @@ struct TranscriptWindowTests {
         #expect(window.start(in: items) == 70 - TranscriptWindow.page)
     }
 
+    /// After a catch-up the body still holds the NEW line, so a drop compares against that line
+    /// and can give back the rows between it and the kept screens. The line leaves with them.
+    @Test func aDropPastAHeldNewLineGivesThoseRowsBack() {
+        let items = items(0..<100)
+        let line = 10
+        var window = TranscriptWindow()
+        window.reset(items)
+        #expect(window.start(in: items, including: line) == line)
+        let kept = window.keep(from: 70, in: items, including: line)
+        #expect(kept)
+        #expect(window.start(in: items) == 70)
+        #expect(window.start(in: items, including: line) == 70)
+    }
+
+    /// Shown again, the window reaches up to the NEW line even after a drop passed it. Rows above
+    /// the line stay dropped.
+    @Test func showingAgainReachesTheNewLineAndLeavesRowsAboveIt() {
+        let items = items(0..<100)
+        var window = TranscriptWindow()
+        window.reset(items)
+        while window.showEarlier(TranscriptWindow.page, in: items) {}
+        let kept = window.keep(from: 70, in: items)
+        #expect(kept)
+        window.reachOpening(40, in: items)
+        #expect(window.start(in: items, including: 40) == 40)
+        #expect(window.start(in: items) == 40)
+    }
+
     /// A reload that follows the end builds the newest page and does not reach up to a NEW line
     /// far above. The opening still holds that line (`reset`).
     @Test func aReloadAtTheEndDoesNotReachUpToAFarNewLine() {
