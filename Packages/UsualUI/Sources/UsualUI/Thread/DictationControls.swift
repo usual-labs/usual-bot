@@ -16,6 +16,9 @@ struct MicButton: View {
     var talking = false
     /// Send was pressed while dictating, or push-to-talk let go: the message goes once the words are in.
     var sending = false
+    /// iPhone hold: the finger is down (`holding`) and whether it has slid away, so the box can
+    /// say what letting go does and hide the buttons a held finger can't press.
+    var onHold: ((Bool, Bool) -> Void)? = nil
     /// The iPhone's dictation bar: Stop on a lighter circle, which edits once the words are in
     /// (`stopToEdit`), and dims once Send is pressed, its spinner then on Send.
     var bar = false
@@ -36,6 +39,8 @@ struct MicButton: View {
         @GestureState private var pressing = false
         /// The permission alerts are up from a hold, which they ended.
         @State private var asking = false
+        /// The finger is on the mic, from touch-down, so it shows the pressed look at once.
+        @GestureState private var fingerDown = false
     #endif
 
     /// The bar's Stop is off once Send is pressed: the words are going; only ✕ takes them back.
@@ -94,10 +99,15 @@ struct MicButton: View {
                 systemImage: glyph, scale: dictation.isActive ? Self.stopScale : 13, inked: dictation.isActive,
                 spinning: spinning)
         }
-        .composerGlass(fill: oneLine ? Theme.takeButton : nil)
+        // A hold on the button reads as Send: filled, arrow up, so letting go looks like it sends.
+        .composerGlass(prominent: holdSends, fill: oneLine ? Theme.takeButton : nil)
         // The bar's and the Mac's take: a press's dim goes at once. Fading out, it carried over to
         // Stop as the take started.
         .transaction { if bar || oneLine { $0.animation = nil } }
+        #if os(iOS)
+            // Touch-down, before the hold: the same dim every other round button shows pressed.
+            .opacity(fingerDown && !holding ? 0.6 : 1)
+        #endif
         .disabled(stopsOff)
         .overlay {
             if let secondsLeft = dictation.secondsLeft {
@@ -112,6 +122,9 @@ struct MicButton: View {
         }
         #if os(iOS)
             .simultaneousGesture(hold)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0).updating($fingerDown) { _, down, _ in down = true }
+            )
             .onChange(of: pressing) { _, pressing in
                 guard !pressing else { return }
                 // After `onEnded`, if it's coming: a hold still on now was cancelled.
@@ -120,11 +133,15 @@ struct MicButton: View {
                     holding = false
                     slidAway = false
                     held = false
+                    onHold?(false, false)
                     talk?.cancel()
                 }
             }
+            .onChange(of: holding) { _, holding in onHold?(holding, slidAway) }
+            .onChange(of: slidAway) { _, away in if holding { onHold?(true, away) } }
             .sensoryFeedback(trigger: holding) { _, holding in holding ? .start : nil }
-            .sensoryFeedback(.warning, trigger: slidAway) { _, away in away }
+            // Crossing slideAway and coming back: a light tap each way, not the end of the hold.
+            .sensoryFeedback(.impact(weight: .light), trigger: slidAway) { _, _ in holding }
         #endif
         // Its name alone; VoiceOver hears whether it goes through the gateway.
         .tip(
@@ -146,9 +163,18 @@ struct MicButton: View {
         }
     }
 
+    /// Held on the button: Send's filled look, so letting go reads as sending.
+    private var holdSends: Bool {
+        #if os(iOS)
+            holding && !slidAway
+        #else
+            false
+        #endif
+    }
+
     private var glyph: String {
         #if os(iOS)
-            if holding { return slidAway ? "xmark" : "arrow.up" }
+            if holding { return DictationBar.holdGlyph(talking: true, slidAway: slidAway) ?? "arrow.up" }
         #endif
         if talking { return "arrow.up" }
         return dictation.isActive ? "stop.fill" : "mic.fill"
@@ -190,7 +216,16 @@ struct MicButton: View {
                     if !holding {
                         // Already dictating by tap: the press is a tap that stops it.
                         guard !dictation.isActive, !asking else { return }
-                        if Dictation.permissionsUndecided(speech: !throughGateway) {
+                        // The demo's fake ears never open the microphone, so a hold there
+                        // doesn't raise the permission alert (the Simulator has no speech model).
+                        let demoFake: Bool = {
+                            #if DEBUG
+                                DictationDemo.fake != nil
+                            #else
+                                false
+                            #endif
+                        }()
+                        if !demoFake, Dictation.permissionsUndecided(speech: !throughGateway) {
                             // Asked now, the alerts end the touch; the next hold talks.
                             asking = true
                             let speech = !throughGateway
@@ -203,6 +238,7 @@ struct MicButton: View {
                         holding = true
                         held = true
                         slidAway = false
+                        onHold?(true, false)
                         talk.begin()
                     }
                     if let drag {
@@ -214,6 +250,7 @@ struct MicButton: View {
                     holding = false
                     if slidAway { talk.cancel() } else { talk.send() }
                     slidAway = false
+                    onHold?(false, false)
                     // Let go off the button, there's no tap to skip.
                     Task {
                         try? await Task.sleep(for: .milliseconds(400))

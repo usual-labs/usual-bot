@@ -87,6 +87,12 @@ struct MessageBox: View {
     @State private var dictatingIn: Contact.ID?
     /// Push-to-talk is listening (`MicButton.Talk`): when it stops, what it heard sends.
     @State private var talking = false
+    /// iPhone: a finger is holding the mic. VoiceOver's Talk, Then Send sets `talking` without this.
+    @State private var fingerHold = false
+    /// The finger has slid off the mic: letting go cancels.
+    @State private var holdAway = false
+    /// The keyboard was up when the hold started: keep it, and put it back if send would take it.
+    @State private var keysUpAtHold: Bool?
     /// iPhone: what a take still has to do in this chat (`DictationBar.Pending`).
     @State private var pendingTake = DictationBar.Pending()
     /// iPhone: the field has had focus a while with no keys up: a hardware keyboard's.
@@ -185,7 +191,26 @@ struct MessageBox: View {
     /// The words are still coming: grey. The Mac's turn ink at Stop or Send, as they're in or going.
     private var wordsGrey: Bool { barDraws || lineDraws && dictation.isListening && dictation.sending == nil }
     private var barWords: DictationBar.Words {
-        DictationBar.words(text, state: dictation.state, live: dictation.wordsLive)
+        DictationBar.words(
+            text, state: dictation.state, live: dictation.wordsLive, talking: fingerHold, slidAway: holdAway)
+    }
+    /// A hold that started with the keys up, until it ends: the field stays hittable so it can
+    /// keep first responder. Letting go clears the finger first; Sending still needs the keys.
+    private var keepsKeysDuringHold: Bool {
+        #if os(iOS)
+            keysUpAtHold == true
+        #else
+            false
+        #endif
+    }
+    /// What the bar says over the field: a tap's Preparing or hint, or a hold's letting-go line.
+    private var showsBarCaption: Bool {
+        switch barWords {
+        case .hint: true
+        case .preparing: barDraws
+        case .hold: true
+        default: false
+        }
     }
     /// The bar's own motion; none under Reduce Motion.
     private var barMotion: Animation? { reduceMotion ? nil : .smooth(duration: 0.25) }
@@ -364,6 +389,11 @@ struct MessageBox: View {
             // A hardware keyboard gets its focus back once the take ends.
             .onChange(of: dictation.isActive) { _, active in
                 if dictationBar, !active, pendingTake.refocuses(in: conversation) { focused = true }
+                #if os(iOS)
+                    // Nothing heard, a failure, or a send that put the keys away: the hold's keys
+                    // come back in the same update the bar goes, so the box doesn't jump.
+                    if !active { restoreKeyboardAfterHold() }
+                #endif
                 #if os(macOS)
                     // A take's words that wrapped don't keep the box open after it: the draft's own
                     // lines decide, measured again in the one row.
@@ -389,6 +419,9 @@ struct MessageBox: View {
             // The next conversation gets its own text, and none of what was open over the last one.
             .onChange(of: conversation) {
                 talking = false
+                fingerHold = false
+                holdAway = false
+                keysUpAtHold = nil
                 // Nothing of the last chat's take starts or refocuses in this one.
                 pendingTake = DictationBar.Pending()
                 dictation.leave()
@@ -502,7 +535,12 @@ struct MessageBox: View {
                                 .opacity(dictation.isActive ? 0 : 1)
                                 .allowsHitTesting(!dictation.isActive)
                                 .accessibilityHidden(dictation.isActive)
-                            if dictation.isActive { cancelButton }
+                            if dictation.isActive {
+                                cancelButton
+                                    .opacity(DictationBar.offersCancel(talking: fingerHold) ? 1 : 0)
+                                    .allowsHitTesting(DictationBar.offersCancel(talking: fingerHold))
+                                    .accessibilityHidden(!DictationBar.offersCancel(talking: fingerHold))
+                            }
                         }
                         .modifier(DictationBar.Slot(row: rowKey))
                         .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
@@ -510,6 +548,9 @@ struct MessageBox: View {
                     } else if dictation.isActive {
                         // ✕, then your voice, then Stop and Send.
                         cancelButton
+                            .opacity(DictationBar.offersCancel(talking: fingerHold) ? 1 : 0)
+                            .allowsHitTesting(DictationBar.offersCancel(talking: fingerHold))
+                            .accessibilityHidden(!DictationBar.offersCancel(talking: fingerHold))
                             .modifier(DictationBar.Slot(row: rowKey))
                             .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
                         if barDraws { fill(shifted: false) }
@@ -526,11 +567,15 @@ struct MessageBox: View {
                     ZStack(alignment: .leading) {
                         field
                         // The Mac says "Preparing…" beside Stop (`DictationStatus`).
-                        if dictation.isActive, barWords == .hint || barDraws && barWords == .preparing {
+                        if dictation.isActive, showsBarCaption {
                             // Only ever in a take: it goes as the words come, never beside them.
+                            // A hold's caption is there at once, with no fade, and wraps.
                             DictationHint(
-                                preparing: barWords == .preparing, oneLine: !dictationBar, leading: fieldLeading,
-                                vertical: Self.fieldPadding, fadesIn: dictationBar ? barMotion : nil
+                                preparing: barWords == .preparing,
+                                hold: DictationBar.holdCaption(talking: fingerHold, slidAway: holdAway),
+                                oneLine: !dictationBar, leading: fieldLeading,
+                                vertical: Self.fieldPadding,
+                                fadesIn: dictationBar && !fingerHold ? barMotion : nil
                             )
                             .transition(.identity)
                         }
@@ -819,7 +864,10 @@ struct MessageBox: View {
             }
             .modifier(DictationBar.FieldWords(text: text, fontSize: Self.fontSize, on: barDraws, bar: dictationBar))
             .testFrame("field")
-            .allowsHitTesting(!barDraws)
+            // A take usually takes the field out of hit testing. A hold that started with the
+            // keys up keeps it, through Sending too: letting go ends the finger first, and
+            // without this iOS resigns first responder, the keys drop, and they come back after.
+            .allowsHitTesting(!barDraws || keepsKeysDuringHold)
             // Where the words will land, in place of a row under the box; once Send is pressed, the
             // Mac's take says "Sending…" beside Stop instead.
             .overlay(alignment: .topLeading) {
@@ -932,6 +980,9 @@ struct MessageBox: View {
                     micButton
                 }
                 sendButton
+                    .opacity(DictationBar.offersSend(talking: fingerHold) ? 1 : 0)
+                    .allowsHitTesting(DictationBar.offersSend(talking: fingerHold))
+                    .accessibilityHidden(!DictationBar.offersSend(talking: fingerHold))
             }
         }
     }
@@ -940,7 +991,11 @@ struct MessageBox: View {
         if !inCall {
             MicButton(
                 dictation: dictation, throughGateway: dictatesThroughGateway, talk: talk, talking: talking,
-                sending: dictation.sending != nil, bar: dictationBar, oneLine: lineDraws, start: startDictation
+                sending: dictation.sending != nil,
+                onHold: { holding, away in
+                    fingerHold = holding
+                    holdAway = away
+                }, bar: dictationBar, oneLine: lineDraws, start: startDictation
             )
             // Drawn left, not given room: the group keeps its width, so nothing slides as a take ends.
             .offset(x: barDraws ? -DictationBar.stopShift : 0)
@@ -1112,6 +1167,11 @@ struct MessageBox: View {
     private var talk: MicButton.Talk {
         MicButton.Talk(
             begin: {
+                #if os(iOS)
+                    keysUpAtHold = keyboardUp
+                    // The keys stay as they are: their move would take the mic from under the finger.
+                    if keyboardUp { focused = true }
+                #endif
                 startDictation(focusing: false)
                 talking = true
             },
@@ -1144,8 +1204,11 @@ struct MessageBox: View {
     /// ✕: the recording goes, with its words, and nothing waiting on it sends.
     private func cancelDictation() {
         talking = false
+        fingerHold = false
+        holdAway = false
         #if os(iOS)
             boxLanding?.atOnce = true
+            restoreKeyboardAfterHold()
         #endif
         dictation.cancel()
     }
@@ -1350,9 +1413,28 @@ struct MessageBox: View {
     /// the reply. A hardware keyboard raises no keys and keeps the cursor, to type the next one.
     private func putKeyboardAway() {
         #if os(iOS)
+            // A hold leaves the keys as they were: putting them away, then bringing them back,
+            // was the jump after send.
+            if keysUpAtHold != nil {
+                restoreKeyboardAfterHold()
+                return
+            }
             if keyboardUp { focused = false }
         #endif
     }
+
+    #if os(iOS)
+        /// After a hold, the keys as they were when it started.
+        private func restoreKeyboardAfterHold() {
+            guard let wasUp = keysUpAtHold else { return }
+            keysUpAtHold = nil
+            fingerHold = false
+            holdAway = false
+            // Already as they were: setting focus again would bounce the keyboard.
+            let want = DictationBar.keyboardUpAfterHold(wasUp: wasUp)
+            if focused != want { focused = want }
+        }
+    #endif
 
     /// The word being typed, when it starts with `@`.
     private var mentionQuery: String? {
