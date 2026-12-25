@@ -9,15 +9,18 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
 
 ## One-time setup
 
-1. A **paid Apple Developer Program membership**, with Push Notifications and Time Sensitive
-   Notifications on for the App ID `labs.usual.UsualBot` (an approval's notification is
-   time-sensitive).
-2. For sharing from other apps and for the widgets, in the
+1. A **paid Apple Developer Program membership**, with Push Notifications, Time Sensitive
+   Notifications and Communication Notifications on for the App ID `labs.usual.UsualBot` (an
+   approval's notification is time-sensitive; a message shows the Bot's picture). Communication
+   Notifications is also on for `labs.usual.UsualBot.NotificationService`.
+2. For sharing from other apps, the widgets and a push's Bot picture, in the
    [developer portal](https://developer.apple.com/account/resources/identifiers/list): the App
-   Group `group.labs.usual.UsualBot`, the App IDs `labs.usual.UsualBot.Share` and
-   `labs.usual.UsualBot.Widgets` (iOS and macOS), and **App Groups** turned on with that group for
-   `labs.usual.UsualBot`, `labs.usual.UsualBot.Share` and `labs.usual.UsualBot.Widgets`. Xcode makes
-   these itself when you upload from your Mac; the workflow's profiles need them made first.
+   Group `group.labs.usual.UsualBot`, the App IDs `labs.usual.UsualBot.Share`,
+   `labs.usual.UsualBot.Widgets` and `labs.usual.UsualBot.NotificationService` (iOS and macOS),
+   and **App Groups** turned on with that group for `labs.usual.UsualBot`,
+   `labs.usual.UsualBot.Share`, `labs.usual.UsualBot.Widgets` and
+   `labs.usual.UsualBot.NotificationService`. Xcode makes these itself when you upload from your
+   Mac; the workflow's profiles need them made first.
 3. In [App Store Connect](https://appstoreconnect.apple.com), the app `labs.usual.UsualBot` with
    both platforms. If it has only one, open it and add the other with **Add Platform**.
 4. In Xcode › Settings › Accounts, an Apple Account that's an **Admin** or the **Account Holder**
@@ -184,10 +187,13 @@ An Admin or the Account Holder makes these on a Mac, in the
    | App Store Connect (iOS) | `labs.usual.UsualBot.Widgets` | `PROFILE_IOS_WIDGETS` |
    | Mac App Store Connect | `labs.usual.UsualBot.Widgets` | `PROFILE_MAC_WIDGETS` |
 
-   The app's App ID needs Push Notifications and Time Sensitive Notifications on, and it, the share extension's and the widgets' need App Groups
-   with `group.labs.usual.UsualBot` (setup step 2). A profile made before a capability was turned on
-   doesn't carry it: make the app's two profiles again after adding the group or Time Sensitive Notifications. The workflow reads
-   each profile's name from the file, so name them as you like.
+   The app's App ID needs Push Notifications, Time Sensitive Notifications and Communication
+   Notifications on, the notification extension's App ID needs Communication Notifications and
+   App Groups, and the app, the share extension, the widgets and the notification extension need
+   App Groups with `group.labs.usual.UsualBot` (setup steps 1–2). A profile made before a
+   capability was turned on doesn't carry it: make the app's and the notification extension's
+   profiles again after adding the group, Time Sensitive Notifications or Communication
+   Notifications. The workflow reads each profile's name from the file, so name them as you like.
 
    **Before the next TestFlight run** after the widgets were added, the workflow needs the App ID
    `labs.usual.UsualBot.Widgets` (iOS and macOS) with App Groups on for `group.labs.usual.UsualBot`,
