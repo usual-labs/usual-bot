@@ -156,13 +156,11 @@
             try await layOut(box(tray: nil, frames: plain), width: 768, zoom: zoom, watching: plain)
             try await layOut(box(tray: tray(), frames: calling), width: 768, zoom: zoom, watching: calling)
             #expect(calling.box.width == plain.box.width)
-            // 44 pt at actual size, and the box's one-line height at every zoom.
-            if zoom == .large { #expect(plain.box.height == 44) }
-            // What the pointer's hold takes for the band before the tray has shown.
-            #expect(CallTray.bandHeight(for: zoom) == plain.box.height)
-            // The band as tall as the box's row, and its hairline at the row's top.
-            let hairline = calling.box.height - 2 * plain.box.height
-            #expect(hairline > 0 && hairline <= 1, "\(calling.box.height) \(plain.box.height)")
+            // The box at rest: two rows, 84 pt at actual size (#360), zoomed.
+            #expect(plain.box.height == Theme.zoomed(84, for: zoom))
+            // The tray adds at least the band the pointer's hold takes for it before it has shown.
+            let added = calling.box.height - plain.box.height
+            #expect(added >= CallTray.bandHeight(for: zoom) + 1, "\(calling.box.height) \(plain.box.height)")
         }
 
         @Test func aNoticeGrowsTheTrayByItsLine() async throws {

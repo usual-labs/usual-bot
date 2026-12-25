@@ -7,8 +7,11 @@ import Testing
 /// use `tip` and `onPointer` instead. Nothing fails to build or looks wrong with the SwiftUI
 /// ones, so this counts them.
 struct ConversationUpkeepTests {
-    /// The same for `onHover`: the sidebar's rows, other scroll views' knobs, the slash menu.
-    private static let hoverOutsideMessages = ["Bubbles.swift": 1, "ScrollKnob.swift": 1, "SlashMenu.swift": 1]
+    /// The same for `onHover`: the sidebar's rows, other scroll views' knobs, the slash menu, the
+    /// Mac header's bare glyphs (`MacBarGlyph`).
+    private static let hoverOutsideMessages = [
+        "Bubbles.swift": 1, "LiveButton.swift": 1, "ScrollKnob.swift": 1, "SlashMenu.swift": 1,
+    ]
 
     /// The system's tooltip, only where `tip` can't attach: the window toolbar's Search, New (a menu,
     /// or New Room alone) and sidebar toggle, which SwiftUI makes native toolbar items.

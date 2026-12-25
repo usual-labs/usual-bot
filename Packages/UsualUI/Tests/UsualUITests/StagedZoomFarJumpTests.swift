@@ -350,10 +350,19 @@
             chat.zoom(to: .xLarge)
             #expect(chat.stage?.heldCount ?? 0 > 0, "no row held to begin with")
             let from = chat.anchor?.events.count ?? 0
-            // The step that lets rows go asks any lot to wait a moment.
+            // The step that lets rows go asks any lot to wait a moment. Steps of 300 pt until one
+            // does: how far the held rows are depends on the rows' heights (#360 changed them).
             let scroll = try #require(chat.scroll)
             scroll.startLiveScroll()
-            scroll.scroll(toOffset: min(scroll.viewport.offset + 300, scroll.viewport.end))
+            var letGo = false
+            while !letGo, scroll.viewport.offset < scroll.viewport.end {
+                let seen = chat.anchor?.events.count ?? 0
+                scroll.scroll(toOffset: min(scroll.viewport.offset + 300, scroll.viewport.end))
+                letGo = (chat.anchor?.events ?? []).dropFirst(seen).contains {
+                    if case .released = $0 { true } else { false }
+                }
+            }
+            #expect(letGo, "no step let a row go")
             #expect(chat.anchor?.events.last.map { if case .released = $0 { true } else { false } } == true)
             #expect(chat.stage?.lotWait() != nil)
             scroll.endLiveScroll()

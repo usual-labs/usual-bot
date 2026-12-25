@@ -8,7 +8,8 @@
 
     /// Mac: text that takes more than one line gets the box's whole width, with the buttons on a
     /// row below it, however it arrived (December 2026: a paste into an empty box kept the one-line
-    /// layout, stretched tall).
+    /// layout, stretched tall). Since the box is two rows at rest (#360), the text always has that
+    /// width; what's left to check is that the field grows with what's in it.
     @MainActor struct MessageBoxWrapTests {
         @Observable final class Draft {
             var conversation: Contact.ID = "forge"
@@ -136,7 +137,7 @@
             }
         }
 
-        /// A paste past the card's limit becomes a file, and the box stays empty and one line.
+        /// A paste past the card's limit becomes a file, and the box stays empty, one line tall.
         @Test func aLongPasteLeavesTheBoxOnOneLine() throws {
             let sentence = "The build on the staging box failed again after the cache was cleared today. "
             try withBox(chat: true) { editor in
@@ -144,7 +145,7 @@
                 settle()
                 #expect(draft.text.isEmpty)
                 #expect(draft.attachments.count == 1)
-                #expect(!isExpanded, "\(field?.frame ?? .zero)")
+                #expect(!isTall, "\(field?.frame ?? .zero)")
             }
         }
 
@@ -193,37 +194,13 @@
             try withBox { _ in
                 draft.conversation = "long"
                 settle()
-                #expect(isExpanded, "\(field?.frame ?? .zero)")
+                #expect(isTall, "\(field?.frame ?? .zero)")
                 draft.conversation = "short"
                 settle()
-                #expect(!isExpanded, "\(field?.frame ?? .zero)")
+                #expect(!isTall, "\(field?.frame ?? .zero)")
                 draft.conversation = "long"
                 settle()
-                #expect(isExpanded, "\(field?.frame ?? .zero)")
-            }
-        }
-
-        /// Once expanded, the box stays so until it's empty: deleting back to one line, or a
-        /// line that fits the wider row, doesn't put the buttons back beside it.
-        @Test func anExpandedBoxStaysSoUntilItsEmpty() throws {
-            try withBox { editor in
-                editor.insertText(Self.long, replacementRange: editor.selectedRange())
-                settle()
-                try #require(isExpanded)
-                // Longer than the one row holds, shorter than the expanded one.
-                editor.selectAll(nil)
-                editor.insertText(String(repeating: "word ", count: 17), replacementRange: editor.selectedRange())
-                settle()
-                #expect(isExpanded, "\(field?.frame ?? .zero)")
-                editor.selectAll(nil)
-                editor.insertText("Hi", replacementRange: editor.selectedRange())
-                settle()
-                #expect(isExpanded, "\(field?.frame ?? .zero)")
-                editor.selectAll(nil)
-                editor.delete(nil)
-                settle()
-                #expect(draft.text.isEmpty)
-                #expect(!isExpanded, "\(field?.frame ?? .zero)")
+                #expect(isTall, "\(field?.frame ?? .zero)")
             }
         }
 
@@ -247,11 +224,9 @@
 
         @Test func aShortTextStaysOnTheOneLine() throws {
             try withBox { editor in
-                try #require(!isExpanded)
                 editor.insertText("Hi there", replacementRange: editor.selectedRange())
                 settle()
-                #expect(!isExpanded, "\(field?.frame ?? .zero)")
-                #expect(!isTall)
+                #expect(!isTall, "\(field?.frame ?? .zero)")
             }
         }
     }
