@@ -42,8 +42,16 @@ public final class GatewayCheckup {
     public let plugins: PluginUpdates
     /// The parts of each Bot's config Hermes ignores, on a Hermes with `/api/config/issues`.
     public let config: ConfigProblems
+    /// Profiles whose Usual Bot plugin is missing or off, the main Bot first. Empty until
+    /// `list` has answered, and when that call failed on the main Bot (`usualPluginListed`).
+    public internal(set) var usualPluginMissing: [String] = []
+    /// The main Bot's `plugins.manage` `list` answered: other Bots were asked too.
+    public internal(set) var usualPluginListed = false
+    /// The main Bot's `list` row is `"enabled"`. Broken is only read when this is true.
+    public internal(set) var usualPluginMainEnabled = false
 
     private let auth: @MainActor () -> AuthSession?
+    let channel: @MainActor () -> JSONRPCChannel?
     /// Installs or updates the plugin in every Bot (`AppModel.installPlugin()`); true when Hermes
     /// needs a restart before it runs.
     private let installPlugin: @MainActor () async throws -> Bool
@@ -55,7 +63,7 @@ public final class GatewayCheckup {
     /// for a restart is done (`PushSettings.restartSeen`).
     private let restartSeen: @MainActor (_ before: String?, _ wentQuiet: Bool) -> Bool
     /// Every Bot's Hermes profile, the main Bot's first.
-    private let profiles: @MainActor () async -> [String]
+    let profiles: @MainActor () async -> [String]
     /// Between reads while waiting on Hermes. Tests make it short.
     var pollInterval: Duration = .seconds(2)
     /// How long a restart may take, from asking to Hermes answering again, before the app says it
@@ -67,8 +75,14 @@ public final class GatewayCheckup {
     private var slowReadAt: Date?
     private var actionID: String?
     var isDemo = false
-    /// The demo's gateway has no plugin until its Install runs.
-    private(set) var demoNeedsPlugin = false
+    /// The demo's Bots that lack the Usual Bot plugin, or have it off. Default: Atlas and Ops.
+    private(set) var demoPluginMissing: [String] = []
+    /// `--demo-plugin=broken`: the main Bot's plugin is on, and its settings page answers 5xx.
+    private(set) var demoPluginBroken = false
+    /// `--demo-plugin=update`: the main Bot's copy is older than this build's.
+    private(set) var demoPluginUpdate = false
+    /// Last `list` read, so coming to the front or opening Needs You reads at most once a minute.
+    var usualPluginReadAt: Date?
     /// How much the demo's checkup finds: `--demo-needs-none`, `--demo-needs-one` (Hermes 0.23.7
     /// alone) or `--demo-needs-several` (everything, as without a switch).
     @ObservationIgnored var demoNeeds = DemoNeeds.several
@@ -82,6 +96,7 @@ public final class GatewayCheckup {
         restartSeen: @escaping @MainActor (_ before: String?, _ wentQuiet: Bool) -> Bool = { _, _ in true }
     ) {
         self.auth = auth
+        self.channel = channel
         self.profiles = profiles
         self.installPlugin = installPlugin
         self.gatewayCameBack = gatewayCameBack
@@ -107,6 +122,10 @@ public final class GatewayCheckup {
         mainModel = model
         if updateProgress?.isRunning != true { update = check }
         hasChecked = true
+        // Every reconnect, so a fix or a restart reads again. Not the hourly slow part.
+        await refreshUsualPlugin()
+        // Another gateway since: what this read is about isn't on screen.
+        guard self.auth() === auth else { return }
         refreshSlowParts()
     }
 
@@ -136,6 +155,10 @@ public final class GatewayCheckup {
         slowReadAt = nil
         plugins.reset()
         config.reset()
+        usualPluginMissing = []
+        usualPluginListed = false
+        usualPluginMainEnabled = false
+        usualPluginReadAt = nil
         hasChecked = false
         mainModel = nil
         update = nil
@@ -410,7 +433,9 @@ public final class GatewayCheckup {
         func showDemo() {
             isDemo = true
             hasChecked = true
-            demoNeedsPlugin = true
+            demoPluginMissing = []
+            demoPluginBroken = false
+            demoPluginUpdate = false
             mainModel = MainModelInfo(model: "Hermes 4", provider: "nous")
             update = HermesUpdateCheck(
                 currentVersion: "0.23.6", sourceVersion: "0.23.7", updateAvailable: true, canApply: true)
@@ -419,20 +444,64 @@ public final class GatewayCheckup {
             switch demoNeeds {
             case .several: break
             case .one, .none:
-                demoNeedsPlugin = false
+                demoPluginMissing = []
                 plugins.reset()
                 config.reset()
                 if demoNeeds == .none { update = nil }
             }
+            // USUALBOT_DEMO_PLUGIN_UPDATE=1: an older copy, and nothing missing, so the quiet
+            // update row shows as it did when Needs You offered Update.
+            if ProcessInfo.processInfo.environment["USUALBOT_DEMO_PLUGIN_UPDATE"] == "1" {
+                demoPluginMissing = []
+                demoPluginUpdate = true
+            }
+        }
+
+        /// `--demo-plugin=missing|missing-one|missing-five|main|broken|restart|update|healthy`.
+        /// Atlas and Ops when this gateway has them; otherwise the first other Bots, in roster order.
+        static func demoMissing(others: [String], count: Int) -> [String] {
+            let rest = others.filter { $0 != "default" }
+            if count == 2, rest.contains("atlas"), rest.contains("ops") { return ["atlas", "ops"] }
+            if count == 1, rest.contains("ops") { return ["ops"] }
+            return Array(rest.prefix(count))
+        }
+
+        func showDemoPlugin(_ state: DemoPlugin, others: [String]) {
+            demoPluginMissing = []
+            demoPluginBroken = false
+            demoPluginUpdate = false
+            switch state {
+            case .missing:
+                demoPluginMissing = Self.demoMissing(others: others, count: 2)
+            case .missingOne:
+                demoPluginMissing = Self.demoMissing(others: others, count: 1)
+            case .missingFive:
+                demoPluginMissing = Self.demoMissing(others: others, count: 5)
+            case .main:
+                demoPluginMissing = ["default"]
+            case .broken:
+                demoPluginBroken = true
+            case .restart, .healthy:
+                break
+            case .update:
+                demoPluginUpdate = true
+            }
         }
     #endif
+
+    public enum DemoPlugin: String, Sendable {
+        case missing, missingOne = "missing-one", missingFive = "missing-five"
+        case main, broken, restart, update, healthy
+    }
 
     /// As on Hermes 1.0.3 and later: installed without a restart, which the row then asks for.
     private func demoInstall() async {
         // sleep-ok: the demo's installer takes a moment, so its progress shows.
         try? await Task.sleep(for: pollInterval)
         _ = try? await installPlugin()
-        demoNeedsPlugin = false
+        demoPluginMissing = []
+        demoPluginBroken = false
+        demoPluginUpdate = false
         pluginProgress = .done
     }
 

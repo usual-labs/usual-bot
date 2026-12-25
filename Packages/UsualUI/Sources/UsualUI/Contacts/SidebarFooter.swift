@@ -130,7 +130,11 @@
 
         private func toggle(_ which: FooterPopUp) {
             highlighted = nil
-            open = open == which ? nil : which
+            let opening = open != which
+            open = opening ? which : nil
+            if opening, which == .needsYou {
+                Task { await model.refreshPluginHealthIfDue() }
+            }
         }
 
         private func close() {

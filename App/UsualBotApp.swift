@@ -100,15 +100,24 @@ struct UsualBotApp: App {
             let newer = ProcessInfo.processInfo.arguments.contains("--demo-update")
             let updated = ProcessInfo.processInfo.arguments.contains("--demo-updated")
             if demo, newer || updated { model.showDemoUpdate(newer: newer, updated: updated) }
+            // --demo-home opens on the Home gateway, whose main Bot is Hermes. Switching calls
+            // `checkup.showDemo()`, so Needs You's stills arguments follow it.
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-home") { model.showDemoHome() }
             // --demo-needs-none, -one or -several: what the Mac sidebar's Needs You lists.
             for needs in [GatewayCheckup.DemoNeeds.none, .one, .several]
             where demo && ProcessInfo.processInfo.arguments.contains("--demo-needs-\(needs.rawValue)") {
                 model.showDemoNeeds(needs)
             }
+            // --demo-plugin=missing|missing-one|missing-five|main|broken|restart|update|healthy
+            if demo,
+                let raw = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--demo-plugin=") })?
+                    .dropFirst("--demo-plugin=".count),
+                let state = GatewayCheckup.DemoPlugin(rawValue: String(raw))
+            {
+                model.showDemoPlugin(state)
+            }
             // --demo-limit-used-up: the demo's Claude limit is used up, for the limit notice's used-up look.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-limit-used-up") { model.showDemoLimitUsedUp() }
-            // --demo-home opens on the Home gateway, whose main Bot is Hermes.
-            if demo, ProcessInfo.processInfo.arguments.contains("--demo-home") { model.showDemoHome() }
             // --demo-quotes leaves two quotes waiting in the open chat's message box, for screenshots
             // of the box: getting them there through a message's menu needs the pointer.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-quotes") {
@@ -135,8 +144,30 @@ struct UsualBotApp: App {
             let glanceStore = GlanceStore.appGroup()
         #endif
         _model = State(initialValue: model)
+        #if DEBUG
+            // --demo-crash-report puts one made-up report in a demo-only folder and shows the card.
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-crash-report") {
+                let folder = FileManager.default.temporaryDirectory.appending(
+                    path: "UsualBot Demo Crash Reports", directoryHint: .isDirectory)
+                try? FileManager.default.removeItem(at: folder)
+                CrashReports.useDemoFolder(folder)
+            }
+        #endif
         // Settings › Diagnostics: records from here if it was left on.
         DiagnosticsUI.start(model: model)
+        #if DEBUG
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-crash-report") {
+                var parts = DateComponents()
+                parts.calendar = Calendar(identifier: .gregorian)
+                parts.timeZone = .current
+                parts.year = 2026
+                parts.month = 12
+                parts.day = 24
+                parts.hour = 10
+                parts.minute = 41
+                CrashReports.plantDemoReport(at: parts.date ?? Date())
+            }
+        #endif
         QuickActions.model = model
         // On a Mac, a chat on screen while you're away isn't read (`UserIdle`).
         model.watchAway()
@@ -198,6 +229,7 @@ struct UsualBotApp: App {
                 MainActor.assumeIsolated { model.drafts.save() }
                 Trace.verbose("app.quit")
                 Diagnostics.flush(wait: true)
+                CrashReports.quit()
             }
             PowerTrace.start()
             ActivationTrace.start()
@@ -208,6 +240,7 @@ struct UsualBotApp: App {
                 MainActor.assumeIsolated {
                     model.lookForSharedItems()
                     Task { await AgentNotifications.shared.lookForNews() }
+                    Task { await model.refreshPluginHealthIfDue() }
                     // Settings › Privacy's lock: away long enough, it asks to unlock.
                     model.lock.cameBack()
                     Task { await model.lock.askIfDue() }
@@ -260,6 +293,11 @@ struct UsualBotApp: App {
             }
             ShortcutHost.shared = ShortcutHost(model: model, hold: { try await backgroundLink.shortcut($0) })
             AgentNotifications.shared.whileAnswering = { await backgroundLink.whileAnswering($0) }
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.willTerminateNotification, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { CrashReports.quit() }
+            }
         #endif
         #if DEBUG
             // --demo-notifications (or USUALBOT_DEMO_NOTIFICATIONS=1) posts the demo's approval,
@@ -313,6 +351,7 @@ struct UsualBotApp: App {
                         if phase == .active {
                             model.lookForSharedItems()
                             Task { await AgentNotifications.shared.lookForNews() }
+                            Task { await model.refreshPluginHealthIfDue() }
                             // What Bots asked of this phone while it was away (Phone access).
                             Task { await model.answerPhone() }
                         } else if phase == .background {
