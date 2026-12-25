@@ -47,34 +47,28 @@
 
             func fit() {
                 guard let field = Self.field(over: self) else { return }
-                guard let editor = field.currentEditor() as? NSTextView,
+                // `currentEditor()` commits marked text. The window's first responder is the
+                // editor while this field is being typed in, as `fieldScrollKnob` reads it.
+                guard let editor = field.window?.firstResponder as? NSTextView,
                     let clip = editor.superview as? NSClipView,
                     clip.convert(clip.bounds, to: nil).intersects(convert(bounds, to: nil))
                 else { return }
+                if editor.hasMarkedText() { return }
+                // The field editor's layout manager and its `string` commit marked text, so the
+                // line height is measured on a text view of our own, and the line count from how
+                // tall the editor already is.
+                guard let font = editor.font ?? field.font else { return }
+                let lineHeight = Self.lineHeight(font: font, width: field.bounds.width)
+                guard lineHeight > 0 else { return }
+                let lines = Int((editor.bounds.height / lineHeight).rounded())
+                guard lines > 8 else { return }
                 if clip !== self.clip {
                     self.clip = clip
                     clip.postsFrameChangedNotifications = true
                     NotificationCenter.default.addObserver(
                         self, selector: #selector(clipChanged), name: NSView.frameDidChangeNotification,
                         object: clip)
-                    NotificationCenter.default.addObserver(
-                        self, selector: #selector(clipChanged), name: NSText.didChangeNotification,
-                        object: editor)
                 }
-                guard let layout = editor.layoutManager, let container = editor.textContainer else { return }
-                layout.ensureLayout(for: container)
-                var lines = 0
-                var lineHeight: CGFloat = 0
-                var index = 0
-                let glyphs = layout.numberOfGlyphs
-                while index < glyphs {
-                    var range = NSRange()
-                    let rect = layout.lineFragmentRect(forGlyphAt: index, effectiveRange: &range)
-                    if lines == 0 { lineHeight = rect.height }
-                    lines += 1
-                    index = NSMaxRange(range)
-                }
-                guard lines > 8, lineHeight > 0 else { return }
                 let cap = GrowingTextHeight(lineHeight: lineHeight, lineSpacing: 0, maxLines: 8).lines(8)
                 if abs(clip.frame.height - cap) > 0.5 {
                     var frame = clip.frame
@@ -86,6 +80,19 @@
             @objc private func clipChanged(_ notification: Notification) { fit() }
 
             deinit { NotificationCenter.default.removeObserver(self) }
+
+            /// Height of one line of `font`, measured off the field editor so composition stays put.
+            private static func lineHeight(font: NSFont, width: CGFloat) -> CGFloat {
+                let storage = NSTextStorage(string: "Mg", attributes: [.font: font])
+                let layout = NSLayoutManager()
+                let container = NSTextContainer(
+                    size: NSSize(width: max(width, 1), height: .greatestFiniteMagnitude))
+                container.lineFragmentPadding = 0
+                layout.addTextContainer(container)
+                storage.addLayoutManager(layout)
+                layout.ensureLayout(for: container)
+                return layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).height
+            }
 
             /// The editable text field whose frame covers this anchor's centre.
             private static func field(over anchor: NSView) -> NSTextField? {
