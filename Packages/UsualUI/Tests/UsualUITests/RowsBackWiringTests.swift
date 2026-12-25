@@ -30,7 +30,6 @@
         }
 
         private func show() {
-            ChatFinder.heard = { _, _, _, _ in }
             window.contentView = NSHostingView(rootView: Pane(thread: thread, finder: finder))
         }
 

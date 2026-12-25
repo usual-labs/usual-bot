@@ -23,6 +23,15 @@
                 finders[chat] = ObjectIdentifier(finder)
             }
 
+            /// Added to what other suites hear, never in place of it: they run alongside.
+            @MainActor func listen() {
+                let earlier = ChatFinder.heard
+                ChatFinder.heard = { [self] in
+                    earlier?($0, $1, $2, $3)
+                    heard($0, $1, $2, $3)
+                }
+            }
+
             func heard(_ finder: ChatFinder, _ chat: Contact.ID, _ item: Int, _ shown: Bool) {
                 if finders[chat] == nil { finders[chat] = ObjectIdentifier(finder) }
                 guard finders[chat] == ObjectIdentifier(finder) else { return }
@@ -124,7 +133,7 @@
             built.rows = [:]
             built.finders = [:]
             built.watch(finder, chat: "scribe")
-            ChatFinder.heard = { [built] finder, chat, item, shown in built.heard(finder, chat, item, shown) }
+            built.listen()
             let thread = ChatThread.sample(
                 "scribe", state: ThreadState(history: history(80, from: 0, at: 1_000), running: false))
             thread.isVisible = true
@@ -173,7 +182,7 @@
         @Test func aHiddenRoomShownAgainOpensAtItsNewLine() async throws {
             built.rows = [:]
             built.finders = [:]
-            ChatFinder.heard = { [built] finder, chat, item, shown in built.heard(finder, chat, item, shown) }
+            built.listen()
             let summary = try #require(
                 RoomSummary([
                     "room_id": "r1", "name": "Launch room",
@@ -244,7 +253,7 @@
             built.rows = [:]
             built.finders = [:]
             built.watch(finder, chat: "scribe")
-            ChatFinder.heard = { [built] finder, chat, item, shown in built.heard(finder, chat, item, shown) }
+            built.listen()
             let messages = history(500, from: 0, at: 1_000)
             let thread = ChatThread.sample("scribe", state: ThreadState(history: messages, running: false))
             thread.lastViewed = Date(timeIntervalSince1970: 1_020)

@@ -42,8 +42,6 @@ struct ConversationScroll<Content: View>: View {
     /// iPhone: counts the loads that left the chat with a NEW line (`ChatThread.lineLoads`): each
     /// opens it there again, unless you've moved it.
     var lineLoads = 0
-    /// Mac: a reply is running, or the room is working. Rows stay until it ends.
-    var replyRunning = false
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -73,7 +71,7 @@ struct ConversationScroll<Content: View>: View {
         @Environment(\.conversationClicks) private var clicks
         @Environment(\.displayScale) private var displayScale
         @Environment(\.headerFade) private var fade
-        @Environment(\.windowZoom) private var windowZoom
+        @Environment(\.rowsBackClock) private var rowsBackClock
         /// How far a swipe slides your bubbles: the iPhone's reach, with the window's zoom.
         @Zoomed private var revealWidth: CGFloat = 64
     #endif
@@ -90,15 +88,6 @@ struct ConversationScroll<Content: View>: View {
         }
     }
 
-    /// Mac: this update is the reply finishing. The rows' spring stays off for it.
-    private var completionPass: Bool {
-        #if os(macOS)
-            tracker.state.replyRunning && !replyRunning
-        #else
-            false
-        #endif
-    }
-
     /// The messages, in the column they're read in.
     private var messages: some View {
         GrowsOnlyAtEnd(release: chrome.releases, end: { arrival() + [quietArrival()] }) {
@@ -112,11 +101,7 @@ struct ConversationScroll<Content: View>: View {
                     .animation(highlighted == nil ? .easeOut(duration: 0.6) : nil, value: highlighted)
                 #endif
                 .animation(
-                    // The reply's completion changes `arrival` and the rows above move. That move
-                    // lands in one frame, as it does while every earlier row is still built: the
-                    // spring would otherwise draw them climbing for its length, over the NEW line.
-                    reduceMotion || reload != settledReload || completionPass
-                        ? nil : .spring(duration: 0.32, bounce: 0.12),
+                    reduceMotion || reload != settledReload ? nil : .spring(duration: 0.32, bounce: 0.12),
                     value: arrival() + [quietArrival()]
                 )
                 #if os(iOS)
@@ -332,15 +317,9 @@ struct ConversationScroll<Content: View>: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { apply { $0.resume() } }
             }
-            #if os(macOS)
-                .onChange(of: windowZoom) {
-                    tracker.state.zoomSettling = true
-                    noteArrival()
-                }
-            #endif
             .onChange(of: arrival(), initial: true) {
                 #if os(macOS)
-                    noteArrival()
+                    springStarts()
                 #endif
                 apply {
                     $0.arrived(atReload: reload)
@@ -349,7 +328,7 @@ struct ConversationScroll<Content: View>: View {
             }
             .onChange(of: quietArrival()) {
                 #if os(macOS)
-                    noteArrival()
+                    springStarts()
                 #endif
                 apply {
                     $0.arrived(atReload: reload, quietly: true)
@@ -357,9 +336,6 @@ struct ConversationScroll<Content: View>: View {
                 }
             }
             .onChange(of: sent, initial: true) {
-                #if os(macOS)
-                    noteArrival()
-                #endif
                 apply { $0.sent(sent) }
             }
             #if os(macOS)
@@ -448,11 +424,6 @@ struct ConversationScroll<Content: View>: View {
     /// the change asks for.
     private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
         tracker.state.endIsBuilt = !hasLater()
-        #if os(macOS)
-            // The completion pass itself: `replyRunning` falls here, before any later report.
-            if tracker.state.replyRunning, !replyRunning { noteArrival() }
-            tracker.state.replyRunning = replyRunning
-        #endif
         let offset = change(&tracker.state)
         // Back to the end (its button, or a message you sent) from a window short of the newest
         // messages: the newest page takes its place, and the chat goes to its end once it's
@@ -462,9 +433,9 @@ struct ConversationScroll<Content: View>: View {
             // Back at the end, or still there with more than the kept screens above: rows
             // beyond those screens go, and every row on screen stays.
             if tracker.state.takeKeptScreensAsk() {
-                trimToKeptScreens()
+                askDrop(.toKeptScreens)
             } else if tracker.state.mayDropRowsAbove() {
-                trimAbove()
+                askDrop(.above)
             }
         #endif
         #if os(macOS)
@@ -576,98 +547,64 @@ struct ConversationScroll<Content: View>: View {
     }
 
     #if os(macOS)
-        /// Rows beyond the kept screens, dropped once the pass is over: the window is the
-        /// transcript's state, which mustn't change while SwiftUI updates. The scroll view
-        /// keeps the rows in sight where they are as the ones above leave.
-        private func trimAbove() {
-            // The completion's spring is still drawing. A drop on that pass animates the rows
-            // above while the NEW line and the reply stay put.
-            guard rowsAreAtRest() else {
-                tracker.state.dropWaiting = true
-                retryDropWhenQuiet()
-                return
-            }
-            tracker.later(\.trimQueued) {
-                // A chat out of sight gives rows back once, as it hides (`giveRowsBackIfHidden`).
-                // Arrivals while it stays hidden must not drop the row its NEW line opens at.
-                guard tracker.link.isShown, tracker.state.mayDropRowsAbove() else { return }
-                guard rowsAreAtRest() else {
-                    tracker.state.dropWaiting = true
-                    retryDropWhenQuiet()
+        /// A drop is due. It runs on the first update in which nothing else is changing the
+        /// transcript, with animations off and the scroll view keeping the rows in sight where
+        /// they are. Never inside this update: the window is the transcript's state.
+        private func askDrop(_ ask: RowsBack.Ask) {
+            if tracker.dropAsked != .toKeptScreens { tracker.dropAsked = ask }
+            tracker.later(\.trimQueued) { runDrop() }
+        }
+
+        /// Runs the drop asked for, waits, or lets it go once it isn't due. The one thing it
+        /// waits for is the rows' arrival spring (`messages`: a message, a card, a reply starting
+        /// or ending): a drop in an update the spring is drawing moves the rows above with it,
+        /// and they climbed over the NEW line on screen. SwiftUI says nothing as an `.animation`
+        /// ends, so one wake at its end (`springEnds`). Everything else is its own update: a
+        /// reply's text growing, a resize, a zoom. A scroll by hand isn't due
+        /// (`mayDropRowsAbove`), and its end asks again through `apply`.
+        private func runDrop() {
+            guard let ask = tracker.dropAsked else { return }
+            let state = tracker.state
+            let shown = tracker.link.isShown
+            let due =
+                switch ask {
+                case .toKeptScreens: state.followsEnd && !state.isScrollingByHand
+                case .above: shown && state.mayDropRowsAbove()
+                }
+            guard due else { return letGoOfDrop() }
+            // Out of sight nothing is drawn: a kept chat gives its rows back as it hides.
+            if shown {
+                let clock = rowsBackClock ?? .system
+                let left = tracker.springStarted + RowsBack.spring - clock.now
+                if left > 0 {
+                    wakeAtSpringEnd(in: left, clock)
                     return
                 }
-                dropWithoutAnimation()
             }
+            letGoOfDrop()
+            dropWithoutAnimation()
         }
 
-        /// Coming back to the end, or a kept chat hidden there: down to the kept screens.
-        private func trimToKeptScreens() {
-            guard rowsAreAtRest() || !tracker.link.isShown else {
-                tracker.state.dropWaiting = true
-                retryDropWhenQuiet()
-                return
-            }
-            tracker.later(\.trimQueued) {
-                guard tracker.state.followsEnd, !tracker.state.isScrollingByHand, !tracker.state.isTouching
-                else { return }
-                if tracker.link.isShown, !rowsAreAtRest() {
-                    tracker.state.dropWaiting = true
-                    retryDropWhenQuiet()
-                    return
-                }
-                dropWithoutAnimation()
-            }
+        /// The arrival spring starts in this update (`messages`): a drop waits it out.
+        private func springStarts() {
+            tracker.springStarted = (rowsBackClock ?? .system).now
         }
 
-        /// The rows' arrival spring (`messages`). Longer than the spring, so the drop is the
-        /// next quiet pass rather than a frame inside it.
-        private static var arrivalSpring: Duration { .milliseconds(360) }
-
-        /// The arrival changed: the rows animate for the spring, and a drop waits that out.
-        private func noteArrival() {
-            tracker.state.arrivalSettling = true
-            tracker.restSoon?.cancel()
-            tracker.restSoon = Task { @MainActor in
-                try? await Task.sleep(for: Self.arrivalSpring)
+        private func wakeAtSpringEnd(in seconds: TimeInterval, _ clock: RowsBackClock) {
+            tracker.springEnds?.cancel()
+            tracker.springEnds = Task { @MainActor in
+                await clock.sleep(seconds)
                 guard !Task.isCancelled else { return }
-                tracker.state.arrivalSettling = false
-                tracker.state.heightChanged = false
-                if tracker.link.zoomStage.heldCount == 0 { tracker.state.zoomSettling = false }
-                retryDropIfWaiting()
+                tracker.springEnds = nil
+                runDrop()
             }
         }
 
-        private func retryDropWhenQuiet() {
-            guard !tracker.state.arrivalSettling else { return }
-            tracker.restSoon?.cancel()
-            tracker.restSoon = Task { @MainActor in
-                await Task.yield()
-                guard !Task.isCancelled else { return }
-                tracker.state.heightChanged = false
-                retryDropIfWaiting()
-            }
-        }
-
-        /// The viewport's rest, and no row still held at the zoom before this one.
-        private func rowsAreAtRest() -> Bool {
-            if tracker.link.zoomStage.heldCount == 0 { tracker.state.zoomSettling = false }
-            return tracker.state.rowsAreAtRest() && tracker.link.zoomStage.heldCount == 0
-        }
-
-        private func retryDropIfWaiting() {
-            guard tracker.state.dropWaiting, tracker.link.isShown else { return }
-            guard rowsAreAtRest() else {
-                // The spring, a resize, or a zoom can end with no further layout report.
-                tracker.restSoon?.cancel()
-                tracker.restSoon = Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(50))
-                    guard !Task.isCancelled else { return }
-                    retryDropIfWaiting()
-                }
-                return
-            }
-            tracker.state.dropWaiting = false
-            if tracker.state.mayDropRowsAbove() { trimAbove() }
+        /// Nothing is waiting, and nothing is scheduled.
+        private func letGoOfDrop() {
+            tracker.dropAsked = nil
+            tracker.springEnds?.cancel()
+            tracker.springEnds = nil
         }
 
         /// The window change and the scroll correction land together, with no animation.
@@ -694,7 +631,7 @@ struct ConversationScroll<Content: View>: View {
         /// Left scrolled up, the window stays where it is.
         private func giveRowsBackIfHidden() {
             guard tracker.state.givesRowsBackWhenHidden() else { return }
-            trimToKeptScreens()
+            askDrop(.toKeptScreens)
         }
     #endif
 
@@ -841,13 +778,7 @@ struct ConversationScroll<Content: View>: View {
     private func move(to offset: CGFloat?, _ motion: ConversationScrollState.Motion = .jump) {
         guard let offset else { return }
         #if os(macOS)
-            if completionPass {
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) { tracker.link.scroll(to: offset) }
-            } else {
-                tracker.link.scroll(to: offset)
-            }
+            tracker.link.scroll(to: offset)
         #else
             if let glide = motion.animation(reduceMotion: reduceMotion) {
                 // Over the frames the keyboard or the new message takes, not in the first one.

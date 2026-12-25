@@ -77,7 +77,12 @@
 
         private func show() {
             counts.count(finder, for: "scribe")
-            ChatFinder.heard = { [counts] in counts.heard($0, $1, $2, $3) }
+            // Added to what other suites hear, never in place of it: they run alongside.
+            let earlier = ChatFinder.heard
+            ChatFinder.heard = { [counts] in
+                earlier?($0, $1, $2, $3)
+                counts.heard($0, $1, $2, $3)
+            }
             window.contentView = NSHostingView(rootView: Pane(thread: thread, finder: finder, jumps: jumps))
         }
 
@@ -458,7 +463,12 @@
             let showsTools = UserDefaults.standard.bool(forKey: AppPreferences.advancedViewKey)
             let rows = items.filter { (showsTools || !$0.isToolActivity) && $0.content != .user("") }.map(\.id)
             counts.watch(contact.id)
-            ChatFinder.heard = { [counts] in counts.heard($0, $1, $2, $3) }
+            // Added to what other suites hear, never in place of it: they run alongside.
+            let earlier = ChatFinder.heard
+            ChatFinder.heard = { [counts] in
+                earlier?($0, $1, $2, $3)
+                counts.heard($0, $1, $2, $3)
+            }
             window.contentView = NSHostingView(rootView: RoomShown(contact: contact, room: room, jumps: jumps))
             let built = { [counts] in counts.rows(of: contact.id) }
             let newest = try #require(items.last?.id)

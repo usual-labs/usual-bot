@@ -134,9 +134,6 @@ struct ConversationScrollState {
         let previous = self.viewport
         self.viewport = viewport
         #if os(macOS)
-            heightChanged = previous.map { $0.height != viewport.height } ?? false
-        #endif
-        #if os(macOS)
             if !followsEnd, !viewport.isNearEnd { leftTheEnd = true }
         #endif
         if let moving = movingAbove, abs(viewport.offset - moving.to) < abs(viewport.offset - moving.from) {
@@ -518,29 +515,11 @@ struct ConversationScrollState {
         func givesRowsBackWhenHidden() -> Bool { followsEnd && !isScrollingByHand }
 
         /// Rows above the end may be dropped only while the reader follows it and isn't
-        /// scrolling or touching, and only once more than `reach + 2` screens are above the fold.
+        /// scrolling, and only once more than `reach + 2` screens are above the fold.
         /// Refill stops at `reach`, so a drop and a refill cannot take turns.
         func mayDropRowsAbove() -> Bool {
-            guard followsEnd, !isScrollingByHand, !isTouching, endIsBuilt, let viewport else { return false }
+            guard followsEnd, !isScrollingByHand, endIsBuilt, let viewport else { return false }
             return viewport.end > viewport.height * RowsBack.drop(reach: reach)
-        }
-
-        /// A reply is running, or the room is working. Set by the conversation each pass.
-        var replyRunning = false
-        /// The arrival spring is still drawing (`ConversationScroll`, the rows' `.animation`).
-        var arrivalSettling = false
-        /// The last report changed the viewport's height: a resize is this pass's layout.
-        var heightChanged = false
-        /// A drop was due while the transcript wasn't at rest.
-        var dropWaiting = false
-        /// A zoom is still laying rows out at the earlier size (`ZoomStage.heldCount`).
-        var zoomSettling = false
-
-        /// Rows go back only once nothing else is moving them: no reply, no arrival animation,
-        /// no scroll, no resize, no zoom still catching up, and the opening's row is no longer pinned.
-        func rowsAreAtRest() -> Bool {
-            !replyRunning && !arrivalSettling && !heightChanged && !zoomSettling && !isScrollingByHand
-                && !isTouching && !isAnimating && (!opening.keepsRow || followsEnd)
         }
 
     #endif

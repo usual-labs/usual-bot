@@ -30,3 +30,41 @@ enum RowsBack {
         return kept.id == first.id ? nil : kept.id
     }
 }
+
+#if os(macOS)
+    import SwiftUI
+
+    extension RowsBack {
+        /// What a drop that's due gives back once it runs.
+        enum Ask {
+            /// More than the drop screens are above the fold at the end. Not while hidden: a
+            /// chat out of sight gave its rows back as it hid, and an arrival while it stays
+            /// hidden mustn't drop the row its NEW line opens at.
+            case above
+            /// Back at the end, or hidden there: down to the kept screens, shown or not.
+            case toKeptScreens
+        }
+
+        /// The rows' arrival spring (`ConversationScroll.messages`), and a frame. A drop in an
+        /// update the spring is drawing moves the rows above with it.
+        static let spring: TimeInterval = 0.36
+    }
+
+    /// The time a waiting drop goes by: the system's, or one a test turns by hand.
+    @MainActor class RowsBackClock {
+        /// Seconds since the system started.
+        var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+        /// Returns after `seconds`, or as soon as the task is cancelled.
+        func sleep(_ seconds: TimeInterval) async {
+            try? await Task.sleep(for: .seconds(seconds))
+        }
+
+        static let system = RowsBackClock()
+    }
+
+    extension EnvironmentValues {
+        /// `nil` for the system's.
+        @Entry var rowsBackClock: RowsBackClock? = nil
+    }
+#endif

@@ -243,8 +243,7 @@ struct RoomPane: View {
                 #else
                     openingSpot
                 #endif
-            },
-            replyRunning: !room.working.isEmpty
+            }
         ) {
             if !room.driverRunning {
                 NoticeLine(

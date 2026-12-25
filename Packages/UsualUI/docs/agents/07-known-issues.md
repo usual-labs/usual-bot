@@ -52,6 +52,11 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   give back only what is beyond that, so rows on screen stay. A chat left at the end gives rows
   back only once more than five screens are above, and then only down to four, which is past the
   three screens the refill keeps ready. iPhone keeps the newest page as it grows, as before.
+  A drop in the update right after a reply ends took the rows' arrival spring: on screen the rows
+  above jumped, then eased about 60 pt over the NEW line. So a drop waits for the spring's end
+  (`RowsBack.spring`, one wake, as an `.animation` reports no end), and nothing else holds it.
+  Don't make it wait for a zoom's held rows: rows more than 1.5 screens from sight stay held
+  while the reader follows the end, so drops stopped for good after one ⌘+.
   Building down to the match held the Mac
   for seconds in an 882-item chat. The offscreen harness that measured this hosted `TranscriptView` in an
   `NSHostingView` and timed `layoutSubtreeIfNeeded()`. Following the end, a chat under two screens
