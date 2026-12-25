@@ -38,10 +38,10 @@ public struct AgentAlert: Equatable, Sendable {
     /// the contact is the Bot.
     public var sender: Contact.ID? = nil
 
-    /// Markdown's words on one line, as a notification shows them: no heading, list, quote, table
-    /// or code fence marks, bold and code as plain words, links by their text, and no widget lines
-    /// ("Sent a widget" when that's all there is). Not for a command
-    /// to approve, where a `*` is part of the command.
+    /// Markdown's words on one line: no heading, list, quote, table or code fence marks, bold and
+    /// code as plain words, links by their text, and no widget lines ("Sent a widget" when that's
+    /// all there is). A reply notification uses `banner` instead. Not for a command to approve,
+    /// where a `*` is part of the command.
     ///
     /// `Integrations/usual-bot/plain.py` does the same to what the gateway pushes.
     public static func plain(_ markdown: String) -> String {
@@ -82,7 +82,7 @@ extension ChatThread {
         alert?(
             AgentAlert(
                 id: UUID().uuidString, kind: asks ? .needsYou : .message, subtitle: nil,
-                preview: AgentAlert.plain(text), isComputerAsk: asks))
+                preview: asks ? AgentAlert.plain(text) : AgentAlert.banner(text), isComputerAsk: asks))
     }
 
     /// Alerts about the newest reply in `history`, which came in while the app wasn't connected.
@@ -90,7 +90,7 @@ extension ChatThread {
         guard let text = history.last(where: { $0.role == "assistant" && $0.text?.nonBlank != nil })?.text else {
             return
         }
-        alert?(AgentAlert(id: UUID().uuidString, kind: .message, subtitle: nil, preview: AgentAlert.plain(text)))
+        alert?(AgentAlert(id: UUID().uuidString, kind: .message, subtitle: nil, preview: AgentAlert.banner(text)))
     }
 
     /// Alerts about what's newly waiting on you, and takes back what no longer is.

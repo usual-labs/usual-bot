@@ -184,7 +184,12 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         }
         if defaults.object(forKey: AppPreferences.notificationPreviewsKey) as? Bool != false {
             content.subtitle = alert.subtitle ?? ""
-            content.body = alert.preview.count > 240 ? String(alert.preview.prefix(239)) + "…" : alert.preview
+            // A question or approval keeps today's text and limit. A reply's preview is already its first line.
+            if alert.kind == .needsYou {
+                content.body = alert.preview.count > 240 ? String(alert.preview.prefix(239)) + "…" : alert.preview
+            } else {
+                content.body = alert.preview
+            }
         } else {
             content.body =
                 switch alert.kind {

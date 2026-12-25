@@ -1600,8 +1600,8 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   [Dictation and voice calls](#dictation-and-voice-calls).
 - **Notifications:** choose what alerts you: messages and replies, a Bot needing you, and
   background tasks finishing, plus sounds and previews. A preview shows a reply's words without its
-  Markdown marks (pushed ones need the push plugin 0.3.2 or later). With previews off, new alerts say only who
-  it's from. System notification settings and Focus also apply. A chat you're reading doesn't alert;
+  Markdown marks, and a reply's preview is its first line (pushed ones need the push plugin 0.23.0
+  or later). With previews off, new alerts say only who it's from. System notification settings and Focus also apply. A chat you're reading doesn't alert;
   any other does, even while you're in the app. Tapping one opens that chat. You can also answer
   from the notification itself, without opening the app: **Allow Once** or **Don't Allow** an approval,
   pick one of a question's choices (when it has four or fewer) or type an answer, and **Reply** to

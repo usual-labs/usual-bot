@@ -951,13 +951,13 @@ public final class AppModel {
         thread.messageSent = { [weak self] in self?.noteSent(to: id) }
         thread.backgroundTaskFinished = { [weak self] task, result in
             let alert = AgentAlert(
-                id: UUID().uuidString, kind: .taskFinished, subtitle: task, preview: AgentAlert.plain(result))
+                id: UUID().uuidString, kind: .taskFinished, subtitle: task, preview: AgentAlert.banner(result))
             self?.heard(alert, from: id)
         }
         thread.goalEnded = { [weak self] goal, outcome in
             let alert = AgentAlert(
                 id: UUID().uuidString, kind: .goalEnded, subtitle: goal,
-                preview: outcome)
+                preview: AgentAlert.banner(outcome))
             self?.heard(alert, from: id)
         }
     }

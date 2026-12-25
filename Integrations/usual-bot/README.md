@@ -193,7 +193,7 @@ The service worker's `push` event gets JSON (`event.data.json()`):
 | Field | |
 |---|---|
 | `title` | The chat's name (`names`), "<name> needs you", or "Usual Bot" for the test. |
-| `body` | Up to 240 characters of what was said, a room member's prefixed with their name. With previews off, "New message. Open Usual Bot to read it." or "Open Usual Bot to answer." |
+| `body` | A reply's first line, up to 140 characters, a room member's prefixed with their name. A question or approval keeps up to 240 characters. With previews off, "New message. Open Usual Bot to read it." or "Open Usual Bot to answer." |
 | `kind` | `message`, `needs_you` or `test`. |
 | `chat` | The chat to open: a Bot's profile name (`default`, `forge`) for its Bot Chat, or `room:<room ID>`. Not in the test. |
 | `tag` | `<gateway>/<chat>`, or `<chat>` without a `gateway`. Use it as the notification's `tag` (with `renotify: true`), so a chat's new notification replaces its last. Not in the test. |

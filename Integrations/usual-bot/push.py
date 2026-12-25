@@ -16,7 +16,7 @@ from collections import OrderedDict
 from pathlib import Path
 
 from . import prompts, relay, store, webpush
-from .plain import plain
+from .plain import banner, plain
 from .turns import asked_by_bot, asked_hidden, said
 
 logger = logging.getLogger(__name__)
@@ -116,6 +116,8 @@ def deliver(
     since = time.time()
     settings = store.settings()
     names = settings["names"]
+    if kind == "message":
+        preview = banner(preview)  # First line; a room's name prefix goes on after.
     if speaker:
         preview = f"{names.get(speaker, speaker)}: {preview}"
     title = title.format(name=names.get(chat, chat))
@@ -159,7 +161,9 @@ def _send(
     for device_id in device_ids:
         if (device := devices.get(device_id)) is None:
             continue
-        body = _shorten(preview) if device.get("previews", True) else _HIDDEN[kind]
+        body = _HIDDEN[kind] if not device.get("previews", True) else (
+            _shorten(preview) if kind == "needs_you" else preview
+        )
         payload = {"title": title, "body": body, "chat": chat, "kind": kind, "sound": device.get("sound", True)}
         # A newer app shows the speaking Bot first. Older apps ignore these; title and the prefixed
         # body stay as they are. Previews off already replaced the body, so the speaker stays out.
@@ -408,7 +412,7 @@ def _notify(response, platform: str, interim: bool = False) -> None:
     words = said(response)
     if not isinstance(words, str) or not words.strip():
         return
-    text = plain(words)
+    text = words
     if platform in _CHAT_PLATFORMS:
         _push_unless_hidden("message", "{name}", text, _profile(), interim)
     elif platform == _ROOM_PLATFORM:

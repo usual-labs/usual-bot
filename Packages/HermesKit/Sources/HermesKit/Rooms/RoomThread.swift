@@ -265,7 +265,7 @@ public final class RoomThread {
             let sender = state.anyMember(id)?.profile ?? id
             alert?(
                 AgentAlert(
-                    id: UUID().uuidString, kind: .message, subtitle: state.name(id), preview: AgentAlert.plain(text),
+                    id: UUID().uuidString, kind: .message, subtitle: state.name(id), preview: AgentAlert.banner(text),
                     sender: sender))
             return
         }

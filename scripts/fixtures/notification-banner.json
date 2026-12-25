@@ -1,0 +1,68 @@
+[
+  {
+    "name": "three paragraphs",
+    "kind": "message",
+    "input": "First line of the reply.\n\nSecond paragraph here.\n\nThird.",
+    "output": "First line of the reply."
+  },
+  {
+    "name": "two sentences",
+    "kind": "message",
+    "input": "The migration finished on staging this morning and search is ready for Thursday. More detail follows in the notes that come after this sentence and should not appear on the banner. word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+    "output": "The migration finished on staging this morning and search is ready for Thursday."
+  },
+  {
+    "name": "one long sentence",
+    "kind": "message",
+    "input": "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor whiskey xray yankee zulu extra extra extra extra extra extra extra extra extra extra extra extra extra extra extra extra extra extra extra extra extra extra extr",
+    "output": "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango uniform victor…"
+  },
+  {
+    "name": "heading",
+    "kind": "message",
+    "input": "## Done\n\nThe files are in.",
+    "output": "Done"
+  },
+  {
+    "name": "fence",
+    "kind": "message",
+    "input": "```swift\nStaging is ready.\n```",
+    "output": "Staging is ready."
+  },
+  {
+    "name": "table",
+    "kind": "message",
+    "input": "| Name | Runs |\n|:---|---:|\n| Forge | 3 |",
+    "output": "Name · Runs Forge · 3"
+  },
+  {
+    "name": "version",
+    "kind": "message",
+    "input": "v0.12.4 is up. More below follows with extra words so the line needs the sentence rule. More below follows with extra words so the line needs the sentence rule. More below follows with extra words so the line needs the sentence rule.",
+    "output": "v0.12.4 is up. More below follows with extra words so the line needs the sentence rule."
+  },
+  {
+    "name": "needs you",
+    "kind": "needsYou",
+    "input": "Should we keep the old index online until the new search numbers hold for a full week of traffic, and then drop it on Friday if nothing looks wrong? Please answer today. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "output": "Should we keep the old index online until the new search numbers hold for a full week of traffic, and then drop it on Friday if nothing looks wrong? Please answer today. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+    "name": "chinese",
+    "kind": "message",
+    "input": "发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容",
+    "output": "发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布说明内容发布…"
+  },
+  {
+    "name": "persian",
+    "kind": "message",
+    "input": "می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم",
+    "output": "می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم می‌روم…"
+  },
+  {
+    "name": "combining",
+    "kind": "message",
+    "input": "é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é",
+    "output": "é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é é…"
+  }
+]
