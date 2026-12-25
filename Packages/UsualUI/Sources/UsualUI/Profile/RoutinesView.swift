@@ -153,9 +153,11 @@ struct RoutineRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(routine.title(in: list.profile))
                         .foregroundStyle(Theme.ink)
+                        .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                     RoutineStatus.text(for: routine, isRunning: list.isRunning(routine))
                         .zoomedFont(.subheadline)
+                        .lineLimit(6)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
