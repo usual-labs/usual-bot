@@ -75,6 +75,22 @@ struct ConversationGlideTests {
         #expect(state.oneStepRoomLanded() == nil)
     }
 
+    /// Scrolled up, the tray takes its height from the bottom of the visible area: the lines
+    /// being read stay where they are when it comes and when it goes. Without this, the bottom
+    /// line was kept and the chat moved up by the tray's 46 pt, and stayed there after the call.
+    @Test func theTrayLeavesAScrolledUpReaderWhereTheyAre() {
+        var state = phone()
+        _ = state.update(.init(contentHeight: 3_000, height: 544, offset: 2_456))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 3_000, height: 544, offset: 1_800))
+        _ = state.scrollingByHand(false)
+        _ = state.roomComesInOneStep()
+        #expect(state.update(.init(contentHeight: 3_000, height: 498, offset: 1_800)) == nil)
+        _ = state.oneStepRoomLanded()
+        _ = state.roomComesInOneStep()
+        #expect(state.update(.init(contentHeight: 3_000, height: 544, offset: 1_800)) == nil)
+    }
+
     /// A mark whose inset never came goes when it's overdue; a later mark isn't dropped by an
     /// earlier one's timeout. At the end already, nothing is asked.
     @Test func theTraysMarkHasAWayOut() {

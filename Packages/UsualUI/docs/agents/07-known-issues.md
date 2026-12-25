@@ -189,13 +189,16 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   inset lands about 25 ms later, in a report that changes nothing else, so a viewport without the
   inset never heard of it: a call started at the chat's end left the newest 46 pt under the tray
   for the whole call (December 2026, iOS 27 Simulator, traced in the scroll geometry's transform).
-  While the tray's room is coming (`callTrayShown` turning on; a 500 ms mark), a separate watch
+  While the tray's room is coming or going (`callTrayShown`; a 500 ms mark), a separate watch
   on the inset sends the chat to its end in one frame (`oneStepRoomLanded`); `!isAnimating`
   can't be the test, as the glide it couldn't make stays `.animating`. Don't put the inset in
   `ConversationViewport`: every report then carried it, the keyboard and a growing draft
   change it too, and keys up at the end, a three-line draft and a short chat with the keys up
   jumped where `main` glides or stays (December 2026, frame by frame against `main`). The Mac
-  has no such watch.
+  has no such watch. Read further up, the same height change must not go through
+  `keepingBottom`: that kept the bottom line, so a call pushed the reading up by the tray's
+  46 pt and left it there. The mark skips that keep for the tray only; the keyboard still
+  keeps the bottom line (`theBottomLineJumpsWithTheKeyboard`).
 - **The Mac's call tray moves the chat a frame behind the box.** The chat's room comes from the
   measured composer height, reported after the frame that grew it, so during the 0.25 s growth the
   newest message's gap to the tray runs up to about 9 pt short or long (traced in Debug,

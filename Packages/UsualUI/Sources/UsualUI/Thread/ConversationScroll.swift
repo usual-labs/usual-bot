@@ -214,15 +214,15 @@ struct ConversationScroll<Content: View>: View {
                     if lifted, scroll.nearsTop { addEarlier() }
                     if lifted, scroll.nearsBottom { addLater() }
                 }
-                // The call's tray: only while its room is coming is the inset watched (`roomComesInOneStep`).
+                // The call's tray: while its room comes or goes the inset is watched
+                // (`roomComesInOneStep`), and a reader further up keeps the lines they're reading.
                 .onScrollGeometryChange(for: CGFloat.self) {
                     $0.contentInsets.bottom
                 } action: { _, _ in
                     guard tracker.state.waitsForOneStepRoom else { return }
                     apply { $0.oneStepRoomLanded() }
                 }
-                .onChange(of: callTrayShown) { _, shown in
-                    guard shown else { return }
+                .onChange(of: callTrayShown) { _, _ in
                     let mark = tracker.state.roomComesInOneStep()
                     Task { @MainActor [tracker] in
                         try? await Task.sleep(for: .milliseconds(500))

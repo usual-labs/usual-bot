@@ -167,9 +167,15 @@ struct ConversationScrollState {
         // In one frame, as on the Mac: a glide here, started as a chat that opened at its NEW line
         // took its room, ended at the top of the content (iOS 27 Simulator, December 2026). The
         // keyboard's jump was measured following the end.
-        if keepsBottomOnResize, let previous, let offset = keepingBottom(from: previous, to: viewport) {
-            gliding = nil
-            return offset
+        if keepsBottomOnResize, let previous {
+            // The tray's height change, further up: leave the reading where it is. The mark
+            // goes with that change, whether it comes before or after the inset lands.
+            if waitsForOneStepRoom, !followsEnd, viewport.height != previous.height {
+                waitsForOneStepRoom = false
+            } else if let offset = keepingBottom(from: previous, to: viewport) {
+                gliding = nil
+                return offset
+            }
         }
         var cameAbove = false
         if let before = heightBeforeAbove, viewport.contentHeight != before {
@@ -249,7 +255,9 @@ struct ConversationScrollState {
     /// reported a report before the scroll view has its inset, so the glide asked for with the
     /// height can't move, and the inset landing changes nothing a viewport report holds: the
     /// newest 46 pt stayed under the tray for the whole call (07-known-issues). Only while this is
-    /// set does the inset landing ask for anything; with it unset, nothing here runs.
+    /// set does the inset landing ask for anything; with it unset, nothing here runs. The same
+    /// mark covers the tray going, so a reader further up isn't kept on the bottom line for that
+    /// height change either (`keepingBottom`).
     private(set) var waitsForOneStepRoom = false
     private var oneStepRoom = 0
 
@@ -267,11 +275,13 @@ struct ConversationScrollState {
 
     /// The scroll view's inset changed: the room it was waiting for, if it was. Following the end
     /// and short of it, the chat goes there in one frame. The glide asked for before can't be
-    /// the test: the scroll view stays `.animating` after it.
+    /// the test: the scroll view stays `.animating` after it. Further up, the mark stays until
+    /// the tray's height change, which may still be coming: the inset can land first.
     mutating func oneStepRoomLanded() -> CGFloat? {
         guard waitsForOneStepRoom else { return nil }
+        guard followsEnd else { return nil }
         waitsForOneStepRoom = false
-        guard followsEnd, !isScrollingByHand, let viewport, abs(viewport.offset - viewport.end) > 1 else { return nil }
+        guard !isScrollingByHand, let viewport, abs(viewport.offset - viewport.end) > 1 else { return nil }
         gliding = nil
         motion = .jump
         return viewport.end
@@ -279,9 +289,12 @@ struct ConversationScrollState {
 
     /// Where to scroll so what was at the bottom of the screen stays there, when only the space
     /// for the conversation changed. Following the end, `correction` already shows the end.
+    /// The call tray is left out: its height is taken from the bottom of the visible area, so
+    /// keeping that line would push the lines being read, and leave them there when the tray goes.
     private func keepingBottom(from previous: ConversationViewport, to viewport: ConversationViewport) -> CGFloat? {
         guard !followsEnd, !isScrollingByHand, heightBeforeAbove == nil, movingAbove == nil, !opening.isAsking,
-            viewport.contentHeight == previous.contentHeight, viewport.height != previous.height
+            !waitsForOneStepRoom, viewport.contentHeight == previous.contentHeight,
+            viewport.height != previous.height
         else { return nil }
         let offset = min(max(previous.offset + previous.height - viewport.height, 0), viewport.end)
         return abs(offset - viewport.offset) > 1 ? offset : nil
