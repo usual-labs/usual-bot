@@ -73,6 +73,10 @@ struct ConversationScrollState {
     private(set) var releases = 0
     /// That space is out of sight: you've scrolled more than its most above the end.
     private var spaceHidden = false
+    #if os(macOS)
+        /// The most the kept space can reach: `GrowsOnly.limit`, or a leaving card's own height.
+        var keptMost: CGFloat = GrowsOnly.limit
+    #endif
     /// iPhone: when the space for the conversation changes (the bars over the message box grow or
     /// go, the keyboard comes up), what was at the bottom of the screen stays there, as in other
     /// messengers. Anchored at the top, a taller strip of bars covered the last lines. The Mac's
@@ -139,7 +143,12 @@ struct ConversationScrollState {
         if let moving = movingAbove, abs(viewport.offset - moving.to) < abs(viewport.offset - moving.from) {
             movingAbove = nil
         }
-        let hidden = !followsEnd && viewport.offset + viewport.height < viewport.contentHeight - GrowsOnly.limit
+        #if os(macOS)
+            let most = keptMost
+        #else
+            let most = GrowsOnly.limit
+        #endif
+        let hidden = !followsEnd && viewport.offset + viewport.height < viewport.contentHeight - most
         if hidden, !spaceHidden { releases += 1 }
         spaceHidden = hidden
         let resizedAtOnce = resizesAtOnce && previous.map { viewport.height != $0.height } == true

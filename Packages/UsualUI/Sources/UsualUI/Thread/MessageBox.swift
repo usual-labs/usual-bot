@@ -634,10 +634,9 @@ struct MessageBox: View {
             // The box's own tooltips go over its top, however tall it is, not over its text.
             .tooltipClearance(always: true)
             #if os(macOS)
-                // The call's settings: right edge on the tray's, 8 pt above it, over the chat.
-                // 8 pt clear to the eye: a 9 pt frame gap measured 6–7 on screen from the panel's
-                // glass to the tray's top, at 1100 and 448 pt wide, so the frame stands 10.5 above.
-                .popUp(trayPopUp.content, gap: 10.5)
+                // The call's settings: right edge on the tray's, the body's bottom 8 pt above it.
+                // The arrow hangs from the body into that gap, so the frame gap is the body's.
+                .popUp(trayPopUp.content, gap: 8)
                 .preference(key: TrayPopUpShown.self, value: trayPopUp.content != nil)
                 .animation(.easeOut(duration: 0.12), value: trayPopUp.content != nil)
                 .background(ViewProbe(box: boxView))

@@ -105,8 +105,8 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   gateway and its state, **Gateways** (Settings › Gateway, to switch to your other gateway, add one
   or sign out), **Routines** and **Settings**. A blue count at its right end is the Routines Inbox's
   unread results. Beside it, the round **Needs You** button lists what needs doing on your gateway,
-  with a yellow count; see [Needs You](#needs-you-mac). On iPhone the dot sits on the settings gear at the top
-  left; tap it to open Settings, where your gateways come first, and tap the one in use for its details, Built-in Tailscale and
+  with a yellow count; see [Needs You](#needs-you-mac). On iPhone the connection dot sits on the settings gear at the top
+  left, with a yellow count of the same things when any are waiting; tap it to open Settings, where your gateways come first, and tap the one in use for its details, Built-in Tailscale and
   Sign Out.
 
 ### A chat in its own window (Mac)
@@ -967,6 +967,8 @@ Bot's name above the chat):
   once your turn is sent, not while you speak. On iPhone the settings open as a sheet; the call
   goes on while it's open.
 
+  The gear in the call opens its settings. Speed is a slider you can drag while the Bot talks, in steps of 0.25× from 0.75× to 2×. Engine is last. A GPT-Live voice sets its own pace, so that call shows **This voice sets its own pace** instead of the slider.
+
   Settings is where you pick the voice, speed and engine:
   - **On-device** speech uses Apple's speech recognition and voices. Free. Your words are
     recognised on the device when it has the language's speech model, otherwise by Apple's
@@ -975,7 +977,7 @@ Bot's name above the chat):
     and answers in the voice set up there. Your voice goes to your gateway, which may send it on
     to paid services. A pause ends what you're saying, and the reply is spoken sentence by
     sentence as it's written. Voice and language are set on the gateway; Speed in call settings
-    changes how fast that voice plays. If the gateway
+    changes how fast that voice plays, and you hear it at once. If the gateway
     can't hear or speak, the call says why; **Use On-device** carries on with your device's speech.
   - **GPT-Live** uses OpenAI's realtime voice through your gateway, for a more natural
     conversation. It's offered when the gateway has an OpenAI key (OpenAI bills the minutes), a
@@ -1006,8 +1008,8 @@ the reminder to write like a chat.
 
 **Plugins**, in the Usual Bot menu, is one card with three rows: the Usual Bot plugin, Bot's
 Browser and Bot's Computer. Each says where it stands and has at most one button. **Check Again**
-looks again; **Done** closes it. When a plugin update is waiting, **Needs You** in the sidebar lists
-it.
+looks again; **Done** closes it. When a Usual Bot plugin update is waiting, **Needs You** in the sidebar lists
+it quietly, below the counted rows.
 
 - **Usual Bot plugin** shows Installed, Update available, Older version, Not installed, or the
   error Hermes gave. **Install** or **Update** asks once, then has Hermes install one copy, in
@@ -1027,25 +1029,33 @@ it.
   [A Bot's computer](#a-bots-computer).
 
 The plugin replaces the two older ones, `usual-push` and `usual-browser`, and keeps your devices.
-[Settings › Gateway](#settings--gateway) offers the same install on Mac and iPhone, and restarts
-Hermes when it needs to.
+[Settings › Gateway](#settings--gateway) offers **Fix** or **Update** on Mac and iPhone: each puts a
+message in your main Bot's box, for you to send. The Plugins sheet is what installs.
 
 ## Needs You (Mac)
 
 The round button beside the gateway's capsule, at the bottom of the sidebar, lists what needs you
 on the gateway in use, with a yellow count of the rows: a Hermes update, the Usual Bot plugin
-missing or older than the app's, config problems, other plugins' updates, and, when Hermes answers
-only this Mac, **iPhone can't connect**. A row whose update or install is already running from
-Settings › Gateway leaves the list until it's done. Below a line,
-in grey and not counted, it offers **Set up** for Bot's Browser when no Bot browses signed in as
-you. With nothing there it says "Nothing needs you."; offline it can't check, and says so.
+missing or off in one or more Bots, the plugin broken in the main Bot, a restart owed, config
+problems, other plugins' updates, and, when Hermes answers only this Mac, **iPhone can't connect**.
+A row whose update or install is already running from Settings › Gateway leaves the list until
+it's done. Below a line, in grey and not counted, it offers **Usual Bot plugin** with
+**Update** when the main Bot's copy is older than this app's, and **Set up** for Bot's Browser when
+no Bot browses signed in as you. With nothing there it says "Nothing needs you."; offline it can't
+check, and says so.
 
-**Update**, **Install**, **Fix** and **Set up** don't change anything themselves. Each puts a
-message in your main Bot's message box, after anything you'd typed, and opens its chat, for you to
-read, change and send. An update or install asks the Bot to say what will stop and for how long
-before it restarts Hermes, wait for your OK, and check afterwards. Pressing it again doesn't add the
-message twice. The row stays until what it says changes. With no main Bot in the sidebar, Ask Hermes opens on the message instead. **iPhone can't
-connect** links to [how to reach Hermes from your iPhone](#reach-hermes-from-your-iphone).
+**No plugin in Ops** (or **No plugin in 2 Bots**) means those Bots lack the plugin or have it off.
+**No Usual Bot plugin** means the main Bot lacks it. **Plugin broken** means the plugin is
+on in the main Bot but its settings page answers with an error. Hover a missing or broken row to
+see the Bots' names; hover **Usual Bot plugin** to see which version is installed. **Restart to finish** asks first, then Usual Bot restarts Hermes.
+
+**Update**, **Fix** and **Set up** don't change anything themselves. Each puts a message in your
+main Bot's message box, after anything you'd typed, and opens its chat, for you to read, change and
+send. An update or install asks the Bot to finish, then ask you to send `/restart`. Pressing it
+again doesn't add the message twice. The row stays until what it says changes. With no main Bot in
+the sidebar, Ask Hermes opens on the message instead. **iPhone can't connect** links to
+[how to reach Hermes from your iPhone](#reach-hermes-from-your-iphone). On iPhone the same rows
+are in Settings › Gateway › Worth doing, and **Fix** drafts the same way.
 
 ## Ask Hermes
 
@@ -1651,9 +1661,10 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   and what the gateway still pushes there arrives quietly in Notification Center, without a sound,
   banner or badge.
 - **Voice:** choose how dictation hears you (**On-device** or **Gateway**), the call engine,
-  language and voice for on-device speech, and speed for on-device and gateway calls. These
-  preferences are shared with the controls inside a call, and Read Aloud uses the language, voice
-  and speed too. Gateway voice and language, and everything for GPT-Live, stay on the gateway.
+  language and voice for on-device speech, and speed for on-device and gateway calls. Speed
+  includes 1.75×. These preferences are shared with the controls inside a call, and Read Aloud
+  uses the language, voice and speed too. Gateway voice and language, and everything for GPT-Live,
+  stay on the gateway. A GPT-Live call's settings say that voice sets its own pace.
 - **Privacy:** on iPhone, **Phone Access** lists the Bots that use this iPhone and what each may
   use, with **Turn Off for All** (see [Phone access](#phone-access)). **Require Face ID** (Touch
   ID, Optic ID, the passcode or your Mac's password,
@@ -1699,16 +1710,15 @@ Mac, **Check Hermes** in the Usual Bot menu opens this page.
 - **Working** lists what works: the model your main Bot uses, and on the Mac, whether your iPhone
   can connect.
 - **Worth doing** lists only what's missing, each with one button. A yellow dot on the Gateway tab
-  (Mac), the yellow count on **Needs You** in the sidebar (Mac) and a dot by your gateway at the top of Settings
-  (iPhone) says something's there.
-  - **Push notifications** installs the [Usual Bot plugin](#the-usual-bot-plugin),
-    or updates it. Hermes installs it into every Bot from Usual Bot's GitHub. If Hermes says it
-    needs a restart, Usual Bot restarts it and waits for it to come back; a Hermes that can't be
-    restarted from the app says to restart it yourself. Afterwards the row says **Restart Hermes to
-    finish.**, with **Restart**, until Hermes has restarted. If this device can't tell the plugin
-    you're here, the row says **Notifications think you're away**: when an update waits, restarting
-    Hermes finishes it; otherwise the plugin keeps failing, and a restart may fix it. It goes once
-    the plugin hears from this device again. On the Mac, **Needs You** lists the same row.
+  (Mac), the yellow count on **Needs You** in the sidebar (Mac), the same count on the chat list's
+  gear (iPhone) and a dot by your gateway at the top of Settings (iPhone) says something's there.
+  - The Usual Bot plugin rows use the same titles as **Needs You**: **No plugin in 2 Bots**,
+    **No Usual Bot plugin**, **Plugin broken**, **Restart to finish**, or the quiet
+    **Usual Bot plugin**. **Fix** and **Update** put a message in your main Bot's box, for
+    you to send; they don't install. **Restart** asks first, then Usual Bot restarts Hermes and
+    waits for it to come back; a Hermes that can't be restarted from the app says to restart it
+    yourself. If this device can't tell the plugin you're here, the row says **Notifications think
+    you're away**. On the Mac, **Needs You** lists the same rows.
   - **Hermes 0.23.7 is out** updates Hermes, when Hermes can update itself (a git install; Docker
     and package installs update where they run). Before it starts, Usual Bot says what stops:
     replies that are running finish first, then Hermes restarts and Bots stop answering for about a
@@ -1889,6 +1899,14 @@ The section shows the space used and the days kept: 7 days and 200 MB at most, o
 send to whoever's looking into it; nothing goes anywhere on its own. **Delete** removes it all. Apple's
 own performance reports for the app (MetricKit) are kept beside it when the system delivers them,
 with any text they hold taken out.
+
+**Keep crash reports** is on until you turn it off. When Usual Bot quits unexpectedly, it saves a
+report on this device: the kind of crash and the call stack, never messages, names or keys. The next
+time the chat list is on screen, it offers the report once: **Not Now** or **Share Report**. Share
+Report opens the share sheet on iPhone, or the share menu on the Mac; nothing is sent unless you
+share it. After Not Now, Settings › Diagnostics lists each crash, with Share. Crash reports are kept
+30 days, 5 at most. Turning Keep crash reports off stops new ones; those already kept stay until
+Delete or their 30 days.
 
 ## Keyboard shortcuts
 

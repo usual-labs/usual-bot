@@ -82,7 +82,11 @@ struct GatewaySettings: View {
         }
         .task(id: model.activeGateway?.id) {
             await model.loadGatewayDetails()
-            if !model.checkup.hasChecked { await model.checkup.refresh() }
+            if !model.checkup.hasChecked {
+                await model.checkup.refresh()
+            } else {
+                await model.refreshPluginHealthIfDue()
+            }
         }
         if !model.link.isOnline {
             Section {

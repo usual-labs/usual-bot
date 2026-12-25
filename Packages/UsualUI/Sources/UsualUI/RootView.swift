@@ -313,6 +313,19 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
         private var phoneSettingsButton: some View {
             Button(action: showSettings) {
                 Image(systemName: "gearshape")
+                    .overlay(alignment: .topTrailing) {
+                        if model.worthDoingCount > 0 {
+                            Text(model.worthDoingCount > 99 ? "99+" : "\(model.worthDoingCount)")
+                                .scaledFont(size: 10, weight: .semibold)
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.findCurrentInk)
+                                .padding(.horizontal, 3)
+                                .zoomedFrame(minWidth: 15, minHeight: 15)
+                                .background(Theme.updateDot, in: Capsule())
+                                .offset(x: 6, y: -6)
+                                .accessibilityHidden(true)
+                        }
+                    }
                     .overlay(alignment: .bottomTrailing) {
                         Circle()
                             .fill(model.link.dotColor)
@@ -321,7 +334,17 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                     }
             }
             .accessibilityLabel(Text("Settings"))
-            .accessibilityValue(Text(model.link.statusText))
+            .accessibilityValue(Text(phoneSettingsValue))
+        }
+
+        /// "Connected", or "Connected, 1 thing worth doing" when the count shows. The quiet plugin
+        /// update never makes the count appear.
+        private var phoneSettingsValue: String {
+            let status = model.link.statusText
+            let count = model.worthDoingCount
+            guard count > 0 else { return status }
+            let phrase = String(AttributedString(localized: "^[\(count) thing](inflect: true) worth doing").characters)
+            return "\(status), \(phrase)"
         }
     #endif
 }

@@ -174,6 +174,25 @@ final class CallSession {
 
     var hearing: (any CallHearing)? { call as? any CallHearing }
 
+    /// The engine the settings panel shows rows for. A held screenshot call stands in for one.
+    var settingsEngine: CallSettings.Engine {
+        if let engineProblem { return .unavailable(engineProblem) }
+        #if DEBUG
+            if call is CallShow { return CallShow.standIn }
+        #endif
+        if call is GatewayCall { return .gateway }
+        if call is LiveCall { return .gptLive }
+        return .onDevice
+    }
+
+    /// GPT-Live's voice and model for the settings row. A held screenshot call uses a made-up pair.
+    var settingsLiveStatus: VoiceLiveStatus? {
+        #if DEBUG
+            if call is CallShow, CallShow.standIn == .gptLive { return CallShow.liveStatus }
+        #endif
+        return liveStatus
+    }
+
     /// What's wrong with the call, in its own words: the engine can't run, or it failed.
     var problem: String? {
         if let engineProblem { return engineProblem }

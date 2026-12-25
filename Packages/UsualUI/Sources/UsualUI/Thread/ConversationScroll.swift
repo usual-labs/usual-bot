@@ -8,6 +8,9 @@ struct ConversationScroll<Content: View>: View {
     var reload = 0
     /// What's at the conversation's end (`GrowsOnly`), read again wherever it's needed.
     var arrival: () -> [Int] = { [] }
+    /// Cards you can answer, and their last laid-out height: read where `GrowsOnly` is laid out.
+    /// iPhone leaves the default: its `GrowsOnly` still keeps at most `limit`.
+    var answeredCards: () -> (count: Int, height: CGFloat) = { (0, 0) }
     /// Rows that come at the end but aren't news, such as a call's line: followed to if you're at
     /// the end, never "New messages" if you're not.
     var quietArrival: () -> Int = { 0 }
@@ -91,7 +94,10 @@ struct ConversationScroll<Content: View>: View {
 
     /// The messages, in the column they're read in.
     private var messages: some View {
-        GrowsOnlyAtEnd(release: chrome.releases, end: { arrival() + [quietArrival()] }) {
+        GrowsOnlyAtEnd(
+            release: chrome.releases, end: { arrival() + [quietArrival()] }, answeredCards: answeredCards,
+            keptMost: growsOnlyKeptMost
+        ) {
             // Lazy row-height estimates can leave a long transcript parked in blank space.
             // Measure the loaded messages together so the scroll bounds are real at every offset.
             rows
@@ -376,10 +382,20 @@ struct ConversationScroll<Content: View>: View {
 
     private var scroll: ConversationScrollState { tracker.state }
 
+    /// Mac: the release reach `GrowsOnly` writes. iPhone keeps `limit`.
+    private var growsOnlyKeptMost: KeptMost? {
+        #if os(macOS)
+            tracker.keptMost
+        #else
+            nil
+        #endif
+    }
+
     /// The scroll view moved or changed size.
     private func viewportChanged(_ viewport: ConversationViewport, reach: (Int) -> Bool) {
         #if os(macOS)
             apply {
+                $0.keptMost = tracker.keptMost.value
                 let move = $0.update(viewport)
                 return open(&$0) ?? move
             }
@@ -837,11 +853,38 @@ extension ConversationScrollState.Motion {
 struct GrowsOnlyAtEnd<Content: View>: View {
     var release: Int
     let end: () -> [Int]
+    var answeredCards: () -> (count: Int, height: CGFloat) = { (0, 0) }
+    var keptMost: KeptMost? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
-        GrowsOnly(release: release, end: end()) { content }
+        #if os(macOS)
+            let cards = answeredCards()
+            GrowsOnly(
+                release: release, end: end(), cards: cards.count, cardHeight: cards.height, keptMost: keptMost
+            ) { content }
+        #else
+            GrowsOnly(release: release, end: end()) { content }
+        #endif
     }
+}
+
+/// Last laid-out height of each card you can answer. Geometry writes it; `GrowsOnly` reads it
+/// where it's laid out.
+@MainActor
+final class AnsweredCardHeights {
+    private var heights: [String: CGFloat] = [:]
+
+    func note(_ id: String, _ height: CGFloat) { heights[id] = height }
+
+    func height(of ids: [String]) -> CGFloat {
+        ids.reduce(0) { $0 + (heights[$1] ?? 0) }
+    }
+}
+
+/// How far the kept space can reach above the end, for letting it go once it's out of sight.
+final class KeptMost: @unchecked Sendable {
+    var value: CGFloat = GrowsOnly.limit
 }
 
 /// A conversation never gets shorter at its end: what leaves it, such as a card you answered,
@@ -851,10 +894,15 @@ struct GrowsOnlyAtEnd<Content: View>: View {
 /// transcript reloads shorter while a chat opens, would otherwise open the chat over a blank. The
 /// space goes when `release` changes, which happens while it's out of sight, and when the width
 /// changes. It's at most `limit` tall: removing more than that, as an undo can, is something you
-/// did, and the chat may move for it.
+/// did, and the chat may move for it. On the Mac, a card you answered keeps up to its own height.
 struct GrowsOnly: Layout {
     var release: Int
     var end: [Int]
+    #if os(macOS)
+        var cards = 0
+        var cardHeight: CGFloat = 0
+        var keptMost: KeptMost? = nil
+    #endif
     static let limit: CGFloat = 320
 
     struct Cache {
@@ -865,6 +913,12 @@ struct GrowsOnly: Layout {
         /// The content's own height in the last measure, to tell whether space is being kept.
         var natural: CGFloat = 0
         var keeping = false
+        #if os(macOS)
+            var cards: Int?
+            var cardHeight: CGFloat = 0
+            /// The most this keeping may hold: `limit`, or a leaving card's own height.
+            var allowance: CGFloat = GrowsOnly.limit
+        #endif
     }
 
     func makeCache(subviews: Subviews) -> Cache { Cache() }
@@ -874,11 +928,30 @@ struct GrowsOnly: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         guard let child = subviews.first else { return .zero }
         let size = child.sizeThatFits(proposal)
+        #if os(macOS)
+            let previousNatural = cache.natural
+        #endif
         cache.natural = size.height
         guard proposal.width != nil, proposal.width == cache.width, cache.release == release,
             cache.keeping || cache.end != end
         else { return size }
-        return CGSize(width: size.width, height: max(size.height, min(cache.floor, size.height + Self.limit)))
+        let allowance: CGFloat
+        #if os(macOS)
+            if cache.end != end {
+                if let previous = cache.cards, cards < previous {
+                    let measured = max(0, cache.cardHeight - cardHeight)
+                    let shrink = max(0, previousNatural - size.height)
+                    cache.allowance = max(Self.limit, max(measured, shrink))
+                } else if !cache.keeping {
+                    cache.allowance = Self.limit
+                }
+                // Still keeping a card's space: the next arrival must not drop the allowance.
+            }
+            allowance = cache.allowance
+        #else
+            allowance = Self.limit
+        #endif
+        return CGSize(width: size.width, height: max(size.height, min(cache.floor, size.height + allowance)))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
@@ -889,6 +962,11 @@ struct GrowsOnly: Layout {
         cache.release = release
         cache.end = end
         cache.floor = bounds.height
+        #if os(macOS)
+            cache.cards = cards
+            cache.cardHeight = cardHeight
+            keptMost?.value = cache.keeping ? max(Self.limit, cache.allowance) : Self.limit
+        #endif
     }
 }
 

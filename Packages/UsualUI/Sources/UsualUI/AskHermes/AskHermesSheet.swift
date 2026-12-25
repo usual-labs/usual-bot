@@ -105,7 +105,12 @@ struct AskHermesSheet: View {
         .foregroundStyle(Theme.secondaryInk)
         // Settings › Gateway's own row, with its Install or Update.
         if !model.hasSecretTool, let plugin = pluginRow {
-            Section { WorthDoingRow(model: model, row: plugin) }
+            Section {
+                WorthDoingRow(model: model, row: plugin) { drafted in
+                    message = drafted
+                    isWriting = true
+                }
+            }
         }
         if let sandbox {
             Section {
@@ -177,8 +182,10 @@ struct AskHermesSheet: View {
 
     private var pluginRow: WorthDoing? {
         model.worthDoing.first {
-            if case .notifications = $0 { return true }
-            return false
+            switch $0 {
+            case .pluginMissing, .pluginBroken, .usualPluginUpdate: true
+            default: false
+            }
         }
     }
 

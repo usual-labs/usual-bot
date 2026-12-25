@@ -5,6 +5,8 @@ import SwiftUI
     #if os(macOS)
         // Three screens of earlier messages kept ready above: they come in a few at a time.
         var state = ConversationScrollState(reach: 3)
+        /// How far kept space can reach, written where `GrowsOnly` is laid out.
+        let keptMost = KeptMost()
         /// The chat has been on screen long enough to build what it doesn't show yet.
         var hasDrawn = false
     #else

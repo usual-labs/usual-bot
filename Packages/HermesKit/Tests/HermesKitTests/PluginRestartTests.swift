@@ -302,7 +302,8 @@ struct PluginRestartTests {
         #expect(model.worthDoing.first == .pluginRestart(notificationsAway: false))
         #expect(model.worthDoingNow.first == .pluginRestart(notificationsAway: false))
         await model.checkup.restartToFinish()
-        #expect(model.worthDoing.first == .notifications(isUpdate: false))
+        // The row stays to say how the install went (`pluginProgress`).
+        #expect(model.worthDoing.first == .pluginMissing(profiles: []))
     }
 
     @Test func theDemosFirstInstallSaysInstalled() async throws {
