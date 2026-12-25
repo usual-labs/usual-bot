@@ -80,6 +80,14 @@ public enum Theme {
     /// every surface here, the glass message box included.
     public static let ink = Color(light: 0x111111, dark: 0xF0F0F0)
     public static let secondaryInk = Color(light: 0x5C5C5C, dark: 0x9E9E9E)
+    /// Quiet text in the call settings panel only. Dark `#B0B0B0` reads at 4.5:1 on the iPhone
+    /// sheet's fills, where `secondaryInk`'s `#9E9E9E` does not. The rest of the app keeps
+    /// `secondaryInk`.
+    static let callPanelSecondary = Color(light: 0x5C5C5C, dark: 0xB0B0B0)
+    /// The call settings popover's fill: opaque, so a busy chat doesn't show through.
+    static let callPanelFill = Color(light: 0xFFFFFF, dark: 0x1E1E1E)
+    /// The hairline above Engine in the call settings panel.
+    static let callPanelHairline = Color(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.10, darkOpacity: 0.09)
     #if os(iOS)
         /// Placeholders: at least 4.5:1 on the fields that use it, and well short of typed `ink`, so an
         /// empty box doesn't read as a draft (5.2:1 on the message box). The Mac keeps the system's.
