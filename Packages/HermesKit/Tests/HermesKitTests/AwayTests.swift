@@ -76,6 +76,34 @@ struct AwayTests {
         #expect(reads.count == 0)
     }
 
+    /// iPhone: you left the app while a reply ran. The link stays up a while (`BackgroundLink`'s
+    /// hold, where `isForeground` stays true), but the window stopped looking the moment the scene
+    /// went inactive (`LooksAtWindow`): it says no chat is on screen. The reply that ends then is
+    /// unread, here and in the saved copy, and isn't reported read; coming back shows it as new.
+    @Test func aReplyThatEndsAfterYouLeftTheIPhoneIsUnread() {
+        let (model, _) = makeModel()
+        let (thread, reads) = chatOnScreen(in: model)
+        thread.apply(GatewayEvent(type: "message.start", sessionID: "sample", seq: nil, payload: [:]))
+        let readAt = thread.lastViewed
+        // What the window does as the scene stops being active.
+        model.visibleContactID = nil
+        model.setWindowFocused(false)
+        #expect(model.isForeground)
+        #expect(!model.isShown("forge"))
+
+        thread.apply(
+            GatewayEvent(type: "message.complete", sessionID: "sample", seq: nil, payload: ["text": "Done"]))
+        #expect(thread.unreadCount == 1)
+        #expect(thread.lastViewed == readAt)
+        #expect(reads.count == 0)
+        #expect(thread.cacheEntry.unreadCount == 1)
+
+        model.setWindowFocused(true)
+        model.visibleContactID = "forge"
+        #expect(thread.newLine != nil)
+        #expect(thread.unreadCount == 0)
+    }
+
     @Test func comingBackReadsTheChatOnceWithTheLineAboveWhatCameMeanwhile() throws {
         let (model, clock) = makeModel()
         let (thread, reads) = chatOnScreen(in: model)

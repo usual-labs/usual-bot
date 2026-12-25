@@ -1323,7 +1323,10 @@ read at Hermes `2bd378ed1b`.
   kept across reconnects (they still say whether a chat changed), so a reconnect costs snapshots,
   not records; a launch reads each Bot Chat's record once.
 - **Only while you're looking.** `visibleContactID` is set only while a window has you, so a Mac left
-  on a chat doesn't mark replies read.
+  on a chat doesn't mark replies read. On iPhone the window stops looking when the scene goes
+  inactive (`LooksAtWindow`), before `BackgroundLink`'s hold, which keeps the link and leaves
+  `isForeground` true: a reply that ends while the phone is locked is saved unread. The model
+  relies on the view for this; nothing in `AppModel` knows the scene left.
 - A gateway answering 400, 404, 405 or 422, or a record without `last_read_at`, turns sharing off
   until the next connection. Marks then stay on this device.
 - **A chat or room with new messages opens at the first one**, with the NEW line near the top: a
