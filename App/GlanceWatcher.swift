@@ -68,7 +68,9 @@ final class GlanceWatcher {
     /// changed. About 3 ms a picture, so a few at a time: the rest follow a moment later rather
     /// than stalling a launch.
     private func draw(_ looks: [Contact.ID: AvatarSnapshot.Look]) -> Bool {
-        guard let store, looks != drawn else { return false }
+        guard let store else { return false }
+        if let id = model.activeGateway?.id { try? store.writeGateway(id) }
+        guard looks != drawn else { return false }
         for (id, look) in looks.filter({ drawn[$0.key] != $0.value }).prefix(Self.drawnAtOnce) {
             if let contact = model.contacts.first(where: { $0.id == id }) {
                 for dark in [false, true] {

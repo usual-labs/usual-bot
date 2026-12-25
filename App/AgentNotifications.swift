@@ -1,4 +1,5 @@
 import HermesKit
+import Intents
 import Observation
 import UserNotifications
 import UsualUI
@@ -6,6 +7,8 @@ import os
 
 #if os(iOS)
     import UIKit
+#elseif os(macOS)
+    import AppKit
 #endif
 
 /// Tells you what agents did while you weren't looking, and opens the chat when you tap it.
@@ -200,12 +203,74 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         // Opens the Inbox rather than the Bot's chat, which doesn't hold the result.
         if alert.inboxResult != nil { content.userInfo[inboxKey] = true }
         await offerAnswers(on: content, for: alert)
+        var posted: UNNotificationContent = content
+        // Previews off already replaced the words: today's look, field for field.
+        if alert.kind == .message,
+            defaults.object(forKey: AppPreferences.notificationPreviewsKey) as? Bool != false
+        {
+            posted = await communication(content, alert: alert, from: contact)
+        }
         do {
-            try await center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: nil))
+            try await center.add(UNNotificationRequest(identifier: alert.id, content: posted, trigger: nil))
             log.notice("Notified about a \(String(describing: alert.kind), privacy: .public) alert")
         } catch {
             log.error("Couldn't notify: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    /// A message's communication notification: the Bot's picture from this device. On any miss
+    /// or throw, today's content, unchanged.
+    private static func communication(
+        _ content: UNMutableNotificationContent, alert: AgentAlert, from contact: Contact
+    ) async -> UNNotificationContent {
+        guard let model = shared.model, let address = model.activeGateway?.address,
+            let picture = picture(for: alert, from: contact, in: model)
+        else { return content }
+        let botID = contact.kind == .agent ? contact.id : alert.sender
+        guard let botID else { return content }
+        let botName =
+            contact.kind == .agent
+            ? contact.name : (model.contacts.first { $0.id == botID }?.name ?? alert.subtitle ?? botID)
+        let sender = NotificationPictures.Sender(
+            id: botID, name: botName,
+            conversationID: ShareTargets.conversationID(for: address, contactID: botID))
+        let conversation = ShareTargets.conversationID(for: address, contactID: contact.id)
+        let roomName = contact.kind == .agent ? nil : contact.name
+        let prepared = NotificationPictures.prepare(
+            content: content, sender: sender, conversationID: conversation, roomName: roomName, picture: picture)
+        guard let intent = prepared.intent else { return content }
+        do {
+            let interaction = INInteraction(intent: intent, response: nil)
+            interaction.direction = .incoming
+            try await interaction.donate()
+            return try prepared.content.updating(from: intent)
+        } catch {
+            log.notice("Couldn't show a Bot's picture: \(error.localizedDescription, privacy: .public)")
+            return content
+        }
+    }
+
+    private static func picture(for alert: AgentAlert, from contact: Contact, in model: AppModel) -> Data? {
+        let bot: Contact?
+        if contact.kind == .agent {
+            bot = contact
+        } else if let id = alert.sender {
+            bot = model.contacts.first { $0.id == id }
+        } else {
+            bot = nil
+        }
+        guard let bot else { return nil }
+        return AvatarSnapshot.png(of: bot, pictures: model.pictures, dark: isDark)
+    }
+
+    private static var isDark: Bool {
+        #if os(iOS)
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let phoneIsDark = scenes.first?.traitCollection.userInterfaceStyle == .dark
+            return SuggestionPictures.isDark(phoneIsDark: phoneIsDark)
+        #else
+            NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        #endif
     }
 
     /// Takes down what was said about a chat on `gateway` you've now seen, here or on another

@@ -531,6 +531,9 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Push notifications
 
+- **`GlanceStore.keepPictures` must leave the gateway tag.** The notification extension reads
+  `Glance/Pictures/gateway` to know whose Bots the PNGs are. Removing every file that isn't a
+  picture would drop the tag, and a later push would show no avatar.
 - **A Mac notification extension needs `NSExtension` › `Subsystems` = `NSExtensionService_Subsystem`.**
   Without it macOS starts the extension the iOS way, `usernoted` logs "Extension will be killed due
   to sluggish startup", and the banner shows the relay's generic text. The Mac build reads

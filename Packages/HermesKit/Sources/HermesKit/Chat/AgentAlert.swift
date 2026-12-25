@@ -34,6 +34,9 @@ public struct AgentAlert: Equatable, Sendable {
     public var isComputerAsk = false
     /// The Inbox result it tells of (`InboxResult.id`), so opening it opens the Inbox.
     public var inboxResult: String? = nil
+    /// The Bot that spoke, when this alert is a room message. `nil` in a Bot's own chat, where
+    /// the contact is the Bot.
+    public var sender: Contact.ID? = nil
 
     /// Markdown's words on one line, as a notification shows them: no heading, list, quote, table
     /// or code fence marks, bold and code as plain words, links by their text, and no widget lines
