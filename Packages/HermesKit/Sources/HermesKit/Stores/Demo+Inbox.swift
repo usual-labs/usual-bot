@@ -33,7 +33,7 @@
                 "papers-0": [HistoryMessage(role: "user", text: ask), HistoryMessage(role: "assistant", text: quiet)],
                 "backups-1": [
                     HistoryMessage(role: "user", text: "Restore last night's database backup to the scratch server."),
-                    HistoryMessage(role: "assistant", text: restored),
+                    HistoryMessage(role: "assistant", text: "\(restored)\nMEDIA:\(Demo.chartPath)"),
                 ],
             ]
         }

@@ -14,8 +14,6 @@ import SwiftUI
         @State private var opened: OpenRoutine?
         /// The Inbox result open in the panel, in place of a routine.
         @State private var result: InboxChat?
-        /// The picture viewer is open, and takes the keys.
-        @State private var showsPicture = false
 
         public init(model: AppModel) {
             self.model = model
@@ -51,7 +49,7 @@ import SwiftUI
                 }
             }
             .pictureViewer(
-                library: LibraryReading(model), chatName: { $0 }, isShown: $showsPicture, showInChat: { _, _ in }
+                library: LibraryReading(model), chatName: { $0 }, isShown: .constant(false), showInChat: { _, _ in }
             )
             .appPreferences()
             .environment(\.media, model.media)
@@ -123,7 +121,6 @@ struct RoutinesSheet: View {
 
     @State private var opened: OpenRoutine?
     @State private var result: InboxChat?
-    @State private var showsPicture = false
 
     var body: some View {
         NavigationStack {
@@ -135,7 +132,7 @@ struct RoutinesSheet: View {
                     }
                     .environment(\.mediaProfile, chat.result.profile)
                     .pictureViewer(
-                        library: library, chatName: { $0 }, isShown: $showsPicture, showInChat: { _, _ in })
+                        library: library, chatName: { $0 }, isShown: .constant(false), showInChat: { _, _ in })
                 }
                 .navigationTitle("Routines")
                 #if os(iOS)
@@ -155,7 +152,7 @@ struct RoutinesSheet: View {
                 }
                 .environment(\.mediaProfile, group.list.profile)
                 .pictureViewer(
-                    library: library, chatName: { $0 }, isShown: $showsPicture, showInChat: { _, _ in })
+                    library: library, chatName: { $0 }, isShown: .constant(false), showInChat: { _, _ in })
             }
         }
     }
