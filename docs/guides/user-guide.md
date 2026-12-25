@@ -1034,7 +1034,7 @@ on the gateway in use, with a yellow count of the rows: a Hermes update, the Usu
 missing or off in one or more Bots, the plugin broken in the main Bot, a restart owed, config
 problems, other plugins' updates, and, when Hermes answers only this Mac, **iPhone can't connect**.
 A row whose update or install is already running from Settings › Gateway leaves the list until
-it's done. Below a line, in grey and not counted, it offers **Plugin update** with
+it's done. Below a line, in grey and not counted, it offers **Usual Bot plugin** with
 **Update** when the main Bot's copy is older than this app's, and **Set up** for Bot's Browser when
 no Bot browses signed in as you. With nothing there it says "Nothing needs you."; offline it can't
 check, and says so.
@@ -1042,7 +1042,7 @@ check, and says so.
 **No plugin in Ops** (or **No plugin in 2 Bots**) means those Bots lack the plugin or have it off.
 **No Usual Bot plugin** means the main Bot lacks it. **Plugin broken** means the plugin is
 on in the main Bot but its settings page answers with an error. Hover a missing or broken row to
-see the Bots' names; hover **Plugin update** to see which version is installed. **Restart to finish** asks first, then Usual Bot restarts Hermes.
+see the Bots' names; hover **Usual Bot plugin** to see which version is installed. **Restart to finish** asks first, then Usual Bot restarts Hermes.
 
 **Update**, **Fix** and **Set up** don't change anything themselves. Each puts a message in your
 main Bot's message box, after anything you'd typed, and opens its chat, for you to read, change and
@@ -1708,7 +1708,7 @@ Mac, **Check Hermes** in the Usual Bot menu opens this page.
   gear (iPhone) and a dot by your gateway at the top of Settings (iPhone) says something's there.
   - The Usual Bot plugin rows use the same titles as **Needs You**: **No plugin in 2 Bots**,
     **No Usual Bot plugin**, **Plugin broken**, **Restart to finish**, or the quiet
-    **Plugin update**. **Fix** and **Update** put a message in your main Bot's box, for
+    **Usual Bot plugin**. **Fix** and **Update** put a message in your main Bot's box, for
     you to send; they don't install. **Restart** asks first, then Usual Bot restarts Hermes and
     waits for it to come back; a Hermes that can't be restarted from the app says to restart it
     yourself. If this device can't tell the plugin you're here, the row says **Notifications think

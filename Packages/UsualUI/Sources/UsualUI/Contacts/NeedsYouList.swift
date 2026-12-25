@@ -43,9 +43,9 @@
                 } detail: {
                     if item.isSetUp {
                         if case .worthDoing(.usualPluginUpdate) = item {
-                            Text(quietVerb(item))
+                            Text(quietVerb(item)).foregroundStyle(Theme.secondaryInk)
                         } else {
-                            Text(quietVerb(item)).zoomedFrame(width: 71)
+                            Text(quietVerb(item)).foregroundStyle(Theme.secondaryInk).zoomedFrame(width: 71)
                         }
                     } else {
                         // Drawn, not a nested button: the whole row is the button.

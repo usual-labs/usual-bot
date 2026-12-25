@@ -82,7 +82,7 @@ enum NeedsYou {
         case .pluginBroken:
             return String(localized: "Plugin broken")
         case .usualPluginUpdate:
-            return String(localized: "Plugin update")
+            return String(localized: "Usual Bot plugin")
         case .pluginRestart(let away):
             return away
                 ? String(localized: "Notifications think you're away")

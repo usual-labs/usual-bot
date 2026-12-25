@@ -111,7 +111,7 @@ struct NeedsYouTests {
         #expect(NeedsYou.title(.pluginRestart(notificationsAway: false), bot: bot) == "Restart to finish")
         #expect(
             NeedsYou.title(.pluginRestart(notificationsAway: true), bot: bot) == "Notifications think you're away")
-        #expect(NeedsYou.title(.usualPluginUpdate(version: "0.22.0"), bot: bot) == "Plugin update")
+        #expect(NeedsYou.title(.usualPluginUpdate(version: "0.22.0"), bot: bot) == "Usual Bot plugin")
     }
 
     @Test func theTooltipAndVoiceOverNameEveryBot() {
