@@ -183,18 +183,6 @@ struct LineAfterLoadTests {
         #expect(thread.lineLoads == 0)
     }
 
-    /// A load that fails drops the read time: a much later one mustn't place a line from it.
-    @Test func aFailedLoadKeepsNoReadTime() async throws {
-        let gateway = ScriptedGateway()
-        let thread = await thread(gateway)
-        thread.isVisible = true
-        #expect(thread.readBeforeLoad == readUpTo)
-        thread.open(knownID: "stored-1", dialect: .legacy)
-        _ = try await gateway.answer(0, method: "session.resume", error: (4001, "no such session"))
-        try await waitUntilOnMain { !thread.isOpening }
-        #expect(thread.readBeforeLoad == nil)
-    }
-
     /// Read on another device before the load lands: the line goes above what came after that.
     @Test func aReadElsewhereBeforeTheLoadMovesTheLine() async throws {
         let gateway = ScriptedGateway()

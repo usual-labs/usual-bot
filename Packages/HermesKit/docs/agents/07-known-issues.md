@@ -168,3 +168,15 @@ and no Stopped line after a call, and no Context row until the Bot replies. The 
 `/api/sessions/{id}/messages` returns the stored rows with results and the hidden row; reading it on
 every load would bring every tool's output, so it isn't used for this. Not checked against a live
 gateway's frames.
+
+## Replayed rows have no time of their own (source finding, 2026-12-25)
+
+`session.events.since` frames carry a sequence number but no timestamp, so what a catch-up
+replays is dated as it arrives (`ThreadState.append`, `.now`), while a full load's rows carry the
+gateway's time (Hermes stamps an assistant row with its wall clock as it's written:
+`stamp_message_timestamp`, read in the local Hermes source, not checked per version). Anything
+comparing a replayed row's date with a read time from after the link dropped is guessing; the
+iPhone opening loads in full instead (`opensOnReplayedDates`). A Bot's short line
+(`message.interim`) is a reply in the transcript but never counts toward `unreadCount`, which only a
+finished turn raises: a copy saved after one shows no NEW line until a load places it from the
+read time.

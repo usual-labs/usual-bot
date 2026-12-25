@@ -298,8 +298,8 @@ public final class ChatThread {
     }
     /// Where the NEW line goes (`NewLineKeeper`).
     public private(set) var newLine: NewLine?
-    /// The read time the chat had as it came on screen, kept for its first load after that
-    /// (`placeLineAfterLoad`); `.distantFuture` with none, so nothing in that load is newer.
+    /// The read time the chat had as it came on screen, kept for the load that settles its
+    /// opening (`placeLineAfterLoad`); `.distantFuture` with none, so nothing in that load is newer.
     @ObservationIgnored var readBeforeLoad: Date?
     /// Counts the loads that left the chat on screen with a NEW line (`placeLineAfterLoad`).
     /// iPhone's conversation opens at the line after each.
@@ -328,7 +328,7 @@ public final class ChatThread {
     /// it's slow once it has taken a while.
     public private(set) var loadingSince: Date?
     /// When this chat last let go of its live session: what it shows is the chat as of then.
-    public private(set) var detachedAt: Date?
+    public internal(set) var detachedAt: Date?
     /// Not attached, though nothing went wrong: opening, or waiting for the link.
     public var isCatchingUp: Bool {
         if case .failed = phase { return false }
@@ -467,8 +467,7 @@ public final class ChatThread {
     /// errors, such as a Bot deleted or a sign-in gone, show with Try Again.
     private func openFailed(_ error: any Error) {
         Self.log.error("Chat open failed: \(AppModel.describe(error), privacy: .public)")
-        // A load much later mustn't place a line from this read time.
-        readBeforeLoad = nil
+        // The opening stays for the load that lands: you've been looking at the copy you had.
         guard let gatewayError = error as? GatewayError, [.timedOut, .disconnected].contains(gatewayError) else {
             phase = .failed(AppModel.describe(error))
             loadingSince = nil
@@ -507,17 +506,22 @@ public final class ChatThread {
         }
         state.endReplay()
         guard sessionID == opened.sessionID else { return }
-        placeLineAfterLoad()
-        if isVisible { markViewed() }
         // The replay should have ended a reply that ended while away. If the chat still thinks it
         // runs, its copy is wrong somewhere, or the end is among the frames still on their way
-        // through `route`: either way, loading it in full is right.
-        if state.isRunning, !opened.running, sessionID == opened.sessionID {
-            Self.log.error("A chat caught up still running; loading it in full")
+        // through `route`: either way, loading it in full is right. So it is when the opening's
+        // read time came from a read elsewhere since the drop: the replayed rows are dated as they
+        // arrive, so only the gateway's own times say which of them were read there. Either way
+        // the full load, not this one, opens the chat.
+        let stillRunning = state.isRunning && !opened.running
+        if stillRunning || opensOnReplayedDates(missed: missed) {
+            Self.log.error("A chat caught up but loads in full")
+            if isVisible { markViewed() }
             forcesFullOpen = true
             detach()
             return
         }
+        placeLineAfterLoad(.catchUp)
+        if isVisible { markViewed() }
         forcesFullOpen = false
         recoverMissed(rejoined: true, replayed: true)
         checkProcesses()
@@ -580,11 +584,12 @@ public final class ChatThread {
         banner = opened.historyOmitted ? String(localized: "Earlier messages are too long to load here.") : nil
         historyOmitted = opened.historyOmitted
         hasFullHistory = !opened.historyOmitted
+        let load: OpeningLoad = forcesFullOpen ? .reload : .attach
         forcesFullOpen = false
         loadingSince = nil
         openFailures = 0
         adoptOpenState(opened)
-        placeLineAfterLoad()
+        placeLineAfterLoad(load)
         if isVisible {
             markViewed()
         } else if let lastViewed {

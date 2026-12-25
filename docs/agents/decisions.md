@@ -1347,10 +1347,22 @@ read at Hermes `2bd378ed1b`.
   - Not covered on the Mac: a chat that catches up instead of loading in full ends at the end, as
     before.
 - **iPhone: where the line goes comes from the read time, as in Telegram and Matrix.** The read
-  time a chat had as it came on screen unattached (`readBeforeLoad`) is kept for its first load,
-  an attach or a catch-up: replies newer than it get the line, so a notification tapped before
-  the app woke, a cold launch or a stale copy still open at the reply. Off on the Mac, which draws
-  as before (`placesLineAfterLoad`).
+  time a chat had as it came on screen unattached (`readBeforeLoad`) is kept for the load that
+  settles its opening: an attach, a catch-up that stands, or the full load after one that doesn't.
+  Replies newer than it get the line, so a notification tapped before the app woke, a cold launch,
+  a stale copy or a copy saved while a reply ran still open at the first new message. Off on the
+  Mac, which draws as before (`placesLineAfterLoad`).
+  - A catch-up that leaves the turn running though the gateway says it ended is undone and loaded
+    in full; it doesn't spend the read time (the owner's iPhone, 25 December 2026: left mid-reply,
+    tapped the notification, opened at the end). Nor does a load that fails: the next one decides.
+  - Only you end the opening sooner: a send, a reply you watched arrive live, leaving the chat
+    (the model drops the read time), a touch or Jump to Latest (the conversation stops moving for
+    loads). A visibility flip counts as leaving: the read time taken on the way back is the tap's,
+    so nothing that loads after is new.
+  - Replayed rows carry no time and are dated as they arrive (`ThreadState.append`), so they're
+    always newer than a read time from before the drop: right, as they came after it. A read
+    time from after the drop (another device's, `adoptRead`) can't be compared with them, so that
+    catch-up loads in full too and decides on the gateway's own row times.
 - **iPhone moves by offset to where the NEW line says it's laid out** (`phoneOpening`), 4 pt under
   the bar, and holds it there until anything else moves the chat: a touch, a send, Jump to Latest,
   VoiceOver, the keys, the keyboard. Earlier messages wait meanwhile: loading them above moved the
@@ -1359,8 +1371,8 @@ read at Hermes `2bd378ed1b`.
   laid out ends the opening.
   - Traps: a move asked for in the first layout is dropped; a move by ID put the line 11–12 pt
     under the bar; reading the scroll state inside its own change crashed (overlapping access).
-- iPhone: the kept read time goes with a load that fails, and takes a later read from another
-  device.
+- iPhone: the kept read time stays through a load that fails, and takes a later read from
+  another device.
 
 ## Bot pictures
 
