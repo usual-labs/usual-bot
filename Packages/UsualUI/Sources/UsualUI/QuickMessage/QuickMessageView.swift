@@ -212,60 +212,56 @@ public struct QuickMessageView: View {
             #if os(macOS)
                 if let screen { ScreenGrabMenu(screen: screen).padding(.leading, -8) }
             #endif
-            TextField(
-                placeholder, text: $text,
-                prompt: Text(placeholder).foregroundColor(Theme.placeholderInk)
-            )
-            .placeholderInk(placeholder)
-            .textFieldStyle(.plain)
-            .textInputTint()
-            .scaledFont(size: 17)
-            .focused($fieldFocused)
-            #if os(iOS)
-                // The Mac sends from its keys below: there `onSubmit` can come for the Return
-                // that finished composing, when the text isn't marked any more.
-                .onSubmit(submit)
-            #endif
-            .onChange(of: text) { old, new in
-                guard
-                    let paste = longPaste.changed(
-                        from: old, to: new, owner: "panel", typing: fieldFocused && takesPastes)
-                else { return }
-                pastes.append(paste.attachment)
-                text = paste.restore
-            }
-            .undoesLongPaste(enabled: longPaste.undo != nil && fieldFocused) {
-                guard let undo = longPaste.takeUndo(text: text, attachments: pastes) else { return false }
-                pastes.removeAll { $0.id == undo.attachmentID }
-                text = undo.after
-                return true
-            }
-            #if os(macOS)
-                .onKeyPress(.tab, phases: .down) { press in
-                    guard sent == nil else { return .ignored }
-                    recipientID = Self.cycle(
-                        contacts.map(\.id), from: recipient?.id, by: press.modifiers.contains(.shift) ? -1 : 1)
-                    return .handled
+            TextField(placeholder, text: $text)
+                .textFieldStyle(.plain)
+                .textInputTint()
+                .scaledFont(size: 17)
+                .focused($fieldFocused)
+                #if os(iOS)
+                    // The Mac sends from its keys below: there `onSubmit` can come for the Return
+                    // that finished composing, when the text isn't marked any more.
+                    .onSubmit(submit)
+                #endif
+                .onChange(of: text) { old, new in
+                    guard
+                        let paste = longPaste.changed(
+                            from: old, to: new, owner: "panel", typing: fieldFocused && takesPastes)
+                    else { return }
+                    pastes.append(paste.attachment)
+                    text = paste.restore
                 }
-                // Return, ⌘Return and Enter first finish what an input method is composing.
-                .onKeyPress(.return, phases: .down) { press in
-                    guard !input.isComposing else { return .ignored }
-                    guard press.modifiers.contains(.command) else {
-                        // ⌥Return and ⌃Return go to the field, as before.
-                        guard press.modifiers.isDisjoint(with: [.option, .control]) else { return .ignored }
+                .undoesLongPaste(enabled: longPaste.undo != nil && fieldFocused) {
+                    guard let undo = longPaste.takeUndo(text: text, attachments: pastes) else { return false }
+                    pastes.removeAll { $0.id == undo.attachmentID }
+                    text = undo.after
+                    return true
+                }
+                #if os(macOS)
+                    .onKeyPress(.tab, phases: .down) { press in
+                        guard sent == nil else { return .ignored }
+                        recipientID = Self.cycle(
+                            contacts.map(\.id), from: recipient?.id, by: press.modifiers.contains(.shift) ? -1 : 1)
+                        return .handled
+                    }
+                    // Return, ⌘Return and Enter first finish what an input method is composing.
+                    .onKeyPress(.return, phases: .down) { press in
+                        guard !input.isComposing else { return .ignored }
+                        guard press.modifiers.contains(.command) else {
+                            // ⌥Return and ⌃Return go to the field, as before.
+                            guard press.modifiers.isDisjoint(with: [.option, .control]) else { return .ignored }
+                            submit()
+                            return .handled
+                        }
+                        guard let id = sent?.contactID ?? recipient?.id else { return .ignored }
+                        openChat(id)
+                        return .handled
+                    }
+                    .onKeyPress(KeyEquivalent("\u{3}"), phases: .down) { press in
+                        guard MessageBox.enter(press), !input.isComposing else { return .ignored }
                         submit()
                         return .handled
                     }
-                    guard let id = sent?.contactID ?? recipient?.id else { return .ignored }
-                    openChat(id)
-                    return .handled
-                }
-                .onKeyPress(KeyEquivalent("\u{3}"), phases: .down) { press in
-                    guard MessageBox.enter(press), !input.isComposing else { return .ignored }
-                    submit()
-                    return .handled
-                }
-            #endif
+                #endif
             Button(action: submit) {
                 Group {
                     if uploading {

@@ -117,8 +117,7 @@ struct LibraryView: View {
             }
             .safeAreaInset(edge: .top, spacing: 0) { filters(listed) }
             .safeAreaInset(edge: .bottom, spacing: 0) { problemLine }
-            .searchable(text: $query, prompt: Text("Search names and links").foregroundColor(Theme.placeholderInk))
-            .placeholderInk(String(localized: "Search names and links"))
+            .searchable(text: $query, prompt: Text("Search names and links"))
             .navigationTitle("Library")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)

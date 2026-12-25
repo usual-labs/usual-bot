@@ -148,16 +148,13 @@ struct ModelList: View {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondaryInk)
             // Hidden label: the popover inherits the profile form's style, which put the field
             // after its label and the placeholder at the trailing end.
-            TextField(
-                "Search models", text: $query, prompt: Text("Search models").foregroundColor(Theme.placeholderInk)
-            )
-            .placeholderInk(String(localized: "Search models"))
-            .labelsHidden()
-            .textFieldStyle(.plain)
-            .textInputTint()
-            .multilineTextAlignment(.leading)
-            .focused($searchFocused)
-            .accessibilityLabel(Text("Search models"))
+            TextField("Search models", text: $query, prompt: Text("Search models"))
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .textInputTint()
+                .multilineTextAlignment(.leading)
+                .focused($searchFocused)
+                .accessibilityLabel(Text("Search models"))
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)

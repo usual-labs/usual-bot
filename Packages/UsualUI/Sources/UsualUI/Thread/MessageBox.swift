@@ -782,17 +782,12 @@ struct MessageBox: View {
     }
 
     private var field: some View {
-        let prompt =
+        TextField(
             transcribing || dictation.isActive
-            ? "" : quotes?.wrappedValue.isEmpty == false ? String(localized: "Reply") : placeholder
-        return TextField(
-            prompt, text: $text,
-            selection: $selection,
-            prompt: Text(prompt).foregroundColor(Theme.placeholderInk),
-            axis: .vertical
+                ? "" : quotes?.wrappedValue.isEmpty == false ? String(localized: "Reply") : placeholder,
+            text: $text, selection: $selection, axis: .vertical
         )
         .textFieldStyle(.plain)
-        .placeholderInk(prompt)
         .textInputTint(hidesCursor: transcribing || barDraws)
         .scaledFont(size: Self.fontSize)
         // The bar's field has every line, shown from its end (`FieldWords`).
@@ -811,18 +806,6 @@ struct MessageBox: View {
                 TranscribingTail(text: text, fontSize: Self.fontSize).lineLimit(1...8)
             }
         }
-        #if os(macOS)
-            // The prompt's colour is ignored here, and the system placeholder is under 4.5:1.
-            .overlay(alignment: .topLeading) {
-                if text.isEmpty, !prompt.isEmpty, !barDraws, !transcribing {
-                    Text(prompt)
-                    .scaledFont(size: Self.fontSize)
-                    .foregroundStyle(Theme.placeholderInk)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                }
-            }
-        #endif
         .focused($focused)
         // Menu completion wins over sending. A handled key can still trigger onSubmit on iOS.
         .onKeyPress(.return, phases: .down) { press in

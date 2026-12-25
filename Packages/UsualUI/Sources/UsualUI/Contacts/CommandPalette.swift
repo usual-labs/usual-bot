@@ -58,21 +58,17 @@
         private var card: some View {
             let entries = entries
             return VStack(spacing: 0) {
-                TextField(
-                    "Search chats, messages and actions", text: $query,
-                    prompt: Text("Search chats, messages and actions").foregroundColor(Theme.placeholderInk)
-                )
-                .placeholderInk(String(localized: "Search chats, messages and actions"))
-                .textFieldStyle(.plain)
-                .textInputTint()
-                .scaledFont(size: 15)
-                .focused($fieldIsFocused)
-                .padding(.horizontal, 18)
-                .zoomedFrame(height: 52)
-                .onSubmit { run(entries) }
-                .onExitCommand(perform: close)
-                .onKeyPress(.downArrow) { move(1, in: entries) }
-                .onKeyPress(.upArrow) { move(-1, in: entries) }
+                TextField("Search chats, messages and actions", text: $query)
+                    .textFieldStyle(.plain)
+                    .textInputTint()
+                    .scaledFont(size: 15)
+                    .focused($fieldIsFocused)
+                    .padding(.horizontal, 18)
+                    .zoomedFrame(height: 52)
+                    .onSubmit { run(entries) }
+                    .onExitCommand(perform: close)
+                    .onKeyPress(.downArrow) { move(1, in: entries) }
+                    .onKeyPress(.upArrow) { move(-1, in: entries) }
                 Divider()
                 if entries.isEmpty, status == .searching {
                     MessageSearchStatusLine(status: status)
