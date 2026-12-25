@@ -684,14 +684,16 @@ read at Hermes `2bd378ed1b`.
   rather than opening it as the Live API.
 - **The greeting waits for `session.started`**, as Hermes does. Not verified: whether a frameless
   call sends it, so there the open data channel counts as the start 2 s after it opens.
-- **A GPT-Live call never sits silent.** Any error before words have come back ends the call with
-  the reason; after that, errors are only traced, as Hermes and the Live API carry on (a finished
-  hand-off's late append is refused on calls that work). With no words and no voice back 12 s
-  after the later of the greeting and your first speech (five 100 ms frames above about -30 dBFS
-  RMS, so room noise doesn't count), the call ends with "isn't answering". The Bot's voice counts
-  once the track plays: half a second over the floor the dots use for it speaking, so a voice
-  whose transcripts don't decode isn't cut. It stops only the watchdog; an error still ends the
-  call until words come back.
+- **A GPT-Live call never sits silent.** An error before words have come back ends the call only
+  when it is a sign-in error or a limit error; a refused request, and any other error, is traced
+  and the call goes on. Hermes's own client ends a call on none of them. After words, errors are
+  only traced, as Hermes and the Live API carry on (a finished hand-off's late append is refused
+  on calls that work). With no words and no voice back 12 s after the later of the greeting and
+  your first speech (five 100 ms frames above about -30 dBFS RMS, so room noise doesn't count),
+  the call ends with "isn't answering". The Bot's voice counts once the track plays: half a
+  second over the floor the dots use for it speaking, so a voice whose transcripts don't decode
+  isn't cut. It stops only the watchdog; a refused request or another error that isn't sign-in
+  or a limit no longer ends the call before words.
 - **The voice is muted until the session shows it's live:** `session.started`, or words or a
   hand-off from the call, and again at hang-up. A frameless channel opening isn't enough: the
   owner's subscription call opened and played only steady static. The cost is possibly the first

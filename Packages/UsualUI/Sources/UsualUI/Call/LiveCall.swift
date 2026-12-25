@@ -188,24 +188,15 @@ final class LiveCall: CallEngine {
             let kind = Self.identifier(message["kind"])
             let rejected = Self.identifier(message["rejected"])
             let fatal = message["fatal"] as? Bool ?? false
-            let refused = message["refused"] as? Bool ?? false
+            let ends = Self.identifier(message["ends"])
             Trace.event(
                 "live.error",
                 Trace.fields("code=\(code)", "kind=\(kind)", "rejected=\(rejected)", "fatal=\(fatal)"))
             let reason = message["message"] as? String ?? ""
             Self.log.error("GPT-Live: \(reason, privacy: .public)")
-            // Fatal only before any words came back: after that the call carries on.
+            // Fatal only for a sign-in or limit error before words: after that the call carries on.
             guard fatal else { return }
-            fail(
-                refused
-                    ? String(
-                        localized:
-                            "GPT-Live turned down what Usual Bot sent it (\(reason)). Choose another engine in call settings."
-                    )
-                    : String(
-                        localized:
-                            "GPT-Live stopped before the call got going (\(reason)). Choose another engine in call settings, or call again."
-                    ))
+            fail(Self.liveErrorText(ends: ends, reason: reason))
         case "event":
             let type = Self.identifier(message["event"])
             if events.record(type) { Trace.event("live.event", "type=\(type)") }
@@ -370,6 +361,19 @@ final class LiveCall: CallEngine {
 
     private func run(_ script: String) {
         webView.evaluateJavaScript(script, completionHandler: nil)
+    }
+
+    /// What a GPT-Live call says when a sign-in or limit error ends it before words.
+    nonisolated static func liveErrorText(ends: String, reason: String) -> String {
+        ends == "limit"
+            ? String(
+                localized:
+                    "GPT-Live's limit is reached (\(reason)). Try again later, or choose another engine in call settings."
+            )
+            : String(
+                localized:
+                    "GPT-Live couldn't sign in (\(reason)). Sign in again, or choose another engine in call settings."
+            )
     }
 
     /// A vendor's code or event type for `Trace`: an identifier, never words.
