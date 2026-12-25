@@ -45,8 +45,8 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   back, then 127. The reply so far is what that window holds, less stretches the snapshot already
   stored: a window that starts after `message.start` is a tail, and that tail is a suffix of the
   reply. After a full load, a draft the chat already held is joined to the replayed tail only
-  when the two overlap (at least 12 characters, or the tail wholly inside the held draft); with
-  no overlap the tail stands alone, because a gap cannot be bridged. When the turn finishes,
+  when the two overlap (at least 12 characters, or the tail is the held draft's ending and at
+  least 12 characters); with no overlap the tail stands alone, because a gap cannot be bridged. When the turn finishes,
   `message.complete`'s text is the last stretch: a streamed suffix of it, trailing whitespace
   aside, is replaced with that text. A finished reply that is not a suffix of the payload is
   left as it streamed.

@@ -700,16 +700,20 @@ public struct ThreadState: Equatable, Sendable, Codable {
     }
 
     /// After a full load, join the held draft `H` with the replayed reply so far `T` only when
-    /// they overlap: `T` starts inside `H` or at its end. With no overlap the result is `T`
-    /// alone: a gap cannot be bridged, and completion repairs a tail. An overlap shorter than
-    /// 12 characters is ignored unless `T` is wholly inside `H`, so a short accidental match
-    /// cannot glue two unrelated stretches.
+    /// they overlap. The replay runs to the present, so `T` inside `H` is honest only when `T` is
+    /// `H`'s ending and at least 12 characters (trailing whitespace ignored on both): then the
+    /// held draft stays. A shorter `T`, or one that sits elsewhere in `H`, falls through. `T`
+    /// starting inside `H` or at its end joins `H` with what `T` adds, when that overlap is at
+    /// least 12 characters, or when `T` starts with all of `H`. With no overlap of 12 the result
+    /// is `T` alone: a gap cannot be bridged, and completion repairs a tail.
     mutating func keepReplySoFar(from earlier: ThreadState) {
         guard isRunning else { return }
         let held = earlier.draft
         let replayed = draft
         guard !held.isEmpty, !replayed.isEmpty else { return }
-        if held.contains(replayed) {
+        if replayed.count >= 12,
+            Self.withoutTrailingWhitespace(held).hasSuffix(Self.withoutTrailingWhitespace(replayed))
+        {
             streamed = held
             return
         }

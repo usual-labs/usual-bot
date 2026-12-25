@@ -164,6 +164,44 @@ struct ThreadStateTests {
         #expect(loaded.draft == "The start of the reply so far and the rest")
     }
 
+    /// The first stretch was still the draft when the link dropped. During the drop it sealed and a
+    /// new stretch began with `"the"`. That word sits inside the earlier line by accident, so the
+    /// reply so far is the new stretch, and completion finishes it once.
+    @Test func aShortDraftInsideTheHeldLineDoesNotRestoreTheEarlierStretch() {
+        var held = ThreadState()
+        held.apply(event("message.start"))
+        held.apply(event("message.delta", ["text": "Checking the code"]))
+
+        var loaded = ThreadState(
+            history: [
+                HistoryMessage(role: "user", text: "Go"),
+                HistoryMessage(role: "assistant", text: "Checking the code"),
+            ], running: true, inflight: InflightTurn(user: "", assistant: "the"))
+        loaded.keepReplySoFar(from: held)
+        loaded.apply(event("message.delta", ["text": " fix"]))
+        loaded.apply(event("message.delta", ["text": " is in."]))
+        loaded.apply(event("message.complete", ["text": "the fix is in.", "status": "complete"]))
+        #expect(
+            contents(loaded) == [
+                .user("Go"), .assistant("Checking the code"), .assistant("the fix is in."),
+            ])
+    }
+
+    /// Nothing streamed during the drop, and the window held the end of what the chat already had:
+    /// the held draft stays.
+    @Test func aLongEndingOfTheHeldReplyKeepsTheHeldDraft() {
+        let heldText = "abc … long enough tail"
+        var held = ThreadState()
+        held.apply(event("message.start"))
+        held.apply(event("message.delta", ["text": .string(heldText)]))
+
+        var loaded = ThreadState(
+            history: [HistoryMessage(role: "user", text: "Go")], running: true,
+            inflight: InflightTurn(user: "", assistant: String(heldText.suffix(20))))
+        loaded.keepReplySoFar(from: held)
+        #expect(loaded.draft == heldText)
+    }
+
     /// A short overlap is not evidence the tail continues the held text, so the reply so far is
     /// the tail alone.
     @Test func aShortOverlapDoesNotJoinTheHeldReply() {
