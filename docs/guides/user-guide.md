@@ -89,10 +89,9 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   chat and goes to the message. The gateway's search doesn't cover rooms, and a chat too long for
   the gateway to send can't be opened at an older message.
 - The **Library** gathers the files, images and links from all your chats and rooms, newest
-  first. On the Mac, open it with **Window › Library** (⇧⌘L); on iPhone, with the Library button at the top of the chat list. Pick
+  first. On the Mac, open it with **Window › Library** (⇧⌘L). It isn't on iPhone. Pick
   Images, Files or Links, pick one chat, or search by name or address. Double-click an item on the
-  Mac to open it in its app, or press Space to Quick Look it; on iPhone, tap it to Quick Look it,
-  then share it or save it to Files. Links open in your browser. **Show in Chat**, in each item's
+  Mac to open it in its app, or press Space to Quick Look it. Links open in your browser. **Show in Chat**, in each item's
   menu, opens the chat at the message that holds it. The Library lists what this device has loaded:
   while you're offline, or while a chat is still loading or too long to load, it says that older
   items aren't here.
@@ -1304,20 +1303,18 @@ button (or Esc, or ⌘[) returns to the profile.
     how long it took. A run that failed or didn't start is red. A run opens to what the Bot said;
     one that only ran a script shows the start of what it printed.
   - You can still ask the Bot in the chat, for example "every Monday at 9, check our dependencies".
-- **Every Bot's routines** are in one place too: **Routines** in the Mac sidebar capsule's menu (or
-  Go › Routines, ⇧⌘R) opens a Routines window, and on iPhone it's the clock button above the chat
-  list. **List** groups them by Bot, the soonest to run first, and says at the top when any went
+- **Every Bot's routines** are in one place on the Mac: **Routines** in the Mac sidebar capsule's menu (or
+  Go › Routines, ⇧⌘R) opens a Routines window. They aren't on iPhone. **List** groups them by Bot, the soonest to run first, and says at the top when any went
   wrong last time. **Week** shows the next seven days, each with the routines that run on it and
-  when; one that runs often shows how many times. On the Mac a routine opens in a panel beside the
+  when; one that runs often shows how many times. A routine opens in a panel beside the
   list, and **+** beside a Bot's name starts a new one for it.
 - **The Inbox** sits beside List and Week, on a gateway with Hermes 0.23.6 or later. It holds the
   results of routines set to send to the Inbox, every Bot's, newest first: the routine, its Bot,
-  when it ran and how it went in a line, unread in bold. The clock button shows how many are
-  unread. Opening a result marks it read on every device; **Mark as Unread** is in its menu (swipe
-  right on iPhone). **Reply** under a result carries that run on as a chat with its Bot, as
+  when it ran and how it went in a line, unread in bold. The Routines window's Inbox shows how many are
+  unread. Opening a result marks it read on every device; **Mark as Unread** is in its menu. **Reply** under a result carries that run on as a chat with its Bot, as
   Hermes's own app does: the reply and the Bot's answer show there, not in the Bot's chat. A result
   still running can't be replied to until it ends. While the app is open, a new result notifies
-  you, and the notification opens the Inbox; with the app closed, results don't notify yet.
+  you. On the Mac the notification opens the Inbox; on iPhone it opens that Bot's chat. With the app closed, results don't notify yet.
 - **Skills** lists what the Bot can do, with switches to turn skills on and off.
 - **Apps** are the Bot's MCP servers, which give it tools from other services. See
   [Apps](#apps) below.

@@ -363,10 +363,4 @@ struct TableCardTests {
         let topClosed = top.ended(translation: down)
         #expect(topClosed)
     }
-
-    @Test func theRoutinesButtonSaysHowManyNeedYou() {
-        #expect(routinesSpoken(0) == "Routines")
-        #expect(routinesSpoken(1) == "Routines, 1 needs you")
-        #expect(routinesSpoken(2) == "Routines, 2 need you")
-    }
 }

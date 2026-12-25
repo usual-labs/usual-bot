@@ -21,7 +21,7 @@ struct InboxAccess {
 
 /// Every Bot's routines in one place: a list grouped by Bot, the soonest to run first, the coming
 /// week day by day, or the Inbox of results. Opening a routine or a result is left to the caller:
-/// the Mac's side panel, or a sheet on iPhone.
+/// the Mac's side panel. iPhone has no all-Bots Routines screen.
 struct AllRoutinesView: View {
     enum Mode: String, CaseIterable, Identifiable {
         case list, week, inbox
