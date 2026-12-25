@@ -1,18 +1,14 @@
 name: CI
 
 # Lints, tests and builds the app for macOS and the iOS Simulator in one macOS job, and the web
-# client and its Docker image in one Linux job. GitHub runs at most five macOS jobs at once for this
-# repository, so one job a run lets pull requests run side by side instead of queueing behind each
-# other and main. A change to documentation alone skips both; a change to documentation and Web/
-# alone skips the macOS job, and one that touches nothing the web job reads skips the web job. The
-# `build` job at the end is the required status check on main: it
-# passes when every job passed, or was skipped for what changed. Add a job to its `needs` rather
-# than to the ruleset.
-#
-# With the merge queue on (docs/guides/releasing.md, "Merging"), the macOS job runs once for each
-# queued pull request, on top of main and the pull requests ahead of it, and `build` fails there
-# unless it passed. The repository variable MAC_ON_PULL_REQUESTS=false then skips it on pull
-# requests and on pushes to main, which only repeat what the queue ran; unset, it runs on both.
+# client and its Docker image in one Linux job. The macOS job runs only on pushes to main, after the
+# merge, never on a pull request: macOS runners are scarce and sometimes never start, and the owner
+# chose merging fast over testing first (docs/guides/releasing.md, "Merging"). A red main is fixed
+# or reverted after the fact. The web job runs on pull requests and on main. A change to
+# documentation alone skips both; a change to documentation and Web/ alone skips the macOS job, and
+# one that touches nothing the web job reads skips the web job. The `build` job at the end is the
+# required status check on main: it passes when every job passed, or was skipped for the event or
+# what changed. Add a job to its `needs` rather than to the ruleset.
 #
 # The macOS job builds with the Xcode in .xcode-version, which scripts/check.sh selects. Change the
 # runner image here when that Xcode moves to another one.
@@ -21,18 +17,17 @@ on:
   push:
     branches: [main]
   pull_request:
-  merge_group:
 
 # Reading the code is all CI needs.
 permissions:
   contents: read # check out the source; nothing else
 
-# A new push to a pull request, or to main, replaces the older run still going. Each pull request
-# was checked before it merged, so main skipping a commit it cancelled loses little. A merge group
-# has its own group and is never cancelled by another run; the queue replaces a stale one itself.
+# A new push to a pull request, or to main, replaces the older run still going, so a burst of
+# merges costs one macOS run, on the newest commit. That run diffs only the newest push, so when it
+# touches documentation alone, the cancelled commits' code goes untested until the next one.
 concurrency:
-  group: ci-${{ github.event.merge_group.head_ref || github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'merge_group' }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   changes:
@@ -40,7 +35,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      app: ${{ steps.diff.outputs.app }}
       mac: ${{ steps.diff.outputs.mac }}
       web: ${{ steps.diff.outputs.web }}
     steps:
@@ -52,10 +46,9 @@ jobs:
       - name: Documentation only?
         id: diff
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-          HEAD: ${{ github.event.merge_group.head_sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.sha }}
           EVENT: ${{ github.event_name }}
-          MAC_ON_PULL_REQUESTS: ${{ vars.MAC_ON_PULL_REQUESTS }}
         run: |
           # The macOS job runs unless every changed file is documentation or the web client's, and
           # the web job only when a changed file is one it reads: Web/, the image's .dockerignore,
@@ -79,14 +72,10 @@ jobs:
             apple=$(printf '%s\n' "$code" | grep -Ev '^Web/|^\.dockerignore$' || true)
             [ -n "$apple" ] || app=false
           fi
-          # A merge group always gets the macOS job when the app changed; pull requests and main
-          # get it unless MAC_ON_PULL_REQUESTS is false.
+          # The macOS job runs on pushes to main only, when the app changed.
           mac=$app
-          if [ "$EVENT" != merge_group ] && [ "$MAC_ON_PULL_REQUESTS" = false ]; then
-            mac=false
-          fi
+          [ "$EVENT" = push ] || mac=false
           echo "The app changed: $app. Run the macOS job: $mac. Run the web job: $web."
-          echo "app=$app" >> "$GITHUB_OUTPUT"
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           echo "web=$web" >> "$GITHUB_OUTPUT"
 
@@ -175,8 +164,6 @@ jobs:
     steps:
       - name: Every job passed
         env:
-          EVENT: ${{ github.event_name }}
-          APP: ${{ needs.changes.outputs.app }}
           MAC: ${{ needs.changes.outputs.mac }}
           WEB: ${{ needs.changes.outputs.web }}
           CHANGES: ${{ needs.changes.result }}
@@ -186,10 +173,8 @@ jobs:
           echo "What changed: $CHANGES. Lint, test and build: $APP_JOB. Web client and image: $WEB_JOB."
           [ "$CHANGES" = success ] || exit 1
           expected=success
+          # The macOS job runs on main when the app changed, and is skipped otherwise.
           [ "$MAC" = true ] || expected=skipped
-          # A merge group merges into main: when the app changed, nothing but a pass will do there,
-          # whatever the variable says.
-          if [ "$EVENT" = merge_group ] && [ "$APP" != false ]; then expected=success; fi
           [ "$APP_JOB" = "$expected" ] || exit 1
           # The web job runs on every event when what it reads changed, and is skipped otherwise.
           expected=success
