@@ -2,6 +2,35 @@
     import Foundation
 
     extension DemoRoutines {
+        /// The next fire of this routine's schedule after the demo's clock. A one-off keeps the
+        /// delay it already had, or an hour from that clock when it had none.
+        func nextRun(for routine: Routine) -> Date {
+            nextRun(
+                of: routine.schedule, lastRun: routine.lastRun, timeZone: routine.timeZone, fallback: routine.nextRun)
+        }
+
+        func nextRun(
+            of schedule: String, lastRun: Date?, timeZone: TimeZone?, fallback: Date? = nil
+        ) -> Date {
+            if let next = Self.nextRun(of: schedule, after: now, lastRun: lastRun, timeZone: timeZone) {
+                return next
+            }
+            if let fallback, fallback > now { return fallback }
+            if RoutineSchedule.isOneOff(schedule),
+                let match = schedule.lowercased().wholeMatch(of: /(?:once )?in (\d+)\s*([mhd])/),
+                let count = Int(match.1)
+            {
+                let minutes: Int =
+                    switch match.2 {
+                    case "h": count * 60
+                    case "d": count * 1440
+                    default: count
+                    }
+                return now.addingTimeInterval(TimeInterval(minutes * 60))
+            }
+            return fallback ?? now.addingTimeInterval(3600)
+        }
+
         /// The next time `schedule` fires after `now`, for the shapes the demo uses: a daily,
         /// weekday, weekly or monthly cron, or "every N minutes". A one-off has no next fire here.
         static func nextRun(

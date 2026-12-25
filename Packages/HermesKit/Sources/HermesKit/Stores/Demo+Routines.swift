@@ -22,7 +22,7 @@
         var templates = DemoTemplate.all
         private let installedSkills: [Skill]
         /// The demo's clock, so a next run stays the one its list was built with.
-        private let now: Date
+        let now: Date
 
         /// `runTime`: how long Run Now takes.
         init(
@@ -73,7 +73,7 @@
 
         func setOn(_ on: Bool, id: String) async throws -> Routine? {
             try change(id) { routine in
-                routine.copy(isOn: on, nextRun: on ? .now.addingTimeInterval(3600) : nil)
+                routine.copy(isOn: on, nextRun: on ? nextRun(for: routine) : nil)
             }
         }
 
@@ -82,11 +82,13 @@
             try Self.check(schedule)
             let prompt = body["prompt"]?.stringValue ?? ""
             defer { nextID += 1 }
+            let zone = body["timezone"]?.stringValue.flatMap(TimeZone.init(identifier:))
             var routine = Routine(
                 id: "demo-\(nextID)", name: body["name"]?.stringValue?.nonBlank ?? String(prompt.prefix(50)),
-                schedule: schedule, isOn: true, nextRun: .now.addingTimeInterval(3600), prompt: prompt,
+                schedule: schedule, isOn: true,
+                nextRun: nextRun(of: schedule, lastRun: nil, timeZone: zone), prompt: prompt,
                 deliver: body["deliver"]?.stringValue ?? "local",
-                timeZone: body["timezone"]?.stringValue.flatMap(TimeZone.init(identifier:)),
+                timeZone: zone,
                 scheduleKind: RoutineSchedule.isOneOff(schedule) ? "once" : nil)
             Self.apply(body, to: &routine)
             routines.append(routine)
@@ -215,16 +217,17 @@
             else { throw GatewayError.http(status: 422, message: "a time is required") }
             defer { nextID += 1 }
             let deliver = filled["deliver"] ?? "origin"
+            let next = nextRun(of: schedule, lastRun: nil, timeZone: nil)
             routines.append(
                 Routine(
                     id: "demo-\(nextID)", name: template.title, schedule: schedule, isOn: true,
-                    nextRun: .now.addingTimeInterval(3600), prompt: prompt, deliver: deliver,
+                    nextRun: next, prompt: prompt, deliver: deliver,
                     worksWithoutPrompt: !demo.skills.isEmpty))
             return [
                 "id": .string("demo-\(nextID)"), "name": .string(template.title), "prompt": .string(prompt),
                 "schedule": ["kind": "cron", "expr": .string(schedule), "display": .string(schedule)],
                 "schedule_display": .string(schedule), "enabled": true, "state": "scheduled",
-                "next_run_at": .string(Date.now.addingTimeInterval(3600).formatted(.iso8601)),
+                "next_run_at": .string(next.formatted(.iso8601)),
                 "deliver": .string(deliver), "skills": .array(demo.skills.map(JSONValue.string)),
             ]
         }
