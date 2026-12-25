@@ -139,7 +139,7 @@ struct MessageRow<Content: View>: View {
     #endif
 
     var body: some View {
-        let _ = PerfCounts.rowBodyRan(item.id, hidden: sight?.quietlyShown == false)
+        let _ = PerfCounts.rowBodyRan(item.id, in: sight)
         row
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(author))

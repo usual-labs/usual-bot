@@ -35,7 +35,7 @@
                 pointSoon()
             }
         }
-        private var sight: ConversationSight?
+        private(set) var sight: ConversationSight?
         /// Which messages the pointer is over.
         let pointer = ConversationPointer()
         /// Which of their parts are in sight (`onInSight`).
