@@ -205,10 +205,7 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                         gatewayDetails: model.gatewayDetails, loadGatewayDetails: { await model.loadGatewayDetails() },
                         thread: model.thread(for: contact), library: LibraryReading(model), close: close)
                 },
-                update: model.update, planLimits: model.planLimits,
-                routineGroups: { model.routineGroups },
-                inbox: model.inbox, refreshInbox: { await model.refreshInbox() },
-                requestedInbox: $model.requestedInbox
+                update: model.update, planLimits: model.planLimits
             ) { compact in
                 #if os(macOS)
                     SidebarFooter(model: model, gateway: gateway, compact: compact, showSettings: showSettings)
@@ -428,20 +425,14 @@ struct ContactsSplitView<Footer: View>: View {
     var update: AppUpdate?
     /// Each Bot's subscription limits, for rooms' warnings.
     var planLimits: PlanLimitOverview?
-    /// Every Bot's routines, for iPhone's Routines button; `nil` hides it. The Mac opens a window.
-    var routineGroups: (() -> [RoutineGroup])?
-    /// The Inbox for iPhone's Routines sheet, and its unread count on the button.
-    var inbox: RoutineInbox?
-    var refreshInbox: () async -> Void = {}
-    /// Set by a result's notification: the Routines sheet opens on the Inbox.
-    var requestedInbox: Binding<Bool> = .constant(false)
     /// Below the list; told whether the sidebar is the narrow window's rail.
     @ViewBuilder let footer: (_ compact: Bool) -> Footer
 
     @State private var showsNewRoom = false
     @State private var showsNewBot = false
-    @State private var showsLibrary = false
-    @State private var showsRoutines = false
+    #if os(macOS)
+        @State private var showsLibrary = false
+    #endif
     /// Filters the list by name or last message.
     @State private var query = ""
     /// The sidebar lists unread chats only (`UnreadFilter`), on this device.
@@ -544,13 +535,14 @@ struct ContactsSplitView<Footer: View>: View {
                     NewBotSheet(editing: botEditing) { selection = $0 }
                 }
             }
-            .diagnosticsSheet("library", isOn: showsLibrary)
-            .sheet(isPresented: $showsLibrary) {
-                if let library {
-                    LibraryView(reading: library, contacts: contacts, showInChat: showInChat)
+            #if os(macOS)
+                .diagnosticsSheet("library", isOn: showsLibrary)
+                .sheet(isPresented: $showsLibrary) {
+                    if let library {
+                        LibraryView(reading: library, contacts: contacts, showInChat: showInChat)
+                    }
                 }
-            }
-            .environment(\.openLibrary, library.map { _ -> () -> Void in { showsLibrary = true } })
+            #endif
             // A Bot renamed on the gateway keeps its chat open under its new ID.
             .onChange(of: contacts.map(\.id)) {
                 if let selection, currentID(selection) != selection { self.selection = currentID(selection) }
@@ -579,7 +571,17 @@ struct ContactsSplitView<Footer: View>: View {
             #endif
             .onChange(of: requested, initial: true) { _, requested in
                 guard let requested else { return }
-                selection = currentID(requested)
+                let id = currentID(requested)
+                #if os(iOS)
+                    // A notification for a Bot that isn't listed leaves the Chats list showing.
+                    if (contacts + hiddenBots).contains(where: { $0.id == id }) {
+                        selection = id
+                    } else {
+                        selection = nil
+                    }
+                #else
+                    selection = id
+                #endif
                 openedRequested()
             }
             .onChange(of: requestedMessage, initial: true) { _, requested in
@@ -766,39 +768,8 @@ struct ContactsSplitView<Footer: View>: View {
                             }
                         }
                         .sharedBackgroundVisibility(.hidden)
-                        if library != nil {
-                            ToolbarItem(placement: .topBarTrailing) { LibraryButton() }
-                        }
                         ToolbarItem(placement: .topBarTrailing) { unreadMenu }
-                        if routineGroups != nil {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                // The bar item's own badge. With `inboxBadge`'s overlay the bar
-                                // drew the clock but never ran the action, so Routines never opened.
-                                Button("Routines", systemImage: "clock") { showsRoutines = true }
-                                    .badge(inbox?.unreadCount ?? 0)
-                                    // The bar reads the badge alone as "1 item": the name says
-                                    // what the number means.
-                                    .accessibilityLabel(Text(routinesSpoken(inbox?.unreadCount ?? 0)))
-                            }
-                        }
                         ToolbarItem(placement: .topBarTrailing) { newButton }
-                    }
-                    .diagnosticsSheet("routines", isOn: showsRoutines)
-                    .sheet(isPresented: $showsRoutines) {
-                        if let routineGroups {
-                            RoutinesSheet(
-                                groups: routineGroups(), inbox: inbox, refreshInbox: refreshInbox, library: library
-                            ) {
-                                showsRoutines = false
-                            }
-                        }
-                    }
-                    .onChange(of: requestedInbox.wrappedValue, initial: true) { _, asked in
-                        guard asked else { return }
-                        requestedInbox.wrappedValue = false
-                        UserDefaults.standard.set(
-                            AllRoutinesView.Mode.inbox.rawValue, forKey: AllRoutinesView.Mode.key)
-                        showsRoutines = routineGroups != nil
                     }
                     .delayedLinkNote(linkStatus.note(), into: $listLinkNote)
                     .animation(.smooth(duration: 0.2), value: listLinkNote)
@@ -1143,13 +1114,15 @@ struct ContactsSplitView<Footer: View>: View {
         }
     }
 
-    /// The Library's Show in Chat: closes it and opens the chat at the item's message, as search does.
-    private func showInChat(_ item: LibraryItem) {
-        showsLibrary = false
-        stopFinding()
-        jump = MessageJump(contactID: item.contactID, itemID: item.itemID)
-        selection = item.contactID
-    }
+    #if os(macOS)
+        /// The Library's Show in Chat: closes it and opens the chat at the item's message, as search does.
+        private func showInChat(_ item: LibraryItem) {
+            showsLibrary = false
+            stopFinding()
+            jump = MessageJump(contactID: item.contactID, itemID: item.itemID)
+            selection = item.contactID
+        }
+    #endif
 
     /// A copied link's message: its chat opens and shows it, as a search result does, or says
     /// it's no longer there.
@@ -1279,15 +1252,6 @@ struct ContactsSplitView<Footer: View>: View {
         }
     }
 #endif
-
-/// The chat list's Routines button as VoiceOver names it: "Routines, 1 needs you".
-func routinesSpoken(_ count: Int) -> String {
-    switch count {
-    case 1: String(localized: "Routines, 1 needs you")
-    case 2...: String(localized: "Routines, \(count) need you")
-    default: String(localized: "Routines")
-    }
-}
 
 #if os(macOS)
     /// A box, so writing it doesn't update the view.

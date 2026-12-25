@@ -1634,7 +1634,7 @@ read at Hermes `2bd378ed1b`.
   has no export for one. Writing our own would be a second renderer to keep in step with Hermes's.
 - **Mac: File › Export Chat (⇧⌘E) and Window › Library (⇧⌘L).** The sidebar footer's Library
   button left in December 2026, when the footer became two buttons (the developer's call). iPhone: Export in the chat's
-  **…** menu, Library at the top of the chat list. Neither is in the ⌥Space panel: it's for a
+  **…** menu. The Library was removed from iPhone on 25 December 2026 at the owner's word. Neither is in the ⌥Space panel: it's for a
   quick message.
 
 ## Finding in a chat
@@ -1799,11 +1799,11 @@ read at Hermes `2bd378ed1b`.
   gateway that stores updates as they come keeps it readable. Continuity is sent as the whole
   `context_from` list, so other routines it reads from stay.
 - **One place for every Bot's routines.** The Mac gets a window (`RoutinesWindow`, the sidebar's
-  clock button, Go › Routines) rather than a sidebar row, so the sidebar's roles stay chats only;
-  iPhone gets a sheet from the chat list. A routine opens in a side panel on the Mac, in the
+  clock button, Go › Routines) rather than a sidebar row, so the sidebar's roles stay chats only.
+  Routines and the Library were removed from iPhone on 25 December 2026 at the owner's word. A routine opens in a side panel on the Mac, in the
   window and in place of a Bot's Routines page alike (`RoutinePanel`, `RoutineForm`), never as a
-  sheet over the chat; iPhone keeps sheets. The week view is a day-by-day list rather than a
-  seven-column grid: it fits iPhone, the panel's width and VoiceOver. Its times are worked out on
+  sheet over the chat. The week view is a day-by-day list rather than a
+  seven-column grid: it fits the panel's width and VoiceOver. Its times are worked out on
   the device (`RoutineWeek`), as Hermes would from each schedule; a schedule it can't read shows only
   its next run.
 - **Run Now doesn't hold the routine.** The trigger route still answers when the run ends, but the
@@ -1838,7 +1838,8 @@ read at Hermes `2bd378ed1b`.
 - **A new Inbox result notifies from the app, while it's connected.** The plugin skips cron
   sessions, so nothing would say it otherwise. Like Hermes's Desktop, only results that finish
   after the first read of the Inbox are news, so nothing replays on launch or reconnect. The
-  notification opens the Inbox (`requestedInbox`), not the Bot's chat, which doesn't hold it.
+  On the Mac the notification opens the Inbox (`requestedInbox`), not the Bot's chat, which doesn't hold it.
+  On iPhone it opens that Bot's chat, or the Chats list if the Bot isn't found: the Inbox isn't on iPhone.
 - **"Send results to" lists only what Hermes offers.** `/api/cron/delivery-targets` lists "local",
   each profile's Bot Chat and the connected messaging apps; the editor shows its own Inbox (where
   the Bot has one), This chat and Past runs only, then the apps with a home channel

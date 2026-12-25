@@ -367,7 +367,7 @@ public final class AppModel {
     @ObservationIgnored var inboxReadAt: ContinuousClock.Instant?
     /// Bots the waiting Inbox read will list; `nil` is every Bot.
     @ObservationIgnored var inboxSoonProfiles: Set<String>?
-    /// Set when a notification asks for the Inbox; the window or sheet that shows it clears it.
+    /// Set when a notification asks for the Inbox; the Mac window that shows it clears it.
     public var requestedInbox = false
     /// How the sidebar is grouped.
     @ObservationIgnored public let sections: SidebarSections
