@@ -272,7 +272,7 @@
                 await settle()
                 // A change can build the reply's row again, and then its words are in a new text
                 // view: the old one, out of the window, keeps its width.
-                selected = try #require(reply)
+                if selected.window == nil { selected = try #require(reply) }
                 expectWrapped(when)
                 // The row held at the old zoom takes it as the column changes (`letGoAll`).
                 if selected.selectedRange() != words {

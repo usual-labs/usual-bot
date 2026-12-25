@@ -197,10 +197,15 @@
         /// The spring ends: the drop runs, rows come down to the bound, and nothing is left
         /// scheduled.
         private func springEnds(_ scroll: TranscriptScrollView, _ what: String) async throws {
-            clock.advance(RowsBack.spring)
-            try await wait("rows given back \(what)") { atBound(scroll) && clock.pending == 0 }
-            try await turns()
+            try await springEnds(scroll, until: { atBound(scroll) }, what)
             #expect(atBound(scroll), "built rows over the bound \(what): \(built(scroll)) built, \(scroll.viewport)")
+        }
+
+        /// The spring ends: the drop runs until `done`, and nothing is left scheduled.
+        private func springEnds(_ scroll: TranscriptScrollView, until done: () -> Bool, _ what: String) async throws {
+            clock.advance(RowsBack.spring)
+            try await wait("rows given back \(what)") { done() && clock.pending == 0 }
+            try await turns()
             #expect(clock.pending == 0, "something still scheduled \(what)")
         }
 
@@ -396,6 +401,45 @@
             thread.isVisible = true
             try await turns()
             try await springEnds(scroll, "shown again")
+        }
+
+        /// Words selected in a row far above the end keep that row, and the rows below it, which
+        /// the window can't leave out; the rows above it still go. Cleared, the rest go too.
+        @Test mutating func aSelectionKeepsItsRowAndTheRowsAboveStillGo() async throws {
+            let scroll = try await open()
+            try await scrollUpAndBack(scroll)
+            let rows = try #require(scroll.anchor?.placedRows())
+            let kept = try #require(
+                RowsBack.firstKept(
+                    rows: rows, fold: scroll.viewport.offset, screen: scroll.viewport.height,
+                    screens: RowsBack.kept(reach: 3)))
+            let keptAt = try #require(rows.firstIndex { $0.id == kept })
+            try #require(keptAt >= 4, "too few rows above the keep line: \(keptAt)")
+            let held = rows[keptAt / 2].id
+            let text = try #require(textView(in: held, scroll), "no text view in row \(held)")
+            text.setSelectedRange(NSRange(location: 0, length: 7))
+
+            try await springEnds(scroll, until: { built(scroll) == rows.count - keptAt / 2 }, "with words selected")
+            #expect(scroll.anchor?.placedRows().first?.id == held, "the row with the selection was given back")
+            #expect(text.window != nil && text.selectedRange().length == 7, "the selection went")
+
+            text.setSelectedRange(NSRange(location: 0, length: 0))
+            try await wait("rows given back once the selection is cleared") { atBound(scroll) && clock.pending == 0 }
+            #expect(built(scroll) == rows.count - keptAt)
+        }
+
+        /// The message text view laid out within `row`.
+        private func textView(in row: Int, _ scroll: TranscriptScrollView) -> NSTextView? {
+            guard let document = scroll.documentView, let anchor = scroll.anchor, let top = anchor.top(of: row),
+                let bottom = anchor.bottom(of: row)
+            else { return nil }
+            func find(_ view: NSView) -> [SelectableTextView] {
+                ((view as? SelectableTextView).map { [$0] } ?? []) + view.subviews.flatMap(find)
+            }
+            return find(document).first { text in
+                let middle = text.convert(text.bounds, to: document).midY - document.bounds.minY
+                return top <= middle && middle < bottom
+            }
         }
 
         @Test mutating func scrolledUpNothingIsScheduled() async throws {

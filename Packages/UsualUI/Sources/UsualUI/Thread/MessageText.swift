@@ -414,6 +414,7 @@
             // A drag that started on a link selects: it isn't a press on the link any more.
             if stillSelecting, selectedRange().length > 0 { release() }
             if !stillSelecting { reportSelection() }
+            (enclosingScrollView as? TranscriptScrollView)?.selectionChanged(in: self)
         }
 
         /// One selection in the conversation at a time: clicking elsewhere, or into the message
