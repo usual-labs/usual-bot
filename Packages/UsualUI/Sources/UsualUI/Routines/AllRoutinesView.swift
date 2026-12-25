@@ -85,6 +85,9 @@ struct AllRoutinesView: View {
             }
         }
         .formStyle(.grouped)
+        // The side panel keeps 390 points. At the window's 520 the list takes what is left, so
+        // the picture viewer over the window is laid out at the window's width.
+        .frame(minWidth: 0, maxWidth: .infinity)
         .thinScroller()
         .toggleStyle(.systemSwitch)
         // Every Bot's, while this shows; templates load when New Routine opens.

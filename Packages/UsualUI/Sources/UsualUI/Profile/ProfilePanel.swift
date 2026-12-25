@@ -46,6 +46,8 @@ struct ProfilePanel: View {
     let loadGatewayDetails: () async -> Void
     /// The agent's chat, whose model, thinking and context the profile shows.
     var thread: ChatThread? = nil
+    /// A routine sheet's picture viewer. `nil` where there's no Library.
+    let library: LibraryReading?
     let close: () -> Void
 
     /// The Mac panel's open page; none shows the Bot's overview.
@@ -223,9 +225,9 @@ struct ProfilePanel: View {
         switch tab {
         case .routines:
             #if os(macOS)
-                RoutinesView(list: routines, agentName: contact.name, top: top, inPlace: $routinePage)
+                RoutinesView(list: routines, agentName: contact.name, library: library, top: top, inPlace: $routinePage)
             #else
-                RoutinesView(list: routines, agentName: contact.name, top: top)
+                RoutinesView(list: routines, agentName: contact.name, library: library, top: top)
             #endif
         case .skills:
             SkillsView(list: skills, agentName: contact.name, top: top)

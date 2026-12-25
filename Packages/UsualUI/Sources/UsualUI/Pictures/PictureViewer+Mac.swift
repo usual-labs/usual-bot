@@ -225,4 +225,16 @@
     extension FocusedValues {
         @Entry var pictureZoom: PictureZoomCommand?
     }
+
+    /// The picture's name, hidden from VoiceOver. This view is the name's frame.
+    struct PictureNamePlace: NSViewRepresentable {
+        func makeNSView(context: Context) -> NSView {
+            let view = NSView()
+            view.identifier = NSUserInterfaceItemIdentifier("picture-viewer-name")
+            view.setAccessibilityElement(false)
+            return view
+        }
+
+        func updateNSView(_ view: NSView, context: Context) {}
+    }
 #endif

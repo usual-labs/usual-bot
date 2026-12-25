@@ -48,6 +48,10 @@ import SwiftUI
                         description: Text("Sign in from the main window to see routines."))
                 }
             }
+            .pictureViewer(
+                library: LibraryReading(model), chatName: { $0 }, isShown: .constant(false), showInChat: { _, _ in },
+                closesWithWindow: true
+            )
             .appPreferences()
             .environment(\.media, model.media)
             .environment(\.botPictures, model.pictures)
@@ -113,6 +117,8 @@ struct RoutinesSheet: View {
     /// `nil` leaves the Inbox out.
     var inbox: RoutineInbox? = nil
     var refreshInbox: () async -> Void = {}
+    /// Required: without it the sheet has no viewer, and a picture opens the window's, behind the sheet.
+    let library: LibraryReading?
     let done: () -> Void
 
     @State private var opened: OpenRoutine?
@@ -127,6 +133,7 @@ struct RoutinesSheet: View {
                         result = nil
                     }
                     .environment(\.mediaProfile, chat.result.profile)
+                    .sheetPictureViewer(library: library)
                 }
                 .navigationTitle("Routines")
                 #if os(iOS)
@@ -145,6 +152,7 @@ struct RoutinesSheet: View {
                     self.opened = nil
                 }
                 .environment(\.mediaProfile, group.list.profile)
+                .sheetPictureViewer(library: library)
             }
         }
     }

@@ -52,13 +52,14 @@ struct RoomFilesRow: View {
     }
 }
 
-/// One file from a room message. An image shows a small copy and opens in the picture viewer (full
-/// size in a sheet where there's none); any other file opens in a sheet to share or save once it's read.
+/// One file from a room message. An image shows a small copy and opens in the picture viewer; any
+/// other file opens in a sheet to share or save once it's read.
 private struct RoomFileTile: View {
     let file: RoomFile
     let room: RoomThread
 
     @Environment(\.openPicture) private var openPicture
+    @Environment(\.pictureViewing) private var pictureViewing
     @State private var thumbnail: Image?
     @State private var opened: Opened?
     @State private var problem: String?
@@ -88,11 +89,7 @@ private struct RoomFileTile: View {
         .accessibilityHint(room.opensFiles ? Text("Opens it") : Text(""))
         .task(id: file.id) { await showThumbnail() }
         .sheet(item: $opened) { opened in
-            if file.kind == .image {
-                MediaViewer(data: opened.data, name: file.name)
-            } else {
-                RoomFileSheet(name: file.name, size: file.size, data: opened.data)
-            }
+            RoomFileSheet(name: file.name, size: file.size, data: opened.data)
         }
         .alert(
             "The file didn't open", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })
@@ -149,7 +146,18 @@ private struct RoomFileTile: View {
         Task {
             defer { loading = false }
             do {
-                opened = Opened(data: try await room.data(of: file))
+                let data = try await room.data(of: file)
+                if file.kind == .image, let pictureViewing {
+                    pictureViewing.show(
+                        [
+                            ChatPicture(
+                                PictureRequest(
+                                    source: .gateway(file.name), name: file.name, profile: nil, roomFileID: file.id,
+                                    data: data))
+                        ], 0)
+                } else if file.kind != .image {
+                    opened = Opened(data: data)
+                }
             } catch {
                 problem = String(
                     localized: "“\(file.name)” couldn't be read from the gateway. \(AppModel.describe(error))")
