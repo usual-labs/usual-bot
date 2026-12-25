@@ -312,11 +312,13 @@
                 editor.setSelectedRange(NSRange(location: 0, length: 0))
                 window.sendEvent(key(119, "\u{F72B}", [.function]))
                 window.sendEvent(key(125, "\u{F701}", [.command, .function, .numericPad]))
+                // SwiftUI's field editor is one for the process: another window's field takes it
+                // while this test waits, and then `editor` is that field's text, not this box's.
+                #expect(editor.selectedRange().location == (editor.string as NSString).length)
+                #expect(editor.string == text)
                 await pass(0.3)
                 #expect(built.contains(farUp))
                 #expect(!built.contains(newest))
-                #expect(editor.selectedRange().location == (editor.string as NSString).length)
-                #expect(editor.string == text)
             }
             #expect(window.makeFirstResponder(other))
             window.sendEvent(key(125, "\u{F701}", [.command, .function, .numericPad]))

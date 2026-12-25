@@ -108,6 +108,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   (`ComposerRoomTests`, `TranscriptScrollerTests`, the top-level loop), never the field's. Make such a
   window with `FocusWindow.make`, never close it, and never swap its content view. AppKit has an
   undocumented `NSAutoFillHeuristicsEnabled` default; it isn't used, as nothing says what reads it.
+- **SwiftUI's field editor is one for the process.** Two test windows' `TextField`s share it, so a
+  test that holds `window.firstResponder` across an await can read another suite's field
+  (`FarJumpTests.theEndKeysInTheMessageBoxStayTheBoxs` with `MessageBoxWrapTests`, December 2026).
+  Read the editor before the wait. Plain `NSTextField`s keep a window's own editor.
 - `GatewaySearchTests.anAnswerToAnOlderQueryIsDropped` failed while the shared wait was 1 s (last
   seen 14 November 2026). Since the wait became 5 s it hasn't, and 200 repeated runs passed on
   23 November. If it comes back, the race is still unknown.
