@@ -11,6 +11,10 @@ struct WorthDoingRow: View {
     /// Ask Hermes's sheet: put the drafted message in that sheet's own box, rather than closing it.
     var fillAskHermes: ((String) -> Void)? = nil
 
+    #if os(iOS)
+        /// iPhone's Settings sheet: a draft opens the main Bot's chat, so Settings closes onto it.
+        @Environment(\.closeSettings) private var closeSettings
+    #endif
     @State private var confirms = false
     /// Replies and routines an update would wait for, read when Update is pressed.
     @State private var runningWork: Int?
@@ -225,6 +229,9 @@ struct WorthDoingRow: View {
             fillAskHermes(message)
         } else {
             NeedsYou.draft(.worthDoing(row), in: model)
+            #if os(iOS)
+                closeSettings?()
+            #endif
         }
     }
 

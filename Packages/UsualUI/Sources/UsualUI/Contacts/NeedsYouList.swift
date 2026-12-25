@@ -55,7 +55,7 @@
                     }
                 }
             }
-            .help(help(item))
+            .tip(help(item), hint: false)
             .accessibilityLabel(Text(accessibilityTitle(item)))
             .accessibilityHint(Text(hint(item)))
             .accessibilityAddTraits(.isButton)

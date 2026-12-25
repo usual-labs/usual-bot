@@ -100,6 +100,9 @@ struct UsualBotApp: App {
             let newer = ProcessInfo.processInfo.arguments.contains("--demo-update")
             let updated = ProcessInfo.processInfo.arguments.contains("--demo-updated")
             if demo, newer || updated { model.showDemoUpdate(newer: newer, updated: updated) }
+            // --demo-home opens on the Home gateway, whose main Bot is Hermes. Switching calls
+            // `checkup.showDemo()`, so Needs You's stills arguments follow it.
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-home") { model.showDemoHome() }
             // --demo-needs-none, -one or -several: what the Mac sidebar's Needs You lists.
             for needs in [GatewayCheckup.DemoNeeds.none, .one, .several]
             where demo && ProcessInfo.processInfo.arguments.contains("--demo-needs-\(needs.rawValue)") {
@@ -115,8 +118,6 @@ struct UsualBotApp: App {
             }
             // --demo-limit-used-up: the demo's Claude limit is used up, for the limit notice's used-up look.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-limit-used-up") { model.showDemoLimitUsedUp() }
-            // --demo-home opens on the Home gateway, whose main Bot is Hermes.
-            if demo, ProcessInfo.processInfo.arguments.contains("--demo-home") { model.showDemoHome() }
             // --demo-quotes leaves two quotes waiting in the open chat's message box, for screenshots
             // of the box: getting them there through a message's menu needs the pointer.
             if demo, ProcessInfo.processInfo.arguments.contains("--demo-quotes") {
