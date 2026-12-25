@@ -150,7 +150,11 @@ struct ModelList: View {
             // after its label and the placeholder at the trailing end.
             TextField(
                 "Search models", text: $query,
-                prompt: Text("Search models").foregroundStyle(Theme.placeholderInk)
+                prompt: Text("Search models")
+                    #if os(iOS)
+                        // The sheet's grey field: `placeholderInk` is 3.6:1 on it, this 4.6:1.
+                        .foregroundStyle(Theme.secondaryInk)
+                    #endif
             )
             .labelsHidden()
             .textFieldStyle(.plain)

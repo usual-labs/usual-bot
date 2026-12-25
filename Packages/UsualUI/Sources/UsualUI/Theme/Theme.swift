@@ -80,9 +80,19 @@ public enum Theme {
     /// every surface here, the glass message box included.
     public static let ink = Color(light: 0x111111, dark: 0xF0F0F0)
     public static let secondaryInk = Color(light: 0x5C5C5C, dark: 0x9E9E9E)
-    /// Placeholders: `secondaryInk` in light (`0x5C5C5C`), and `0xB0B0B0` in dark so they read at
-    /// 4.5:1 on the lightest glass (`#434343`, where `0xA8A8A8` is 4.16:1). Still lighter than typed `ink`.
-    public static let placeholderInk = Color(light: 0x5C5C5C, dark: 0xB0B0B0)
+    /// Placeholders: at least 4.5:1 on the fields that use it, and well short of typed `ink`, so an
+    /// empty box doesn't read as a draft (5.3:1 on white). The Mac's dark is the system grey, as
+    /// before: already 5.7:1 on the message box.
+    #if os(macOS)
+        static let placeholderInk = Color(
+            nsColor: NSColor(name: nil) { appearance in
+                appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                    ? .placeholderTextColor
+                    : NSColor(srgbRed: 0x6B / 255, green: 0x6B / 255, blue: 0x6B / 255, alpha: 1)
+            })
+    #else
+        static let placeholderInk = Color(light: 0x6B6B6B, dark: 0x9E9E9E)
+    #endif
     /// ✕ and Stop on the Mac while you dictate: a clear step from the box, so `ink` on it reads as
     /// a button to press (5.0:1 dark, the mockup's; the idle buttons' fill gave 2.9:1).
     static let takeButton = Color(light: 0xCACAD0, dark: 0x666666)

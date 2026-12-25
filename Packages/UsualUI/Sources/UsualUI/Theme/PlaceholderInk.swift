@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Draws a field's placeholder in `Theme.placeholderInk` where SwiftUI ignores a prompt's colour.
-/// The field is given no system placeholder, so only this one is drawn, in the field's own font
-/// at the field's text origin. Hidden from hits and from VoiceOver; the field's name stays the prompt.
+/// Draws a field's placeholder in `Theme.placeholderInk` where SwiftUI ignores a prompt's colour:
+/// the Mac message box (which knows when an input method is composing) and iPhone Find. The field
+/// is given no system placeholder, so only this one is drawn, in the field's own font at its text
+/// origin. Hidden from hits and from VoiceOver; the field's name stays the prompt.
 struct DrawnPlaceholder: ViewModifier {
     let prompt: String
     let text: String
@@ -26,9 +27,6 @@ struct DrawnPlaceholder: ViewModifier {
         text.isEmpty && !composing && !hidden
     }
 
-    /// The field's accessibility name: the prompt, empty or not. The typed words are its value.
-    static func name(prompt: String) -> String { prompt }
-
     func body(content: Content) -> some View {
         let showing = Self.shows(text: text, composing: composing, hidden: hidden) && !prompt.isEmpty
         content
@@ -41,15 +39,13 @@ struct DrawnPlaceholder: ViewModifier {
                     .opacity(showing ? 1 : 0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
-                    .transition(.identity)
-                    .animation(nil)
                     .transaction {
                         $0.animation = nil
                         $0.disablesAnimations = true
                     }
             }
             // The name stays the prompt; the typed words are the field's value.
-            .accessibilityLabel(Text(Self.name(prompt: prompt)))
+            .accessibilityLabel(Text(prompt))
     }
 }
 

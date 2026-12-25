@@ -39,18 +39,12 @@
         private var focusedField: String? {
             guard let editor = window.firstResponder as? NSTextView, let field = editor.delegate as? NSTextField
             else { return nil }
-            return Self.name(of: field)
+            return field.placeholderString
         }
 
         private func field(_ placeholder: String, in view: NSView) -> NSTextField? {
-            if let field = view as? NSTextField, Self.name(of: field) == placeholder { return field }
+            if let field = view as? NSTextField, field.placeholderString == placeholder { return field }
             return view.subviews.lazy.compactMap { field(placeholder, in: $0) }.first
-        }
-
-        /// The system placeholder, or the accessibility label when ours is drawn instead.
-        private static func name(of field: NSTextField) -> String {
-            if let placeholder = field.placeholderString, !placeholder.isEmpty { return placeholder }
-            return field.accessibilityLabel() ?? ""
         }
 
         @Test(.focusTurn) func findTakesTheKeyboardFromTheMessageBoxAtOnce() throws {

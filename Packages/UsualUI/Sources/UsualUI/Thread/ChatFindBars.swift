@@ -113,12 +113,12 @@ private struct FindBar: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(Theme.secondaryInk)
                     .accessibilityHidden(true)
-                TextField("", text: $finder.query)
+                TextField(fieldTitle, text: $finder.query)
                     .textFieldStyle(.plain)
-                    .drawnPlaceholder(findPrompt, text: finder.query)
                     .textInputTint()
                     .autocorrectionDisabled()
                     #if os(iOS)
+                        .drawnPlaceholder(findPrompt, text: finder.query)
                         .textInputAutocapitalization(.never)
                         .submitLabel(.search)
                     #endif
@@ -173,6 +173,15 @@ private struct FindBar: View {
     }
 
     private var title: LocalizedStringKey { isRoom ? "Find in this room" : "Find in this chat" }
+    /// iPhone ignores a prompt's colour on this field, so it has no system placeholder and draws
+    /// ours. The Mac keeps the system's: we can't tell there when an input method is composing.
+    private var fieldTitle: LocalizedStringKey {
+        #if os(iOS)
+            ""
+        #else
+            title
+        #endif
+    }
     private var findPrompt: String {
         isRoom ? String(localized: "Find in this room") : String(localized: "Find in this chat")
     }

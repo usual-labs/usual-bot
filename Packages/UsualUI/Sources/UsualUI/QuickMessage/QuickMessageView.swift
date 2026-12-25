@@ -212,7 +212,7 @@ public struct QuickMessageView: View {
             #if os(macOS)
                 if let screen { ScreenGrabMenu(screen: screen).padding(.leading, -8) }
             #endif
-            TextField(placeholder, text: $text, prompt: Text(placeholder).foregroundStyle(Theme.placeholderInk))
+            TextField(placeholder, text: $text)
                 .textFieldStyle(.plain)
                 .textInputTint()
                 .scaledFont(size: 17)
