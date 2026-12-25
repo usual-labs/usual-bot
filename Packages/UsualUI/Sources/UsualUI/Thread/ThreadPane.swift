@@ -141,6 +141,8 @@ struct ThreadPane: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     if let thread, thread.phase == .ready {
+                        // Mac chat: the reply line sits in the box (`MessageBox`), so this stack's
+                        // measured height grows with it and the last message isn't hidden.
                         Composer(
                             thread: thread, chatID: contact.id, agentName: contact.name,
                             attachments: $attachments, attachmentNotice: $attachmentNotice, quotes: quotesBinding,

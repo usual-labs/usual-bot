@@ -424,9 +424,24 @@ struct TranscriptView: View, @MainActor Equatable {
             if showsTools { LiveCards(live: thread.state.live, thread: thread) }
             // With tools hidden, the activity line that would say what's happening isn't shown.
             if let working, !lastItemIsActivity || !showsTools {
-                WorkingRow(working).transition(Self.workingRowTransition)
+                workingRow(working)
             }
         }
+    }
+
+    /// Mac chat: the reply line above the box says this, so the row isn't drawn. VoiceOver still
+    /// reads it here. iPhone and the panel keep the row.
+    @ViewBuilder private func workingRow(_ working: WorkingRow.Words) -> some View {
+        #if os(macOS)
+            WorkingRow(working, drawn: false)
+                .opacity(0)
+                .frame(height: 0)
+                .clipped()
+                .allowsHitTesting(false)
+                .accessibilityHidden(false)
+        #else
+            WorkingRow(working).transition(Self.workingRowTransition)
+        #endif
     }
 
     /// iPhone: the working row is gone at once when it ends, as the reply that takes its place would
@@ -986,7 +1001,16 @@ private struct ActivityLine: View {
             openByDefault: now != nil
         ) {
             if let now {
-                WorkingRow(now)
+                #if os(macOS)
+                    WorkingRow(now, drawn: false)
+                        .opacity(0)
+                        .frame(height: 0)
+                        .clipped()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(false)
+                #else
+                    WorkingRow(now)
+                #endif
             } else {
                 Text(ActivitySummary.line(for: steps, agent: agentName))
             }
