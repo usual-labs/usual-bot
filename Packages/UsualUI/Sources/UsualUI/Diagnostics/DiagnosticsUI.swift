@@ -50,6 +50,7 @@ import SwiftUI
         waitingForUnlock = nil
         if readable {
             Diagnostics.restore(settings: headerSettings, defaults: defaults)
+            CrashReports.start(defaults: defaults)
         } else {
             unlockDefaults = defaults
             waitingForUnlock = center.addObserver(
@@ -91,7 +92,12 @@ import SwiftUI
         center.removeObserver(waitingForUnlock)
         self.waitingForUnlock = nil
         Diagnostics.restore(settings: headerSettings, defaults: defaults)
-        if launchFinished { Diagnostics.launched(defaults: defaults) }
+        CrashReports.start(defaults: defaults)
+        CrashReports.retryPastPayloads()
+        if launchFinished {
+            Diagnostics.launched(defaults: defaults)
+            CrashReports.launched()
+        }
     }
 
     #if os(iOS)
@@ -105,6 +111,7 @@ import SwiftUI
             // Not while the preferences can't be read: `restoreAfterUnlock` clears the guard.
             guard waitingForUnlock == nil else { return }
             Diagnostics.launched(defaults: launchDefaults)
+            CrashReports.launched()
             // Written now: the app may be suspended within seconds, before the recorder's own
             // write, and the reader tells this launch from one that died.
             Trace.verbose("launch.background")
@@ -116,7 +123,10 @@ import SwiftUI
     static func launched(defaults: UserDefaults = .standard) {
         Trace.first("launch.first_frame")
         launchFinished = true
-        if waitingForUnlock == nil { Diagnostics.launched(defaults: defaults) }
+        if waitingForUnlock == nil {
+            Diagnostics.launched(defaults: defaults)
+            CrashReports.launched()
+        }
         guard !appReady else { return }
         appReady = true
         if let on = heldOn {
