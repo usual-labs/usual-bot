@@ -37,7 +37,7 @@ extension ChatThread {
     /// `send` would hold it for later and then hand it to Hermes, which refuses it.
     public func sendFromBox(_ text: String) {
         guard Self.isRestart(text), restarter != nil else { return send(text) }
-        readBeforeLoad = nil
+        dropOpening(why: "restart")
         noteSent()
         runRestart("/restart")
     }

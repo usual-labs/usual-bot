@@ -1,3 +1,4 @@
+import HermesKit
 import SwiftUI
 import os
 
@@ -441,6 +442,7 @@ struct ConversationScroll<Content: View>: View {
         #if os(macOS)
             tracker.state.unpinUnlessKept(tracker.link.anchor)
         #endif
+        if let landing = tracker.state.opening.takeLanding() { Trace.event("scroll.landing", landing) }
         let motion = tracker.state.takeMotion()
         drawChrome()
         move(to: offset, motion)

@@ -33,6 +33,8 @@
         private let suspend: @MainActor () -> Void
         @ObservationIgnored private var hold: Task<Void, Never>?
         @ObservationIgnored private var grace = UIBackgroundTaskIdentifier.invalid
+        /// When `hold` started, for its diagnostics line.
+        @ObservationIgnored private var heldSince: ContinuousClock.Instant?
         /// Counts notification wakes, so only the latest closes the link they share.
         @ObservationIgnored private var wakes = 0
         /// Siri and Shortcuts actions running, so only the last lets go of the link they share.
@@ -45,7 +47,7 @@
 
         func sceneChanged(to phase: ScenePhase) {
             guard phase == .background else {
-                endHold()
+                endHold(why: "back")
                 model.setForeground(true)
                 return
             }
@@ -54,9 +56,17 @@
             model.saveCacheNow()
             scheduleCheckIn()
             guard hold == nil else { return }
+            // Which chat the model still counts as on screen while the link is held: none, once the
+            // window stopped looking (`LooksAtWindow`).
+            heldSince = .now
+            Trace.event(
+                "app.hold",
+                Trace.fields(
+                    "phase=start", "running=\(model.isWorking ? 1 : 0)",
+                    "shown=\(model.visibleContactID.map(Trace.tag) ?? "none")"))
             grace = UIApplication.shared.beginBackgroundTask { [weak self] in
                 MainActor.assumeIsolated {
-                    self?.endHold()
+                    self?.endHold(why: "expired")
                     self?.letGo()
                 }
             }
@@ -67,7 +77,7 @@
                 await model.finishWork(within: deadline - .now)
                 guard !Task.isCancelled else { return }
                 self?.letGo()
-                self?.endHold()
+                self?.endHold(why: "let_go")
             }
         }
 
@@ -152,7 +162,12 @@
             suspend()
         }
 
-        private func endHold() {
+        private func endHold(why: String) {
+            if let heldSince {
+                let held = Int((ContinuousClock.now - heldSince) / .milliseconds(1))
+                Trace.event("app.hold", Trace.fields("phase=end", "why=\(why)", "held_ms=\(held)"))
+                self.heldSince = nil
+            }
             hold?.cancel()
             hold = nil
             guard grace != .invalid else { return }

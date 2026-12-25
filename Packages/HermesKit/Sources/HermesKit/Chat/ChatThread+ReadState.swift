@@ -32,6 +32,14 @@ extension TranscriptItem {
     }
 }
 
+/// The kinds of load that can settle a chat's opening (`placeLineAfterLoad`), as diagnostics name them.
+enum OpeningLoad: String {
+    case attach
+    case catchUp = "catch_up"
+    /// The full load after a catch-up that couldn't stand.
+    case reload
+}
+
 extension ChatThread {
     /// When the newest message that counts as unread arrived: a reply or a background task's answer.
     var newestUnreadable: Date? {
@@ -82,22 +90,42 @@ extension ChatThread {
         return newLines.opening(unread: unreadCount, since: lastViewed)
     }
 
-    /// The chat's first load since it came on screen, an attach or a catch-up after a drop, is the
-    /// one opening it: replies in it newer than the read time the chat had then are new, though
-    /// coming on screen marked them read, and the NEW line goes above the first. Shown from a copy
-    /// that lacked them (a notification tapped before the app was woken for it, a cold launch, a
-    /// stale saved copy), the chat had no line and opened at the end. A reply you watched arrive
-    /// or a message you sent drops that read time (`readBeforeLoad`), as does leaving the chat,
-    /// and so does this load; Mark as Unread's message keeps its line. `lineLoads` counts the
-    /// loads that leave a line placed since the chat came on screen, which iPhone opens at; one
-    /// kept from before you went away isn't.
-    func placeLineAfterLoad() {
+    /// The load that settles the opening: the first since the chat came on screen unattached that
+    /// isn't undone, an attach, a catch-up that ends, or the full load after one that couldn't
+    /// (`reload`). Replies in it newer than the read time the chat had then are new, though coming
+    /// on screen marked them read, and the NEW line goes above the first. Shown from a copy that
+    /// lacked them (a notification tapped before the app was woken for it, a cold launch, a stale
+    /// saved copy, a copy saved while a reply ran), the chat had no line and opened at the end.
+    /// Only you end the opening sooner: a reply you watched arrive, a message you sent, leaving the
+    /// chat (each drops `readBeforeLoad`), or a touch or Jump to Latest, which the conversation
+    /// keeps (`ConversationOpening.moved`). Mark as Unread's message keeps its line. `lineLoads`
+    /// counts the loads that leave a line placed since the chat came on screen, which iPhone opens
+    /// at; one kept from before you went away isn't.
+    func placeLineAfterLoad(_ load: OpeningLoad) {
         guard placesLineAfterLoad, let since = readBeforeLoad, isVisible else { return }
         readBeforeLoad = nil
-        guard newLine?.isReturnPoint != true else { return }
+        let tag = "chat=\(Trace.tag(contactID)) load=\(load.rawValue)"
+        guard newLine?.isReturnPoint != true else {
+            return Trace.event("chat.line", "\(tag) placed=0 skip=return_point")
+        }
         let news = state.items.count { $0.isNews && ($0.date ?? .distantPast) > since }
         newLines.cameOnScreen(unread: news, since: since)
         if newLines.placed { lineLoads += 1 }
+        Trace.event(
+            "chat.line",
+            Trace.fields(
+                tag, "news=\(news)", "placed=\(newLines.placed ? 1 : 0)", since == .distantFuture ? "skip=no_read_time" : "",
+                "line_loads=\(lineLoads)"))
+    }
+
+    /// A catch-up whose replayed rows would open the chat, though the read time it would compare
+    /// them with came from a read on another device since the link went: they're dated as they
+    /// arrive, not when they were said, so some may be what was read there. The full load decides.
+    func opensOnReplayedDates(missed: [GatewayEvent]) -> Bool {
+        guard placesLineAfterLoad, isVisible, !missed.isEmpty, let since = readBeforeLoad, since != .distantFuture,
+            let detachedAt, since > detachedAt, newLine?.isReturnPoint != true
+        else { return false }
+        return state.items.contains { $0.isNews && ($0.date ?? .distantPast) > since }
     }
 
     /// The chat on screen picked again, in the sidebar or from its tile: for one marked unread,
@@ -125,7 +153,10 @@ extension ChatThread {
             returnPoint = nil
         }
         // Read there before the load lands: no line above what was read.
-        if let since = readBeforeLoad { readBeforeLoad = max(since, date) }
+        if let since = readBeforeLoad, date > since {
+            readBeforeLoad = date
+            traceOpening("chat.read_kept_moved", "chat=\(Trace.tag(contactID)) why=adopted")
+        }
         guard date > lastViewed ?? .distantPast else { return }
         lastViewed = date
         let newer = state.items.filter { item in
