@@ -111,8 +111,22 @@ struct InlineLinkPhoneTests {
         let second = opener.open()
         #expect(first)
         #expect(!second)
-        #expect(!InlineLinkHit.messagePressBegins(startedOnLink: true))
-        #expect(InlineLinkHit.messagePressBegins(startedOnLink: false))
+        // A line whose baseline is 18 pt down a 22.8 pt box, as `Text.Layout` places it.
+        let box = CGRect(x: 10, y: 0, width: 80, height: 22.8)
+        let mid = InlineLinkHit.bandCenter(originY: 18, typographic: box)
+        let link = InlineLinkHit.Line(id: "a", rect: box, midY: mid, height: 22.8)
+        #expect(!InlineLinkHit.messageHoldBegins(at: CGPoint(x: 40, y: mid), lines: [link]))
+        #expect(InlineLinkHit.messageHoldBegins(at: CGPoint(x: 40, y: mid + 30), lines: [link]))
+    }
+
+    @Test func aTouchOnTheLineBelowALinkMissesAndTheLinksTopHits() {
+        let box = CGRect(x: 10, y: 0, width: 80, height: 22.8)
+        let mid = InlineLinkHit.bandCenter(originY: 18, typographic: box)
+        let link = InlineLinkHit.Line(id: "a", rect: box, midY: mid, height: 22.8)
+        // The words of the next line sit about one line pitch below this line's middle.
+        #expect(InlineLinkHit.link(at: CGPoint(x: 40, y: box.midY + 22.8), lines: [link]) == nil)
+        // 2 pt inside the link's top edge.
+        #expect(InlineLinkHit.link(at: CGPoint(x: 40, y: box.minY + 2), lines: [link]) == "a")
     }
 
     @Test func spokenWordsDropTheMarks() {
@@ -139,8 +153,12 @@ struct InlineLinkPhoneTests {
         var text = Links.detect(in: "I merged \(pull) into main. See \(page) today.")
         text = InlineLinkDisplay.shown(text, size: 17, ink: Theme.ink, mine: false, inCell: false, states: [:])
         let marked = FindHighlight(query: "docs-site", isCurrent: true).marked(text)
-        let markedText = String(marked.characters)
-        #expect(markedText.contains("\u{FFFC}"))
+        let linkRuns = marked.runs.filter { $0[WrittenLinkAttribute.self]?.written == pull }
+        #expect(!linkRuns.isEmpty)
+        #expect(linkRuns.allSatisfy { $0.backgroundColor != nil })
+        #expect(String(marked.characters).contains("\u{FFFC}"))
+        let pageRuns = marked.runs.filter { $0[WrittenLinkAttribute.self]?.written == page }
+        #expect(pageRuns.allSatisfy { $0.backgroundColor == nil })
         let blocks = FindText.reply(MarkdownBlock.parse("I merged \(pull) into main. See \(page) today."))
         let query = FindHighlight(query: "docs-site", isCurrent: true)
         let written = "I merged \(pull) into main. See \(page) today."
@@ -153,11 +171,47 @@ struct InlineLinkPhoneTests {
         #expect(String(words.characters).contains("dashboard"))
     }
 
-    private func expectedColor(_ link: InlineLink, status: TrackedLinkStatus?) -> Color {
-        switch link.kind {
-        case .page, .issue: Theme.secondaryInk
-        case .pullRequest, .linearIssue:
-            status?.state == .open ? Theme.openLink : TrackedLinkChip.color(for: status?.state)
+    @Test func everyIconReservesTheSameSlot() {
+        let metrics = InlineLinkDisplay.Metrics(size: 17)
+        let slot = InlineLinkDisplay.reservedSlot(size: 17)
+        let icons = ["globe", "smallcircle.filled.circle", "arrow.triangle.merge"]
+        let own = icons.map { symbol in
+            metrics.bearing
+                + InlineLinkDisplay.inkWidth(of: symbol, size: 17, pull: symbol.hasPrefix("arrow"))
+                + metrics.gap
         }
+        // A globe and a merge arrow do not share an ink width, so a slot cut to each icon
+        // would start the three labels at three distances.
+        #expect(Set(own).count > 1)
+        #expect(icons.map { _ in metrics.slot } == [slot, slot, slot])
+        #expect(slot == metrics.bearing + InlineLinkDisplay.widestInk(size: 17) + metrics.gap)
+        #expect(own.allSatisfy { $0 <= slot })
+    }
+
+    @Test func voiceOverOffersTheReplyThenEachLink() {
+        let bounds = CGRect(x: 0, y: 0, width: 300, height: 46)
+        let first = InlineLinkHit.Line(
+            id: "page", rect: CGRect(x: 10, y: 0, width: 80, height: 22.8), midY: 11.4, height: 22.8)
+        let second = InlineLinkHit.Line(
+            id: "pull", rect: CGRect(x: 10, y: 22.8, width: 60, height: 22.8), midY: 34.2, height: 22.8)
+        let items = InlineLinkSpeech.items(
+            reading: "See docs.example.com/write and #128.", bounds: bounds, lines: [second, first],
+            names: ["page": "docs.example.com/write", "pull": "Pull request 128"])
+        #expect(items.count == 3)
+        #expect(items[0].name == "See docs.example.com/write and #128.")
+        #expect(!items[0].isLink)
+        #expect(items[1].name == "docs.example.com/write" && items[1].isLink)
+        #expect(items[2].name == "Pull request 128" && items[2].isLink)
+        #expect(items[1].trait == .link && items[2].trait == .link)
+        #expect(items[0].trait == nil)
+        #expect(bounds.contains(items[1].frame) && bounds.contains(items[2].frame))
+        #expect(items[1].frame.width > 0 && items[1].frame.height > 0)
+        // A padded rectangle that starts left of the text is cut back to the text.
+        let padded = InlineLinkHit.Line(
+            id: "edge", rect: CGRect(x: -2.27, y: 0, width: 40, height: 22.8), midY: 11.4, height: 22.8)
+        let edge = InlineLinkSpeech.items(
+            reading: "See the issue.", bounds: bounds, lines: [padded], names: ["edge": "#254"])
+        #expect(edge.count == 2 && edge[1].isLink && edge[1].name == "#254")
+        #expect(bounds.contains(edge[1].frame))
     }
 }

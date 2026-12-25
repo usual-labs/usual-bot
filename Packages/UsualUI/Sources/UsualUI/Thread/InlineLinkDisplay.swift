@@ -2,8 +2,14 @@ import Foundation
 import HermesKit
 import SwiftUI
 
+#if canImport(AppKit)
+    import AppKit
+#else
+    import UIKit
+#endif
+
 /// A link as a reply shows it on iPhone: the same icon, joiner and label as the Mac's text view.
-/// Platform-free so the Mac's tests can read the decisions.
+/// The Mac's tests can read the decisions; measuring a symbol's ink uses AppKit or UIKit.
 enum InlineLinkDisplay {
     static let object = "\u{FFFC}"
     static let joiner = "\u{2060}"
@@ -18,7 +24,8 @@ enum InlineLinkDisplay {
         var gap: CGFloat { size * 4 / 15 }
         var bearing: CGFloat { size / 30 }
         var symbol: CGFloat { box * 0.88 }
-        var slot: CGFloat { bearing + box + gap }
+        /// One slot for every icon: bearing, the widest ink those icons show, and the gap.
+        var slot: CGFloat { InlineLinkDisplay.reservedSlot(size: size) }
         var underlineThickness: CGFloat { 1.13 * scale }
         var underlineTop: CGFloat { 2.83 * scale }
         var touchPad: CGFloat { size * 2 / 15 }
@@ -282,6 +289,117 @@ enum InlineLinkDisplay {
         }
         if let repo, made?.kind == .pullRequest || made?.kind == .issue { return (label, repo) }
         return (label, "")
+    }
+
+    /// Bearing, the widest ink of the icons a reply can show, and the gap. The same width for
+    /// every icon, so each label starts at one distance and `TableZoom` can assume it.
+    static func reservedSlot(size: CGFloat) -> CGFloat {
+        let metrics = Metrics(size: size)
+        return metrics.bearing + widestInk(size: size) + metrics.gap
+    }
+
+    /// The widest ink among a globe, an issue's circle and a pull request's arrows, at `size`.
+    static func widestInk(size: CGFloat) -> CGFloat {
+        let symbols = ["globe", "smallcircle.filled.circle", "arrow.triangle.pull", "arrow.triangle.merge"]
+        return symbols.map { inkWidth(of: $0, size: size, pull: $0.hasPrefix("arrow.triangle")) }.max()
+            ?? Metrics(size: size).box
+    }
+
+    /// A symbol's ink across, measured from its pixels: the image is wider than a narrow arrow.
+    static func inkWidth(of symbol: String, size: CGFloat, pull: Bool) -> CGFloat {
+        symbolInk(of: symbol, size: size, pull: pull).width
+    }
+
+    /// Where a symbol's ink sits in its image, so the gap before the label can be the same
+    /// for a narrow arrow and a globe.
+    struct SymbolInk: Equatable {
+        var imageWidth: CGFloat
+        var minX: CGFloat
+        var width: CGFloat
+    }
+
+    static func symbolInk(of symbol: String, size: CGFloat, pull: Bool) -> SymbolInk {
+        let metrics = Metrics(size: size)
+        let key = "\(symbol) \(metrics.symbol) \(pull)"
+        inkLock.lock()
+        let known = inkCache[key]
+        inkLock.unlock()
+        if let known { return known }
+        let found =
+            measureInk(symbol, pointSize: metrics.symbol, pull: pull)
+            ?? SymbolInk(imageWidth: metrics.box, minX: 0, width: metrics.box)
+        inkLock.lock()
+        inkCache[key] = found
+        inkLock.unlock()
+        return found
+    }
+
+    private static let inkLock = NSLock()
+    nonisolated(unsafe) private static var inkCache: [String: SymbolInk] = [:]
+
+    private static func measureInk(_ symbol: String, pointSize: CGFloat, pull: Bool) -> SymbolInk? {
+        #if canImport(AppKit)
+            let weight: NSFont.Weight = pull ? .semibold : .medium
+            let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
+            guard
+                let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(configuration)
+            else { return nil }
+            let imageWidth = image.size.width
+            let scale: CGFloat = 4
+            let width = Int((image.size.width * scale).rounded(.up))
+            let height = Int((image.size.height * scale).rounded(.up))
+            guard width > 0, height > 0,
+                let bitmap = NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                    bytesPerRow: 0, bitsPerPixel: 0),
+                let context = NSGraphicsContext(bitmapImageRep: bitmap)
+            else { return nil }
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = context
+            image.draw(in: NSRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
+            NSGraphicsContext.restoreGraphicsState()
+            var columns: [Int] = []
+            for y in 0..<height {
+                for x in 0..<width where (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.25 {
+                    columns.append(x)
+                }
+            }
+            guard let left = columns.min(), let right = columns.max() else { return nil }
+            return SymbolInk(
+                imageWidth: imageWidth, minX: CGFloat(left) / scale,
+                width: CGFloat(right + 1 - left) / scale)
+        #else
+            let weight: UIImage.SymbolWeight = pull ? .semibold : .medium
+            let configuration = UIImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
+            guard let image = UIImage(systemName: symbol, withConfiguration: configuration) else { return nil }
+            let imageWidth = image.size.width
+            let scale: CGFloat = 4
+            let width = Int((image.size.width * scale).rounded(.up))
+            let height = Int((image.size.height * scale).rounded(.up))
+            guard width > 0, height > 0 else { return nil }
+            var pixels = [UInt8](repeating: 0, count: width * height * 4)
+            guard
+                let context = CGContext(
+                    data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return nil }
+            UIGraphicsPushContext(context)
+            image.draw(in: CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
+            UIGraphicsPopContext()
+            var columns: [Int] = []
+            for y in 0..<height {
+                for x in 0..<width where pixels[(y * width + x) * 4 + 3] > 64 {
+                    columns.append(x)
+                }
+            }
+            guard let left = columns.min(), let right = columns.max() else { return nil }
+            return SymbolInk(
+                imageWidth: imageWidth, minX: CGFloat(left) / scale,
+                width: CGFloat(right + 1 - left) / scale)
+        #endif
     }
 
     static func repository(of url: URL) -> String? {
