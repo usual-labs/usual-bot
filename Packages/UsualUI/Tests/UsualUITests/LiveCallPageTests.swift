@@ -178,8 +178,9 @@ struct LiveCallPageTests {
         #expect(json(context, "posted.map(m => m.type)").hasSuffix(#""unsupported","closed"]"#))
     }
 
-    /// A refusal before any words came back: the call can't be working, so it ends, naming our event.
-    @Test func aRefusalBeforeTheCallIsAliveEndsItAndNamesTheEvent() throws {
+    /// A refused request before any words came back is traced; the call goes on. The 12 s
+    /// watchdog still ends a call that never answers.
+    @Test func aRefusalBeforeWordsDoesntEndTheCallAndNamesTheEvent() throws {
         let context = try page(protocol: "frameless_bidi")
         context.evaluateScript(
             """
@@ -187,9 +188,86 @@ struct LiveCallPageTests {
             receive({type:'error',error:{type:'invalid_request_error',code:'invalid_value',message:"Invalid value: 'ses...end'",event_id:'say_1'}})
             """)
         #expect(
-            posted(context, "error")
-                == #"[{"type":"error","code":"invalid_value","kind":"invalid_request_error","rejected":"session.context.append","refused":true,"fatal":true,"message":"Invalid value: 'ses...end'"}]"#
+            json(context, "posted.filter(m => m.type === 'error').map(m => [m.rejected, m.refused, m.fatal, m.ends])")
+                == #"[["session.context.append",true,false,""]]"#
         )
+        #expect(posted(context, "closed") == "[]")
+    }
+
+    /// A server error that isn't sign-in or a limit doesn't end the call before words either.
+    @Test func aServerErrorBeforeWordsDoesntEndTheCall() throws {
+        let context = try page(protocol: "")
+        context.evaluateScript(
+            "receive({type:'error',error:{type:'server_error',code:'server_error',message:'boom'}})")
+        #expect(json(context, "posted.filter(m => m.type === 'error').map(m => [m.fatal, m.ends])") == #"[[false,""]]"#)
+        #expect(posted(context, "closed") == "[]")
+    }
+
+    /// Sign-in, nested or at the top level, ends a call that hasn't spoken yet.
+    @Test func aSignInErrorBeforeWordsEndsTheCall() throws {
+        let nested = try page(protocol: "")
+        nested.evaluateScript(
+            "receive({type:'error',error:{type:'authentication_error',code:'invalid_api_key',message:'Incorrect API key'}})"
+        )
+        #expect(
+            json(nested, "posted.filter(m => m.type === 'error').map(m => [m.fatal, m.ends])")
+                == #"[[true,"signin"]]"#)
+
+        let top = try page(protocol: "frameless_bidi")
+        top.evaluateScript("receive({type:'error',code:'invalid_api_key',message:'Incorrect API key'})")
+        #expect(
+            json(top, "posted.filter(m => m.type === 'error').map(m => [m.fatal, m.ends])")
+                == #"[[true,"signin"]]"#)
+    }
+
+    /// A quota or rate-limit error ends a call that hasn't spoken yet.
+    @Test func aLimitErrorBeforeWordsEndsTheCall() throws {
+        let quota = try page(protocol: "")
+        quota.evaluateScript(
+            "receive({type:'error',error:{type:'insufficient_quota',code:'insufficient_quota',message:'You exceeded your quota'}})"
+        )
+        #expect(
+            json(quota, "posted.filter(m => m.type === 'error').map(m => [m.fatal, m.ends])")
+                == #"[[true,"limit"]]"#)
+
+        let rate = try page(protocol: "frameless_bidi")
+        rate.evaluateScript("receive({type:'error',code:'rate_limit_exceeded',message:'Rate limit'})")
+        #expect(
+            json(rate, "posted.filter(m => m.type === 'error').map(m => [m.fatal, m.ends])")
+                == #"[[true,"limit"]]"#)
+    }
+
+    /// After words, a sign-in or limit error is reported and the call goes on.
+    @Test func aSignInOrLimitErrorAfterWordsDoesntEndTheCall() throws {
+        let context = try page(protocol: "")
+        context.evaluateScript(
+            """
+            receive({type:'session.input_transcript.delta',delta:' Hello',end_ms:500})
+            receive({type:'error',error:{type:'authentication_error',code:'invalid_api_key',message:'Incorrect API key'}})
+            receive({type:'error',error:{type:'insufficient_quota',code:'insufficient_quota',message:'quota'}})
+            """)
+        #expect(
+            json(context, "posted.filter(m => m.type === 'error').map(m => [m.fatal, m.ends])")
+                == #"[[false,"signin"],[false,"limit"]]"#)
+        #expect(posted(context, "closed") == "[]")
+    }
+
+    @Test func aSignInErrorSaysToSignInAgain() {
+        #expect(
+            LiveCall.liveErrorText(ends: "signin", reason: "Incorrect API key")
+                == String(
+                    localized:
+                        "GPT-Live couldn't sign in (Incorrect API key). Sign in again, or choose another engine in call settings."
+                ))
+    }
+
+    @Test func aLimitErrorSaysToTryAgainLater() {
+        #expect(
+            LiveCall.liveErrorText(ends: "limit", reason: "You exceeded your quota")
+                == String(
+                    localized:
+                        "GPT-Live's limit is reached (You exceeded your quota). Try again later, or choose another engine in call settings."
+                ))
     }
 
     /// Once words came back the call works: a refused late append (a finished hand-off's) is

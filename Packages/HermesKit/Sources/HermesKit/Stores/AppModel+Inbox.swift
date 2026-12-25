@@ -80,4 +80,14 @@ extension AppModel {
         alert.inboxResult = result.id
         agentAlerted?(contact, alert)
     }
+
+    /// A tapped Inbox-result notification: the Mac opens the Inbox; iPhone opens the Bot's chat.
+    public func openRoutineResultNotification(from contact: Contact.ID) {
+        #if os(iOS)
+            requestedInbox = false
+            requestedContactID = contact
+        #else
+            requestedInbox = true
+        #endif
+    }
 }

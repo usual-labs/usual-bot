@@ -111,7 +111,9 @@
                 #expect(!widths.isEmpty)
                 for (row, width) in widths {
                     let heldAt = try #require(held[row], "row \(row) has a held width but isn't held")
-                    #expect(width == Theme.columnWidth * Zoom.factor(heldAt), "row \(row) held at \(width), \(heldAt)")
+                    // On whole points: the column at 110 % is 844.8, laid out at 845.
+                    let column = Theme.columnWidth * Zoom.factor(heldAt)
+                    #expect(abs(width - column) < 0.5, "row \(row) held at \(width), \(heldAt)")
                 }
                 for row in rows { #expect(widths[row] == Theme.columnWidth * Zoom.factor(old)) }
                 #expect(scroll.anchor?.laidOut().width == Theme.columnWidth * Zoom.factor(zoom))

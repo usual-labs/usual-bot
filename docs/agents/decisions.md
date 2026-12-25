@@ -441,8 +441,9 @@ read at Hermes `2bd378ed1b`.
   last column read left-heavy), and a column never narrows past its longest word (nor under 90 pt):
   a table whose words don't fit scrolls sideways instead of breaking one mid-letter. iPhone's
   table widths are the owner's own pick and keep the old rules (`TableLayout.macRules`), as does
-  the expanded view on both. On iPhone a table that scrolls pins its first column; the widths
-  rules are unchanged. Touch and hold on that card adds Copy Table and Expand to the message's menu.
+  the expanded view on both. On iPhone a table that scrolls does so as one piece; the owner tried
+  a pinned first column and removed it on 25 December 2026. The widths rules are unchanged. Touch
+  and hold on that card adds Copy Table and Expand to the message's menu.
 - **No Sources row under a reply** (removed December 2026, the owner's call: a row of page cards
   under every searched answer took too much attention). Links are inline in the reply's text instead
   (below). What the Bot searched and read shows only as its tool rows in the Advanced view. An
@@ -683,14 +684,16 @@ read at Hermes `2bd378ed1b`.
   rather than opening it as the Live API.
 - **The greeting waits for `session.started`**, as Hermes does. Not verified: whether a frameless
   call sends it, so there the open data channel counts as the start 2 s after it opens.
-- **A GPT-Live call never sits silent.** Any error before words have come back ends the call with
-  the reason; after that, errors are only traced, as Hermes and the Live API carry on (a finished
-  hand-off's late append is refused on calls that work). With no words and no voice back 12 s
-  after the later of the greeting and your first speech (five 100 ms frames above about -30 dBFS
-  RMS, so room noise doesn't count), the call ends with "isn't answering". The Bot's voice counts
-  once the track plays: half a second over the floor the dots use for it speaking, so a voice
-  whose transcripts don't decode isn't cut. It stops only the watchdog; an error still ends the
-  call until words come back.
+- **A GPT-Live call never sits silent.** An error before words have come back ends the call only
+  when it is a sign-in error or a limit error; a refused request, and any other error, is traced
+  and the call goes on. Hermes's own client ends a call on none of them. After words, errors are
+  only traced, as Hermes and the Live API carry on (a finished hand-off's late append is refused
+  on calls that work). With no words and no voice back 12 s after the later of the greeting and
+  your first speech (five 100 ms frames above about -30 dBFS RMS, so room noise doesn't count),
+  the call ends with "isn't answering". The Bot's voice counts once the track plays: half a
+  second over the floor the dots use for it speaking, so a voice whose transcripts don't decode
+  isn't cut. It stops only the watchdog; a refused request or another error that isn't sign-in
+  or a limit no longer ends the call before words.
 - **The voice is muted until the session shows it's live:** `session.started`, or words or a
   hand-off from the call, and again at hang-up. A frameless channel opening isn't enough: the
   owner's subscription call opened and played only steady static. The cost is possibly the first
@@ -1631,7 +1634,7 @@ read at Hermes `2bd378ed1b`.
   has no export for one. Writing our own would be a second renderer to keep in step with Hermes's.
 - **Mac: File › Export Chat (⇧⌘E) and Window › Library (⇧⌘L).** The sidebar footer's Library
   button left in December 2026, when the footer became two buttons (the developer's call). iPhone: Export in the chat's
-  **…** menu, Library at the top of the chat list. Neither is in the ⌥Space panel: it's for a
+  **…** menu. The Library was removed from iPhone on 25 December 2026 at the owner's word. Neither is in the ⌥Space panel: it's for a
   quick message.
 
 ## Finding in a chat
@@ -1647,6 +1650,7 @@ read at Hermes `2bd378ed1b`.
 - **⌘F finds in the open chat or room;** ⌘K stays the search across chats, and ⌘F falls back to
   it when no chat is open. ⌘G and ⇧⌘G go further back and forward, as Return and Shift-Return do
   in the bar.
+- **Mac Find and ⌘K colour the field's own placeholder `Theme.macPlaceholderInk`** (light `#4E4E4E`, dark `#9E9E9E`), because `secondaryInk` drew under 4.5:1 on Search's light fill and this stays lighter than typed text; a drawn placeholder was dropped after it stayed under a half-typed accent that AppKit already hides the field's own placeholder for.
 - **Find matches the query as one phrase; ⌘K matches every word in any order.** Find is for
   "where did it say this", and readers expect Safari's, Notes' and Telegram's Find: the characters
   as typed, ignoring case, accents and width, any white space for any white space, starting or
@@ -1796,11 +1800,11 @@ read at Hermes `2bd378ed1b`.
   gateway that stores updates as they come keeps it readable. Continuity is sent as the whole
   `context_from` list, so other routines it reads from stay.
 - **One place for every Bot's routines.** The Mac gets a window (`RoutinesWindow`, the sidebar's
-  clock button, Go › Routines) rather than a sidebar row, so the sidebar's roles stay chats only;
-  iPhone gets a sheet from the chat list. A routine opens in a side panel on the Mac, in the
+  clock button, Go › Routines) rather than a sidebar row, so the sidebar's roles stay chats only.
+  Routines and the Library were removed from iPhone on 25 December 2026 at the owner's word. A routine opens in a side panel on the Mac, in the
   window and in place of a Bot's Routines page alike (`RoutinePanel`, `RoutineForm`), never as a
-  sheet over the chat; iPhone keeps sheets. The week view is a day-by-day list rather than a
-  seven-column grid: it fits iPhone, the panel's width and VoiceOver. Its times are worked out on
+  sheet over the chat. The week view is a day-by-day list rather than a
+  seven-column grid: it fits the panel's width and VoiceOver. Its times are worked out on
   the device (`RoutineWeek`), as Hermes would from each schedule; a schedule it can't read shows only
   its next run.
 - **Run Now doesn't hold the routine.** The trigger route still answers when the run ends, but the
@@ -1817,7 +1821,9 @@ read at Hermes `2bd378ed1b`.
   (`RoutineLine`), with the first lines and Show All when it's long. It was a folded line like a
   background command's, and a user missed days of briefs behind it: for many Bots the routine's
   output is the main thing they send. **Show routine results in full** in Settings › General
-  (on by default) folds them back into that line, for Bots whose routines are noise.
+  (on by default) folds them back into that line, for Bots whose routines are noise. Opening
+  that line shows the output as a reply, on the same edge and width, not on the rail other
+  folded rows use.
 - **A result the Bot answered with silence counts as unread, with no alert** (`GatewayTurn.news`).
   Otherwise it arrives with no sign at all. A result the Bot did answer is news only through that
   reply, which notifies as any reply does; the plugin stays quiet for routines, so one run never
@@ -1835,7 +1841,8 @@ read at Hermes `2bd378ed1b`.
 - **A new Inbox result notifies from the app, while it's connected.** The plugin skips cron
   sessions, so nothing would say it otherwise. Like Hermes's Desktop, only results that finish
   after the first read of the Inbox are news, so nothing replays on launch or reconnect. The
-  notification opens the Inbox (`requestedInbox`), not the Bot's chat, which doesn't hold it.
+  On the Mac the notification opens the Inbox (`requestedInbox`), not the Bot's chat, which doesn't hold it.
+  On iPhone it opens that Bot's chat, or the Chats list if the Bot isn't found: the Inbox isn't on iPhone.
 - **"Send results to" lists only what Hermes offers.** `/api/cron/delivery-targets` lists "local",
   each profile's Bot Chat and the connected messaging apps; the editor shows its own Inbox (where
   the Bot has one), This chat and Past runs only, then the apps with a home channel

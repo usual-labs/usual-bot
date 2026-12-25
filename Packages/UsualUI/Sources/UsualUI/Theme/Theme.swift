@@ -100,6 +100,12 @@ public enum Theme {
         /// empty box doesn't read as a draft (5.2:1 on the message box). The Mac keeps the system's.
         static let placeholderInk = Color(light: 0x6B6B6B, dark: 0x9E9E9E)
     #endif
+    #if os(macOS)
+        /// Find and ⌘K placeholders. Light `#4E4E4E`: `secondaryInk` drew at 4.06:1 on Search's
+        /// `#E7E7E7` fill. Dark stays `#9E9E9E`, which already reads on both fields. Still short of
+        /// typed `ink`, so an empty field doesn't look filled in.
+        static let macPlaceholderInk = Color(light: 0x4E4E4E, dark: 0x9E9E9E)
+    #endif
     /// ✕ and Stop on the Mac while you dictate: a clear step from the box, so `ink` on it reads as
     /// a button to press (5.0:1 dark, the mockup's; the idle buttons' fill gave 2.9:1).
     static let takeButton = Color(light: 0xCACAD0, dark: 0x666666)
