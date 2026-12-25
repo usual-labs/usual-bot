@@ -36,21 +36,19 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
 
 ## Merging
 
-Pull requests merge through GitHub's merge queue. The queue tests each one on top of main and the
-pull requests ahead of it, runs CI's macOS job there (on a `gh-readonly-queue/main/…` branch), and
-squashes it into main only if `build` passes. With the repository variable
-`MAC_ON_PULL_REQUESTS=false`, pull requests and pushes to main run only the Linux jobs, so the queue
-is the one macOS run per merge; delete the variable to run it on both again.
+We merge fast and fix after. A pull request runs only the Linux jobs (what changed, and the web
+client and its image when something it reads changed), so it is **not** tested on macOS by CI
+before it merges: run `scripts/check.sh` locally first, the only check on macOS before the merge.
+CI's macOS job runs after the merge, on the push to main; a newer push cancels an older run still
+going, so a burst of merges costs one macOS run, on the newest commit. When main goes red, fix it
+or revert the pull request that broke it.
 
 ```sh
-gh pr merge <n> --match-head-commit <sha>
+gh pr merge <n> --squash --match-head-commit <sha>
 ```
 
-adds pull request `<n>` to the queue, or turns on auto-merge to queue it once its checks pass, and
-refuses if its head is no longer `<sha>`, so what's queued is what you reviewed. A new push takes a
-pull request out of the queue, as does **Remove from queue** on its page. If `build` fails in the
-queue, the pull request leaves it; fix it or re-run, and queue it again. `--admin` merges past the
-queue and untested on macOS: don't.
+merges pull request `<n>` once `build` passes, and refuses if its head is no longer `<sha>`, so
+what merges is what you reviewed.
 
 ## Versions and builds
 
