@@ -106,6 +106,12 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   day, and the date line (24 pt at 125 %) to another row. A test that lays out a second window
   of a demo to compare row heights with makes both from one `now` (`StagedZoomFarJumpTests`):
   otherwise it fails only on a slow run at one time of day, as two rows swapping a date line.
+- **Tests: scroll a Mac transcript as a hand does, not by moving its clip view.** On a developer's
+  Mac (25 December 2026) `clip.scroll(to:)` on `TranscriptScrollView` left the Ops demo chat at its
+  end, while the same test passed on CI's runner; why the move was put back there isn't known. Use
+  `startLiveScroll`, `scroll(toOffset:)` and `endLiveScroll` (`FarJumpTests`,
+  `PictureViewerWindowTests`), for a bounded number of turns. Whether keys or VoiceOver moving the
+  clip are also put back in that chat hasn't been checked.
 - **Tests: a Find bar opening in one window takes the keyboard from a field in another.** The
   bar asks for focus as it appears (`@FocusState`), and in the test run's windows, none of them
   key, SwiftUI then unfocuses Find or the message box in any other window (seen between two
