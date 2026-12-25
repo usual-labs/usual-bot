@@ -297,95 +297,62 @@ struct TranscriptWindowTests {
         #expect(!earlier)
     }
 
-    /// Coming back to the end after scrolling up: the newest page, even when nothing later was
-    /// missing. Rooms use the same window.
-    @Test func comingBackToTheEndKeepsTheNewestPage() {
+    /// Coming back to the end keeps the rows from the one the kept screens reach, not only the
+    /// newest page. A NEW line above that is left, and comes back as the reader scrolls up.
+    @Test func comingBackToTheEndKeepsTheRowsTheScreensReach() {
         let items = items(0..<100)
         var window = TranscriptWindow()
         window.reset(items)
         while window.showEarlier(TranscriptWindow.page, in: items) {}
         #expect(window.start(in: items) == 0)
-        window.backAtEnd(items)
-        #expect(window.start(in: items) == 100 - TranscriptWindow.first)
+        let kept = window.keep(from: 70, in: items)
+        #expect(kept)
+        #expect(window.start(in: items) == 70)
+        #expect(window.start(in: items, including: 40) == 70)
         #expect(!window.hasLater(in: items))
-        // The reader can scroll up again, page by page.
         let earlier = window.showEarlier(TranscriptWindow.page, in: items)
         #expect(earlier)
-        #expect(window.start(in: items) == 100 - TranscriptWindow.first - TranscriptWindow.page)
+        #expect(window.start(in: items) == 70 - TranscriptWindow.page)
     }
 
-    /// Coming back to the end is the way back: the newest page, and not up to a NEW line or a
-    /// search hit far above, which would build every row between. A jump after that is kept in
-    /// view again, as after the way back. As the chat opens, the line is kept (`reset`).
-    @Test func aSearchJumpAndTheNewLineStayAfterComingBackToTheEnd() {
+    /// A reload that follows the end builds the newest page and does not reach up to a NEW line
+    /// far above. The opening still holds that line (`reset`).
+    @Test func aReloadAtTheEndDoesNotReachUpToAFarNewLine() {
         let items = items(0..<100)
-        let line = 40
+        let line = 10
+        var opening = TranscriptWindow()
+        opening.reset(items)
+        #expect(opening.start(in: items, including: line) == line)
         var window = TranscriptWindow()
-        window.reset(items)
-        #expect(window.start(in: items, including: line) == line)
-        while window.showEarlier(TranscriptWindow.page, in: items) {}
-        window.backAtEnd(items)
-        let newest = 100 - TranscriptWindow.first
-        #expect(window.start(in: items, including: 12) == newest)
-        #expect(window.start(in: items, including: line) == newest)
-        // Near the newest page, a jump joins what's shown, as after the way back.
-        window.go(to: newest - 4, in: items)
-        #expect(window.start(in: items, including: newest - 4) == newest - 4)
-        // iPhone's jump doesn't make a window of its own: what's shown widens to the message.
-        window.backAtEnd(items)
-        window.go(to: 10, in: items, apart: false)
-        #expect(window.start(in: items, including: 10) == 10)
+        window.followEnd(items)
+        #expect(window.start(in: items, including: line) == 100 - TranscriptWindow.first)
     }
 
-    /// Undo can remove the first item the newest page was held at.
-    @Test func undoAfterComingBackToTheEndStartsAtTheItemNowThere() {
-        var window = TranscriptWindow()
-        let opened = items(0..<40)
-        window.reset(opened)
-        while window.showEarlier(TranscriptWindow.page, in: opened) {}
-        window.backAtEnd(opened)
-        let first = 40 - TranscriptWindow.first
-        let without = items((0..<40).filter { $0 != first })
-        #expect(window.start(in: without) == first)
-    }
-
-    /// While the reader stays at the end, rows well above the newest page are given back, down
-    /// to the bound. Scrolled up, or still scrolling, nothing is dropped. Rooms use the same window.
-    @Test func stayingAtTheEndDropsRowsWellAboveTheNewestPage() {
+    /// After a drop, scrolling up brings the earlier rows back page by page, and the first
+    /// message is still reachable.
+    @Test func afterADropScrollingUpStillReachesTheFirstMessage() {
         let items = items(0..<200)
         var window = TranscriptWindow()
         window.reset(items)
         while window.showEarlier(TranscriptWindow.page, in: items) {}
+        let kept = window.keep(from: 140, in: items)
+        #expect(kept)
+        var pages = 0
+        while window.showEarlier(TranscriptWindow.page, in: items) { pages += 1 }
+        #expect(pages > 1)
         #expect(window.start(in: items) == 0)
-        let dropped = window.dropAboveNewestPage(in: items, followingEnd: true, scrolling: false)
-        #expect(dropped > 0)
-        let kept = items.count - window.start(in: items)
-        #expect(kept <= TranscriptWindow.first + TranscriptWindow.aboveEnd)
-        #expect(kept >= TranscriptWindow.first)
-        // The reader can scroll up again, page by page.
-        let start = window.start(in: items)
-        let earlier = window.showEarlier(TranscriptWindow.page, in: items)
-        #expect(earlier)
-        #expect(window.start(in: items) == start - TranscriptWindow.page)
-        var reading = window
-        while reading.showEarlier(TranscriptWindow.page, in: items) {}
-        let before = reading.start(in: items)
-        #expect(reading.dropAboveNewestPage(in: items, followingEnd: false, scrolling: false) == 0)
-        #expect(reading.start(in: items) == before)
-        #expect(reading.dropAboveNewestPage(in: items, followingEnd: true, scrolling: true) == 0)
-        #expect(reading.start(in: items) == before)
     }
 
-    /// Undo can remove the first item a drop left at the start.
-    @Test func undoAfterDroppingRowsAboveTheEndStartsAtTheItemNowThere() {
-        let opened = items(0..<200)
+    /// Undo can remove the first item a keep left at the start.
+    @Test func undoAfterKeepingRowsStartsAtTheItemNowThere() {
+        let opened = items(0..<40)
         var window = TranscriptWindow()
         window.reset(opened)
         while window.showEarlier(TranscriptWindow.page, in: opened) {}
-        _ = window.dropAboveNewestPage(in: opened, followingEnd: true, scrolling: false)
-        let first = window.start(in: opened)
-        let without = items((0..<200).filter { $0 != first })
-        #expect(window.start(in: without) == first)
+        let kept = window.keep(from: 20, in: opened)
+        #expect(kept)
+        let without = items((0..<40).filter { $0 != 20 })
+        #expect(window.start(in: without) == 20)
     }
 
     /// The found message's highlight reaches only its own row; the rest hear nothing change. By

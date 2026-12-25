@@ -291,69 +291,92 @@ struct ConversationScrollTests {
         #expect(state.followsEnd)
     }
 
-    /// Jump to latest, or a message sent, after scrolling up: the window is asked for the newest
-    /// page, even though the newest rows were never left out.
-    @Test func comingBackToTheEndAsksForTheNewestPage() {
-        var state = ConversationScrollState()
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
-        _ = state.scrollingByHand(true)
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 400))
-        _ = state.scrollingByHand(false)
-        #expect(!state.followsEnd)
-        _ = state.jumpToEnd()
-        #expect(state.followsEnd)
-        let asked = state.takeNewestPageAsk()
-        #expect(asked)
-        let again = state.takeNewestPageAsk()
-        #expect(!again)
-    }
+    #if os(macOS)
+        /// Jump to latest, or a message sent, after scrolling up: rows beyond the kept screens go.
+        @Test func comingBackToTheEndAsksForTheKeptScreens() {
+            var state = ConversationScrollState(reach: 3)
+            _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+            _ = state.scrollingByHand(true)
+            _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 400))
+            _ = state.scrollingByHand(false)
+            #expect(!state.followsEnd)
+            _ = state.jumpToEnd()
+            #expect(state.followsEnd)
+            let asked = state.takeKeptScreensAsk()
+            #expect(asked)
+            let again = state.takeKeptScreensAsk()
+            #expect(!again)
+        }
 
-    /// Scrolling down to the end by hand and staying there asks too. Still scrolling does not.
-    @Test func scrollingDownToTheEndAsksOnceTheGestureEnds() {
-        var state = ConversationScrollState()
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
-        _ = state.scrollingByHand(true)
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 400))
-        let whileUp = state.takeNewestPageAsk()
-        #expect(!whileUp)
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
-        let whileScrolling = state.takeNewestPageAsk()
-        #expect(!whileScrolling)
-        _ = state.scrollingByHand(false)
-        #expect(state.followsEnd)
-        let settled = state.takeNewestPageAsk()
-        #expect(settled)
-    }
+        /// Arriving at the end by scrolling asks once the gesture ends. Still scrolling does not.
+        @Test func scrollingDownToTheEndAsksOnceTheGestureEnds() {
+            var state = ConversationScrollState(reach: 3)
+            _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+            _ = state.scrollingByHand(true)
+            _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 400))
+            let whileUp = state.takeKeptScreensAsk()
+            #expect(!whileUp)
+            _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+            let whileScrolling = state.takeKeptScreensAsk()
+            #expect(!whileScrolling)
+            _ = state.scrollingByHand(false)
+            #expect(state.followsEnd)
+            let settled = state.takeKeptScreensAsk()
+            #expect(settled)
+        }
 
-    /// A kept chat hidden at its end gives its rows back. Left scrolled up, it keeps them.
-    @Test func aHiddenChatAtItsEndGivesRowsBackAndOneLeftScrolledUpDoesNot() {
-        var atEnd = ConversationScrollState()
-        _ = atEnd.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
-        #expect(atEnd.followsEnd)
-        #expect(atEnd.givesRowsBackWhenHidden())
-        var scrolled = ConversationScrollState()
-        _ = scrolled.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
-        _ = scrolled.scrollingByHand(true)
-        _ = scrolled.update(.init(contentHeight: 5_000, height: 700, offset: 400))
-        _ = scrolled.scrollingByHand(false)
-        #expect(!scrolled.followsEnd)
-        #expect(!scrolled.givesRowsBackWhenHidden())
-    }
+        /// A reader who scrolls up 60 pt and comes straight back asks for the kept screens.
+        @Test func scrollingUpSixtyPointsAndBackAsksForTheKeptScreens() {
+            var state = ConversationScrollState(reach: 3)
+            _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+            _ = state.scrollingByHand(true)
+            _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_240))
+            _ = state.scrollingByHand(false)
+            #expect(!state.followsEnd)
+            _ = state.scrollingByHand(true)
+            _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+            _ = state.scrollingByHand(false)
+            #expect(state.followsEnd)
+            let asked = state.takeKeptScreensAsk()
+            #expect(asked)
+        }
 
-    /// Rows above the end are dropped only while following it, not while scrolling or reading up.
-    @Test func rowsAboveTheEndAreDroppedOnlyWhileFollowingIt() {
-        var state = ConversationScrollState()
-        _ = state.update(.init(contentHeight: 8_000, height: 700, offset: 7_300))
-        #expect(state.mayDropRowsAbove())
-        _ = state.scrollingByHand(true)
-        #expect(!state.mayDropRowsAbove())
-        _ = state.scrollingByHand(false)
-        _ = state.scrollingByHand(true)
-        _ = state.update(.init(contentHeight: 8_000, height: 700, offset: 400))
-        _ = state.scrollingByHand(false)
-        #expect(!state.followsEnd)
-        #expect(!state.mayDropRowsAbove())
-    }
+        /// A kept chat hidden at its end gives rows beyond the kept screens back. Left scrolled up,
+        /// it keeps them.
+        @Test func aHiddenChatAtItsEndGivesRowsBackAndOneLeftScrolledUpDoesNot() {
+            var atEnd = ConversationScrollState(reach: 3)
+            _ = atEnd.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+            #expect(atEnd.followsEnd)
+            #expect(atEnd.givesRowsBackWhenHidden())
+            var scrolled = ConversationScrollState(reach: 3)
+            _ = scrolled.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+            _ = scrolled.scrollingByHand(true)
+            _ = scrolled.update(.init(contentHeight: 5_000, height: 700, offset: 400))
+            _ = scrolled.scrollingByHand(false)
+            #expect(!scrolled.followsEnd)
+            #expect(!scrolled.givesRowsBackWhenHidden())
+        }
+
+        /// Rows above the end are dropped only while following it, and only past the drop line.
+        /// Touching the scroll, or reading further up, drops nothing. Four screens above an 700 pt
+        /// window is short of `reach + 2`.
+        @Test func rowsAboveTheEndAreDroppedOnlyPastTheDropLine() {
+            var state = ConversationScrollState(reach: 3)
+            _ = state.update(.init(contentHeight: 8_000, height: 700, offset: 7_300))
+            #expect(state.mayDropRowsAbove())
+            _ = state.scrollingByHand(true, touching: true)
+            #expect(!state.mayDropRowsAbove())
+            _ = state.scrollingByHand(false)
+            var short = ConversationScrollState(reach: 3)
+            _ = short.update(.init(contentHeight: 3_500, height: 700, offset: 2_800))
+            #expect(!short.mayDropRowsAbove())
+            _ = state.scrollingByHand(true)
+            _ = state.update(.init(contentHeight: 8_000, height: 700, offset: 400))
+            _ = state.scrollingByHand(false)
+            #expect(!state.followsEnd)
+            #expect(!state.mayDropRowsAbove())
+        }
+    #endif
 
     @Test func theWayBackShowsOnlyAwayFromTheEndAndNotesWhatArrived() {
         var state = ConversationScrollState()

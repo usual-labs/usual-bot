@@ -370,6 +370,25 @@ final class RowAnchor: Sendable {
         }
     }
 
+    /// Where `row` last ended, in the same coordinates as `top(of:)`; `nil` for a row not laid out.
+    func bottom(of row: Int) -> CGFloat? {
+        placed.withLock { placed in
+            placed.ends[row].map { $0 - (placed.first ?? 0) + placed.padding }
+        }
+    }
+
+    /// The rows last placed, from the top of the content down.
+    func placedRows() -> [(id: Int, bottom: CGFloat)] {
+        placed.withLock { placed in
+            let origin = (placed.first ?? 0) - placed.padding
+            return placed.tops.keys.compactMap { row -> (Int, CGFloat)? in
+                guard let end = placed.ends[row] else { return nil }
+                return (row, end - origin)
+            }
+            .sorted { $0.1 < $1.1 }
+        }
+    }
+
     /// The rows last placed and the width they were offered, for a zoom to hold them at.
     func laidOut() -> (rows: [Int], width: CGFloat?) {
         placed.withLock { (Array($0.tops.keys), $0.width) }

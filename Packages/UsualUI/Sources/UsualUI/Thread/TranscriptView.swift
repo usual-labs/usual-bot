@@ -41,7 +41,12 @@ struct TranscriptView: View, @MainActor Equatable {
         let rows = Self.rows(
             of: items, cardsAt: cardsIndex, from: start, until: end < items.count ? end : nil, folding: exchanges,
             showingTools: showsTools, keeping: kept)
-        let lineRow = Self.newLineRow(in: rows, items: items, line: newLine)
+        #if os(macOS)
+            // A dropped line's message is gone: the divider is not drawn above a later one.
+            let lineRow = Self.newLineRow(in: rows, items: items, line: newLine, from: start)
+        #else
+            let lineRow = Self.newLineRow(in: rows, items: items, line: newLine)
+        #endif
         let _ = BuiltTranscripts.note(
             thread.contactID, items: items.count, built: end - start, reloads: thread.transcriptLoad)
         // A reloaded transcript numbers its items afresh, so a position kept by item would now
@@ -62,9 +67,8 @@ struct TranscriptView: View, @MainActor Equatable {
                 target = nil
                 window.showNewest(thread.state.items)
             },
-            trim: {
-                _ = window.dropAboveNewestPage(
-                    in: thread.state.items, followingEnd: true, scrolling: false)
+            trim: { id in
+                _ = window.keep(from: id, in: thread.state.items)
             },
             opening: openingSpot, loading: isLoading, held: heldByYou, lineLoads: thread.lineLoads
         ) {
@@ -130,8 +134,18 @@ struct TranscriptView: View, @MainActor Equatable {
     }
 
     /// Back to the newest page, with the message a jump went to, if any, kept in a window of its own.
+    /// Mac: a reload that opens at the end doesn't reach up to a NEW line far above; that line
+    /// comes back when the reader scrolls up to it. A chat that opens at its line still holds it.
     private func resetWindow() {
-        window.reset(items)
+        #if os(macOS)
+            if thread.openingLine == nil {
+                window.followEnd(items)
+            } else {
+                window.reset(items)
+            }
+        #else
+            window.reset(items)
+        #endif
         goToTarget()
     }
 
@@ -242,8 +256,15 @@ struct TranscriptView: View, @MainActor Equatable {
 
     /// The row the NEW line goes above: the first one drawn at or after the line's item. A row
     /// Simple view hides doesn't take it; the next one shown does.
-    nonisolated static func newLineRow(in rows: [Row], items: [TranscriptItem], line: Int?) -> Int? {
+    nonisolated static func newLineRow(
+        in rows: [Row], items: [TranscriptItem], line: Int?, from start: Int = 0
+    ) -> Int? {
         guard let line, let index = items.firstIndex(where: { $0.id == line }) else { return nil }
+        // Mac: once the line's message has left what's built, the divider isn't drawn above
+        // whichever message is now first. iPhone keeps `main`'s placement.
+        #if os(macOS)
+            guard index >= start else { return nil }
+        #endif
         return rows.first { ($0.items?.upperBound ?? 0) > index }?.id
     }
 

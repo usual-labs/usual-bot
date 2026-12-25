@@ -47,10 +47,12 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   a couple of pages above what's built gets a window of its own around it, apart from the newest
   (`TranscriptWindow.go`, Mac only: `jumpsApart`), which adds later messages as the reader nears its bottom; its end isn't
   followed and the way back shows, and the way back (or a message you send) builds the newest
-  page in its place (`ConversationScroll.showLatest`). Coming back to the end after scrolling up
-  does the same, even when nothing later was missing, and a kept chat hidden while it follows its
-  end does it while nobody can see it. While the reader stays at the end, rows well above the
-  newest page are dropped, down to that page plus eight Mac pages. Building down to the match held the Mac
+  page in its place (`ConversationScroll.showLatest`). On the Mac, coming back to the end, and a
+  kept chat hidden while it follows its end, keep the rows within four screens above the fold and
+  give back only what is beyond that, so rows on screen stay. A chat left at the end gives rows
+  back only once more than five screens are above, and then only down to four, which is past the
+  three screens the refill keeps ready. iPhone keeps the newest page as it grows, as before.
+  Building down to the match held the Mac
   for seconds in an 882-item chat. The offscreen harness that measured this hosted `TranscriptView` in an
   `NSHostingView` and timed `layoutSubtreeIfNeeded()`. Following the end, a chat under two screens
   tall counts as near the top, so on a tall window nearly every chat added a page as it opened:

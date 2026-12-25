@@ -133,7 +133,9 @@ struct ConversationScrollState {
         guard viewport.isUsable else { return nil }
         let previous = self.viewport
         self.viewport = viewport
-        if !followsEnd, !viewport.isNearEnd { leftTheEnd = true }
+        #if os(macOS)
+            if !followsEnd, !viewport.isNearEnd { leftTheEnd = true }
+        #endif
         if let moving = movingAbove, abs(viewport.offset - moving.to) < abs(viewport.offset - moving.from) {
             movingAbove = nil
         }
@@ -415,7 +417,9 @@ struct ConversationScrollState {
         } else if wasScrolling {
             // The end of what's built after a jump far up isn't the conversation's.
             followsEnd = endIsBuilt && viewport?.isNearEnd ?? true
-            if followsEnd { cameBackToTheEnd() }
+            #if os(macOS)
+                if followsEnd { cameBackToTheEnd() }
+            #endif
         }
         return correction
     }
@@ -485,35 +489,40 @@ struct ConversationScrollState {
         receivedSeen = lastReceived?.count ?? 0
     }
 
-    /// The reader has been away from the end since they last came back to it.
-    private var leftTheEnd = false
-    /// Set when the reader comes back to the end, until the window takes it.
-    private(set) var asksForNewestPage = false
+    #if os(macOS)
+        /// The reader has been away from the end since they last came back to it.
+        private var leftTheEnd = false
+        /// Set when the reader comes back to the end, until the window takes it.
+        private(set) var asksForKeptScreens = false
 
-    /// Whether the window should go back to the newest page. Taken once.
-    mutating func takeNewestPageAsk() -> Bool {
-        let asked = asksForNewestPage
-        asksForNewestPage = false
-        return asked
-    }
+        /// Whether rows beyond the kept screens should go. Taken once.
+        mutating func takeKeptScreensAsk() -> Bool {
+            let asked = asksForKeptScreens
+            asksForKeptScreens = false
+            return asked
+        }
 
-    /// Coming back to the end after having left it: the window goes back to the newest page.
-    private mutating func cameBackToTheEnd() {
-        guard leftTheEnd else { return }
-        leftTheEnd = false
-        asksForNewestPage = true
-    }
+        /// Coming back to the end after having left it: rows beyond the kept screens go, and
+        /// every row on screen stays.
+        private mutating func cameBackToTheEnd() {
+            guard leftTheEnd else { return }
+            leftTheEnd = false
+            asksForKeptScreens = true
+        }
 
-    /// A kept chat hidden while it follows its end gives its rows back. Left scrolled up, it
-    /// keeps them.
-    func givesRowsBackWhenHidden() -> Bool { followsEnd && !isScrollingByHand }
+        /// A kept chat hidden while it follows its end gives rows beyond the kept screens back.
+        /// Left scrolled up, it keeps them.
+        func givesRowsBackWhenHidden() -> Bool { followsEnd && !isScrollingByHand }
 
-    /// Rows well above the end may be dropped only while the reader follows it and isn't
-    /// scrolling, and only once more than a screen of the conversation is above the fold.
-    func mayDropRowsAbove() -> Bool {
-        guard followsEnd, !isScrollingByHand, !isTouching, endIsBuilt, let viewport else { return false }
-        return viewport.end > viewport.height
-    }
+        /// Rows above the end may be dropped only while the reader follows it and isn't
+        /// scrolling or touching, and only once more than `reach + 2` screens are above the fold.
+        /// Refill stops at `reach`, so a drop and a refill cannot take turns.
+        func mayDropRowsAbove() -> Bool {
+            guard followsEnd, !isScrollingByHand, !isTouching, endIsBuilt, let viewport else { return false }
+            return viewport.end > viewport.height * RowsBack.drop(reach: reach)
+        }
+
+    #endif
 
     /// The jump-to-latest button: back to the newest message, and follow it again.
     mutating func jumpToEnd() -> CGFloat? {
@@ -558,7 +567,9 @@ struct ConversationScrollState {
         isScrollingByHand = false
         isTouching = false
         followsEnd = true
-        cameBackToTheEnd()
+        #if os(macOS)
+            cameBackToTheEnd()
+        #endif
         // Already gliding to the end, as the jump-to-latest button is pressed while the keyboard
         // moves: it goes on there.
         if glides, wasFollowing, gliding != nil { return nil }

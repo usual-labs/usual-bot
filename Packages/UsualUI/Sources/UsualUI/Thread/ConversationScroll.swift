@@ -29,8 +29,8 @@ struct ConversationScroll<Content: View>: View {
     /// Builds the newest page in place of what's shown, for the way back to it from a window
     /// short of them: building everything between would hold the chat for seconds.
     var latest: () -> Void = {}
-    /// Drops rows well above the newest page while the reader stays at the end.
-    var trim: () -> Void = {}
+    /// Mac: keeps the rows from this item down. Rows above it have left the kept screens.
+    var trim: (Int) -> Void = { _ in }
     /// Where the chat opens, asked at each of the opening's moments (`ConversationOpening`);
     /// `nil` leaves it as it is.
     var opening: (ConversationOpening.Moment) -> ConversationOpening.Spot? = { _ in nil }
@@ -165,7 +165,11 @@ struct ConversationScroll<Content: View>: View {
                         marked: { if let pending = tracker.pendingJump { show(pending, tracker.link.show(item:)) } },
                         clicked: { clicks?.count += 1 },
                         shownAgain: { tracker.state.opening.shownAgain() },
-                        hiddenOutOfSight: { giveRowsBackIfHidden() },
+                        hiddenOutOfSight: {
+                            #if os(macOS)
+                                giveRowsBackIfHidden()
+                            #endif
+                        },
                         movedByOthers: { tracker.state.opening.touched() },
                         toNewest: { apply { $0.jumpToEnd() } }
                     ) {
@@ -312,13 +316,6 @@ struct ConversationScroll<Content: View>: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { apply { $0.resume() } }
             }
-            #if os(iOS)
-                // iPhone keeps one chat, so a switch usually unmounts it. If a conversation is
-                // put out of sight and kept, it gives its rows back the same way.
-                .onChange(of: sight.isShown) { _, shown in
-                    if !shown { giveRowsBackIfHidden() }
-                }
-            #endif
             .onChange(of: arrival(), initial: true) {
                 apply {
                     $0.arrived(atReload: reload)
@@ -421,15 +418,19 @@ struct ConversationScroll<Content: View>: View {
     private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
         tracker.state.endIsBuilt = !hasLater()
         let offset = change(&tracker.state)
-        // Back to the end (its button, a message you sent, or scrolling down and staying there):
-        // the newest page takes its place, also when nothing later was missing, and the chat
-        // goes to its end once it's laid out, as after a reload.
-        if tracker.state.takeNewestPageAsk() { tracker.wantsNewestPage = true }
-        if tracker.state.followsEnd, tracker.wantsNewestPage || !tracker.state.endIsBuilt {
-            showLatest()
-        } else if tracker.state.mayDropRowsAbove() {
-            trimAbove()
-        }
+        // Back to the end (its button, or a message you sent) from a window short of the newest
+        // messages: the newest page takes its place, and the chat goes to its end once it's
+        // laid out, as after a reload.
+        if tracker.state.followsEnd, !tracker.state.endIsBuilt { showLatest() }
+        #if os(macOS)
+            // Back at the end, or still there with more than the kept screens above: rows
+            // beyond those screens go, and every row on screen stays.
+            if tracker.state.takeKeptScreensAsk() {
+                trimToKeptScreens()
+            } else if tracker.state.mayDropRowsAbove() {
+                trimAbove()
+            }
+        #endif
         #if os(macOS)
             tracker.state.unpinUnlessKept(tracker.link.anchor)
         #endif
@@ -522,45 +523,62 @@ struct ConversationScroll<Content: View>: View {
     /// transcript's state, which mustn't change while SwiftUI updates.
     private func showLatest() {
         #if os(macOS)
-            tracker.later(\.latestQueued) { takeNewestPage() }
-        #else
-            DispatchQueue.main.async { takeNewestPage() }
-        #endif
-    }
-
-    /// Rows well above the end, dropped once the pass is over: the window is the transcript's
-    /// state, which mustn't change while SwiftUI updates.
-    private func trimAbove() {
-        #if os(macOS)
-            tracker.later(\.trimQueued) {
-                guard tracker.state.mayDropRowsAbove() else { return }
-                trim()
+            tracker.later(\.latestQueued) {
+                // A jump that came meanwhile, with history it loaded, leaves the end again.
+                guard tracker.state.followsEnd, hasLater() else { return }
+                latest()
+                tracker.state.endIsBuilt = true
             }
         #else
             DispatchQueue.main.async {
-                guard tracker.state.mayDropRowsAbove() else { return }
-                trim()
+                // A jump that came meanwhile, with history it loaded, leaves the end again.
+                guard tracker.state.followsEnd, hasLater() else { return }
+                latest()
+                tracker.state.endIsBuilt = true
             }
         #endif
     }
 
-    /// A kept chat put out of sight while it follows its end: the newest page, while nobody
-    /// can see it. Left scrolled up, the window stays where it is.
-    private func giveRowsBackIfHidden() {
-        guard tracker.state.givesRowsBackWhenHidden() else { return }
-        tracker.wantsNewestPage = true
-        showLatest()
-    }
+    #if os(macOS)
+        /// Rows beyond the kept screens, dropped once the pass is over: the window is the
+        /// transcript's state, which mustn't change while SwiftUI updates. The scroll view
+        /// keeps the rows in sight where they are as the ones above leave.
+        private func trimAbove() {
+            tracker.later(\.trimQueued) {
+                guard tracker.state.mayDropRowsAbove() else { return }
+                dropBeyondKeptScreens()
+            }
+        }
 
-    /// The newest page, once the pass that asked for it is over.
-    private func takeNewestPage() {
-        let wanted = tracker.wantsNewestPage
-        tracker.wantsNewestPage = false
-        // A jump that came meanwhile, with history it loaded, leaves the end again.
-        guard tracker.state.followsEnd, hasLater() || wanted else { return }
-        latest()
-        tracker.state.endIsBuilt = true
-    }
+        /// Coming back to the end, or a kept chat hidden there: down to the kept screens.
+        private func trimToKeptScreens() {
+            tracker.later(\.trimQueued) {
+                guard tracker.state.followsEnd, !tracker.state.isScrollingByHand, !tracker.state.isTouching
+                else { return }
+                dropBeyondKeptScreens()
+            }
+        }
+
+        /// The first row still within the kept screens above the fold, handed to the window.
+        private func dropBeyondKeptScreens() {
+            guard let viewport = tracker.state.viewport, viewport.height > 0 else { return }
+            let screens = RowsBack.kept(reach: tracker.state.reach)
+            guard
+                let id = RowsBack.firstKept(
+                    rows: tracker.link.anchor.placedRows(), fold: viewport.offset, screen: viewport.height,
+                    screens: screens)
+            else { return }
+            trim(id)
+        }
+
+        /// A kept chat put out of sight while it follows its end: rows beyond the kept screens
+        /// go while nobody can see it, so the first frame shown again is already complete.
+        /// Left scrolled up, the window stays where it is.
+        private func giveRowsBackIfHidden() {
+            guard tracker.state.givesRowsBackWhenHidden() else { return }
+            trimToKeptScreens()
+        }
+    #endif
 
     /// Adds later messages below a window short of the newest (`TranscriptWindow.go`), as
     /// `addEarlier` adds earlier ones above: a lot at a time, each drawn before the next is
