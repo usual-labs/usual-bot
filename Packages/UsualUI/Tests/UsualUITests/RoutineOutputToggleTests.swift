@@ -152,7 +152,8 @@
         private func pressRoutine(in host: NSView) throws {
             let name = TranscriptItem.Content.routineLabel("Lesson notes")
             let button = try #require(
-                labelled(name, in: host) ?? labelled("\(name), Collapsed", in: host),
+                labelled(name, in: host) ?? labelled("\(name), Collapsed", in: host)
+                    ?? labelled("\(name), Expanded", in: host),
                 "no folded routine line to open")
             #expect(button.accessibilityPerformPress?() == true)
             for _ in 0..<8 {
@@ -175,6 +176,27 @@
                 #expect(frames.reply == reply, "reply \(reply) then \(frames.reply)")
                 #expect(frames.replyText.width == text.width, "text \(text) then \(frames.replyText)")
                 #expect(frames.reply.minY == reply.minY, "reply minY \(reply.minY) then \(frames.reply.minY)")
+            }
+        }
+
+        @Test func aClosedRoutineDoesNotBuildItsOutput() throws {
+            try withFoldedRoutines {
+                let frames = Frames()
+                let width = Self.phone + 2 * ThreadPane.contentMargin
+                let (host, _) = layOut(Chat(frames: frames), width: width)
+                #expect(frames.output == .zero, "closed routine recorded \(frames.output)")
+                try pressRoutine(in: host)
+                #expect(frames.output.width > 0, "opened routine recorded \(frames.output)")
+                try pressRoutine(in: host)
+                host.layoutSubtreeIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+                #expect(frames.output.width > 0, "close dropped the output before the animation ended")
+                // The close animation is 0.2 s. Leaving the tree records a zero frame.
+                for _ in 0..<40 {
+                    host.layoutSubtreeIfNeeded()
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+                }
+                #expect(frames.output == .zero, "closed routine recorded \(frames.output)")
             }
         }
 
