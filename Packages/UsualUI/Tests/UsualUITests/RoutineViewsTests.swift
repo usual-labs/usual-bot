@@ -48,7 +48,7 @@ struct RoutineViewsTests {
             nextRun: now.addingTimeInterval(2 * 3600), scheduleKind: "once")
         #expect(
             RoutineStatus.scheduleLine(for: routine, isRunning: false, now: now)
-                == "Once\(RoutineStatus.separator)in 2 hours")
+                == "Once\(RoutineStatus.separator)in 2\u{00A0}hours")
         #expect(RoutineDescriptions.relativeWords(now.addingTimeInterval(2 * 3600 + 40 * 60), now: now) == "in 3 hours")
     }
 
@@ -65,7 +65,7 @@ struct RoutineViewsTests {
         let words = RoutineStatus.scheduleLine(for: routine, isRunning: false, now: now)
         #expect(!words.contains("ago"))
         #expect(!words.contains("next"))
-        #expect(words == RoutineStatus.schedule(of: routine))
+        #expect(words == RoutineStatus.keepingNumberWithUnit(RoutineStatus.schedule(of: routine)))
     }
 
     @Test func aFailedRunWithAPastNextTimePrintsLastRunFailedAndNoAgo() {
@@ -76,6 +76,16 @@ struct RoutineViewsTests {
         #expect(words.contains("Last run failed"))
         #expect(!words.contains("ago"))
         #expect(RoutineStatus.errorLine(for: routine) == "Provider timed out")
+    }
+
+    @Test func aNumberStaysWithItsUnitOnTheScheduleLine() {
+        let routine = Routine(
+            id: "backups", name: "Verify last night's backups", schedule: "0 6 * * *", isOn: true,
+            nextRun: now.addingTimeInterval(7 * 3600), lastRunFailed: true, lastError: "Provider timed out")
+        let words = RoutineStatus.scheduleLine(for: routine, isRunning: false, now: now)
+        #expect(words.contains("7\u{00A0}hours"), "\(words)")
+        #expect(words.contains("6:00\u{00A0}AM"), "\(words)")
+        #expect(!words.contains("\u{0020}·"), "\(words)")
     }
 
     @Test func theRowAndThePageSayTheSameRelativeTime() {
@@ -95,9 +105,11 @@ struct RoutineViewsTests {
             let shared = RoutineDescriptions.relativeWords(next, now: now)
             let page = RoutineDescriptions.nextRun(routine, now: now) ?? ""
             let row = RoutineStatus.scheduleLine(for: routine, isRunning: false, now: now)
+            // The row glues a number to its unit; the page's string is unchanged.
+            let rowWords = row.replacingOccurrences(of: "\u{00A0}", with: " ")
             #expect(page.contains(shared), "offset \(offset): page \(page) shared \(shared)")
-            #expect(row.contains(shared), "offset \(offset): row \(row) shared \(shared)")
-            #expect(row.contains("next \(shared)"), "offset \(offset): row \(row)")
+            #expect(rowWords.contains(shared), "offset \(offset): row \(row) shared \(shared)")
+            #expect(rowWords.contains("next \(shared)"), "offset \(offset): row \(row)")
         }
     }
 

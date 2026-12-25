@@ -212,7 +212,26 @@ enum RoutineStatus {
                 parts.append(String(localized: "Last result wasn't posted"))
             }
         }
-        return parts.joined(separator: separator)
+        return keepingNumberWithUnit(parts.joined(separator: separator))
+    }
+
+    /// "7 hours", "6:00 AM": a no-break space between a digit and the word after it, so a wrap
+    /// cannot part them. Only that pair. A narrow no-break space from the clock is made the same.
+    static func keepingNumberWithUnit(_ line: String) -> String {
+        var result = ""
+        let scalars = Array(line.unicodeScalars)
+        for (index, scalar) in scalars.enumerated() {
+            let space = scalar == " " || scalar == "\u{202F}"
+            let afterDigit = index > 0 && CharacterSet.decimalDigits.contains(scalars[index - 1])
+            let beforeWord =
+                index + 1 < scalars.count && CharacterSet.letters.contains(scalars[index + 1])
+            if space && afterDigit && beforeWord {
+                result.append("\u{00A0}")
+            } else {
+                result.unicodeScalars.append(scalar)
+            }
+        }
+        return result
     }
 
     static func scheduleText(for routine: Routine, isRunning: Bool, now: Date = .now) -> Text {
