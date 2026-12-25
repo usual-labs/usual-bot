@@ -10,15 +10,15 @@
     /// opened output must sit where a reply from the same Bot sits. Laid out at an iPhone width,
     /// with iPhone's table and bubble rules, as `ReplyWidthTests` lays those out on the Mac.
     ///
-    /// One window, two layouts (closed, then open), each a reply and a routine. No real wait:
-    /// geometry is read after the hosting view has laid out. The opened output is the text area
-    /// under the routine's line.
+    /// Two windows: the chat closed and open, and a reply of the output's own words. No real
+    /// wait: geometry is read after the hosting view has laid out.
     @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct RoutineOutputToggleTests {
         final class Frames {
             var stack = CGRect.zero
             var reply = CGRect.zero
             var replyText = CGRect.zero
             var routine = CGRect.zero
+            var output = CGRect.zero
         }
 
         /// A phone's row: 370 pt inside a 402 pt screen with 16 pt margins (`ReplyWidthTests`).
@@ -35,12 +35,14 @@
             the evening is busy. Tell me a time that fits and I'll move the kickoff to it.
             """
 
+        /// A title and three bullets, each a paragraph of the reply, so the opened bubble wraps
+        /// where the reply wraps. Few enough lines that the peek shows all of it.
         private static let output = """
             # Lesson notes
 
-            - The kickoff went unread, so Tuesday repeated Monday's introduction without starting a new block.
-            - You answered the first card on Wednesday with no hint, then asked to stop at ten minutes.
-            - The phrases stay saved. A short lesson still counts, and the kickoff can move to a time that fits.
+            - Here's where this week's lessons stand, and what I'd change before Sunday. Monday's kickoff went unread, so Tuesday picked up the same introduction.
+            - You answered the first card without a hint, then stopped. Wednesday you asked for ten minutes and we used them on the two phrases that still needed work.
+            - Nothing is lost. The phrases stay saved, and a short lesson still counts as a full one if the evening is busy. Tell me a time that fits and I'll move the kickoff to it.
             """
 
         private struct Probe: ViewModifier {
@@ -57,27 +59,31 @@
         }
 
         /// The conversation's rows as iPhone stacks them: a reply of a few paragraphs, then a
-        /// folded routine whose output is a title and a bulleted list.
+        /// folded routine whose output is a title and a bulleted list. `replyText` swaps the
+        /// reply's words, so a bubble of the output's own words can be measured beside it.
         private struct Chat: View {
             let frames: Frames
+            var replyText: String = RoutineOutputToggleTests.reply
+            var showsRoutine = true
             var body: some View {
                 VStack(alignment: .leading, spacing: 12) {
                     replyRow
-                    routineRow
+                    if showsRoutine { routineRow }
                 }
                 .modifier(Probe(frames: frames, into: \.stack))
                 .environment(\.tablesMatchBubbles, false)
+                .environment(\.routineOutputFrame) { frames.output = $0 }
                 .inConversationColumn(margin: ThreadPane.contentMargin)
                 .frame(maxWidth: .infinity)
             }
 
             private var replyRow: some View {
                 MessageRow(
-                    item: TranscriptItem(id: 7_410_001, content: .assistant(Self.reply)), text: Self.reply,
+                    item: TranscriptItem(id: 7_410_001, content: .assistant(replyText)), text: replyText,
                     author: "Tutor", agentName: "Tutor", isMine: false
                 ) {
                     AgentBubble {
-                        MarkdownView(Self.reply).modifier(Probe(frames: frames, into: \.replyText))
+                        MarkdownView(replyText).modifier(Probe(frames: frames, into: \.replyText))
                     }
                     .modifier(Probe(frames: frames, into: \.reply))
                 }
@@ -143,21 +149,6 @@
             return found
         }
 
-        /// The opened output, the text area under the routine's line, in the chat's coordinates.
-        private func outputFrame(in host: NSView, window: NSWindow) -> CGRect? {
-            let areas = elements(in: host).filter { $0.accessibilityRole?() == .textArea }
-            // The reply is the upper text area; the opened output is the one under the routine.
-            let heading = areas.min { $0.accessibilityFrame().minY < $1.accessibilityFrame().minY }
-            guard let heading else { return nil }
-            let frame = heading.accessibilityFrame()
-            let inWindow = window.convertFromScreen(frame)
-            guard let content = window.contentView else { return nil }
-            let local = content.convert(inWindow, from: nil)
-            // AppKit's origin is bottom-leading; the chat's is top-leading.
-            return CGRect(
-                x: local.minX, y: content.bounds.height - local.maxY, width: local.width, height: local.height)
-        }
-
         private func pressRoutine(in host: NSView) throws {
             let name = TranscriptItem.Content.routineLabel("Lesson notes")
             let button = try #require(
@@ -191,16 +182,16 @@
             try withFoldedRoutines {
                 let frames = Frames()
                 let width = Self.phone + 2 * ThreadPane.contentMargin
-                let (host, window) = layOut(Chat(frames: frames), width: width)
+                let (host, _) = layOut(Chat(frames: frames), width: width)
                 try pressRoutine(in: host)
-                let output = try #require(outputFrame(in: host, window: window), "opened output has no text")
-                let text = frames.replyText
-                let bubble = frames.reply
-                #expect(text.width > 0 && bubble.width > 0, "reply \(bubble) text \(text)")
-                // The output's words sit where a reply's words sit, and take the same width.
-                #expect(output.minX == text.minX, "output \(output) reply text \(text) bubble \(bubble)")
-                #expect(output.width == text.width, "output \(output) reply text \(text) bubble \(bubble)")
-                #expect(output.maxX <= bubble.maxX + 0.5, "output \(output) bubble \(bubble)")
+                let output = frames.output
+                // A reply of the same words: the bubble the output should match.
+                let same = Frames()
+                _ = layOut(Chat(frames: same, replyText: Self.output, showsRoutine: false), width: width)
+                let bubble = same.reply
+                #expect(output.width > 0 && bubble.width > 0, "output \(output) bubble \(bubble)")
+                #expect(output.minX == bubble.minX, "output \(output) bubble \(bubble)")
+                #expect(output.width == bubble.width, "output \(output) bubble \(bubble)")
             }
         }
     }

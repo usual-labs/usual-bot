@@ -326,6 +326,34 @@
 
         static let tutorReply = "Tomorrow's lesson is ready: ordering at a café, 10 minutes."
 
+        /// A reply of a few paragraphs, then a routine whose output is a title and a bulleted
+        /// list, long enough to fold. Opening that line is how a routine's width is checked.
+        static let tutorLessonNotes: [HistoryMessage] = [
+            HistoryMessage(
+                role: "assistant",
+                text: """
+                    Here's where this week's lessons stand, and what I'd change before Sunday.
+
+                    Monday's kickoff went unread, so Tuesday picked up the same introduction. You answered the first card without a hint, then stopped. Wednesday you asked for ten minutes and we used them on the two phrases that still needed work.
+
+                    Nothing is lost. The phrases stay saved, and a short lesson still counts as a full one if the evening is busy. Tell me a time that fits and I'll move the kickoff to it.
+                    """),
+            HistoryMessage(
+                role: "user",
+                text: """
+                    [Cronjob "[bot:tutor] Lesson notes" output — scheduled job, not the user. Review it, act on anything that needs action, and summarize for the chat.]
+
+                    # Lesson notes
+
+                    - The kickoff went unread, so Tuesday repeated Monday's introduction without starting a new block.
+                    - You answered the first card on Wednesday with no hint, then asked to stop at ten minutes.
+                    - The phrases stay saved. A short lesson still counts, and the kickoff can move to a time that fits.
+                    - Thursday's café lesson is ready whenever you want it, ten minutes, ordering and the price.
+                    - Sunday stays a light day unless you ask for the mock section as well.
+                    """,
+                displayKind: "internal_notification"),
+        ]
+
         /// What a demo Bot says when you write to it. Each reply fits that Bot's work.
         static func demoReplyChunks(for id: String) -> [String] {
             switch id {
@@ -526,8 +554,13 @@
                 let asked = ago(minutesAgo + 1)
                 let ask = id == "scribe" ? dated(DemoUnread.scribeAsk, from: asked, to: asked) : []
                 let reply = dated([message], from: ago(minutesAgo), to: ago(minutesAgo))
+                // A folded routine with a title and bullets, under a reply of a few paragraphs,
+                // so opening it can be checked against the reply above.
+                let notes =
+                    id == "tutor"
+                    ? dated(Demo.tutorLessonNotes, from: ago(minutesAgo - 2), to: ago(minutesAgo - 4)) : []
                 threads[id] = ChatThread.sample(
-                    id, state: ThreadState(history: before + voiceNote + ask + reply, running: false))
+                    id, state: ThreadState(history: before + voiceNote + ask + reply + notes, running: false))
             }
             DemoSearch.holdBack(threads["ledger"], now: now)
             // You called Ledger about the invoices after its reply: the app's own line for a call
