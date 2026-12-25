@@ -30,7 +30,12 @@
             let button = anchor.map { ReplyButton.frame(over: $0, size: buttonSize) }
             MessageTextView(
                 content: content, highlight: foundWords.highlight,
-                reply: quoteSelection == nil ? nil : { replying = $0 },
+                reply: quoteSelection == nil
+                    ? nil
+                    : { words in
+                        edges.hold(words.room)
+                        replying = words
+                    },
                 holding: replying != nil, button: button, baseline: baseline, states: states
             ) { selection = $0 }
             .modifier(InlineLinkLookup(links: InlineLink.tracked(in: content), states: $states))
@@ -39,18 +44,25 @@
             .alignmentGuide(.firstTextBaseline) { baseline.offset ?? $0[.top] }
             .overlay {
                 if let selection, let button {
-                    ReplyButton { replying = selection }
-                        .onGeometryChange(for: CGSize.self) {
-                            $0.size
-                        } action: {
-                            buttonSize = $0
-                        }
-                        .position(x: button.midX, y: button.midY)
-                        .transition(.opacity)
+                    ReplyButton {
+                        edges.hold(selection.room)
+                        replying = selection
+                    }
+                    .onGeometryChange(for: CGSize.self) {
+                        $0.size
+                    } action: {
+                        buttonSize = $0
+                    }
+                    .position(x: button.midX, y: button.midY)
+                    .transition(.opacity)
                 }
             }
             .animation(.easeOut(duration: 0.12), value: selection)
-            .background(WindowEdgesReader(room: edges).accessibilityHidden(true))
+            // The edges are for the open Reply only: a chat of these would otherwise keep a
+            // window-resize observer on every message.
+            .background {
+                if replying != nil { WindowEdgesReader(room: edges).accessibilityHidden(true) }
+            }
             .popover(item: $replying, attachmentAnchor: .rect(.rect(placement.anchor)), arrowEdge: .bottom) {
                 words in
                 ReplyField(excerpt: ReplyField.excerpt(of: words.text), note: $reply, width: placement.width) {

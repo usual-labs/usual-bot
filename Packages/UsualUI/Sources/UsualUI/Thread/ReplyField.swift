@@ -179,8 +179,15 @@ struct ReplyPopoverPlacement: Equatable {
         fileprivate weak var view: NSView?
         private(set) var room: ClosedRange<CGFloat>?
 
+        /// The edges as Reply opens, before the reader is in the window: the popover's first
+        /// placement uses them, and the reader then follows later resizes.
+        func hold(_ next: ClosedRange<CGFloat>?) {
+            if next != room { room = next }
+        }
+
         fileprivate func refresh() {
-            let next = view?.windowEdges
+            // Before the reader is in a window, `windowEdges` is nil: keep the edges Reply held.
+            guard let next = view?.windowEdges else { return }
             if next != room { room = next }
         }
     }
@@ -202,11 +209,15 @@ struct ReplyPopoverPlacement: Equatable {
             room.refresh()
         }
 
-        private final class PassThroughView: NSView {
+        final class PassThroughView: NSView {
             weak var edges: WindowEdges?
             private var resized: NSObjectProtocol?
 
             override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+            isolated deinit {
+                if let resized { NotificationCenter.default.removeObserver(resized) }
+            }
 
             override func viewDidMoveToWindow() {
                 super.viewDidMoveToWindow()

@@ -127,9 +127,18 @@ struct ReplyFieldTests {
                 ?? NSApp.windows.first { $0 !== window && $0.isVisible && $0.parent === window }
         }
 
+        private var readers: Int {
+            func count(_ view: NSView) -> Int {
+                (view is WindowEdgesReader.PassThroughView ? 1 : 0)
+                    + view.subviews.reduce(0) { $0 + count($1) }
+            }
+            return host.subviews.reduce(0) { $0 + count($1) }
+        }
+
         @Test func aNarrowerWindowGivesTheOpenReplyANewPlacement() async throws {
             try show()
             try await wait("the message's words") { text != nil && (text?.bounds.width ?? 0) > 0 }
+            #expect(readers == 0, "a MessageText with no Reply open added a window-edges reader")
             let view = try #require(text)
             let range = (view.string as NSString).range(of: "on the right")
             view.setSelectedRange(range)
@@ -140,6 +149,7 @@ struct ReplyFieldTests {
             let width = opened.frame.width
             let room = try #require(view.windowEdges)
             #expect(width > 0)
+            #expect(readers == 1, "Reply opened without a window-edges reader")
             #expect(opened.frame.maxX <= window.frame.maxX + 2, "opened at \(opened.frame) in \(window.frame)")
 
             window.setContentSize(NSSize(width: 320, height: 240))
