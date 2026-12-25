@@ -249,4 +249,34 @@ struct DemoTests {
         }
         #expect(steps.last?.context == "npm test -- search")
     }
+
+    /// Tutor teaches Dutch. A practice question must not get the software status every other
+    /// demo Bot used to share. The chat starts reconnecting, so the reply is played directly.
+    @Test func tutorAnswersAPracticeMessageAsADutchTeacher() async throws {
+        let model = AppModel.demo()
+        let tutor = try #require(model.threads["tutor"])
+        tutor.demoReplyPace = 0
+        let before = tutor.state.items.count
+        tutor.playDemoReply()
+        // `playDemoReply` never sends `message.start`, so `isRunning` is false before the reply
+        // and stays false while tools and streamed words arrive. The assistant item is sealed
+        // only by `message.complete`. Items before `before` are already in the chat, so they
+        // cannot end the wait or be read as this reply.
+        try await waitUntilOnMain(seen: { "running \(tutor.state.isRunning) items \(tutor.state.items.count)" }) {
+            let added = tutor.state.items.dropFirst(before)
+            let replied = added.contains {
+                if case .assistant(let text) = $0.content { !text.isEmpty } else { false }
+            }
+            return replied && !tutor.state.isRunning
+        }
+        let reply = tutor.state.items.dropFirst(before).compactMap { item -> String? in
+            if case .assistant(let text) = item.content, !text.isEmpty { text } else { nil }
+        }.joined()
+        try #require(!reply.isEmpty)
+        #expect(!reply.contains("I read the notes"), "Tutor answered with the software status: \(reply)")
+        #expect(
+            reply.localizedCaseInsensitiveContains("Dutch") || reply.contains("Goede")
+                || reply.localizedCaseInsensitiveContains("goedemorgen"),
+            "Tutor's reply doesn't fit a Dutch lesson: \(reply)")
+    }
 }
