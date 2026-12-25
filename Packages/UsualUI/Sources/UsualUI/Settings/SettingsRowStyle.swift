@@ -16,7 +16,7 @@ import SwiftUI
                         VStack(alignment: .leading, spacing: Self.lineSpacing) {
                             lines[0]
                             ForEach(lines.dropFirst()) { line in
-                                line.font(.subheadline).foregroundStyle(.secondary)
+                                line.font(.subheadline).foregroundStyle(Theme.secondaryInk)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
