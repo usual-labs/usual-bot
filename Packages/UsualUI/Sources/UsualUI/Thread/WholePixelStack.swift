@@ -89,6 +89,7 @@ struct WholePixelStack: Layout {
                 proposal: ProposedViewSize(width: widths[index], height: sizes[index].height))
         }
         #if DEBUG
+            anchor?.noteOrigin(bounds.minY)
             anchor?.record(
                 rows.indices.map {
                     (
@@ -156,6 +157,7 @@ final class RowAnchor: Sendable {
         #if DEBUG
             /// Each row's frame as last placed, for tests.
             var frames: [(row: Int?, frame: CGRect)] = []
+            var highestOrigin: CGFloat?
             var events: [Event] = []
         #endif
     }
@@ -479,6 +481,15 @@ final class RowAnchor: Sendable {
             }
         }
         var frames: [(row: Int?, frame: CGRect)] { placed.withLock { $0.frames } }
+
+        /// Tests: the highest the stack itself was put, in the hosting view, since this was last taken.
+        func noteOrigin(_ y: CGFloat) { placed.withLock { $0.highestOrigin = min($0.highestOrigin ?? y, y) } }
+        func takeHighestOrigin() -> CGFloat? {
+            placed.withLock {
+                defer { $0.highestOrigin = nil }
+                return $0.highestOrigin
+            }
+        }
 
         /// Tests: the layouts, and the rows let go from outside an update between them.
         enum Event: Equatable {

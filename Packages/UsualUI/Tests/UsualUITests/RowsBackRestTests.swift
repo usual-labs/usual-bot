@@ -272,6 +272,22 @@
             #expect(moves(landed, onScreen(scroll)).isEmpty, "the drop moved rows in sight")
         }
 
+        /// A chat at its end that grows is drawn from the top of its hosting view in every layout.
+        /// The hosting view takes the new height a pass after the rows: in between, centred in it,
+        /// the rows were put half the growth higher, and a pass the arrival spring drew moved
+        /// them there and back, over the NEW line.
+        @Test mutating func aGrowingChatIsAlwaysDrawnFromTheTop() async throws {
+            let scroll = try await atRestAtTheEnd()
+            let anchor = try #require(scroll.anchor)
+            _ = anchor.takeHighestOrigin()
+            reply("Please check the logs again.", lines: 6)
+            await turns()
+            complete()
+            await turns(10)
+            let highest = try #require(anchor.takeHighestOrigin())
+            #expect(highest >= 0, "the rows were placed \(-highest) pt above the hosting view's top")
+        }
+
         /// A long turn: each message it finishes is a row of its own, and rows above go after
         /// each one's spring, with the reply still running. The message still streaming isn't
         /// a row of the transcript's yet, so one long message keeps what's above until it ends.
