@@ -138,15 +138,6 @@ struct CanonicalProtocol {
         rows(snapshot["pending"]).first { $0["status"]?.stringValue == "started" }
     }
 
-    /// Whether `frames` include the running turn's `message.start`, so the deltas that follow
-    /// are the whole reply so far rather than a tail of it.
-    static func replayReachesStart(_ frames: JSONValue?, admission: String) -> Bool {
-        rows(frames).contains {
-            $0["type"]?.stringValue == "message.start"
-                && ($0["admission_id"]?.stringValue == nil || $0["admission_id"]?.stringValue == admission)
-        }
-    }
-
     /// The text a turn has streamed so far, from the session's replay frames, less what `snapshot`
     /// already shows: Hermes stores a stretch that ends in tool calls ("On it…") before the tools
     /// run, so the snapshot's rows hold it as well.
@@ -154,10 +145,23 @@ struct CanonicalProtocol {
         in frames: JSONValue?, admission: String, upTo last: Int? = nil, storedIn snapshot: JSONValue = .null
     ) -> String {
         var stretches = [""]
+        var sawAdmission = false
+        var startedInsideAStretch = false
         for frame in rows(frames)
-        where frame["type"] == "message.delta" && frame["admission_id"]?.stringValue == admission
-            && last.map({ (frame["seq"]?.intValue ?? 0) <= $0 }) ?? true
-        {
+        where last.map({ (frame["seq"]?.intValue ?? 0) <= $0 }) ?? true {
+            let type = frame["type"]?.stringValue
+            let mine =
+                frame["admission_id"]?.stringValue == admission
+                || (frame["admission_id"]?.stringValue == nil && type == "message.start")
+            guard mine else { continue }
+            if !sawAdmission {
+                sawAdmission = true
+                // A window that opens on a text delta, with no `message.start` before it, starts
+                // inside a stretch.
+                startedInsideAStretch =
+                    type == "message.delta" && frame["payload"]?["text"]?.stringValue != nil
+            }
+            guard type == "message.delta" else { continue }
             // A delta without text ends one stretch.
             if let text = frame["payload"]?["text"]?.stringValue {
                 stretches[stretches.count - 1] += text
@@ -166,6 +170,14 @@ struct CanonicalProtocol {
             }
         }
         var stored = storedReplies(in: snapshot)
+        // That first stretch ended in the window, so it is an earlier line already stored whole:
+        // its tail does not match the stored text, and glued in front it would lead the current
+        // stretch. A whole stored line is left for the match below. The last, unfinished stretch
+        // is never dropped.
+        if startedInsideAStretch, stretches.count > 1, !stored.isEmpty {
+            let first = stretches[0].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !first.isEmpty, !stored.contains(first) { stretches.removeFirst() }
+        }
         return stretches.filter { stretch in
             let text = stretch.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let index = stored.firstIndex(of: text) else { return true }

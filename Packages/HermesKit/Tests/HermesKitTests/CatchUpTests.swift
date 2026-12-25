@@ -136,6 +136,87 @@ struct CatchUpTests {
         #expect(thread.transcriptLoad == loads)
     }
 
+    /// The socket drops while a reply streams; the chat held `H`. On the full load the replay is
+    /// a tail that starts after `H` ends (a gap). Live deltas follow, then `message.complete` with
+    /// the whole text. The finished message is that text, once.
+    @Test func aFullReloadAfterAGapDoesNotLeaveAHoleInTheReply() async throws {
+        let recording = try RecordedGatewayTests.Recording("canonical-chat-turn")
+        let link = Link()
+        let thread = ChatThread(contactID: "scout", channel: { link.channel })
+        // Frames with a sequence up through the second text delta: the chat holds `ECHO: `.
+        let (question, _) = try await startTurnThenDrop(thread, link: link, recording: recording, cut: 8)
+        #expect(thread.state.draft == "ECHO: ")
+
+        let (channel, gateway) = try await connect(recording)
+        link.channel = channel
+        let routing = route(channel, to: thread)
+        defer { routing.cancel() }
+        thread.open(knownID: "local-chat", dialect: .canonical)
+        _ = try await gateway.answer(
+            0, method: "session.events.since", result: ["events": [], "truncated": true, "snapshot_required": true])
+        let snapshot = try runningSnapshot(recording, question: question, last: 20)
+        _ = try await gateway.answer(1, method: "session.resume", result: snapshot)
+        _ = try await gateway.answer(
+            2, method: "session.events.since",
+            result: [
+                "replay_epoch": snapshot["replay_epoch"] ?? .null, "truncated": false,
+                "events": [
+                    [
+                        "type": "message.delta", "seq": 19, "admission_id": .string(admissionID),
+                        "payload": ["text": "and then"],
+                    ]
+                ],
+            ])
+        try await waitUntilOnMain { thread.isAttached }
+        let session = try #require(snapshot["session_id"]?.stringValue)
+        try gateway.socket.deliver(live("message.delta", session: session, seq: 21, text: " xx"))
+        try gateway.socket.deliver(live("message.delta", session: session, seq: 22, text: " yy"))
+        try gateway.socket.deliver(
+            live(
+                "message.complete", session: session, seq: 23,
+                payload: ["text": "ECHO: hello there and then xx yy", "status": "complete"]))
+        try await waitUntilOnMain { !thread.state.isRunning }
+
+        #expect(thread.state.items.map(\.content) == [.user(question), .assistant("ECHO: hello there and then xx yy")])
+    }
+
+    private let admissionID = "320f7813ecceba79aeb71b5ba0b636c2"
+
+    private func runningSnapshot(
+        _ recording: RecordedGatewayTests.Recording, question: String, last: Int
+    ) throws -> JSONValue {
+        guard case .object(var result) = try recording.result(of: "session.resume") else { return .null }
+        result["running"] = true
+        result["last_sequence"] = .number(Double(last))
+        result["display_messages"] = [
+            [
+                "role": "user", "text": .string(question), "row_id": 1,
+                "display_metadata": ["submission_id": "6ca202c8-b94a-404b-8aa2-f53d104d4cde"],
+            ]
+        ]
+        result["pending"] = [
+            [
+                "admission_id": .string(admissionID), "status": "started",
+                "input_id": "6ca202c8-b94a-404b-8aa2-f53d104d4cde", "text": .string(question),
+            ]
+        ]
+        return .object(result)
+    }
+
+    private func live(_ type: String, session: String, seq: Int, text: String) -> JSONValue {
+        live(type, session: session, seq: seq, payload: ["text": .string(text)])
+    }
+
+    private func live(_ type: String, session: String, seq: Int, payload: JSONValue) -> JSONValue {
+        [
+            "jsonrpc": "2.0", "method": "event",
+            "params": [
+                "type": .string(type), "session_id": .string(session), "seq": .number(Double(seq)),
+                "admission_id": .string(admissionID), "payload": payload,
+            ],
+        ]
+    }
+
     @Test func aChatTheGatewayLostTrackOfLoadsInFull() async throws {
         let recording = try RecordedGatewayTests.Recording("canonical-chat-turn")
         let link = Link()

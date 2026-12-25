@@ -156,14 +156,11 @@ extension JSONRPCChannel {
             let frames = await replay(session, epoch: epoch, latest: result["last_sequence"]?.intValue ?? 0, timeout)
         {
             // Only up to the snapshot: what came after arrives as live events, the turn's end too.
-            // A window that starts after `message.start` holds only the tail, which is not the
-            // reply so far: leave it empty so the chat can keep what it already held, or
-            // completion can put the last stretch back.
-            if CanonicalProtocol.replayReachesStart(frames["events"], admission: admission) {
-                reply = CanonicalProtocol.replyText(
-                    in: frames["events"], admission: admission, upTo: result["last_sequence"]?.intValue,
-                    storedIn: result)
-            }
+            // A window that starts after `message.start` holds the tail: that tail is the reply so
+            // far, a suffix of what the reply will be, so completion can put the rest back.
+            reply = CanonicalProtocol.replyText(
+                in: frames["events"], admission: admission, upTo: result["last_sequence"]?.intValue,
+                storedIn: result)
             // Asked while this was read, after the snapshot: until the chat attaches, nothing shows them.
             let asked = CanonicalProtocol.waitingPrompts(in: frames["events"])
             let known = Set(CanonicalProtocol.rows(result["prompts"]).compactMap { $0["prompt_id"]?.stringValue })

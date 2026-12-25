@@ -183,4 +183,4 @@ read time.
 
 ## A finished reply stays short when completion cannot tell the missing start (2026-12-25)
 
-A tail is left as it streamed when `message.complete` has no text, when the tail is not a suffix of that text, or when the text also holds a line already sealed earlier in the turn.
+After a re-attach the streamed reply is a suffix of what it will be, or the tail the replay held. `message.complete` replaces that suffix with the last stretch when the payload is longer and no earlier sealed line of the turn is inside it. Trailing whitespace and newlines are ignored in the suffix test; the finished message takes the payload's text. A tail is left as it streamed when completion has no text, when the streamed text is not a suffix of that payload, or when the payload also holds a line already sealed earlier in the turn. A drop that leaves a gap between the held draft and the replayed tail does not keep the held draft: the tail plus later deltas is the suffix completion repairs.

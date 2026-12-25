@@ -659,10 +659,23 @@ public struct ThreadState: Equatable, Sendable, Codable {
     /// The last stretch of a finished turn: `complete` when what streamed is a proper suffix of
     /// it and no earlier sealed reply of this turn is inside it; otherwise what streamed.
     private func lastStretch(_ streamed: String, complete text: String) -> String {
-        guard text.count > streamed.count, text.hasSuffix(streamed), !earlierReply(in: text) else {
+        let streamedEnd = Self.withoutTrailingWhitespace(streamed)
+        let textEnd = Self.withoutTrailingWhitespace(text)
+        guard textEnd.count > streamedEnd.count, textEnd.hasSuffix(streamedEnd), !earlierReply(in: text) else {
             return streamed
         }
         return text
+    }
+
+    private static func withoutTrailingWhitespace(_ text: String) -> String {
+        var end = text.endIndex
+        while end > text.startIndex {
+            let previous = text.index(before: end)
+            let character = text[previous]
+            guard character.isWhitespace || character.isNewline else { break }
+            end = previous
+        }
+        return String(text[..<end])
     }
 
     /// Whether a completion with nothing streaming should add its text: a turn with no reply yet,
@@ -686,14 +699,34 @@ public struct ThreadState: Equatable, Sendable, Codable {
         items[min(turnStart, items.count)...].contains { $0.content == .assistant(text) }
     }
 
-    /// After a full load, a truncated replay is not the reply so far. Keep what this chat already
-    /// held when that is longer and the loaded tail continues it.
+    /// After a full load, join the held draft `H` with the replayed reply so far `T` only when
+    /// they overlap: `T` starts inside `H` or at its end. With no overlap the result is `T`
+    /// alone: a gap cannot be bridged, and completion repairs a tail. An overlap shorter than
+    /// 12 characters is ignored unless `T` is wholly inside `H`, so a short accidental match
+    /// cannot glue two unrelated stretches.
     mutating func keepReplySoFar(from earlier: ThreadState) {
         guard isRunning else { return }
         let held = earlier.draft
-        let tail = draft
-        guard held.count > tail.count, tail.isEmpty || held.hasSuffix(tail) else { return }
-        streamed = held
+        let replayed = draft
+        guard !held.isEmpty, !replayed.isEmpty else { return }
+        if held.contains(replayed) {
+            streamed = held
+            return
+        }
+        let overlap = Self.overlap(of: held, with: replayed)
+        if overlap >= 12 || (overlap == held.count && replayed.hasPrefix(held)) {
+            streamed = held + String(replayed.dropFirst(overlap))
+        }
+    }
+
+    /// The longest suffix of `held` that is a prefix of `replayed`.
+    private static func overlap(of held: String, with replayed: String) -> Int {
+        let limit = min(held.count, replayed.count)
+        guard limit > 0 else { return 0 }
+        for count in stride(from: limit, through: 1, by: -1) {
+            if held.suffix(count) == replayed.prefix(count) { return count }
+        }
+        return 0
     }
 
     /// The turn's to-do list and the helpers that finished, kept in the transcript. Helpers still

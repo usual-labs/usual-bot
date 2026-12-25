@@ -271,8 +271,9 @@ struct CanonicalCallTests {
     }
 
     /// The 127-frame window after a truncated 511-frame ask can start after `message.start`, so
-    /// the deltas in it are only the tail of the running reply.
-    @Test func aReplayWindowAfterTheReplysStartDoesNotYieldATruncatedReply() async throws {
+    /// the deltas in it are the tail of the running reply: that tail is the reply so far, as on
+    /// `main`, and completion puts the rest back when the turn ends.
+    @Test func aReplayWindowAfterTheReplysStartYieldsTheTail() async throws {
         let gateway = ScriptedGateway()
         let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
         await channel.start()
@@ -301,7 +302,47 @@ struct CanonicalCallTests {
                 ],
             ])
         let opened = try await opening
-        #expect(opened.inflight?.assistant.isEmpty == true)
+        #expect(opened.inflight?.assistant == "…tail more")
+    }
+
+    /// A long turn: text before tools is already stored, and a 511-frame window often does not
+    /// reach `message.start` while it still holds the whole current stretch.
+    @Test func aWindowWithoutTheTurnsStartStillYieldsTheCurrentStretch() async throws {
+        let gateway = ScriptedGateway()
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
+        await channel.start()
+        gateway.socket.deliver(
+            #"{"jsonrpc":"2.0","method":"event","params":{"type":"gateway.ready","payload":{"session_authority":true}}}"#
+        )
+        _ = try await channel.waitUntilReady()
+        async let opening = BotChat.open(profile: "scout", knownID: "local-1", dialect: .canonical, on: channel)
+        var running = snapshot
+        if case .object(var fields) = running {
+            fields["running"] = true
+            fields["last_sequence"] = 2000
+            fields["display_messages"] = [
+                ["role": "user", "text": "Clean up", "row_id": 1, "display_metadata": ["submission_id": "in-1"]],
+                ["role": "assistant", "text": "Checking…", "row_id": 2],
+            ]
+            fields["pending"] = [["admission_id": "a1", "status": "started", "input_id": "in-1", "text": "Clean up"]]
+            running = .object(fields)
+        }
+        _ = try await gateway.answer(0, method: "session.resume", result: running)
+        _ = try await gateway.answer(
+            1, method: "session.events.since", result: ["replay_epoch": "e1", "truncated": true, "events": []])
+        _ = try await gateway.answer(
+            2, method: "session.events.since",
+            result: [
+                "replay_epoch": "e1", "truncated": false,
+                "events": [
+                    [
+                        "type": "message.delta", "seq": 1874, "admission_id": "a1",
+                        "payload": ["text": "The answer so far"],
+                    ]
+                ],
+            ])
+        let opened = try await opening
+        #expect(opened.inflight?.assistant == "The answer so far")
     }
 
     @Test func imagesRideWithTheNextMessage() async throws {

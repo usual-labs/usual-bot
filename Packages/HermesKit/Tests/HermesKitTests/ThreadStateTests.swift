@@ -121,6 +121,16 @@ struct ThreadStateTests {
         #expect(contents(state) == [.assistant("The whole reply …tail more")])
     }
 
+    /// Hermes may strip the finished text while the stream ends in a newline.
+    @Test func aTailEndingInANewlineTakesTheCompletionsText() {
+        var state = ThreadState()
+        state.apply(event("message.start"))
+        state.apply(event("message.delta", ["text": "…tail"]))
+        state.apply(event("message.delta", ["text": " more\n"]))
+        state.apply(event("message.complete", ["text": "The whole reply …tail more", "status": "complete"]))
+        #expect(contents(state) == [.assistant("The whole reply …tail more")])
+    }
+
     /// What the Bot said before a tool is already sealed; completion's text is only the last
     /// stretch, so that earlier line must not come back, and the last stretch is whole.
     @Test func aTailAfterAToolDoesNotRepeatTheEarlierLine() {
@@ -138,6 +148,34 @@ struct ThreadStateTests {
                 .activity([ToolStep(id: "t1", name: "search", context: "files", state: .done)]),
                 .assistant("The answer …tail more"),
             ])
+    }
+
+    /// After a re-attach, the held draft and the replayed tail overlap: the reply so far is the
+    /// held text plus what the tail adds, with the overlap once.
+    @Test func aReplayOverlappingTheHeldReplyJoinsWithoutRepeating() {
+        var held = ThreadState()
+        held.apply(event("message.start"))
+        held.apply(event("message.delta", ["text": "The start of the reply so far"]))
+
+        var loaded = ThreadState(
+            history: [HistoryMessage(role: "user", text: "Go")], running: true,
+            inflight: InflightTurn(user: "", assistant: "the reply so far and the rest"))
+        loaded.keepReplySoFar(from: held)
+        #expect(loaded.draft == "The start of the reply so far and the rest")
+    }
+
+    /// A short overlap is not evidence the tail continues the held text, so the reply so far is
+    /// the tail alone.
+    @Test func aShortOverlapDoesNotJoinTheHeldReply() {
+        var held = ThreadState()
+        held.apply(event("message.start"))
+        held.apply(event("message.delta", ["text": "Hello there"]))
+
+        var loaded = ThreadState(
+            history: [HistoryMessage(role: "user", text: "Go")], running: true,
+            inflight: InflightTurn(user: "", assistant: "re and more"))
+        loaded.keepReplySoFar(from: held)
+        #expect(loaded.draft == "re and more")
     }
 
     @Test func aStreamedReplyMatchingCompletionStaysOneMessage() {
