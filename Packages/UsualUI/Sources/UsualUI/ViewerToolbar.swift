@@ -56,12 +56,73 @@ enum ToolbarStrip {
         static func dismantleNSView(_ view: ToolbarCover, coordinator: ()) { view.stop() }
     }
 
+    /// One window's covers: the items the first cover hid, and how many covers are up. A later
+    /// cover finds those items already hidden, so items come back only when the last cover
+    /// stops. An item hidden before any cover opened is never in this list.
+    @MainActor enum WindowToolbarCovers {
+        private final class Record {
+            /// Weak so a record cannot keep its window alive, and so a later window at the
+            /// same address is a different object.
+            weak var window: NSWindow?
+            var covers = 0
+            var hiddenItems: [NSToolbarItem] = []
+        }
+
+        private static var records: [ObjectIdentifier: Record] = [:]
+
+        static func start(_ window: NSWindow) {
+            let id = ObjectIdentifier(window)
+            let record: Record
+            // A leftover key whose window has gone, or is a different object, is a new window.
+            if let existing = records[id], existing.window === window {
+                record = existing
+            } else {
+                record = Record()
+                record.window = window
+                records[id] = record
+            }
+            if record.covers == 0 {
+                record.hiddenItems = (window.toolbar?.items ?? []).filter { item in
+                    // Spaces and the sidebar's tracking separator draw nothing, and hiding the
+                    // separator would move the toolbar's items.
+                    !item.isHidden && !(item is NSTrackingSeparatorToolbarItem)
+                        && ![.space, .flexibleSpace].contains(item.itemIdentifier)
+                }
+                for item in record.hiddenItems { item.isHidden = true }
+            }
+            record.covers += 1
+        }
+
+        static func stop(_ id: ObjectIdentifier) {
+            guard let record = records[id] else { return }
+            record.covers -= 1
+            guard record.covers == 0 else { return }
+            for item in record.hiddenItems { item.isHidden = false }
+            records[id] = nil
+        }
+
+        /// Tests: whether this window still has a cover record.
+        static func hasRecord(for window: NSWindow) -> Bool {
+            records[ObjectIdentifier(window)] != nil
+        }
+
+        /// Tests: a leftover record under this window's key, as after a window released
+        /// before its cover stopped. The window on the record is already gone.
+        static func plantStaleRecord(for window: NSWindow) {
+            let record = Record()
+            record.covers = 1
+            records[ObjectIdentifier(window)] = record
+        }
+    }
+
     final class ToolbarCover: NSView {
         var keep: [CGRect] = []
         var click: () -> Void = {}
         private weak var home: NSWindow?
-        /// The items this hid, to show again: none another part of the app hid.
-        private var hiddenItems: [NSToolbarItem] = []
+        /// The record key from `start`, kept so `stop` can count down after the window has gone.
+        private var recordID: ObjectIdentifier?
+        /// Whether this cover is counted in the window's record.
+        private var covering = false
         private var monitor: Any?
         private var observers: [NSObjectProtocol] = []
         private var press: (at: TimeInterval, point: CGPoint)?
@@ -78,13 +139,9 @@ enum ToolbarStrip {
 
         private func start(_ window: NSWindow) {
             home = window
-            hiddenItems = (window.toolbar?.items ?? []).filter { item in
-                // Spaces and the sidebar's tracking separator draw nothing, and hiding the
-                // separator would move the toolbar's items.
-                !item.isHidden && !(item is NSTrackingSeparatorToolbarItem)
-                    && ![.space, .flexibleSpace].contains(item.itemIdentifier)
-            }
-            for item in hiddenItems { item.isHidden = true }
+            recordID = ObjectIdentifier(window)
+            WindowToolbarCovers.start(window)
+            covering = true
             observers = [
                 NSApplication.didBecomeActiveNotification, NSWindow.didBecomeKeyNotification,
                 NSMenu.didEndTrackingNotification,
@@ -101,9 +158,13 @@ enum ToolbarStrip {
             }
         }
 
+        /// Tests: the window has gone, as a weak `home` does when the window is released.
+        func dropHome() { home = nil }
+
         func stop() {
-            for item in hiddenItems { item.isHidden = false }
-            hiddenItems = []
+            if covering, let id = recordID { WindowToolbarCovers.stop(id) }
+            covering = false
+            recordID = nil
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
             for observer in observers { NotificationCenter.default.removeObserver(observer) }
