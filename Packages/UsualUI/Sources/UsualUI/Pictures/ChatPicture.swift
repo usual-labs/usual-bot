@@ -116,10 +116,14 @@ struct PictureOpener: Equatable {
 }
 
 /// The window's picture viewer: opens a picture among the pictures of the chat it's in.
+/// Compared by `id`: every viewer used to compare equal, so a sheet's viewer never replaced the
+/// window's, and a picture tapped in the sheet opened behind it.
 struct PictureViewing: Equatable {
+    /// Stable for one presenter, and different from the presenter's own viewer.
+    let id: UUID
     let open: (Contact.ID, PictureRequest) -> Void
     /// Pictures that aren't a chat's yet (the message box's), opened at one of them.
     var show: ([ChatPicture], Int) -> Void = { _, _ in }
 
-    static func == (lhs: Self, rhs: Self) -> Bool { true }
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
 }

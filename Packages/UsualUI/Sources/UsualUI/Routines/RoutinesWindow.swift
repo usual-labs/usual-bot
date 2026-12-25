@@ -117,7 +117,8 @@ struct RoutinesSheet: View {
     /// `nil` leaves the Inbox out.
     var inbox: RoutineInbox? = nil
     var refreshInbox: () async -> Void = {}
-    var library: LibraryReading? = nil
+    /// Required: without it the sheet has no viewer, and a picture opens the window's, behind the sheet.
+    let library: LibraryReading?
     let done: () -> Void
 
     @State private var opened: OpenRoutine?
@@ -132,8 +133,7 @@ struct RoutinesSheet: View {
                         result = nil
                     }
                     .environment(\.mediaProfile, chat.result.profile)
-                    .pictureViewer(
-                        library: library, chatName: { $0 }, isShown: .constant(false), showInChat: { _, _ in })
+                    .sheetPictureViewer(library: library)
                 }
                 .navigationTitle("Routines")
                 #if os(iOS)
@@ -152,8 +152,7 @@ struct RoutinesSheet: View {
                     self.opened = nil
                 }
                 .environment(\.mediaProfile, group.list.profile)
-                .pictureViewer(
-                    library: library, chatName: { $0 }, isShown: .constant(false), showInChat: { _, _ in })
+                .sheetPictureViewer(library: library)
             }
         }
     }

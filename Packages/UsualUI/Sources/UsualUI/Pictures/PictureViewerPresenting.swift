@@ -15,6 +15,17 @@ extension View {
                 library: library, chatName: chatName, isShown: isShown, showInChat: showInChat,
                 closesWithWindow: closesWithWindow))
     }
+
+    /// A sheet's picture viewer. The chat's file opener is cleared: it would hand the picture to
+    /// the window's viewer, which can't show over the sheet. `library` has no default, so a sheet
+    /// can't leave the viewer off by forgetting it.
+    func sheetPictureViewer(library: LibraryReading?) -> some View {
+        pictureViewer(library: library, chatName: { $0 }, isShown: .constant(false), showInChat: { _, _ in })
+            #if os(iOS)
+                .environment(\.openFile, nil)
+                .environment(\.openPicture, nil)
+            #endif
+    }
 }
 
 private struct PictureViewerPresenting: ViewModifier {
@@ -26,6 +37,8 @@ private struct PictureViewerPresenting: ViewModifier {
     var closesWithWindow = false
 
     @State private var showing: PictureShowing?
+    /// This presenter's viewer, so a sheet's replaces the window's rather than comparing equal to it.
+    @State private var viewerID = UUID()
     #if DEBUG && os(macOS)
         @Environment(\.isOwnChatWindow) private var isOwnChatWindow
     #endif
@@ -35,7 +48,7 @@ private struct PictureViewerPresenting: ViewModifier {
             .environment(
                 \.pictureViewing,
                 library.map { _ in
-                    PictureViewing(open: { open($0, $1) }) { pictures, start in
+                    PictureViewing(id: viewerID, open: { open($0, $1) }) { pictures, start in
                         showing = PictureShowing(
                             contactID: "", chatName: "", pictures: pictures, start: start, data: nil)
                     }
