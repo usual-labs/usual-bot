@@ -302,8 +302,7 @@ struct MarkdownView: View {
             ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
                 switch part {
                 case .text(let text, let headed):
-                    Text(text).fixedSize(horizontal: false, vertical: true).padding(.top, headed ? 4 : 0)
-                        .tint(Theme.link)
+                    replyText(text).padding(.top, headed ? 4 : 0)
                 case .flow(let blocks, let headed):
                     #if os(macOS)
                         MessageText(content: .reply(blocks, size: messageSize)).padding(.top, headed ? 4 : 0)
@@ -399,23 +398,21 @@ struct MarkdownView: View {
     @ViewBuilder private func view(for block: MarkdownBlock) -> some View {
         switch block {
         case .paragraph(let text):
-            Text(styled(text)).fixedSize(horizontal: false, vertical: true).tint(Theme.link)
+            replyText(styled(text))
         case .heading(let level, let text):
             let size = headingSize(level)
-            Text(styled(text, size: size, weight: .semibold))
+            replyText(styled(text, size: size, weight: .semibold), size: size)
                 .font(.system(size: size, weight: .semibold))
                 .padding(.top, 4)
-                .tint(Theme.link)
         case .listItem(let marker, let depth, let text):
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(marker).foregroundStyle(Theme.secondaryInk).frame(minWidth: 14, alignment: .trailing)
-                Text(styled(text)).fixedSize(horizontal: false, vertical: true).tint(Theme.link)
+                replyText(styled(text))
             }
             .padding(.leading, CGFloat(depth) * 18)
         case .quote(let text):
-            Text(styled(text))
+            replyText(styled(text), ink: Theme.secondaryInk)
                 .foregroundStyle(Theme.secondaryInk)
-                .tint(Theme.link)
                 .padding(.leading, 12)
                 .overlay(alignment: .leading) { Capsule().fill(Theme.border).frame(width: 3) }
         case .code(let language, let code):
@@ -446,11 +443,20 @@ struct MarkdownView: View {
     private func styled(
         _ text: AttributedString, size: CGFloat? = nil, weight: Font.Weight = .regular
     ) -> AttributedString {
-        var text = MarkdownStyle.styled(text, size: size ?? messageSize, weight: weight)
-        #if os(iOS)
-            if let highlight = foundWords.highlight { text = highlight.marked(text) }
-        #endif
+        let text = MarkdownStyle.styled(text, size: size ?? messageSize, weight: weight)
         return text
+    }
+
+    /// iPhone draws shortened links; the Mac's paragraphs are a text view (`MessageText`).
+    @ViewBuilder private func replyText(
+        _ text: AttributedString, ink: Color = Theme.ink, size: CGFloat? = nil
+    ) -> some View {
+        #if os(iOS)
+            InlineLinkReplyText(text: text, ink: ink, size: size, highlight: foundWords.highlight)
+                .fixedSize(horizontal: false, vertical: true)
+        #else
+            Text(text).fixedSize(horizontal: false, vertical: true).tint(Theme.link)
+        #endif
     }
 }
 

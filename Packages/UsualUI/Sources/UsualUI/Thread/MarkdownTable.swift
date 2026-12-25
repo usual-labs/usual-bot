@@ -74,8 +74,7 @@ struct MarkdownTableView: View {
     @State private var moreToTheRight = true
     @State private var moreToTheLeft = false
     @State private var words = TableWordMinimums()
-    /// Find's phrase, for the headers: on the Mac they're drawn as `Text`, not text views, which
-    /// mark their own.
+    /// Find's phrase: on the Mac the headers are `Text`; on iPhone every cell is.
     private var foundWords = FoundWords()
 
     init(
@@ -198,14 +197,25 @@ struct MarkdownTableView: View {
         var shown = styled(text, isHeader ? .semibold : .regular)
         #if os(macOS)
             if let highlight = foundWords.highlight { shown = highlight.marked(shown) }
-        #endif
-        return Text(shown)
+            return Text(shown)
+                .font(.system(size: messageSize))
+                .fontWeight(isHeader ? .semibold : nil)
+                .foregroundStyle(isHeader ? headerInk : Theme.ink)
+                .lineSpacing(Theme.messageLineSpacing * messageSize / Theme.messageSize)
+                .multilineTextAlignment(alignment.text)
+                .fixedSize(horizontal: false, vertical: true)
+        #else
+            return InlineLinkReplyText(
+                text: shown, ink: isHeader ? headerInk : Theme.ink, inCell: true,
+                highlight: foundWords.highlight
+            )
             .font(.system(size: messageSize))
             .fontWeight(isHeader ? .semibold : nil)
             .foregroundStyle(isHeader ? headerInk : Theme.ink)
             .lineSpacing(Theme.messageLineSpacing * messageSize / Theme.messageSize)
             .multilineTextAlignment(alignment.text)
             .fixedSize(horizontal: false, vertical: true)
+        #endif
     }
 
     /// What VoiceOver says of a header that sorts: whether the table is sorted by it, and which way.

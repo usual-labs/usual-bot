@@ -47,6 +47,16 @@ struct TrackedLinkRowTests {
         }
     #endif
 
+    /// A pull request's state is in its link's icon on every platform: only the post's card is left.
+    @Test func chipsAreNotOfferedOnAnyPlatform() {
+        let found = LinkPreviewRow.found(
+            in: "See https://x.com/someone/status/1868000000000000001 and https://github.com/acme/web/pull/12 "
+                + "and https://linear.app/acme/issue/ENG-4 today")
+        let post = URL(string: "https://x.com/someone/status/1868000000000000001")!
+        #expect(found.parts(showingPosts: true) == [.post(post, id: "1868000000000000001")])
+        #expect(found.parts(showingPosts: false).isEmpty)
+    }
+
     /// The iPhone's row, run wherever the tests run.
     @Test func chipsComeBeforeAPostsCard() {
         let found = LinkPreviewRow.found(
