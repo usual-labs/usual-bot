@@ -79,7 +79,7 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   list turns it off. Mark All as Read covers every chat and room, snoozed ones too.
 - On the Mac, ⌘K or the Search button at the top of the sidebar (in the narrow rail, ⌘K or
   **Go › Search**) finds a chat or room, and opens New
-  Bot, New Room, Settings or a theme. On iPhone, search filters the list.
+  Bot, New Room, Settings or a theme. Esc closes it. On iPhone, search filters the list.
 - Search also finds messages once you type two letters or more: under the chats, Messages lists
   the newest that hold every word you typed, from all your chats and rooms, ignoring case and
   accents, with when each was said. Choose one to open its chat at that message, highlighted for a
@@ -1955,7 +1955,7 @@ On the Mac these are also in the menu bar (File, View, Go and Window), and **Hel
 | ⌘. | Chat or room, while a reply runs | Stop the reply |
 | ⌘L | Mac, words selected in a message | Reply to them |
 | ↑ / ↓, Tab | `/` or `@` menu | Move, pick |
-| Esc | `/` or `@` menu, reply, edit, find bar | Close the menu, cancel or stop finding |
+| Esc | Search, `/` or `@` menu, reply, edit, find bar | Close Search, the menu, cancel or stop finding |
 | ⇧⌘H | Voice call | End the call |
 | Tab | Quick message | Next Bot or room |
 | ⌘Return | Quick message | Open the full chat |
