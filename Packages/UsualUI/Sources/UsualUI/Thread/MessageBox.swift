@@ -970,6 +970,11 @@ struct MessageBox: View {
             .scaledFont(size: Self.fontSize)
             // The bar's field has every line, shown from its end (`FieldWords`).
             .lineLimit(barDraws ? 1...1000 : 1...8)
+            #if os(macOS)
+                // Wrapping lines are 18 pt and Return lines 19, so the eight-line clip can show a
+                // strip of a ninth wrapped line. Keep the clip eight whole lines of this field.
+                .macMessageWholeLines()
+            #endif
             // The Mac's take is ink, as after Stop. The bar draws its words over the field.
             .animation(nil) {
                 $0.foregroundStyle(AnyShapeStyle(.foreground))
