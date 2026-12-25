@@ -69,7 +69,10 @@ struct MarkdownTableView: View {
     /// On a card in a split reply: the table takes the reply's width (`ReplyParts`).
     @Environment(\.stretchesToReplyWidth) private var stretches
     @Environment(\.tablesMatchBubbles) private var matchesBubbles
-    @State private var moreToTheRight = false
+    /// The scrolling form is only chosen when the table doesn't fit, so at rest there is more to
+    /// the right until a scroll says otherwise. It started false, so the fade stayed off until a scroll.
+    @State private var moreToTheRight = true
+    @State private var moreToTheLeft = false
     @State private var words = TableWordMinimums()
     /// Find's phrase, for the headers: on the Mac they're drawn as `Text`, not text views, which
     /// mark their own.
@@ -114,17 +117,24 @@ struct MarkdownTableView: View {
                 cells(layout(narrowestIsIdeal: false, scrolling: true)).padding(.horizontal, inset)
             }
             .scrollIndicators(.hidden)
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentSize.width - geometry.contentOffset.x - geometry.containerSize.width > 1
-            } action: { _, more in
-                moreToTheRight = more
+            .onScrollGeometryChange(for: TableScrollEdges.self) { geometry in
+                // This form is only on screen when the table doesn't fit, so at the start there is
+                // more to the right even if the first geometry reading says the sizes match.
+                TableScrollEdges(
+                    left: geometry.contentOffset.x > 1,
+                    right: geometry.contentOffset.x <= 1
+                        || geometry.contentSize.width - geometry.contentOffset.x - geometry.containerSize.width > 1)
+            } action: { _, edges in
+                moreToTheLeft = edges.left
+                moreToTheRight = edges.right
             }
+            // The fade the table already draws, a mask at the edge that has more. iPhone keeps 28 pt;
+            // the Mac goes past the inset so a cut in a gap still shows. Gone at that end of the scroll.
             .mask {
                 HStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: moreToTheLeft ? (matchesBubbles ? inset + 36 : 28) : 0)
                     Rectangle()
-                    // Mac: past the inset, over at least a column gap's worth of the table: a cut
-                    // landing in a gap, 28 pt in all faded only empty space, and the table showed
-                    // no sign it went on. iPhone keeps its 28 (`tablesMatchBubbles`).
                     LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
                         .frame(width: moreToTheRight ? (matchesBubbles ? inset + 36 : 28) : 0)
                 }
@@ -276,6 +286,12 @@ extension MarkdownTableView {
         let name = String(header.characters).trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? String(localized: "Column \(column + 1)") : name
     }
+}
+
+/// Whether a sideways-scrolling table has more content past either edge.
+private struct TableScrollEdges: Equatable {
+    var left: Bool
+    var right: Bool
 }
 
 /// Which of a table's rows a `MarkdownTableView` draws.
