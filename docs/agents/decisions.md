@@ -2240,11 +2240,13 @@ read at Hermes `2bd378ed1b`.
   want the agent to run those commands"). Per Bot, the checkup reads `plugins.manage` `list` (no
   network; 15 s each, every reconnect). No row, or a status other than `"enabled"`, counts as
   missing. `BotBrowser.hasPlugin` is not per Bot: the dashboard answers `status?bot=` for any
-  profile. Broken is only the main Bot's `/settings` answering HTTP 5xx while its `list` row is
-  `"enabled"`; broken in another Bot isn't detectable without a change to the plugin. An older
-  Hermes whose `list` fails on the main Bot falls back to `push.phase`. Everything else goes to the
-  main Bot through Ask Hermes (`PluginRequests`): a failed install, a Bot's computer, and the
-  browser picker's choice. The developer asked for a goal rather than commands, so the browser
+  profile. Broken is the main Bot's `list` row `"enabled"` and `/settings` answering HTTP 5xx or
+  404. A restart owed still wins, so a just installed plugin isn't called broken. Broken in another
+  Bot isn't detectable without a change to the plugin. Coming to the front, or opening Needs You,
+  reads the plugin again, at most once a minute; a reconnect already reads. An older Hermes whose
+  `list` fails on the main Bot falls back to `push.phase`. Everything else goes to the main Bot
+  through Ask Hermes (`PluginRequests`): a failed install, a Bot's computer, and the browser
+  picker's choice. The developer asked for a goal rather than commands, so the browser
   request names each Bot's profile and gives only the facts a Bot can't guess
   (`browser.use_real_profile` per profile, headless, restart last, stop if sandboxed) and leaves
   the steps to the Bot. Not yet run with a real Bot. The sheet closes before Ask Hermes opens: the

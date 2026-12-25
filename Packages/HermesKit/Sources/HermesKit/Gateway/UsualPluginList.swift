@@ -53,6 +53,7 @@ extension GatewayCheckup {
                     usualPluginListed = false
                     usualPluginMissing = []
                     usualPluginMainEnabled = false
+                    usualPluginReadAt = .now
                     return
                 }
             }
@@ -62,5 +63,6 @@ extension GatewayCheckup {
         usualPluginListed = true
         usualPluginMissing = missing
         usualPluginMainEnabled = mainEnabled
+        usualPluginReadAt = .now
     }
 }

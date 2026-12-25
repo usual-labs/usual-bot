@@ -217,6 +217,7 @@ struct UsualBotApp: App {
                 MainActor.assumeIsolated {
                     model.lookForSharedItems()
                     Task { await AgentNotifications.shared.lookForNews() }
+                    Task { await model.refreshPluginHealthIfDue() }
                     // Settings › Privacy's lock: away long enough, it asks to unlock.
                     model.lock.cameBack()
                     Task { await model.lock.askIfDue() }
@@ -322,6 +323,7 @@ struct UsualBotApp: App {
                         if phase == .active {
                             model.lookForSharedItems()
                             Task { await AgentNotifications.shared.lookForNews() }
+                            Task { await model.refreshPluginHealthIfDue() }
                             // What Bots asked of this phone while it was away (Phone access).
                             Task { await model.answerPhone() }
                         } else if phase == .background {

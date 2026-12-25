@@ -109,8 +109,8 @@ struct WorthDoingRow: View {
         case .pluginBroken(let profiles):
             Text(NeedsYou.names(profiles, bot: { model.botName(profile: $0) }))
                 .foregroundStyle(Theme.secondaryInk)
-        case .usualPluginUpdate:
-            secondary("An update is out")
+        case .usualPluginUpdate(let version):
+            Text(version).foregroundStyle(Theme.secondaryInk)
         case .pluginRestart:
             if checkup.isRestarting {
                 secondary("Restarting Hermes…")

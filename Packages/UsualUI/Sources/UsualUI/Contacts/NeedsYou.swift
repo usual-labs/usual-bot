@@ -79,11 +79,10 @@ enum NeedsYou {
             }
             if profiles.count == 1 { return String(localized: "No plugin in \(bot(profiles[0]))") }
             return String(localized: "No plugin in \(profiles.count) Bots")
-        case .pluginBroken(let profiles):
-            if profiles.count == 1 { return String(localized: "Plugin broken in \(bot(profiles[0]))") }
-            return String(localized: "Plugin broken in \(profiles.count) Bots")
-        case .usualPluginUpdate(let version):
-            return String(localized: "Usual Bot plugin \(version)")
+        case .pluginBroken:
+            return String(localized: "Plugin broken")
+        case .usualPluginUpdate:
+            return String(localized: "Plugin update")
         case .pluginRestart(let away):
             return away
                 ? String(localized: "Notifications think you're away")

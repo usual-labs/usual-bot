@@ -6,9 +6,8 @@ public enum WorthDoing: Hashable, Sendable, Identifiable {
     /// One or more Bots lack the Usual Bot plugin, or have it off. If the main Bot is among them,
     /// the row is about the main Bot.
     case pluginMissing(profiles: [String])
-    /// The plugin is present and on, but doesn't run. The only signal the app can read: the main
-    /// Bot's `/settings` answers HTTP 5xx while its `list` row is `"enabled"`. Broken in another
-    /// Bot isn't detectable without a change to the plugin.
+    /// The plugin is present and on in the main Bot, but `/settings` answers HTTP 5xx or 404.
+    /// Broken in another Bot isn't detectable without a change to the plugin.
     case pluginBroken(profiles: [String])
     /// The main Bot's copy is older than this build's, and nothing is missing, broken or owed.
     /// Quiet: never counted, never amber.
@@ -122,11 +121,13 @@ extension AppModel {
         return push.phase == .notInstalled ? ["default"] : []
     }
 
-    /// The plugin is on in the main Bot, but `/settings` answers HTTP 5xx. Nothing else feeds this:
-    /// a load failure in another Bot isn't detectable without a change to the plugin.
+    /// The plugin is on in the main Bot, but `/settings` doesn't run: HTTP 5xx, or 404 while
+    /// `list` says it's on. A restart owed wins, because a just-installed plugin isn't loaded yet.
+    /// A load failure in another Bot isn't detectable without a change to the plugin.
     var pluginBroken: Bool {
         if checkup.isDemo { return checkup.demoPluginBroken }
-        return checkup.usualPluginListed && checkup.usualPluginMainEnabled && push.settingsAnsweredServerError
+        guard checkup.usualPluginListed, checkup.usualPluginMainEnabled, !pluginRestartOwed else { return false }
+        return push.settingsAnsweredServerError || push.phase == .notInstalled
     }
 
     /// The main Bot's copy is older than this build's, and the plugin isn't missing or broken.
@@ -226,6 +227,23 @@ extension AppModel {
         public func showDemoNeeds(_ needs: GatewayCheckup.DemoNeeds) {
             checkup.demoNeeds = needs
             checkup.showDemo()
+            applyDemoPluginMissing()
+        }
+
+        /// The demo's missing Bots are this gateway's, so names are the ones on screen.
+        func applyDemoPluginMissing() {
+            guard checkup.isDemo, checkup.demoNeeds == .several else { return }
+            let others = (contacts + hiddenBots).filter { $0.kind == .agent }.map { $0.details?.profile ?? $0.id }
+            checkup.showDemoPlugin(.missing, others: others)
+        }
+
+        /// Coming to the front, or opening Needs You: read the plugin again, at most once a minute.
+        /// A reconnect already reads, and stamps the same clock.
+        public func refreshPluginHealthIfDue() async {
+            guard !checkup.isDemo, isSignedIn, link.isOnline else { return }
+            if let at = checkup.usualPluginReadAt, Date.now.timeIntervalSince(at) < 60 { return }
+            await push.refresh()
+            await checkup.refreshUsualPlugin()
         }
 
         /// `--demo-plugin=…`: one plugin state for stills, on either demo gateway.

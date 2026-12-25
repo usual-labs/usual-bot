@@ -81,6 +81,8 @@ public final class GatewayCheckup {
     private(set) var demoPluginBroken = false
     /// `--demo-plugin=update`: the main Bot's copy is older than this build's.
     private(set) var demoPluginUpdate = false
+    /// Last `list` read, so coming to the front or opening Needs You reads at most once a minute.
+    var usualPluginReadAt: Date?
     /// How much the demo's checkup finds: `--demo-needs-none`, `--demo-needs-one` (Hermes 0.23.7
     /// alone) or `--demo-needs-several` (everything, as without a switch).
     @ObservationIgnored var demoNeeds = DemoNeeds.several
@@ -156,6 +158,7 @@ public final class GatewayCheckup {
         usualPluginMissing = []
         usualPluginListed = false
         usualPluginMainEnabled = false
+        usualPluginReadAt = nil
         hasChecked = false
         mainModel = nil
         update = nil
@@ -430,7 +433,7 @@ public final class GatewayCheckup {
         func showDemo() {
             isDemo = true
             hasChecked = true
-            demoPluginMissing = ["atlas", "ops"]
+            demoPluginMissing = []
             demoPluginBroken = false
             demoPluginUpdate = false
             mainModel = MainModelInfo(model: "Hermes 4", provider: "nous")
@@ -455,21 +458,25 @@ public final class GatewayCheckup {
         }
 
         /// `--demo-plugin=missing|missing-one|missing-five|main|broken|restart|update|healthy`.
+        /// Atlas and Ops when this gateway has them; otherwise the first other Bots, in roster order.
+        static func demoMissing(others: [String], count: Int) -> [String] {
+            let rest = others.filter { $0 != "default" }
+            if count == 2, rest.contains("atlas"), rest.contains("ops") { return ["atlas", "ops"] }
+            if count == 1, rest.contains("ops") { return ["ops"] }
+            return Array(rest.prefix(count))
+        }
+
         func showDemoPlugin(_ state: DemoPlugin, others: [String]) {
             demoPluginMissing = []
             demoPluginBroken = false
             demoPluginUpdate = false
             switch state {
             case .missing:
-                demoPluginMissing = ["atlas", "ops"]
+                demoPluginMissing = Self.demoMissing(others: others, count: 2)
             case .missingOne:
-                demoPluginMissing = ["ops"]
+                demoPluginMissing = Self.demoMissing(others: others, count: 1)
             case .missingFive:
-                var names = ["atlas", "ops"]
-                for profile in others where !names.contains(profile) && names.count < 5 {
-                    names.append(profile)
-                }
-                demoPluginMissing = names
+                demoPluginMissing = Self.demoMissing(others: others, count: 5)
             case .main:
                 demoPluginMissing = ["default"]
             case .broken:

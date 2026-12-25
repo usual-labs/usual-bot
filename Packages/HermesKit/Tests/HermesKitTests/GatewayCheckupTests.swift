@@ -58,6 +58,22 @@ struct GatewayCheckupTests {
         let model = AppModel.demo()
         #expect(model.worthDoing.first == .pluginMissing(profiles: ["atlas", "ops"]))
         #expect(model.worthDoing.map(\.id).contains("plugin-missing"))
+        #expect(model.botName(profile: "atlas") == "Atlas")
+        #expect(model.botName(profile: "ops") == "Ops")
+    }
+
+    @Test func homeDemoMissingBotsAreHomeBotsWithDisplayNames() {
+        let model = AppModel.demo()
+        model.showDemoHome()
+        guard case .pluginMissing(let profiles) = model.worthDoing.first else {
+            Issue.record("Home's demo should name missing Bots on Home")
+            return
+        }
+        #expect(!profiles.contains("atlas") && !profiles.contains("ops"))
+        #expect(profiles.count == 2)
+        for profile in profiles {
+            #expect(model.botName(profile: profile) != profile)
+        }
     }
 
     @Test func theDemoOffersThePluginAndAnUpdateUntilTheyRun() async throws {

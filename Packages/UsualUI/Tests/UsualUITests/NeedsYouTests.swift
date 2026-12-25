@@ -106,14 +106,12 @@ struct NeedsYouTests {
         #expect(NeedsYou.title(.pluginMissing(profiles: ["default"]), bot: bot) == "No Usual Bot plugin")
         #expect(
             NeedsYou.title(.pluginMissing(profiles: ["default", "ops"]), bot: bot) == "No Usual Bot plugin")
-        #expect(
-            NeedsYou.title(.pluginBroken(profiles: ["default"]), bot: { _ in "Hermes" })
-                == "Plugin broken in Hermes")
-        #expect(NeedsYou.title(.pluginBroken(profiles: ["atlas", "ops"]), bot: bot) == "Plugin broken in 2 Bots")
+        #expect(NeedsYou.title(.pluginBroken(profiles: ["default"]), bot: { _ in "Hermes" }) == "Plugin broken")
+        #expect(NeedsYou.title(.pluginBroken(profiles: ["atlas", "ops"]), bot: bot) == "Plugin broken")
         #expect(NeedsYou.title(.pluginRestart(notificationsAway: false), bot: bot) == "Restart to finish")
         #expect(
             NeedsYou.title(.pluginRestart(notificationsAway: true), bot: bot) == "Notifications think you're away")
-        #expect(NeedsYou.title(.usualPluginUpdate(version: "0.22.0"), bot: bot) == "Usual Bot plugin 0.22.0")
+        #expect(NeedsYou.title(.usualPluginUpdate(version: "0.22.0"), bot: bot) == "Plugin update")
     }
 
     @Test func theTooltipAndVoiceOverNameEveryBot() {
@@ -121,6 +119,7 @@ struct NeedsYouTests {
         let bot: (String) -> String = { names[$0] ?? $0 }
         #expect(NeedsYou.names(["atlas", "ops"], bot: bot) == "Atlas and Ops")
         #expect(NeedsYou.names(["atlas", "ops", "forge"], bot: bot) == "Atlas, Ops and Forge")
+        #expect(NeedsYou.names(["ops-east"], bot: { $0 == "ops-east" ? "Ops East" : $0 }) == "Ops East")
         #expect(
             NeedsYou.accessibilityTitle(.pluginMissing(profiles: ["atlas", "ops"]), bot: bot)
                 == "No plugin in 2 Bots: Atlas and Ops")
@@ -168,6 +167,21 @@ struct NeedsYouTests {
             NeedsYou.message(.worthDoing(.pluginMissing(profiles: ["atlas", "ops"])), in: model)
                 == "Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share, and on Atlas (Hermes profile `atlas`) and Ops (Hermes profile `ops`), which don't have it. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "
                 + Self.restart)
+        let home = AppModel.demo(now: now)
+        home.showDemoHome()
+        guard case .pluginMissing(let profiles) = home.worthDoing.first else {
+            Issue.record("Home's demo should name missing Bots on Home")
+            return
+        }
+        let shown = NeedsYou.names(profiles, bot: { home.botName(profile: $0) })
+        #expect(shown == NeedsYou.and(profiles.map { home.botName(profile: $0) }))
+        for profile in profiles {
+            #expect(shown.contains(home.botName(profile: profile)))
+            #expect(!shown.contains(profile) || home.botName(profile: profile) == profile)
+            let named = "\(home.botName(profile: profile)) (Hermes profile `\(profile)`)"
+            let draft = NeedsYou.message(.worthDoing(.pluginMissing(profiles: profiles)), in: home)
+            #expect(draft?.contains(named) == true)
+        }
         #expect(
             NeedsYou.message(.worthDoing(.pluginBroken(profiles: ["default"])), in: model)
                 == "The Usual Bot plugin is installed on the main Bot (Hermes profile `default`) but doesn't work: its settings page answers with an error. Find out why and fix it. It's the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub. "

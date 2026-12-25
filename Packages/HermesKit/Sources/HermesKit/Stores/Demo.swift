@@ -36,11 +36,13 @@
                 // Switching forgot the checkup; both demo gateways have the same one, so Home's
                 // Hermes can take what Needs You drafts.
                 model.checkup.showDemo()
+                model.applyDemoPluginMissing()
                 model.publishShareTargets()
             }
             model.showWorkDemo(now: now, longConversations: longConversations)
             // Settings › Gateway: the plugin missing and Hermes 0.23.7 out, with fake installs.
             model.checkup.showDemo()
+            model.applyDemoPluginMissing()
             model.gatewayDetails = GatewayDetails(version: "0.23.6", isHealthy: true, account: "Sam")
             model.usage = .demo(
                 agents: { [weak model] in model?.contacts.filter { $0.kind == .agent } ?? [] }, now: now)

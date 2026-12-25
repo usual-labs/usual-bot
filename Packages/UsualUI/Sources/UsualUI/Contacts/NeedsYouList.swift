@@ -42,7 +42,11 @@
                     Text(title(item)).foregroundStyle(Theme.ink)
                 } detail: {
                     if item.isSetUp {
-                        Text(quietVerb(item)).zoomedFrame(width: 71)
+                        if case .worthDoing(.usualPluginUpdate) = item {
+                            Text(quietVerb(item))
+                        } else {
+                            Text(quietVerb(item)).zoomedFrame(width: 71)
+                        }
                     } else {
                         // Drawn, not a nested button: the whole row is the button.
                         Text(verb(item))
@@ -105,6 +109,8 @@
             switch item {
             case .worthDoing(.pluginMissing(let profiles)), .worthDoing(.pluginBroken(let profiles)):
                 NeedsYou.names(profiles, bot: { model.botName(profile: $0) })
+            case .worthDoing(.usualPluginUpdate(let version)):
+                version
             default: ""
             }
         }
