@@ -70,6 +70,20 @@ struct RoutineInboxTests {
         #expect(!older.isAvailable)
     }
 
+    @Test func readingOneBotKeepsTheOthersResults() async {
+        let backend = FakeInbox()
+        backend.listed = [
+            "atlas": [result("a1", hoursAgo: 5)], "ops": [result("o1", profile: "ops", hoursAgo: 1, unread: true)],
+        ]
+        let inbox = RoutineInbox(backend: backend)
+        await inbox.refresh(profiles: ["atlas", "ops"])
+        backend.listed["ops"] = [result("o2", profile: "ops", hoursAgo: 0, unread: true)]
+        await inbox.refresh(profiles: ["ops"])
+        #expect(inbox.results.map(\.sessionID) == ["o2", "a1"])
+        #expect(inbox.profiles == ["atlas", "ops"])
+        #expect(inbox.unreadCount == 1)
+    }
+
     @Test func announcesOnlyResultsAfterTheFirstRead() async {
         let backend = FakeInbox()
         backend.listed = ["atlas": [result("a1", unread: true)]]
