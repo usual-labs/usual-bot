@@ -78,6 +78,12 @@ struct ProfilePanel: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(.smooth(duration: 0.2), value: thread?.runningProcesses.isEmpty)
+            // Content scrolls under the floating ⋯. The chat's top fade keeps that text
+            // from being read through the button; the button itself stays on top.
+            .overlay(alignment: .top) {
+                HeaderGlass(ground: Theme.window)
+                    .frame(height: 9 + SidePanelIcon.size + HeaderGlass.fade)
+            }
             .overlay(alignment: .topLeading) { backButton }
             .overlay(alignment: .topTrailing) { editMenu }
             .onExitCommand(perform: page == nil ? nil : { goBack() })
