@@ -13,7 +13,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   change `runs-on` in `ci.yml`, `codeql.yml` and `testflight.yml` together.
 - **GitHub's macOS runners sometimes never start.** A job waits about 15 minutes, ends cancelled
   with "The job was not acquired by Runner of type hosted", and the `build` check fails though
-  nothing is wrong with the change. Re-run the failed jobs; it isn't a failure to investigate.
+  nothing is wrong with the change. Re-run the failed jobs; it isn't a failure to investigate. On
+  24 December 2026 eight pull requests pushed within an hour, each pushed twice, hit it again and
+  again: a pull request cost about three macOS runs (one per pushed head and one on main). So the
+  macOS job moved to the merge queue, once per merge (docs/guides/releasing.md, "Merging"); in the
+  queue a job that never started fails `build` and the pull request leaves the queue: queue it again.
 - The required status check `build` is CI's last job, which passes only when every other job passed
   or was skipped for a documentation-only change. Add a new CI job to its `needs`, not to the ruleset,
   and keep its name: renaming it also needs the repository's branch rule updated. Filtering the
@@ -24,7 +28,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   both builds in turn, about 13 minutes), a newer push to main cancels the older run, and CodeQL's
   Swift scan (about half an hour of traced build) runs only weekly and by hand. So a pull request's
   code scanning results cover the workflows only, and a commit on main whose run was cancelled is
-  checked only by its pull request.
+  checked only by its pull request. With MAC_ON_PULL_REQUESTS=false, pull requests and main get no
+  macOS job: the merge queue's run is the only one, and `build` there fails unless it passed when
+  the app changed, so a merge-group skip can't pass as a documentation-only one. A merge with
+  `--admin` skips the queue and so goes untested on macOS.
 - **CI signs with certificates and profiles made beforehand, not Xcode's cloud signing.** Cloud
   signing from an App Store Connect API key needs a team key with the Admin role: an App Manager
   key failed with "Cloud signing permission error" and "No profiles for … were found". Team keys
@@ -72,6 +79,14 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   it waits for has started, which failed `SecretPromptTests` and `RunningRoutinesTests` on CI.
   `waitUntil` therefore takes a main-actor turn in each poll, as `waitUntilOnMain` does; a wait of
   your own needs the same.
+- **A HermesKit run on CI once froze for good** (24 December 2026, run 51647750270): after the usual
+  ~50 s stall and burst of results it printed nothing for 39 minutes, until the job's limit ended
+  it. Pure nonisolated tests never finished either, and `VideoPreparingTests`' 5-minute time limit
+  never reported, so the whole process stopped, not only the main actor. A run with one
+  cooperative thread (`LIBDISPATCH_COOPERATIVE_POOL_STRICT=1`) passed, so no pool thread waits on
+  another. Not explained. On CI, `scripts/quiet-watch.sh` now ends a `swift test` that prints
+  nothing for 5 minutes (UsualUI: 15, as a passing run is quiet for up to 329 s) and prints `ps -M`,
+  a `sample` of the test process and the tests still running first: read those if it recurs.
 - **A scripted gateway answers off the main actor.** A canonical link closes its socket when a
   call's ping goes unanswered for 19 s (`JSONRPCChannel.probe`), and a `FakeSocket` handed out by
   `makeSocket: { _ in socket }` can't be dialled again. A responder started with `Task {}` in a

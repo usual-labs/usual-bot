@@ -158,7 +158,9 @@ struct VideoPlanTests {
             asset: AVURLAsset(url: clip), output: folder.appending(path: "out.mp4"), step: .hd, progress: { _ in },
             hooks: hooks)
         await #expect(throws: VideoExport.Failed.self) { try await export.run() }
-        #expect(appended.withLock { $0 } == 11)
+        // The first attempt refuses the eleventh sample; the retry refuses its first, because
+        // the hook's count has already passed ten.
+        #expect(appended.withLock { $0 } == 12)
     }
 
     /// An export whose inputs are asked once and never again, as when the encoder goes away with
@@ -329,6 +331,124 @@ struct VideoPlanTests {
     private static func files(in folder: URL) throws -> [String] {
         try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
     }
+
+    /// Hands the export's pumps to the test: nothing is asked of the writer until the test says.
+    private final class Driven: Sendable {
+        struct Pump: @unchecked Sendable {
+            let input: AVAssetWriterInput
+            let queue: DispatchQueue
+            let pump: @Sendable () -> Void
+        }
+
+        let pumps = Mutex<[Pump]>([])
+        let scheduled = AsyncStream<Void>.makeStream()
+
+        func schedule(_ input: AVAssetWriterInput, _ queue: DispatchQueue, _ pump: @escaping @Sendable () -> Void) {
+            pumps.withLock { $0.append(Pump(input: input, queue: queue, pump: pump)) }
+            scheduled.continuation.yield()
+        }
+
+        func waitUntilScheduled(_ count: Int) async {
+            var seen = 0
+            for await _ in scheduled.stream {
+                seen += 1
+                if seen == count { return }
+            }
+        }
+
+        /// Holds a writer so a `@Sendable` queue block can cancel it.
+        struct WriterBox: @unchecked Sendable {
+            let writer: AVAssetWriter?
+            init(_ writer: AVAssetWriter?) { self.writer = writer }
+        }
+
+        /// Waits until `input` is ready, without pumping it.
+        func waitUntilReady(_ input: AVAssetWriterInput) async {
+            let box = InputBox(input)
+            while !box.input.isReadyForMoreMediaData { await Task.yield() }
+        }
+
+        struct InputBox: @unchecked Sendable {
+            let input: AVAssetWriterInput
+            init(_ input: AVAssetWriterInput) { self.input = input }
+        }
+
+        /// Runs `body` on the export's queue and waits until it returns.
+        func onQueue(_ body: @escaping @Sendable () -> Void) async {
+            let queue = pumps.withLock { $0[0].queue }
+            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                queue.async {
+                    body()
+                    done.resume()
+                }
+            }
+        }
+    }
+
+    /// Once every track has finished, `end` must not call `finishWriting` if the writer has
+    /// already stopped: that call traps unless the writer is still writing.
+    @Test func finishingAfterTheWriterHasAlreadyStoppedDoesNotTrap() async throws {
+        let folder = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clip = try await TestClip.make(seconds: 2, audio: false, in: folder)
+        let driven = Driven()
+        let frames = Mutex(0)
+        var hooks = VideoExport.Hooks()
+        hooks.ticks = false
+        hooks.schedule = { driven.schedule($0, $1, $2) }
+        hooks.append = { input, buffer in
+            frames.withLock { $0 += 1 }
+            return input.append(buffer)
+        }
+        let export = VideoExport(
+            asset: AVURLAsset(url: clip), output: folder.appending(path: "out.mp4"), step: .hd, progress: { _ in },
+            hooks: hooks)
+        let task = Task { try await export.run() }
+        await driven.waitUntilScheduled(1)
+        // Read the writer off the export's queue: `writerForTesting` syncs on that queue.
+        let writer = Driven.WriterBox(export.writerForTesting)
+        let pump = driven.pumps.withLock { $0[0] }
+        while frames.withLock({ $0 }) < 30 {
+            await driven.onQueue {
+                while pump.input.isReadyForMoreMediaData && frames.withLock({ $0 }) < 30 {
+                    pump.pump()
+                }
+            }
+            if frames.withLock({ $0 }) < 30 {
+                await driven.waitUntilReady(pump.input)
+            }
+        }
+        await driven.waitUntilReady(pump.input)
+        await driven.onQueue {
+            // The last sample is in; this pump ends the track and queues `end`.
+            pump.pump()
+            writer.writer?.cancelWriting()
+        }
+        await #expect(throws: VideoExport.Stopped.self) { try await task.value }
+    }
+
+    /// A refused append is a real encoder failure, so the export is tried once more.
+    @Test func aFailedAppendIsTriedOnceMore() async throws {
+        let folder = try Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let clip = try await TestClip.make(seconds: 2, in: folder)
+        let refused = Mutex(false)
+        var hooks = VideoExport.Hooks()
+        hooks.append = { input, buffer in
+            let first = refused.withLock { seen -> Bool in
+                if seen { return false }
+                seen = true
+                return true
+            }
+            if first { return false }
+            return input.append(buffer)
+        }
+        let export = VideoExport(
+            asset: AVURLAsset(url: clip), output: folder.appending(path: "out.mp4"), step: .hd, progress: { _ in },
+            hooks: hooks)
+        try await export.run()
+        #expect(FileManager.default.fileExists(atPath: folder.appending(path: "out.mp4").path))
+    }
 }
 
 /// A 1920×1080 QuickTime clip, 15 frames a second unless asked otherwise, with a 440 Hz tone and
@@ -380,7 +500,8 @@ private enum TestClip {
     /// An HLG clip here is 8-bit H.264 tagged as HLG: the tags are what make the export convert,
     /// and a 10-bit encoder isn't on every Mac that runs these.
     static func make(
-        seconds: Int, soundSeconds: Int? = nil, fps: Int32 = 15, color: Color = .untagged, in folder: URL
+        seconds: Int, soundSeconds: Int? = nil, fps: Int32 = 15, color: Color = .untagged, audio: Bool = true,
+        in folder: URL
     ) async throws -> URL {
         let url = folder.appending(path: "clip-\(UUID().uuidString).mov")
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
@@ -400,20 +521,22 @@ private enum TestClip {
                 kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
                 kCVPixelBufferWidthKey as String: size.width, kCVPixelBufferHeightKey as String: size.height,
             ])
-        let audio = AVAssetWriterInput(
-            mediaType: .audio,
-            outputSettings: [
-                AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: 1, AVSampleRateKey: sampleRate,
-                AVEncoderBitRateKey: 64_000,
-            ])
+        let sound =
+            audio
+            ? AVAssetWriterInput(
+                mediaType: .audio,
+                outputSettings: [
+                    AVFormatIDKey: kAudioFormatMPEG4AAC, AVNumberOfChannelsKey: 1, AVSampleRateKey: sampleRate,
+                    AVEncoderBitRateKey: 64_000,
+                ]) : nil
         writer.add(video)
-        writer.add(audio)
+        if let sound { writer.add(sound) }
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
         writer.startSession(atSourceTime: .zero)
 
         let feeder = Feeder(
             frameCount: seconds * Int(fps), fps: fps, sampleCount: (soundSeconds ?? seconds) * sampleRate,
-            frames: frames, audio: audio)
+            frames: frames, audio: sound)
         await feeder.run()
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
@@ -427,7 +550,7 @@ private enum TestClip {
         let fps: Int32
         let sampleCount: Int
         let frames: AVAssetWriterInputPixelBufferAdaptor
-        let audio: AVAssetWriterInput
+        let audio: AVAssetWriterInput?
         private let queue = DispatchQueue(label: "test-clip")
         private let group = DispatchGroup()
         private var frame = 0
@@ -437,7 +560,7 @@ private enum TestClip {
 
         init(
             frameCount: Int, fps: Int32, sampleCount: Int, frames: AVAssetWriterInputPixelBufferAdaptor,
-            audio: AVAssetWriterInput
+            audio: AVAssetWriterInput?
         ) {
             self.frameCount = frameCount
             self.fps = fps
@@ -449,7 +572,6 @@ private enum TestClip {
         func run() async {
             await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
                 group.enter()
-                group.enter()
                 frames.assetWriterInput.requestMediaDataWhenReady(on: queue) { [self] in
                     let input = frames.assetWriterInput
                     while input.isReadyForMoreMediaData, !ended[0] {
@@ -459,13 +581,20 @@ private enum TestClip {
                         frame += 1
                     }
                 }
-                audio.requestMediaDataWhenReady(on: queue) { [self] in
-                    while audio.isReadyForMoreMediaData, !ended[1] {
-                        let count = min(Self.chunk, sampleCount - sample)
-                        guard sample < sampleCount, let buffer = tone(from: sample, count: count) else { return end(1) }
-                        guard audio.append(buffer) else { return endBoth() }
-                        sample += Self.chunk
+                if let sound = audio {
+                    group.enter()
+                    sound.requestMediaDataWhenReady(on: queue) { [self] in
+                        while sound.isReadyForMoreMediaData, !ended[1] {
+                            let count = min(Self.chunk, sampleCount - sample)
+                            guard sample < sampleCount, let buffer = tone(from: sample, count: count) else {
+                                return end(1)
+                            }
+                            guard sound.append(buffer) else { return endBoth() }
+                            sample += Self.chunk
+                        }
                     }
+                } else {
+                    ended[1] = true
                 }
                 group.notify(queue: queue) { done.resume() }
             }
@@ -474,7 +603,7 @@ private enum TestClip {
         private func end(_ index: Int) {
             guard !ended[index] else { return }
             ended[index] = true
-            (index == 0 ? frames.assetWriterInput : audio).markAsFinished()
+            (index == 0 ? frames.assetWriterInput : audio)?.markAsFinished()
             group.leave()
         }
 

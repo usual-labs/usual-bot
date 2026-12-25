@@ -295,6 +295,30 @@ struct ReadSyncTests {
         await sync.settled()
         #expect(gateway.http.requests.count == 2)
     }
+
+    /// `settled()` drains `work`, so the app never calls it: finished reports must leave on their
+    /// own, or `work` grows for as long as the app runs. After they finish, `workCount` is 0.
+    @Test func finishedReadReportsLeaveTheWorkList() async throws {
+        let (sync, thread, gateway, _) = makeSync()
+        let reports = 5
+        for n in 1...reports {
+            let at = Double(200 + n)
+            thread.state = ThreadState(
+                history: [
+                    HistoryMessage(role: "user", text: "Status?", timestamp: 50),
+                    reply("Done", at: at),
+                ], running: false)
+            thread.unreadCount = 1
+            let writes = gateway.http.requests.filter { $0.httpMethod == "PATCH" }.count
+            sync.markRead("ops")
+            try await waitUntilOnMain {
+                gateway.http.requests.filter { $0.httpMethod == "PATCH" }.count == writes + 1
+                    && thread.readOnGateway == Date(timeIntervalSince1970: at)
+            }
+        }
+        try await waitUntilOnMain { sync.workCount == 0 }
+        #expect(sync.workCount == 0)
+    }
 }
 
 @MainActor

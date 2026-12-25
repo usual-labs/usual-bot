@@ -34,6 +34,24 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
    visibility to **Public** (Package settings › Danger Zone), or nobody can pull it and the update
    check can't see it.
 
+## Merging
+
+Pull requests merge through GitHub's merge queue. The queue tests each one on top of main and the
+pull requests ahead of it, runs CI's macOS job there (on a `gh-readonly-queue/main/…` branch), and
+squashes it into main only if `build` passes. With the repository variable
+`MAC_ON_PULL_REQUESTS=false`, pull requests and pushes to main run only the Linux jobs, so the queue
+is the one macOS run per merge; delete the variable to run it on both again.
+
+```sh
+gh pr merge <n> --match-head-commit <sha>
+```
+
+adds pull request `<n>` to the queue, or turns on auto-merge to queue it once its checks pass, and
+refuses if its head is no longer `<sha>`, so what's queued is what you reviewed. A new push takes a
+pull request out of the queue, as does **Remove from queue** on its page. If `build` fails in the
+queue, the pull request leaves it; fix it or re-run, and queue it again. `--admin` merges past the
+queue and untested on macOS: don't.
+
 ## Versions and builds
 
 - **Every upload is a release with its own version.** `scripts/version.sh` works it out from what
