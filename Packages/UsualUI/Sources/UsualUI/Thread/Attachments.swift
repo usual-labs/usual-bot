@@ -96,6 +96,8 @@ struct AttachButton: View {
     let add: ([Attachment]) -> Void
     /// Starts recording a voice note; `nil` where one can't be made now.
     var voiceNote: (() -> Void)?
+    /// Mac: starts dictation from the + menu; `nil` leaves Dictate out.
+    var dictate: (() -> Void)? = nil
     /// iPhone: starts preparing a video by its name, from a file the closure hands over
     /// (`PreparingVideos`); `nil` offers photos only.
     var addVideo: ((String, @escaping @Sendable () async throws -> URL) -> Void)?
@@ -133,6 +135,11 @@ struct AttachButton: View {
                 Menu {
                     Button("Choose Files", systemImage: "folder") { choosingFiles = true }
                     Button("Record Voice Note", systemImage: "waveform", action: voiceNote)
+                    if let dictate {
+                        // Shows ⌘D. `DictateKey` still owns the press and the hold in the box.
+                        Button("Dictate", systemImage: "mic", action: dictate)
+                            .keyboardShortcut("d")
+                    }
                 } label: {
                     icon
                 }

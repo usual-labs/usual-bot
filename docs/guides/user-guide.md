@@ -906,7 +906,8 @@ Bot's name above the chat):
 ## Dictation and voice calls
 
 - **Dictation.** Tap the mic beside Send and speak; your words go after anything already in the
-  box. On iPhone the keyboard goes down, and your words appear as you talk, recognised on
+  box. On the Mac, choose **Dictate** in the **+** menu, or press ⌘D, with text already in the box
+  too. On iPhone the keyboard goes down, and your words appear as you talk, recognised on
   the device when it can, above a row of ✕, the bars of your voice, Stop and Send. The first few
   times, the empty box says **Stop to edit. ✕ to discard.** The box grows a
   line at a time up to three, then shows the newest. **Preparing…** shows until the
@@ -954,8 +955,9 @@ Bot's name above the chat):
   can't transcribe, the box says why, with **Try Again** to send the recording to your gateway once
   more when that could work; the words land in the box unsent. It never falls back to your device
   on its own.
-- **Voice calls.** Tap the waveform button to call the Bot. It hears you, answers aloud as it
-  writes, and stops when you talk over it. The conversation is saved in the chat as usual. In an
+- **Voice calls.** On iPhone, tap the waveform button to call the Bot. On the Mac, choose
+  **Voice Call** in the chat's ••• menu. It hears you, answers aloud as it writes, and stops when
+  you talk over it. The conversation is saved in the chat as usual. In an
   On-device or Gateway call the Bot answers briefly, for speaking (Hermes 1.0.3 or later), and the
   chat keeps your words as you said them.
 
