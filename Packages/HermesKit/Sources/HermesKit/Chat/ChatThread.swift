@@ -613,6 +613,7 @@ public final class ChatThread {
             history: opened.history, running: opened.running, inflight: opened.inflight, kept: backgroundResults,
             todoState: opened.todoState)
         loaded.keepLiveDetails(from: state)
+        loaded.keepReplySoFar(from: state)
         state = loaded
         transcriptLoad += 1
         banner = opened.historyOmitted ? String(localized: "Earlier messages are too long to load here.") : nil

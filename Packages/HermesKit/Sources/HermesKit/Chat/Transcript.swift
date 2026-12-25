@@ -617,9 +617,14 @@ public struct ThreadState: Equatable, Sendable, Codable {
             append(.notice((partial ? error : text ?? error) ?? String(localized: "The reply failed.")))
             failure = TurnFailure(failed: payload, noticeID: nextID - 1)
         } else if !streamed.isEmpty {
+            // A reconnect can leave only the tail of what streamed. On a finished turn, Hermes's
+            // `text` is the last stretch (`final_response`), so a tail that is its suffix is
+            // replaced — unless that text also holds a line already sealed earlier in the turn.
+            if status == "complete", let text { streamed = lastStretch(streamed, complete: text) }
             sealDraft()
-        } else if let text, !turnHasReply {
-            // Providers that don't stream send the whole reply here.
+        } else if let text, takesCompletion(text, status: status) {
+            // Providers that don't stream send the whole reply here. After a truncated re-attach
+            // the last stretch may also arrive only here, with earlier lines already sealed.
             append(.assistant(text))
         }
         keepProgress()
@@ -649,6 +654,83 @@ public struct ThreadState: Equatable, Sendable, Codable {
             if case .assistant = $0.content { return true }
             return false
         }
+    }
+
+    /// The last stretch of a finished turn: `complete` when what streamed is a proper suffix of
+    /// it and no earlier sealed reply of this turn is inside it; otherwise what streamed.
+    private func lastStretch(_ streamed: String, complete text: String) -> String {
+        let streamedEnd = Self.withoutTrailingWhitespace(streamed)
+        let textEnd = Self.withoutTrailingWhitespace(text)
+        guard textEnd.count > streamedEnd.count, textEnd.hasSuffix(streamedEnd), !earlierReply(in: text) else {
+            return streamed
+        }
+        return text
+    }
+
+    private static func withoutTrailingWhitespace(_ text: String) -> String {
+        var end = text.endIndex
+        while end > text.startIndex {
+            let previous = text.index(before: end)
+            let character = text[previous]
+            guard character.isWhitespace || character.isNewline else { break }
+            end = previous
+        }
+        return String(text[..<end])
+    }
+
+    /// Whether a completion with nothing streaming should add its text: a turn with no reply yet,
+    /// or a finished turn whose last stretch is not already on screen and does not repeat a line
+    /// sealed earlier.
+    private func takesCompletion(_ text: String, status: String) -> Bool {
+        if !turnHasReply { return true }
+        guard status == "complete", !turnHasAssistant(text), !earlierReply(in: text) else { return false }
+        return true
+    }
+
+    private func earlierReply(in text: String) -> Bool {
+        items[min(turnStart, items.count)...].contains {
+            guard case .assistant(let said) = $0.content else { return false }
+            let trimmed = said.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !trimmed.isEmpty && text.contains(trimmed)
+        }
+    }
+
+    private func turnHasAssistant(_ text: String) -> Bool {
+        items[min(turnStart, items.count)...].contains { $0.content == .assistant(text) }
+    }
+
+    /// After a full load, join the held draft `H` with the replayed reply so far `T` only when
+    /// they overlap. The replay runs to the present, so `T` inside `H` is honest only when `T` is
+    /// `H`'s ending and at least 12 characters (trailing whitespace ignored on both): then the
+    /// held draft stays. A shorter `T`, or one that sits elsewhere in `H`, falls through. `T`
+    /// starting inside `H` or at its end joins `H` with what `T` adds, when that overlap is at
+    /// least 12 characters, or when `T` starts with all of `H`. With no overlap of 12 the result
+    /// is `T` alone: a gap cannot be bridged, and completion repairs a tail.
+    mutating func keepReplySoFar(from earlier: ThreadState) {
+        guard isRunning else { return }
+        let held = earlier.draft
+        let replayed = draft
+        guard !held.isEmpty, !replayed.isEmpty else { return }
+        if replayed.count >= 12,
+            Self.withoutTrailingWhitespace(held).hasSuffix(Self.withoutTrailingWhitespace(replayed))
+        {
+            streamed = held
+            return
+        }
+        let overlap = Self.overlap(of: held, with: replayed)
+        if overlap >= 12 || (overlap == held.count && replayed.hasPrefix(held)) {
+            streamed = held + String(replayed.dropFirst(overlap))
+        }
+    }
+
+    /// The longest suffix of `held` that is a prefix of `replayed`.
+    private static func overlap(of held: String, with replayed: String) -> Int {
+        let limit = min(held.count, replayed.count)
+        guard limit > 0 else { return 0 }
+        for count in stride(from: limit, through: 1, by: -1) {
+            if held.suffix(count) == replayed.prefix(count) { return count }
+        }
+        return 0
     }
 
     /// The turn's to-do list and the helpers that finished, kept in the transcript. Helpers still
