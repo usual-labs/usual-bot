@@ -19,7 +19,7 @@ import Testing
 /// `WidgetGestureTests`' two serialized waits, which don't poll), well inside the job's 45.
 @MainActor func poll(
     _ what: String, every interval: Duration = .milliseconds(5), sourceLocation: SourceLocation = #_sourceLocation,
-    step: () -> Void = {}, until done: () -> Bool
+    step: () -> Void = {}, seen: () -> String = { "" }, until done: () -> Bool
 ) async throws {
     let file = sourceLocation.fileID
     while true {
@@ -34,8 +34,33 @@ import Testing
             try await Task.sleep(for: interval)
         } catch {
             hungIn.insert(file)
-            Issue.record("Stopped waiting for \(what)", sourceLocation: sourceLocation)
+            Issue.record("Stopped waiting for \(what)\(said(seen()))", sourceLocation: sourceLocation)
             throw error
         }
     }
 }
+
+/// `poll` for a wait whose steps are themselves waits (a scroll, then frames): takes `step` until
+/// `done`, with no count of its own. A step must sleep, so the main queue runs, and let the sleep
+/// throw: then the test's time limit ends the walk, and the issue says what it saw then.
+@MainActor func walk(
+    _ what: String, sourceLocation: SourceLocation = #_sourceLocation, seen: () -> String = { "" },
+    until done: () -> Bool, step: () async throws -> Void
+) async throws {
+    let file = sourceLocation.fileID
+    while !done() {
+        if hungIn.contains(file) {
+            Issue.record("Not walking to \(what): an earlier wait in this file hung", sourceLocation: sourceLocation)
+            throw CancellationError()
+        }
+        do {
+            try await step()
+        } catch {
+            hungIn.insert(file)
+            Issue.record("Stopped walking to \(what)\(said(seen()))", sourceLocation: sourceLocation)
+            throw error
+        }
+    }
+}
+
+private func said(_ seen: String) -> String { seen.isEmpty ? "" : "; saw \(seen)" }

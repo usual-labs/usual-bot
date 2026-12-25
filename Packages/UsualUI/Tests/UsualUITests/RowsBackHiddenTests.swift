@@ -74,24 +74,31 @@
             return find(window.contentView)
         }
 
-        private func wait(_ what: String, until done: () -> Bool) async throws {
-            let end = Date().addingTimeInterval(8)
-            while Date() < end {
-                window.contentView?.layoutSubtreeIfNeeded()
-                if done() { return }
-                // sleep-ok: the poll; the hosted chat lays out on the main queue between checks.
-                try await Task.sleep(for: .milliseconds(20))
-            }
-            Issue.record("timed out waiting for \(what)")
+        /// Bounded by the suite's time limit, as every `poll` is (`Poll.swift`).
+        private func wait(_ what: String, sourceLocation: SourceLocation = #_sourceLocation, until done: () -> Bool)
+            async throws
+        {
+            try await poll(
+                what, every: .milliseconds(20), sourceLocation: sourceLocation,
+                step: { window.contentView?.layoutSubtreeIfNeeded() }, seen: { seen }, until: done)
         }
 
-        private func pass(_ seconds: Double) async {
+        /// The rows each chat has built and where its scroll view is, for a wait that gives up.
+        private var seen: String {
+            let rows = built.rows.map { "\($0.key): \($0.value.count) built" }.sorted().joined(separator: ", ")
+            guard let viewport = scrollView()?.viewport else { return rows + "; no scroll view" }
+            return rows + "; at \(viewport.offset) of \(viewport.end)"
+        }
+
+        /// A stretch of frames, so a drop can run. Its sleep throws: a cancelled sleep returns at
+        /// once, and a stopped test laid out back to back until the pass's end.
+        private func pass(_ seconds: Double) async throws {
             let end = Date().addingTimeInterval(seconds)
-            while Date() < end {
+            repeat {
                 window.contentView?.layoutSubtreeIfNeeded()
                 // sleep-ok: the pass is a stretch of frames, so a drop can run.
-                try? await Task.sleep(for: .milliseconds(16))
-            }
+                try await Task.sleep(for: .milliseconds(16))
+            } while Date() < end
         }
 
         private func history(_ count: Int, from start: Int, at base: TimeInterval) -> [HistoryMessage] {
@@ -115,17 +122,17 @@
             }
         }
 
-        private func scrollToEnd(_ scroll: TranscriptScrollView) async {
-            for _ in 0..<80 where !scroll.viewport.isNearEnd {
+        private func scrollToEnd(_ scroll: TranscriptScrollView) async throws {
+            try await walk("the end", seen: { seen }, until: { scroll.viewport.isNearEnd }) {
                 scroll.startLiveScroll()
                 scroll.scroll(toOffset: min(scroll.viewport.offset + 400, scroll.viewport.end))
                 scroll.endLiveScroll()
-                await pass(0.15)
+                try await pass(0.15)
             }
             scroll.startLiveScroll()
             scroll.scroll(toOffset: scroll.viewport.end)
             scroll.endLiveScroll()
-            await pass(0.6)
+            try await pass(0.6)
         }
 
         @Test func aHiddenChatShownAgainOpensAtItsNewLine() async throws {
@@ -142,15 +149,15 @@
             window.makeKeyAndOrderFront(nil)
             let newest = try #require(thread.state.items.last?.id)
             try await wait("the newest") { (built.rows["scribe"] ?? []).contains(newest) }
-            await pass(0.8)
+            try await pass(0.8)
 
             sight.show(false)
             thread.isVisible = false
-            await pass(0.4)
+            try await pass(0.4)
 
             let before = thread.state.items.count
             arrive(thread, count: 160, from: 80)
-            await pass(1.5)
+            try await pass(1.5)
             #expect(thread.state.items.count >= before + 160)
             #expect(thread.unreadCount >= 160)
             let line = try #require(thread.openingLine?.itemID(in: thread.state.items))
@@ -160,7 +167,7 @@
             try await wait("the new line") {
                 thread.newLine?.itemID(in: thread.state.items) == line && (built.rows["scribe"] ?? []).contains(line)
             }
-            await pass(0.6)
+            try await pass(0.6)
 
             let rowsBuilt = built.rows["scribe"] ?? []
             let items = thread.state.items
@@ -215,16 +222,16 @@
             window.makeKeyAndOrderFront(nil)
             let newest = try #require(room.state.items.last?.id)
             try await wait("the newest") { (built.rows[contact.id] ?? []).contains(newest) }
-            await pass(0.8)
+            try await pass(0.8)
 
             sight.show(false)
             room.isVisible = false
-            await pass(0.4)
+            try await pass(0.4)
 
             let arrived = Date().timeIntervalSince1970 + 1
             room.state.apply((81...240).compactMap { RoomEvent(event($0, at: arrived + Double($0))) })
             room.noteUnread(160)
-            await pass(1.5)
+            try await pass(1.5)
             let line = try #require(room.openingLine?.itemID(in: room.state.items))
 
             sight.show(true)
@@ -232,7 +239,7 @@
             try await wait("the new line") {
                 room.newLine?.itemID(in: room.state.items) == line && (built.rows[contact.id] ?? []).contains(line)
             }
-            await pass(0.6)
+            try await pass(0.6)
 
             let rowsBuilt = built.rows[contact.id] ?? []
             let items = room.state.items
@@ -265,11 +272,11 @@
             let newest = try #require(thread.state.items.last?.id)
             try await wait("the newest") { (built.rows["scribe"] ?? []).contains(newest) }
             let scroll = try #require(scrollView())
-            await scrollToEnd(scroll)
+            try await scrollToEnd(scroll)
             thread.replaceTranscript(with: messages)
             try await wait("the reload") { thread.transcriptLoad > 0 && (built.rows["scribe"] ?? []).contains(newest) }
-            await scrollToEnd(scroll)
-            await pass(1.2)
+            try await scrollToEnd(scroll)
+            try await pass(1.2)
 
             let bound = (1 + RowsBack.drop(reach: 3)) * scroll.viewport.height + 80
             #expect(scroll.viewport.contentHeight <= bound)

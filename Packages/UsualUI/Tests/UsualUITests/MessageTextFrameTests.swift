@@ -96,6 +96,25 @@
             }
         }
 
+        /// The first reply's text view, as the chat shows it now.
+        private var reply: SelectableTextView? { texts.first { $0.string.hasPrefix("The nightly job") } }
+
+        /// The selected words' text view, the one the chat shows that reply in now, and the rows
+        /// still at an earlier zoom: for a wait on the width that gives up.
+        private func seenWidths(of selected: SelectableTextView) -> String {
+            let shown = reply
+            let scroll = window.contentView.flatMap { Self.scrollView(in: $0) }
+            return "\(selected.bounds.width) wide, \(selected.window == nil ? "out of" : "in") the window; "
+                + "the message's first text view \(shown.map { "\($0.bounds.width) wide" } ?? "gone")"
+                + "\(shown === selected ? ", the same" : ", another"); "
+                + "\(scroll?.zoomStage?.heldCount ?? -1) rows held at an earlier zoom"
+        }
+
+        private static func scrollView(in view: NSView) -> TranscriptScrollView? {
+            if let scroll = view as? TranscriptScrollView { return scroll }
+            return view.subviews.lazy.compactMap { scrollView(in: $0) }.first
+        }
+
         /// Every message's text views, in or out of sight.
         private var texts: [SelectableTextView] {
             func find(_ view: NSView) -> [SelectableTextView] {
@@ -214,7 +233,7 @@
             expectWrapped("as opened")
 
             // Words selected in a reply that runs to several lines.
-            let selected = try #require(texts.first { $0.string.hasPrefix("The nightly job") })
+            var selected = try #require(reply)
             let words = (selected.string as NSString).range(of: "rebuilds the search index")
             selected.setSelectedRange(words)
             try await expectButtonOnSelection(selected, "as opened")
@@ -239,16 +258,28 @@
             ]
             for (when, change) in changes {
                 let widthBefore = selected.bounds.width
+                let anchor = window.contentView.flatMap { Self.scrollView(in: $0) }?.anchor
+                let rowsBefore = anchor?.placedRows().map(\.id) ?? []
                 change()
-                await settle()
                 // A zoom holds rows far from sight at their width (`StagedZoom`).
                 if when != "a zoom step" {
-                    #expect(selected.bounds.width != widthBefore, "\(when) didn't change the text's width")
+                    try await poll(
+                        "\(when) to change the text's width from \(widthBefore)",
+                        step: { window.contentView?.layoutSubtreeIfNeeded() },
+                        seen: { seenWidths(of: selected) }
+                    ) { (reply?.bounds.width ?? widthBefore) != widthBefore }
                 }
+                await settle()
+                // A change can build the reply's row again, and then its words are in a new text
+                // view: the old one, out of the window, keeps its width.
+                selected = try #require(reply)
                 expectWrapped(when)
                 // The row held at the old zoom takes it as the column changes (`letGoAll`).
                 if selected.selectedRange() != words {
-                    #expect(when.contains("window wider"), "\(when) dropped the selection")
+                    let rowsNow = anchor?.placedRows().map(\.id) ?? []
+                    #expect(
+                        when.contains("window wider"),
+                        "\(when) dropped the selection; rows built \(rowsBefore) before, \(rowsNow) after")
                     selected.setSelectedRange(words)
                 }
                 try await expectButtonOnSelection(selected, when)

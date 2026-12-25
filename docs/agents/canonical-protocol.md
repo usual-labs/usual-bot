@@ -42,7 +42,14 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   questions asked since the snapshot. What arrives between that read and the attach is still lost,
   the same window the dashboard has. Hermes keeps a session's last 512 frames (fewer when they're
   large), and asking from further back returns none, only `truncated`: so the read starts 511 frames
-  back, then 127. A turn longer than that shows its reply so far from partway.
+  back, then 127. The reply so far is what that window holds, less stretches the snapshot already
+  stored: a window that starts after `message.start` is a tail, and that tail is a suffix of the
+  reply. After a full load, a draft the chat already held is joined to the replayed tail only
+  when the two overlap (at least 12 characters, or the tail is the held draft's ending and at
+  least 12 characters); with no overlap the tail stands alone, because a gap cannot be bridged. When the turn finishes,
+  `message.complete`'s text is the last stretch: a streamed suffix of it, trailing whitespace
+  aside, is replaced with that text. A finished reply that is not a suffix of the payload is
+  left as it streamed.
 - **Coming back after a drop reads only what was missed,** then attaches without the transcript
   (`omit_messages`). The order matters: `session.events.since` sets the socket's replay cursor, and
   the resume writes the frames after it ahead of its answer. The frames from `since` are translated

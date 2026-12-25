@@ -272,6 +272,29 @@ struct CanonicalProtocolTests {
         #expect(CanonicalProtocol.replyText(in: frames, admission: "a1", storedIn: unstored) == "On it.Found it")
     }
 
+    /// The window starts mid-line of a stretch already stored whole: that tail does not match the
+    /// stored text, so it used to be glued in front of the current stretch.
+    @Test func aPartialEarlierStretchIsDroppedWhenTheSnapshotHoldsTheLine() {
+        let snapshot: JSONValue = [
+            "pending": [["admission_id": "a1", "status": "started", "input_id": "in-2", "text": "Check it"]],
+            "display_messages": [
+                ["role": "user", "text": "Check it", "row_id": 1, "display_metadata": ["submission_id": "in-2"]],
+                ["role": "assistant", "text": "Checking…", "row_id": 2],
+            ],
+        ]
+        let frames: JSONValue = [
+            ["type": "message.delta", "admission_id": "a1", "payload": ["text": "cking…"]],
+            ["type": "message.delta", "admission_id": "a1", "payload": ["text": .null]],
+            ["type": "message.delta", "admission_id": "a1", "payload": ["text": "Found it"]],
+        ]
+        #expect(CanonicalProtocol.replyText(in: frames, admission: "a1", storedIn: snapshot) == "Found it")
+        // The current stretch is unfinished, so a window that holds only its tail keeps that tail.
+        let tail: JSONValue = [
+            ["type": "message.delta", "admission_id": "a1", "payload": ["text": "Found it"]]
+        ]
+        #expect(CanonicalProtocol.replyText(in: tail, admission: "a1", storedIn: snapshot) == "Found it")
+    }
+
     /// Asked after the attach's snapshot was taken, so only the replay frames have them.
     @Test func promptsStillWaitingAreReadFromReplayFrames() {
         let frames: JSONValue = [

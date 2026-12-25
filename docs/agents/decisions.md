@@ -1329,6 +1329,13 @@ read at Hermes `2bd378ed1b`.
   relies on the view for this; nothing in `AppModel` knows the scene left.
 - A gateway answering 400, 404, 405 or 422, or a record without `last_read_at`, turns sharing off
   until the next connection. Marks then stay on this device.
+- **The NEW line marks what was new when you arrived.** It stays while you're in the chat or room.
+  Leaving (another chat or room taking this one's place, or this window closing) clears it while
+  the chat is hidden; coming back shows a line only if replies arrived meanwhile, above the first
+  of those. The Mac window going to the back and coming to the front, the app hiding, the screen
+  locking, and a sheet or panel over the chat are not leaving: `visibleContactID` becomes `nil`
+  (or stays this chat while you're away from the Mac), and the line stays. Mark as Unread's line
+  stays until the chat is opened again. A window of its own (`again`) keeps the line it had.
 - **A chat or room with new messages opens at the first one**, with the NEW line near the top: a
   Bot's reply is often taller than the screen and reads from its start. When all that's new fits
   with the end, it opens at the end, as before.
