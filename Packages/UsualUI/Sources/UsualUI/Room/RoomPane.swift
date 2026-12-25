@@ -40,6 +40,7 @@ struct RoomPane: View {
     @Environment(\.roomEditing) var roomEditing
     #if os(macOS)
         @Environment(\.conversationSight) private var sight
+        @Environment(\.isOwnChatWindow) private var isOwnWindow
     #endif
     @Environment(\.linkStatus) private var linkStatus
     @Environment(\.chatLinking) private var linking
@@ -291,13 +292,23 @@ struct RoomPane: View {
             window.hold(room.state.items)
             room.opened()
         }
-        .onDisappear { BuiltTranscripts.forget(contact.id) }
+        .onDisappear {
+            BuiltTranscripts.forget(contact.id)
+            #if os(macOS)
+                // A room's window of its own closing leaves the main window's copy be.
+                if !isOwnWindow { room.left() }
+            #endif
+        }
         #if os(macOS)
             .onChange(of: sight.isShown) { _, shown in
                 guard shown else { return }
                 let line =
                     room.openingLine?.itemID(in: room.state.items) ?? room.newLine?.itemID(in: room.state.items)
                 if let line { window.reachOpening(line, in: room.state.items) }
+            }
+            // As in a chat: the rows the NEW line held stay once the line goes.
+            .onChange(of: room.newLine?.itemID(in: room.state.items)) { was, now in
+                if let was, now == nil { window.reachOpening(was, in: room.state.items) }
             }
         #endif
         .onChange(of: room.state.items.isEmpty) {
