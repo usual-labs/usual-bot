@@ -191,6 +191,24 @@
             func close() { window.close() }
         }
 
+        /// Pumps both windows until each offset has left `started` and then stopped changing:
+        /// the spring starts, then both come to rest. `EventTestRun` ends a hang.
+        private func rest(_ chat: Chat, _ twin: Chat, from started: CGFloat) {
+            var lastChat = started
+            var lastTwin = started
+            var chatMoved = chat.offset != started
+            var twinMoved = twin.offset != started
+            while !Task.isCancelled {
+                chat.settle()
+                twin.settle()
+                if chat.offset != started { chatMoved = true }
+                if twin.offset != started { twinMoved = true }
+                if chatMoved, twinMoved, chat.offset == lastChat, twin.offset == lastTwin { return }
+                lastChat = chat.offset
+                lastTwin = twin.offset
+            }
+        }
+
         /// A gesture: may-begin, began, the steps, ended; then its coasting.
         static func gesture(_ steps: [Step], end: Phase = .ended, coast: [CGFloat] = []) -> [Step] {
             var all = [Step(phase: .mayBegin), Step(dx: steps[0].dx, dy: steps[0].dy, phase: .began)]
@@ -249,7 +267,11 @@
 
         @Test func aVerticalGestureUpPastTheTopSpringsBackAsWithoutTheSwipe() {
             let steps = Self.gesture([Step(dx: 0, dy: 3)] + (0..<30).map { _ in Step(dx: 0, dy: 20) })
-            let (chat, twin) = both(steps, startingAt: 200)
+            let started: CGFloat = 200
+            let (chat, twin) = both(steps, startingAt: started)
+            // `both` returns after each chat's own settle, which on a slow runner can still be
+            // mid-spring: CI once read 100 vs 0. Wait until each has left the start and come to rest.
+            rest(chat, twin, from: started)
             print("time swipe events: past the top \(chat.offset) vs \(twin.offset)")
             #expect(chat.offset == twin.offset)
             chat.close()
