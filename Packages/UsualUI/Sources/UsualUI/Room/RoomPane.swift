@@ -38,6 +38,9 @@ struct RoomPane: View {
     @State private var composerRooms = ComposerRooms()
     @Environment(\.drafts) private var drafts
     @Environment(\.roomEditing) var roomEditing
+    #if os(macOS)
+        @Environment(\.conversationSight) private var sight
+    #endif
     @Environment(\.linkStatus) private var linkStatus
     @Environment(\.chatLinking) private var linking
     @AppStorage(AppPreferences.advancedViewKey) private var showsTools = false
@@ -199,7 +202,12 @@ struct RoomPane: View {
         // isn't shown then.
         // Not before the start, should what was shown go from the middle.
         let end = max(window.end(in: items), start)
-        let lineRow = Self.newLineRow(in: items, from: start, showingTools: showsTools, line: newLineID)
+        #if os(macOS)
+            let lineRow = Self.newLineRow(
+                in: items, from: start, showingTools: showsTools, line: newLineID, dropped: true)
+        #else
+            let lineRow = Self.newLineRow(in: items, from: start, showingTools: showsTools, line: newLineID)
+        #endif
         BuiltTranscripts.note(contact.id, items: items.count, built: end - start, reloads: 0)
         return ConversationScroll(
             arrival: { arrival },
@@ -219,7 +227,23 @@ struct RoomPane: View {
                 jumpedTo = nil
                 window.showNewest(room.state.items)
             },
-            opening: { _ in openingSpot }
+            trim: { id in
+                #if os(macOS)
+                    let held =
+                        target ?? room.newLine?.itemID(in: room.state.items)
+                        ?? ConversationOpening.opensAt(room.openingLine, in: room.state.items)
+                    _ = window.keep(from: id, in: room.state.items, including: held)
+                #else
+                    _ = window.keep(from: id, in: room.state.items)
+                #endif
+            },
+            opening: { moment in
+                #if os(macOS)
+                    openingSpot(moment)
+                #else
+                    openingSpot
+                #endif
+            }
         ) {
             if !room.driverRunning {
                 NoticeLine(
@@ -268,8 +292,24 @@ struct RoomPane: View {
             room.opened()
         }
         .onDisappear { BuiltTranscripts.forget(contact.id) }
+        #if os(macOS)
+            .onChange(of: sight.isShown) { _, shown in
+                guard shown else { return }
+                let line =
+                    room.openingLine?.itemID(in: room.state.items) ?? room.newLine?.itemID(in: room.state.items)
+                if let line { window.reachOpening(line, in: room.state.items) }
+            }
+        #endif
         .onChange(of: room.state.items.isEmpty) {
-            window.reset(room.state.items)
+            #if os(macOS)
+                if room.openingLine == nil {
+                    window.followEnd(room.state.items)
+                } else {
+                    window.reset(room.state.items)
+                }
+            #else
+                window.reset(room.state.items)
+            #endif
             goToTarget()
         }
         .onChange(of: jump ?? finder.jump, initial: true) { _, new in
@@ -303,21 +343,37 @@ struct RoomPane: View {
 
     /// What the room opens at (`ConversationOpening`): the message the NEW line goes above. A room
     /// has no saved copy that a load replaces, so its one moment is the first.
-    private var openingSpot: ConversationOpening.Spot? {
-        guard jump == nil, finder.jump == nil, let line = room.openingLine else { return nil }
-        let items = room.state.items
-        let lineID = line.itemID(in: items)
-        let start = window.start(in: items, including: target ?? lineID)
-        return ConversationOpening.Spot(
-            row: Self.newLineRow(in: items, from: start, showingTools: showsTools, line: lineID))
-    }
+    #if os(macOS)
+        private func openingSpot(_ moment: ConversationOpening.Moment) -> ConversationOpening.Spot? {
+            guard jump == nil, finder.jump == nil, let line = room.openingLine else { return nil }
+            let items = room.state.items
+            let lineID = line.itemID(in: items)
+            if moment == .shownAgain, let lineID { window.reachOpening(lineID, in: items) }
+            let start = window.start(in: items, including: target ?? lineID)
+            let row = Self.newLineRow(
+                in: items, from: start, showingTools: showsTools, line: lineID, dropped: true)
+            return ConversationOpening.Spot(row: row)
+        }
+    #else
+        private var openingSpot: ConversationOpening.Spot? {
+            guard jump == nil, finder.jump == nil, let line = room.openingLine else { return nil }
+            let items = room.state.items
+            let lineID = line.itemID(in: items)
+            let start = window.start(in: items, including: target ?? lineID)
+            let row = Self.newLineRow(in: items, from: start, showingTools: showsTools, line: lineID)
+            return ConversationOpening.Spot(row: row)
+        }
+    #endif
 
     /// The message the NEW line goes above: the first one shown from the line's on. A tool line
     /// Simple view hides doesn't take it; the next message shown does.
+    /// Mac, `dropped`: the line's message has left what's built, so the divider isn't drawn
+    /// above a later message. iPhone keeps `main`'s placement.
     nonisolated static func newLineRow(
-        in items: [TranscriptItem], from start: Int, showingTools: Bool, line: Int?
+        in items: [TranscriptItem], from start: Int, showingTools: Bool, line: Int?, dropped: Bool = false
     ) -> Int? {
         guard let line, let index = items.firstIndex(where: { $0.id == line }) else { return nil }
+        if dropped, index < start { return nil }
         return items[max(index, start)...].first { showingTools || !$0.isToolActivity }?.id
     }
 
