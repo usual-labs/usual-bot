@@ -308,7 +308,7 @@ Pause a Bot when it's doing the wrong thing, or while you're away: right-click i
 Moving from OpenClaw, Grok Bot, OpenBot, Claude Code, Codex or Cursor? Hermes's own importer
 (`hermes migrate`) brings over your Bots, what they know about you, their skills and their
 routines. Your main Bot (Hermes, the `default` profile) runs it in its chat, so you see each
-command and approve it as usual. Open it from Settings › Gateway › **Bring Over Another Bot**,
+command and approve it as usual. Open it from Settings › Gateway › **Bring Over from Another Bot**,
 or on the Mac from **File › Bring Over from Another Bot**.
 
 - **Grok Bot** keeps everything in its cloud account and has no export button, so each Bot packs

@@ -27,7 +27,7 @@ struct BringOverSection: View {
                     showsFlow = true
                 #endif
             } label: {
-                Label("Bring Over Another Bot", systemImage: "arrow.down.circle")
+                Label("Bring Over from Another Bot", systemImage: "arrow.down.circle")
                     .foregroundStyle(Theme.ink)
             }
             .accessibilityHint(Text("Brings Bots over from Grok Bot, OpenClaw and others"))
