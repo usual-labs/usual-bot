@@ -30,6 +30,7 @@ struct CallTray: View {
     #if os(macOS)
         @State private var gearView = ViewProbe.Box()
         @State private var settingsView = ViewProbe.Box()
+        @State private var trayView = ViewProbe.Box()
     #endif
 
     init(contact: Contact, thread: ChatThread, end: @escaping () -> Void) {
@@ -89,6 +90,9 @@ struct CallTray: View {
         .task {
             session.services = .init(voiceLive: voiceLive, transcriber: transcriber, speaker: speaker)
             if !(await session.begin()) { settingsOpen = true }
+            #if DEBUG
+                if ProcessInfo.processInfo.environment["USUALBOT_SHOW_CALL_SETTINGS"] == "1" { settingsOpen = true }
+            #endif
         }
         // The call has the microphone: nothing is read aloud until it ends.
         .onAppear { ReadAloud.shared.callStarted() }
@@ -113,6 +117,10 @@ struct CallTray: View {
         }
         .onChange(of: settingsOpen, initial: true) { was, open in
             #if os(macOS)
+                if open, let gear = gearView.view, let tray = trayView.view {
+                    let mid = gear.convert(CGPoint(x: gear.bounds.midX, y: gear.bounds.midY), to: tray)
+                    popUp?.gearFromTrailing = tray.bounds.maxX - mid.x
+                }
                 popUp?.content = open ? AnyView(settings) : nil
                 if open { voiceOver = .settings } else if was { voiceOver = .gear }
             #else
@@ -121,9 +129,9 @@ struct CallTray: View {
             #endif
         }
         #if os(iOS)
-            // Over the chat, at half height: the call goes on under it, and the gear says it's open.
+            // Over the chat, sized to the content: the call goes on under it, and the gear says it's open.
             .sheet(isPresented: $settingsOpen) {
-                PhoneTraySettings(session: session) { settingsOpen = false }
+                PhoneTraySettings(session: session, tint: voiceTint) { settingsOpen = false }
             }
         #endif
         #if os(macOS)
@@ -198,6 +206,9 @@ struct CallTray: View {
             .callBarRole(.button)
         }
         .padding(.vertical, inset)
+        #if os(macOS)
+            .background(ViewProbe(box: trayView))
+        #endif
     }
 
     private var failed: Bool {
@@ -210,10 +221,9 @@ struct CallTray: View {
         return call.phase == .starting ? .connecting : .time
     }
 
-    /// Mac: today's settings, unchanged, from the gear, in the app's pop-up glass over the box.
+    /// Mac: the call's settings, from the gear, in an opaque popover over the box.
     private var settings: some View {
-        TraySettings(session: session)
-            .frame(width: 360)
+        TraySettings(session: session, tint: voiceTint, gearFromTrailing: popUp?.gearFromTrailing)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("Call settings"))
             .accessibilityFocused($voiceOver, equals: .settings)
@@ -304,20 +314,21 @@ struct CallTray: View {
     }
 }
 
-/// The call's settings (`CallSettingsPanel`), kept up to date with the engine the call is on, in
-/// the app's pop-up glass on the Mac.
+/// The call's settings (`CallSettingsPanel`), kept up to date with the engine the call is on.
 private struct TraySettings: View {
     let session: CallSession
+    let tint: Color
+    var gearFromTrailing: CGFloat? = nil
 
     var body: some View {
         let call = session.call
         let panel = CallSettingsPanel(
-            live: call is LiveCall, gateway: call is GatewayCall, liveStatus: session.liveStatus,
+            engine: session.settingsEngine, liveStatus: session.settingsLiveStatus, tint: tint,
             languageChanged: { (call as? VoiceCall)?.languageChanged() },
             engineChanged: { Task { await session.restart() } }
         )
         #if os(macOS)
-            PopUpPanel { panel }
+            CallSettingsPopUp(gearFromTrailing: gearFromTrailing) { panel }
         #else
             panel
         #endif
@@ -325,22 +336,46 @@ private struct TraySettings: View {
 }
 
 #if os(iOS)
-    /// iPhone: the call's settings in a sheet at half height, the panel the call's old bar opened,
-    /// titled, with ✕. A pop-up over the box would cover the chat on a phone.
+    /// iPhone: the call's settings in a sheet sized to its content. A pop-up over the box would
+    /// cover the chat on a phone.
     private struct PhoneTraySettings: View {
         let session: CallSession
+        let tint: Color
         let close: () -> Void
+        @State private var height: CGFloat = 320
 
         var body: some View {
-            NavigationStack {
-                ScrollView { TraySettings(session: session).padding(.vertical, 8) }
-                    .navigationTitle("Call Settings")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) { Button(role: .close, action: close) }
+            VStack(spacing: 0) {
+                ZStack {
+                    Text("Call Settings")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                    HStack {
+                        Spacer()
+                        Button(action: close) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(Theme.ink)
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(Theme.bubble))
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .frame(width: 44, height: 44)
+                        .accessibilityLabel(Text("Close"))
                     }
+                }
+                // The ✕ is a 44 pt circle whose centre sits 35 pt below the sheet's top.
+                .padding(.top, 13)
+                .padding(.horizontal, 8)
+                TraySettings(session: session, tint: tint)
             }
-            .presentationDetents([.medium])
+            .padding(.bottom, 8)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+            .presentationDetents([.height(height)])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(36)
+            .animation(.smooth(duration: 0.25), value: height)
         }
     }
 #endif

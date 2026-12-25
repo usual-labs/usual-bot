@@ -6,6 +6,8 @@ import SwiftUI
 /// whose growing part is clipped (`RevealSlot`), with its right edge on the tray's and 8 pt above it.
 @MainActor @Observable final class TrayPopUp {
     var content: AnyView?
+    /// How far the gear's centre is from the tray's right edge, so the arrow can sit on it.
+    var gearFromTrailing: CGFloat?
 }
 
 extension EnvironmentValues {
