@@ -220,8 +220,9 @@
         /// Find matched a word only in the reply's table: the card is outlined, and the jump (the
         /// marker the conversation scrolls to) is on it, not on the words before it.
         @Test func findsJumpLandsOnTheCardThatHoldsThePhrase() async throws {
+            // Not 7_300_000: `TimeRevealTests` counts that one's row across its run-loop spins.
             let item = TranscriptItem(
-                id: 7_300_000,
+                id: 7_200_010,
                 content: .assistant("Before.\n\n| Name | Note |\n| --- | --- |\n| one | a zebra crossing |\n\nAfter."))
             let finder = ChatFinder()
             finder.show("chat")

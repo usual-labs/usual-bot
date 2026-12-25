@@ -173,6 +173,12 @@ struct KeptTranscript: View, @MainActor Equatable {
 
     /// `shown`, read without a view that reads it hearing a change: for counting only.
     var quietlyShown: Bool { _shown }
+    #if DEBUG
+        /// Tests: how often each of this conversation's message rows ran its body, by item ID.
+        /// `PerfCounts`' counts are the whole process's, and other tests' windows lay out rows,
+        /// the demo's same items among them, while a test spins the run loop.
+        @ObservationIgnored var rowBodiesByItem: [Int: Int] = [:]
+    #endif
 
     func show(_ shown: Bool) {
         guard shown != self.shown else { return }

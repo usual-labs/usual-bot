@@ -120,11 +120,12 @@ import SwiftUI
         static var rowBodiesByItem: [Int: Int] = [:]
     #endif
 
-    static func rowBodyRan(_ item: Int, hidden: Bool = false) {
+    static func rowBodyRan(_ item: Int, in sight: ConversationSight?) {
         rowBodies += 1
-        if hidden { hiddenRowBodies += 1 }
+        if sight?.quietlyShown == false { hiddenRowBodies += 1 }
         #if DEBUG
             rowBodiesByItem[item, default: 0] += 1
+            sight?.rowBodiesByItem[item, default: 0] += 1
         #endif
     }
 

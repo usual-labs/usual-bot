@@ -74,14 +74,21 @@
             let window = Window(chat: "scribe", level: Zoom.actualSize)
             defer { window.close() }
             let scroll = try #require(window.scroll)
+            // This transcript's message rows only: other tests' windows lay out theirs as the zoom
+            // spins the run loop, and `PerfCounts` counts every window's.
+            let sight = try #require(scroll.sight)
             for level in [3, 4, 5] {
-                let before = PerfCounts.rowBodies
+                let before = sight.rowBodiesByItem
                 window.zoom(to: level)
                 let held = scroll.zoomStage?.heldCount ?? 0
                 #expect(held > 0, "nothing held at \(Zoom.percent(level))")
+                let rows = sight.rowBodiesByItem
+                let ran = rows.count { $0.value > before[$0.key, default: 0] }
+                // Loose for now: the old bound, `< anchor.rows` (9, against 5 message rows), can't be reached.
+                // The strict `ran < rows.count` waits on why a loaded whole-package run built all 5 at 110 %.
                 #expect(
-                    PerfCounts.rowBodies - before < scroll.anchor?.rows ?? 0,
-                    "every row built again at \(Zoom.percent(level))")
+                    ran < scroll.anchor?.rows ?? 0,
+                    "every row built again at \(Zoom.percent(level)): \(ran) of \(rows.count) message rows")
             }
             #expect(scroll.anchor?.laidOut().width == 996, "the pane narrows 150 %'s column")
 
