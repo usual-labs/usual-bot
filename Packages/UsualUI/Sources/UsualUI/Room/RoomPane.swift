@@ -68,7 +68,7 @@ struct RoomPane: View {
                     VStack(spacing: 0) {
                         // Brings its own space below, and takes none while hidden.
                         ConnectionNotice(subject: contact.name, asOf: nil)
-                        VStack(spacing: 6) {
+                        VStack(spacing: Self.composerBarSpacing) {
                             if let limit = planLimits?.warning(for: members) {
                                 PlanLimitNotice(
                                     warning: limit.warning,
@@ -164,11 +164,7 @@ struct RoomPane: View {
             } label: {
                 Label("More", systemImage: "ellipsis")
                     .labelStyle(.iconOnly)
-                    .zoomedFont(size: 15, weight: .medium)
-                    .foregroundStyle(Theme.ink)
-                    .zoomedFrame(width: ThreadPane.barItemHeight, height: ThreadPane.barItemHeight)
-                    .contentShape(Circle())
-                    .glassEffect(.regular.interactive(), in: Circle())
+                    .modifier(MacBarGlyph())
             }
             .menuStyle(.button)
             .buttonStyle(.clickable)
@@ -181,6 +177,12 @@ struct RoomPane: View {
 
     /// The room panel's width until you drag it.
     static let panelWidth: CGFloat = 300
+    /// Between cards over the message box. Mac: 8 pt, as the chat's bars.
+    #if os(macOS)
+        private static let composerBarSpacing: CGFloat = 8
+    #else
+        private static let composerBarSpacing: CGFloat = 6
+    #endif
 
     private var panel: some View {
         RoomPanel(

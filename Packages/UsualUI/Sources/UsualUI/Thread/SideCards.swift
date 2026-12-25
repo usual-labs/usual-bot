@@ -59,7 +59,11 @@ struct SideQuestionCard: View {
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         // It floats over the transcript, above the message box.
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        #if os(macOS)
+            .composerOverBox()
+        #else
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        #endif
     }
 }
 
@@ -80,7 +84,11 @@ struct BackgroundTasksBar: View {
         }
         .padding(.horizontal, 14)
         .zoomedFrame(minHeight: 34)
-        .glassEffect(.regular, in: Capsule())
+        #if os(macOS)
+            .composerOverBox()
+        #else
+            .glassEffect(.regular, in: Capsule())
+        #endif
         .tip(tasks.map(\.task).joined(separator: "\n"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(summary))
