@@ -383,9 +383,11 @@ struct PictureViewer: View {
                 .accessibilityHidden(true)
                 #if os(iOS)
                     // Glass alone stayed under 4.5:1 over Forge's blue picture header. The backing
-                    // is the one the Mac puts under the viewer's glass buttons, for the same reason.
+                    // is the one the viewer's glass buttons use, for the same reason. Height is the
+                    // buttons' side, so the capsule and the close button match; the two lines stay
+                    // centred in that height.
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
+                    .zoomedFrame(height: PictureViewerButton.side)
                     .glassEffect(.regular, in: Capsule())
                     .background(Theme.pictureButtonBacking, in: Capsule())
                 #endif
