@@ -1287,7 +1287,7 @@ button (or Esc, or ⌘[) returns to the profile.
     uses a turn. The result shows in the chat as a message under "From the routine" and its name,
     with Show All under a long one; your notification comes from the Bot's reply. Turn off
     **Show routine results in full** in Settings › General to fold each one into a line you click
-    to read. If the Bot
+    to read. What opens sits where a reply from that Bot sits, and takes the same width. If the Bot
     chooses not to reply, the result itself counts as unread. **Past runs only** posts nothing.
     The messaging apps Hermes has connected, such as Telegram, are listed too, when each has a home
     channel to post in. A routine set up in Hermes to send somewhere else keeps going there unless

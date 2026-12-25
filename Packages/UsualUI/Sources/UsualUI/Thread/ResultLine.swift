@@ -159,7 +159,11 @@ struct ReportPeek: View {
     let style: Style
     /// From the line's edge; none inside a bubble, which has its own.
     var inset: CGFloat = 4
+    /// `false` in a bubble that sizes to its words, as a reply's does. The peek otherwise takes
+    /// the width it is offered, which would make that bubble as wide as the column.
+    var fillsWidth = true
     @State private var showsAll = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     nonisolated static let peekLines = 8
     /// Helpers write paragraphs on one line each, so lines alone don't keep the peek short.
@@ -174,7 +178,7 @@ struct ReportPeek: View {
             content(faded ? peek : text, faded: faded)
             if folds {
                 Button(showsAll ? String(localized: "Show Less") : String(localized: "Show All \(lines) Lines")) {
-                    withAnimation(.smooth(duration: 0.2)) { showsAll.toggle() }
+                    showsAll.toggle()
                 }
                 .buttonStyle(.clickable)
                 .scaledFont(size: 12.5, weight: .medium)
@@ -182,6 +186,8 @@ struct ReportPeek: View {
                 .padding(.leading, inset)
             }
         }
+        // Only this report: Show All used to animate every message's wrap with it.
+        .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: showsAll)
     }
 
     @ViewBuilder private func content(_ shown: String, faded: Bool) -> some View {
@@ -198,7 +204,7 @@ struct ReportPeek: View {
                 .background(Theme.codeFill, in: RoundedRectangle(cornerRadius: 12))
         case .markdown:
             MarkdownView(shown)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: fillsWidth ? .infinity : nil, alignment: .leading)
                 .fadesOut(faded)
                 .padding(.leading, inset)
         }

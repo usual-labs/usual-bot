@@ -14,12 +14,16 @@ struct FoldedRow<Label: View, Rows: View>: View {
     /// Open until you fold it, as a run of steps is while it runs. Its line folds once this turns
     /// `false`, unless you opened it yourself.
     var openByDefault = false
+    /// `false` when what opens is a message of its own, as a routine's output is: it keeps a
+    /// reply's edge and width, not the rail other folded rows hang from.
+    var railsRows = true
     @ViewBuilder let label: Label
     @ViewBuilder let rows: Rows
     @State private var chosen: Bool?
     /// Opened by you: shown once laid out, if it opened under the message box (`FoldReveal`).
     @State private var revealing = false
     @Environment(\.foldReveal) private var foldReveal
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var expanded: Bool { chosen ?? openByDefault }
     @ScaledSize(relativeTo: .footnote) private var iconWidth: CGFloat = 16
 
@@ -29,7 +33,7 @@ struct FoldedRow<Label: View, Rows: View>: View {
         VStack(alignment: .leading, spacing: 4) {
             if opens {
                 Button {
-                    withAnimation(.smooth(duration: 0.2)) { chosen = !expanded }
+                    chosen = !expanded
                     revealing = expanded && foldReveal != nil
                 } label: {
                     line
@@ -40,18 +44,13 @@ struct FoldedRow<Label: View, Rows: View>: View {
                 line
             }
             if expanded {
-                VStack(alignment: .leading, spacing: 6) { rows }
-                    .padding(.leading, 12)
-                    .padding(.vertical, 4)
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(Theme.secondaryInk.opacity(0.35)).frame(width: 1.5)
-                    }
-                    .padding(.leading, Self.iconInset + iconWidth / 2)
-                    .zoomedFrame(maxWidth: Theme.bubbleWidth, alignment: .leading)
+                openedRows
                     .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // Only this row: an animation started here used to redraw every message's wrap with it.
+        .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: expanded)
         .revealsInConversation($revealing)
     }
 
@@ -77,6 +76,23 @@ struct FoldedRow<Label: View, Rows: View>: View {
         .foregroundStyle(Theme.secondaryInk)
         .zoomedFrame(minHeight: 28)
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var openedRows: some View {
+        if railsRows {
+            VStack(alignment: .leading, spacing: 6) { rows }
+                .padding(.leading, 12)
+                .padding(.vertical, 4)
+                .overlay(alignment: .leading) {
+                    Capsule().fill(Theme.secondaryInk.opacity(0.35)).frame(width: 1.5)
+                }
+                .padding(.leading, Self.iconInset + iconWidth / 2)
+                .zoomedFrame(maxWidth: Theme.bubbleWidth, alignment: .leading)
+        } else {
+            // The width a reply is offered, so a list or a long line wraps where a reply wraps.
+            VStack(alignment: .leading, spacing: 6) { rows }
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 
