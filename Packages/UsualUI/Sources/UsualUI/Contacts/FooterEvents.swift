@@ -14,12 +14,14 @@
         enum Outcome: Equatable {
             /// The event goes on to the app.
             case pass
-            /// Kept from the app, doing nothing else: the mouse-up of a click that closed the pop-up.
+            /// Kept from the app, doing nothing else: the mouse-up of a click that closed the
+            /// pop-up, or Return with no row lit while a pop-up is open.
             case swallow
             /// The pop-up closes, and the event is kept from the app.
             case close
             case highlight(String)
-            /// Return or Enter: the highlighted row, by its place in `ids`, runs.
+            /// Return or Enter, with or without modifiers: the highlighted row, by its place in
+            /// `ids`, runs.
             case run(Int)
         }
 
@@ -50,9 +52,10 @@
                     return .highlight(ids[index.map { min($0 + 1, ids.count - 1) } ?? 0])
                 case 126 where bare && !ids.isEmpty:  // Up
                     return .highlight(ids[index.map { max($0 - 1, 0) } ?? ids.count - 1])
-                case 36 where bare, 76 where bare:  // Return, Enter
-                    // With no row lit, Return is the message box's: it sends.
-                    return index.map(Outcome.run) ?? .pass
+                case 36, 76:  // Return, Enter, bare or with modifiers
+                    // An open pop-up holds Return: with no row lit it does nothing, and never
+                    // sends the message box's draft.
+                    return index.map(Outcome.run) ?? .swallow
                 default:
                     // Anything else goes on, to the message box or a shortcut.
                     return .pass

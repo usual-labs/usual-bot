@@ -53,6 +53,12 @@
                 }
             }
             .fixedSize(horizontal: compact, vertical: false)
+            // Drawn over the footer, out of the glass container: inside it the interactive
+            // circle's press sampled the count, which smeared for a few frames on every click
+            // (December 2026). Identity glass keeps the count whole and draws no line, as before.
+            .overlay(alignment: .topTrailing) {
+                NeedsYouCount(count: count, drawn: true).glassEffect(.identity, in: Capsule())
+            }
             .background(ViewProbe(box: footerView))
             // Above the footer, out of its glass container so the two don't melt together, and as
             // wide as what opened it at any sidebar width: the menu the capsule, the list the whole
@@ -241,8 +247,8 @@
     /// The round button: a checklist, with its yellow count at the top right. One button, one
     /// tooltip, one place the hand shows: its label is the glass circle and, beside it, the
     /// count's shape (`NeedsYouCount` undrawn, its own `contentShape`), so a click on the count is
-    /// the button's whatever the glass does. The count that shows is drawn over the button and
-    /// takes no clicks.
+    /// the button's whatever the glass does. The count that shows is drawn by `SidebarFooter`,
+    /// over the glass container, and takes no clicks.
     struct NeedsYouButton: View {
         let count: Int
         let isOpen: Bool
@@ -278,14 +284,6 @@
             // The footer lays out the circle alone.
             .padding(.top, -overhang)
             .padding(.trailing, -overhang)
-            // Drawn over the button, out of its glass: in the glass it was cut at the circle's
-            // edge and lit brighter whenever the glass answered the pointer, and the container drew
-            // the circle's glass over it. In glass of its own (`identity`, which draws nothing), so
-            // the container keeps it on top; without glass, anywhere in the footer, it drew a line
-            // across the sidebar's bottom while the pointer was in the footer (December 2026).
-            .overlay(alignment: .topTrailing) {
-                NeedsYouCount(count: count, drawn: true).glassEffect(.identity, in: Capsule())
-            }
         }
     }
 
