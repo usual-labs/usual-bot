@@ -5,7 +5,7 @@ import Foundation
 /// The hold itself stays longer than this lead, so the menu still comes after the shrink.
 enum MessagePressTiming {
     static let lead: TimeInterval = 0.15
-    static let hold: TimeInterval = 0.4
+    static let hold: TimeInterval = 0.3
 }
 
 /// Answers whether the lead is showing from the touch-down time, the current time, and whether
