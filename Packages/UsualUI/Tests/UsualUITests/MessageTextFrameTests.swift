@@ -261,8 +261,21 @@
                 let anchor = window.contentView.flatMap { Self.scrollView(in: $0) }?.anchor
                 let rowsBefore = anchor?.placedRows().map(\.id) ?? []
                 change()
-                // A zoom holds rows far from sight at their width (`StagedZoom`).
-                if when != "a zoom step" {
+                // A zoom holds rows far from sight at their width (`StagedZoom`). Until its frame is
+                // committed, the next width the stack is offered is the zoom's own column, not a
+                // change that lets them go (`RowAnchor.settleColumn`): the next change waits for
+                // that commit, which a busy main thread can put off for longer than `settle`.
+                if when == "a zoom step" {
+                    try await poll(
+                        "the zoom to hold the rows far from sight",
+                        step: { window.contentView?.layoutSubtreeIfNeeded() }, seen: { seenWidths(of: selected) }
+                    ) { (Self.scrollView(in: window.contentView ?? NSView())?.zoomStage?.heldCount ?? 0) > 0 }
+                    var committed = false
+                    FrameMark.afterCommit { committed = true }
+                    try await poll("the zoom's frame to be committed", seen: { seenWidths(of: selected) }) {
+                        committed
+                    }
+                } else {
                     try await poll(
                         "\(when) to change the text's width from \(widthBefore)",
                         step: { window.contentView?.layoutSubtreeIfNeeded() },
