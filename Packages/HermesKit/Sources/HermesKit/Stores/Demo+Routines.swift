@@ -21,15 +21,19 @@
         /// What New Routine offers, and the skills the agent has for them.
         var templates = DemoTemplate.all
         private let installedSkills: [Skill]
+        /// The demo's clock, so a next run stays the one its list was built with.
+        let now: Date
 
         /// `runTime`: how long Run Now takes.
         init(
-            _ routines: [Routine], runs: [String: [DemoRun]], runTime: Duration = .seconds(4), skills: [Skill] = []
+            _ routines: [Routine], runs: [String: [DemoRun]], runTime: Duration = .seconds(4), skills: [Skill] = [],
+            now: Date = .now
         ) {
             self.routines = routines
             self.runsByRoutine = runs
             self.runTime = runTime
             self.installedSkills = skills
+            self.now = now
         }
 
         func list() async throws -> [Routine] {
@@ -69,7 +73,7 @@
 
         func setOn(_ on: Bool, id: String) async throws -> Routine? {
             try change(id) { routine in
-                routine.copy(isOn: on, nextRun: on ? .now.addingTimeInterval(3600) : nil)
+                routine.copy(isOn: on, nextRun: on ? nextRun(for: routine) : nil)
             }
         }
 
@@ -78,11 +82,13 @@
             try Self.check(schedule)
             let prompt = body["prompt"]?.stringValue ?? ""
             defer { nextID += 1 }
+            let zone = body["timezone"]?.stringValue.flatMap(TimeZone.init(identifier:))
             var routine = Routine(
                 id: "demo-\(nextID)", name: body["name"]?.stringValue?.nonBlank ?? String(prompt.prefix(50)),
-                schedule: schedule, isOn: true, nextRun: .now.addingTimeInterval(3600), prompt: prompt,
+                schedule: schedule, isOn: true,
+                nextRun: nextRun(of: schedule, lastRun: nil, timeZone: zone), prompt: prompt,
                 deliver: body["deliver"]?.stringValue ?? "local",
-                timeZone: body["timezone"]?.stringValue.flatMap(TimeZone.init(identifier:)),
+                timeZone: zone,
                 scheduleKind: RoutineSchedule.isOneOff(schedule) ? "once" : nil)
             Self.apply(body, to: &routine)
             routines.append(routine)
@@ -211,16 +217,17 @@
             else { throw GatewayError.http(status: 422, message: "a time is required") }
             defer { nextID += 1 }
             let deliver = filled["deliver"] ?? "origin"
+            let next = nextRun(of: schedule, lastRun: nil, timeZone: nil)
             routines.append(
                 Routine(
                     id: "demo-\(nextID)", name: template.title, schedule: schedule, isOn: true,
-                    nextRun: .now.addingTimeInterval(3600), prompt: prompt, deliver: deliver,
+                    nextRun: next, prompt: prompt, deliver: deliver,
                     worksWithoutPrompt: !demo.skills.isEmpty))
             return [
                 "id": .string("demo-\(nextID)"), "name": .string(template.title), "prompt": .string(prompt),
                 "schedule": ["kind": "cron", "expr": .string(schedule), "display": .string(schedule)],
                 "schedule_display": .string(schedule), "enabled": true, "state": "scheduled",
-                "next_run_at": .string(Date.now.addingTimeInterval(3600).formatted(.iso8601)),
+                "next_run_at": .string(next.formatted(.iso8601)),
                 "deliver": .string(deliver), "skills": .array(demo.skills.map(JSONValue.string)),
             ]
         }
@@ -263,24 +270,27 @@
             for agent: String, now: Date, skills: [Skill] = [], runTime: Duration = .seconds(4)
         ) -> RoutineList {
             let hours = { (count: Double) in now.addingTimeInterval(count * 3600) }
+            let next = { (schedule: String, lastRun: Date?, zone: TimeZone?) in
+                Self.nextRun(of: schedule, after: now, lastRun: lastRun, timeZone: zone)
+            }
             switch agent {
             case "ops":
                 let routines = [
                     Routine(
                         id: "health", name: "Morning health check", schedule: "0 8 * * *", isOn: true,
-                        nextRun: hours(9), lastRun: hours(-15),
+                        nextRun: next("0 8 * * *", hours(-15), nil), lastRun: hours(-15),
                         prompt: "Check CPU, memory and disk on all three servers. Tell me only what needs attention.",
                         deliver: "bot-chat:ops"),
                     Routine(
                         id: "backups", name: "Verify last night's backups", schedule: "0 6 * * *", isOn: true,
-                        nextRun: hours(7), lastRun: hours(-17), lastRunFailed: true,
+                        nextRun: next("0 6 * * *", hours(-17), nil), lastRun: hours(-17), lastRunFailed: true,
                         prompt: "Restore last night's database backup to the scratch server and check it opens.",
                         deliver: "local",
                         lastError: "The scratch server didn't answer on port 5432 within 60 seconds."),
                     // Set up in Hermes on the gateway's clock, so its time says which clock that is.
                     Routine(
                         id: "costs", name: "Weekly cost report", schedule: "0 9 * * 1", isOn: true,
-                        nextRun: hours(3 * 24),
+                        nextRun: next("0 9 * * 1", nil, TimeZone(identifier: "UTC")),
                         prompt: "Compare this week's cloud costs with last week's and list anything that grew.",
                         deliver: "telegram:-100123456", timeZone: TimeZone(identifier: "UTC")),
                     Routine(
@@ -342,34 +352,34 @@
                 ]
                 return RoutineList.sample(
                     routines, profile: "ops", runs: ["health": health, "backups": backups, "deploys": deploys],
-                    runTime: runTime,
-                    skills: skills)
+                    runTime: runTime, skills: skills, now: now)
             case "atlas":
                 let routines = [
                     Routine(
                         id: "pricing", name: "Competitor pricing watch", schedule: "0 9 * * 1-5", isOn: true,
-                        nextRun: hours(14), lastRun: hours(-10),
+                        nextRun: next("0 9 * * 1-5", hours(-10), nil), lastRun: hours(-10),
                         prompt: "Check the three competitors' pricing pages and tell me what changed since yesterday.",
                         deliver: "bot-chat:atlas"),
                     Routine(
                         id: "papers", name: "New papers on vector search", schedule: "every 1440m", isOn: true,
-                        nextRun: hours(20), lastRun: hours(-4),
+                        nextRun: next("every 1440m", hours(-4), nil), lastRun: hours(-4),
                         prompt: "Find new papers on vector search from the last day and summarise the useful ones.",
                         deliver: "inbox"),
                     Routine(
                         id: "reading", name: "Export reading list", schedule: "0 18 * * 5", isOn: true,
-                        nextRun: hours(4 * 24), lastRun: hours(-3 * 24), deliver: "local", worksWithoutPrompt: true),
+                        nextRun: next("0 18 * * 5", hours(-3 * 24), nil), lastRun: hours(-3 * 24), deliver: "local",
+                        worksWithoutPrompt: true),
                     // Its skill is installed but not set up, so Hermes refuses each run before it starts.
                     Routine(
                         id: "calendar", name: "Morning calendar", schedule: "0 7 * * 1-5", isOn: true,
-                        nextRun: hours(18), lastRun: hours(-6),
+                        nextRun: next("0 7 * * 1-5", hours(-6), nil), lastRun: hours(-6),
                         prompt: "List today's meetings and what I should read before each one.",
                         deliver: "bot-chat:atlas", lastError: Self.calendarNotReady, worksWithoutPrompt: true,
                         lastRunBlocked: true),
                     // Stops for good after its fifth run.
                     Routine(
                         id: "tickets", name: "Conference ticket watch", schedule: "0 12 * * *", isOn: true,
-                        nextRun: hours(2), lastRun: hours(-22),
+                        nextRun: next("0 12 * * *", hours(-22), nil), lastRun: hours(-22),
                         prompt: "Check whether early-bird tickets for VectorConf are on sale yet.",
                         deliver: "bot-chat:atlas", repeatTimes: 5, repeatCompleted: 2),
                     // A one-off reminder, set with Once.
@@ -412,7 +422,7 @@
                 return RoutineList.sample(
                     routines, profile: "atlas",
                     runs: ["pricing": pricing, "papers": papers, "reading": reading, "calendar": calendar],
-                    runTime: runTime, skills: skills)
+                    runTime: runTime, skills: skills, now: now)
             case "tutor":
                 // Tutor is paused (`showWorkDemo`): the pause holds the daily lesson, and Resume turns
                 // it back on. The weekly review was off before the pause, so it stays off.
@@ -425,9 +435,9 @@
                         id: "review", name: "Weekly review quiz", schedule: "0 10 * * 0", isOn: false,
                         lastRun: hours(-12 * 24), prompt: "Quiz me on this week's words.", deliver: "bot-chat:tutor"),
                 ]
-                return RoutineList.sample(routines, profile: "tutor", runTime: runTime, skills: skills)
+                return RoutineList.sample(routines, profile: "tutor", runTime: runTime, skills: skills, now: now)
             default:
-                return RoutineList.sample([], profile: agent, runTime: runTime, skills: skills)
+                return RoutineList.sample([], profile: agent, runTime: runTime, skills: skills, now: now)
             }
         }
 

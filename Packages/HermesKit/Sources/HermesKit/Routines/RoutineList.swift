@@ -386,10 +386,11 @@ public final class RoutineList {
         /// Tests and previews: a list already showing `routines`.
         static func sample(
             _ routines: [Routine], profile: String = "sample", runs: [String: [DemoRun]] = [:],
-            runTime: Duration = .seconds(4), skills: [Skill] = []
+            runTime: Duration = .seconds(4), skills: [Skill] = [], now: Date = .now
         ) -> RoutineList {
             let list = RoutineList(
-                profile: profile, backend: DemoRoutines(routines, runs: runs, runTime: runTime, skills: skills))
+                profile: profile,
+                backend: DemoRoutines(routines, runs: runs, runTime: runTime, skills: skills, now: now))
             list.routines = routines
             list.phase = .ready
             list.features = .all
