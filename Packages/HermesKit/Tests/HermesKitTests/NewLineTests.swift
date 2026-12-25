@@ -253,6 +253,18 @@ struct NewLineTests {
         #expect(thread.newLine?.itemID(in: thread.state.items) == 2)
     }
 
+    /// Open in a window of its own too, and the main window goes to another chat: the main
+    /// window's copy is left, but the window of its own still shows the line.
+    @Test func leavingTheMainWindowsCopyKeepsTheLineInAWindowOfItsOwn() {
+        let thread = ChatThread.sample("atlas", state: history)
+        thread.lastViewed = Date(timeIntervalSince1970: 1_000)
+        thread.unreadCount = 2
+        thread.isVisible = true
+        _ = thread.opened()
+        thread.left()
+        #expect(thread.newLine?.itemID(in: thread.state.items) == 2)
+    }
+
     @Test func markedUnreadLineSurvivesLeavingTheChat() {
         let thread = ChatThread.sample("atlas", state: history)
         thread.isVisible = true
@@ -329,6 +341,16 @@ struct RoomNewLineTests {
         room.isVisible = true
         room.opened()
         #expect(room.newLine?.itemID(in: room.state.items) == firstNew)
+    }
+
+    @Test func leavingTheMainWindowsCopyKeepsTheRoomsLineInAWindowOfItsOwn() throws {
+        let room = try room(unread: 2)
+        room.isVisible = true
+        room.opened()
+        let line = room.newLine
+        #expect(line != nil)
+        room.left()
+        #expect(room.newLine == line)
     }
 
     @Test func theWindowGoingBackAndFrontKeepsTheRoomsLine() throws {

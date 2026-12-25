@@ -311,8 +311,10 @@ public final class ChatThread {
 
     /// Another chat took this one's place, or its window closed: the NEW line goes while this
     /// chat is hidden. Looking away (the window behind another, the app hidden, the screen
-    /// locked) is `isVisible` going false without this.
+    /// locked) is `isVisible` going false without this. Still on screen (a window of its own
+    /// shows it while the main window's copy is left): the line stays there.
     public func left() {
+        guard !isVisible else { return }
         newLines.left()
     }
     /// The read time the chat had as it came on screen, kept for the load that settles its
