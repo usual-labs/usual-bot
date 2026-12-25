@@ -23,6 +23,8 @@ struct TranscriptView: View, @MainActor Equatable {
         /// Shown before: a kept chat shown again is opened with `again`.
         @State private var hasOpened = false
         @Environment(\.isOwnChatWindow) private var isOwnWindow
+        /// Heights of cards you can answer, for `GrowsOnly` when one of them leaves.
+        @State private var answeredCards = AnsweredCardHeights()
     #endif
     /// Read only at the opening's moments, to tell whether you typed since.
     @Environment(\.drafts) private var drafts
@@ -55,7 +57,8 @@ struct TranscriptView: View, @MainActor Equatable {
         // A reloaded transcript numbers its items afresh, so a position kept by item would now
         // point at an older message: start over at the newest one.
         ConversationScroll(
-            reload: thread.transcriptLoad, arrival: { arrival }, quietArrival: { callLines },
+            reload: thread.transcriptLoad, arrival: { arrival }, answeredCards: answeredCardMeasure,
+            quietArrival: { callLines },
             sent: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isYours)),
             received: MessageCount(load: thread.transcriptLoad, count: thread.state.items.count(where: \.isFromOthers)),
             jump: jump ?? returnJump,
@@ -479,6 +482,9 @@ struct TranscriptView: View, @MainActor Equatable {
                 approval: approval, agentName: agentName, showsKeys: approval.id == thread.approvals.first?.id
             ) { thread.answer(approval, with: $0) }
             .transition(.settle)
+            #if os(macOS)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { answeredCards.note(approval.id, $0) }
+            #endif
         }
         ForEach(thread.questions) { prompt in
             QuestionCard(
@@ -487,6 +493,9 @@ struct TranscriptView: View, @MainActor Equatable {
                 answersFromBox: thread.questionTheBoxAnswers?.id == prompt.id
             )
             .transition(.settle)
+            #if os(macOS)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { answeredCards.note(prompt.id, $0) }
+            #endif
         }
         ForEach(thread.secrets) { prompt in
             SecretCard(
@@ -494,7 +503,23 @@ struct TranscriptView: View, @MainActor Equatable {
                 answer: { thread.answer(prompt, with: $0) }, skip: { thread.skip(prompt) }
             )
             .transition(.settle)
+            #if os(macOS)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { answeredCards.note(prompt.id, $0) }
+            #endif
         }
+    }
+
+    /// Cards you can answer, read where `GrowsOnly` is laid out.
+    private var answeredCardMeasure: () -> (count: Int, height: CGFloat) {
+        #if os(macOS)
+            {
+                let ids =
+                    thread.approvals.map(\.id) + thread.questions.map(\.id) + thread.secrets.map(\.id)
+                return (ids.count, answeredCards.height(of: ids))
+            }
+        #else
+            { (0, 0) }
+        #endif
     }
 
     /// Changes when something arrives at the end of the conversation.

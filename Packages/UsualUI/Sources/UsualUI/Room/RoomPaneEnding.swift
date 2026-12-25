@@ -48,6 +48,9 @@ extension RoomPane {
                 approval: approval.prompt, agentName: author(approval.memberID)?.name ?? approval.memberID,
                 showsKeys: approval.id == room.approvals.first?.id
             ) { room.answer(approval, with: $0) }
+            #if os(macOS)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { answeredCards.note(approval.id, $0) }
+            #endif
         }
         ForEach(room.retries, id: \.self) { taskID in
             RetryCard(

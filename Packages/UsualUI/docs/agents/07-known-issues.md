@@ -27,10 +27,11 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   `arrival` as a value, `GrowsOnly` saw the rows shrink with nothing arrived and kept nothing, and
   answering a card dropped the chat by the card's height (December 2026). So it reads `arrival`
   where it's laid out (`GrowsOnlyAtEnd`); anything else that layout needs to see change with the
-  rows must be read there too. Seen in the demo, whose cards answer: Forge's migration card. A card
-  taller than `GrowsOnly.limit` still moves the chat by the rest: Advanced view's at a 460 pt pane
-  takes 366 pt, and the chat drops 46. `GrowsOnly` once kept space for any shrink, so a chat sometimes
-  opened over a blank below its last message (seen on a real gateway, November 2026): something
+  rows must be read there too, including a card's height. Seen in the demo, whose cards answer:
+  Forge's migration card. On the Mac a card you answered keeps up to its own height, so a card
+  taller than `GrowsOnly.limit` no longer moves the chat by the rest. `GrowsOnly` once kept space
+  for any shrink, so a chat sometimes opened over a blank below its last message (seen on a real
+  gateway, November 2026): something
   above got shorter as it opened. It now starts keeping space only in a layout where `arrival`
   changed. Which shrink it was (an image loading, a reload) wasn't pinned down.
 - **A scroll by hand can still be under way when you ask for the end.** While the scroll view

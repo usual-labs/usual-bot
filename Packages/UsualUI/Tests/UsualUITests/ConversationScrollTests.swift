@@ -639,13 +639,19 @@ struct KeptSpaceTests {
             var release = 0
             /// Stands in for the conversation's `arrival`: what's at its end.
             var end = 0
+            /// Cards you can answer, still at the end.
+            var cards = 0
+            /// Their last laid-out height.
+            var cardHeight: CGFloat = 0
         }
 
         struct Column: View {
             let rows: Rows
             var body: some View {
-                GrowsOnly(release: rows.release, end: [rows.end]) { Color.clear.frame(height: rows.height) }
-                    .frame(width: 300)
+                GrowsOnly(
+                    release: rows.release, end: [rows.end], cards: rows.cards, cardHeight: rows.cardHeight
+                ) { Color.clear.frame(height: rows.height) }
+                .frame(width: 300)
             }
         }
 
@@ -673,6 +679,37 @@ struct KeptSpaceTests {
             #expect(height(view) == 100 + GrowsOnly.limit)
             rows.release += 1
             #expect(height(view) == 100)
+        }
+
+        /// Advanced view's question card at a narrow Mac pane is about 366 pt: taller than
+        /// `GrowsOnly.limit`, so answering it used to drop the chat by the rest.
+        @Test func aTallCardLeavingTheEndKeepsItsOwnHeight() {
+            let rows = Rows()
+            rows.cards = 1
+            rows.cardHeight = 366
+            let view = NSHostingView(rootView: Column(rows: rows))
+            view.frame = CGRect(x: 0, y: 0, width: 300, height: 800)
+            #expect(height(view) == 500)
+            rows.height = 500 - 366
+            rows.cards = 0
+            rows.cardHeight = 0
+            rows.end += 1
+            #expect(height(view) == 500)
+        }
+
+        /// A card shorter than the limit already left all of its space: a wide window stays as today.
+        @Test func aShortCardLeavingTheEndKeepsItsSpaceAsToday() {
+            let rows = Rows()
+            rows.cards = 1
+            rows.cardHeight = 200
+            let view = NSHostingView(rootView: Column(rows: rows))
+            view.frame = CGRect(x: 0, y: 0, width: 300, height: 800)
+            #expect(height(view) == 500)
+            rows.height = 300
+            rows.cards = 0
+            rows.cardHeight = 0
+            rows.end += 1
+            #expect(height(view) == 500)
         }
 
         /// Opening a chat, an image above can load smaller or the transcript can reload shorter:
