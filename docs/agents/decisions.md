@@ -809,9 +809,8 @@ read at Hermes `2bd378ed1b`.
   then Send, which read as a disabled Stop beside a Send that looked on. Rooms are allowed, on both iPhone and
   Mac: a room takes speech as it takes typing, heard by the gateway's own profile.
 - **Dictation in the box follows Grok's** (December 2026). On the Mac it stays on the box's one
-  row (`dictationBar` false, `DictationStatus`): ✕ in `+`'s place, the words grey in the field
-  where you type, and the time · 60 pt of bars · Stop · Send at the right; the words turn ink at
-  Stop or Send, and words past one line grow the box as typing does (`hasWrapped`), the bars
+  row (`dictationBar` false, `DictationStatus`): ✕ in `+`'s place, the words in ink in the field
+  where you type, and the time · 60 pt of bars · Stop · Send at the right; words past one line grow the box as typing does (`hasWrapped`), the bars
   still beside Stop, as the Mac has no wide waveform any more. After a take that did not start
   wrapped, the draft's own lines decide the layout. Pressing ✕ then gives back the one-line box.
   The field keeps 120 pt
@@ -824,8 +823,10 @@ read at Hermes `2bd378ed1b`.
   no button moves, and the control that loses your words isn't next to Stop. The box keeps the
   field's one line from the tap, empty until words come, so neither the keys going down nor the
   first words change its height: as a bare row it grew mid-way through the keys' move, and its
-  top jumped up against them. The words are the field's own text, grey while you dictate, not a
-  copy drawn over it: two renderers broke lines differently. No control in the row fades: each
+  top jumped up against them. While you dictate the iPhone draws the words over the field, ink
+  with only the newest chunk grey for 0.4 s, because the field is untouchable then; the Mac
+  keeps the field's own text in ink, as two runs would fight typing, the caret and IME. The first
+  three tap takes say Stop edits and ✕ discards. No control in the row fades: each
   changes at once, whatever animation the box, the keys and the words are in, and the row stays
   on the box's bottom edge. The keys going down and Stop with the keys up animate, with the keys.
   Send, ✕ and the start of Try Again are instant, in one frame: their height
@@ -836,8 +837,7 @@ read at Hermes `2bd378ed1b`.
   two or three frames, as the gap between them narrows mid-move, and showed it as a 49 pt
   overshoot that the frames don't have (iOS 27.2 Simulator, December 2026). Outside
   a take the row's controls come and go as on `main` (`TakeSwap`). ✕ and Stop are on the idle buttons' circle, so `+` turning into ✕ changes only
-  the glyph. Live words are grey
-  and upright, not italic: grey already says they aren't yours yet, SF Arabic has no italic, and
+  the glyph. Live words are upright, not italic: SF Arabic has no italic, and
   italic measures differently, so lines would re-wrap as they turn editable. No swipes to send or
   cancel. Push-to-talk leaves the keys as they are, as their move would take the mic from under
   the finger: up stays up, down stays down, and after the hold they are as they were. While the

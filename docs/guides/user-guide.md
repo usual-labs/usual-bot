@@ -906,16 +906,17 @@ Bot's name above the chat):
 ## Dictation and voice calls
 
 - **Dictation.** Tap the mic beside Send and speak; your words go after anything already in the
-  box. On iPhone the keyboard goes down, and your words appear in grey as you talk, recognised on
-  the device when it can, above a row of ✕, the bars of your voice, Stop and Send. The box grows a
+  box. On iPhone the keyboard goes down, and your words appear as you talk, recognised on
+  the device when it can, above a row of ✕, the bars of your voice, Stop and Send. The first few
+  times, the empty box says **Stop to edit. ✕ to discard.** The box grows a
   line at a time up to three, then shows the newest. **Preparing…** shows until the
   microphone starts. Tap Stop to edit your words: the keyboard comes up with the cursor after them.
   Tap Send to stop and send in one tap: **Sending…** shows until your last words are in, and the
   keyboard stays down. ✕ discards what you said. Taps on the words do nothing while you dictate. On
-  the Mac the box stays on one line: ✕ takes the place of +, your words appear in grey where you
+  the Mac the box stays on one line: ✕ takes the place of +, your words appear where you
   type, and beside Stop and Send are how long you've been talking and the bars of your voice
   (**Preparing…** there until the microphone starts). Stop, Send and ✕ do the same as on iPhone;
-  the words lose their grey at Stop or Send, and words past one line grow the box as typing does.
+  words past one line grow the box as typing does.
   Return does the same as Send. If nothing was heard,
   nothing is sent; if the words can't be had, they stay in the box with the reason. On the Mac,
   typing while you dictate stops it, so your typing stays; tap the mic again to add more after it.

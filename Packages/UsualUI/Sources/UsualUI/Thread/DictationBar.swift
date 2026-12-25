@@ -32,10 +32,19 @@ enum DictationBar {
         case preparing
         /// A gateway that can't stream: "Listening. Your words appear when you stop."
         case hint
+        /// iPhone, a tap take's first three: "Stop to edit. ✕ to discard."
+        case stopHint
         case words
         /// Hold to talk: what letting go does.
         case hold(Hold)
     }
+
+    /// How many tap takes have shown the Stop hint. A seen counter, not a setting, never synced.
+    static let stopHintTakesKey = "dictationStopHintTakes"
+    static let stopHintLimit = 3
+
+    /// Whether a take with this many already seen still offers the hint. Count in, shown or not out.
+    static func offersStopHint(seen: Int) -> Bool { seen < stopHintLimit }
 
     /// What letting go of a hold does, for the caption.
     enum Hold: Equatable {
@@ -48,15 +57,20 @@ enum DictationBar {
     }
 
     /// A hold says what letting go does, from the first frame, and never goes empty. A tap
-    /// keeps Preparing, the listening hint, and the empty line between them.
+    /// keeps Preparing, the listening hint, and the empty line between them. The Stop hint
+    /// is iPhone's first tap takes only: a gateway that can't stream keeps its own line.
     static func words(
-        _ text: String, state: Dictation.State, live: Bool?, talking: Bool, slidAway: Bool
+        _ text: String, state: Dictation.State, live: Bool?, talking: Bool, slidAway: Bool,
+        takesSeen: Int = stopHintLimit, bar: Bool = false
     ) -> Words {
         if !text.isEmpty { return .words }
         if talking { return .hold(slidAway ? .cancel : .send) }
         switch state {
         case .starting: return .preparing
-        default: return live == false && state == .listening ? .hint : .none
+        default:
+            if live == false && state == .listening { return .hint }
+            if bar, state == .listening, offersStopHint(seen: takesSeen) { return .stopHint }
+            return .none
         }
     }
 
@@ -234,10 +248,16 @@ extension DictationBar {
         let fontSize: CGFloat
         let on: Bool
         let bar: Bool
+        /// Two-run drawing while a take's words arrive: the field is untouchable, so this `Text`
+        /// sits in its place. Empty once Stop, Send, ✕ or a hold ends the colouring.
+        var runs: [DictatedInk.Run] = []
+        var reduceMotion = false
+        var fadesIn: Animation? = nil
         /// The field with every line, which the bar shows from its end.
         @State private var height: CGFloat = 0
         @State private var wordsHeight: CGFloat = 0
         @State private var linesHeight: CGFloat = 0
+        @State private var wordsShown = false
 
         @ViewBuilder func body(content: Content) -> some View {
             if bar { words(content) } else { content }
@@ -247,7 +267,9 @@ extension DictationBar {
             // The field's three lines: three of `Text`'s, and what the field adds to its own.
             let most = linesHeight + max(0, height - wordsHeight)
             let overflows = on && height > most + 1
+            let drawing = on && !runs.isEmpty
             content
+                .opacity(drawing ? 0 : 1)
                 .fixedSize(horizontal: false, vertical: on)
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
@@ -274,9 +296,43 @@ extension DictationBar {
                     .padding(on ? 0 : -400)  // no take: past the field's edges
                 }
                 .accessibilityHidden(on)
+                .overlay(alignment: .bottom) {
+                    if drawing {
+                        drawnWords
+                            .opacity(fadesIn == nil || wordsShown || reduceMotion ? 1 : 0)
+                            .onAppear {
+                                if reduceMotion || fadesIn == nil {
+                                    wordsShown = true
+                                } else {
+                                    withAnimation(fadesIn) { wordsShown = true }
+                                }
+                            }
+                    }
+                }
                 .overlay {
                     if on, !text.isEmpty { Color.clear.accessibilityElement().accessibilityLabel(Text(text)) }
                 }
+                .onChange(of: text.isEmpty) { _, empty in
+                    if empty { wordsShown = false }
+                }
+        }
+
+        /// Ink, then the newest chunk in `secondaryInk`. Same size, wrapping and width as the field.
+        private var drawnWords: some View {
+            Text(Self.attributed(DictatedInk.drawn(runs)))
+                .scaledFont(size: fontSize)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .animation(reduceMotion ? nil : .linear(duration: DictatedInk.settle), value: runs.map(\.settled))
+        }
+
+        private static func attributed(_ runs: [DictatedInk.Run]) -> AttributedString {
+            runs.reduce(into: AttributedString()) { text, run in
+                var piece = AttributedString(run.text)
+                piece.foregroundColor = run.settled ? Theme.ink : Theme.secondaryInk
+                text += piece
+            }
         }
 
         private func measured(_ text: String, _ height: @escaping (CGFloat) -> Void) -> some View {
@@ -294,11 +350,14 @@ extension DictationBar {
 }
 
 /// Over the field while a gateway that can't stream listens: the words come after Stop. Or, before
-/// the microphone's first sound, "Preparing…". A hold says what letting go does instead.
+/// the microphone's first sound, "Preparing…". A hold says what letting go does instead. A tap
+/// take's first few times, the empty line says Stop edits and ✕ discards.
 struct DictationHint: View {
     var preparing = false
     /// Hold to talk: the caption for this hold, wrapping rather than truncating.
     var hold: String? = nil
+    /// iPhone tap take: Stop edits, ✕ discards.
+    var stopToEdit = false
     /// The Mac's one row: cut short rather than wrap, as the field beside it doesn't grow for it.
     var oneLine = false
     let leading: CGFloat
@@ -306,6 +365,10 @@ struct DictationHint: View {
     /// The bar's: it fades in in this as the box takes the take's shape at once. Its own
     /// animation, not the take's start, which comes with none (`MessageBox.listen(in:)`).
     var fadesIn: Animation?
+    /// The Stop hint leaves over 0.2 s, or as a cut under Reduce Motion.
+    var fadesOut: Animation? = nil
+    /// The Stop hint's three seconds ran out, or the first words came.
+    var leaving = false
     @State private var shown = false
 
     var body: some View {
@@ -319,8 +382,9 @@ struct DictationHint: View {
             .padding(.leading, leading)
             .padding(.vertical, vertical)
             .allowsHitTesting(false)
-            .opacity(fadesIn == nil || shown ? 1 : 0)
+            .opacity(leaving ? 0 : (fadesIn == nil || shown ? 1 : 0))
             .onAppear { withAnimation(fadesIn) { shown = true } }
+            .animation(leaving ? fadesOut : nil, value: leaving)
             .testFrame("hint")
     }
 
@@ -337,6 +401,14 @@ struct DictationHint: View {
             }
         } else if preparing {
             Text("Preparing…")
+        } else if stopToEdit {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text("Stop to edit. ")
+                Image(systemName: "xmark").font(.system(size: 12))
+                Text(" to discard.")
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Stop to edit. Cancel to discard."))
         } else {
             Text("Listening. Your words appear when you stop.")
         }
