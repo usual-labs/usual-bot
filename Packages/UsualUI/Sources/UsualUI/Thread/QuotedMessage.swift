@@ -354,7 +354,7 @@ struct QuoteChips: View {
     }
 
     #if os(macOS)
-        /// Each chip's window edges, read as its Reply opens.
+        /// Each chip's window edges, kept current while its Reply is open.
         @State private var rooms = ChipWindows()
         /// The chips are as wide as each other.
         @State private var chipSize = CGSize.zero

@@ -173,10 +173,16 @@ struct ReplyPopoverPlacement: Equatable {
         }
     }
 
-    /// The window's edges around a view, read when asked rather than on every resize.
-    @MainActor final class WindowEdges {
+    /// The window's edges around a view. A Reply popover that stays open reads them again when
+    /// the window or the view resizes, so its width and arrow follow `ReplyPopoverPlacement`.
+    @MainActor @Observable final class WindowEdges {
         fileprivate weak var view: NSView?
-        var room: ClosedRange<CGFloat>? { view?.windowEdges }
+        private(set) var room: ClosedRange<CGFloat>?
+
+        fileprivate func refresh() {
+            let next = view?.windowEdges
+            if next != room { room = next }
+        }
     }
 
     struct WindowEdgesReader: NSViewRepresentable {
@@ -184,14 +190,47 @@ struct ReplyPopoverPlacement: Equatable {
 
         func makeNSView(context: Context) -> NSView {
             let view = PassThroughView()
+            view.edges = room
             room.view = view
+            room.refresh()
             return view
         }
 
-        func updateNSView(_ view: NSView, context: Context) {}
+        func updateNSView(_ view: NSView, context: Context) {
+            (view as? PassThroughView)?.edges = room
+            room.view = view
+            room.refresh()
+        }
 
         private final class PassThroughView: NSView {
+            weak var edges: WindowEdges?
+            private var resized: NSObjectProtocol?
+
             override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+            override func viewDidMoveToWindow() {
+                super.viewDidMoveToWindow()
+                if let resized { NotificationCenter.default.removeObserver(resized) }
+                resized = nil
+                if let window {
+                    resized = NotificationCenter.default.addObserver(
+                        forName: NSWindow.didResizeNotification, object: window, queue: .main
+                    ) { [weak self] _ in
+                        MainActor.assumeIsolated { self?.edges?.refresh() }
+                    }
+                }
+                edges?.refresh()
+            }
+
+            override func setFrameSize(_ newSize: NSSize) {
+                super.setFrameSize(newSize)
+                edges?.refresh()
+            }
+
+            override func layout() {
+                super.layout()
+                edges?.refresh()
+            }
         }
     }
 #endif
