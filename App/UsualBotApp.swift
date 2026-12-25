@@ -135,8 +135,30 @@ struct UsualBotApp: App {
             let glanceStore = GlanceStore.appGroup()
         #endif
         _model = State(initialValue: model)
+        #if DEBUG
+            // --demo-crash-report puts one made-up report in a demo-only folder and shows the card.
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-crash-report") {
+                let folder = FileManager.default.temporaryDirectory.appending(
+                    path: "UsualBot Demo Crash Reports", directoryHint: .isDirectory)
+                try? FileManager.default.removeItem(at: folder)
+                CrashReports.useDemoFolder(folder)
+            }
+        #endif
         // Settings › Diagnostics: records from here if it was left on.
         DiagnosticsUI.start(model: model)
+        #if DEBUG
+            if demo, ProcessInfo.processInfo.arguments.contains("--demo-crash-report") {
+                var parts = DateComponents()
+                parts.calendar = Calendar(identifier: .gregorian)
+                parts.timeZone = .current
+                parts.year = 2026
+                parts.month = 12
+                parts.day = 24
+                parts.hour = 10
+                parts.minute = 41
+                CrashReports.plantDemoReport(at: parts.date ?? Date())
+            }
+        #endif
         QuickActions.model = model
         // On a Mac, a chat on screen while you're away isn't read (`UserIdle`).
         model.watchAway()
@@ -198,6 +220,7 @@ struct UsualBotApp: App {
                 MainActor.assumeIsolated { model.drafts.save() }
                 Trace.verbose("app.quit")
                 Diagnostics.flush(wait: true)
+                CrashReports.quit()
             }
             PowerTrace.start()
             ActivationTrace.start()
@@ -260,6 +283,11 @@ struct UsualBotApp: App {
             }
             ShortcutHost.shared = ShortcutHost(model: model, hold: { try await backgroundLink.shortcut($0) })
             AgentNotifications.shared.whileAnswering = { await backgroundLink.whileAnswering($0) }
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.willTerminateNotification, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { CrashReports.quit() }
+            }
         #endif
         #if DEBUG
             // --demo-notifications (or USUALBOT_DEMO_NOTIFICATIONS=1) posts the demo's approval,

@@ -28,9 +28,12 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let before = Diagnostics.recorder
         Diagnostics.recorder = DiagnosticsRecorder(folder: root.appending(path: "Diagnostics"))
+        let crashBefore = CrashReports.store
+        CrashReports.store = CrashReportStore(folder: root.appending(path: "Crash Reports"))
         defer {
             Diagnostics.setRecording(false, defaults: defaults)
             Diagnostics.recorder = before
+            CrashReports.store = crashBefore
         }
 
         DiagnosticsUI.start(model: AppModel.demo(), defaults: defaults)
@@ -57,9 +60,12 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let before = Diagnostics.recorder
         Diagnostics.recorder = DiagnosticsRecorder(folder: root.appending(path: "Diagnostics"))
+        let crashBefore = CrashReports.store
+        CrashReports.store = CrashReportStore(folder: root.appending(path: "Crash Reports"))
         defer {
             Diagnostics.setRecording(false, defaults: defaults)
             Diagnostics.recorder = before
+            CrashReports.store = crashBefore
         }
         let center = NotificationCenter()
 

@@ -738,6 +738,15 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   address may refuse that sign-in; type the public address instead. The rows can't show a Bot count
   as the design did: `/api/status` lists no profiles before sign-in.
 
+## Crash reports
+
+- **MetricKit delivery for Debug and Simulator runs is unverified.** Apple documents that
+  diagnostic reports arrive at the next launch on iOS 15 / macOS 12 and later, after the app
+  subscribes. Whether a Debug build run from Xcode, or the Simulator, delivers a crash payload
+  hasn't been seen here. `--demo-crash-report` uses a made-up report for that reason. The run
+  marker and the offered list live in files beside the reports, not `UserDefaults`, because a
+  launch before the first unlock reads every preference as unset.
+
 ## Phone access
 
 - **Hermes Mobile's own text sends people to the wrong app.** When no device shares something,
