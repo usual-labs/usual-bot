@@ -92,12 +92,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   `RowsBackWiringTests` reaches the first of the demo's 880 rows in about 40 s here, whatever its
   steps, and in minutes on a busy CI runner, where a cap of 400 steps ran out first. Walk until
   the row is built (`walk`, in `Poll.swift`), not for a count.
-- **Rows given back take a selection with them** (open, 25 December 2026). On the Mac, a chat at
-  its end gives back rows more than four screens above (`RowsBack`), and a selection in one goes
-  with its text view: scroll back and it's gone. `MessageTextFrameTests` selects words in a reply
-  that far up; its row is given back before the first resize, and the test fails every time. It
-  used to measure the detached view, which passed or failed by timing. Not decided: keep such a
-  row, or accept it.
+- **A zoom step drops a selection in sight** (open, seen 25 December 2026, not looked into). With
+  words selected in the newest reply of `MessageTextFrameTests`' chat, the zoom step cleared the
+  selection with no row given back or built again. That test selects in a reply far above, held
+  at the earlier zoom, so it doesn't see this.
 - **A HermesKit run on CI once froze for good** (24 December 2026, run 51647750270): after the usual
   ~50 s stall and burst of results it printed nothing for 39 minutes, until the job's limit ended
   it. Pure nonisolated tests never finished either, and `VideoPreparingTests`' 5-minute time limit

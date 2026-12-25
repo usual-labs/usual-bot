@@ -623,7 +623,7 @@ struct ConversationScroll<Content: View>: View {
             guard
                 let id = RowsBack.firstKept(
                     rows: tracker.link.anchor.placedRows(), fold: viewport.offset, screen: viewport.height,
-                    screens: screens)
+                    screens: screens, holding: tracker.link.view?.rowHoldingSelection)
             else { return }
             trim(id)
         }

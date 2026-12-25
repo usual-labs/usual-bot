@@ -111,6 +111,33 @@
                 })
         }
 
+        /// The message text view words are selected in: one at a time in a conversation
+        /// (`SelectableTextView.resignFirstResponder`). Its row isn't given back (`RowsBack`).
+        private weak var selectionHolder: NSTextView?
+
+        /// The row words are selected in, if it's built.
+        var rowHoldingSelection: Int? {
+            guard let text = selectionHolder, text.selectedRange().length > 0, text.isDescendant(of: document),
+                let anchor
+            else { return nil }
+            // The document starts where the rows' space does, which is where the anchor counts from.
+            let middle = text.convert(text.bounds, to: document).midY - document.bounds.minY
+            return anchor.placedRows().first { row in
+                (anchor.top(of: row.id) ?? .infinity) <= middle && middle < row.bottom
+            }?.id
+        }
+
+        /// A message's selection changed. Cleared, its row is like any other again, so a drop it
+        /// held off may run: asked after this update, as `onLanding` is.
+        func selectionChanged(in text: NSTextView) {
+            if text.selectedRange().length > 0 {
+                selectionHolder = text
+            } else if selectionHolder === text {
+                selectionHolder = nil
+                Task { @MainActor [weak self] in self?.report(always: true) }
+            }
+        }
+
         func hold(_ host: NSView) {
             hosted = host
             document.addSubview(host)
