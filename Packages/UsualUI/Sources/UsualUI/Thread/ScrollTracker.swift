@@ -3,7 +3,7 @@ import SwiftUI
 /// Holds a conversation's scroll state where SwiftUI doesn't watch it.
 @MainActor final class ScrollTracker {
     #if os(macOS)
-        // Three screens of earlier messages kept ready above: they come in a few at a time.
+        // A shown chat keeps its opening window; later rows below a far jump still come in a few at a time.
         var state = ConversationScrollState(reach: 3)
         /// How far kept space can reach, written where `GrowsOnly` is laid out.
         let keptMost = KeptMost()
@@ -12,7 +12,7 @@ import SwiftUI
     #else
         var state = ConversationScrollState()
     #endif
-    /// Earlier messages to add in a moment (`addEarlier`).
+    /// The opening fill, or a press of Load earlier messages, in a moment.
     var earlierSoon: Task<Void, Never>?
     /// Later messages to add in a moment (`addLater`).
     var laterSoon: Task<Void, Never>?
@@ -40,7 +40,7 @@ import SwiftUI
         var earlierQueued = false
         /// When earlier messages were last built, on the system's clock.
         var built: TimeInterval = 0
-        /// Stops waiting for earlier messages that changed no height (`addEarlier`).
+        /// Stops waiting for earlier messages that changed no height (the opening fill).
         var addedSoon: Task<Void, Never>?
         var laterQueued = false
         /// Stops waiting for later messages that changed no height (`addLater`).

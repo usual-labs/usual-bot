@@ -161,7 +161,7 @@ struct PhoneOpeningTests {
         #expect(!state.nearsTop)
         _ = state.scrollingByHand(true, touching: true)
         _ = state.scrollingByHand(false)
-        #expect(state.nearsTop)
+        #expect(!state.nearsTop)
     }
 
     /// Held, the line laid out elsewhere is moved to again; a move nobody asked for (VoiceOver,
@@ -175,7 +175,7 @@ struct PhoneOpeningTests {
         #expect(!state.nearsTop)
         _ = report(&state, viewport(500), spot: row)
         #expect(state.opening.held == nil)
-        #expect(state.nearsTop)
+        #expect(!state.nearsTop)
     }
 
     /// The message box tapped: the keyboard moves the chat as always, what was at the bottom staying

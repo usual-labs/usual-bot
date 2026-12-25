@@ -21,9 +21,13 @@ struct ConversationScroll<Content: View>: View {
     var jump: MessageJump? = nil
     /// Told the jump was taken, so it isn't taken again.
     var jumped: () -> Void = {}
-    /// Adds earlier messages above as the reader nears the top; `false` when there are no more.
-    var earlier: (Int) -> Bool = { _ in false }
-    /// Whether there are earlier messages to add, asked before the work of adding them starts.
+    /// Builds the next fill lot of the opening window; `false` when the fill is done.
+    var fillEarlier: () -> Bool = { false }
+    /// Whether the opening window still has rows to fill in at rest.
+    var needsFill: () -> Bool = { false }
+    /// Adds the next 150 shown rows from the button; `false` when there are no more.
+    var loadEarlier: () -> Bool = { false }
+    /// Whether there are earlier messages still in memory above the window.
     var hasEarlier: () -> Bool = { false }
     /// Adds later messages below as the reader nears the bottom of what's built, after a jump far
     /// up (`TranscriptWindow.go`); `false` when the newest are built.
@@ -58,6 +62,10 @@ struct ConversationScroll<Content: View>: View {
     /// the part that's drawn.
     @State private var tracker = ScrollTracker()
     @State private var chrome = ConversationChrome()
+    /// The Load earlier messages control is showing Loading, at the same size as the button.
+    @State private var loadingEarlier = false
+    /// A press arrived while the scroll was coasting: load once it rests.
+    @State private var pendingLoad = false
     @State private var highlighted: Int?
     /// Pulled or swiped left, the conversation shows when each message was sent.
     @State private var reveal = TimeReveal()
@@ -136,11 +144,15 @@ struct ConversationScroll<Content: View>: View {
                         link.used($0)
                     }
                     .usedSpace()
+                earlierControl
                 content
             }
             .environment(\.zoomStage, tracker.link.zoomStage)
         #else
-            VStack(alignment: .leading, spacing: 12) { content }
+            VStack(alignment: .leading, spacing: 12) {
+                earlierControl
+                content
+            }
         #endif
     }
 
@@ -166,8 +178,8 @@ struct ConversationScroll<Content: View>: View {
                         changed: { viewportChanged($0, reach: tracker.link.show(item:)) },
                         scrollingByHand: { byHand in
                             apply { $0.scrollingByHand(byHand) }
-                            // A scroll that has paused is when the rest are built.
-                            if scroll.nearsTop { addEarlier() }
+                            if !byHand { fillOpening() }
+                            if takePendingLoad() { performLoad() }
                             if scroll.nearsBottom { addLater() }
                         },
                         marked: { if let pending = tracker.pendingJump { show(pending, tracker.link.show(item:)) } },
@@ -215,9 +227,8 @@ struct ConversationScroll<Content: View>: View {
                     let touching = phase == .tracking || phase == .interacting
                     let lifted = scroll.isTouching && !touching
                     apply { $0.scrollingByHand(byHand, touching: touching, animating: phase == .animating) }
-                    // Held at the top until the finger lifted, maybe with nothing scrolling to ask again.
-                    // Only then: when coasting stops, the last geometry can be from before a move.
-                    if lifted, scroll.nearsTop { addEarlier() }
+                    if !byHand { fillOpening() }
+                    if takePendingLoad() { performLoad() }
                     if lifted, scroll.nearsBottom { addLater() }
                 }
                 // The call's tray: while its room comes or goes the inset is watched
@@ -414,7 +425,7 @@ struct ConversationScroll<Content: View>: View {
             }
             moveToLine()
         #endif
-        if scroll.nearsTop { addEarlier() }
+        if !scroll.isScrollingByHand { fillOpening() }
         if scroll.nearsBottom { addLater() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
         guard !tracker.isShowing else { return }
@@ -449,7 +460,8 @@ struct ConversationScroll<Content: View>: View {
             // Back at the end, or still there with more than the kept screens above: rows
             // beyond those screens go, and every row on screen stays.
             if tracker.state.takeKeptScreensAsk() {
-                askDrop(.toKeptScreens)
+                // Shown, the opening window stays: dropping it would meet the fill. Hidden, the
+                // kept chat still gives rows back (`giveRowsBackIfHidden`).
             } else if tracker.state.mayDropRowsAbove() {
                 askDrop(.above)
             }
@@ -476,69 +488,107 @@ struct ConversationScroll<Content: View>: View {
         #endif
     }
 
-    /// Adds earlier messages. Those the screen doesn't need yet come a moment after the chat is
-    /// drawn: building them first held every chat switch for as long again.
-    private func addEarlier() {
+    /// The button at the top of what's built, or Loading while the fill or a press is under way.
+    @ViewBuilder private var earlierControl: some View {
+        if needsFill() || hasEarlier() || loadingEarlier {
+            LoadEarlierMessagesButton(loading: loadingEarlier || needsFill()) {
+                pressLoad()
+            }
+        }
+    }
+
+    /// A press while coasting waits for rest; a tap on iPhone normally stops the fling anyway.
+    private func pressLoad() {
+        guard hasEarlier(), !loadingEarlier else { return }
+        if scroll.isScrollingByHand {
+            pendingLoad = true
+            return
+        }
+        performLoad()
+    }
+
+    private func takePendingLoad() -> Bool {
+        guard pendingLoad, !scroll.isScrollingByHand else { return false }
+        pendingLoad = false
+        return hasEarlier()
+    }
+
+    /// Shows Loading, then the next 150. At rest, so the iPhone's offset correction is allowed.
+    private func performLoad() {
+        guard hasEarlier(), !scroll.isScrollingByHand else { return }
+        loadingEarlier = true
         #if os(macOS)
-            if scroll.earlierCanWait, !tracker.hasDrawn {
+            tracker.later(\.earlierQueued) {
+                defer { loadingEarlier = false }
+                guard tracker.link.isShown, !tracker.state.isScrollingByHand else { return }
+                tracker.link.carryOn()
+                guard !tracker.state.isScrollingByHand, loadEarlier() else { return }
+                tracker.state.addingAbove(keepsPlace: true)
+            }
+        #else
+            DispatchQueue.main.async {
+                defer { loadingEarlier = false }
+                guard sight.isShown, !tracker.state.isScrollingByHand else { return }
+                guard !tracker.state.isScrollingByHand, loadEarlier() else { return }
+                tracker.state.addingAbove()
+            }
+        #endif
+    }
+
+    /// Fills the opening window up to 150 shown rows, only while nothing is moving.
+    private func fillOpening() {
+        // The closure that builds a lot is `fillEarlier`; this drives it at rest.
+        guard !scroll.isScrollingByHand, needsFill() else { return }
+        #if os(macOS)
+            if scroll.fillCanWait, !tracker.hasDrawn {
                 guard tracker.earlierSoon == nil else { return }
                 tracker.earlierSoon = Task {
                     try? await Task.sleep(for: .milliseconds(500))
                     guard !Task.isCancelled else { return }
                     tracker.earlierSoon = nil
                     tracker.hasDrawn = true
-                    if scroll.nearsTop { addEarlier() }
+                    fillOpening()
                 }
                 return
             }
-            // A few at a time and one lot a pass, so each is drawn before the next is built:
-            // what a lot costs is time a scroll under way can't be drawn in. They're the
-            // transcript's state, so they wait for the pass to end as `drawChrome` does.
-            // Those wanted only to have more ready wait for a quiet moment (`spareWait`).
             tracker.later(\.earlierQueued) {
-                guard tracker.link.isShown, scroll.nearsTop, hasEarlier() else { return }
-                if scroll.earlierIsSpare {
+                guard tracker.link.isShown, !tracker.state.isScrollingByHand, needsFill() else { return }
+                if let wait = tracker.spareWait() {
                     guard tracker.earlierSoon == nil else { return }
-                    if let wait = tracker.spareWait() {
-                        tracker.earlierSoon = Task {
-                            try? await Task.sleep(for: .seconds(wait))
-                            guard !Task.isCancelled else { return }
-                            tracker.earlierSoon = nil
-                            if scroll.nearsTop { addEarlier() }
-                        }
-                        return
+                    tracker.earlierSoon = Task {
+                        try? await Task.sleep(for: .seconds(wait))
+                        guard !Task.isCancelled else { return }
+                        tracker.earlierSoon = nil
+                        fillOpening()
                     }
+                    return
                 }
-                // Before the messages are built: a wheel being turned goes on through that.
                 tracker.link.carryOn()
                 tracker.built = ProcessInfo.processInfo.systemUptime
-                guard earlier(scroll.earlierLot) else { return }
-                // The next lot is asked for as these come in, which is after whatever turned up
-                // while they were built: a wheel's events, a click, the display's next refresh.
-                // Asked for now, it would go ahead of all of those.
+                guard !tracker.state.isScrollingByHand, fillEarlier() else { return }
                 tracker.state.addingAbove(keepsPlace: true)
                 tracker.addedSoon?.cancel()
                 tracker.addedSoon = Task {
-                    // Rows that show nothing (tool lines, when those are hidden) change no
-                    // height, so nothing says they came in.
                     try? await Task.sleep(for: .milliseconds(100))
                     guard !Task.isCancelled else { return }
-                    if tracker.state.addedAbove(), scroll.nearsTop { addEarlier() }
+                    if tracker.state.addedAbove(), needsFill(), !tracker.state.isScrollingByHand {
+                        fillOpening()
+                    }
                 }
             }
         #else
-            guard scroll.earlierCanWait else {
-                tracker.earlierSoon?.cancel()
-                tracker.earlierSoon = nil
-                if earlier(TranscriptWindow.page) { tracker.state.addingAbove() }
-                return
-            }
             guard tracker.earlierSoon == nil else { return }
             tracker.earlierSoon = Task {
-                try? await Task.sleep(for: .milliseconds(500))
-                guard !Task.isCancelled else { return }
                 tracker.earlierSoon = nil
-                if scroll.nearsTop, earlier(TranscriptWindow.page) { tracker.state.addingAbove() }
+                guard !Task.isCancelled, sight.isShown, !tracker.state.isScrollingByHand, needsFill()
+                else { return }
+                guard !tracker.state.isScrollingByHand, fillEarlier() else { return }
+                tracker.state.addingAbove(holdsTop: true)
+                try? await Task.sleep(for: .milliseconds(16))
+                guard !Task.isCancelled else { return }
+                if tracker.state.addedAbove() || needsFill(), !tracker.state.isScrollingByHand {
+                    fillOpening()
+                }
             }
         #endif
     }
@@ -652,10 +702,9 @@ struct ConversationScroll<Content: View>: View {
         }
     #endif
 
-    /// Adds later messages below a window short of the newest (`TranscriptWindow.go`), as
-    /// `addEarlier` adds earlier ones above: a lot at a time, each drawn before the next is
-    /// built, and those wanted only to have more ready at a quiet moment. They come in below
-    /// what's shown, so nothing moves for them.
+    /// Adds later messages below a window short of the newest (`TranscriptWindow.go`): a lot at
+    /// a time, each drawn before the next is built, and those wanted only to have more ready at
+    /// a quiet moment. They come in below what's shown, so nothing moves for them.
     private func addLater() {
         #if os(macOS)
             tracker.later(\.laterQueued) {

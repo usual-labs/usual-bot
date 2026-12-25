@@ -1,0 +1,172 @@
+import Foundation
+import Testing
+
+@testable import HermesKit
+@testable import UsualUI
+
+/// A chat opens on its latest messages and scrolling never adds older ones: those come only from
+/// the Load earlier messages button. On `main`, `nearsTop` asks for more as you near the top.
+struct LoadEarlierMessagesTests {
+    private func items(_ ids: some Sequence<Int>) -> [TranscriptItem] {
+        ids.map { TranscriptItem(id: $0, content: .assistant("\($0)")) }
+    }
+
+    /// Scrolling up to the top of what's built must not ask for earlier rows.
+    @Test func scrollingToTheTopDoesNotAskForEarlierRows() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 500))
+        #expect(!state.nearsTop)
+        _ = state.scrollingByHand(true, touching: true)
+        _ = state.scrollingByHand(false)
+        #expect(!state.nearsTop)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 0))
+        #expect(!state.nearsTop)
+    }
+
+    @Test func aChatHoldsItsLatestHundredAndFiftyRows() {
+        let items = items(0..<320)
+        var window = TranscriptWindow()
+        window.reset(items)
+        #expect(window.start(in: items) == 320 - TranscriptWindow.first)
+        while window.fill(in: items) {}
+        #expect(window.shownCount(in: items) == 150)
+        #expect(window.start(in: items) == 320 - 150)
+        #expect(window.hasEarlier(in: items))
+        #expect(!window.needsFill(in: items))
+    }
+
+    @Test func aPressAddsTheNextHundredAndFifty() {
+        let items = items(0..<320)
+        var window = TranscriptWindow()
+        window.reset(items)
+        while window.fill(in: items) {}
+        let first = window.loadEarlier(in: items)
+        #expect(first)
+        #expect(window.shownCount(in: items) == 300)
+        let second = window.loadEarlier(in: items)
+        #expect(second)
+        #expect(window.start(in: items) == 0)
+        #expect(!window.hasEarlier(in: items))
+        let third = window.loadEarlier(in: items)
+        #expect(!third)
+    }
+
+    @Test func exactlyOneHundredAndFiftyHasNoButton() {
+        let items = items(0..<150)
+        var window = TranscriptWindow()
+        window.reset(items)
+        while window.fill(in: items) {}
+        #expect(window.start(in: items) == 0)
+        #expect(!window.hasEarlier(in: items))
+        let short = self.items(0..<40)
+        var small = TranscriptWindow()
+        small.reset(short)
+        while small.fill(in: short) {}
+        #expect(!small.hasEarlier(in: short))
+    }
+
+    @Test func aJumpGrowsToTheTargetAndTwentyAbove() {
+        let items = items(0..<400)
+        var window = TranscriptWindow()
+        window.reset(items)
+        while window.fill(in: items) {}
+        window.go(to: 40, in: items, apart: false)
+        #expect(window.start(in: items, including: 40) == 40 - TranscriptWindow.jumpPad)
+    }
+
+    @Test func simpleViewCountsOnlyShownRowsAndNeverSplitsAnExchange() {
+        var items = (0..<220).map { TranscriptItem(id: $0, content: .user("\($0)")) }
+        items[68] = TranscriptItem(
+            id: 68, content: .botMessage(from: "Forge", text: "Look", isNote: false))
+        items[69] = TranscriptItem(id: 69, content: .activity([]))
+        items[70] = TranscriptItem(id: 70, content: .user("after"))
+        items[80] = TranscriptItem(id: 80, content: .activity([]))
+        let exchanges = BotExchange.all(in: items)
+        let simple = TranscriptWindow.shown(in: items, showingTools: false, keeping: [], exchanges: exchanges)
+        let advanced = TranscriptWindow.shown(in: items, showingTools: true, keeping: [], exchanges: exchanges)
+        var window = TranscriptWindow()
+        window.reset(items)
+        while window.fill(in: items, shown: simple, exchanges: exchanges) {}
+        let start = window.start(in: items, shown: simple, exchanges: exchanges)
+        #expect(!exchanges.contains { $0.items.contains(start) && $0.items.lowerBound != start })
+        #expect(window.shownCount(in: items, shown: simple, exchanges: exchanges) == 150)
+        #expect(!simple(80))
+        #expect(simple(68) && !simple(69))
+        var tools = TranscriptWindow()
+        tools.reset(items)
+        while tools.fill(in: items, shown: advanced, exchanges: exchanges) {}
+        #expect(tools.shownCount(in: items, shown: advanced, exchanges: exchanges) == 150)
+        #expect(advanced(80))
+    }
+
+    @Test func jumpToLatestReturnsToTheNewestHundredAndFifty() {
+        let items = items(0..<320)
+        var window = TranscriptWindow()
+        window.reset(items)
+        while window.fill(in: items) {}
+        _ = window.loadEarlier(in: items)
+        window.showNewest(items)
+        #expect(window.loaded == TranscriptWindow.held)
+        while window.fill(in: items) {}
+        #expect(window.shownCount(in: items) == 150)
+    }
+
+    /// iPhone: rows coming in above while a scroll is under way must not move the offset.
+    @Test func rowsComingInAboveDoNotMoveAScrollUnderWay() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 500))
+        state.addingAbove()
+        #expect(state.update(.init(contentHeight: 8_000, height: 700, offset: 480)) == nil)
+        _ = state.scrollingByHand(true, touching: true)
+        state.addingAbove()
+        #expect(state.update(.init(contentHeight: 9_000, height: 700, offset: 470)) == nil)
+    }
+
+    /// At the top at rest, a fill lot leaves the button's place on screen.
+    @Test func fillingAtTheTopKeepsTheButtonInPlace() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 800))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 0))
+        _ = state.scrollingByHand(false)
+        state.addingAbove(holdsTop: true)
+        // The taller content reported away from the top is put back there.
+        #expect(state.update(.init(contentHeight: 2_400, height: 700, offset: 900)) == 0)
+    }
+
+    /// A press at the top keeps the row that was under the button, so older rows land above it.
+    @Test func aPressAtTheTopKeepsTheRowUnderTheButton() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 800))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 0))
+        _ = state.scrollingByHand(false)
+        state.addingAbove()
+        #expect(state.update(.init(contentHeight: 2_400, height: 700, offset: 0)) == 900)
+    }
+
+    /// A programmatic scroll from the end to the top of the window, with no rows coming in,
+    /// asks for no correction: each report's offset is the scroll's own.
+    @Test func aScrollToTheTopAsksForNoCorrection() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        _ = state.scrollingByHand(true)
+        var offset: CGFloat = 4_300
+        while offset > 0 {
+            offset = max(offset - 400, 0)
+            #expect(state.update(.init(contentHeight: 5_000, height: 700, offset: offset)) == nil)
+        }
+        _ = state.scrollingByHand(false)
+        #expect(state.update(.init(contentHeight: 5_000, height: 700, offset: 0)) == nil)
+    }
+}
+
+struct OfflineCacheItemLimitTests {
+    @Test func theOfflineCacheKeepsTheNewestHundredAndFiftyItems() {
+        #expect(CachedThread.itemLimit == 150)
+    }
+}

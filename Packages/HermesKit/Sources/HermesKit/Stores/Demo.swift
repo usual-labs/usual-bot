@@ -587,7 +587,9 @@
             // Scout's last reply was stopped, and two messages wait, held, behind it.
             // An hour before, Scout found time for calls in your iPhone's calendar (Phone access).
             DemoHeldQueue.show(
-                in: &threads, stoppedAt: ago(3 * 1440), after: DemoPhoneChat.history(endingAt: ago(3 * 1440 + 60)))
+                in: &threads, stoppedAt: ago(3 * 1440),
+                after: DemoPhoneChat.longHistory(endingAt: ago(3 * 1440 + 120))
+                    + DemoPhoneChat.history(endingAt: ago(3 * 1440 + 60)))
             for thread in threads.values { thread.playsDemoReplies = true }
             DemoApprovals.show(in: threads)
             return threads

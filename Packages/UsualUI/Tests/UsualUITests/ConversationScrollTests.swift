@@ -35,78 +35,20 @@ struct ConversationScrollTests {
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
         _ = state.scrollingByHand(true)
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 500))
-        #expect(state.nearsTop)
+        _ = state.scrollingByHand(false)
         state.addingAbove()
-        // Asked once: the next page waits for this one's layout.
-        #expect(!state.nearsTop)
-        // Still scrolling: the same message stays put, 3,000 points further down.
+        // At rest, the same message stays put, 3,000 points further down.
         #expect(state.update(.init(contentHeight: 8_000, height: 700, offset: 480)) == 3_480)
         #expect(state.update(.init(contentHeight: 8_000, height: 700, offset: 3_480)) == nil)
-        #expect(!state.nearsTop)
     }
 
-    @Test func theNextPageWaitsUntilTheMoveForTheLastOneLands() {
+    @Test func aScrollUnderWayIsNotMovedWhenRowsComeInAbove() {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 800))
         _ = state.scrollingByHand(true)
         _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 100))
         state.addingAbove()
-        #expect(state.update(.init(contentHeight: 2_000, height: 700, offset: 100)) == 600)
-        // The scroll view still reports where it was. Another page measured from there would undo
-        // this one's move: the message being read jumped by a page.
-        #expect(!state.nearsTop)
         #expect(state.update(.init(contentHeight: 2_000, height: 700, offset: 100)) == nil)
-        #expect(!state.nearsTop)
-        // Landed, a little further up by hand: near the top again, and the next page comes.
-        _ = state.update(.init(contentHeight: 2_000, height: 700, offset: 590))
-        #expect(state.nearsTop)
-        state.addingAbove()
-        #expect(state.update(.init(contentHeight: 2_600, height: 700, offset: 580)) == 1_180)
-    }
-
-    @Test func aMoveThatNeverLandsDoesntStopEarlierMessagesForGood() {
-        var state = ConversationScrollState()
-        _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 800))
-        _ = state.scrollingByHand(true)
-        _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 100))
-        state.addingAbove()
-        _ = state.update(.init(contentHeight: 2_000, height: 700, offset: 100))
-        _ = state.update(.init(contentHeight: 2_000, height: 700, offset: 40))
-        #expect(!state.nearsTop)
-        _ = state.scrollingByHand(false)
-        #expect(state.nearsTop)
-    }
-
-    @Test func earlierMessagesWaitForAFingerToLift() {
-        var state = ConversationScrollState()
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
-        _ = state.scrollingByHand(true, touching: true)
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 500))
-        // On iPhone a move under a finger is undone by the drag: the reader saw a page further up,
-        // which looked near the top again, and page after page came.
-        #expect(!state.nearsTop)
-        // Lifted and coasting: the move holds.
-        _ = state.scrollingByHand(true)
-        #expect(state.nearsTop)
-    }
-
-    /// The Mac keeps three screens ready above. Building them holds the main thread, which a
-    /// mouse's wheel is scrolled from, so a scroll under way gets them only when it needs them.
-    @Test func aScrollUnderWayGetsEarlierMessagesOnlyWithinAScreenOfTheTop() {
-        var state = ConversationScrollState(reach: 3)
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
-        _ = state.scrollingByHand(true)
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 1_400))
-        #expect(!state.nearsTop)
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 600))
-        #expect(state.nearsTop)
-        #expect(!state.earlierIsSpare)
-        // The scroll stops two screens from the top: more are built, to have three ready.
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 1_400))
-        _ = state.scrollingByHand(false)
-        #expect(state.nearsTop)
-        #expect(state.earlierIsSpare)
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 2_200))
         #expect(!state.nearsTop)
     }
 
@@ -117,25 +59,19 @@ struct ConversationScrollTests {
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
         _ = state.scrollingByHand(true)
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 600))
+        _ = state.scrollingByHand(false)
         state.addingAbove(keepsPlace: true)
-        #expect(!state.nearsTop)
         // Measured: the offset grew with the content, and nothing is asked to move.
         #expect(state.update(.init(contentHeight: 5_400, height: 700, offset: 1_000)) == nil)
         #expect(!state.nearsTop)
-        _ = state.update(.init(contentHeight: 5_400, height: 700, offset: 500))
-        #expect(state.nearsTop)
     }
 
     /// Rows that show nothing change no height, so nothing says they came in.
     @Test func messagesThatChangedNoHeightStopBeingWaitedFor() {
         var state = ConversationScrollState(reach: 3)
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
-        _ = state.scrollingByHand(true)
-        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 600))
         state.addingAbove(keepsPlace: true)
-        #expect(!state.nearsTop)
         #expect(state.addedAbove() == true)
-        #expect(state.nearsTop)
         #expect(state.addedAbove() == false)
     }
 
@@ -152,45 +88,22 @@ struct ConversationScrollTests {
         }
     #endif
 
-    #if os(macOS)
-        @Test func earlierMessagesComeInLotsTheSizeTheMomentAllows() {
-            var state = ConversationScrollState(reach: 3)
-            // The newest messages don't fill the screen: a chat's first page again, in one go.
-            _ = state.update(.init(contentHeight: 500, height: 700, offset: 0))
-            #expect(state.earlierLot == TranscriptWindow.first)
-            // The screen is full: the rest are spare, a few at a time.
-            _ = state.update(.init(contentHeight: 1_000, height: 700, offset: 300))
-            #expect(state.earlierLot == TranscriptWindow.spare)
-            // A scroll by hand takes a page.
-            _ = state.scrollingByHand(true)
-            #expect(state.earlierLot == TranscriptWindow.page)
-            _ = state.scrollingByHand(false)
-            #expect(state.earlierLot == TranscriptWindow.spare)
-        }
-    #endif
-
-    @Test func earlierMessagesWaitOnlyWhileTheScreenIsFull() {
+    @Test func fillingTheOpeningWindowCanWaitWhileTheEndIsFollowed() {
         var state = ConversationScrollState()
-        // Following the end over a full screen: nothing above is missing yet.
         _ = state.update(.init(contentHeight: 1_000, height: 700, offset: 300))
-        #expect(state.nearsTop)
-        #expect(state.earlierCanWait)
-        // Shorter than the screen: blank above, so they're needed now.
+        #expect(!state.nearsTop)
+        #expect(state.fillCanWait)
         _ = state.update(.init(contentHeight: 500, height: 700, offset: 0))
-        #expect(state.nearsTop)
-        #expect(!state.earlierCanWait)
-        // Scrolled up by hand towards the top: the reader is about to reach them.
+        #expect(!state.fillCanWait)
         _ = state.update(.init(contentHeight: 1_000, height: 700, offset: 300))
         _ = state.scrollingByHand(true)
-        _ = state.update(.init(contentHeight: 1_000, height: 700, offset: 200))
-        #expect(state.nearsTop)
-        #expect(!state.earlierCanWait)
+        #expect(!state.fillCanWait)
     }
 
     @Test func aShortConversationFollowingTheEndFillsUpWithEarlierMessages() {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 1_000, height: 700, offset: 300))
-        #expect(state.nearsTop)
+        #expect(!state.nearsTop)
         state.addingAbove()
         // Following the end, the end is where it goes.
         #expect(state.update(.init(contentHeight: 4_000, height: 700, offset: 300)) == 3_300)
@@ -202,10 +115,9 @@ struct ConversationScrollTests {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 1_000, height: 700, offset: 300))
         state.addingAbove()
-        // The reload shows the newest page again before the earlier one is laid out. With the same
-        // newest messages it's just as tall, so no layout would ever say the page arrived.
         _ = state.reload(1)
-        #expect(state.nearsTop)
+        #expect(!state.nearsTop)
+        #expect(state.addedAbove() == false)
     }
 
     @Test func aLateLayoutChangeCannotLeaveTheViewportBeyondTheMessages() {
@@ -363,7 +275,7 @@ struct ConversationScrollTests {
         @Test func rowsAboveTheEndAreDroppedOnlyPastTheDropLine() {
             var state = ConversationScrollState(reach: 3)
             _ = state.update(.init(contentHeight: 8_000, height: 700, offset: 7_300))
-            #expect(state.mayDropRowsAbove())
+            #expect(!state.mayDropRowsAbove())
             _ = state.scrollingByHand(true, touching: true)
             #expect(!state.mayDropRowsAbove())
             _ = state.scrollingByHand(false)

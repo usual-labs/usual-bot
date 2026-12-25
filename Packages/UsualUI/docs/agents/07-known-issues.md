@@ -156,25 +156,21 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Find's marks after a resize, a narrower column and a zoom. The holder's line alone keeps about
   half the gain (300 messages a chat: let-go 160–205 ms with both, 460–520 with the holder's
   alone, 910–1,020 with neither). A text view of another kind in a long list needs the same.
-- **Earlier messages come in differently on each platform.** iPhone adds a page of 30 and
-  `ConversationScrollState` moves the offset by the growth, so the same message stays put. The Mac
-  moves nothing: its rows stay where they were put and new ones go above them (`WholePixelStack`,
-  below), so a lot's own rows are all there is to build and the Mac adds few at a time
-  (`earlierLot`). A scroll by hand takes 6: each lot is a commit the scroll has to get past, so
-  not fewer, and a wheel being turned is carried through one lot only, so not more. While
-  nothing scrolls it builds 2 at a time, up to three screens ahead, each lot after a pause in
-  input and after the last lot (`ScrollTracker.spareWait`): a click that comes in meanwhile waits
-  for the lot. While the newest messages don't fill the screen it takes a first page's worth: 2
-  at a time moved what was showing down in steps. A lot that changes no height (tool lines while
-  those are hidden, items inside a folded exchange) is noticed after 100 ms; rare enough to leave.
+- **Earlier messages come in only at rest, and only from the opening fill or Load earlier messages.**
+  A chat opens on its newest 12 rows, then fills to 150 shown rows while nothing is moving.
+  Scrolling never adds older rows: a fling to the top of what's built ends there. On iPhone the
+  fill and a press add rows above and `ConversationScrollState` moves the offset by the growth,
+  so the same message stays put; that move runs only while `isScrollingByHand` is false, because
+  setting the position from code ends a fling. The Mac moves nothing (`WholePixelStack`). A
+  shown chat does not drop rows above: the fill would put them back. A hidden kept chat still
+  gives rows beyond the kept screens back, and the fill at rest restores the window when it is
+  shown again. Later rows below a far jump still come in as you scroll down (`nearsBottom`).
 - **On iPhone, geometry after a move can still carry the old offset.** `position.scrollTo` lands a layout
   later, so the next `onScrollGeometryChange` may report the new height with the offset from
-  before the move. A page added on that stale offset still looked near the top, so the next page
-  came at once and its move, measured from the stale offset, replaced the first: scrolling up from
-  the newest messages jumped about 6,800 pt in the long demo and loaded all of history in one
-  400 ms stall (seen on the Mac, when it moved too). The next page now waits until the move is
-  reported (`movingAbove`). The Mac makes no move for a lot, so it has nothing to wait for.
-  No bench looks for that jump on iPhone: `USUALBOT_SCROLL_BENCH` is the Mac's.
+  before the move. The next fill lot or press waits until the move is reported (`movingAbove`).
+  The Mac makes no move for rows above, so it has nothing to wait for. A correction while a
+  scroll is under way is refused (`isScrollingByHand`), so a stale offset during a fling cannot
+  cut the momentum. No bench looks for that jump on iPhone: `USUALBOT_SCROLL_BENCH` is the Mac's.
 - **On iPhone a bar's room over the conversation must come in one step.** Animated with the bar,
   the inset grows a frame at a time, and each frame's height is reported a report before its
   inset. Following the end, the policy then reads the chat as a few points short and restarts its
@@ -210,11 +206,9 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   that animation's tree. Unclipped, the growing tray drew over the chat above the box, and a
   removed one slid down under the box's row as it faded.
 - **On iPhone a move made under a finger doesn't hold.** The drag puts its own offset back on the
-  next frame, so the move for a page added mid-drag landed and was undone: the reader jumped a page
-  up, looked near the top again, and the next page came at once. On the developer's iPhone each
-  page froze the chat for a second or more (November 2026). Earlier messages now wait while a
-  finger is down (`isTouching`) and come as it lifts; a move while coasting holds. Seen in the
-  Simulator with a scroll log; not yet on a device.
+  next frame, so a move asked for mid-drag landed and was undone. Older rows are no longer added
+  by a scroll: the opening fill and Load earlier messages run only at rest, and `update` returns
+  no offset correction while `isScrollingByHand` is set. A press while coasting waits for rest.
 - **Nothing that changes every frame of a scroll may reach a view's body.** `ConversationScroll`
   kept its whole `ConversationScrollState`, offset included, in `@State`, so its body ran once a
   frame (1,884 times in a 30 s trace) and redid the jump button, toolbar preferences and command

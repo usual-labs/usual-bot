@@ -6,9 +6,8 @@ import Testing
 
 #if os(macOS)
 
-    /// The refill and the drop, applied together to rows of one height. Earlier rows come in while
-    /// fewer than `reach` screens are above the fold. Rows go only past `reach + 2` screens, and
-    /// then only down to `reach + 1`. A chat left at its end must settle.
+    /// A shown chat fills to 150 shown rows at rest and does not drop them. A hidden kept chat
+    /// still gives rows beyond the kept screens back. A chat left at its end must settle.
     struct RowsBackScreensTests {
         private let heights: [CGFloat] = [20, 60, 140, 300, 600]
         private let windows: [CGFloat] = [500, 800, 1_400]
@@ -21,11 +20,9 @@ import Testing
                         let settled = settle(row: height, window: window, start: start)
                         #expect(
                             settled.fixed, "row \(height) window \(window) start \(start): \(settled.starts.suffix(8))")
-                        let built = CGFloat(settled.built) * height
-                        let bound = (1 + RowsBack.drop(reach: reach)) * window + height
                         #expect(
-                            built <= bound || settled.start == 0,
-                            "row \(height) window \(window): built \(built) over \(bound)")
+                            settled.built <= max(TranscriptWindow.held, 480 - start + TranscriptWindow.page),
+                            "row \(height) window \(window): built \(settled.built)")
                     }
                 }
             }
@@ -35,15 +32,15 @@ import Testing
         /// `apply` itself is private to the view; these call what it calls, in that order.
         @Test func arrivingAtTheEndByScrollingDropsOnlyPastTheKeptScreens() {
             var harness = Harness(row: 40, height: 800, builtFrom: 40)
+            let before = harness.start
             harness.scroll(to: 200)
             harness.scrollToEnd()
             #expect(harness.state.followsEnd)
             let asked = harness.state.takeKeptScreensAsk()
             #expect(asked)
-            let firstOnScreen = harness.firstOnScreen()
-            harness.trimIfAsked(asked: asked)
-            #expect(harness.start > 40)
-            #expect(harness.start <= firstOnScreen)
+            // Shown, the ask is taken and the window stays: dropping would fight the fill.
+            #expect(!harness.state.mayDropRowsAbove())
+            #expect(harness.start == before)
         }
 
         @Test func scrollingUpSixtyPointsAndBackKeepsTheRowsOnScreen() {
@@ -53,10 +50,8 @@ import Testing
             harness.scrollToEnd()
             let asked = harness.state.takeKeptScreensAsk()
             #expect(asked)
-            let firstOnScreen = harness.firstOnScreen()
-            harness.trimIfAsked(asked: asked)
-            #expect(harness.start >= before)
-            #expect(harness.start <= firstOnScreen)
+            #expect(!harness.state.mayDropRowsAbove())
+            #expect(harness.start == before)
         }
 
         @Test func afterADropAHardScrollUpStillReachesTheFirstMessage() {
@@ -65,20 +60,19 @@ import Testing
             harness.scrollToEnd()
             let asked = harness.state.takeKeptScreensAsk()
             #expect(asked)
-            let firstOnScreen = harness.firstOnScreen()
-            harness.trimIfAsked(asked: asked)
+            #expect(harness.start == 0)
+            // A hidden chat still drops; the fill at rest then brings the window back to 150.
+            harness.trimIfAsked(asked: true)
             #expect(harness.start > 0)
-            #expect(harness.start <= firstOnScreen)
-            var pages = 0
-            while harness.window.showEarlier(TranscriptWindow.page, in: harness.items) { pages += 1 }
-            #expect(pages > 1)
-            #expect(harness.window.start(in: harness.items) == 0)
+            while harness.window.fill(in: harness.items) {}
+            #expect(harness.window.shownCount(in: harness.items) == TranscriptWindow.held)
+            #expect(harness.window.hasEarlier(in: harness.items))
         }
 
         @Test func touchingTheScrollDuringADropDropsNothing() {
             var harness = Harness(row: 20, height: 800, builtFrom: 0)
             harness.scrollToEnd()
-            #expect(harness.state.mayDropRowsAbove())
+            #expect(!harness.state.mayDropRowsAbove())
             let start = harness.start
             _ = harness.state.scrollingByHand(true, touching: true)
             let drop = harness.state.mayDropRowsAbove()
@@ -103,26 +97,35 @@ import Testing
             #expect((kept ?? 0) <= firstOnScreen)
         }
 
-        /// A drop keeps the row that crosses the keep line, so the screens left above sit a
-        /// little past the keep. With the keep set to `reach`, that leftover is within one row
-        /// of the refill line: nothing separates a drop from a refill. The real keep,
-        /// `reach + 1`, leaves a screen past the refill, and the start settles.
+        /// A hidden chat's drop still keeps `reach + 1` screens, so a shown-again fill has a
+        /// screen of room before the kept screens. The drop itself is the hidden path.
         @Test func keepingOnlyTheReachLeavesNoScreenPastTheRefill() {
             let window: CGFloat = 800
             for row: CGFloat in [20, 60, 140] {
-                let equal = settle(row: row, window: window, start: 80, kept: reach)
-                let equalAbove = CGFloat(equal.built) * row - window
-                #expect(equal.fixed, "kept equal to reach, row \(row): \(equal.starts.suffix(8))")
-                #expect(
-                    equalAbove < window * (reach + 1) - row,
-                    "kept equal to reach, row \(row), left \(equalAbove)")
-                let real = settle(row: row, window: window, start: 80, kept: RowsBack.kept(reach: reach))
+                let real = hiddenDrop(row: row, window: window, start: 80, kept: RowsBack.kept(reach: reach))
                 let realAbove = CGFloat(real.built) * row - window
-                #expect(real.fixed, "real keep row \(row): \(real.starts.suffix(8))")
                 #expect(
                     realAbove >= window * (reach + 1) - row,
                     "real keep row \(row) left \(realAbove)")
             }
+        }
+
+        private func hiddenDrop(row: CGFloat, window: CGFloat, start: Int, kept: CGFloat) -> (
+            built: Int, start: Int
+        ) {
+            let items = (0..<480).map { TranscriptItem(id: $0, content: .assistant("\($0)")) }
+            var transcript = TranscriptWindow()
+            transcript.reset(items)
+            while transcript.start(in: items) > start, transcript.showEarlier(TranscriptWindow.page, in: items) {}
+            let from = transcript.start(in: items)
+            let content = CGFloat(items.count - from) * row
+            let end = max(content - window, 0)
+            let rows = (from..<items.count).map { (id: $0, bottom: CGFloat($0 - from + 1) * row) }
+            if let id = RowsBack.firstKept(rows: rows, fold: end, screen: window, screens: kept) {
+                _ = transcript.keep(from: id, in: items)
+            }
+            let now = transcript.start(in: items)
+            return (items.count - now, now)
         }
 
         private func settle(row: CGFloat, window: CGFloat, start: Int, kept: CGFloat? = nil) -> (
@@ -142,15 +145,10 @@ import Testing
                 let end = max(content - window, 0)
                 _ = state.update(.init(contentHeight: content, height: window, offset: end))
                 starts.append(from)
-                if state.takeKeptScreensAsk() || state.mayDropRowsAbove() {
-                    let rows = (from..<items.count).map { (id: $0, bottom: CGFloat($0 - from + 1) * row) }
-                    if let id = RowsBack.firstKept(
-                        rows: rows, fold: end, screen: window, screens: keptScreens)
-                    {
-                        _ = transcript.keep(from: id, in: items)
-                    }
-                } else if state.nearsTop {
-                    _ = transcript.showEarlier(TranscriptWindow.spare, in: items)
+                _ = state.takeKeptScreensAsk()
+                _ = keptScreens
+                if transcript.needsFill(in: items) {
+                    _ = transcript.fill(in: items)
                 }
             }
             let tail = Array(starts.suffix(8))

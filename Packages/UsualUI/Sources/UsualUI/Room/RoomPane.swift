@@ -25,7 +25,7 @@ struct RoomPane: View {
     var openedRequestedFile: () -> Void = {}
 
     @State private var showsInfo = false
-    /// As in a chat: the newest messages, and earlier ones as you scroll up.
+    /// As in a chat: the newest 150 messages, and earlier ones from Load earlier messages.
     @State private var window = TranscriptWindow()
     /// A message a search jumped to, kept in what's shown.
     @State private var jumpedTo: MessageJump?
@@ -222,8 +222,10 @@ struct RoomPane: View {
         let items = room.state.items
         let newLineID = room.newLine?.itemID(in: items)
         // Before the room places its line, the page holds the one it opens at.
+        let shown = TranscriptWindow.shownInRoom(in: items, showingTools: showsTools)
         let start = window.start(
-            in: items, including: target ?? newLineID ?? ConversationOpening.opensAt(room.openingLine, in: items))
+            in: items, including: target ?? newLineID ?? ConversationOpening.opensAt(room.openingLine, in: items),
+            shown: shown)
         // Short of the newest after a jump far up: what's at the end (sending, replying, cards)
         // isn't shown then.
         // Not before the start, should what was shown go from the middle.
@@ -245,8 +247,10 @@ struct RoomPane: View {
                 jumped()
                 finder.jumpTaken()
             },
-            earlier: { window.showEarlier($0, in: room.state.items, including: target) },
-            hasEarlier: { window.start(in: room.state.items, including: target) > 0 },
+            fillEarlier: { window.fill(in: room.state.items, including: target, shown: shown) },
+            needsFill: { window.needsFill(in: room.state.items, including: target, shown: shown) },
+            loadEarlier: { window.loadEarlier(in: room.state.items, including: target, shown: shown) },
+            hasEarlier: { window.hasEarlier(in: room.state.items, including: target, shown: shown) },
             later: { window.showLater($0, in: room.state.items) },
             hasLater: { window.hasLater(in: room.state.items) },
             latest: {
@@ -366,7 +370,9 @@ struct RoomPane: View {
     /// Shows the message a jump went to (`TranscriptWindow.go`).
     private func goToTarget() {
         guard let target else { return }
-        window.go(to: target, in: room.state.items) { showsTools || !$0.isToolActivity }
+        window.go(
+            to: target, in: room.state.items,
+            shownAt: TranscriptWindow.shownInRoom(in: room.state.items, showingTools: showsTools))
     }
 
     /// Cards you can answer, read where `GrowsOnly` is laid out.

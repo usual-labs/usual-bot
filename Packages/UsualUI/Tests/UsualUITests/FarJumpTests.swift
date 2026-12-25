@@ -196,7 +196,7 @@
             try await opened()
             try await jump(to: farUp)
             // The message, a few rows either side of it, and nothing near the newest.
-            #expect(built.count <= 2 * TranscriptWindow.around + 1 + TranscriptWindow.page)
+            #expect(built.count <= TranscriptWindow.jumpPad + TranscriptWindow.around + 1 + TranscriptWindow.page)
             #expect(built.allSatisfy { $0 < farUp + 100 })
             builtInOrderOnce()
         }
@@ -236,7 +236,7 @@
             scroll.keyDown(with: key(119, "\u{F72B}", [.function]))
             let newest = try #require(items.last?.id)
             try await wait("the newest page") { built.contains(newest) && !built.contains(farUp) }
-            #expect(built.count <= TranscriptWindow.first + 3 * TranscriptWindow.page)
+            #expect(built.count <= TranscriptWindow.held + TranscriptWindow.fillLot)
             builtInOrderOnce()
             // ⌘↓ too, from a jump again.
             try await jump(to: farUp)
@@ -361,7 +361,7 @@
             thread.state.sendLocally("Back to the newest")
             let newest = try #require(items.last?.id)
             try await wait("the newest page") { built.contains(newest) && !built.contains(farUp) }
-            #expect(built.count <= TranscriptWindow.first + 3 * TranscriptWindow.page)
+            #expect(built.count <= TranscriptWindow.held + TranscriptWindow.fillLot)
         }
 
         /// A reply arriving while you read far up leaves you there, and builds nothing near the
@@ -389,7 +389,7 @@
                 with: (0..<400).map { HistoryMessage(role: $0 % 2 == 0 ? "user" : "assistant", text: "Message \($0)") })
             let newest = try #require(items.last?.id)
             try await wait("the newest page") { built.contains(newest) && !built.contains(farUp) }
-            #expect(built.count <= TranscriptWindow.first + 3 * TranscriptWindow.page)
+            #expect(built.count <= TranscriptWindow.held + TranscriptWindow.fillLot)
         }
 
         /// Return in Find jumps far up and the keyboard stays in Find's field, so Esc closes it:
@@ -478,7 +478,7 @@
             func jump(to target: Int) async throws {
                 jumps.jump = MessageJump(contactID: contact.id, itemID: target)
                 try await wait("the jump") { built().contains(target) && jumps.jump == nil }
-                #expect(built().count <= 2 * TranscriptWindow.around + 1 + TranscriptWindow.page)
+                #expect(built().count <= TranscriptWindow.jumpPad + TranscriptWindow.around + 1 + TranscriptWindow.page)
                 #expect(!built().contains(newest))
                 builtInOrderOnce(built(), of: rows)
             }
