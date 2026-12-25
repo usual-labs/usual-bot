@@ -805,7 +805,9 @@ read at Hermes `2bd378ed1b`.
   row (`dictationBar` false, `DictationStatus`): ✕ in `+`'s place, the words grey in the field
   where you type, and the time · 60 pt of bars · Stop · Send at the right; the words turn ink at
   Stop or Send, and words past one line grow the box as typing does (`hasWrapped`), the bars
-  still beside Stop, as the Mac has no wide waveform any more. The field keeps 120 pt
+  still beside Stop, as the Mac has no wide waveform any more. After a take that did not start
+  wrapped, the draft's own lines decide the layout. Pressing ✕ then gives back the one-line box.
+  The field keeps 120 pt
   (`ComposerLayout.minTextWidth`): short of it the bars go, then the time. The Mac keeps the
   field's focus and caret, so typing still stops a take. ✕ and Stop are on `Theme.takeButton`
   there (#666666 dark, 5.0:1 for ink), as the idle fill read as off (2.9:1). On iPhone (`DictationBar`,
