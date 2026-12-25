@@ -166,7 +166,7 @@ Under `/api/plugins/usual-bot`, behind the gateway's sign-in, like the app's:
   load: browsers renew it, and the plugin forgets a browser whose subscription ended. Answers `200`
   with the device as `/settings` lists it, or `400 {"detail": "…"}` for an endpoint that isn't
   `https://`, keys that aren't a P-256 point and a 16-byte secret, or relay keys in the same body.
-- `GET /settings` answers `{"version": "0.22.0", "devices": [...], "restart_owed": false, "process":
+- `GET /settings` answers `{"version": "0.23.0", "devices": [...], "restart_owed": false, "process":
   "…"}`; find yours by `id`. `restart_owed` is true after the plugin's code changed under the running
   Hermes, until it restarts; `process` changes with each restart (0.22.0 and later). Any route can
   answer `409 {"detail": "Restart Hermes to finish the update."}` if it calls plugin code whose file

@@ -91,7 +91,8 @@ struct PushSettingsTests {
         #expect(UsualPlugin.isOlder("0.20.0"))
         #expect(UsualPlugin.isOlder("0.21.0"))
         #expect(UsualPlugin.isOlder("0.21.1"))
-        #expect(!UsualPlugin.isOlder("0.22.0"))
+        #expect(UsualPlugin.isOlder("0.22.0"))
+        #expect(!UsualPlugin.isOlder("0.23.0"))
         #expect(!UsualPlugin.isOlder(UsualPlugin.version))
     }
 

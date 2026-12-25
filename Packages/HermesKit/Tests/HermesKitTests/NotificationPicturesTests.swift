@@ -39,6 +39,7 @@ struct NotificationPicturesTests {
         #expect(intent.sender?.image != nil)
         #expect(intent.speakableGroupName == nil)
         #expect(intent.recipients == nil)
+        #expect(intent.content == nil)
         #expect(prepared.content.userInfo["kind"] as? String == "message")
         #expect(prepared.content.threadIdentifier == "g/forge")
         #expect(prepared.content.sound == .default)
@@ -62,6 +63,7 @@ struct NotificationPicturesTests {
         #expect(intent.sender?.customIdentifier == "k1/forge")
         #expect(intent.speakableGroupName == nil)
         #expect(intent.recipients == nil)
+        #expect(intent.content == nil)
     }
 
     @Test func twoGatewaysKeepTheNameInFrontOfTheRoom() {
@@ -100,22 +102,38 @@ struct NotificationPicturesTests {
         #expect(prepared.content.body == "Atlas: Staging is ready.")
     }
 
-    @Test func updatingFromTheIntentKeepsTheFieldsOrThrowsWithoutTheEntitlement() throws {
+    @Test func updatingFromTheIntentKeepsTheFields() throws {
         let content = today(title: "Forge", body: "Hi")
         let prepared = NotificationPictures.prepare(
             content: content, sender: sender, conversationID: "k1/forge", roomName: nil, picture: png)
         let intent = try #require(prepared.intent)
-        do {
-            let updated = try prepared.content.updating(from: intent)
-            #expect(updated.threadIdentifier == "g/forge")
-            #expect(updated.userInfo["kind"] as? String == "message")
-            #expect(updated.categoryIdentifier == "usualbot.message")
-            #expect(updated.badge == 3)
-        } catch {
-            // Without the Communication Notifications entitlement the call throws; the caller
-            // then posts today's content.
-            #expect(prepared.content.title == "Forge")
-        }
+        let updated = try prepared.content.updating(from: intent)
+        #expect(updated.threadIdentifier == "g/forge")
+        #expect(updated.userInfo["kind"] as? String == "message")
+        #expect(updated.categoryIdentifier == "usualbot.message")
+        #expect(updated.badge == 3)
+    }
+
+    @Test func thisBuildsPluginIsTheOneThatSealsTheSpeaker() throws {
+        #expect(UsualPlugin.version == "0.23.0")
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let yaml = try String(contentsOf: root.appending(path: "Integrations/usual-bot/plugin.yaml"), encoding: .utf8)
+        #expect(yaml.contains("version: \"\(UsualPlugin.version)\""))
+        #expect(UsualPlugin.isOlder("0.22.0"))
+        #expect(!UsualPlugin.isOlder("0.23.0"))
+    }
+
+    @Test func signingOutDeletesTheGatewaysNotificationGroup() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let src = try String(contentsOf: root.appending(path: "App/ShareSuggestions.swift"), encoding: .utf8)
+        let forget = try #require(src.range(of: "static func forget"))
+        let body = String(src[forget.lowerBound...])
+        #expect(body.contains("INInteraction.delete(with: key)"))
+        #expect(!body.contains("#if os(iOS)"))
     }
 
     @Test func theTwoCopiesOfTheBuilderMatch() throws {

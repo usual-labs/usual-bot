@@ -242,6 +242,7 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         do {
             let interaction = INInteraction(intent: intent, response: nil)
             interaction.direction = .incoming
+            interaction.groupIdentifier = ShareTargets.key(for: address)
             try await interaction.donate()
             return try prepared.content.updating(from: intent)
         } catch {

@@ -1235,7 +1235,7 @@ read at Hermes `2bd378ed1b`.
   pictures all match. The conversation ID is the share sheet's (`ShareTargets.conversationID`);
   the app writes that key beside the pictures so a push can reuse it. Messages only: "needs
   you", tasks, goals and routines stay as they are. A room's title is the speaking Bot and the
-  subtitle the room, once the plugin seals `speaker`.
+  subtitle the room, once plugin 0.23.0 and later seals `speaker`.
   The Communication Notifications entitlement lands in a later signing change: a Mac build signed
   to run locally is killed at launch if it carries a restricted entitlement, and the extension
   needs the App Group in the same signing pass. Communication notifications break through the

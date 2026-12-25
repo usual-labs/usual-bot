@@ -46,7 +46,7 @@ from . import context, flags, links, phone, push, secret_prompt, store, webpush 
 log = logging.getLogger(__name__)
 
 # As in plugin.yaml. The app reads it to offer an update.
-VERSION = "0.22.0"
+VERSION = "0.23.0"
 
 # Outside the package, so a live reload after an update keeps it and only a restart starts it again:
 # which version this Hermes process first ran, and a token for the process, so the app can tell

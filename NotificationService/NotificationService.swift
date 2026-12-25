@@ -17,12 +17,15 @@ import os
 final class NotificationService: UNNotificationServiceExtension {
     /// The app's `Trace` lines (`subsystem:UsualBot category:perf`), which this extension can't link.
     private static let log = Logger(subsystem: "UsualBot", category: "perf")
+    /// The handler, once: donate has no timeout of its own, so expiry delivers today's look.
+    private let once = OnceDelivery()
 
     override func didReceive(
         _ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
     ) {
+        once.start(fallback: request.content, handler: contentHandler)
         guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else {
-            return contentHandler(request.content)
+            return once.deliver(request.content)
         }
         let sealed = content.userInfo["s"] as? String
         let opened = sealed.flatMap(Sealed.open)
@@ -65,19 +68,24 @@ final class NotificationService: UNNotificationServiceExtension {
             if !silenced, opened.kind == "message", opened.interim != true, let count = Badge.added() {
                 content.badge = NSNumber(value: count)
             }
+            once.setFallback(content)
             let choices = Answers.offer(on: content, opened)
             let threads = opened.read.map { read in
                 Set(read.map { chat in opened.gateway.map { "\($0)/\(chat)" } ?? chat })
             }
-            return Communication.apply(to: content, opened: opened) { shown in
-                let finished = Finished(content: shown, handler: contentHandler)
+            return Communication.apply(to: content, opened: opened) { [once] shown in
+                let finished = Finished(content: shown, handler: { once.deliver($0) })
                 Answers.register(choices) {
                     guard let threads, !threads.isEmpty else { return finished.handler(finished.content) }
                     TakeDown.read(threads, then: finished)
                 }
             }
         }
-        contentHandler(content)
+        once.deliver(content)
+    }
+
+    override func serviceExtensionTimeWillExpire() {
+        once.deliverFallback()
     }
 
     /// `notification.received`, with how long since the gateway sent it (plugin 0.14.0 and later)
@@ -117,13 +125,6 @@ private enum TakeDown {
     }
 }
 
-/// The new notification, held until the read ones are down. iOS calls back on its own queue, and
-/// nothing else touches these meanwhile.
-private struct Finished: @unchecked Sendable {
-    let content: UNNotificationContent
-    let handler: (UNNotificationContent) -> Void
-}
-
 /// What `Integrations/usual-bot` seals: JSON under AES-GCM, as nonce, then ciphertext and tag.
 private struct Sealed: Decodable {
     let title: String
@@ -147,7 +148,7 @@ private struct Sealed: Decodable {
     /// What the notification can answer about `prompt`, without opening the app (plugin 0.18.0
     /// and later).
     let ask: Ask?
-    /// The Bot that spoke in a room, as its profile ID (newer plugin, previews on).
+    /// The Bot that spoke in a room, as its profile ID (plugin 0.23.0 and later, previews on).
     let speaker: String?
     /// That Bot's name, as the room would show it.
     let speakerName: String?
@@ -326,6 +327,7 @@ private enum Communication {
         let shown = Shown(content: prepared.content, fallback: content, intent: intent, then: then)
         let interaction = INInteraction(intent: intent, response: nil)
         interaction.direction = .incoming
+        interaction.groupIdentifier = shareKey()
         interaction.donate { _ in shown.finish() }
     }
 

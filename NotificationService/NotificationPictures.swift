@@ -31,7 +31,8 @@ public enum NotificationPictures {
     }
 
     /// Applies the title rule when there is a picture, then builds a one-to-one
-    /// `INSendMessageIntent`. Rooms use that shape too, so the system keeps the Bot as the title.
+    /// `INSendMessageIntent` with `content: nil`, so the donated interaction doesn't carry the words.
+    /// Rooms use that shape too, so the system keeps the Bot as the title.
     ///
     /// `gatewayName` is the two-gateway prefix already on the subtitle today; with a picture it
     /// stays in front of the room's name.
@@ -55,7 +56,7 @@ public enum NotificationPictures {
             personHandle: handle, nameComponents: nil, displayName: sender.name, image: INImage(imageData: picture),
             contactIdentifier: nil, customIdentifier: sender.conversationID)
         let intent = INSendMessageIntent(
-            recipients: nil, outgoingMessageType: .outgoingMessageText, content: prepared.body,
+            recipients: nil, outgoingMessageType: .outgoingMessageText, content: nil,
             speakableGroupName: nil, conversationIdentifier: conversationID, serviceName: nil, sender: person,
             attachments: nil)
         return Prepared(intent: intent, content: prepared)

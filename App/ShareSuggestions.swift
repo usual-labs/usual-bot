@@ -1,9 +1,6 @@
 import Foundation
 import HermesKit
-
-#if os(iOS)
-    import Intents
-#endif
+import Intents
 
 /// Tells the system each time you message a Bot or room, as a message sent, so the share sheet's
 /// top row suggests the ones you message. Picking a suggestion opens the share extension with that
@@ -39,10 +36,9 @@ enum ShareSuggestions {
         #endif
     }
 
-    /// Signing out of the gateway `key` names.
+    /// Signing out of the gateway `key` names: outgoing share suggestions and incoming
+    /// notification donations both use that key as their group.
     static func forget(gateway key: String) {
-        #if os(iOS)
-            INInteraction.delete(with: key) { _ in }
-        #endif
+        INInteraction.delete(with: key) { _ in }
     }
 }
