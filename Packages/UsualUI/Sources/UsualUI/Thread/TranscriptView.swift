@@ -80,7 +80,8 @@ struct TranscriptView: View, @MainActor Equatable {
                     _ = window.keep(from: id, in: thread.state.items)
                 #endif
             },
-            opening: openingSpot, loading: isLoading, held: heldByYou, lineLoads: thread.lineLoads
+            opening: openingSpot, loading: isLoading, held: heldByYou, lineLoads: thread.lineLoads,
+            replyRunning: thread.state.isRunning
         ) {
             if let banner = thread.banner {
                 NoticeLine(text: banner)

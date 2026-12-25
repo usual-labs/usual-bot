@@ -42,6 +42,8 @@ struct ConversationScroll<Content: View>: View {
     /// iPhone: counts the loads that left the chat with a NEW line (`ChatThread.lineLoads`): each
     /// opens it there again, unless you've moved it.
     var lineLoads = 0
+    /// Mac: a reply is running, or the room is working. Rows stay until it ends.
+    var replyRunning = false
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -317,18 +319,27 @@ struct ConversationScroll<Content: View>: View {
                 if phase == .active { apply { $0.resume() } }
             }
             .onChange(of: arrival(), initial: true) {
+                #if os(macOS)
+                    noteArrival()
+                #endif
                 apply {
                     $0.arrived(atReload: reload)
                     return nil
                 }
             }
             .onChange(of: quietArrival()) {
+                #if os(macOS)
+                    noteArrival()
+                #endif
                 apply {
                     $0.arrived(atReload: reload, quietly: true)
                     return nil
                 }
             }
             .onChange(of: sent, initial: true) {
+                #if os(macOS)
+                    noteArrival()
+                #endif
                 apply { $0.sent(sent) }
             }
             #if os(macOS)
@@ -417,6 +428,11 @@ struct ConversationScroll<Content: View>: View {
     /// the change asks for.
     private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
         tracker.state.endIsBuilt = !hasLater()
+        #if os(macOS)
+            // The completion pass itself: `replyRunning` falls here, before any later report.
+            if tracker.state.replyRunning, !replyRunning { noteArrival() }
+            tracker.state.replyRunning = replyRunning
+        #endif
         let offset = change(&tracker.state)
         // Back to the end (its button, or a message you sent) from a window short of the newest
         // messages: the newest page takes its place, and the chat goes to its end once it's
@@ -544,21 +560,84 @@ struct ConversationScroll<Content: View>: View {
         /// transcript's state, which mustn't change while SwiftUI updates. The scroll view
         /// keeps the rows in sight where they are as the ones above leave.
         private func trimAbove() {
+            // The completion's spring is still drawing. A drop on that pass animates the rows
+            // above while the NEW line and the reply stay put.
+            guard tracker.state.rowsAreAtRest() else {
+                tracker.state.dropWaiting = true
+                retryDropWhenQuiet()
+                return
+            }
             tracker.later(\.trimQueued) {
                 // A chat out of sight gives rows back once, as it hides (`giveRowsBackIfHidden`).
                 // Arrivals while it stays hidden must not drop the row its NEW line opens at.
                 guard tracker.link.isShown, tracker.state.mayDropRowsAbove() else { return }
-                dropBeyondKeptScreens()
+                guard tracker.state.rowsAreAtRest() else {
+                    tracker.state.dropWaiting = true
+                    retryDropWhenQuiet()
+                    return
+                }
+                dropWithoutAnimation()
             }
         }
 
         /// Coming back to the end, or a kept chat hidden there: down to the kept screens.
         private func trimToKeptScreens() {
+            guard tracker.state.rowsAreAtRest() || !tracker.link.isShown else {
+                tracker.state.dropWaiting = true
+                retryDropWhenQuiet()
+                return
+            }
             tracker.later(\.trimQueued) {
                 guard tracker.state.followsEnd, !tracker.state.isScrollingByHand, !tracker.state.isTouching
                 else { return }
-                dropBeyondKeptScreens()
+                if tracker.link.isShown, !tracker.state.rowsAreAtRest() {
+                    tracker.state.dropWaiting = true
+                    retryDropWhenQuiet()
+                    return
+                }
+                dropWithoutAnimation()
             }
+        }
+
+        /// The rows' arrival spring (`messages`). Longer than the spring, so the drop is the
+        /// next quiet pass rather than a frame inside it.
+        private static var arrivalSpring: Duration { .milliseconds(360) }
+
+        /// The arrival changed: the rows animate for the spring, and a drop waits that out.
+        private func noteArrival() {
+            tracker.state.arrivalSettling = true
+            tracker.restSoon?.cancel()
+            tracker.restSoon = Task { @MainActor in
+                try? await Task.sleep(for: Self.arrivalSpring)
+                guard !Task.isCancelled else { return }
+                tracker.state.arrivalSettling = false
+                tracker.state.heightChanged = false
+                retryDropIfWaiting()
+            }
+        }
+
+        private func retryDropWhenQuiet() {
+            guard !tracker.state.arrivalSettling else { return }
+            tracker.restSoon?.cancel()
+            tracker.restSoon = Task { @MainActor in
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                tracker.state.heightChanged = false
+                retryDropIfWaiting()
+            }
+        }
+
+        private func retryDropIfWaiting() {
+            guard tracker.state.dropWaiting, tracker.link.isShown, tracker.state.rowsAreAtRest() else { return }
+            tracker.state.dropWaiting = false
+            if tracker.state.mayDropRowsAbove() { trimAbove() }
+        }
+
+        /// The window change and the scroll correction land together, with no animation.
+        private func dropWithoutAnimation() {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { dropBeyondKeptScreens() }
         }
 
         /// The first row still within the kept screens above the fold, handed to the window.

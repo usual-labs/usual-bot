@@ -43,6 +43,8 @@ import SwiftUI
         var addedBelowSoon: Task<Void, Never>?
         var latestQueued = false
         var trimQueued = false
+        /// Clears `arrivalSettling` after the rows' spring, then tries a waiting drop.
+        var restSoon: Task<Void, Never>?
         /// When the jump being shown was asked for, for the log (`transcript.jump`).
         var jumpStarted: ContinuousClock.Instant?
 

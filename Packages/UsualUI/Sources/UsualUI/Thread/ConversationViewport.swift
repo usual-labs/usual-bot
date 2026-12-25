@@ -134,6 +134,9 @@ struct ConversationScrollState {
         let previous = self.viewport
         self.viewport = viewport
         #if os(macOS)
+            heightChanged = previous.map { $0.height != viewport.height } ?? false
+        #endif
+        #if os(macOS)
             if !followsEnd, !viewport.isNearEnd { leftTheEnd = true }
         #endif
         if let moving = movingAbove, abs(viewport.offset - moving.to) < abs(viewport.offset - moving.from) {
@@ -520,6 +523,22 @@ struct ConversationScrollState {
         func mayDropRowsAbove() -> Bool {
             guard followsEnd, !isScrollingByHand, !isTouching, endIsBuilt, let viewport else { return false }
             return viewport.end > viewport.height * RowsBack.drop(reach: reach)
+        }
+
+        /// A reply is running, or the room is working. Set by the conversation each pass.
+        var replyRunning = false
+        /// The arrival spring is still drawing (`ConversationScroll`, the rows' `.animation`).
+        var arrivalSettling = false
+        /// The last report changed the viewport's height: a resize is this pass's layout.
+        var heightChanged = false
+        /// A drop was due while the transcript wasn't at rest.
+        var dropWaiting = false
+
+        /// Rows go back only once nothing else is moving them: no reply, no arrival animation,
+        /// no scroll, no resize, and the opening's row is no longer pinned.
+        func rowsAreAtRest() -> Bool {
+            !replyRunning && !arrivalSettling && !heightChanged && !isScrollingByHand && !isTouching
+                && !isAnimating && (!opening.keepsRow || followsEnd)
         }
 
     #endif
