@@ -20,6 +20,7 @@
 
         private struct BoxHost: View {
             @Bindable var draft: Draft
+            var size: DynamicTypeSize = .large
             var body: some View {
                 MessageBox(
                     conversation: "atlas", text: $draft.text, placeholder: "Message", isRunning: false,
@@ -30,6 +31,8 @@
                     quotes: $draft.quotes, startCall: {}, send: { _ in }, stop: {},
                     now: { Date(timeIntervalSinceReferenceDate: 0) }
                 )
+                .environment(\.dynamicTypeSize, size)
+                .environment(\.windowZoom, size)
                 .transaction { $0.disablesAnimations = true }
                 .frame(width: 600)
             }
@@ -56,9 +59,9 @@
             GrowingTextHeight(lineHeight: 18, lineSpacing: 0, maxLines: 8, inset: 3).lines(8)
         }
 
-        private func showStart(of text: String) throws -> (NSTextView, NSTextField) {
+        private func showStart(of text: String, size: DynamicTypeSize = .large) throws -> (NSTextView, NSTextField) {
             draft.text = text
-            let editor = try KeyWindow.focusField(in: window, showing: BoxHost(draft: draft))
+            let editor = try KeyWindow.focusField(in: window, showing: BoxHost(draft: draft, size: size))
             settle()
             let field = try #require(field())
             editor.setSelectedRange(NSRange(location: 0, length: 0))
@@ -67,18 +70,53 @@
             return (editor, field)
         }
 
-        @Test func aLongWrappingDraftShowsEightWholeLines() throws {
-            let text = (1...180).map { String(format: "word%02d", $0) }.joined(separator: " ")
-            let (editor, _) = try showStart(of: text)
-            let clip = try clip(of: editor)
-            #expect(abs(clip.frame.height - eightLineCap()) < 0.5, "clip \(clip.frame)")
+        /// Line fragments the editor draws, in the editor's coordinates. TextKit 2 only: reading
+        /// `layoutManager` would switch a TextKit 2 editor to TextKit 1.
+        private func drawnLines(of editor: NSTextView) throws -> [CGRect] {
+            let manager = try #require(editor.textLayoutManager)
+            #expect(editor.textLayoutManager != nil)
+            manager.ensureLayout(for: manager.documentRange)
+            var lines: [CGRect] = []
+            manager.enumerateTextLayoutFragments(
+                from: manager.documentRange.location, options: [.ensuresLayout]
+            ) { fragment in
+                for line in fragment.textLineFragments {
+                    let box = line.typographicBounds
+                    lines.append(
+                        CGRect(
+                            x: fragment.layoutFragmentFrame.minX + box.minX,
+                            y: fragment.layoutFragmentFrame.minY + box.minY,
+                            width: box.width, height: box.height))
+                }
+                return true
+            }
+            return lines
         }
 
-        @Test func twelveLinesShowEightWholeLines() throws {
-            let text = (1...12).map { "gyp line \(String(format: "%02d", $0)) q" }.joined(separator: "\n")
-            let (editor, _) = try showStart(of: text)
+        /// The clip's bottom sits on the eighth line's bottom and the ninth's top, within 0.5 pt.
+        private func expectEightWholeLines(_ editor: NSTextView, clip: NSClipView) throws {
+            let lines = try drawnLines(of: editor)
+            try #require(lines.count >= 9, "\(lines.count) lines")
+            let eighth = editor.convert(lines[7], to: clip)
+            let ninth = editor.convert(lines[8], to: clip)
+            #expect(abs(clip.bounds.maxY - eighth.maxY) < 0.5, "clip \(clip.bounds) eighth \(eighth) ninth \(ninth)")
+            #expect(abs(clip.bounds.maxY - ninth.minY) < 0.5, "clip \(clip.bounds) eighth \(eighth) ninth \(ninth)")
+        }
+
+        @Test(arguments: [DynamicTypeSize.large, .xxxLarge])
+        func aLongWrappingDraftShowsEightWholeLines(size: DynamicTypeSize) throws {
+            let text = (1...180).map { String(format: "word%02d", $0) }.joined(separator: " ")
+            let (editor, _) = try showStart(of: text, size: size)
             let clip = try clip(of: editor)
-            #expect(abs(clip.frame.height - eightLineCap()) < 0.5, "clip \(clip.frame)")
+            try expectEightWholeLines(editor, clip: clip)
+        }
+
+        @Test(arguments: [DynamicTypeSize.large, .xxxLarge])
+        func twelveLinesShowEightWholeLines(size: DynamicTypeSize) throws {
+            let text = (1...12).map { "gyp line \(String(format: "%02d", $0)) q" }.joined(separator: "\n")
+            let (editor, _) = try showStart(of: text, size: size)
+            let clip = try clip(of: editor)
+            try expectEightWholeLines(editor, clip: clip)
         }
 
         /// GrowingTextHeight's cap: nine or more lines stay eight whole lines tall, plus the inset.
