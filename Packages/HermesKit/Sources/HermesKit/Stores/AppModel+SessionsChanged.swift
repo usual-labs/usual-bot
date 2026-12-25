@@ -45,6 +45,8 @@ struct SessionsChange: Equatable {
         var roster = false
         /// The Inbox, which lists a Bot's other chats: routines' results.
         var inbox = false
+        /// The Bots whose Inbox this change named. Empty when `inbox` is false.
+        var inboxProfiles: Set<String> = []
     }
 
     /// What this change means for `bots`; `nil` when anything may have changed.
@@ -59,12 +61,16 @@ struct SessionsChange: Equatable {
                 reads.chats.formUnion(mine.map(\.id))
                 reads.roster = true
                 reads.inbox = true
+                reads.inboxProfiles.insert(name)
                 continue
             }
             let changedChats = change.sessionIDs.intersection(chatIDs)
             reads.chats.formUnion(mine.filter { $0.chatID.map(changedChats.contains) == true }.map(\.id))
             reads.roster = reads.roster || !changedChats.isEmpty
-            reads.inbox = reads.inbox || !change.sessionIDs.subtracting(chatIDs).isEmpty
+            if !change.sessionIDs.subtracting(chatIDs).isEmpty {
+                reads.inbox = true
+                reads.inboxProfiles.insert(name)
+            }
         }
         return reads
     }
@@ -85,13 +91,13 @@ extension AppModel {
         guard let reads else {
             readSync.somethingChanged()
             readRosterSoon()
-            // A result filed, or read on another device.
+            // A result filed, or read on another device. Older Hermes names no profile.
             refreshInboxSoon()
             return
         }
         Trace.event("sessions.changed", "chats=\(reads.chats.count) roster=\(reads.roster) inbox=\(reads.inbox)")
         if !reads.chats.isEmpty { readSync.somethingChanged(in: reads.chats) }
         if reads.roster { readRosterSoon() }
-        if reads.inbox { refreshInboxSoon() }
+        if reads.inbox { refreshInboxSoon(profiles: reads.inboxProfiles) }
     }
 }

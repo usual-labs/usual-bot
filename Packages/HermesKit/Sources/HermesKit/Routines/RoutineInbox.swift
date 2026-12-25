@@ -165,13 +165,28 @@ public final class RoutineInbox {
     @ObservationIgnored private var reading: Task<Void, Never>?
     @ObservationIgnored private var again = false
     @ObservationIgnored private var generation = 0
+    /// Profiles a read still has to list, including those asked for while one was under way.
+    @ObservationIgnored private var queuedProfiles: [String] = []
+    /// The queued read replaces every Bot's results. A full read and a partial one queued together
+    /// become that one full read.
+    @ObservationIgnored private var queuedFull = false
+    /// A list is under way: a test waits for it to finish rather than for the first Bot's answer.
+    var isReading: Bool { reading != nil }
 
     init(backend: any InboxBackend) {
         self.backend = backend
     }
 
-    /// Reads every profile's Inbox, one at a time. A read already under way reads once more after.
-    func refresh(profiles wanted: [String]) async {
+    /// Reads `wanted`'s Inboxes, one at a time. A full read replaces every Bot's results, as a
+    /// first load or a reconnect must: a Bot no longer listed leaves with them. A partial read
+    /// keeps the Bots it didn't list. A read already under way lists these profiles once it finishes.
+    func refresh(profiles wanted: [String], full: Bool) async {
+        if full {
+            queuedFull = true
+            queuedProfiles = wanted
+        } else if !queuedFull {
+            for profile in wanted where !queuedProfiles.contains(profile) { queuedProfiles.append(profile) }
+        }
         if let reading {
             again = true
             await reading.value
@@ -182,7 +197,11 @@ public final class RoutineInbox {
             guard let self else { return }
             repeat {
                 again = false
-                await read(wanted, generation: generation)
+                let batch = queuedProfiles
+                let replacing = queuedFull
+                queuedProfiles = []
+                queuedFull = false
+                await read(batch, full: replacing, generation: generation)
             } while again && self.generation == generation
         }
         reading = task
@@ -190,9 +209,10 @@ public final class RoutineInbox {
         if self.generation == generation { reading = nil }
     }
 
-    private func read(_ wanted: [String], generation: Int) async {
-        var found: [InboxResult] = []
-        var answered: Set<String> = []
+    private func read(_ wanted: [String], full: Bool, generation: Int) async {
+        let listedNow = Set(wanted)
+        var found = full ? [] : results.filter { !listedNow.contains($0.profile) }
+        var answered = full ? [] : profiles.subtracting(listedNow)
         var failure: (any Error)?
         for profile in wanted {
             do {
@@ -286,6 +306,8 @@ public final class RoutineInbox {
         generation += 1
         reading?.cancel()
         reading = nil
+        queuedProfiles = []
+        queuedFull = false
         close()
         settled = nil
         pending = [:]
