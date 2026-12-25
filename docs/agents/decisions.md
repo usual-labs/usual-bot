@@ -834,7 +834,8 @@ read at Hermes `2bd378ed1b`.
   and upright, not italic: grey already says they aren't yours yet, SF Arabic has no italic, and
   italic measures differently, so lines would re-wrap as they turn editable. No swipes to send or
   cancel. Push-to-talk leaves the keys as they are, as their move would take the mic from under
-  the finger.
+  the finger: up stays up, down stays down, and after the hold they are as they were. While the
+  finger is down the bar says what letting go does, and ✕ and Send keep their places unseen.
 - **The Mac's push-to-talk key is a modifier held alone,** watched with a listen-only
   `CGEventTap` (`HoldKey`), because Carbon hot keys need a non-modifier key. That needs Input
   Monitoring, not Accessibility (which a sandboxed app can't use for this), asked for only when a
