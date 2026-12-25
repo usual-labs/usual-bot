@@ -30,7 +30,9 @@ struct FoldedRow<Label: View, Rows: View>: View {
     private static var iconInset: CGFloat { 8 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        // A routine's output stays laid out while the line is folded, so closing can shrink
+        // its height. Rail folds keep their gap only while open.
+        VStack(alignment: .leading, spacing: railsRows ? 4 : 0) {
             if opens {
                 Button {
                     chosen = !expanded
@@ -43,9 +45,18 @@ struct FoldedRow<Label: View, Rows: View>: View {
             } else {
                 line
             }
-            if expanded {
+            if railsRows {
+                if expanded {
+                    openedRows.transition(.opacity)
+                }
+            } else {
+                // The output's top stays under the line. The clip follows the height down,
+                // and the rows below rise with it.
                 openedRows
-                    .transition(.opacity)
+                    .padding(.top, 4)
+                    .modifier(FoldedHeight(progress: expanded ? 1 : 0))
+                    .allowsHitTesting(expanded)
+                    .accessibilityHidden(!expanded)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -93,6 +104,40 @@ struct FoldedRow<Label: View, Rows: View>: View {
             VStack(alignment: .leading, spacing: 6) { rows }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// Shows `progress` of its child's height from the top. Laid out again on each frame of the
+/// fold's animation, so the rows below follow the close instead of jumping when the child goes.
+private struct FoldedHeight: ViewModifier {
+    var progress: CGFloat
+
+    func body(content: Content) -> some View {
+        FoldedHeightLayout(progress: progress) { content }
+            .clipped()
+    }
+}
+
+private struct FoldedHeightLayout: Layout {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width
+        let size = subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: nil)) ?? .zero
+        return CGSize(width: width ?? size.width, height: size.height * progress)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let subview = subviews.first else { return }
+        let height = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+        subview.place(
+            at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
+            proposal: ProposedViewSize(width: bounds.width, height: height))
     }
 }
 
