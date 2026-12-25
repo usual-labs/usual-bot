@@ -28,11 +28,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   the web job.
 - **GitHub runs at most five macOS jobs at once for the repository**, and pull requests queued
   behind each other and main when CI took three of them a run. CI is one macOS job (lint, tests,
-  both builds in turn, about 13 minutes), a newer push to main cancels the older run, and CodeQL's
-  Swift scan (about half an hour of traced build) runs only weekly and by hand. So a pull request's
-  code scanning results cover the workflows only, and a commit on main whose run was cancelled is
-  tested on macOS only by the next run that touches the app: the macOS job diffs only the newest
-  push, so a cancelled commit's code followed by a documentation-only one waits for the next.
+  both builds in turn, about 13 minutes), and CodeQL's Swift scan (about half an hour of traced
+  build) runs only weekly and by hand, so a pull request's code scanning results cover the
+  workflows only. A run on main is never cancelled: when main cancelled its older run, merges every
+  10 to 30 minutes meant no run on main ever finished. Now the next push waits and a newer one
+  replaces it, and the run that starts diffs from the last commit whose run finished (the
+  `changes` job reads the run list, hence `actions: read`), so a replaced commit's code is tested
+  even when the newest push is documentation alone.
 - **CI signs with certificates and profiles made beforehand, not Xcode's cloud signing.** Cloud
   signing from an App Store Connect API key needs a team key with the Admin role: an App Manager
   key failed with "Cloud signing permission error" and "No profiles for … were found". Team keys

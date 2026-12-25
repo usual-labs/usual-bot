@@ -6,7 +6,9 @@ name: CI
 # chose merging fast over testing first (docs/guides/releasing.md, "Merging"). A red main is fixed
 # or reverted after the fact. The web job runs on pull requests and on main. A change to
 # documentation alone skips both; a change to documentation and Web/ alone skips the macOS job, and
-# one that touches nothing the web job reads skips the web job. The `build` job at the end is the
+# one that touches nothing the web job reads skips the web job. On main "the change" is everything
+# since the last commit whose CI run finished, so a run that waited behind another covers the
+# commits whose runs were replaced. The `build` job at the end is the
 # required status check on main: it passes when every job passed, or was skipped for the event or
 # what changed. Add a job to its `needs` rather than to the ruleset.
 #
@@ -18,16 +20,17 @@ on:
     branches: [main]
   pull_request:
 
-# Reading the code is all CI needs.
+# Reading the code, and the list of earlier CI runs, is all CI needs.
 permissions:
-  contents: read # check out the source; nothing else
+  contents: read # check out the source
+  actions: read # find the last finished run on main (the changes job)
 
-# A new push to a pull request, or to main, replaces the older run still going, so a burst of
-# merges costs one macOS run, on the newest commit. That run diffs only the newest push, so when it
-# touches documentation alone, the cancelled commits' code goes untested until the next one.
+# A new push to a pull request cancels its older run still going. A run on main is never cancelled:
+# it finishes, the next push waits behind it, and a newer push replaces the one waiting, so main is
+# at most one run behind and every run on main ends green or red.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -49,7 +52,25 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.sha }}
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
+          # On main, diff from the last commit whose CI run finished (passed or failed), not only
+          # from the push before: runs replaced while waiting never ran, so their changes count
+          # here. Cancelled runs don't count. If none is found, both jobs run.
+          if [ "$EVENT" = push ]; then
+            last=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=50" \
+              --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].head_sha // empty' \
+              2>/dev/null || true)
+            if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null; then
+              echo "Last finished run on main: $last."
+              BASE=$last
+            else
+              echo "No finished run on main found; running both jobs."
+              BASE=none
+            fi
+          fi
+
           # The macOS job runs unless every changed file is documentation or the web client's, and
           # the web job only when a changed file is one it reads: Web/, the image's .dockerignore,
           # this workflow, scripts/check.sh and the release scripts' tests it runs (scripts/*.mjs),
