@@ -31,9 +31,9 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Forge's migration card. On the Mac a card you answered keeps up to its own height, so a card
   taller than `GrowsOnly.limit` no longer moves the chat by the rest. `GrowsOnly` once kept space
   for any shrink, so a chat sometimes opened over a blank below its last message (seen on a real
-  gateway, November 2026): something
-  above got shorter as it opened. It now starts keeping space only in a layout where `arrival`
-  changed. Which shrink it was (an image loading, a reload) wasn't pinned down.
+  gateway, November 2026): something above got shorter as it opened. It now starts keeping space
+  only in a layout where `arrival` changed. Which shrink it was (an image loading, a reload) wasn't
+  pinned down.
 - **A scroll by hand can still be under way when you ask for the end.** While the scroll view
   reports a hand phase the policy corrects nothing, and the phase's end decides anew whether the
   chat follows. So a message sent mid-scroll stayed out of sight and its reply wasn't followed:
