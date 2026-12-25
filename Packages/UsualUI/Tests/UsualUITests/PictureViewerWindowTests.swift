@@ -24,24 +24,8 @@
                 RootView(model: AppModel.demo(), presenter: NoSignIn()).defaultAppStorage(defaults),
                 width: 1100, height: 720)
             defer { close(window) }
-            // The chart sits above the newest messages, so the transcript is scrolled up to it.
-            var chart: NSView?
-            try await poll("the chart to appear") {
-                window.contentView?.layoutSubtreeIfNeeded()
-                chart = chartButton(in: window)
-                guard let chart else {
-                    scrollTranscriptUp(in: window)
-                    return false
-                }
-                let middle = chart.convert(CGPoint(x: chart.bounds.midX, y: chart.bounds.midY), to: nil)
-                let height = window.contentView?.bounds.height ?? window.frame.height
-                let placed =
-                    middle.x > 0 && middle.x < window.frame.width && middle.y > 80
-                    && middle.y < height - 80
-                if !placed { scrollTranscriptUp(in: window) }
-                return placed
-            }
-            click(try #require(chart), in: window)
+            let chart = try await scrollUpToChart(in: window)
+            click(chart, in: window)
             try await poll("the picture to open") {
                 window.contentView?.layoutSubtreeIfNeeded()
                 return nameFrame(in: window) != nil
@@ -50,15 +34,53 @@
             try await expectBarInside(window)
         }
 
-        private func scrollTranscriptUp(in window: NSWindow) {
-            guard let content = window.contentView,
-                let scroll = firstView(in: content, where: { $0 is NSScrollView && $0.bounds.height > 200 })
-                    as? NSScrollView
-            else { return }
-            let clip = scroll.contentView
-            let next = max(0, clip.bounds.origin.y - 180)
-            clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: next))
-            scroll.reflectScrolledClipView(clip)
+        /// The chart sits above the newest messages. Turns a wheel up, a few steps each and a pause
+        /// after, as a hand does (`FarJumpTests`), until it's well inside the window, for at most
+        /// `turns` turns: a miss fails then, saying what was on screen. A move of the clip view
+        /// isn't by hand, so a chat that opened following its end puts it straight back, and the
+        /// wait for the chart ran into the suite's time limit (known issues).
+        private func scrollUpToChart(in window: NSWindow, turns: Int = 60) async throws -> NSView {
+            func placed() -> NSView? {
+                window.contentView?.layoutSubtreeIfNeeded()
+                guard let chart = chartButton(in: window) else { return nil }
+                let middle = chart.convert(CGPoint(x: chart.bounds.midX, y: chart.bounds.midY), to: nil)
+                let height = window.contentView?.bounds.height ?? window.frame.height
+                let inside = middle.x > 0 && middle.x < window.frame.width && middle.y > 80 && middle.y < height - 80
+                return inside ? chart : nil
+            }
+            for _ in 0..<turns {
+                if let chart = placed() { return chart }
+                if let scroll = transcript(in: window) {
+                    scroll.startLiveScroll()
+                    for _ in 0..<4 {
+                        scroll.scroll(toOffset: max(0, scroll.viewport.offset - 60))
+                        await pass(0.016, in: window)
+                    }
+                    scroll.endLiveScroll()
+                }
+                await pass(0.1, in: window)
+            }
+            if let chart = placed() { return chart }
+            let seen = chartButton(in: window).map { "\($0.convert($0.bounds, to: nil).integral)" } ?? "none built"
+            let at = transcript(in: window).map { "\($0.viewport)" } ?? "no transcript"
+            Issue.record("The chart didn't come into sight after \(turns) turns up: chart \(seen), \(at)")
+            throw CancellationError()
+        }
+
+        private func transcript(in window: NSWindow) -> TranscriptScrollView? {
+            guard let content = window.contentView else { return nil }
+            return firstView(in: content) { $0 is TranscriptScrollView && !$0.isHiddenOrHasHiddenAncestor }
+                as? TranscriptScrollView
+        }
+
+        /// Time passing at a hand's pace, with the window laid out and the main queue running.
+        private func pass(_ seconds: Double, in window: NSWindow) async {
+            let end = Date().addingTimeInterval(seconds)
+            while Date() < end {
+                window.contentView?.layoutSubtreeIfNeeded()
+                // sleep-ok: the time between a hand's wheel steps is what's being modelled.
+                try? await Task.sleep(for: .milliseconds(5))
+            }
         }
 
         @Test func closingTheRoutinesWindowClosesItsPicture() async throws {
