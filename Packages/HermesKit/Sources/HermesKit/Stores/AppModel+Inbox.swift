@@ -23,7 +23,7 @@ extension AppModel {
         let groups = routineGroups
         let wanted: [String]
         if let named {
-            // Only Bots the app lists: a hidden or not-yet-rostered profile waits for a full read.
+            // Only Bots already in the roster: a profile not listed yet waits for a full read.
             wanted = groups.map(\.list.profile).filter { named.contains($0) }
             guard !wanted.isEmpty else { return }
         } else {
