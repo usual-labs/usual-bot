@@ -291,8 +291,9 @@ struct FindTextTests {
         }
 
         /// Something the Mac draws with words Find marks: a text view's text, or a paragraph with
-        /// maths in it set in a web page.
-        private enum Drawn {
+        /// maths in it set in a web page. Sendable as only read once built, so the check runs off
+        /// the main actor.
+        private enum Drawn: @unchecked Sendable {
             case text(NSAttributedString)
             case maths(String)
 
@@ -333,7 +334,7 @@ struct FindTextTests {
         }
 
         /// The words of a mark or a phrase, folded, one space apart.
-        private func words(_ text: String) -> String {
+        private nonisolated static func words(_ text: String) -> String {
             MessageSearch.fold(text).split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }
 
@@ -361,7 +362,7 @@ struct FindTextTests {
             .background(task: "build", result: "The **build** passed on the second try."),
         ]
 
-        private static let phrases = [
+        private nonisolated static let phrases = [
             "is not what", "really not", "make test again", "`make test` again", "def init", "def __init__",
             "friday. then", "then we rest", "chart as promised", "as promised", "here the second", "milk large",
             "name size", "ship the beta", "the staging notes", "buy milk buy", "1. first", "• buy", "first step",
@@ -372,7 +373,7 @@ struct FindTextTests {
 
         /// Phrases from what's drawn: a message's first words, its last, and the last word of
         /// one text with the first of the next, which Find mustn't count unless it can mark it.
-        private func phrases(from drawn: [[Drawn]]) -> [String] {
+        private nonisolated static func phrases(from drawn: [[Drawn]]) -> [String] {
             drawn.flatMap { texts -> [String] in
                 let words = texts.map { $0.words.split(whereSeparator: \.isWhitespace).map(String.init) }
                 var found: [String] = []
@@ -390,41 +391,66 @@ struct FindTextTests {
             .filter { $0.trimmingCharacters(in: .whitespaces).count >= MessageSearch.minimumLength }
         }
 
+        /// Drawn on the main actor, which `RichText` needs, and checked off it, a chat a task,
+        /// asking the index `ChatFinder` asks: on CI the main actor is busy with the other tests,
+        /// and the finder's two hops back to it per query took this test 300 s there.
         @Test func aMessageIsCountedExactlyWhenAMarkLandsInIt() async {
             let model = AppModel.demo()
             let chats =
-                model.threads.values.map(\.state.items) + model.rooms.values.map(\.state.items)
-                + [items(Self.madeUp)]
-            var checked = 0
-            var counted = 0
-            for chat in chats where !chat.isEmpty {
-                let finder = makeFinder(chat)
-                let drawn = Dictionary(uniqueKeysWithValues: chat.map { ($0.id, drawnTexts($0)) })
-                // Phrases from 20 messages spread through the chat, each checked against all of it.
-                let sampled = stride(from: 0, to: chat.count, by: max(chat.count / 20, 1)).map { chat[$0] }
-                let queries = Set(Self.phrases + phrases(from: sampled.compactMap { drawn[$0.id] }))
-                for query in queries.sorted() {
-                    let found = Set(await self.counted(query, in: finder))
-                    counted += found.count
-                    for item in chat {
-                        let marks = (drawn[item.id] ?? []).flatMap { $0.marks(query) }
-                        #expect(
-                            found.contains(item.id) == !marks.isEmpty,
-                            "\"\(query)\" in \(item.content): counted \(found.contains(item.id)), marks \(marks)")
-                        // A match in a link shown short marks the whole link, whose written words hold it.
-                        for mark in marks {
-                            #expect(
-                                mark.isLink
-                                    ? words(mark.words).contains(words(query)) : words(mark.words) == words(query),
-                                "\"\(query)\" marked as \"\(mark.words)\"")
-                        }
-                        checked += 1
-                    }
+                (model.threads.values.map(\.state.items) + model.rooms.values.map(\.state.items)
+                + [items(Self.madeUp)]).filter { !$0.isEmpty }
+            let drawn = chats.map { chat in Dictionary(uniqueKeysWithValues: chat.map { ($0.id, drawnTexts($0)) }) }
+            let results = await withTaskGroup(of: Checked.self) { group in
+                for (chat, drawn) in zip(chats, drawn) {
+                    group.addTask { await Self.check(chat, drawn: drawn) }
                 }
+                var results: [Checked] = []
+                for await result in group { results.append(result) }
+                return results
             }
+            let mismatches = results.flatMap(\.mismatches)
+            // The count, not the list: a broken Find would print thousands.
+            #expect(
+                mismatches.count == 0,
+                "\(mismatches.count) mismatches, the first:\n\(mismatches.prefix(20).joined(separator: "\n"))")
+            let checked = results.map(\.checked).reduce(0, +)
             #expect(checked > 50_000)
             // A Find that counts and marks nothing would pass the rest.
-            #expect(counted > 1_000)
+            #expect(results.map(\.counted).reduce(0, +) > 1_000)
+        }
+
+        private struct Checked: Sendable {
+            var checked = 0
+            var counted = 0
+            var mismatches: [String] = []
+        }
+
+        /// Every query, against every message of `chat`: counted (by the index `ChatFinder` asks)
+        /// exactly when marked, and each mark the query's words.
+        private nonisolated static func check(_ chat: [TranscriptItem], drawn: [Int: [Drawn]]) async -> Checked {
+            var result = Checked()
+            let index = FindIndex()
+            // Phrases from 20 messages spread through the chat, each checked against all of it.
+            let sampled = stride(from: 0, to: chat.count, by: max(chat.count / 20, 1)).map { chat[$0] }
+            let queries = Set(phrases + phrases(from: sampled.compactMap { drawn[$0.id] }))
+            for query in queries.sorted() {
+                let found = Set(await index.matches(query, in: chat, drawing: FindText.Drawing()))
+                result.counted += found.count
+                for item in chat {
+                    let marks = (drawn[item.id] ?? []).flatMap { $0.marks(query) }
+                    if found.contains(item.id) != !marks.isEmpty {
+                        result.mismatches.append(
+                            "\"\(query)\" in \(item.content): counted \(found.contains(item.id)), marks \(marks)")
+                    }
+                    // A match in a link shown short marks the whole link, whose written words hold it.
+                    for mark in marks
+                    where mark.isLink ? !words(mark.words).contains(words(query)) : words(mark.words) != words(query) {
+                        result.mismatches.append("\"\(query)\" marked as \"\(mark.words)\"")
+                    }
+                    result.checked += 1
+                }
+            }
+            return result
         }
     #endif
 }

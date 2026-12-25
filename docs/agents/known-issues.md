@@ -108,6 +108,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   (`ComposerRoomTests`, `TranscriptScrollerTests`, the top-level loop), never the field's. Make such a
   window with `FocusWindow.make`, never close it, and never swap its content view. AppKit has an
   undocumented `NSAutoFillHeuristicsEnabled` default; it isn't used, as nothing says what reads it.
+- **SwiftUI's field editor is one for the process.** Two test windows' `TextField`s share it, so a
+  test that holds `window.firstResponder` across an await can read another suite's field
+  (`FarJumpTests.theEndKeysInTheMessageBoxStayTheBoxs` with `MessageBoxWrapTests`, December 2026).
+  Read the editor before the wait. Plain `NSTextField`s keep a window's own editor.
 - `GatewaySearchTests.anAnswerToAnOlderQueryIsDropped` failed while the shared wait was 1 s (last
   seen 14 November 2026). Since the wait became 5 s it hasn't, and 200 repeated runs passed on
   23 November. If it comes back, the race is still unknown.
@@ -188,6 +192,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 - **The menu bar's File, View and Go items follow the window in front** (`UsualBotCommands`, through
   `focusedSceneValue`). They're disabled while the app is in the background or has no main window,
   so a demo run in the background shows them all disabled; check what they do with the app active.
+- **The Mac app menu's title is the localised `CFBundleName`, not `Config/Info.plist`'s.** With
+  `GENERATE_INFOPLIST_FILE`, Xcode writes `CFBundleName` from `PRODUCT_NAME` (`UsualBot`) and that
+  wins over the same key in `Config/Info.plist`. The menu reads `App/en.lproj/InfoPlist.strings`.
+  Don't rename the product: releases, the updater and scripts depend on `UsualBot.app`.
 - **A message's text keeps its I-beam under buttons drawn over it.** `SelectableTextView` sets the
   I-beam by cursor rectangle and on every mouse move, which beats SwiftUI's `pointerStyle`, so
   `.clickable` alone shows the hand only for a moment. A button that floats over the conversation

@@ -114,6 +114,12 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   (`FarJumpTests`), whenever another suite's Find opened meanwhile. Such tests, and tests that
   open a Find bar in a window, take `.focusTurn`, one at a time. Whether it happens between two
   of the app's windows, one of them key, hasn't been checked.
+- **Tests: SwiftUI's field editor is one for the process.** Two windows' `TextField`s share it,
+  unlike plain `NSTextField`s, which each keep a window's own. `FarJumpTests.theEndKeysInTheMessageBoxStayTheBoxs`
+  held that editor across `pass(0.3)` and then read its string: alone, and in the full suite
+  after `FarJumpTests`' earlier serialized tests had already run past the message-box suites, it
+  still showed this box; filtered with `MessageBoxWrapTests` it showed that suite's paste
+  (December 2026). Read the editor before the wait, while this field still has it.
 - **An `NSTextView` hears of every view's frame change.** Until it finds a clip view to fill, a
   text view observes `NSViewFrameDidChange` from any view (`_anyViewFrameChangedWithNotification:`,
   read from AppKit's disassembly on macOS 27.3): for each, it asks `_shouldAcceptClipView:` (its
