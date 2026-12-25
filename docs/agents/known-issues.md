@@ -298,6 +298,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   pane doesn't ask again when the app comes back from the notification shade. A roster read that times out on a link still open
   is skipped, not a reason to reconnect; the channel's heartbeat closes a silent one. Don't add
   calls that fan out over every Bot on connect.
+- **The link says online for a while after its socket closed.** `link` turns offline only when the
+  roster loop's next read fails, up to `rosterInterval` later. Every opening that ends calls
+  `attachChats`, so a chat whose opening failed on the closed socket opened again at once:
+  27,942 tries in four seconds for one chat (Mac, 24 December 2026). An opening that finds its
+  socket closed waits for the next one (`lostChannel`). Work that a failure starts again must wait
+  for a new channel or a backoff, not for `link` to change.
 - **A gateway on the Mac you build on is slow while you build.** The launchd job Hermes writes
   (`hermes_cli/gateway_launchd.py`) has no `ProcessType`, so macOS clamps the gateway to Utility
   QoS (`sudo taskinfo <pid>`). With every core busy the same work ran 5–7 times slower than
