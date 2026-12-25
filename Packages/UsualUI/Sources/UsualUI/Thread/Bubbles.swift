@@ -33,6 +33,16 @@ struct AgentBubble<Content: View>: View {
     @Zoomed private var maximum = Theme.bubbleWidth
     @Environment(\.bubblesOnGlass) private var onGlass
 
+    #if os(macOS)
+        /// On the ⌥Space panel's glass the bubble's grey is the glass's own, so a reply reads as bare
+        /// text. White, as the quote cards, and 8% in dark so the reply stays at 4.5:1 on a light window.
+        private var fill: AnyShapeStyle {
+            guard onGlass else { return AnyShapeStyle(Theme.bubble) }
+            // 11% white, as `cardOnGlass`, left this reply under 4.5:1 on a light window.
+            return AnyShapeStyle(Color(light: 0xFFFFFF, dark: 0xFFFFFF, darkOpacity: 0.08))
+        }
+    #endif
+
     var body: some View {
         UpToWidth(maximum: maximum) {
             content
@@ -40,14 +50,23 @@ struct AgentBubble<Content: View>: View {
                 .padding(.vertical, 9)
                 // In a reply split around a table, as wide as its widest part.
                 .fillsReplyWidth()
-                .background(
-                    // On the ⌥Space panel's glass the bubble's grey is the glass's own, so a reply
-                    // read as bare text: a fill there, as the panel's field has.
-                    onGlass ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(Theme.bubble),
-                    in: UnevenRoundedRectangle(
-                        topLeadingRadius: joinsAbove ? 6 : 18, bottomLeadingRadius: joinsBelow ? 6 : 18,
-                        bottomTrailingRadius: 18, topTrailingRadius: 18)
-                )
+                #if os(macOS)
+                    .background(
+                        fill,
+                        in: UnevenRoundedRectangle(
+                            topLeadingRadius: joinsAbove ? 6 : 18, bottomLeadingRadius: joinsBelow ? 6 : 18,
+                            bottomTrailingRadius: 18, topTrailingRadius: 18)
+                    )
+                #else
+                    .background(
+                        // On the ⌥Space panel's glass the bubble's grey is the glass's own, so a reply
+                        // read as bare text: a fill there, as the panel's field has.
+                        onGlass ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(Theme.bubble),
+                        in: UnevenRoundedRectangle(
+                            topLeadingRadius: joinsAbove ? 6 : 18, bottomLeadingRadius: joinsBelow ? 6 : 18,
+                            bottomTrailingRadius: 18, topTrailingRadius: 18)
+                    )
+                #endif
                 .background {
                     if let found { FoundHighlight(item: found, cornerRadius: 24, jumpsHere: jumpsHere) }
                 }
