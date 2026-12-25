@@ -176,10 +176,10 @@ section.
   however recent their messages. On the Mac, drag an avatar onto another to take its place. On
   either, choose **Move Left** or **Move Right** from its menu.
 - A pinned chat shows its name without a preview, in bold while it has something unread if the
-  whole name fits in bold (a long name stays as it was rather than lose letters). On iPhone
-  a number beside the name counts unread replies, or a plain dot says it's marked unread; on its
-  avatar, an amber dot means it needs you and a green dot that it's working. On the Mac, the avatar
-  carries one of these: the amber dot, else the number, else the green dot, else the plain dot.
+  whole name fits in bold (a long name stays as it was rather than lose letters). A number beside
+  the name counts unread replies, or a plain dot says it's marked unread; on its avatar, an amber
+  dot means it needs you and a green dot that it's working. On the Mac, if the name and the number
+  cannot share the tile's line, the name stays whole and the number stays on the avatar.
 - A search lists pinned chats first, marked with a pin. Quick Message lists them first too.
 
 A Bot's pin is saved on the Bot, so it's pinned on your other devices and in the Hermes desktop

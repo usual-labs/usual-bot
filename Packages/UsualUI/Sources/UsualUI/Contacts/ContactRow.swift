@@ -191,7 +191,7 @@ struct RoleChip: View {
     }
 }
 
-/// The badge on an avatar that stands alone, in the rail and on the Mac's pinned chats: an amber dot
+/// The badge on an avatar that stands alone, in the rail: an amber dot
 /// when the agent needs you, the unread count, a green dot while it works, or a plain dot when the
 /// chat was marked unread (`UnreadMarks`). The count sends out the working ring meanwhile.
 struct AvatarBadge: View {
