@@ -1,7 +1,7 @@
 # NEW line after leaving Atlas
 
 Demo, Mac, dark, window 1100×698. Atlas opened (NEW line showing), Scribe opened, Atlas again.
-Pointer clicks on the sidebar tiles. Same window size on `main` (`ba40b63`) and on the head of `cloud/new-line-goes-on-leaving` (`a1a23e6`).
+Pointer clicks on the sidebar tiles. Same window size on `main` (`ba40b63`) and on the head of `cloud/new-line-goes-on-leaving` (`8e20a63`).
 
 Atlas opens at its end: the one unread reply fits with the end.
 
