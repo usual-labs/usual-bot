@@ -88,7 +88,7 @@ public struct PluginUpdateRow: Identifiable, Hashable, Sendable {
 
 /// Other plugins' updates, for Settings › Gateway: Hermes 1.0's read-only `plugins.manage check` in
 /// every Bot, and each update the user says yes to. The Usual Bot plugin has its own row
-/// (`WorthDoing.notifications`), so it isn't listed here. Hidden when Hermes has no `check`.
+/// (the Usual Bot plugin's own Worth Doing row), so it isn't listed here. Hidden when Hermes has no `check`.
 @MainActor
 @Observable
 public final class PluginUpdates {

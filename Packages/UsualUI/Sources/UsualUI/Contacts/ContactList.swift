@@ -51,6 +51,8 @@ struct ContactList: View {
     @Environment(\.chatLinking) private var chatLinking
     /// "Waiting on you" above the chats, while anything is (`WaitingSheet`).
     @Environment(\.waitingEntry) private var waitingEntry
+    /// A crash report waiting to be offered, above Waiting on you.
+    @State private var crashOffer = CrashReportOffer()
 
     var body: some View {
         let byID = Dictionary((contacts + hiddenBots).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -227,6 +229,14 @@ struct ContactList: View {
             let visible = blocks.filter { (showsHeadings && !isFiltering) || !$0.contacts.isEmpty }
             ScrollView {
                 LazyVStack(spacing: 4) {
+                    if !compact, let report = crashOffer.shown {
+                        CrashReportCard(
+                            report: report, compact: compact, onGone: { crashOffer.gone() },
+                            onShareHold: { crashOffer.holdForShare() }
+                        )
+                        .padding(.bottom, 4)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                    }
                     if let waiting = shownWaiting {
                         WaitingEntryRow(entry: waiting, compact: compact).padding(.bottom, 4)
                     }
@@ -246,6 +256,7 @@ struct ContactList: View {
                 }
                 .padding(.horizontal, compact ? 6 : 10)
                 .padding(.vertical, 6)
+                .animation(.smooth(duration: 0.2), value: crashOffer.shown?.id)
                 .coordinateSpace(.named(SidebarDragGeometry.space))
                 .overlay {
                     if !isSearching {
@@ -272,6 +283,19 @@ struct ContactList: View {
             .railHoverVisible(compact)
         #else
             List(selection: $selection) {
+                if let report = crashOffer.shown {
+                    Section {
+                        CrashReportCard(
+                            report: report, onGone: { crashOffer.gone() },
+                            onShareHold: { crashOffer.holdForShare() }
+                        )
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                    }
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                }
                 if let waiting = shownWaiting {
                     Section {
                         WaitingEntryRow(entry: waiting).selectionDisabled()
@@ -312,6 +336,7 @@ struct ContactList: View {
             }
             // Full-width rows, like Messages' list of conversations.
             .listStyle(.plain)
+            .animation(.smooth(duration: 0.2), value: crashOffer.shown?.id)
         #endif
     }
 
