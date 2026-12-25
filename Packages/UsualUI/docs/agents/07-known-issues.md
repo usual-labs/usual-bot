@@ -408,14 +408,17 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   words around it, so the underline runs past the label there. Measured on 2x renders, not the app.
 - **On iPhone a reply's links are still SwiftUI `Text`.** The stored string holds the same
   replacement character, joiner and isolate as the Mac, and the view swaps the character for the
-  symbol image, so the slot is as wide as that image, not as the Mac's measured ink. A state that
-  changes the symbol can move the words a little. Touch reads the rectangles the renderer last
-  drew; a reply still being written can lag one frame. `Text.customAttribute` is what puts each
-  link's mark on the layout: the same mark set only on the attributed string never reached the
-  renderer. VoiceOver reads the reply from a label without the marks, and each link is its own
-  element on the touch overlay. The slot is the composed symbol image's width, so a page label
-  in a narrow table cell still wraps at `breakable`'s points (`docs.` / `example.com/` /
-  `write`).
+  symbol image, padded to one slot: bearing, the widest ink, and the gap. `Text.Layout.Line.origin`
+  is the baseline, so the touch band is centred on `typographicBounds.rect`, not on the baseline
+  plus half the height. Touch reads the rectangles the renderer last drew; a reply still being
+  written can lag one frame. `Text.customAttribute` is what puts each link's mark on the layout:
+  the same mark set only on the attributed string never reached the renderer. `.accessibilityHidden`
+  and an accessibility label both left `Text`'s own static text, isolate marks and all, so a
+  marked run is drawn without `.link` and `accessibilityRepresentation` is the cleaned words.
+  Link elements on the UIKit touch view reached the tree for some links and not others, even
+  when that view had built every one; each link is a SwiftUI element on its rectangle instead,
+  rebuilt when the renderer writes the rectangles. A page label in a narrow table cell still wraps at
+  `breakable`'s points (`docs.` / `example.com/` / `write`).
 - **A text view's selection is the conversation's selection.** `SelectableTextView` clears its
   selection when it gives up first responder, so clicking another message or the box lets go of it
   as a web page would (except while its Reply field is open, `holdsSelection`), and a right-click outside the selection returns no menu so the message's own

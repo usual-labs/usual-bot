@@ -10,11 +10,18 @@
         private var lines: [InlineLinkHit.Line] = []
         private var drawn: [String: InlineLinkDisplay.Drawn] = [:]
 
+        /// Called on the main queue when the laid-out links change, so VoiceOver's elements
+        /// are rebuilt from the rectangles the renderer just wrote.
+        var onLayout: (() -> Void)?
+
         func replace(lines: [InlineLinkHit.Line], drawn: [String: InlineLinkDisplay.Drawn]) {
             lock.lock()
+            let changed = self.lines != lines
             self.lines = lines
             self.drawn = drawn
             lock.unlock()
+            guard changed else { return }
+            DispatchQueue.main.async { [weak self] in self?.onLayout?() }
         }
 
         func snapshot() -> (lines: [InlineLinkHit.Line], drawn: [String: InlineLinkDisplay.Drawn]) {
@@ -67,7 +74,8 @@
             let font = UIFont.systemFont(ofSize: size)
             var lines: [InlineLinkHit.Line] = []
             for line in layout {
-                let midY = line.origin.y + line.typographicBounds.rect.height / 2
+                let midY = InlineLinkHit.bandCenter(
+                    originY: line.origin.y, typographic: line.typographicBounds.rect)
                 var byId: [String: CGRect] = [:]
                 var baselines: [String: CGFloat] = [:]
                 for run in line {
@@ -127,10 +135,16 @@
                     .font(.system(size: metrics.symbol, weight: mark.weight))
                     .foregroundStyle(color)
                 let resolved = layer.resolve(symbol)
-                let box = CGSize(width: metrics.box, height: metrics.box)
+                let drawn = resolved.measure(in: CGSize(width: 80, height: 80))
+                // The slot is as wide as the widest ink. Each symbol's ink ends one gap
+                // before the label, so a narrow arrow leaves the same gap as a globe.
+                let ink = InlineLinkDisplay.symbolInk(
+                    of: mark.symbol, size: metrics.size, pull: mark.weight == .semibold)
+                let scale = ink.imageWidth > 0 ? drawn.width / ink.imageWidth : 1
+                let inkRight = (ink.minX + ink.width) * scale
                 let origin = CGPoint(
-                    x: rect.minX + metrics.bearing, y: baseline - middle - metrics.box / 2)
-                layer.draw(resolved, in: CGRect(origin: origin, size: box))
+                    x: rect.maxX - metrics.gap - inkRight, y: baseline - middle - drawn.height / 2)
+                layer.draw(resolved, at: origin, anchor: .topLeading)
             }
         }
 
@@ -160,28 +174,41 @@
         @State private var states: [TrackedLink: TrackedLinkStatus] = [:]
         @State private var pressed: String?
         @State private var store = InlineLinkLayoutStore()
+        /// Bumped when the renderer writes new link rectangles, so the spoken links rebuild.
+        @State private var layoutEpoch = 0
 
         var body: some View {
             let size = size ?? messageSize
             let shown = marked(
                 InlineLinkDisplay.shown(text, size: size, ink: ink, mine: mine, inCell: inCell, states: states))
             let drawn = drawnMap(shown)
+            let reading = InlineLinkDisplay.reading(shown)
             composed(shown, drawn: drawn, size: size)
                 .textRenderer(
                     InlineLinkRenderer(
                         store: store, drawn: drawn, size: size, ink: ink, dark: scheme == .dark,
                         pressed: pressed, states: states)
                 )
-                // The stored string holds the joiner and isolate marks; VoiceOver reads the
-                // label and the link elements on the overlay instead.
-                .accessibilityHidden(true)
+                // A label left the stored string, isolate marks and all, as the static text
+                // VoiceOver reads. The representation replaces that text; the links follow it.
+                .accessibilityRepresentation {
+                    Text(verbatim: reading)
+                }
                 .overlay {
                     InlineLinkTouchCatcher(
-                        store: store, pressed: $pressed, openURL: openURL, states: states, size: size,
-                        reading: InlineLinkDisplay.reading(shown))
+                        store: store, pressed: $pressed, openURL: openURL, states: states, size: size
+                    )
+                    .accessibilityHidden(true)
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(verbatim: InlineLinkDisplay.reading(shown)))
+                .overlay {
+                    InlineLinkSpokenLinks(
+                        store: store, reading: reading, openURL: openURL, epoch: layoutEpoch)
+                }
+                .onAppear {
+                    store.onLayout = { layoutEpoch += 1 }
+                    // The renderer may have written the rectangles before this callback was set.
+                    layoutEpoch += 1
+                }
                 .modifier(InlineLinkLookup(links: links(in: text), states: $states))
         }
 
@@ -208,17 +235,17 @@
             _ text: AttributedString, drawn: [String: InlineLinkDisplay.Drawn], size: CGFloat
         ) -> Text {
             var result = Text(verbatim: "")
-            let metrics = InlineLinkDisplay.Metrics(size: size)
             for run in text.runs {
                 if let mark = run[InlineLinkRunKey.self], mark.role == .icon {
                     result =
                         result
-                        + Text(Image(systemName: layoutSymbol(mark, drawn: drawn)))
-                        .font(.system(size: metrics.symbol, weight: mark.weight))
+                        + Text(Image(uiImage: slotImage(size: size)))
                         .foregroundStyle(.clear)
                         .customAttribute(mark)
                 } else if let mark = run[InlineLinkRunKey.self] {
-                    result = result + Text(AttributedString(text[run.range])).customAttribute(mark)
+                    // Text turns a `.link` into its own VoiceOver link, named with the isolate
+                    // marks. The overlay opens this link, so the run keeps no address.
+                    result = result + Text(withoutLink(text[run.range])).customAttribute(mark)
                 } else {
                     result = result + Text(AttributedString(text[run.range]))
                 }
@@ -232,32 +259,20 @@
             return found
         }
 
-        /// The widest symbol this link may show, so a state arriving does not change the slot.
-        private func layoutSymbol(
-            _ mark: InlineLinkRunAttribute, drawn: [String: InlineLinkDisplay.Drawn]
-        ) -> String {
-            guard let link = drawn[mark.id]?.link else { return mark.symbol }
-            let symbols: [String] =
-                switch link.kind {
-                case .page: ["globe"]
-                case .issue: ["smallcircle.filled.circle"]
-                case .pullRequest, .linearIssue:
-                    link.tracked.map { tracked in
-                        let states: [TrackedLinkStatus.State?] = [
-                            nil, .open, .draft, .merged, .closed, .triage, .backlog, .unstarted, .started,
-                            .completed, .canceled,
-                        ]
-                        return states.map { TrackedLinkChip.symbol(for: $0, link: tracked) }
-                    } ?? ["globe"]
-                }
-            return symbols.max(by: { symbolWidth($0, mark: mark) < symbolWidth($1, mark: mark) }) ?? mark.symbol
+        /// The run as drawn, without the address Text would offer as a link of its own.
+        private func withoutLink(_ slice: AttributedSubstring) -> AttributedString {
+            var piece = AttributedString(slice)
+            piece.link = nil
+            return piece
         }
 
-        private func symbolWidth(_ symbol: String, mark: InlineLinkRunAttribute) -> CGFloat {
-            let weight: UIImage.SymbolWeight = mark.weight == .semibold ? .semibold : .medium
-            let metrics = InlineLinkDisplay.Metrics(size: size ?? messageSize)
-            let config = UIImage.SymbolConfiguration(pointSize: metrics.symbol, weight: weight)
-            return UIImage(systemName: symbol, withConfiguration: config)?.size.width ?? 0
+        /// A clear image as wide as the reserved slot, so every label starts at one distance.
+        private func slotImage(size: CGFloat) -> UIImage {
+            let slot = InlineLinkDisplay.reservedSlot(size: size)
+            let height = InlineLinkDisplay.Metrics(size: size).box
+            let format = UIGraphicsImageRendererFormat.preferred()
+            format.opaque = false
+            return UIGraphicsImageRenderer(size: CGSize(width: slot, height: height), format: format).image { _ in }
         }
     }
 
@@ -268,7 +283,6 @@
         var openURL: OpenURLAction
         var states: [TrackedLink: TrackedLinkStatus]
         var size: CGFloat
-        var reading: String
 
         func makeUIView(context: Context) -> Catcher {
             let view = Catcher()
@@ -276,7 +290,6 @@
             view.openURL = openURL
             view.states = states
             view.size = size
-            view.reading = reading
             view.onPress = { pressed = $0 }
             return view
         }
@@ -286,7 +299,6 @@
             view.openURL = openURL
             view.states = states
             view.size = size
-            view.reading = reading
             view.onPress = { pressed = $0 }
         }
 
@@ -295,21 +307,19 @@
             var openURL: OpenURLAction?
             var states: [TrackedLink: TrackedLinkStatus] = [:]
             var size: CGFloat = 17
-            var reading = ""
             var onPress: ((String?) -> Void)?
             private var opener = InlineLinkOpen()
-            private var held: String?
+            /// The menu is up, or about to be: the fill stays until it is on screen.
+            private var menuUp = false
 
             override init(frame: CGRect) {
                 super.init(frame: frame)
                 backgroundColor = .clear
                 isAccessibilityElement = false
+                accessibilityElementsHidden = true
                 addInteraction(UIContextMenuInteraction(delegate: self))
                 let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
                 addGestureRecognizer(tap)
-                let hold = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
-                hold.minimumPressDuration = MessagePressTiming.hold
-                addGestureRecognizer(hold)
             }
 
             required init?(coder: NSCoder) { nil }
@@ -335,12 +345,13 @@
 
             override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
                 super.touchesEnded(touches, with: event)
-                onPress?(nil)
+                if !menuUp { onPress?(nil) }
             }
 
             override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
                 super.touchesCancelled(touches, with: event)
-                onPress?(nil)
+                // The menu takes the touch over: keep the fill until it is on screen.
+                if !menuUp { onPress?(nil) }
             }
 
             override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -356,18 +367,12 @@
                 openURL?(drawn.url)
             }
 
-            @objc private func held(_ gesture: UILongPressGestureRecognizer) {
-                if gesture.state == .began {
-                    held = hit(gesture.location(in: self))
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                }
-            }
-
             func contextMenuInteraction(
                 _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
             ) -> UIContextMenuConfiguration? {
                 guard let id = hit(location), let drawn = store?.snapshot().drawn[id] else { return nil }
-                held = id
+                menuUp = true
+                onPress?(id)
                 return UIContextMenuConfiguration(identifier: id as NSString, previewProvider: nil) { _ in
                     let header = InlineLinkDisplay.menuHeader(
                         url: drawn.url, written: drawn.written,
@@ -400,16 +405,47 @@
                 lift(configuration)
             }
 
-            /// The icon and label, lifted as a rounded platter.
+            func contextMenuInteraction(
+                _ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration,
+                animator: (any UIContextMenuInteractionAnimating)?
+            ) {
+                // The fill stays through the lift; it goes once the menu is on screen.
+                if let animator {
+                    animator.addCompletion { [weak self] in self?.onPress?(nil) }
+                } else {
+                    onPress?(nil)
+                }
+            }
+
+            func contextMenuInteraction(
+                _ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration,
+                animator: (any UIContextMenuInteractionAnimating)?
+            ) {
+                menuUp = false
+                onPress?(nil)
+            }
+
+            /// The icon and label, lifted as a rounded platter. The catcher itself is clear, so the
+            /// preview snapshots the view that draws the reply and shows only the link. The window
+            /// cannot be that view: a targeted preview needs a container.
             private func lift(_ configuration: UIContextMenuConfiguration) -> UITargetedPreview? {
-                guard let id = configuration.identifier as? String, let host = superview else { return nil }
+                guard let id = Self.linkID(configuration), var host = superview else { return nil }
+                while let parent = host.superview, !(parent is UIWindow) { host = parent }
                 let rects = store?.snapshot().lines.filter { $0.id == id }.map(\.rect) ?? []
-                guard var box = rects.first else { return nil }
-                for rect in rects.dropFirst() { box = box.union(rect) }
+                guard !rects.isEmpty else { return nil }
+                let path = UIBezierPath()
+                for rect in rects {
+                    path.append(UIBezierPath(roundedRect: convert(rect, to: host), cornerRadius: 4))
+                }
                 let parameters = UIPreviewParameters()
                 parameters.backgroundColor = .clear
-                parameters.visiblePath = UIBezierPath(roundedRect: box.insetBy(dx: -4, dy: -2), cornerRadius: 6)
+                parameters.visiblePath = path
                 return UITargetedPreview(view: host, parameters: parameters)
+            }
+
+            private static func linkID(_ configuration: UIContextMenuConfiguration) -> String? {
+                if let id = configuration.identifier as? String { return id }
+                return (configuration.identifier as? NSString).map(String.init)
             }
 
             private func hit(_ point: CGPoint) -> String? {
@@ -422,64 +458,11 @@
             private func windowRects() -> [CGRect] {
                 guard let store, let window else { return [] }
                 let band = InlineLinkDisplay.Metrics(size: size).band
-                return store.snapshot().lines.map {
-                    convert($0.rect.insetBy(dx: 0, dy: -((band - $0.height) / 2)), to: window)
+                return store.snapshot().lines.map { line in
+                    let rect = CGRect(
+                        x: line.rect.minX, y: line.midY - band / 2, width: line.rect.width, height: band)
+                    return convert(rect, to: window)
                 }
-            }
-
-            override var accessibilityElements: [Any]? {
-                get {
-                    let reply = UIAccessibilityElement(accessibilityContainer: self)
-                    reply.accessibilityLabel = reading
-                    reply.accessibilityFrameInContainerSpace = bounds
-                    reply.accessibilityTraits = .staticText
-                    var elements: [Any] = [reply]
-                    guard let store else { return elements }
-                    let drawn = store.snapshot().drawn
-                    var seen: [String: CGRect] = [:]
-                    for line in store.snapshot().lines {
-                        seen[line.id] = seen[line.id].map { $0.union(line.rect) } ?? line.rect
-                    }
-                    for (id, rect) in seen {
-                        guard let link = drawn[id] else { continue }
-                        let element = LinkElement(accessibilityContainer: self)
-                        element.accessibilityLabel = link.spoken
-                        element.accessibilityTraits = .link
-                        element.accessibilityFrameInContainerSpace = rect
-                        element.open = { [weak self] in self?.openURL?(link.url) }
-                        element.copy = { UIPasteboard.general.url = link.url }
-                        elements.append(element)
-                    }
-                    return elements
-                }
-                set {}
-            }
-        }
-
-        /// One link VoiceOver can swipe to, open, and copy.
-        private final class LinkElement: UIAccessibilityElement {
-            var open: (() -> Void)?
-            var copy: (() -> Void)?
-
-            override func accessibilityActivate() -> Bool {
-                open?()
-                return true
-            }
-
-            override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
-                get {
-                    [
-                        UIAccessibilityCustomAction(name: String(localized: "Open Link")) { [weak self] _ in
-                            self?.open?()
-                            return true
-                        },
-                        UIAccessibilityCustomAction(name: String(localized: "Copy Link")) { [weak self] _ in
-                            self?.copy?()
-                            return true
-                        },
-                    ]
-                }
-                set {}
             }
         }
     }
