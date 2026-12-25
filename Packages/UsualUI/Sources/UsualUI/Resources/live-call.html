@@ -56,8 +56,7 @@ let audible = false
 // Words came back from the call (either side): it's alive.
 let alive = false
 let spokenFrames = 0
-// The Bot was heard speaking, words or not: the watchdog stands down. Kept apart from `alive`,
-// which also decides whether an error ends the call.
+// The Bot was heard speaking, words or not: the watchdog stands down. Kept apart from `alive`.
 let voiceHeard = false
 let voiceFrames = 0
 // When you were first heard speaking, and when the greeting went out (`now()`), for the watchdog.
@@ -346,6 +345,21 @@ function delegation() {
   return { prompt: prompt || spoken.slice(-400), context: spoken }
 }
 
+// OpenAI's sign-in and limit names, from `type` and `code` nested or at the top level as this
+// page already reads them. Anything else is traced and the call goes on.
+function errorEnds(type, code) {
+  if (type === 'authentication_error' || code === 'invalid_api_key') return 'signin'
+  if (
+    type === 'insufficient_quota' ||
+    type === 'rate_limit_error' ||
+    code === 'insufficient_quota' ||
+    code === 'rate_limit_exceeded' ||
+    code === 'rate_limited'
+  )
+    return 'limit'
+  return ''
+}
+
 function handle(raw) {
   let event
   try {
@@ -393,14 +407,17 @@ function handle(raw) {
       const id = error.event_id || error.client_event_id || event.client_event_id || ''
       const rejected = (id && sentTypes.get(id)) || ''
       const refused = Boolean(rejected) || code === 'invalid_value' || error.type === 'invalid_request_error'
-      // Before any words came back the call can't be working; after, Hermes and the Live API carry
-      // on (a late append to a finished hand-off is refused on calls that are fine).
+      const kind = String(error.type || '')
+      const ends = errorEnds(kind, code)
+      // Before words, only a sign-in or limit error ends the call; a refusal and any other error
+      // are traced and the call goes on. After words, Hermes and the Live API carry on.
       post('error', {
         code,
-        kind: String(error.type || ''),
+        kind,
         rejected,
         refused,
-        fatal: !alive,
+        fatal: !alive && Boolean(ends),
+        ends,
         message: String(error.message || event.message || 'GPT-Live error'),
       })
       return

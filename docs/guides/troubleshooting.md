@@ -113,11 +113,12 @@ set one up there, then try again. On-device calls work without it.
 
 ### A GPT-Live call connects but nothing answers
 
-If no words come back within about 12 seconds of the greeting or of you first speaking, or GPT-Live
-reports an error before it has said anything, the call ends and says so. Until GPT-Live shows the
-call is live, you hear nothing from it, not even background hiss. Choose another engine in call settings, or call again. "A
-voice protocol Usual Bot doesn't know" means the gateway's Hermes is newer than this app: update
-Usual Bot.
+If no words come back within about 12 seconds of the greeting or of you first speaking, the call
+ends and says so. A sign-in error or a limit error before GPT-Live has said anything also ends
+the call; a refused request does not. Until GPT-Live shows the call is live, you hear nothing
+from it, not even background hiss. Sign in again, try later, or choose another engine in call
+settings. "A voice protocol Usual Bot doesn't know" means the gateway's Hermes is newer than
+this app: update Usual Bot.
 
 ### A call doesn't hear you
 
