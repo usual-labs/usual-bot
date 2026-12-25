@@ -203,8 +203,9 @@ struct DraftEditor: View {
     struct DraftEditorMacCover: View {
         var editor: DraftEditor
         var close: () -> Void
-        @Environment(\.colorScheme) private var colorScheme
         @State private var escapeMonitor: Any?
+        @State private var mouseMonitor: Any?
+        @State private var caretWatch: Timer?
 
         var body: some View {
             GeometryReader { geo in
@@ -213,7 +214,10 @@ struct DraftEditor: View {
                 let top: CGFloat = 60
                 let y = top + max((geo.size.height - top - 448) / 2, 0)
                 ZStack(alignment: .top) {
-                    Color.black.opacity(colorScheme == .dark ? 0.60 : 0.30)
+                    // The dim is the panel's scrim, `CommandPalette`'s `Color.black.opacity(0.4)`.
+                    // This clear layer takes the click that closes the editor.
+                    Color.clear
+                        .contentShape(Rectangle())
                         .ignoresSafeArea()
                         .onTapGesture(perform: close)
                     editor
@@ -229,11 +233,38 @@ struct DraftEditor: View {
                     close()
                     return nil
                 }
+                // The editor's caret lives in the field editor. A click on Close or the scrim
+                // moves focus first, so keep the last range while the panel is key.
+                DraftEditorCaret.remember()
+                mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+                    DraftEditorCaret.remember()
+                    return event
+                }
+                caretWatch = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
+                    Task { @MainActor in DraftEditorCaret.remember() }
+                }
             }
             .onDisappear {
                 if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
+                if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
+                caretWatch?.invalidate()
                 escapeMonitor = nil
+                mouseMonitor = nil
+                caretWatch = nil
             }
+        }
+    }
+
+    /// The editor's caret, kept across the click that closes it.
+    @MainActor enum DraftEditorCaret {
+        static var last: NSRange?
+
+        static func remember() {
+            // SwiftUI's TextEditor edits through the window's field editor, not a plain text view.
+            guard let panel = NSApp.keyWindow as? NSPanel,
+                let editor = panel.firstResponder as? NSTextView, editor.isFieldEditor
+            else { return }
+            last = editor.selectedRange()
         }
     }
 #endif

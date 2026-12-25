@@ -1,6 +1,12 @@
 import HermesKit
 import SwiftUI
 
+#if os(iOS)
+    import UIKit
+#elseif os(macOS)
+    import AppKit
+#endif
+
 /// The rounded message box shared by chats and rooms: a growing text field, Send, and Stop while
 /// something runs and the box is empty. In rooms, typing `@` suggests members to mention. On
 /// iPhone a chat's box opens up while you type: the text gets its own row, and its buttons a row
@@ -1698,30 +1704,126 @@ struct MessageBox: View {
 
     private func openEditor() {
         guard !editorOpen else { return }
+        #if os(macOS)
+            DraftEditorCaret.last = nil
+        #endif
         editorOpen = true
         focused = false
     }
 
     private func closeEditor() {
-        // Focusing the box selects its whole draft. Put the caret back where the editor left it.
-        let kept = selection ?? TextSelection(insertionPoint: text.endIndex)
+        // Focusing the box selects its whole draft. Put the caret back where the editor left it,
+        // with any selection collapsed to its end, and scroll so that caret is on screen.
+        #if os(macOS)
+            let panelCaret = DraftEditorCaret.last ?? editorCaret()
+            let window = input.window
+        #else
+            let panelCaret = phoneEditorCaret()
+        #endif
+        let kept = collapsedSelection(panelCaret: panelCaret)
         editorOpen = false
         focused = true
         selection = kept
         Task { @MainActor in
-            for _ in 0..<8 {
-                await Task.yield()
+            // AppKit selects the whole draft as the box takes focus, and can do it after the
+            // first turn. Keep the caret until that selection has landed.
+            for _ in 0..<12 {
                 selection = kept
                 #if os(macOS)
-                    if let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isFieldEditor {
-                        let end = (editor.string as NSString).length
-                        if editor.selectedRange().length > 0 {
-                            let at = min(editor.selectedRange().location, end)
-                            editor.setSelectedRange(NSRange(location: at == 0 ? end : at, length: 0))
-                        }
-                    }
+                    restoreBoxCaret(kept, panelCaret: panelCaret, in: window)
+                #else
+                    restorePhoneCaret(kept)
                 #endif
+                try? await Task.sleep(for: .milliseconds(15))
             }
+        }
+    }
+
+    /// A selection in the editor becomes a caret at its end.
+    private func collapsedSelection(panelCaret: NSRange?) -> TextSelection {
+        if let panelCaret {
+            let end = min(panelCaret.location + panelCaret.length, text.utf16.count)
+            let index = text.utf16.index(text.utf16.startIndex, offsetBy: end)
+            if let same = index.samePosition(in: text) {
+                return TextSelection(insertionPoint: same)
+            }
+        }
+        guard let selection else { return TextSelection(insertionPoint: text.endIndex) }
+        switch selection.indices {
+        case .selection(let range):
+            return TextSelection(insertionPoint: range.upperBound)
+        default:
+            return selection
+        }
+    }
+
+    #if os(macOS)
+        /// The editor panel's caret, before the panel closes.
+        private func editorCaret() -> NSRange? {
+            // SwiftUI's TextEditor edits in the field editor. A click on Close or the scrim
+            // moves focus first, and the cover has already kept that range.
+            for child in input.window?.childWindows ?? [] {
+                if let editor = child.firstResponder as? NSTextView, editor.isFieldEditor {
+                    return editor.selectedRange()
+                }
+            }
+            return DraftEditorCaret.last
+        }
+
+        private func restoreBoxCaret(_ kept: TextSelection, panelCaret: NSRange?, in window: NSWindow?) {
+            let window = window ?? input.window ?? NSApp.keyWindow
+            window?.makeKey()
+            guard let editor = window?.firstResponder as? NSTextView, editor.isFieldEditor else { return }
+            let end = (editor.string as NSString).length
+            let at = caretOffset(kept, panelCaret: panelCaret, limit: end)
+            editor.setSelectedRange(NSRange(location: at, length: 0))
+            editor.scrollRangeToVisible(NSRange(location: at, length: 0))
+        }
+    #else
+        private func restorePhoneCaret(_ kept: TextSelection) {
+            guard let editor = phoneField() else { return }
+            let end = (editor.text as NSString).length
+            let at = caretOffset(kept, panelCaret: nil, limit: end)
+            editor.selectedRange = NSRange(location: at, length: 0)
+            editor.scrollRangeToVisible(editor.selectedRange)
+        }
+
+        /// The sheet's caret, before it closes.
+        private func phoneEditorCaret() -> NSRange? {
+            phoneField()?.selectedRange
+        }
+
+        private func phoneField() -> UITextView? {
+            for scene in UIApplication.shared.connectedScenes {
+                guard let windows = (scene as? UIWindowScene)?.windows else { continue }
+                for window in windows {
+                    if let found = Self.phoneText(in: window), found.isFirstResponder, found.text == text {
+                        return found
+                    }
+                }
+            }
+            return nil
+        }
+
+        private static func phoneText(in view: UIView) -> UITextView? {
+            if let text = view as? UITextView { return text }
+            for child in view.subviews {
+                if let found = phoneText(in: child) { return found }
+            }
+            return nil
+        }
+    #endif
+
+    private func caretOffset(_ kept: TextSelection, panelCaret: NSRange?, limit: Int) -> Int {
+        if let panelCaret { return min(panelCaret.location + panelCaret.length, limit) }
+        switch kept.indices {
+        case .selection(let range):
+            return min(text.utf16.distance(from: text.utf16.startIndex, to: range.upperBound), limit)
+        case .multiSelection(let ranges):
+            guard let last = ranges.ranges.last else { return limit }
+            return min(text.utf16.distance(from: text.utf16.startIndex, to: last.upperBound), limit)
+        @unknown default:
+            return limit
         }
     }
 
