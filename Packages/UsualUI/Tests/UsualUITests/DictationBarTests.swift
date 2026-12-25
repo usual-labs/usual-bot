@@ -38,6 +38,45 @@ import Testing
         #expect(DictationBar.words("Check", state: .listening, live: false) == .words)
     }
 
+    @Test func theStopHintIsOfferedOnTheFirstThreeTapTakes() {
+        for seen in 0..<3 {
+            #expect(
+                DictationBar.words(
+                    "", state: .listening, live: true, talking: false, slidAway: false, takesSeen: seen, bar: true)
+                    == .stopHint)
+        }
+        #expect(
+            DictationBar.words(
+                "", state: .listening, live: true, talking: false, slidAway: false, takesSeen: 3, bar: true)
+                == .none)
+        #expect(DictationBar.offersStopHint(seen: 0))
+        #expect(DictationBar.offersStopHint(seen: 2))
+        #expect(!DictationBar.offersStopHint(seen: 3))
+    }
+
+    @Test func theStopHintIsNeverOnAHoldAGatewayThatCantStreamOrTheMac() {
+        #expect(
+            DictationBar.words(
+                "", state: .listening, live: true, talking: true, slidAway: false, takesSeen: 0, bar: true)
+                == .hold(.send))
+        #expect(
+            DictationBar.words(
+                "", state: .listening, live: false, talking: false, slidAway: false, takesSeen: 0, bar: true)
+                == .hint)
+        #expect(
+            DictationBar.words(
+                "", state: .listening, live: true, talking: false, slidAway: false, takesSeen: 0, bar: false)
+                == .none)
+        #expect(
+            DictationBar.words(
+                "Can you", state: .listening, live: true, talking: false, slidAway: false, takesSeen: 0, bar: true)
+                == .words)
+        #expect(
+            DictationBar.words(
+                "", state: .starting, live: true, talking: false, slidAway: false, takesSeen: 0, bar: true)
+                == .preparing)
+    }
+
     @Test func outsideATakeTheRowsKeyIsTheTakesAlone() {
         let row = { (active: Bool, says: Bool, running: Bool) in
             DictationBar.Row(
