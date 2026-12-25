@@ -91,6 +91,15 @@ public struct RootView<ConnectOptions: View, GatewayMenu: View>: View {
                     if !Task.isCancelled { showsPlugins = true }
                 }
             #endif
+            #if DEBUG
+                // USUALBOT_OPEN_SETTINGS=voice opens Settings on Voice, for stills.
+                .task(id: model.isSignedIn) {
+                    guard model.isSignedIn,
+                        ProcessInfo.processInfo.environment["USUALBOT_OPEN_SETTINGS"] == "voice"
+                    else { return }
+                    showSettings()
+                }
+            #endif
             // After a gateway's first sign-in here (`AppModel.youreIn`).
             .sheet(isPresented: youreIn) {
                 YoureInSheet(model: model) { model.youreIn = nil }

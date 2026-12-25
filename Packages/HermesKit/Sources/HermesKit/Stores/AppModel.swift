@@ -46,12 +46,18 @@ public final class AppModel {
     @ObservationIgnored var lastRosterRead: ContinuousClock.Instant?
     /// The agents and rooms the gateway reports, in its own terms. Show `sidebarContacts` instead.
     public internal(set) var contacts: [Contact] = [] {
-        didSet { nameRoomMembers() }
+        didSet {
+            nameRoomMembers()
+            syncVoiceBots()
+        }
     }
     /// Bots hidden from the sidebar, here or in the official app. They still work, and still reply
     /// in rooms; Settings lists them to show again.
     public internal(set) var hiddenBots: [Contact] = [] {
-        didSet { nameRoomMembers() }
+        didSet {
+            nameRoomMembers()
+            syncVoiceBots()
+        }
     }
     /// The Advanced view rather than the Simple one (`AppView`). The app sets it from the setting,
     /// so the chat list follows a change at once.
@@ -248,6 +254,11 @@ public final class AppModel {
     @ObservationIgnored var appLists: [Contact.ID: MCPServerList] = [:]
     @ObservationIgnored var connectorLists: [Contact.ID: ConnectorList] = [:]
     @ObservationIgnored var allowLists: [Contact.ID: AlwaysAllowList] = [:]
+    /// Every Bot's gateway voice and dictation, for Settings › Voice.
+    public let voice: AllBotsVoice
+    /// Stills: Settings › Voice writes or confirms as soon as it opens.
+    public var demoVoiceWriteOnOpen = false
+    public var demoVoiceConfirmOnOpen = false
     /// Bots made, renamed, re-pictured or deleted here that a roster read may not show yet.
     @ObservationIgnored var rosterHolds = RosterHolds()
     /// Where Bots renamed on the gateway (`hermes profile rename`) went, old ID to new, so whatever
@@ -444,6 +455,7 @@ public final class AppModel {
         shared = SharedInbox(container: share)
         // The real app's is the Keychain; the demo's and the tests' are kept in memory.
         lock = AppLock(store: lockStore ?? MemoryAppLockStore())
+        voice = AllBotsVoice(auth: { nil }, isOnline: { false })
         let active = list.activeAddress
         gatewayInput = active?.baseURL.absoluteString ?? ""
         isRestoring = active != nil
@@ -458,6 +470,9 @@ public final class AppModel {
             try await BotMetaWrite.setPinned(isPinned, profile: profile, on: channel)
         }
         watchSnoozes()
+        voice.bind(
+            auth: { [weak self] in self?.auth },
+            isOnline: { [weak self] in self?.link.isOnline == true })
     }
 
     /// Resumes the saved session, if this device has one.
@@ -1285,6 +1300,7 @@ public final class AppModel {
         let agents = all.filter { !hidden.contains($0.id) }
         contacts = agents + (await refreshRooms(on: channel) ?? contacts.filter { $0.kind != .agent })
         sections.reconcile(contacts)
+        refreshVoiceIfLoaded()
         rosterReads += 1
         lastRosterRead = .now
         settlePauses()
