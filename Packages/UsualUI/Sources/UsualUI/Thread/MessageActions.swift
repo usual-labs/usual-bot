@@ -131,6 +131,9 @@ struct MessageRow<Content: View>: View {
     @State private var picking = false
     /// What detection found in `text`, once it has run.
     @State private var detected: DetectedTextFound?
+    #if os(macOS)
+        @Environment(\.windowZoom) private var zoom
+    #endif
     #if os(iOS)
         @State private var menuShown = false
         @State private var pressing = false
@@ -151,14 +154,14 @@ struct MessageRow<Content: View>: View {
 
     @ViewBuilder private var row: some View {
         #if os(macOS)
-            // As in Grok Bot, the bar sits beside the message: right of a reply, left of your
-            // bubble. Its slot is always there, so nothing moves when it appears. Padding and an
-            // overlay rather than a stack with a spacer: a stack measures each message several
-            // ways to share out the room, which made opening a long chat slow.
-            // The slot grows with the zoom, as the bar does: at a fixed width a zoomed-in bar
+            // The bar sits left of your bubble, in a slot beside it, and under a reply, which has
+            // the column's full width: in the gap to what comes next, which the reply makes sure
+            // is tall enough. Never over words. The room is always there, so nothing moves when
+            // the bar appears. Padding and an overlay rather than a stack with a spacer: a stack
+            // measures each message several ways to share out the room, which made opening a long
+            // chat slow.
+            // The room grows with the zoom, as the bar does: at a fixed width a zoomed-in bar
             // spilled over the bubble.
-            // Replies use the column's full width, so their bar overlays the leading side of the
-            // first line and takes no slot. Yours keep the slot on the left of the bubble.
             let slot: CGFloat = actions == nil || !isMine ? 0 : barWidth + 6
             // The whole rectangle answers a right-click, from a background: a content shape on the
             // message itself would also stop clicks on what reaches past it, as Reply over a
@@ -166,20 +169,18 @@ struct MessageRow<Content: View>: View {
             message
                 .background { Color.clear.contentShape(Rectangle()) }
                 .contextMenu { if let actions { menu(actions) } }
-                .padding(isMine ? .leading : .trailing, slot)
-                // Level with the message's middle, not with its reactions' too.
-                .overlay(
-                    alignment: Alignment(
-                        horizontal: .leading, vertical: isMine ? .messageMiddle : .firstTextBaseline)
-                ) { barSlot }
-                // Near the message shows the bar: its slot, hidden bar and all, and a margin on
-                // the other side. Not above or below, where it would reach the next message and
-                // show two bars at once.
+                .padding(.leading, slot)
+                .overlay(alignment: barAlignment) { placedBar }
+                // Near the message shows the bar: where the bar goes, hidden bar and all, and a
+                // margin on the outer side. No further above or below, where it would reach the
+                // next message and show two bars at once.
                 .background {
                     Color.clear
                         .padding(isMine ? .trailing : .leading, -Self.nearMargin)
+                        .padding(.bottom, isMine ? 0 : -barHeight)
                         .onPointer(hoverMessage)
                 }
+                .padding(.bottom, actions == nil || isMine ? 0 : Theme.replyBarRoom(for: zoom))
                 .padding(isMine ? .leading : .trailing, isMine ? 70 : 0)
                 // A two-finger swipe to the left shows every message's time (`TimeSwipe`).
                 .modifier(RevealSlide(moves: isMine))
@@ -373,6 +374,23 @@ struct MessageRow<Content: View>: View {
     #if os(macOS)
         private static var defaultBarWidth: CGFloat { 164 }
         @Zoomed private var barWidth: CGFloat = Self.defaultBarWidth
+        /// Under a reply, the gap's height; beside your bubble there's room for more.
+        private var defaultBarHeight: CGFloat { isMine ? 28 : Theme.replyBarHeight }
+        private var barHeight: CGFloat { Theme.zoomed(defaultBarHeight, for: zoom) }
+        /// From a bar button's edge to its icon.
+        @Zoomed private var barIconInset: CGFloat = 7
+        /// Yours is level with the message's middle, not with its reactions' too.
+        private var barAlignment: Alignment {
+            isMine ? Alignment(horizontal: .leading, vertical: .messageMiddle) : .bottomLeading
+        }
+
+        /// A reply's starts where the message ends, its first icon on the words' edge.
+        private var placedBar: some View {
+            barSlot
+                .padding(.leading, isMine ? 0 : bubbleInset - barIconInset)
+                .alignmentGuide(.bottom) { $0[isMine ? .bottom : .top] }
+        }
+
         /// How far beside the message, away from the bar, the pointer still counts as on it.
         private static var nearMargin: CGFloat { 24 }
 
@@ -390,16 +408,16 @@ struct MessageRow<Content: View>: View {
                             WhileActive(always: picking, animation: .easeOut(duration: 0.12)) {
                                 bar(actions)
                                     .onPointer { overBar = $0 }
+                                    .testFrame("messageBar")
                             }
                         }
                         .transition(.opacity)
                     }
                 }
                 .animation(.easeOut(duration: 0.12), value: hovered)
-                // Room for all three buttons and the time, so every reply wraps at the same width.
-                // A fixed size, so the bar coming and going as the pointer passes doesn't lay the
-                // conversation out again.
-                .zoomedFrame(width: Self.defaultBarWidth, height: 28, alignment: .leading)
+                // Room for all three buttons and the time. A fixed size, so the bar coming and
+                // going as the pointer passes doesn't lay the conversation out again.
+                .zoomedFrame(width: Self.defaultBarWidth, height: defaultBarHeight, alignment: .leading)
             }
         }
 
@@ -435,7 +453,7 @@ struct MessageRow<Content: View>: View {
                     pinButton(actions)
                     rewindButtons(actions)
                 } label: {
-                    Image(systemName: "ellipsis").zoomedFrame(width: 28, height: 28)
+                    Image(systemName: "ellipsis").zoomedFrame(width: 28, height: defaultBarHeight)
                 }
                 .menuStyle(.button)
                 .buttonStyle(.bare)
@@ -460,7 +478,7 @@ struct MessageRow<Content: View>: View {
 
         private func barButton(_ systemImage: String, _ label: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {
-                Image(systemName: systemImage).zoomedFrame(width: 28, height: 28)
+                Image(systemName: systemImage).zoomedFrame(width: 28, height: defaultBarHeight)
             }
             .buttonStyle(.bare)
             .tip(label)

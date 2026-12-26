@@ -3,10 +3,10 @@
     import SwiftUI
 
     /// One side panel's slide, read on every frame by everything that moves with it: the chat,
-    /// the panel, and the round buttons at the chat's trailing end (`slidesWithPanelEdge`). Each
-    /// works out where it is from the same start and the same curve, so nothing drifts. With
-    /// SwiftUI animations instead, the buttons in the header's bar started theirs later than the
-    /// chat's and slid under the panel, and the panel's glass buttons didn't show mid-slide.
+    /// the panel, and the name centred over the chat (`slidesWithPaneCentre`). Each works out where
+    /// it is from the same start and the same curve, so nothing drifts. With SwiftUI animations
+    /// instead, what was in the header's bar started its own later than the chat's, and the
+    /// panel's glass buttons didn't show mid-slide.
     @MainActor @Observable final class SlideClock {
         /// Counts the slides that have ended, so what reads `isSliding` hears the end. The start
         /// needs no signal: `turn` runs in the body that turns, so its frames start in that same
@@ -145,10 +145,11 @@
             Self.offset(openness: openness(at: time), presented: presented, distance: chatDistance)
         }
 
-        /// What sits at the chat's trailing end moves beyond the chat, as far as the panel's edge.
-        func edgeOffset(at time: CFTimeInterval) -> CGFloat {
+        /// What's centred on the pane moves half as far as the panel. In a chat narrower than its
+        /// column the messages move less than that, or not at all, so this is the rest of the way.
+        func centreOffset(at time: CFTimeInterval) -> CGFloat {
             Self.offset(
-                openness: openness(at: time), presented: presented, distance: panelDistance - chatDistance)
+                openness: openness(at: time), presented: presented, distance: panelDistance / 2 - chatDistance)
         }
 
         /// Laid out for an open panel, a view `distance` further while it's closed; laid out for
@@ -185,20 +186,20 @@
     }
 
     extension View {
-        /// At the chat's trailing end: moves with the side panel's edge as it opens or closes,
-        /// further than the chat does.
-        func slidesWithPanelEdge() -> some View {
-            modifier(SlidesWithPanelEdge())
+        /// Centred on the chat's pane: slides from its old centre to its new one as a side panel
+        /// opens or closes, however far the messages move.
+        func slidesWithPaneCentre() -> some View {
+            modifier(SlidesWithPaneCentre())
         }
     }
 
-    private struct SlidesWithPanelEdge: ViewModifier {
+    private struct SlidesWithPaneCentre: ViewModifier {
         @Environment(\.slideClock) private var slide
 
         func body(content: Content) -> some View {
             let clock = slide?.clock
             TimelineView(.animation(paused: clock?.isSliding != true)) { _ in
-                content.offset(x: clock?.edgeOffset(at: CACurrentMediaTime()) ?? 0)
+                content.offset(x: clock?.centreOffset(at: CACurrentMediaTime()) ?? 0)
             }
         }
     }

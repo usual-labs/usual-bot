@@ -10,6 +10,8 @@
         /// The chat, given whether the profile is open and what opens and closes it.
         @ViewBuilder let chat: (_ showsProfile: Binding<Bool>, _ toggle: (() -> Void)?) -> Chat
         @AppStorage("showsProfile") private var showsProfile = false
+        /// The profile's buttons act on the chat beside it.
+        @State private var controls = ChatControls()
 
         var body: some View {
             let panel = profile { showsProfile = false }
@@ -23,6 +25,7 @@
                 } panel: {
                     panel
                 }
+                .environment(\.chatControls, controls)
                 // The toggle's own update, not the slide's first moved frame (`FrameMark`).
                 .onChange(of: showsProfile) { _, open in
                     FrameMark.untilFrame(open ? "panel.profile_open" : "panel.profile_close")

@@ -21,6 +21,21 @@
             #expect(opening(0.5) - closing(0.5) == 195)
         }
 
+        /// In a chat narrower than its column the messages don't move, and the name over them still
+        /// slides from the old centre to the new.
+        @Test func theNameSlidesHalfAsFarAsThePanelHoweverFarTheMessagesDo() {
+            for messages: CGFloat in [0, 80, 195] {
+                let clock = SlideClock(presented: false, duration: 0.4)
+                clock.panelDistance = 390
+                clock.chatDistance = messages
+                let now = CACurrentMediaTime()
+                clock.turn(to: true, at: now)
+                #expect(clock.chatOffset(at: now) + clock.centreOffset(at: now) == 195)
+                clock.startSlide(at: now)
+                #expect(clock.chatOffset(at: now + 1) + clock.centreOffset(at: now + 1) == 0)
+            }
+        }
+
         @Test func theSlideWaitsForTheFrameThatTurnedThenArrives() async {
             let clock = SlideClock(presented: false, duration: 0.4)
             clock.panelDistance = 390
@@ -30,7 +45,8 @@
             // Laid out open already, everything still where it was.
             #expect(clock.panelOffset(at: now + 1) == 390)
             #expect(clock.chatOffset(at: now + 1) == 195)
-            #expect(clock.edgeOffset(at: now + 1) == 195)
+            // The messages carry the name along with them the whole way.
+            #expect(clock.centreOffset(at: now + 1) == 0)
             clock.begin()
             #expect(clock.isSliding)
             await waitFor { clock.progress(at: CACurrentMediaTime()) > 0 }

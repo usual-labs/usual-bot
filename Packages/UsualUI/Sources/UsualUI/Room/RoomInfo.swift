@@ -39,6 +39,8 @@ struct RoomPanel: View {
     var hidden: Set<Contact.ID> = []
     /// Every Bot on this gateway, hidden ones included, for Change Members.
     var everyone: [Contact] = []
+    /// The room's Find, for the Mac panel's •••.
+    let finder: ChatFinder
 
     @Environment(\.roomEditing) private var editing
     @Environment(\.botDirectory) private var directory
@@ -96,6 +98,9 @@ struct RoomPanel: View {
             }
         }
         #if os(macOS)
+            .overlay(alignment: .topTrailing) {
+                SidePanelMenu { RoomMoreItems(chat: room.id, finder: finder, isReady: thread.phase == .ready) }
+            }
             // Kept built while closed: what was under way goes with the close, or another room.
             .onChange(of: shown) { if !shown { putAway() } }
             .onChange(of: room.id) { putAway() }

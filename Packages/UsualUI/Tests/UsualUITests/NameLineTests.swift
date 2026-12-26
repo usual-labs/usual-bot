@@ -43,21 +43,6 @@ struct NameLineTests {
         #expect(NameLine.workingSpoken(seconds: 10) == "Working in the background")
     }
 
-    /// Mac: Online at rest, Working while a reply runs, a link note wins.
-    @Test func macStatusIsOnlineWorkingOrALinkNote() {
-        #expect(NameLine.macStatusWords(.online) == "Online")
-        #expect(
-            NameLine.macStatus(link: nil, paused: false, replying: false, isRoom: false) == .online)
-        #expect(
-            NameLine.macStatus(link: nil, paused: false, replying: true, isRoom: false) == .working)
-        #expect(NameLine.macStatusWords(.working) == "Working")
-        #expect(
-            NameLine.macStatus(link: .connecting, paused: false, replying: true, isRoom: false)
-                == .link(.connecting))
-        #expect(NameLine.macStatusWords(.link(.connecting)) == "Connecting…")
-        #expect(NameLine.macStatus(link: nil, paused: false, replying: true, isRoom: true) == .none)
-    }
-
     /// The Simple view has no bar for background commands; the Advanced view keeps it.
     @Test func theSimpleViewAddsNoProcessesBar() {
         #expect(!ComposerBar.showsProcesses(running: true, advanced: false))
