@@ -8,7 +8,7 @@
 
     /// A kept chat or room hidden at its end, then shown again after unread replies arrived.
     /// On `main` it opens at the NEW line, with that line's row built and the divider above it.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct RowsBackHiddenTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct RowsBackHiddenTests {
         private let window = FocusWindow.make(width: 900, height: 700)
         private let sight = ConversationSight(shown: true)
         private let built = Built()

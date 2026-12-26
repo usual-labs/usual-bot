@@ -5,7 +5,7 @@ import Testing
 @testable import UsualUI
 
 /// Gateway-call Speed: the time-pitch node's rate and bypass, a rebuilt graph, and when speech ends.
-@Suite(.serialized, .timeLimit(.minutes(6)))
+@Suite(.serialized, .hostedTimeLimit)
 struct CallAudioSpeedTests {
     private func withSpeed(_ speed: Double, _ body: () throws -> Void) rethrows {
         let previous = UserDefaults.standard.object(forKey: CallSettings.speedKey)

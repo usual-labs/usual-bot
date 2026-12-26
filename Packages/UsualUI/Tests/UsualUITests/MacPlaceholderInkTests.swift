@@ -7,7 +7,7 @@
     @testable import UsualUI
 
     /// Mac Find and ⌘K keep the system's field, coloured so the placeholder reads at 4.5:1.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6)), .focusTurn)
+    @MainActor @Suite(.serialized, .hostedTimeLimit, .focusTurn)
     struct MacPlaceholderInkTests {
         private struct Pane: View {
             let finder: ChatFinder

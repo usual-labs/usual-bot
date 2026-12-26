@@ -7,7 +7,7 @@ import Testing
 
 /// The box's videos go one at a time, the others waiting, and a room's message has its 25 MB in
 /// all. Exports and loads here are stand-ins the test lets finish.
-@MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct PreparingVideosTests {
+@MainActor @Suite(.serialized, .hostedTimeLimit) struct PreparingVideosTests {
     /// Exports that wait until the test finishes them, by the video's name.
     final class Exports: Sendable {
         let calls = Mutex<[(name: String, budget: Int)]>([])

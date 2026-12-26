@@ -10,7 +10,7 @@
     /// The Mac's call is a tray in the message box's glass (`CallTray`): a 44 pt band over the
     /// box's row, which stays as it was, the chat moving up by exactly the band. And the call's
     /// time, which belongs to the call, not to whichever engine runs it.
-    @MainActor @Suite(.timeLimit(.minutes(6))) struct CallTrayTests {
+    @MainActor @Suite(.hostedTimeLimit) struct CallTrayTests {
         /// A call that never reaches a microphone.
         @MainActor @Observable final class FakeCall: CallEngine, CallHearing {
             let thread: ChatThread

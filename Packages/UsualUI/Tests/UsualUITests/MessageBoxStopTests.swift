@@ -9,7 +9,7 @@
     /// Mac chat, while a reply runs: Stop is the box's corner button. With a draft the mic, Queue
     /// and Send sit left of it, apart, even in the narrowest chat; with files only Queue can take
     /// them, and Stop keeps the corner.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct MessageBoxStopTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct MessageBoxStopTests {
         @Observable final class Draft {
             var text = ""
             var attachments: [HermesKit.Attachment] = []

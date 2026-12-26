@@ -9,7 +9,7 @@
 
     /// How a Mac call ends: its line goes to its own chat however it ends, nothing starts after a
     /// hang-up, and a pointer the tray slid things under presses nothing until it moves.
-    @MainActor @Suite(.timeLimit(.minutes(6))) struct CallTrayEndingTests {
+    @MainActor @Suite(.hostedTimeLimit) struct CallTrayEndingTests {
         typealias FakeCall = CallTrayTests.FakeCall
 
         private func calls(_ thread: ChatThread) -> Int {

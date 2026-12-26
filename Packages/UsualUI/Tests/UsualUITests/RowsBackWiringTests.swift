@@ -8,7 +8,7 @@
 
     /// `ConversationScroll.apply` on a real Mac scroll view: coming back to the end, a short
     /// scroll away and back, a drop then a hard scroll up, and a hand on the scroll during a drop.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct RowsBackWiringTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct RowsBackWiringTests {
         private let model = AppModel.demo()
         private let finder = ChatFinder()
         private let window = FocusWindow.make(width: 900, height: 700)

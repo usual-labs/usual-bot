@@ -8,7 +8,7 @@
 
     /// A hosted Mac chat: a press of Load earlier messages keeps the row in sight where it was,
     /// and a scroll from the end to the top of the window moves only by the scroll itself.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct LoadEarlierWiringTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct LoadEarlierWiringTests {
         private let model = AppModel.demo()
         private let finder = ChatFinder()
         private let window = FocusWindow.make(width: 900, height: 700)

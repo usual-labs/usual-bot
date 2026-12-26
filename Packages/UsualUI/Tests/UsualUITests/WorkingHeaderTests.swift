@@ -12,7 +12,7 @@
     ///
     /// One window, as `ThreadPane` hosts a chat. Stop is pressed through the button's
     /// accessibility action, not a mouse click: a click here waits on AppKit's tracking.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct WorkingHeaderTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct WorkingHeaderTests {
         @MainActor final class Frames {
             var each: [String: CGRect] = [:]
         }
@@ -158,7 +158,7 @@
 
     /// The capsule round the name is as wide for any verb and any time, so it changes width as a
     /// reply starts and ends and not in between.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct ReplyNameWidthTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct ReplyNameWidthTests {
         @MainActor final class Frames {
             var each: [String: CGRect] = [:]
         }

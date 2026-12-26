@@ -62,6 +62,17 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Tests
 
+- **GitHub's macOS runners have Reduce Motion and Reduce Transparency on** (runner-images
+  `configure-system.sh`). A UsualUI test that expects an animation fails there every time and
+  passes on a Mac with them off, which looks like a race: `RoutineOutputToggleTests` was red four
+  runs in a row (26 December 2026). Read `NSWorkspace.shared.accessibilityDisplayShouldReduceMotion`
+  and expect what the view does under it. SwiftUI's `accessibilityReduceMotion` can't be set on a view.
+- **In a parallel run, a UsualUI time limit counts the whole run.** Every suite starts in the
+  first second and waits for the one main actor, so a test of a few seconds reported 365 s and ran
+  out of its 6 minutes once the run passed 6 minutes (478 s on CI, 26 December 2026). Run one at a
+  time it took the same 477.5 s, so `scripts/check.sh` runs UsualUI with `--no-parallel`, and
+  `.hostedTimeLimit` is set from each test's own time. A run-loop turn inside a test also runs other
+  suites' work, so a test can't time an animation by spinning the run loop in a parallel run.
 - **A test that replaces a shared class reference races every other test that reads it.**
   `Diagnostics.recorder` is read by every `Trace` line on any thread, and the tests swap it while
   the rest of the package runs. A freed one killed HermesKit's test process with signal 10, 56 s in,

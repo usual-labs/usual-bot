@@ -9,7 +9,7 @@ import WebKit
 
 /// Hang up while a call is still connecting: nothing starts afterwards, the microphone stays
 /// shut, and a later call still comes up once. Fakes only; no real gateway or microphone.
-@MainActor @Suite(.timeLimit(.minutes(6)))
+@MainActor @Suite(.hostedTimeLimit)
 struct CallSessionHangUpTests {
     /// The gateway answering slowly, as Hermes's status route can.
     @MainActor final class Gate {

@@ -84,7 +84,7 @@ struct ReplyFieldTests {
 
 #if os(macOS)
     /// While Reply is open, a narrower window gives the popover a new placement.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct ReplyPopoverResizeTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct ReplyPopoverResizeTests {
         private let words =
             "The nightly job rebuilds the search index from the last two days of changes on the right."
         private let window = FocusWindow.make(width: 800, height: 240)
