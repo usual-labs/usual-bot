@@ -19,8 +19,9 @@ import Testing
         #expect(DictationBar.fill(.transcribing, sending: false) == .transcribing)
         #expect(DictationBar.fill(.listening, sending: true) == .sending)
         #expect(DictationBar.fill(.transcribing, sending: true) == .sending)
-        // Stop's words are in: "Transcribing…" goes then, not when the keys are up.
-        #expect(DictationBar.fill(.transcribing, sending: false, wordsIn: true) == .bars)
+        // Stop's words are in: the bar stays on "Transcribing…" until the keys take it to typing,
+        // and never goes back to the waveform and Stop.
+        #expect(DictationBar.fill(.transcribing, sending: false, wordsIn: true) == .transcribing)
     }
 
     @Test func theWordsRowShowsWordsOrTheHint() {

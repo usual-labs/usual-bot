@@ -49,8 +49,8 @@ import SwiftUI
         if let waitingForUnlock { center.removeObserver(waitingForUnlock) }
         waitingForUnlock = nil
         if readable {
-            Diagnostics.restore(settings: headerSettings, defaults: defaults)
             CrashReports.start(defaults: defaults)
+            Diagnostics.restore(settings: headerSettings, defaults: defaults)
         } else {
             unlockDefaults = defaults
             waitingForUnlock = center.addObserver(
@@ -91,8 +91,8 @@ import SwiftUI
         let defaults = unlockDefaults
         center.removeObserver(waitingForUnlock)
         self.waitingForUnlock = nil
-        Diagnostics.restore(settings: headerSettings, defaults: defaults)
         CrashReports.start(defaults: defaults)
+        Diagnostics.restore(settings: headerSettings, defaults: defaults)
         CrashReports.retryPastPayloads()
         if launchFinished {
             Diagnostics.launched(defaults: defaults)
@@ -107,6 +107,8 @@ import SwiftUI
                 $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive
             }
             guard app.applicationState == .background, !front, !appReady else { return }
+            Diagnostics.launchState = "background"
+            if Diagnostics.launchOpener == "unknown" { Diagnostics.launchOpener = "checkin" }
             launchFinished = true
             // Not while the preferences can't be read: `restoreAfterUnlock` clears the guard.
             guard waitingForUnlock == nil else { return }
@@ -123,6 +125,8 @@ import SwiftUI
     static func launched(defaults: UserDefaults = .standard) {
         Trace.first("launch.first_frame")
         launchFinished = true
+        if Diagnostics.launchState == "unknown" { Diagnostics.launchState = "active" }
+        if Diagnostics.launchOpener == "unknown" { Diagnostics.launchOpener = "person" }
         if waitingForUnlock == nil {
             Diagnostics.launched(defaults: defaults)
             CrashReports.launched()
@@ -243,18 +247,24 @@ import SwiftUI
             let became = UIApplication.didBecomeActiveNotification
             let resigned = UIApplication.willResignActiveNotification
             let isActive = UIApplication.shared.applicationState == .active
+            activeObservers.append(
+                center.addObserver(
+                    forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+                ) { _ in
+                    MainActor.assumeIsolated { Diagnostics.phase("background") }
+                })
+            activeObservers.append(
+                center.addObserver(
+                    forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
+                ) { _ in
+                    MainActor.assumeIsolated { Diagnostics.phase("inactive") }
+                })
         #endif
         for (name, active) in [(became, true), (resigned, false)] {
             activeObservers.append(
                 center.addObserver(forName: name, object: nil, queue: .main) { _ in
                     MainActor.assumeIsolated {
                         Diagnostics.appActive(active)
-                        #if os(iOS)
-                            if !active {
-                                let state = UIApplication.shared.applicationState
-                                Diagnostics.phase(state == .background ? "background" : "inactive")
-                            }
-                        #endif
                     }
                 })
         }

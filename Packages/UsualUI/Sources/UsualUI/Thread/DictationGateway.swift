@@ -25,6 +25,9 @@ extension Dictation {
             }
             guard state == .starting else { return }  // Stopped while asking.
             let job = GatewayJob(ears: ears, prefix: prefix, current: current, update: update)
+            // Assigned before `begin`: a gateway that can't stream may say so in `begin` itself,
+            // and the callback drops that unless this job is already the take's.
+            gateway = job
             do {
                 try job.begin(
                     onLevel: { [weak self, weak job] level in
@@ -36,10 +39,10 @@ extension Dictation {
                         self.wordsLive = false
                     })
             } catch {
+                gateway = nil
                 state = .failed(Self.describe(error))
                 return
             }
-            gateway = job
             state = .listening
             watchMicrophone()
             job.limit = Task { [weak self] in await self?.runDown(job) }

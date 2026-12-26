@@ -7,7 +7,7 @@
 
     /// The bar's Stop while the gateway transcribes: not disabled, which dimmed its circle, yet
     /// still nothing VoiceOver can press. It reads as "Transcribing", under way, not as a button.
-    @MainActor struct DictationSpinnerTests {
+    @MainActor @Suite(.hostedTimeLimit) struct DictationSpinnerTests {
         @MainActor final class Starts {
             var count = 0
         }
@@ -42,6 +42,22 @@
             #expect(spinner.accessibilityActionNames?().contains(.press) != true)
             _ = spinner.accessibilityPerformPress?()
             #expect(starts.count == 0)
+            // Words in: still Transcribing, not Stop. Stop coming back was the flicker.
+            ears.hears("Ship it.")
+            for _ in 0..<400 where !dictation.awaitsKeys { await Task.yield() }
+            try #require(dictation.awaitsKeys)
+            let host = try #require(window.contentView)
+            var shown: AnyObject?
+            // Stop's label stays "Transcribing" while the state does; the flicker is Stop becoming
+            // a button again. Wait until that button is back, or the spinner is still not one.
+            try await poll(
+                "the bar after the words",
+                step: { host.layoutSubtreeIfNeeded() },
+                until: {
+                    shown = Self.element(labelled: "Transcribing", in: host)
+                    return shown != nil
+                })
+            #expect(shown?.accessibilityRole?() != .button, "Stop came back once the words landed")
             dictation.cancel()
         }
 

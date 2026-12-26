@@ -6,8 +6,8 @@
     @testable import HermesKit
     @testable import UsualUI
 
-    /// Mac chat: while a reply runs, a line above the box says what the Bot is doing, with Stop.
-    /// The box keeps the mic, and the transcript has no working row of its own.
+    /// Mac chat: while a reply runs, a line above the box says what the Bot is doing, and Stop is
+    /// in the box, beside the mic. The transcript has no working row of its own.
     ///
     /// One window, as `ThreadPane` hosts a chat. `ops` in the demo has a reply running. Stop is
     /// pressed through the button's accessibility action, not a mouse click: a click here waits
@@ -65,31 +65,30 @@
             return walk(host)
         }
 
-        @Test func aRunningReplyPutsStopOnTheLineAboveTheBox() async throws {
+        @Test func aRunningReplyPutsStopInTheBoxUnderItsLine() async throws {
             let contact = try #require(model.contacts.first { $0.id == "ops" })
             let thread = model.thread(for: contact)
             try #require(thread.state.isRunning)
             try show()
             try await wait("the chat to lay out") { frames.each["attach"] != nil && frames.each["mic"] != nil }
 
-            #expect(frames.each["boxStop"] == nil, "the box still has Stop: \(frames.each.keys.sorted())")
             let line = try #require(frames.each["replyLine"], "no reply line in \(frames.each.keys.sorted())")
-            let stop = try #require(frames.each["stop"], "no Stop on the reply line: \(frames.each.keys.sorted())")
+            let stop = try #require(frames.each["boxStop"], "no Stop in the box: \(frames.each.keys.sorted())")
             #expect(frames.each["working"] == nil, "the transcript still has a working row")
             #expect(abs(line.height - 32) < 8, "reply line height \(line.height)")
-            #expect(abs(stop.width - 62) < 4 && abs(stop.height - 24) < 4, "Stop \(stop.size)")
-            let box = try #require(frames.each["mic"] ?? frames.each["attach"])
-            #expect(stop.maxX <= line.maxX + 1)
-            #expect(stop.minY >= line.minY - 1 && stop.maxY <= line.maxY + 1)
-            #expect(line.maxY <= box.minY + 4, "reply line \(line) box \(box)")
+            let attach = try #require(frames.each["attach"])
+            let mic = try #require(frames.each["mic"])
+            #expect(line.maxY <= attach.minY + 4, "reply line \(line) box \(attach)")
+            #expect(abs(stop.midY - attach.midY) < 1, "Stop \(stop) isn't in the box's row, + \(attach)")
+            #expect(stop.minX >= mic.maxX && stop.maxX <= line.maxX, "Stop \(stop) mic \(mic) line \(line)")
 
             let button = try #require(
-                labelled("Stop") ?? labelled(ComposerStop.label(thread: thread, name: contact.name)))
+                labelled(ComposerStop.label(thread: thread, name: contact.name)))
             _ = button.accessibilityPerformPress?()
             try await wait("the reply to end") { !thread.state.isRunning }
-            try await wait("the reply line to go") { frames.each["replyLine"] == nil && frames.each["stop"] == nil }
+            try await wait("the reply line to go") { frames.each["replyLine"] == nil && frames.each["boxStop"] == nil }
             #expect(frames.each["replyLine"] == nil, "\(frames.each.keys.sorted())")
-            #expect(frames.each["stop"] == nil, "\(frames.each.keys.sorted())")
+            #expect(frames.each["boxStop"] == nil, "\(frames.each.keys.sorted())")
         }
     }
 

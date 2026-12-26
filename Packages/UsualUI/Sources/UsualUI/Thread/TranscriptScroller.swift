@@ -23,6 +23,9 @@
         /// The times a two-finger swipe shows (`TimeSwipe`), and how far it slides your bubbles.
         let reveal: TimeReveal
         let revealWidth: CGFloat
+        /// The row a swipe to the right replies to (`ReplySwipe`).
+        let replySwipe: ReplySwipe
+        let replyReach: CGFloat
         /// The bars the conversation scrolls under: the header above, the message box below.
         let insets: EdgeInsets
         /// The header's fade, and where the bars over the conversation end, in the chat's pane
@@ -70,6 +73,8 @@
             context.coordinator.host = host
             view.times.cap = revealWidth
             view.times.reveal = reveal
+            view.times.replySwipe = replySwipe
+            replySwipe.reach = replyReach
             link.view = view
             return view
         }
@@ -84,6 +89,8 @@
             view.movedByOthers = movedByOthers
             view.toNewest = toNewest
             view.times.cap = revealWidth
+            view.times.replySwipe = replySwipe
+            replySwipe.reach = replyReach
             view.times.covered = context.environment.viewerCoversWindow
             context.coordinator.host?.rootView = root(for: view, context)
             view.follow(context.environment.conversationSight)

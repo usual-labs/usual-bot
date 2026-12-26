@@ -49,6 +49,7 @@ import Testing
         Diagnostics.launched(defaults: defaults)
         Diagnostics.recorder.flush(wait: true)
         let names = Self.lines(in: folder).compactMap { $0["e"] as? String }
+        #expect(names.filter { $0 == "launch.this" }.count == 1, "\(names)")
         #expect(names.contains("launch.previous"), "\(names)")
         #expect(names.contains("launch.this"), "\(names)")
         let previous = try #require(Self.lines(in: folder).first { $0["e"] as? String == "launch.previous" })
@@ -79,10 +80,11 @@ import Testing
         let kept = try #require(PreviousRun.read(beside: folder))
         #expect(kept.phase == "background")
         #expect(kept.memoryWarning)
-        Diagnostics.setRecording(false, defaults: defaults)
-        Diagnostics.recorder.flush(wait: true)
-
-        Diagnostics.setRecording(true, defaults: defaults)
+        // A relaunch leaves the file; turning recording off deletes it.
+        Diagnostics.recorder.stop()
+        Diagnostics.recorder = DiagnosticsRecorder(folder: folder)
+        defaults.set(true, forKey: Diagnostics.recordKey)
+        Diagnostics.restore(defaults: defaults)
         Diagnostics.launched(defaults: defaults)
         Diagnostics.recorder.flush(wait: true)
         let previous = try #require(
@@ -91,11 +93,12 @@ import Testing
         #expect(previous["memory_warning"] as? Bool == true)
 
         Diagnostics.askedToTerminate()
-        Diagnostics.setRecording(false, defaults: defaults)
         var planted = try #require(PreviousRun.read(beside: folder))
         planted.build = "1"
         PreviousRun.write(planted, beside: folder)
-        Diagnostics.setRecording(true, defaults: defaults)
+        Diagnostics.recorder.stop()
+        Diagnostics.recorder = DiagnosticsRecorder(folder: folder)
+        Diagnostics.restore(defaults: defaults)
         Diagnostics.launched(defaults: defaults)
         Diagnostics.recorder.flush(wait: true)
         let updated = try #require(
@@ -142,7 +145,7 @@ import Testing
             "call.ended reason=silence",
             "dictation.phase phase=audio ms=12",
             "chat.earlier stage=press",
-            "chat.fill path=fill built=40",
+            "chat.earlier stage=placed rows=72 ms=40",
             "draft.editor state=open",
             "picture.pile n=3",
             "session.summary fg_min=2.0 stalls=3 stall_p50=200 hangs=1 chats=1 replies=2 build=14",
@@ -175,11 +178,68 @@ import Testing
         Diagnostics.phase("background")
         Diagnostics.memoryWarning()
         Diagnostics.askedToTerminate()
-        Diagnostics.note("call.began", "engine=gateway")
+        var built = false
+        Diagnostics.note("call.began", "engine=\({ built = true; return "gateway" }())")
         Diagnostics.work("call")
+        #expect(!built)
         #expect(!FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)))
         #expect(
             !FileManager.default.fileExists(
                 atPath: PreviousRun.url(beside: folder).path(percentEncoded: false)))
+    }
+
+    /// Turning recording off deletes the run file, so turning it on later is not a death.
+    @MainActor @Test func turningRecordingOffDeletesTheRunFile() throws {
+        let suite = "HermesKitTests.DiagnosticsFiveStop.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let folder = Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        let before = Diagnostics.recorder
+        Diagnostics.recorder = DiagnosticsRecorder(folder: folder)
+        defer {
+            Diagnostics.setRecording(false, defaults: defaults)
+            Diagnostics.recorder = before
+        }
+        defaults.set(true, forKey: Diagnostics.recordKey)
+        Diagnostics.restore(defaults: defaults)
+        Diagnostics.launched(defaults: defaults)
+        #expect(FileManager.default.fileExists(atPath: PreviousRun.url(beside: folder).path(percentEncoded: false)))
+        Diagnostics.setRecording(false, defaults: defaults)
+        #expect(!FileManager.default.fileExists(atPath: PreviousRun.url(beside: folder).path(percentEncoded: false)))
+        Diagnostics.setRecording(true, defaults: defaults)
+        Diagnostics.recorder.flush(wait: true)
+        let names = Self.lines(in: folder).compactMap { $0["e"] as? String }
+        #expect(names.filter { $0 == "launch.previous" }.count == 1, "\(names)")
+    }
+
+    /// A minute sample rewrites the live file and does not add another jsonl summary.
+    @MainActor @Test func aMinuteKeepsOneSummary() throws {
+        let suite = "HermesKitTests.DiagnosticsFiveSummary.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let folder = Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        let before = Diagnostics.recorder
+        Diagnostics.recorder = DiagnosticsRecorder(folder: folder)
+        defer {
+            Diagnostics.setRecording(false, defaults: defaults)
+            Diagnostics.recorder = before
+        }
+        defaults.set(true, forKey: Diagnostics.recordKey)
+        Diagnostics.restore(defaults: defaults)
+        Diagnostics.launched(defaults: defaults)
+        Diagnostics.sample("minute")
+        Diagnostics.sample("minute")
+        Diagnostics.recorder.flush(wait: true)
+        let summaries = Self.lines(in: folder).filter { $0["e"] as? String == "session.summary" }
+        #expect(summaries.isEmpty, "\(summaries)")
+        #expect(
+            FileManager.default.fileExists(
+                atPath: SessionHealth.liveURL(beside: folder).path(percentEncoded: false)))
+        Diagnostics.phase("background")
+        Diagnostics.recorder.flush(wait: true)
+        let written = Self.lines(in: folder).filter { $0["e"] as? String == "session.summary" }
+        #expect(written.count == 1, "\(written)")
     }
 }

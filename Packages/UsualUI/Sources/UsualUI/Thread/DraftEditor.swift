@@ -64,35 +64,38 @@ struct DraftEditor: View {
                 }
                 .background(Theme.pane)
                 .toolbar {
+                    // The system's glass is the button. A circle of our own sat on that capsule.
                     ToolbarItem(placement: .topBarLeading) {
                         Button(action: close) {
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 17, weight: .semibold))
-                                .frame(width: 44, height: 44)
-                                .background(Theme.surface, in: Circle())
+                                .frame(minWidth: 44, minHeight: 44)
                         }
                         .accessibilityLabel(Text("Close"))
                     }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        HStack(spacing: 8) {
-                            if queue != nil, isRunning {
-                                Button(action: queueSend) {
-                                    Image(systemName: "text.line.last.and.arrowtriangle.forward")
-                                        .frame(width: 44, height: 44)
-                                }
-                                .accessibilityLabel(Text("Queue"))
-                                .disabled(!canSubmit)
+                    if queue != nil, isRunning {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(action: queueSend) {
+                                Image(systemName: "text.line.last.and.arrowtriangle.forward")
+                                    .frame(minWidth: 44, minHeight: 44)
                             }
-                            Button(action: send) {
-                                Image(systemName: "arrow.up")
-                                    .font(.system(size: 17, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(width: 44, height: 44)
-                                    .background(accent, in: Circle())
-                            }
-                            .accessibilityLabel(Text("Send"))
+                            .accessibilityLabel(Text("Queue"))
                             .disabled(!canSubmit)
                         }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        // Same confirming style as the composer Send and the iPhone sheets:
+                        // prominent glass. The Bot's accent tints it, as the composer Send does.
+                        Button(action: send) {
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 17, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(minWidth: 44, minHeight: 44)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .tint(accent)
+                        .accessibilityLabel(Text("Send"))
+                        .disabled(!canSubmit)
                     }
                 }
                 .toolbarBackground(Theme.pane, for: .navigationBar)
