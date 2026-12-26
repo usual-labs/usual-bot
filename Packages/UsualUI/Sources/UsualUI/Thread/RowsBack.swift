@@ -2,9 +2,8 @@ import CoreGraphics
 
 /// How many screens of earlier messages stay built while the reader is at the end, on the Mac.
 ///
-/// A shown chat keeps its opening window of 150 shown rows. A hidden kept chat at its end still
-/// gives rows back, down to `reach + 1` screens above the fold, so the first frame shown again
-/// is already complete; the fill at rest then restores the window.
+/// A chat at its end gives rows back, down to `reach + 1` screens above the fold, so the rows
+/// on screen stay and a chat that loaded earlier pages does not keep them all built.
 enum RowsBack {
     /// Screens left above the fold after a drop, a return to the end, or a kept chat hidden there.
     static func kept(reach: CGFloat) -> CGFloat { reach + 1 }

@@ -296,7 +296,8 @@
             try await chat.scrollDown(turns: 4, up: true) {
                 #expect(chat.heldPlaced.isDisjoint(with: chat.inSight), "a row in sight held at the old zoom")
             }
-            #expect(!wereHeld.isDisjoint(with: chat.heights.keys), "none of the rows held then built again")
+            // Scrolling up builds no earlier rows (#374), so rows the drop gave back stay gone.
+            // Any of them that are built again are at the window's zoom.
             #expect(chat.stage?.builtHeld == [], "rows built again at the old zoom")
             chat.close()
         }

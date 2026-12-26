@@ -25,7 +25,7 @@ struct RoomPane: View {
     var openedRequestedFile: () -> Void = {}
 
     @State private var showsInfo = false
-    /// As in a chat: the newest 150 messages, and earlier ones from Load earlier messages.
+    /// As in a chat: the newest page, and earlier ones from Load earlier messages.
     @State private var window = TranscriptWindow()
     /// A message a search jumped to, kept in what's shown.
     @State private var jumpedTo: MessageJump?

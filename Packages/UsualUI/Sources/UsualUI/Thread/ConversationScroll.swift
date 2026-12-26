@@ -25,7 +25,7 @@ struct ConversationScroll<Content: View>: View {
     var fillEarlier: () -> Bool = { false }
     /// Whether the opening window still has rows to fill in at rest at the bottom.
     var needsFill: () -> Bool = { false }
-    /// Adds the next 150 shown rows from the button; `false` when there are no more.
+    /// Adds two opening pages from the button; `false` when there are no more.
     var loadEarlier: () -> Bool = { false }
     /// Whether there are earlier messages still in memory above the window.
     var hasEarlier: () -> Bool = { false }
@@ -497,8 +497,7 @@ struct ConversationScroll<Content: View>: View {
             // Back at the end, or still there with more than the kept screens above: rows
             // beyond those screens go, and every row on screen stays.
             if tracker.state.takeKeptScreensAsk() {
-                // Shown, the opening window stays: dropping it would meet the fill. Hidden, the
-                // kept chat still gives rows back (`giveRowsBackIfHidden`).
+                askDrop(.toKeptScreens)
             } else if tracker.state.mayDropRowsAbove() {
                 askDrop(.above)
             }
@@ -553,7 +552,7 @@ struct ConversationScroll<Content: View>: View {
         return hasEarlier()
     }
 
-    /// Shows Loading, then the next 150. At rest, so the iPhone's offset correction is allowed.
+    /// Shows Loading, then two opening pages. At rest, so the iPhone's offset correction is allowed.
     private func performLoad() {
         guard hasEarlier(), !scroll.isScrollingByHand else { return }
         loadingEarlier = true
@@ -591,8 +590,7 @@ struct ConversationScroll<Content: View>: View {
         #endif
     }
 
-    /// Fills the opening window up to 150 shown rows, only while the chat is pinned at the
-    /// bottom and at rest. The gate is `mayFillEarlier`.
+    /// The opening fill is off: `mayFillEarlier` is false, so a chat at rest keeps its opening page.
     private func fillOpening() {
         guard scroll.mayFillEarlier, needsFill() else { return }
         #if os(macOS)

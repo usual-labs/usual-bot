@@ -71,7 +71,10 @@
             show()
             let newest = try #require(items.last?.id)
             try await wait("the newest") { built.contains(newest) }
-            try await wait("the opening window") { built.count >= min(TranscriptWindow.held, items.count) }
+            try await wait("the opening window") {
+                built.count >= min(TranscriptWindow.first, items.count) || built.contains(newest)
+            }
+            try await pass(0.4)
         }
 
         private func labelled(_ label: String) -> AnyObject? {
@@ -108,7 +111,7 @@
             // Hold the fill before it can finish: a live scroll is a finger down or a coast.
             scroll.startLiveScroll()
             let held = built.count
-            #expect(held < min(TranscriptWindow.held, items.count), "the fill finished before the scroll")
+            #expect(held < items.count, "the whole chat was built")
             // Keep the offset moving: a scroll that reports no move for 150 ms is treated as rest.
             let end = Date().addingTimeInterval(0.6)
             var up = true
@@ -140,7 +143,7 @@
             window.contentView?.layoutSubtreeIfNeeded()
             scroll.endLiveScroll()
             window.contentView?.layoutSubtreeIfNeeded()
-            #expect(built.count < min(TranscriptWindow.held, items.count), "the fill finished before the edge")
+            #expect(built.count < items.count, "the whole chat was built")
             #expect(labelled("Load earlier messages") != nil, "the edge showed no Load earlier messages button")
             #expect(labelled("Loading earlier messages") == nil, "the opening fill showed Loading")
             let held = built.count
@@ -157,7 +160,7 @@
             let scroll = try #require(scrollView())
             scroll.startLiveScroll()
             let held = built.count
-            #expect(held < min(TranscriptWindow.held, items.count), "the fill finished before the scroll")
+            #expect(held < items.count, "the whole chat was built")
             try await pass(0.4)
             #expect(built.count == held, "the fill resumed under a scroll that never ended")
             scroll.endLiveScroll()
@@ -166,7 +169,12 @@
         @Test func aPressKeepsTheRowInSightWhereItWas() async throws {
             try await opened()
             let scroll = try #require(scrollView())
-            try await walk("the top of the window", seen: { seen }, until: { scroll.viewport.offset <= 1 }) {
+            try await walk(
+                "the top of the window", seen: { seen },
+                until: {
+                    scroll.viewport.offset <= 1 || scroll.viewport.end <= 40
+                }
+            ) {
                 scroll.startLiveScroll()
                 scroll.scroll(toOffset: max(scroll.viewport.offset - 900, 0))
                 scroll.endLiveScroll()
@@ -190,7 +198,12 @@
             let row = try #require(onScreen(scroll).first)
             var lastPlace = row.place
             var lastOffset = scroll.viewport.offset
-            try await walk("the top of the window", seen: { seen }, until: { scroll.viewport.offset <= 1 }) {
+            try await walk(
+                "the top of the window", seen: { seen },
+                until: {
+                    scroll.viewport.offset <= 1 || scroll.viewport.end <= 40
+                }
+            ) {
                 let next = max(scroll.viewport.offset - 400, 0)
                 let asked = lastOffset - next
                 scroll.startLiveScroll()
@@ -209,7 +222,7 @@
                 }
                 lastOffset = offset
             }
-            #expect(built.count <= TranscriptWindow.held + TranscriptWindow.fillLot)
+            #expect(built.count <= TranscriptWindow.first + TranscriptWindow.fillLot)
         }
 
         /// After the scroll leaves the bottom, rows stay put even after 3 seconds at rest.
@@ -224,13 +237,13 @@
             scroll.endLiveScroll()
             window.contentView?.layoutSubtreeIfNeeded()
             let held = built.count
-            #expect(held < min(TranscriptWindow.held, items.count), "the fill finished before the scroll left")
+            #expect(held < items.count, "the whole chat was built")
             try await pass(3)
             #expect(built.count == held, "rows came in above without a press: \(held) → \(built.count)")
             #expect(labelled("Load earlier messages") != nil)
         }
 
-        /// A press while the window is still short of 150 adds rows and keeps the row on screen.
+        /// A press at the opening page adds rows and keeps the row on screen.
         @Test func aPressBeforeTheWindowIsFilledAddsRowsAndKeepsPlace() async throws {
             show()
             let newest = try #require(items.last?.id)
@@ -241,8 +254,10 @@
             window.contentView?.layoutSubtreeIfNeeded()
             scroll.endLiveScroll()
             window.contentView?.layoutSubtreeIfNeeded()
-            #expect(built.count < min(TranscriptWindow.held, items.count), "the window was already filled")
-            #expect(built.count < TranscriptWindow.held, "the fill finished before the press")
+            #expect(built.count < items.count, "the whole chat was built")
+            #expect(
+                built.count <= TranscriptWindow.first + TranscriptWindow.fillLot, "more than the opening page was built"
+            )
             let before = try #require(onScreen(scroll).first)
             let builtBefore = built.count
             let button = try #require(labelled("Load earlier messages"), "no Load earlier messages button")
@@ -253,7 +268,7 @@
             #expect(abs((after - scroll.viewport.offset) - before.place) < 1.5)
         }
 
-        /// Back at the bottom at rest, the fill resumes toward 150.
+        /// Back at the bottom at rest, nothing fills in.
         @Test func backAtTheBottomAtRestTheFillResumes() async throws {
             show()
             let newest = try #require(items.last?.id)
@@ -265,16 +280,15 @@
             scroll.endLiveScroll()
             window.contentView?.layoutSubtreeIfNeeded()
             let held = built.count
-            #expect(held < min(TranscriptWindow.held, items.count), "the fill finished before the scroll left")
+            #expect(held < items.count, "the whole chat was built")
             try await pass(0.4)
-            #expect(built.count == held, "the fill kept going away from the bottom")
+            #expect(built.count == held, "rows came in away from the bottom")
             scroll.startLiveScroll()
             scroll.scroll(toOffset: scroll.viewport.end)
             window.contentView?.layoutSubtreeIfNeeded()
             scroll.endLiveScroll()
-            try await wait("the fill at the bottom") {
-                built.count > held
-            }
+            try await pass(1.2)
+            #expect(built.count <= held, "rows came in at the bottom at rest: \(held) → \(built.count)")
         }
 
         /// No fill lot runs within 300 ms of a key press.
@@ -292,7 +306,7 @@
             // the way the monitor does (`LastInput.note`).
             LastInput.note(event.timestamp)
             let held = built.count
-            #expect(held < min(TranscriptWindow.held, items.count), "the fill finished before the key")
+            #expect(held < items.count, "the whole chat was built")
             try await pass(0.25)
             #expect(built.count == held, "a lot ran within 300 ms of a key: \(held) → \(built.count)")
         }

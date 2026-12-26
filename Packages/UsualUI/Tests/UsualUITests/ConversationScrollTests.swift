@@ -275,7 +275,7 @@ struct ConversationScrollTests {
         @Test func rowsAboveTheEndAreDroppedOnlyPastTheDropLine() {
             var state = ConversationScrollState(reach: 3)
             _ = state.update(.init(contentHeight: 8_000, height: 700, offset: 7_300))
-            #expect(!state.mayDropRowsAbove())
+            #expect(state.mayDropRowsAbove())
             _ = state.scrollingByHand(true, touching: true)
             #expect(!state.mayDropRowsAbove())
             _ = state.scrollingByHand(false)

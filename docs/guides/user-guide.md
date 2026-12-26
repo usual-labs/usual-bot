@@ -390,8 +390,8 @@ On the Mac, a chat with messages you haven't read opens at the first of them, wi
 near the top, so a long reply reads from its start. When everything new fits on the screen, or
 there's nothing new, it opens at its newest message, as it always does on iPhone. It follows new
 replies while you’re at the end.
-Scroll up to read older messages without being pulled back down. A long chat shows its latest
-150 messages; **Load earlier messages** at the top of those brings the next 150. The round arrow button above the
+Scroll up to read older messages without being pulled back down. A long chat opens on its latest
+page; **Load earlier messages** at the top of what's built brings two more pages. The round arrow button above the
 message box takes you back to the newest message and follows replies again; it has a dot when something new
 came in while you were away. When a Bot or someone in a room sent messages meanwhile, a blue pill
 says how many instead: click it to go down to them, or click its × to keep reading where you are. Scrolling to the end, or sending a message, does the same; on the Mac, so does a message that waits to send until the chat is connected. On iPhone,

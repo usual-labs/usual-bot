@@ -44,8 +44,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   to the end until it ends. Not tried with a real trackpad, a Magic Mouse or a flick on a phone.
 - **The non-lazy transcript costs every built message on every layout.** A 165-message demo chat
   took about 800 ms to open and 37 ms per resize step even in Release. `TranscriptWindow` builds the
-  newest 36 rows. Earlier ones come from the fill at the bottom at rest, or from Load earlier
-  messages. A jump to a message more than 24 rows above what's built (`TranscriptWindow.near`)
+  newest 12 rows. Earlier ones come only from Load earlier messages. A jump to a message more than 24 rows above what's built (`TranscriptWindow.near`)
   gets a window of its own around it, apart from the newest
   (`TranscriptWindow.go`, Mac only: `jumpsApart`), which adds later messages as the reader nears its bottom; its end isn't
   followed and the way back shows, and the way back (or a message you send) builds the newest
@@ -160,15 +159,13 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Find's marks after a resize, a narrower column and a zoom. The holder's line alone keeps about
   half the gain (300 messages a chat: let-go 160–205 ms with both, 460–520 with the holder's
   alone, 910–1,020 with neither). A text view of another kind in a long list needs the same.
-- **The background fill runs only while the chat is pinned at the bottom and at rest.**
-  A chat opens on its newest 36 rows, then fills to 150 shown rows in lots of 4, and only
-  while `mayFillEarlier`: following the end, the newest built, no finger down, not coasting.
-  On the Mac a lot also waits until the keyboard and the mouse have been still for 300 ms.
-  The moment the person leaves the bottom, the fill stops and does not resume until the chat
-  is back at the bottom and at rest. A fling to the top of what's built ends on Load earlier
-  messages, and nothing more arrives above until that button is pressed. A press builds the
-  rest of the 150 if the window is still short, otherwise the next 150, and the rows on screen
-  keep their place. Loading shows only after that press.
+- **A chat at rest keeps its opening page.**
+  A chat opens on its newest 12 rows and does not fill further: `mayFillEarlier` is false.
+  Filling to 150 at the bottom built hundreds of rows, and every change re-ran their bodies
+  (0.14.0, iPhone stalls). On the Mac a chat at its end gives rows beyond the kept screens
+  back, as before #374. A fling to the top of what's built ends on Load earlier
+  messages, and nothing more arrives above until that button is pressed. A press builds two
+  opening pages, and the rows on screen keep their place. Loading shows only after that press.
   On iPhone a press adds rows above and `ConversationScrollState` moves the offset by the
   growth; that move runs only while `isScrollingByHand` is false, because setting the position
   from code ends a fling. Leaving the chat cancels the fill's wait: the tracker outlives the
@@ -220,7 +217,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   removed one slid down under the box's row as it faded.
 - **On iPhone a move made under a finger doesn't hold.** The drag puts its own offset back on the
   next frame, so a move asked for mid-drag landed and was undone. Older rows are no longer added
-  by a scroll: the background fill runs only at the bottom at rest, Load earlier messages
+  by a scroll: nothing fills in at rest, Load earlier messages
   adds rows only at rest, and `update` returns
   no offset correction while `isScrollingByHand` is set. A press while coasting waits for rest.
 - **Nothing that changes every frame of a scroll may reach a view's body.** `ConversationScroll`
