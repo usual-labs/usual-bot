@@ -41,6 +41,7 @@ extension Dictation {
             }
             gateway = job
             state = .listening
+            watchMicrophone()
             job.limit = Task { [weak self] in await self?.runDown(job) }
         }
     }
@@ -53,6 +54,7 @@ extension Dictation {
             return
         }
         job.limit?.cancel()
+        stopWatchingMicrophone()
         job.end()
         secondsLeft = nil
         transcribe(job)
@@ -158,6 +160,12 @@ protocol GatewayEars: AnyObject {
     func release()
     /// Done with the recording: the stream, the lease and the file go.
     func close()
+    /// Starts the microphone again if it stopped. `false` once that keeps failing.
+    func keepListening() -> Bool
+}
+
+extension GatewayEars {
+    func keepListening() -> Bool { true }
 }
 
 /// The microphone, recorded on the device and heard by `profile`'s speech-to-text on the gateway.
@@ -201,6 +209,8 @@ final class GatewayMicrophone: GatewayEars {
     func end() {
         recording?.stop()
     }
+
+    func keepListening() -> Bool { recording?.keepListening() ?? true }
 
     func transcript() async throws -> String {
         if let words = await stream?.finish() { return words }
