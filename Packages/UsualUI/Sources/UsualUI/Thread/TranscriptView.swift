@@ -25,6 +25,7 @@ struct TranscriptView: View, @MainActor Equatable {
         @Environment(\.isOwnChatWindow) private var isOwnWindow
         /// Heights of cards you can answer, for `GrowsOnly` when one of them leaves.
         @State private var answeredCards = AnsweredCardHeights()
+        @State private var thoughts = TurnThoughts()
     #endif
     /// Read only at the opening's moments, to tell whether you typed since.
     @Environment(\.drafts) private var drafts
@@ -177,6 +178,15 @@ struct TranscriptView: View, @MainActor Equatable {
             resetWindow()
         }
         .onChange(of: items.isEmpty) { resetWindow() }
+        #if os(macOS)
+            .onChange(of: thread.state.live.thought, initial: true) { _, thought in
+                let kept = keptFailures
+                let shown = thread.state.items.last { !$0.isHidden(showingTools: showsTools, keeping: kept) }
+                thoughts.heard(thought, after: shown?.id)
+            }
+            // A reload numbers the items afresh.
+            .onChange(of: thread.transcriptLoad) { thoughts.forget() }
+        #endif
         .onChange(of: jump ?? returnJump, initial: true) { _, jump in
             guard let jump else { return }
             target = jump.itemID
@@ -424,6 +434,11 @@ struct TranscriptView: View, @MainActor Equatable {
             if showsTools, let time = thread.state.replyTimes[item.id] {
                 ReplyTimeLine(time: time).equatable().transition(.settle)
             }
+            #if os(macOS)
+                if let thought = thoughts.after[item.id] {
+                    ThoughtReply(text: thought).transition(.settle)
+                }
+            #endif
         }
     }
 
@@ -455,7 +470,7 @@ struct TranscriptView: View, @MainActor Equatable {
         }
     }
 
-    /// Mac chat: the reply line above the box says this, so the row isn't drawn. VoiceOver still
+    /// Mac chat: the line under the Bot's name says this, so the row isn't drawn. VoiceOver still
     /// reads it here. iPhone and the panel keep the row.
     @ViewBuilder private func workingRow(_ working: WorkingRow.Words) -> some View {
         #if os(macOS)
@@ -487,7 +502,12 @@ struct TranscriptView: View, @MainActor Equatable {
         // A card with nothing after it is what the agent waits for, so it isn't thinking. Once you
         // write after the card, the agent is working on that.
         guard thread.state.isRunning, !hasCards || cardsIndex < items.count else { return nil }
-        return WorkingRow.words(for: thread.state)
+        #if os(macOS)
+            // The reasoning is in the conversation (`TurnThoughts`), so VoiceOver isn't read it twice.
+            return WorkingRow.plainWords(for: thread.state)
+        #else
+            return WorkingRow.words(for: thread.state)
+        #endif
     }
 
     /// What the agent waits on you for.

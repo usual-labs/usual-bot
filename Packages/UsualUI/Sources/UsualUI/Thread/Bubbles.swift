@@ -254,6 +254,36 @@ struct WorkingRow: View {
         return words
     }
 
+    /// The Mac header's words for a running reply (`NameLine.reply`): the same plain verbs
+    /// without "…", never the Bot's reasoning, which the conversation shows as reply text
+    /// (`TurnThoughts`), nor a tool's name.
+    nonisolated static func plainWords(for state: ThreadState) -> Words {
+        Words(text: plainActivity(in: state), since: state.replyBegan)
+    }
+
+    private nonisolated static func plainActivity(in state: ThreadState) -> String {
+        if !state.draft.isEmpty { return String(localized: "Typing") }
+        if let status = state.live.status { return status.trimmingSuffix("…") }
+        // A step still running, though the helpers' or the to-do list's line came after it.
+        for item in state.items.reversed() {
+            if case .user = item.content { break }
+            if case .activity(let steps) = item.content, let step = steps.last(where: { $0.state == .running }) {
+                return ActivitySummary.doing(step.name, naming: false)
+            }
+        }
+        return String(localized: "Thinking")
+    }
+
+    /// Every plain verb above that the app words itself, and the header's "Waiting on you" for a
+    /// card, for the header's fixed width. A wait in
+    /// Hermes's words can be longer, and is cut at its end.
+    nonisolated static var plainVerbs: [String] {
+        [
+            String(localized: "Typing"), String(localized: "Thinking"),
+            String(localized: "Summarising the chat…").trimmingSuffix("…"), String(localized: "Waiting on you"),
+        ] + ActivitySummary.plainVerbs
+    }
+
     private nonisolated static func activity(in state: ThreadState) -> Words {
         if !state.draft.isEmpty { return Words(text: typing) }
         if let said = state.live.status ?? state.live.thought { return Words(text: said) }
@@ -290,47 +320,11 @@ struct WorkingWords: View {
     }
 }
 
-#if os(macOS)
-    /// Mac chat: while a reply runs, what the Bot is doing, with Stop at the end. The words wrap
-    /// rather than cut; VoiceOver still hears them from the transcript's working row.
-    struct ReplyLine: View {
-        let words: WorkingRow.Words
-        /// Today's Stop hint: the box named who it stops.
-        let hint: String
-        let stop: () -> Void
-
-        var body: some View {
-            HStack(alignment: .center, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(words.text)
-                        .scaledFont(size: 13)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let since = words.since { ReplyElapsed(since: since) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityHidden(true)
-                Button(action: stop) {
-                    Text("Stop")
-                        .scaledFont(size: 13, weight: .medium)
-                        .foregroundStyle(Theme.ink)
-                        .zoomedFrame(width: 62, height: 24)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(Theme.secondaryInk, lineWidth: 1)
-                        }
-                }
-                .buttonStyle(.clickable)
-                .accessibilityLabel(Text("Stop"))
-                .tip("Stop", shortcut: .stop, hint: false)
-                .accessibilityHint(Text(verbatim: TipShortcut.said(hint, .stop.spoken())))
-                .testFrame("stop")
-            }
-            .zoomedFrame(minHeight: 32)
-            .testFrame("replyLine")
-        }
+extension String {
+    fileprivate func trimmingSuffix(_ suffix: String) -> String {
+        hasSuffix(suffix) ? String(dropLast(suffix.count)) : self
     }
-#endif
+}
 
 extension EnvironmentValues {
     /// The conversation sits on glass (the ⌥Space panel) rather than on the chat's pane.

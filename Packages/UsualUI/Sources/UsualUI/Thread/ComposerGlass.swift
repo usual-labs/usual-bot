@@ -13,14 +13,17 @@ struct ComposerGlyph: View {
     var inked = false
     /// A spinner in the symbol's place and colour: Send pressed in the iPhone's dictation bar.
     var spinning = false
+    /// A colour of its own, over the rest.
+    var ink: Color?
     @Environment(\.composerButtonSize) private var size
     @Environment(\.chatContact) private var contact
 
     var body: some View {
         let side = size - ComposerGlass.inset * 2
         let ink =
-            prominent
-            ? (contact == nil ? Theme.primaryInk : Theme.userBubbleInk) : inked ? Theme.ink : Theme.secondaryInk
+            self.ink
+            ?? (prominent
+                ? (contact == nil ? Theme.primaryInk : Theme.userBubbleInk) : inked ? Theme.ink : Theme.secondaryInk)
         Group {
             if spinning {
                 ProgressView().controlSize(.small).tint(ink)

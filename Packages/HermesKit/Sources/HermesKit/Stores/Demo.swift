@@ -190,6 +190,7 @@
             let helper: JSONValue = ["subagent_id": "demo-helper", "goal": "Look through the logs"]
             var script: [(pause: Double, type: String, payload: JSONValue)] = [
                 (0.3, "thinking.delta", ["text": "(¬‿¬) pondering..."]),
+                (0.4, "reasoning.delta", ["text": "I'll read the notes first, then run the tests to see which check fails."]),
                 (0.5, "todo.updated", todos("in_progress", "pending")),
                 (1.0, "tool.start", ["tool_id": "demo-1", "name": "read_file", "context": "notes.md"]),
                 (1.2, "tool.complete", ["tool_id": "demo-1"]),
@@ -490,6 +491,14 @@
                 GatewayEvent(
                     type: "tool.start", sessionID: "sample", seq: nil,
                     payload: ["tool_id": "demo-du", "name": "terminal", "context": "ssh db-1 du -sh /var/* | sort -h"]))
+            // What it says as it works: the Mac chat shows it as reply text, and the header a plain verb.
+            threads["ops"]?.apply(
+                GatewayEvent(
+                    type: "reasoning.delta", sessionID: "sample", seq: nil,
+                    payload: [
+                        "text":
+                            "I'm checking which folders under /var grew overnight, so I can tell whether it's the logs or the database's write-ahead files before I clear anything."
+                    ]))
             // Two helpers work on parts of it, with Stop and Steer, and a third has finished.
             DemoHelpers.show(in: threads["ops"], now: now)
             // Two messages wait for Ops to finish, so the queue above the message box shows. The

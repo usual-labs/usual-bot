@@ -1044,6 +1044,15 @@ read at Hermes `2bd378ed1b`.
   verb. Only that shape counts as a mood (`LiveActivity.Mood`), so other text on the event isn't
   shown. Rooms keep "X is replying…": their events don't carry a member's mood.
   `tool.generating` and `tool.output_risk` are ignored.
+- **Mac chat: the header says the verb, the conversation says the reasoning.** While a reply runs,
+  the line under the Bot's name is a plain verb and the time (`WorkingRow.plainWords`: no mood
+  face, no tool name, no reasoning), at a fixed width so the name's capsule changes size only as
+  the reply starts and ends. The reasoning's newest line (`reasoning.delta`, so only with
+  `show_reasoning` on) is drawn as reply text under the message it followed (`TurnThoughts`), and
+  stays there after the reply: Hermes clears it as the turn moves on, and a line that went with it
+  made the chat jump. It's live only, since history has no reasoning, so a reload or a restart
+  drops it. Stop is the box's corner button for the whole reply, draft or not. Rooms keep their
+  plain Stop and have no reasoning to show; iPhone and the ⌥Space panel keep the working row.
 
 ## Reply times
 

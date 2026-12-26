@@ -510,8 +510,10 @@ sending also puts the keyboard away; tap the message box to write again.
   app downloads each file before it plays and deletes the copies when you sign out or quit; a file
   that isn't downloaded yet while you're offline says so. Types this device can't play (such as
   WebM) can still be shared.
-- **While the Bot works.** The line above the box says what it's doing: reading, running a
-  command, waiting on its provider or summarising the chat. In the Advanced view, if it
+- **While the Bot works.** It says what it's doing: reading, running a command, waiting on its
+  provider or summarising the chat, with how long it has been at it. On the Mac that's the line
+  under the Bot's name at the top of the chat, and anything the Bot says as it thinks shows in the
+  conversation as part of its reply; on iPhone it's the line under your message. In the Advanced view, if it
   keeps a to-do list or hands work to helpers, a line such as "2 of 5 done" or "2 helpers working" shows that; click it to
   see each one. A helper left working in the background stays listed after the reply until it
   finishes, and the Bot's row in the list says how many helpers are working.
@@ -528,9 +530,8 @@ sending also puts the keyboard away; tap the message box to write again.
   machine, so they can't be opened from the app. A detached checkout says "Detached". Rooms
   don't show branches.
 - **Stop and steer.** While a reply runs, the send button becomes Stop, and ⌘. stops it even once
-  you've started typing (on the Mac it's also View ▸ Stop Reply). On the Mac a chat shows a line
-  above the box with what the Bot is doing and **Stop**; the box keeps the mic or Send. Or just
-  send another message: it steers the running turn instead of waiting for it.
+  you've started typing (on the Mac it's also View ▸ Stop Reply). On the Mac, Stop stays in the
+  box's corner while you type, with Queue and Send beside it. Or just send another message: it steers the running turn instead of waiting for it.
 - **Queue a message for later.** To have a message wait instead, type it while a reply runs and
   choose **Queue** beside Send (on the Mac, ⌥Return). It's sent as a message of its own when the
   reply ends, and several go one after another, in order. Queued messages wait above the message

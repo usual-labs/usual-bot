@@ -439,19 +439,34 @@ struct ThreadPane: View {
             copyLink: linking.map { linking in { linking.copy(contact.id, message: $0) } })
     }
 
+    /// Mac chat: what a running reply is doing, for the line under the name. A turn waiting on a
+    /// card you answer says so. iPhone keeps its working row in the conversation.
+    private var replyWords: WorkingRow.Words? {
+        #if os(macOS)
+            guard let thread, thread.state.isRunning else { return nil }
+            if thread.activity == .needsYou { return WorkingRow.Words(text: String(localized: "Waiting on you")) }
+            return WorkingRow.plainWords(for: thread.state)
+        #else
+            nil
+        #endif
+    }
+
     /// The name opens the profile, as a contact's name does in Messages.
     @ViewBuilder private var namePill: some View {
         let note = linkStatus.note(catchingUp: thread?.isCatchingUp ?? false)
         let workingSince = thread?.runningProcesses.map(\.startedAt).min()
+        let reply = replyWords
         if let toggleProfile {
-            NamePill(contact: contact, members: members, note: note, workingSince: workingSince, action: toggleProfile)
+            NamePill(
+                contact: contact, members: members, note: note, workingSince: workingSince, reply: reply,
+                action: toggleProfile)
                 .accessibilityHint(Text("Shows routines and details"))
                 #if os(macOS)
                     .tip("Profile", shortcut: TipShortcut("i"), hint: false)
                     .contextMenu { moreItems }
                 #endif
         } else {
-            let pill = NamePill(contact: contact, members: members, note: note, workingSince: workingSince)
+            let pill = NamePill(contact: contact, members: members, note: note, workingSince: workingSince, reply: reply)
             #if os(macOS)
                 // A chat's own window has no profile beside it, so the name opens what's there.
                 Menu {
@@ -686,6 +701,8 @@ struct NamePill: View {
     var note: LinkNote? = nil
     /// When the oldest of the commands the Bot left running started, while any run.
     var workingSince: Date? = nil
+    /// Mac chat: what the running reply is doing (`NameLine.reply`).
+    var reply: WorkingRow.Words? = nil
     var action: (() -> Void)?
     @State private var shownNote: LinkNote?
     @Environment(\.botPausing) private var pausing
@@ -706,6 +723,8 @@ struct NamePill: View {
         private static let avatar: CGFloat = 26
         private static let nameSize: CGFloat = 14
         private static let noteSize: CGFloat = 11
+        /// A running reply's line, a step larger than the link's: it is read while you wait.
+        private static let replySize: CGFloat = 12
         private static let nameWeight: Font.Weight = .medium
         private static let leading: CGFloat = 5
         private static let trailing: CGFloat = 16
@@ -743,7 +762,7 @@ struct NamePill: View {
     private var line: NameLine? {
         NameLine.choose(
             link: shownNote, paused: contact.kind == .agent && pausing?.pauses.isPaused(contact.id) == true,
-            workingSince: workingSince, advanced: advanced)
+            reply: reply, workingSince: workingSince, advanced: advanced)
     }
 
     /// On the Mac a click opens or closes the side panel a moment after the button lets go. In the
@@ -781,6 +800,11 @@ struct NamePill: View {
                 case .working(let since):
                     WorkingNameLine(since: since, size: Self.noteSize)
                         .transition(.opacity)
+                case .reply(let words, let since):
+                    #if os(macOS)
+                        ReplyNameLine(words: words, since: since, size: Self.replySize)
+                            .transition(.opacity)
+                    #endif
                 case nil:
                     EmptyView()
                 }
