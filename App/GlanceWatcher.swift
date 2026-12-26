@@ -51,7 +51,7 @@ final class GlanceWatcher {
         writePictureAppearance()
     }
 
-    /// Theme, else the device: the word a push and a widget read beside the pictures.
+    /// Theme, else the device: the word a push reads beside the pictures.
     func writePictureAppearance() {
         guard let store else { return }
         let dark = SystemPictureAppearance.isDark

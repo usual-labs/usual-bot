@@ -39,7 +39,7 @@ struct ChatDot: View {
 
     var body: some View {
         Group {
-            if !isRoom, let picture = Self.picture(id, dark: Self.isDark(fallback: colorScheme == .dark)) {
+            if !isRoom, let picture = Self.picture(id, dark: colorScheme == .dark) {
                 picture
                     .resizable()
                     .interpolation(.high)
@@ -64,11 +64,6 @@ struct ChatDot: View {
             }
         }
         .accessibilityHidden(true)
-    }
-
-    /// The app's saved answer, else this widget's appearance, as a push does.
-    private static func isDark(fallback: Bool) -> Bool {
-        GlanceStore.appGroup()?.pictureAppearanceIsDark() ?? fallback
     }
 
     private static func picture(_ id: String, dark: Bool) -> Image? {
