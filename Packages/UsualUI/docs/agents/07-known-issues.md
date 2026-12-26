@@ -167,7 +167,10 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   shown rows, and the rows on screen keep their place. Loading shows only after that press.
   On iPhone a press adds rows above and `ConversationScrollState` moves the offset by the
   growth; that move runs only while `isScrollingByHand` is false, because setting the position
-  from code ends a fling. Leaving the chat cancels the fill's wait: the tracker outlives the
+  from code ends a fling. The first measure is not the last: a picture pile is a placeholder,
+  then its own size, and clearing the wait after the first height let the rows on screen jump.
+  Later growth of the held row's place (`earlierAnchorMoved`) moves the offset again, at rest
+  or once a scroll rests. Leaving the chat cancels the fill's wait: the tracker outlives the
   view, and a cancelled wait left in place kept the next visit from filling (iPhone Simulator,
   December 2026).
   The Mac moves nothing (`WholePixelStack`). Later
