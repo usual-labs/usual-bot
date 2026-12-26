@@ -814,13 +814,16 @@ struct NamePill: View {
     private var inner: some View {
         HStack(spacing: 8) {
             switch contact.kind {
-            // iPhone: no badge on the avatar, as the line beside it already says the Bot is at work
-            // (the owner's call, December 2026). The Mac's bar keeps it, for now.
+            // The header's avatar, on iPhone's pill as on the Mac's bar, shows its badge unless it
+            // only repeats the line beside it (`unlessTheLineSaysIt`). A room's line never says a
+            // Bot is replying, so on the Mac its avatar keeps every mark.
             case .agent:
-                AgentAvatar(contact: contact, size: metrics.avatar, showsStatus: !metrics.onPhone)
+                AgentAvatar(contact: contact.with(activity: contact.activity.unlessTheLineSaysIt), size: metrics.avatar)
                     .testFrame("pillAvatar")
             case .room:
-                RoomAvatar(members: members, size: metrics.avatar, activity: metrics.onPhone ? .idle : contact.activity)
+                RoomAvatar(
+                    members: members, size: metrics.avatar,
+                    activity: metrics.onPhone ? contact.activity.unlessTheLineSaysIt : contact.activity)
             }
             // The name and its line share a leading edge, the line's mark under the name's first
             // letter, on iPhone's pill (beside the back button since #421) as on the Mac's bar.

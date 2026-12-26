@@ -120,6 +120,13 @@ struct RoomAvatar: View {
     }
 }
 
+extension Contact.Activity {
+    /// The badge on a chat header's avatar: none while the Bot works, as the line beside it says
+    /// Working (the owner's call, December 2026), but amber while it needs you, which the line
+    /// never says.
+    var unlessTheLineSaysIt: Contact.Activity { self == .working ? .idle : self }
+}
+
 extension EnvironmentValues {
     /// Agents' own pictures from the gateway; without them every agent shows its character.
     @Entry var botPictures: BotPictures?
