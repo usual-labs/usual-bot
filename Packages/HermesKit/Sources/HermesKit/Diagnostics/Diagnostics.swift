@@ -38,11 +38,35 @@ public enum Diagnostics {
     static func record(_ line: String, at date: Date) {
         guard recorder.isOn else { return }
         recorder.record(line, at: date, sinceLaunch: Trace.milliseconds(since: Trace.launched))
-        let name = line.prefix { $0 != " " }
+        let name = String(line.prefix { $0 != " " })
         recent.withLock { names in
-            names.append((date, String(name)))
-            if names.count > 6 { names.removeFirst(names.count - 6) }
+            names.append((date, name))
+            if names.count > 5 { names.removeFirst(names.count - 5) }
         }
+        if name == "ui.chat_open" { health.withLock { $0.chat() } }
+        if name == "turn.first_text" { health.withLock { $0.reply() } }
+        if name == "turn.submit" || name == "turn.start" { workPhase.withLock { $0 = "streaming" } }
+        if name == "turn.complete" || name == "turn.failed" { workPhase.withLock { $0 = "idle" } }
+    }
+
+    /// A diagnostics-only line, while recording. Off, this returns at once.
+    public static func note(_ name: String, _ fields: String = "") {
+        Trace.verbose(name, fields)
+    }
+
+    /// When the last dictation phase was noted, so the next says how long the gap was.
+    private static let dictationAt = OSAllocatedUnfairLock(initialState: Date.now)
+
+    /// One dictation phase, with the milliseconds since the previous one (`start` is 0).
+    public static func dictationPhase(_ phase: String) {
+        guard recorder.isOn else { return }
+        let now = Date.now
+        let ms = dictationAt.withLock { previous -> Int in
+            let gap = phase == "start" ? 0 : Int((now.timeIntervalSince(previous) * 1000).rounded())
+            previous = now
+            return max(0, gap)
+        }
+        note("dictation.phase", "phase=\(phase) ms=\(ms)")
     }
 
     /// The last few lines' names, for a stall's or a mark's context: `verbose` lines aren't in
@@ -91,6 +115,22 @@ public enum Diagnostics {
     @MainActor public static var watchers: [(Bool) -> Void] = []
     /// UsualUI's counts since the last sample, and what's loaded: `row_bodies=… kept=… rows=…`.
     @MainActor public static var sampleFields: (() -> String)?
+    /// Rows built in the open chat, and row bodies since launch: what a stall says it was doing.
+    @MainActor public static var stallCounts: (() -> (built: Int, bodies: Int))?
+    /// Last counts `stallCounts` gave, readable off the main thread when a hang is still going.
+    private static let cachedCounts = OSAllocatedUnfairLock(initialState: (built: 0, bodies: 0))
+    /// `launching`, `opening`, `streaming`, `returning`, `keyboard`, `dictation`, `call`, `idle`.
+    private static let workPhase = OSAllocatedUnfairLock(initialState: "idle")
+    /// What opened this launch, set by the app before recording starts: `person`, `push`,
+    /// `checkin`, `prewarm` or `unknown`.
+    nonisolated(unsafe) public static var launchOpener = "unknown"
+    /// The application state at launch: `active`, `inactive` or `background`.
+    nonisolated(unsafe) public static var launchState = "unknown"
+    static let health = OSAllocatedUnfairLock(initialState: SessionHealth())
+    @MainActor static var foregroundSince: Date?
+    @MainActor static var run = PreviousRun.Record()
+    @MainActor static var launchAt: Date?
+    @MainActor static var becameActive = false
     /// Writes what only memory holds, such as the last frames' gaps, around a stall or a mark.
     @MainActor public static var aroundStall: (() -> Void)?
 
@@ -110,7 +150,9 @@ public enum Diagnostics {
         guard !recorder.isOn else { return }
         recorder.start()
         Trace.event("diag.start", "since_exec_ms=\(sinceExec)")
+        began()
         let stalls = StallWatch(stalled: stalled) { length in
+            health.withLock { $0.hang() }
             Trace.event("perf.hang", Trace.fields("ms=\(Trace.milliseconds(length))", "ongoing=true", context))
         }
         stalls.start()
@@ -130,6 +172,7 @@ public enum Diagnostics {
     @MainActor private static func stop() {
         guard recorder.isOn else { return }
         for watcher in watchers { watcher(false) }
+        writeSummary()
         Trace.event("diag.stop")
         stalls?.stop()
         stalls = nil
@@ -165,6 +208,49 @@ public enum Diagnostics {
     /// watchdog while inactive.
     @MainActor public static func appActive(_ isActive: Bool) {
         stalls?.active(isActive)
+        phase(isActive ? "active" : "inactive")
+        if isActive {
+            if !becameActive, let launchAt {
+                becameActive = true
+                note("launch.active", "ms=\(Int((Date.now.timeIntervalSince(launchAt) * 1000).rounded()))")
+            } else {
+                work("returning")
+            }
+            if foregroundSince == nil { foregroundSince = .now }
+        } else if let since = foregroundSince {
+            health.withLock { $0.addForeground(Date.now.timeIntervalSince(since)) }
+            foregroundSince = nil
+            writeSummary()
+        }
+    }
+
+    /// `active`, `inactive` or `background`: written durably as it changes.
+    @MainActor public static func phase(_ name: String) {
+        guard recorder.isOn else { return }
+        run.phase = name
+        heartbeat()
+    }
+
+    /// A memory warning arrived: the previous-run record keeps it.
+    @MainActor public static func memoryWarning() {
+        guard recorder.isOn else { return }
+        run.memoryWarning = true
+        heartbeat()
+    }
+
+    /// The system asked the app to terminate.
+    @MainActor public static func askedToTerminate() {
+        guard recorder.isOn else { return }
+        run.terminate = true
+        run.phase = "background"
+        heartbeat()
+        writeSummary()
+    }
+
+    /// What the app is doing, for a stall's line. A fixed set of names.
+    public static func work(_ name: String) {
+        guard recorder.isOn else { return }
+        workPhase.withLock { $0 = name }
     }
 
     /// Writes what's waiting: the app went inactive, or `wait`, it's quitting.
@@ -223,23 +309,43 @@ public enum Diagnostics {
     static var context: String {
         let shown = shown.withLock { $0 }
         let now = Date.now
-        let last = recent.withLock { $0 }.filter { now.timeIntervalSince($0.at) <= 10 }.map(\.name)
+        let recent = recent.withLock { $0 }.filter { now.timeIntervalSince($0.at) <= 10 }
+        let last = recent.suffix(5)
+        let counts = cachedCounts.withLock { $0 }
         return Trace.fields(
-            "screen=\(shown.screen)", shown.chat.map { "chat=\(Trace.tag($0))" } ?? "",
+            "screen=\(shown.sheets.last == nil ? shown.screen : "sheet")",
+            shown.chat.map { "chat=\(Trace.tag($0))" } ?? "",
             shown.sheets.last.map { "sheet=\($0)" } ?? "", shown.window.map { "window=\($0)" } ?? "",
-            last.isEmpty ? "" : "last=" + last.joined(separator: ","))
+            "phase=\(workPhase.withLock { $0 })",
+            "built=\(counts.built)", "row_bodies=\(counts.bodies)",
+            last.isEmpty ? "" : "last=" + last.map(\.name).joined(separator: ","),
+            "ages="
+                + (last.isEmpty
+                    ? "0"
+                    : last.map { String(Int((now.timeIntervalSince($0.at) * 1000).rounded())) }.joined(separator: ",")))
+    }
+
+    /// Reads UsualUI's counts into the cache a stall's line uses. Main thread, at a stall or a sample.
+    @MainActor static func takeStallCounts() {
+        guard let counts = stallCounts?() else { return }
+        cachedCounts.withLock { $0 = counts }
+        health.withLock { $0.noteBuilt(counts.built) }
     }
 
     // MARK: - Stalls, samples and marks
 
     @MainActor private static func stalled(_ length: Duration) {
-        Trace.event("perf.stall", Trace.fields("ms=\(Trace.milliseconds(length))", context))
+        let ms = Trace.milliseconds(length)
+        health.withLock { $0.stall(ms) }
+        takeStallCounts()
+        Trace.event("perf.stall", Trace.fields("ms=\(ms)", context))
         sample("stall")
         aroundStall?()
     }
 
     /// The process's CPU since the last sample, its memory and threads, and the app's counts.
     @MainActor static func sample(_ reason: String) {
+        takeStallCounts()
         let now = ResourceSample.now()
         // The minute's own: how much of it the main thread spent in turns, and the counts.
         var minute = ""
@@ -251,6 +357,11 @@ public enum Diagnostics {
             "perf.sample",
             Trace.fields("reason=\(reason)", now.fields(since: lastSample), minute, sampleFields?() ?? ""))
         lastSample = now
+        health.withLock { $0.noteMemory(Double(now.footprint) / 1_048_576) }
+        if reason == "minute" {
+            heartbeat()
+            writeSummary()
+        }
     }
 
     /// The person says this felt slow: the same context as a stall, then everything on disk.
@@ -291,6 +402,7 @@ public enum Diagnostics {
     public static func export(to directory: URL) throws -> URL {
         try recorder.withFilesWritten { folder in
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try SessionHealth.summaries(in: folder).write(to: folder.appending(path: "summary.json"))
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let name = "Usual Bot Diagnostics \(DiagnosticsRecorder.fileStamp(.now)).zip"
             let destination = directory.appending(path: name)
@@ -314,7 +426,11 @@ public enum Diagnostics {
     /// Takes away every file; while recording, a new one starts.
     public static func deleteAll() {
         recorder.deleteAll()
+        PreviousRun.remove(beside: folder)
     }
+
+    /// Tests: the health line from a made-up session, without running the app.
+    static func summaryFields(_ health: SessionHealth) -> String { health.fields() }
 
     /// The first line of each file: the build, the device and the settings given at `restore`.
     private static func header() -> [String: String] {

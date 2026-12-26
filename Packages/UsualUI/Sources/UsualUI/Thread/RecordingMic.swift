@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import HermesKit
 
 /// The microphone a dictation recording taps. Production wraps `AVAudioEngine`; a test hands a
 /// fake, so a restart can be checked with no device and no real clock.
@@ -102,6 +103,7 @@ final class RecordingMic: @unchecked Sendable {
         case .giveUp:
             return false
         case .restart:
+            Diagnostics.note("dictation.restart")
             try? restart()
             return true
         }

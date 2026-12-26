@@ -241,7 +241,10 @@ struct UsualBotApp: App {
             NotificationCenter.default.addObserver(
                 forName: NSApplication.willTerminateNotification, object: nil, queue: .main
             ) { _ in
-                MainActor.assumeIsolated { model.drafts.save() }
+                MainActor.assumeIsolated {
+                    model.drafts.save()
+                    Diagnostics.askedToTerminate()
+                }
                 Trace.verbose("app.quit")
                 Diagnostics.flush(wait: true)
                 CrashReports.quit()
@@ -311,7 +314,15 @@ struct UsualBotApp: App {
             NotificationCenter.default.addObserver(
                 forName: UIApplication.willTerminateNotification, object: nil, queue: .main
             ) { _ in
-                MainActor.assumeIsolated { CrashReports.quit() }
+                MainActor.assumeIsolated {
+                    Diagnostics.askedToTerminate()
+                    CrashReports.quit()
+                }
+            }
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { Diagnostics.memoryWarning() }
             }
         #endif
         #if DEBUG
