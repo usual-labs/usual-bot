@@ -40,6 +40,15 @@ enum NameLine: Equatable {
         return words + " · " + time
     }
 
+    /// What the line tries, in order, keeping the first that fits whole; the last one is cut at its
+    /// tail. iPhone's pill falls back to "In background" rather than show "Running in…" (the
+    /// owner's call, December 2026); the Mac's bar has the room for the full words.
+    static func workingOptions(seconds: TimeInterval, short: Bool) -> [String] {
+        let time = ReplyTimeWords.elapsed(seconds)
+        let words = [String(localized: "Running in background")] + (short ? [String(localized: "In background")] : [])
+        return words.flatMap { phrase in [time.map { phrase + " · " + $0 }, phrase].compactMap(\.self) }
+    }
+
     /// What VoiceOver reads after the name, in words.
     static func workingSpoken(seconds: TimeInterval) -> String {
         guard seconds >= 60 else { return String(localized: "Running in the background") }
@@ -103,6 +112,8 @@ struct StatusLine<Words: View>: View {
 struct WorkingNameLine: View {
     let since: Date
     let size: CGFloat
+    /// iPhone's pill: "In background" where "Running in background" won't fit.
+    var short = false
     @Environment(\.motionPaused) private var motionPaused
 
     var body: some View {
@@ -119,16 +130,22 @@ struct WorkingNameLine: View {
 
     private func fitting(seconds: TimeInterval) -> some View {
         // The time goes first: the name never pushes the toolbar's buttons.
-        ViewThatFits(in: .horizontal) {
-            line(seconds: seconds, withTime: true).fixedSize().testFrame("statusTime")
-            line(seconds: seconds, withTime: false)
+        let options = NameLine.workingOptions(seconds: seconds, short: short)
+        return ViewThatFits(in: .horizontal) {
+            ForEach(Array(options.enumerated()), id: \.offset) { index, text in
+                if index < options.count - 1 {
+                    line(text).fixedSize().testFrame(text.contains(" · ") ? "statusTime" : "statusWhole")
+                } else {
+                    line(text)
+                }
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(NameLine.workingSpoken(seconds: seconds)))
     }
 
-    private func line(seconds: TimeInterval, withTime: Bool) -> some View {
-        Text(NameLine.workingText(seconds: seconds, withTime: withTime))
+    private func line(_ text: String) -> some View {
+        Text(verbatim: text)
             .scaledFont(size: size)
             .foregroundStyle(Theme.secondaryInk)
             .monospacedDigit()

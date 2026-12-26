@@ -230,5 +230,44 @@
             #expect(pill.width <= 80.5)
             #expect(shown["nameWords"] != nil && shown["pillAvatar"] != nil)
         }
+
+        /// Background work in iPhone's pill keeps the first phrase that fits whole, and never
+        /// shows "Running in…": the full words with the time, without it, "In background" with the
+        /// time, without it, and only then "In background" cut. The Mac's bar has the full words.
+        @Test func backgroundWorkTriesItsWordsInOrder() {
+            #expect(
+                NameLine.workingOptions(seconds: 240, short: true) == [
+                    "Running in background · 4m", "Running in background", "In background · 4m", "In background",
+                ])
+            #expect(NameLine.workingOptions(seconds: 30, short: true) == ["Running in background", "In background"])
+            #expect(
+                NameLine.workingOptions(seconds: 240, short: false) == [
+                    "Running in background · 4m", "Running in background",
+                ])
+        }
+
+        /// Which phrase each room shows, measured on the pill at iPhone sizes: the full line at
+        /// 240 pt, the words without the time at 200, "In background · 4m" at 180, and "In
+        /// background" whole in three buttons' 151 pt.
+        @Test(arguments: [(240, 159), (200, 130), (180, 110), (151, 81)] as [(CGFloat, CGFloat)])
+        func eachRoomShowsAWholePhrase(room: CGFloat, words: CGFloat) async throws {
+            let forge = Contact(id: "forge", name: "Forge")
+            let shown = try await frames(
+                forge, metrics: .phone, workingSince: .now.addingTimeInterval(-240), room: room)
+            let line = try #require(shown["statusWords"])
+            #expect(abs(line.width - words) < 1, "\(room) pt: the line is \(line.width) pt, not \(words)")
+            #expect(try #require(shown["name"]).width <= room + 0.5)
+        }
+
+        /// The pill's avatar has no badge on iPhone, as the line beside it says the Bot is at work;
+        /// the Mac's bar keeps it.
+        @Test func onIPhoneThePillsAvatarHasNoBadge() async throws {
+            var forge = Contact(id: "forge", name: "Forge")
+            forge.activity = .working
+            let phone = try await frames(forge, metrics: .phone, workingSince: .now, room: 207)
+            #expect(phone["pillAvatar"] != nil && phone["avatarStatus"] == nil, "a badge on iPhone's pill")
+            let mac = try await frames(forge, metrics: .mac, workingSince: .now)
+            #expect(mac["avatarStatus"] != nil, "the Mac's bar lost its badge")
+        }
     }
 #endif
