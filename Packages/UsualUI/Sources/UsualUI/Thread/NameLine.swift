@@ -30,19 +30,21 @@ enum NameLine: Equatable {
         return nil
     }
 
-    /// "Working · 4m", as a running reply writes its time (`ReplyTimeWords`), or "Working" in its
-    /// first minute or with no room for the time.
+    /// "Running in background · 4m", the time as a running reply writes it (`ReplyTimeWords`), or
+    /// no time in its first minute or with no room for it. Not "Working", which is a running
+    /// reply's: this is commands the Bot left running after it answered (the owner's words,
+    /// December 2026).
     static func workingText(seconds: TimeInterval, withTime: Bool = true) -> String {
-        let working = String(localized: "Working")
-        guard withTime, let time = ReplyTimeWords.elapsed(seconds) else { return working }
-        return working + " · " + time
+        let words = String(localized: "Running in background")
+        guard withTime, let time = ReplyTimeWords.elapsed(seconds) else { return words }
+        return words + " · " + time
     }
 
     /// What VoiceOver reads after the name, in words.
     static func workingSpoken(seconds: TimeInterval) -> String {
-        guard seconds >= 60 else { return String(localized: "Working in the background") }
+        guard seconds >= 60 else { return String(localized: "Running in the background") }
         let time = Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .wide))
-        return String(localized: "Working in the background, \(time)")
+        return String(localized: "Running in the background, \(time)")
     }
 }
 
@@ -95,7 +97,8 @@ struct StatusLine<Words: View>: View {
 }
 
 /// `NameLine.working` as the name shows it: with the time, which changes on the minute as a
-/// running reply's does, and dropped when there's no room for it. VoiceOver hears the time.
+/// running reply's does. Short of room the time goes first, then the words are cut at their end.
+/// VoiceOver hears the time.
 struct WorkingNameLine: View {
     let since: Date
     let size: CGFloat
@@ -116,7 +119,7 @@ struct WorkingNameLine: View {
     private func fitting(seconds: TimeInterval) -> some View {
         // The time goes first: the name never pushes the toolbar's buttons.
         ViewThatFits(in: .horizontal) {
-            line(seconds: seconds, withTime: true)
+            line(seconds: seconds, withTime: true).fixedSize().testFrame("statusTime")
             line(seconds: seconds, withTime: false)
         }
         .accessibilityElement(children: .ignore)
@@ -129,7 +132,7 @@ struct WorkingNameLine: View {
             .foregroundStyle(Theme.secondaryInk)
             .monospacedDigit()
             .lineLimit(1)
-            .fixedSize()
+            .truncationMode(.tail)
     }
 }
 

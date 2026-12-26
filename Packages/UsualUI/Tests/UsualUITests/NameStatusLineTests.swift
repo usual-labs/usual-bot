@@ -23,7 +23,8 @@
 
         private func frames(
             _ contact: Contact = agent, metrics: NamePill.Metrics, note: LinkNote? = nil,
-            reply: WorkingRow.Words? = nil, width: CGFloat = 600, expect shown: Shown = .line
+            reply: WorkingRow.Words? = nil, workingSince: Date? = nil, width: CGFloat = 600,
+            expect shown: Shown = .line
         ) async throws -> [String: CGRect] {
             let frames = Frames()
             let window = FocusWindow.make(width: width, height: 120, style: [.borderless])
@@ -31,8 +32,8 @@
             let host = NSHostingView(
                 rootView: AnyView(
                     NamePill(
-                        contact: contact, members: contact.kind == .agent ? [] : members, note: note, reply: reply,
-                        action: {}, metrics: metrics
+                        contact: contact, members: contact.kind == .agent ? [] : members, note: note,
+                        workingSince: workingSince, reply: reply, action: {}, metrics: metrics
                     )
                     .environment(\.testFrames) { name, frame in frames.each[name] = frame }
                     .frame(width: width, height: 120, alignment: .leading)))
@@ -119,6 +120,35 @@
             let alone = try await frames(Self.agent, metrics: .phone, reply: WorkingRow.Words(text: "Working"))
             let whole = try #require(alone["statusWords"])
             #expect(abs(working.width - whole.width) < 0.5, "Working was cut: \(working), whole \(whole)")
+        }
+
+        /// Commands left running, in iPhone's pill: short of room the time goes first, then the
+        /// words are cut at their end. The pill hugs its words up to the room it has.
+        @Test func backgroundWorkDropsItsTimeThenCutsItsWords() async throws {
+            let since = Date.now.addingTimeInterval(-3_900)
+            for contact in [Self.agent, Self.longName] {
+                let room = try await frames(contact, metrics: .phone, workingSince: since)
+                let pill = try #require(room["name"])
+                let time = try #require(room["statusTime"], "\(contact.name): no time with room to spare")
+                let whole = try await frames(contact, metrics: .phone, workingSince: .now)
+                let words = try #require(whole["statusWords"])
+                let wholePill = try #require(whole["name"])
+                #expect(time.width > words.width)
+
+                // Just short of the time: the time goes, the words stay whole.
+                let short = try await frames(contact, metrics: .phone, workingSince: since, width: pill.width - 2)
+                #expect(short["statusTime"] == nil, "\(contact.name): the time still shows")
+                let kept = try #require(short["statusWords"])
+                #expect(abs(kept.width - words.width) < 0.5, "\(contact.name): words cut before the time went")
+
+                // Short of the words too: cut at their end, inside the pill.
+                let narrow = try await frames(
+                    contact, metrics: .phone, workingSince: since, width: wholePill.width - 30)
+                let cut = try #require(narrow["statusWords"])
+                let narrowPill = try #require(narrow["name"])
+                #expect(cut.width < words.width - 1, "\(contact.name): the words weren't cut")
+                #expect(cut.maxX <= narrowPill.maxX + 0.5, "\(contact.name): the words run past the pill")
+            }
         }
     }
 #endif

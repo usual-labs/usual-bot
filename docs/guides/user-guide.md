@@ -38,7 +38,8 @@ In the Simple view:
 - A Bot asking to run a command says what the command does, such as "Deletes files", with **Show
   Command** for the command itself. It offers **Don't Allow** and **Allow Once**; **More** has
   **Allow in This Chat** and **Always Allow**, each saying what it covers.
-- Something a Bot left running says "Working" under the chat's name (on the Mac with how long).
+- Something a Bot left running says "Running in background" under the chat's name, and after a
+  minute for how long, such as "Running in background · 4m".
   Tap the name: the Bot's profile starts with **Running**, how long, and **Stop**, which stops all
   of it. The Bot's row in the chat list says "Working in the background" between replies. If one fails
   and the Bot says nothing about it, the chat says "A background task failed".
