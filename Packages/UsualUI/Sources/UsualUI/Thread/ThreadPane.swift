@@ -957,6 +957,10 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                         } action: { [fade] in
                             fade.end = $0
                         }
+                        // Its empty part is the title bar's: a double-click there zooms or minimises.
+                        // Over the fill, which the hosting view otherwise answered for, and under
+                        // the name, which keeps its clicks (as 0.13.4's solid bar didn't).
+                        .titleBarBackground()
                         .background(Theme.pane)
                         .overlay(alignment: .bottom) { SlidingHairline() }
                         .testFrame("header")
