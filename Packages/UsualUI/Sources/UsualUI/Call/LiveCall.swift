@@ -161,7 +161,7 @@ final class LiveCall: CallEngine {
         run("start()")
     }
 
-    fileprivate func received(_ message: [String: Any]) {
+    func received(_ message: [String: Any]) {
         guard let type = message["type"] as? String else { return }
         switch type {
         case "offer":
