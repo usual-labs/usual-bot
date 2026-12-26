@@ -1207,6 +1207,11 @@ public final class ChatThread {
         state.addVoiceCall(seconds: seconds)
     }
 
+    /// A centred line in this chat, e.g. why a call ended. Only this app keeps it.
+    public func addNotice(_ text: String) {
+        state.addNotice(text)
+    }
+
     /// Asks the agent to stop the running turn. The gateway confirms with an "interrupted" reply.
     /// Queued messages are held, so stopping doesn't start the next one: by the gateway where it
     /// can, otherwise taken back and held here. Helpers in the background and commands the Bot

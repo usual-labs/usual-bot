@@ -307,6 +307,10 @@ struct ThreadPane: View {
                     callSession = nil
                 }
             }
+            // The session can end the call itself (5 minutes of silence). The tray goes as End does.
+            .onChange(of: callSession?.isOver == true) { _, over in
+                if over { calling = false }
+            }
             #if DEBUG
                 // A call that hears a sound file (`CallFeed`) starts in the first chat that's ready.
                 .onChange(of: thread?.phase == .ready, initial: true) { _, ready in

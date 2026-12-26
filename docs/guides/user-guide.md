@@ -984,8 +984,9 @@ Bot's name above the chat):
   stay in the box. When a call that connected ends, a line such as **Voice call · 1:12** stays in
   that call's chat. If the call fails, its time reads –:–– and the tray says why; End closes it.
   Your words show in the chat once your turn is sent, not while you speak. On iPhone the settings
-  open as a sheet; the call goes on while it's open. There is no idle time-out: a call you forget
-  runs until you end it.
+  open as a sheet; the call goes on while it's open. A call you forget ends itself after 5 minutes
+  of silence: nobody speaking, and the Bot not answering. The chat then says **The call ended after
+  5 minutes of silence.**
 
   The gear in the call opens its settings. Speed is a slider you can drag while the Bot talks, in steps of 0.25× from 0.75× to 2×. Engine is last. A GPT-Live voice sets its own pace, so that call shows **This voice sets its own pace** instead of the slider.
 
