@@ -133,7 +133,7 @@ struct ThreadPane: View {
                 finder, chat: contact.id, isRoom: false, items: { [thread] in thread?.state.items ?? [] },
                 hasAll: { [thread] in thread?.hasFullHistory ?? false }
             )
-            .chatBars(chat: contact.id, measured: tookComposer) {
+            .chatBars(chat: contact.id, measured: tookComposer, trailingButtons: trailingButtons) {
                 namePill
             } actions: {
                 #if os(iOS)
@@ -486,6 +486,16 @@ struct ThreadPane: View {
         ChatMoreItems(contact: contact, thread: thread, toggleProfile: toggleProfile, controls: controls)
     }
 
+    /// iPhone: the buttons beside the name pill, Browser and Computer when there and More, as
+    /// `chatBars`'s actions show them.
+    private var trailingButtons: Int {
+        #if os(iOS)
+            (browser?.isAvailable == true ? 1 : 0) + (screen?.hasScreen == true ? 1 : 0) + 1
+        #else
+            0
+        #endif
+    }
+
     #if os(iOS)
         /// The chat's other ways in, Grok's "…" at the top right: the message box has the call too,
         /// so the bar doesn't show it as a button of its own. On the Mac they're in the Bot's
@@ -530,6 +540,7 @@ struct ThreadPane: View {
                         working ? Text("\(contact.name) is using its computer") : Text("\(contact.name)'s Computer")
                     )
                     .accessibilityLabel(Text("\(contact.name)'s Computer"))
+
             }
         }
 
@@ -544,6 +555,7 @@ struct ThreadPane: View {
                         working ? Text("\(contact.name) is browsing") : Text("\(contact.name)'s Browser")
                     )
                     .accessibilityLabel(Text("\(contact.name)'s Browser"))
+
             }
         }
     #endif
@@ -672,10 +684,14 @@ extension View {
     /// `chat`: whose message box `bottom` is. `measured`: Mac, the box and its bars measured with
     /// that chat, for conversations that leave room for it (`ComposerRooms`).
     func chatBars(
-        chat: Contact.ID, measured: ((ComposerMeasure) -> Void)? = nil, @ViewBuilder top: () -> some View,
-        @ViewBuilder actions: () -> some View = { EmptyView() }, @ViewBuilder bottom: () -> some View
+        chat: Contact.ID, measured: ((ComposerMeasure) -> Void)? = nil, trailingButtons: Int = 0,
+        @ViewBuilder top: () -> some View, @ViewBuilder actions: () -> some View = { EmptyView() },
+        @ViewBuilder bottom: () -> some View
     ) -> some View {
-        modifier(ChatBars(chat: chat, measured: measured, top: top(), actions: actions(), bottom: bottom()))
+        modifier(
+            ChatBars(
+                chat: chat, measured: measured, top: top(), actions: actions(), trailingButtons: trailingButtons,
+                bottom: bottom()))
     }
 
     #if os(iOS)
@@ -704,6 +720,8 @@ struct NamePill: View {
     var metrics = Metrics.here
     @State private var shownNote: LinkNote?
     @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
+    /// iPhone: the room between the bar's buttons, which the pill never goes past.
+    @Environment(\.namePillRoom) private var room
 
     /// On iPhone as tall as the bar's glass buttons beside it. On the Mac it's the bar's name block,
     /// as in 0.13.4: a 32 pt avatar, the name in 16 pt semibold and a 12 pt line under it.
@@ -767,9 +785,31 @@ struct NamePill: View {
     }
 
     private var label: some View {
+        // iPhone: never wider than the bar's room, whatever the name or the line (`NamePillRoom`).
+        UpToWidth(maximum: room ?? .infinity) { content }
+            #if os(macOS)
+                // Solid, on the bar: avatar, name and line are one target, and the rest of the bar is
+                // free (the window's double-click).
+                .contentShape(Rectangle())
+            #else
+                .contentShape(Capsule())
+                // Liquid Glass of its own: iOS draws a bar's title item without any, and a plain name
+                // was hard to read over a dark bubble scrolling under it. It answers a press as a
+                // button. Behind the label, not around it: glass recolours what it holds, which turned
+                // the status dot a paler green with a lighter crescent where it caught the glass's
+                // light.
+                .background {
+                    Color.clear.glassEffect(action != nil ? .regular.interactive() : .regular, in: Capsule())
+                }
+            #endif
+            .accessibilityElement(children: .combine)
+            .testFrame("name")
+    }
+
+    private var content: some View {
         HStack(spacing: 8) {
             switch contact.kind {
-            case .agent: AgentAvatar(contact: contact, size: metrics.avatar)
+            case .agent: AgentAvatar(contact: contact, size: metrics.avatar).testFrame("pillAvatar")
             case .room: RoomAvatar(members: members, size: metrics.avatar, activity: contact.activity)
             }
             // iPhone's pill centres its two lines on each other, the line's mark and words as one
@@ -780,21 +820,25 @@ struct NamePill: View {
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .testFrame("nameWords")
-                switch line {
-                case .link(let note):
-                    LinkNoteLine(note: note, size: metrics.noteSize)
-                        .transition(.opacity)
-                case .working(let since):
-                    WorkingNameLine(since: since, size: metrics.noteSize)
-                        .transition(.opacity)
-                case .reply(let words, let since):
-                    ReplyNameLine(words: words, since: since, size: metrics.noteSize)
-                        .transition(.opacity)
-                case nil:
-                    // The line is always there for a Bot, so its name doesn't move as a reply
-                    // starts or ends.
-                    if let idle = Self.idleWords(contact.kind, members: members.count, onPhone: metrics.onPhone) {
-                        IdleNameLine(words: idle, mark: contact.kind == .agent ? .dot : .none, size: metrics.noteSize)
+                // A room too narrow for the line keeps the name (`NamePillRoom.lineNeeds`).
+                if (room ?? .infinity) >= NamePillRoom.lineNeeds {
+                    switch line {
+                    case .link(let note):
+                        LinkNoteLine(note: note, size: metrics.noteSize)
+                            .transition(.opacity)
+                    case .working(let since):
+                        WorkingNameLine(since: since, size: metrics.noteSize)
+                            .transition(.opacity)
+                    case .reply(let words, let since):
+                        ReplyNameLine(words: words, since: since, size: metrics.noteSize)
+                            .transition(.opacity)
+                    case nil:
+                        // The line is always there for a Bot, so its name doesn't move as a reply
+                        // starts or ends.
+                        if let idle = Self.idleWords(contact.kind, members: members.count, onPhone: metrics.onPhone) {
+                            IdleNameLine(
+                                words: idle, mark: contact.kind == .agent ? .dot : .none, size: metrics.noteSize)
+                        }
                     }
                 }
             }
@@ -802,21 +846,6 @@ struct NamePill: View {
         .padding(.leading, metrics.leading)
         .padding(.trailing, metrics.trailing)
         .zoomedFrame(height: metrics.height)
-        #if os(macOS)
-            // Solid, on the bar: avatar, name and line are one target, and the rest of the bar is
-            // free (the window's double-click).
-            .contentShape(Rectangle())
-        #else
-            .contentShape(Capsule())
-            // Liquid Glass of its own: iOS draws a bar's title item without any, and a plain name
-            // was hard to read over a dark bubble scrolling under it. It answers a press as a
-            // button. Behind the label, not around it: glass recolours what it holds, which turned
-            // the status dot a paler green with a lighter crescent where it caught the glass's
-            // light.
-            .background { Color.clear.glassEffect(action != nil ? .regular.interactive() : .regular, in: Capsule()) }
-        #endif
-        .accessibilityElement(children: .combine)
-        .testFrame("name")
     }
 
     /// The line at rest, as 0.13.4's Mac bar had it: a Bot is Online; a room says how many Bots
@@ -835,6 +864,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     let measured: ((ComposerMeasure) -> Void)?
     let top: Top
     let actions: Actions
+    /// iPhone: how many buttons `actions` shows, for the name pill's room (`NamePillRoom`).
+    let trailingButtons: Int
     let bottom: Bottom
     /// Counts clicks and taps on the conversation, so the message box can close its menu.
     @State private var taps = ConversationTaps()
@@ -851,6 +882,9 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     #endif
     #if os(iOS)
         @State private var boxLanding = BoxLanding()
+        /// The chat's width, read on its content outside the toolbar: the name pill's room
+        /// (`NamePillRoom`). A toolbar item is told only its own slot.
+        @State private var barWidth: CGFloat = 0
     #endif
     /// iPhone: the safe area under the bottom bar, the home indicator's or the keyboard's.
     @State private var bottomInset: CGFloat = 0
@@ -898,8 +932,17 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                 }
                 .navigationBarTitleDisplayMode(.inline)
                 // The system groups the actions in one glass capsule; the name brings its own.
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.width
+                } action: {
+                    barWidth = $0
+                }
                 .toolbar {
-                    ToolbarItem(placement: .principal) { top }.sharedBackgroundVisibility(.hidden)
+                    ToolbarItem(placement: .principal) {
+                        top.environment(
+                            \.namePillRoom, NamePillRoom.width(barWidth: barWidth, trailingButtons: trailingButtons))
+                    }
+                    .sharedBackgroundVisibility(.hidden)
                     ToolbarItemGroup(placement: .topBarTrailing) { actions }
                 }
                 .environment(\.boxLanding, boxLanding)

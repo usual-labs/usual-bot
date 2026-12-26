@@ -24,7 +24,7 @@
         private func frames(
             _ contact: Contact = agent, metrics: NamePill.Metrics, note: LinkNote? = nil,
             reply: WorkingRow.Words? = nil, workingSince: Date? = nil, width: CGFloat = 600,
-            expect shown: Shown = .line
+            room: CGFloat? = nil, expect shown: Shown = .line
         ) async throws -> [String: CGRect] {
             let frames = Frames()
             let window = FocusWindow.make(width: width, height: 120, style: [.borderless])
@@ -35,6 +35,9 @@
                         contact: contact, members: contact.kind == .agent ? [] : members, note: note,
                         workingSince: workingSince, reply: reply, action: {}, metrics: metrics
                     )
+                    // As iOS sizes a toolbar's title item: at its ideal width, never narrower.
+                    .fixedSize(horizontal: room != nil, vertical: false)
+                    .environment(\.namePillRoom, room)
                     .environment(\.testFrames) { name, frame in frames.each[name] = frame }
                     .frame(width: width, height: 120, alignment: .leading)))
             host.frame = NSRect(x: 0, y: 0, width: width, height: 120)
@@ -173,6 +176,59 @@
                 #expect(cut.width < words.width - 1, "\(contact.name): the words weren't cut")
                 #expect(cut.maxX <= narrowPill.maxX + 0.5, "\(contact.name): the words run past the pill")
             }
+        }
+
+        /// iOS sizes the pill, a toolbar title item, at its ideal width: a long name or a line with
+        /// its time ran under the back button and the trailing buttons. Offered no more than the
+        /// bar's room (151 pt with three trailing buttons, 207 with two, on a 402 pt iPhone), the
+        /// pill stays inside it: the avatar whole, the name cut, the time dropped and then the words
+        /// cut, the two lines still centred on each other.
+        @Test(arguments: [151, 207] as [CGFloat])
+        func thePillNeverGoesPastItsRoom(room: CGFloat) async throws {
+            let long = Contact(id: "scout", name: "Northwind Pricing Research")
+            let forge = Contact(id: "forge", name: "Forge")
+            let cases: [(String, Contact, WorkingRow.Words?, Date?)] = [
+                ("long name online", long, nil, nil),
+                ("long name running in background", long, nil, .now.addingTimeInterval(-3_900)),
+                ("Forge running in background · 1h 5m", forge, nil, .now.addingTimeInterval(-3_900)),
+                (
+                    "Forge working · 1h 5m", forge,
+                    WorkingRow.Words(text: "Working", since: .now.addingTimeInterval(-3_900)), nil
+                ),
+                ("Atlas online", Self.agent, nil, nil),
+            ]
+            for (what, contact, reply, since) in cases {
+                let shown = try await frames(contact, metrics: .phone, reply: reply, workingSince: since, room: room)
+                let pill = try #require(shown["name"])
+                let avatar = try #require(shown["pillAvatar"])
+                let line = try #require(shown["statusLine"])
+                let name = try #require(shown["nameWords"])
+                #expect(pill.width <= room + 0.5, "\(what): the pill is \(pill.width) pt in \(room)")
+                #expect(
+                    abs(avatar.width - 32) < 0.5 && avatar.minX >= pill.minX, "\(what): avatar \(avatar) in \(pill)")
+                #expect(line.maxX <= pill.maxX + 0.5 && name.maxX <= pill.maxX + 0.5, "\(what): text past the pill")
+                #expect(abs(line.midX - name.midX) < 0.5, "\(what): the lines aren't centred")
+            }
+        }
+
+        /// The room comes from the chat's width and the buttons beside the pill, as measured on
+        /// iOS 27.2's bar (`NamePillRoom`), with 6 pt kept clear on each side.
+        @Test func theRoomIsTheBarLessItsButtons() {
+            #expect(NamePillRoom.width(barWidth: 402, trailingButtons: 3) == 151)
+            #expect(NamePillRoom.width(barWidth: 402, trailingButtons: 2) == 207)
+            #expect(NamePillRoom.width(barWidth: 402, trailingButtons: 1) == 263)
+            #expect(NamePillRoom.width(barWidth: 0, trailingButtons: 3) == nil)
+        }
+
+        /// Too narrow for a line (a small phone, a large text size), the pill keeps the avatar
+        /// and the name.
+        @Test func aNarrowRoomKeepsTheName() async throws {
+            let long = Contact(id: "scout", name: "Northwind Pricing Research")
+            let shown = try await frames(
+                long, metrics: .phone, workingSince: .now.addingTimeInterval(-3_900), room: 80, expect: .noLine)
+            let pill = try #require(shown["name"])
+            #expect(pill.width <= 80.5)
+            #expect(shown["nameWords"] != nil && shown["pillAvatar"] != nil)
         }
     }
 #endif
