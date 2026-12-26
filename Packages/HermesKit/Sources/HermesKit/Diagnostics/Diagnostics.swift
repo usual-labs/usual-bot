@@ -49,9 +49,11 @@ public enum Diagnostics {
         if name == "turn.complete" || name == "turn.failed" { workPhase.withLock { $0 = "idle" } }
     }
 
-    /// A diagnostics-only line, while recording. Off, this returns at once.
-    public static func note(_ name: String, _ fields: String = "") {
-        Trace.verbose(name, fields)
+    /// A diagnostics-only line, while recording. Off, this returns at once and the fields are
+    /// not built.
+    public static func note(_ name: String, _ fields: @autoclosure () -> String = "") {
+        guard recorder.isOn else { return }
+        Trace.verbose(name, fields())
     }
 
     /// When the last dictation phase was noted, so the next says how long the gap was.
@@ -95,19 +97,30 @@ public enum Diagnostics {
         // Handed to the preferences daemon before recording starts: a write still waiting in this
         // process when it's killed is lost, and with it the guard.
         defaults.synchronize()
-        start()
+        start(launch: true)
     }
 
     /// The app drew its first frame: the launch finished starting.
     @MainActor public static func launched(defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: startingKey)
+        settleLaunch()
+    }
+
+    /// One `launch.this` per process, once the opener and the application state are known.
+    @MainActor public static func settleLaunch() {
+        guard recorder.isOn, !loggedThis else { return }
+        loggedThis = true
+        if ProcessInfo.processInfo.environment["ActivePrewarm"] != nil { launchOpener = "prewarm" }
+        if launchOpener == "unknown" { launchOpener = launchState == "background" ? "checkin" : "person" }
+        if launchState == "unknown" { launchState = "active" }
+        Trace.event("launch.this", "opener=\(launchOpener) state=\(launchState)")
     }
 
     /// The switch in Settings.
     @MainActor public static func setRecording(_ on: Bool, defaults: UserDefaults = .standard) {
         defaults.set(on, forKey: recordKey)
         defaults.removeObject(forKey: turnedOffKey)
-        if on { start() } else { stop() }
+        if on { start(launch: false) } else { stop() }
     }
 
     /// The parts of the app that watch only while recording: frames, scrolling, typing, menus.
@@ -131,6 +144,10 @@ public enum Diagnostics {
     @MainActor static var run = PreviousRun.Record()
     @MainActor static var launchAt: Date?
     @MainActor static var becameActive = false
+    /// `launch.this` has been written for this process.
+    @MainActor static var loggedThis = false
+    /// When Load earlier was pressed, for the milliseconds until the rows are placed.
+    @MainActor static var earlierAt: Date?
     /// Writes what only memory holds, such as the last frames' gaps, around a stall or a mark.
     @MainActor public static var aroundStall: (() -> Void)?
 
@@ -146,11 +163,11 @@ public enum Diagnostics {
     @MainActor private static var lastSample: ResourceSample?
     @MainActor private static var metrics: MetricReports?
 
-    @MainActor private static func start() {
+    @MainActor private static func start(launch: Bool) {
         guard !recorder.isOn else { return }
         recorder.start()
         Trace.event("diag.start", "since_exec_ms=\(sinceExec)")
-        began()
+        if launch { began() } else { freshRun() }
         let stalls = StallWatch(stalled: stalled) { length in
             health.withLock { $0.hang() }
             Trace.event("perf.hang", Trace.fields("ms=\(Trace.milliseconds(length))", "ongoing=true", context))
@@ -182,6 +199,8 @@ public enum Diagnostics {
         metrics?.stop()
         metrics = nil
         recorder.stop()
+        PreviousRun.remove(beside: folder)
+        SessionHealth.removeLive(beside: folder)
     }
 
     /// Counts since the last sample, by name (`presence_sent`), while recording.
@@ -220,7 +239,7 @@ public enum Diagnostics {
         } else if let since = foregroundSince {
             health.withLock { $0.addForeground(Date.now.timeIntervalSince(since)) }
             foregroundSince = nil
-            writeSummary()
+            keepSummary()
         }
     }
 
@@ -229,6 +248,7 @@ public enum Diagnostics {
         guard recorder.isOn else { return }
         run.phase = name
         heartbeat()
+        if name == "background" { writeSummary() }
     }
 
     /// A memory warning arrived: the previous-run record keeps it.
@@ -360,7 +380,7 @@ public enum Diagnostics {
         health.withLock { $0.noteMemory(Double(now.footprint) / 1_048_576) }
         if reason == "minute" {
             heartbeat()
-            writeSummary()
+            keepSummary()
         }
     }
 
@@ -402,7 +422,8 @@ public enum Diagnostics {
     public static func export(to directory: URL) throws -> URL {
         try recorder.withFilesWritten { folder in
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try SessionHealth.summaries(in: folder).write(to: folder.appending(path: "summary.json"))
+            try SessionHealth.summaries(in: folder, live: SessionHealth.liveURL(beside: folder))
+                .write(to: folder.appending(path: "summary.json"))
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let name = "Usual Bot Diagnostics \(DiagnosticsRecorder.fileStamp(.now)).zip"
             let destination = directory.appending(path: name)
@@ -427,6 +448,22 @@ public enum Diagnostics {
     public static func deleteAll() {
         recorder.deleteAll()
         PreviousRun.remove(beside: folder)
+        SessionHealth.removeLive(beside: folder)
+    }
+
+    /// Load earlier was pressed.
+    @MainActor public static func earlierPress() {
+        guard recorder.isOn else { return }
+        earlierAt = .now
+        note("chat.earlier", "stage=press")
+    }
+
+    /// The earlier rows are in and placed.
+    @MainActor public static func earlierPlaced(rows: Int) {
+        guard recorder.isOn else { return }
+        let ms = earlierAt.map { Int((Date.now.timeIntervalSince($0) * 1000).rounded()) } ?? 0
+        earlierAt = nil
+        note("chat.earlier", "stage=placed rows=\(rows) ms=\(max(0, ms))")
     }
 
     /// Tests: the health line from a made-up session, without running the app.

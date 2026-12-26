@@ -77,16 +77,21 @@ import QuartzCore
                 "animating=\(CATransaction.animationDuration() > 0)"))
     }
 
-    /// iPhone: the conversation's offset. A step over 40 pt that no finger caused is a jump.
+    /// A chat change: the next offset is a new conversation, not a jump.
+    static func chatChanged() {
+        lastOffset = nil
+    }
+
+    /// iPhone: the conversation's offset. A step over 40 pt that no finger or coast caused is a jump.
     /// The Mac records only the box.
-    static func offset(_ value: CGFloat, touching: Bool) {
+    static func offset(_ value: CGFloat, scrolling: Bool) {
         #if os(macOS)
             return
         #else
             guard Diagnostics.isRecording else { return }
             let previous = lastOffset
             lastOffset = value
-            guard let previous, !touching else { return }
+            guard let previous, !scrolling else { return }
             let step = value - previous
             guard abs(step) > 40 else { return }
             let since = Int((Date.now.timeIntervalSince(lastKeyboardOrBox) * 1000).rounded())
@@ -114,7 +119,8 @@ import QuartzCore
             log(
                 "ui.keyboard",
                 Trace.fields(
-                    "kind=\(kind)", "stage=\(stage)", "ms=\(Int((duration * 1000).rounded()))", "height=\(height)"))
+                    "kind=\(kind)", "stage=\(stage)", "ms=\(Int((duration * 1000).rounded()))",
+                    "height=\(height)"))
         }
     #endif
 

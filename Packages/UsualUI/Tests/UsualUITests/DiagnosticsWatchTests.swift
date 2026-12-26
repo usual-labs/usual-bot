@@ -126,6 +126,26 @@ struct DiagnosticsWatchTests {
         #expect(BuiltTranscripts.fields([]) == "transcripts=0 items_total=0 built_total=0 built_max=0")
     }
 
+    /// Off, a UsualUI hook builds no line and leaves no offset behind.
+    @MainActor @Test func offAUsualUIHookDoesNothing() throws {
+        let suite = "UsualUITests.DiagnosticsOffHook.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "DiagnosticsOffHook-\(UUID().uuidString)").appending(path: "Diagnostics")
+        defer { try? FileManager.default.removeItem(at: folder.deletingLastPathComponent()) }
+        let before = Diagnostics.recorder
+        Diagnostics.recorder = DiagnosticsRecorder(folder: folder)
+        defer { Diagnostics.recorder = before }
+        defaults.set(false, forKey: Diagnostics.recordKey)
+        Diagnostics.restore(defaults: defaults)
+        #expect(!Diagnostics.isRecording)
+        MotionWatch.offset(0, scrolling: false)
+        MotionWatch.offset(80, scrolling: false)
+        MotionWatch.box(40)
+        #expect(!FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)))
+    }
+
     @Test func settingsSaysTheSizeAndTheDays() {
         let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
         let today = DiagnosticsSection.describe(

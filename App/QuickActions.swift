@@ -88,6 +88,12 @@ enum QuickActions {
         ) {
             // Launched from a quick action: the app wasn't running.
             if let item = connectionOptions.shortcutItem { QuickActions.perform(item) }
+            if connectionOptions.notificationResponse != nil {
+                Diagnostics.launchOpener = "push"
+            } else if Diagnostics.launchOpener == "unknown" {
+                Diagnostics.launchOpener = "person"
+            }
+            Diagnostics.launchState = "active"
         }
 
         func windowScene(
