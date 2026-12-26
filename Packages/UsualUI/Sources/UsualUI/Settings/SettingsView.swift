@@ -261,7 +261,6 @@ public struct SettingsView: View {
                 GeneralSettings()
                 if model.isSignedIn {
                     HiddenBotsSection(model: model)
-                    PauseAllSection(model: model)
                 }
                 BrowserSettings()
                 LabsSection()

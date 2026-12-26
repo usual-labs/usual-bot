@@ -120,7 +120,7 @@ struct BringOverCopyButton: View {
     }
 }
 
-/// The main Bot hidden, paused or missing: what's wrong, and the one thing to do about it.
+/// The main Bot hidden or missing: what's wrong, and the one thing to do about it.
 struct MainBotNotice: View {
     let model: AppModel
     @State private var isFixing = false
@@ -145,7 +145,6 @@ struct MainBotNotice: View {
     private func fixTitle(_ state: MainBotState) -> LocalizedStringKey {
         switch state {
         case .hidden(let bot): "Show \(bot.name)"
-        case .paused(let bot): "Resume \(bot.name)"
         case .missing, .ready: "Check Again"
         }
     }
@@ -158,12 +157,6 @@ struct MainBotNotice: View {
             Task {
                 defer { isFixing = false }
                 do { try await model.showBot(bot) } catch { problem = AppModel.describe(error) }
-            }
-        case .paused(let bot):
-            isFixing = true
-            Task {
-                await model.resumeBot(bot)
-                isFixing = false
             }
         case .missing:
             model.reconnect()

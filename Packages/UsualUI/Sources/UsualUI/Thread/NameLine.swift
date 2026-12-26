@@ -1,20 +1,18 @@
 import HermesKit
 import SwiftUI
 
-/// The line under a chat's name (`NamePill`): the link's state, that the Bot is paused, or, in the
-/// Simple view, that it works in the background. One line fits, so the first that applies shows.
+/// The line under a chat's name (`NamePill`): the link's state, or, in the Simple view, that it
+/// works in the background. One line fits, so the first that applies shows.
 /// The Simple view had a bar above the message box for the background work, which took room for
 /// something you can rarely act on; Stop is on the Bot's profile (`RunningSection`), which the
 /// name opens. The Advanced view keeps its bar, so its name says nothing more.
 enum NameLine: Equatable {
     case link(LinkNote)
-    case paused
     /// Commands the Bot left running, the oldest since `since`.
     case working(since: Date)
 
-    static func choose(link: LinkNote?, paused: Bool, workingSince: Date?, advanced: Bool) -> NameLine? {
+    static func choose(link: LinkNote?, workingSince: Date?, advanced: Bool) -> NameLine? {
         if let link { return .link(link) }
-        if paused { return .paused }
         if let workingSince, !advanced { return .working(since: workingSince) }
         return nil
     }

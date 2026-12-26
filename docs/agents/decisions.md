@@ -998,7 +998,7 @@ read at Hermes `2bd378ed1b`.
   running helper it doesn't name only when this app heard of it before asking, so one that started
   meanwhile isn't lost. Contract from v0.22.7 source; not run against a gateway.
 - **`delegation.status` and `subagent.roster` aren't used.** The first spans every chat of the
-  profile and carries the pause flag that Pause a Bot owns; `subagent.list` already gives one
+  profile; `subagent.list` already gives one
   chat's helpers. The second counts without attaching, but every Bot Chat is attached
   (`attachChats`), so the sidebar's "2 helpers working" comes from each chat's own list, and
   Hermes answers the roster from an older handler, not the canonical owner.
@@ -1515,8 +1515,6 @@ read at Hermes `2bd378ed1b`.
   Bot's reply has ended, then shown once. Turn On resumes the routines that are off through the
   routines API (`RoutineList.setOn`). Ask Hermes opens the Ask Hermes sheet, after this one has
   gone, with what couldn't come over as its request.
-- **A paused main Bot is resumed first,** though it still answers: the import makes routines, and
-  `MainBotState.bringOverProblem` gives hidden, paused and missing one thing to do each.
 - **Not here:** the ⌥Space panel, the menu bar item and notifications have no Bring Over, and rooms
   have none: an import is about Bots, and the main Bot's chat is where it runs. The Mac doesn't look
   for OpenClaw and the others on disk: the app is sandboxed, and Hermes's preview says what it finds.
@@ -1897,48 +1895,6 @@ read at Hermes `2bd378ed1b`.
   AM UTC"). Both read from Hermes 0.23.6's source; the zone pin and a refused run aren't yet run
   against a gateway with the app.
 
-## Pausing Bots
-
-- **A pause is built from parts, not Hermes's `/pause`.** `/pause` (`agent/estop.py`) is one
-  sentinel for the whole gateway, holds new turns from every surface (this app's messages too), lets
-  in-flight work finish, and has no Webapp call, only `slash.exec`. A pause here turns the Bot's
-  routines off (`/api/cron/jobs/{id}/pause`) and stops what it's doing: Stop Goal or Stop,
-  `subagent.interrupt` for each running helper, `process.stop` for its background commands
-  (`process.kill` each where refused, and always on the legacy dialect, where `process.stop` has no
-  session to scope it and stops every Bot's), and Stop on a routine's run. The Bot Chat is the same
-  session on every device and stays attached here (`attachChats`), so a reply started elsewhere
-  stops too; a Bot whose chat isn't attached (a hidden one) gets `session.interrupt` by its chat
-  ID, best effort. The UI says what it doesn't hold (messaging apps) and points at `/pause` for
-  that.
-- **Resume turns on exactly what the pause turned off.** `BotPauses` saves the routines that were on
-  before anything changes on the gateway, so a relaunch mid-pause finishes it (`settlePauses`, with
-  the roster, at most every 5 minutes) and never turns on a routine that was off. What was on comes
-  from a read of its own (`RoutineList.reload`), never a list that may be old, and a failed read
-  stops the pause. A held routine that's gone or finished is skipped; one you turned on by hand
-  meanwhile stays on. Each step checks the app is still on the gateway it began on: after a switch
-  it stops, as the next gateway's Bots can share names and its store is loaded.
-- **The gateway keeps a copy in `ui_meta['usual-bot']`,** a namespace only Usual Bot writes. It
-  rides `profiles.list`, so other devices show the Bot paused and can resume it. Two devices can
-  pause the same Bot before either reads the other's, and the second finds the routines already
-  off: so a pause reads the copy first and keeps its routines, and every write merges with the copy
-  under `ui_meta_expected_revisions` (`BotPauseCopy.merge`), reading again on a conflict. Resume
-  takes the copy first, the same way, and turns on what it held too, since one left behind would
-  re-pause the Bot at the next read; a device whose copy was on the gateway and has gone drops its
-  own. A gateway that won't take it leaves the pause on the
-  device that made it. Hermes doesn't read it: what's held is the routines.
-- **A message doesn't resume a paused Bot, and nothing asks first.** Pause holds what a Bot does on
-  its own; a message is you asking now, usually "what were you doing?". Resuming on send would
-  quietly turn routines back on; asking first adds a step to every message. The bar above the
-  message box says it's paused and that messages still reach it, with Resume.
-- **Pause Every Bot also sets `delegation.pause`,** Hermes's process-wide hold on new helpers, but
-  only once every Bot paused cleanly. It covers every Bot, so it's lifted by the first Bot resumed
-  (or `settlePauses` once not every Bot is paused): a resumed Bot refused helpers would get no
-  reason. Only a hold this app set is lifted, never one on before (`delegation.status`). It's in
-  memory on the gateway: a restart lifts it. Resume All (with the count) shows whenever any Bot is
-  paused, beside Pause Every Bot while any isn't.
-- **Rooms have no Pause.** A paused member still answers there when written to, as in its chat.
-  Hermes's own hold directives ("stop" in a room) already hold a room's members.
-
 ## Vault
 
 - **Remote clients may use it.** `tui_gateway/methods_vault.py` has no peer or loopback check; its
@@ -2253,7 +2209,7 @@ read at Hermes `2bd378ed1b`.
   explain. Older gateways don't send the field, and are taken as local.
 - **It sends like a Shortcut** (`sendFromShortcut`): queued behind a running reply, waiting for the
   chat to open, with the same error text. A hidden main Bot can't open in the sidebar, so the sheet
-  offers Show instead of Send; a paused one still gets messages, as its chat's bar says.
+  offers Show instead of Send.
 - **One sheet, in the window in front.** Every host (main window, Settings, chat windows) watches
   `askHermesRequest`; on the Mac only the key one (`appearsActive`) shows it, and on iPhone the main
   window leaves it to Settings while Settings is up. Send then brings the main window forward on the
@@ -2976,11 +2932,6 @@ sections above; where the web can't, web.md › Not on the web says so.
   `ComposerBarTests` and the resize tests in `ConversationScrollTests` were written but not run.
   Unchecked: that `onGeometryChange` reports a newly attached reader's first frame (the fold
   reveal relies on it), the strip's look with the computer card first, and VoiceOver's order.
-
-- Pausing Bots was written from Hermes `main` source and the contract, not built or run (the
-  batch's rule); `BotPauseTests` were written but not run. Unchecked against a gateway: `process.stop`
-  and `subagent.interrupt` on the shared owner, `delegation.pause` from a remote client
-  (`session:control`), and a `ui_meta` namespace other than `hermes-bots` riding `profiles.list`.
 
 - Reply times were written without building or running anything (the batch's rule);
   `ReplyTimeTests` and `ReplyTimeWordsTests` were written but not run. Unchecked: how

@@ -341,43 +341,6 @@ public final class RoutineList {
         return RunOutcome(succeeded: true, message: String(localized: "Finished. The result is in Runs."))
     }
 
-    /// Reads the list from the gateway now, whether or not a `refresh` is under way, and throws if
-    /// it can't: pausing must not decide what was on from a list that may be old.
-    func reload() async throws {
-        let loaded = try await backend.list()
-        if loaded != routines { routines = loaded }
-        if phase != .ready { phase = .ready }
-    }
-
-    /// Turns routines on or off one at a time, waiting for each answer, for pausing and resuming a
-    /// whole Bot. One already so, finished, or gone needs nothing. Stops before the next one once
-    /// `goOn` says no, such as after a switch to another gateway. Answers why the rest didn't
-    /// change, by ID.
-    func switchRoutines(
-        _ ids: [Routine.ID], on: Bool, goOn: () -> Bool = { true }
-    ) async -> [Routine.ID: String] {
-        var failed: [Routine.ID: String] = [:]
-        for id in ids {
-            guard goOn() else {
-                failed[id] = String(localized: "You switched to another gateway.")
-                continue
-            }
-            guard let routine = routines.first(where: { $0.id == id }), routine.isOn != on, !routine.isFinished
-            else { continue }
-            do {
-                let updated = try await backend.setOn(on, id: id)
-                if let index = routines.firstIndex(where: { $0.id == id }) {
-                    routines[index] = updated ?? routine.with(isOn: on)
-                }
-            } catch GatewayError.http(status: 404, _) {
-                routines.removeAll { $0.id == id }
-            } catch {
-                failed[id] = Self.describe(error)
-            }
-        }
-        return failed
-    }
-
     private func replace(_ routine: Routine) {
         if let index = routines.firstIndex(where: { $0.id == routine.id }) { routines[index] = routine }
     }

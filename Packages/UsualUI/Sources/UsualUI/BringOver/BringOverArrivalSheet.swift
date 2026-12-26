@@ -84,7 +84,7 @@ struct BringOverArrivalSheet: View {
                 }
                 .buttonStyle(.clickable(.bordered))
                 .controlSize(.small)
-                .disabled(model.pausingUnavailable != nil)
+                .disabled(!model.link.isOnline)
                 .accessibilityHint(Text("Turns on the routines that came over"))
             }
         }

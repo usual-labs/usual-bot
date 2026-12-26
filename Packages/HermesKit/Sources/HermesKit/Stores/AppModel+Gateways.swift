@@ -116,7 +116,6 @@ extension AppModel {
         sections.load(for: gateway)
         sections.reconcile(contacts)
         snoozes.load(for: gateway)
-        pauses.load(for: gateway)
         drafts.load(for: gateway)
         restoreOutboxes()
         let store = tokenStore
@@ -204,9 +203,6 @@ extension AppModel {
         voice.clear()
         rosterHolds = RosterHolds()
         renamedAgents = [:]
-        // Kept on this device even when forgetting the gateway: its routines stay off until resumed.
-        pauses.unload()
-        lastPauseSettle = nil
         media.clear()
         pictures.clear()
         trackedLinks.clear()

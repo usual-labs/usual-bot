@@ -128,13 +128,10 @@ extension AppModel {
 
 extension MainBotState {
     /// What's in the way of an import, in a sentence, with the one thing to do; `nil` when ready.
-    /// A paused main Bot still answers (decisions.md › Pausing Bots), but an import makes routines,
-    /// so it's resumed first.
     public var bringOverProblem: String? {
         switch self {
         case .ready: nil
         case .hidden(let bot): String(localized: "\(bot.name), your main Bot, is hidden. Show it to bring Bots over.")
-        case .paused(let bot): String(localized: "\(bot.name), your main Bot, is paused. Resume it to bring Bots over.")
         case .missing: String(localized: "Your main Bot isn't in your list yet. Check again in a moment.")
         }
     }

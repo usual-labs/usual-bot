@@ -278,31 +278,6 @@ These need the gateway: offline, they're greyed out and say why.
 - Restore sends the file to Hermes (up to 100 MB) through its Files route, has Hermes import it, then
   deletes the copy it sent. It works on Hermes 0.23.6 and 1.0.
 
-### Pausing a Bot
-
-Pause a Bot when it's doing the wrong thing, or while you're away: right-click it in the sidebar
-(touch and hold on iPhone) and choose **Pause**, or use **Pause** in its profile.
-
-- Pausing stops what it's doing: the reply it's writing, a goal it's working on, its helpers and
-  the commands it left running in the background, and a routine's run. Then it turns off its
-  routines, so none runs until you resume it.
-- A paused Bot says **Paused** in the sidebar, under its name at the top of the chat, above the
-  message box and in its profile, each with **Resume** close by.
-- **Resume** turns back on exactly the routines the pause turned off. A routine you had turned off
-  before stays off. Usual Bot remembers which ones, on this device and on the gateway, so a
-  relaunch, or resuming from your other device, puts back the same ones.
-- You can still message a paused Bot, and it answers. Messaging doesn't resume it: its routines
-  stay off until you choose Resume.
-- What a pause doesn't hold: messages from Telegram and other messaging apps still reach the Bot,
-  and it answers them. To hold everything on the gateway, send `/pause` in any chat (and
-  `/pause off` to lift it); that holds your messages from this app too.
-- **Pause every Bot** at once from Settings › General › Pause, the chat list's filter menu on
-  iPhone, or on the Mac from the Usual Bot menu and the menu bar item. While any Bot is paused,
-  **Resume All** sits beside it, with how many. Once every Bot has paused cleanly, it also stops
-  new helpers from starting anywhere on the gateway, until you resume a Bot or the gateway
-  restarts.
-- Rooms have no Pause of their own: a paused Bot still answers in a room when you write there.
-
 ### Bringing Bots over from another bot
 
 Moving from OpenClaw, Grok Bot, OpenBot, Claude Code, Codex or Cursor? Hermes's own importer
@@ -330,7 +305,7 @@ or on the Mac from **File › Bring Over from Another Bot**.
 - **Something else:** copy a message for your old bot, which asks it to write down what it knows
   about you, its role, its routines and its skills. Paste its answer, or add it as a file, and
   your main Bot sets it up here, with routines paused.
-- If your main Bot is hidden or paused, the app says so, with **Show** or **Resume**.
+- If your main Bot is hidden, the app says so, with **Show**.
 
 ## Chatting with a Bot
 
@@ -376,7 +351,7 @@ every message's time beside it, or long-press a message.
 The goal, the queue, background work and notices sit in bars above the message box. On iPhone they
 share one strip: the most important bar shows, and **+N** beside it shows the rest. Each keeps its
 own buttons and ✕. First comes something waiting on you (the Bot asking you to its computer, an
-answered side question), then the connection note, a paused Bot, running work (the queue, `/bg`
+answered side question), then the connection note, running work (the queue, `/bg`
 tasks, the goal, and in the Advanced view background commands) and last the notices (a plan limit, what you allowed in this
 chat). The Mac shows them stacked. Opening a fold near the bottom of a chat scrolls it into sight.
 
@@ -1096,7 +1071,7 @@ Bot not to ask for them there, and the sheet offers to install the plugin. **Sen
 Your main Bot can change Hermes only when its commands run on the gateway's computer. If they run
 in a sandbox (Docker, SSH, Modal and others), Ask Hermes says so and gives the `hermes` command to
 run on the gateway's computer instead, with **Copy**. If your main Bot is hidden, **Show** puts it
-back; if it's paused, messages still reach it, and **Resume** is there.
+back.
 
 ## A Bot's computer
 
