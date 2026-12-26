@@ -6,8 +6,9 @@
     @testable import UsualUI
 
     /// An open portal must leave the panel alone when nothing it shows has changed.
-    /// On main, each `want` assigned the root view and called `setFrame`.
-    @MainActor @Suite(.timeLimit(.minutes(1))) struct DraftEditorUpdateLoopTests {
+    /// On main, each `want` assigned the root view and called `setFrame`. Six minutes, as the other
+    /// hosted-window suites: a whole run's first burst waits about a minute for the main actor.
+    @MainActor @Suite(.timeLimit(.minutes(6))) struct DraftEditorUpdateLoopTests {
         @Test func anUnchangedPortalUpdateDoesNotSetTheFrameOrTheRootView() async throws {
             let window = FocusWindow.make(width: 700, height: 520)
             let host = DraftEditorPortal<Text>.Host()
