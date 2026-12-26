@@ -704,7 +704,7 @@ struct ItemView: View, Equatable {
         case .assistant(let text), .member(_, let text):
             // A bare pile skips the bubble only where one would be drawn. The Mac chat still
             // wraps it in `AgentBubble`, which holds Find's outline.
-            !(PictureRun.isBarePile(MarkdownBlock.blocks(of: text))
+            !(PictureRun.isBarePile(of: text)
                 && ReplyLook.drawsBubble(onGlass: onGlass, matchesBubbles: matchesBubbles))
         default: false
         }

@@ -401,7 +401,7 @@ struct MarkdownView: View {
     private func identified(_ kinds: [Part.Kind]) -> [Part] {
         kinds.enumerated().map { index, kind in
             if case .pile(let blocks) = kind {
-                Part(id: PictureRun.identity(blocks), kind: kind)
+                Part(id: PictureRun.identity(blocks, at: index), kind: kind)
             } else {
                 Part(id: "part-\(index)", kind: kind)
             }

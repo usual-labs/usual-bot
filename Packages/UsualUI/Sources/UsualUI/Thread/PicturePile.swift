@@ -12,6 +12,7 @@ struct PicturePile: View {
     @Environment(\.openFile) private var openFile
     @Environment(\.pictureViewing) private var pictureViewing
     @State private var phases: [String: ReplyImageLoading.Phase] = [:]
+    @State private var loads = CardLoads()
 
     static func cardsDrawn(count: Int) -> Int { min(max(count, 0), 3) }
 
@@ -19,13 +20,80 @@ struct PicturePile: View {
 
     static let hint = String(localized: "Opens the first")
 
-    /// Room above and below for the turned corners.
-    static var reserve: CGFloat {
-        #if os(macOS)
-            18
-        #else
-            12
-        #endif
+    /// The box that holds the front card and every turned card's corners, in the front card's
+    /// own coordinates. The view reserves whatever of that box sits above and below the front card.
+    static func laidOutFrame(front: CGSize, count: Int) -> CGRect {
+        var frame = CGRect(origin: .zero, size: front)
+        for corner in corners(front: front, count: count) {
+            frame = frame.union(CGRect(origin: corner, size: .zero))
+        }
+        return frame
+    }
+
+    /// Room above the front card, rounded up so a corner is not left a fraction outside.
+    static func reserveAbove(front: CGSize, count: Int) -> CGFloat {
+        max(0, -laidOutFrame(front: front, count: count).minY).rounded(.up)
+    }
+
+    /// Room below the front card, rounded up the same way.
+    static func reserveBelow(front: CGSize, count: Int) -> CGFloat {
+        let frame = laidOutFrame(front: front, count: count)
+        return max(0, frame.maxY - front.height).rounded(.up)
+    }
+
+    /// Corners of the front card and of each card drawn behind it, after its turn and offset.
+    static func corners(front: CGSize, count: Int) -> [CGPoint] {
+        var points = [
+            CGPoint.zero, CGPoint(x: front.width, y: 0),
+            CGPoint(x: front.width, y: front.height), CGPoint(x: 0, y: front.height),
+        ]
+        for card in backCards(count: count) {
+            points += rotatedCorners(front, degrees: card.degrees, offset: card.offset)
+        }
+        return points
+    }
+
+    /// The cards behind, back to front: the third at +5°, then the second at −4°. Two pictures
+    /// have only the +5° card.
+    static func backCards(count: Int) -> [(degrees: Double, offset: CGSize)] {
+        if count >= 3 {
+            return [(5, CGSize(width: 2, height: 2)), (-4, CGSize(width: -1, height: 3))]
+        }
+        if count == 2 { return [(5, CGSize(width: 2, height: 2))] }
+        return []
+    }
+
+    private static func rotatedCorners(_ size: CGSize, degrees: Double, offset: CGSize) -> [CGPoint] {
+        let radians = degrees * .pi / 180
+        let cosine = cos(radians)
+        let sine = sin(radians)
+        let centre = CGPoint(x: size.width / 2 + offset.width, y: size.height / 2 + offset.height)
+        let half = CGSize(width: size.width / 2, height: size.height / 2)
+        let local = [
+            (-half.width, -half.height), (half.width, -half.height), (half.width, half.height),
+            (-half.width, half.height),
+        ]
+        return local.map { x, y in
+            CGPoint(x: centre.x + x * cosine - y * sine, y: centre.y + x * sine + y * cosine)
+        }
+    }
+
+    /// A cancelled load writes nothing. A picture already loaded stays loaded when another is added.
+    struct CardLoads: Equatable {
+        var phases: [String: PhaseMark] = [:]
+
+        enum PhaseMark: Equatable {
+            case loading, loaded, failed
+        }
+
+        func keysToLoad(_ keys: [String]) -> [String] {
+            keys.filter { phases[$0] != .loaded }
+        }
+
+        mutating func finish(_ key: String, _ phase: PhaseMark, cancelled: Bool) {
+            guard !cancelled else { return }
+            phases[key] = phase
+        }
     }
 
     /// The pile's pictures, each matched to the chat's Library picture when it holds it.
@@ -58,9 +126,17 @@ struct PicturePile: View {
         .buttonStyle(.clickable)
         .accessibilityLabel(Text(Self.label(count: pictures.count)))
         .accessibilityHint(Text(Self.hint))
-        .padding(.vertical, Self.reserve)
+        .padding(.top, Self.reserveAbove(front: size, count: pictures.count))
+        .padding(.bottom, Self.reserveBelow(front: size, count: pictures.count))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .task(id: pictures.map(\.key)) { await load(pictures) }
+        .background {
+            // Each card's load is keyed by that picture, so adding one does not restart the rest.
+            ForEach(pictures.prefix(Self.cardsDrawn(count: pictures.count)), id: \.key) { picture in
+                Color.clear
+                    .task(id: picture.key) { await load(picture) }
+                    .accessibilityHidden(true)
+            }
+        }
     }
 
     /// The front card's size: today's, or the placeholder while it loads.
@@ -148,11 +224,21 @@ struct PicturePile: View {
         ReplyImageLoading.shown(phases[picture.key] ?? .loading, source: picture.source, profile: profile)
     }
 
-    private func load(_ pictures: [Picture]) async {
-        for picture in pictures.prefix(Self.cardsDrawn(count: pictures.count)) {
-            let phase = await ReplyImageLoading.load(
-                picture.source, store: store, profile: profile, phase: phases[picture.key] ?? .loading)
-            phases[picture.key] = phase
+    private func load(_ picture: Picture) async {
+        if loads.phases[picture.key] == .loaded { return }
+        let phase = await ReplyImageLoading.load(
+            picture.source, store: store, profile: profile, phase: phases[picture.key] ?? .loading)
+        // A cancelled load must not write: the task that replaced it is the one that finishes.
+        guard !Task.isCancelled else { return }
+        phases[picture.key] = phase
+        loads.finish(picture.key, Self.mark(phase), cancelled: false)
+    }
+
+    private static func mark(_ phase: ReplyImageLoading.Phase) -> CardLoads.PhaseMark {
+        switch phase {
+        case .loading: .loading
+        case .loaded: .loaded
+        case .failed: .failed
         }
     }
 
@@ -179,10 +265,11 @@ struct PicturePile: View {
         return nil
     }
 
-    struct Picture {
+    struct Picture: Identifiable {
         let source: MediaSource
         let name: String
         var key: String { "\(source) \(name)" }
+        var id: String { key }
     }
 
     static func pictures(in blocks: [MarkdownBlock], profile: String?) -> [Picture] {

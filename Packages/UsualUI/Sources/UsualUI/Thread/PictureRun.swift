@@ -49,13 +49,26 @@ enum PictureRun {
         return true
     }
 
-    /// The pile's identity: the first picture, so later pictures only change the count.
-    static func identity(_ blocks: [MarkdownBlock]) -> String {
-        guard let first = blocks.first else { return "pile" }
-        switch first {
-        case .media(let path, _): return "pile:\(path)"
-        case .image(let url, _): return "pile:\(url.absoluteString)"
-        default: return "pile"
+    /// The same answer, remembered by the reply's text. A row asks on every render; the parse
+    /// stays in `MarkdownBlock.blocks(of:)`, and a later ask does not parse again.
+    @MainActor static func isBarePile(of text: String) -> Bool {
+        if let known = barePiles.value(text) { return known }
+        let known = isBarePile(MarkdownBlock.blocks(of: text))
+        barePiles.keep(known, for: text)
+        return known
+    }
+
+    @MainActor private static var barePiles = RecentCache<String, Bool>(limit: 500)
+
+    /// The pile's identity: its place in the reply, and the first picture, so later pictures
+    /// only change the count. Two piles that start with the same picture stay distinct.
+    static func identity(_ blocks: [MarkdownBlock], at index: Int) -> String {
+        let picture: String
+        switch blocks.first {
+        case .media(let path, _): picture = path
+        case .image(let url, _): picture = url.absoluteString
+        default: picture = ""
         }
+        return "pile:\(index):\(picture)"
     }
 }
