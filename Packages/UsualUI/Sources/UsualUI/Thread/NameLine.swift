@@ -87,12 +87,15 @@ struct WorkingNameLine: View {
 
         static let dot: CGFloat = 6
 
+        static func pulses(_ words: String) -> Bool { words != WorkingRow.typing }
+
         var body: some View {
             HStack(spacing: 5) {
                 Circle()
                     .fill(Theme.online)
                     .frame(width: Self.dot, height: Self.dot)
-                    .background { WorkingPulse(color: Theme.online) }
+                    // Pulses while the Bot works, still while its words come in (and with Reduce Motion).
+                    .background { if Self.pulses(words) { WorkingPulse(color: Theme.online) } }
                     .accessibilityHidden(true)
                 if let since, !motionPaused {
                     TimelineView(ElapsedMinutes(since: since)) { context in

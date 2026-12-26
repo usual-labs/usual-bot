@@ -81,6 +81,7 @@
             try show("ops")
             try await wait("the header and the box") {
                 frames.each["replyStatus"] != nil && frames.each["boxStop"] != nil && frames.each["mic"] != nil
+                    && frames.each["attach"] != nil
             }
 
             #expect(frames.each["replyLine"] == nil, "a line above the box: \(frames.each.keys.sorted())")
@@ -104,6 +105,9 @@
             let mic = try #require(frames.each["mic"])
             #expect(abs(stop.width - mic.width) < 1 && abs(stop.height - mic.height) < 1, "Stop \(stop) mic \(mic)")
             #expect(stop.minX >= mic.maxX, "Stop \(stop) left of the mic \(mic)")
+            // From #403's test: in the box's own row, level with +.
+            let attach = try #require(frames.each["attach"])
+            #expect(abs(stop.midY - attach.midY) < 1, "Stop \(stop) isn't in the box's row, + \(attach)")
             #expect(frames.each["send"] == nil)
             #expect(!elements { $0 == "Stop" }.isEmpty, "no button VoiceOver calls Stop")
 

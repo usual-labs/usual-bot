@@ -77,7 +77,7 @@
             #expect(frames.each["send"] == nil && frames.each["queue"] == nil, "\(frames.each.keys.sorted())")
             let stop = try #require(frames.each["boxStop"])
             let box = try #require(frames.each["messageBox"])
-            #expect(stop.width == 30 && stop.height == 30, "Stop \(stop)")
+            #expect(stop.width == 34 && stop.height == 34, "Stop \(stop)")
             #expect(box.maxX - stop.maxX <= 16, "Stop isn't in the corner: \(stop) in \(box)")
         }
 

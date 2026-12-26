@@ -156,8 +156,8 @@
             try await layOut(box(tray: nil, frames: plain), width: 768, zoom: zoom, watching: plain)
             try await layOut(box(tray: tray(), frames: calling), width: 768, zoom: zoom, watching: calling)
             #expect(calling.box.width == plain.box.width)
-            // The box at rest: two rows, 84 pt at actual size (#360), zoomed.
-            #expect(plain.box.height == Theme.zoomed(84, for: zoom))
+            // The box at rest: two rows, 88 pt at actual size (#360, then 34 pt buttons), zoomed.
+            #expect(plain.box.height == Theme.zoomed(88, for: zoom))
             // The tray adds at least the band the pointer's hold takes for it before it has shown.
             let added = calling.box.height - plain.box.height
             #expect(added >= CallTray.bandHeight(for: zoom) + 1, "\(calling.box.height) \(plain.box.height)")

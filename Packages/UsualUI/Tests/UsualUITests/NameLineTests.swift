@@ -89,6 +89,14 @@ struct ReplyNameLineTests {
         #expect(ReplyTimeWords.spokenElapsed(30) == nil)
     }
 
+    #if os(macOS)
+        /// The header's dot pulses while the Bot works and is still while its words come in.
+        @Test func theDotPulsesForWorkingOnly() {
+            #expect(ReplyNameLine.pulses(WorkingRow.working))
+            #expect(!ReplyNameLine.pulses(WorkingRow.typing))
+        }
+    #endif
+
     /// The time changes on the minute the reply began, not every second.
     @Test func theTimeChangesOnTheNextWholeMinute() {
         let since = Date(timeIntervalSince1970: 1_000)

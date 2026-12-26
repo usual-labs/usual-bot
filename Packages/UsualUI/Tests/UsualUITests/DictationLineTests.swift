@@ -86,7 +86,7 @@
         private var boxHeight: CGFloat { frames.each["box"]?.height ?? 0 }
 
         /// The box at rest: the text's row, then `+` and the corner button (#360).
-        private static let restHeight: CGFloat = 84
+        private static let restHeight: CGFloat = 88
 
         /// The corner button's trailing edge in a box `width` wide, as at rest.
         private static func corner(_ width: CGFloat) -> CGFloat { width - 16 }
@@ -129,7 +129,7 @@
             #expect(abs(row[2].minX - row[1].maxX - 4) < 0.5, "\(row)")
             #expect(abs(row[3].minX - row[2].maxX - 8) < 0.5, "\(row)")
             #expect(abs(row[4].minX - row[3].maxX - 6) < 0.5, "\(row)")
-            #expect(row[2].width == 60 && row[2].height == 18, "\(row[2])")
+            #expect(row[2].width == 68 && row[2].height == 20, "\(row[2])")
         }
 
         /// Words past one line grow the box as typing does: the words above, the row below, the bars

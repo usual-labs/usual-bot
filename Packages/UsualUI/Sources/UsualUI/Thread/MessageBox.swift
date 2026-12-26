@@ -166,14 +166,14 @@ struct MessageBox: View {
         private static let fontSize: CGFloat = 18
         private static let fieldPadding: CGFloat = 6
     #else
-        private static let macButtonSize: CGFloat = 30
+        private static let macButtonSize: CGFloat = 34
         /// Grows with the window's zoom, as the header's buttons do.
         private var buttonSize: CGFloat { Theme.zoomed(Self.macButtonSize, for: dynamicTypeSize) }
         /// Two rows at rest: the text, then `+` and the corner button.
         private static let inset: CGFloat = 8
         private static let fontSize: CGFloat = 15
         private static let fieldPadding: CGFloat = 4
-        private static let restHeight: CGFloat = 84
+        private static let restHeight: CGFloat = 88
         private static let textLeading: CGFloat = 16
         private static let buttonBottom: CGFloat = 10
     #endif
