@@ -1726,41 +1726,27 @@ struct MessageBox: View {
         #else
             let panelCaret = phoneEditorCaret()
         #endif
-        let kept = collapsedSelection(panelCaret: panelCaret)
+        // An offset, not an index: the draft can change before the restore finishes.
+        let closed = text
+        let caret = DraftCaret.closeOffset(panelCaret: panelCaret, selection: selection, in: text)
         editorOpen = false
         Diagnostics.note("draft.editor", "state=close")
         focused = true
-        selection = kept
+        selection = DraftCaret.selection(utf16: caret, in: text)
         Task { @MainActor in
             // AppKit selects the whole draft as the box takes focus, and can do it after the
-            // first turn. Keep the caret until that selection has landed.
+            // first turn. Keep the caret until that selection has landed. A send or a key that
+            // changed the draft has moved on: that caret is theirs.
             for _ in 0..<12 {
-                selection = kept
+                guard text == closed else { return }
+                selection = DraftCaret.selection(utf16: caret, in: text)
                 #if os(macOS)
-                    restoreBoxCaret(kept, panelCaret: panelCaret, in: window)
+                    restoreBoxCaret(caret, in: window)
                 #else
-                    restorePhoneCaret(kept)
+                    restorePhoneCaret(caret)
                 #endif
                 try? await Task.sleep(for: .milliseconds(15))
             }
-        }
-    }
-
-    /// A selection in the editor becomes a caret at its end.
-    private func collapsedSelection(panelCaret: NSRange?) -> TextSelection {
-        if let panelCaret {
-            let end = min(panelCaret.location + panelCaret.length, text.utf16.count)
-            let index = text.utf16.index(text.utf16.startIndex, offsetBy: end)
-            if let same = index.samePosition(in: text) {
-                return TextSelection(insertionPoint: same)
-            }
-        }
-        guard let selection else { return TextSelection(insertionPoint: text.endIndex) }
-        switch selection.indices {
-        case .selection(let range):
-            return TextSelection(insertionPoint: range.upperBound)
-        default:
-            return selection
         }
     }
 
@@ -1777,20 +1763,18 @@ struct MessageBox: View {
             return DraftEditorCaret.last
         }
 
-        private func restoreBoxCaret(_ kept: TextSelection, panelCaret: NSRange?, in window: NSWindow?) {
+        private func restoreBoxCaret(_ caret: Int, in window: NSWindow?) {
             let window = window ?? input.window ?? NSApp.keyWindow
             window?.makeKey()
             guard let editor = window?.firstResponder as? NSTextView, editor.isFieldEditor else { return }
-            let end = (editor.string as NSString).length
-            let at = caretOffset(kept, panelCaret: panelCaret, limit: end)
+            let at = DraftCaret.clamp(caret, in: editor.string)
             editor.setSelectedRange(NSRange(location: at, length: 0))
             editor.scrollRangeToVisible(NSRange(location: at, length: 0))
         }
     #else
-        private func restorePhoneCaret(_ kept: TextSelection) {
+        private func restorePhoneCaret(_ caret: Int) {
             guard let editor = phoneField() else { return }
-            let end = (editor.text as NSString).length
-            let at = caretOffset(kept, panelCaret: nil, limit: end)
+            let at = DraftCaret.clamp(caret, in: editor.text ?? "")
             editor.selectedRange = NSRange(location: at, length: 0)
             editor.scrollRangeToVisible(editor.selectedRange)
         }
@@ -1820,19 +1804,6 @@ struct MessageBox: View {
             return nil
         }
     #endif
-
-    private func caretOffset(_ kept: TextSelection, panelCaret: NSRange?, limit: Int) -> Int {
-        if let panelCaret { return min(panelCaret.location + panelCaret.length, limit) }
-        switch kept.indices {
-        case .selection(let range):
-            return min(text.utf16.distance(from: text.utf16.startIndex, to: range.upperBound), limit)
-        case .multiSelection(let ranges):
-            guard let last = ranges.ranges.last else { return limit }
-            return min(text.utf16.distance(from: text.utf16.startIndex, to: last.upperBound), limit)
-        @unknown default:
-            return limit
-        }
-    }
 
     private func sendFromEditor(queueing: Bool = false) {
         guard canSubmit else { return }
