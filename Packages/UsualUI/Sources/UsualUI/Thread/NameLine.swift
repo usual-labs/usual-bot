@@ -30,11 +30,12 @@ enum NameLine: Equatable {
         return nil
     }
 
-    /// "Working · 4 min", or "Working" in its first minute or with no room for the time.
+    /// "Working · 4m", as a running reply writes its time (`ReplyTimeWords`), or "Working" in its
+    /// first minute or with no room for the time.
     static func workingText(seconds: TimeInterval, withTime: Bool = true) -> String {
         let working = String(localized: "Working")
-        guard withTime, seconds >= 60 else { return working }
-        return working + " · " + RunTime.text(seconds)
+        guard withTime, let time = ReplyTimeWords.elapsed(seconds) else { return working }
+        return working + " · " + time
     }
 
     /// What VoiceOver reads after the name, in words.
@@ -93,25 +94,33 @@ struct StatusLine<Words: View>: View {
     }
 }
 
-/// `NameLine.working` as the name shows it: with the time, kept current as the processes bar's
-/// is, and dropped when there's no room for it. VoiceOver hears the time.
+/// `NameLine.working` as the name shows it: with the time, which changes on the minute as a
+/// running reply's does, and dropped when there's no room for it. VoiceOver hears the time.
 struct WorkingNameLine: View {
     let since: Date
     let size: CGFloat
+    @Environment(\.motionPaused) private var motionPaused
 
     var body: some View {
         StatusLine(mark: .pulse) {
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                let seconds = context.date.timeIntervalSince(since)
-                // The time goes first: the name never pushes the toolbar's buttons.
-                ViewThatFits(in: .horizontal) {
-                    line(seconds: seconds, withTime: true)
-                    line(seconds: seconds, withTime: false)
+            if motionPaused {
+                fitting(seconds: Date.now.timeIntervalSince(since))
+            } else {
+                TimelineView(ElapsedMinutes(since: since)) { context in
+                    fitting(seconds: context.date.timeIntervalSince(since))
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(NameLine.workingSpoken(seconds: seconds)))
             }
         }
+    }
+
+    private func fitting(seconds: TimeInterval) -> some View {
+        // The time goes first: the name never pushes the toolbar's buttons.
+        ViewThatFits(in: .horizontal) {
+            line(seconds: seconds, withTime: true)
+            line(seconds: seconds, withTime: false)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(NameLine.workingSpoken(seconds: seconds)))
     }
 
     private func line(seconds: TimeInterval, withTime: Bool) -> some View {
