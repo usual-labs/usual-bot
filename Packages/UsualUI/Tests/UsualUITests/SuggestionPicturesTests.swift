@@ -96,6 +96,33 @@ struct SuggestionPicturesTests {
         #expect(SuggestionPictures.isDark(theme: "system", phoneIsDark: true))
         #expect(!SuggestionPictures.isDark(theme: nil, phoneIsDark: false))
     }
+
+    /// Theme Dark, phone light: a local alert and a push both draw the dark picture. The app
+    /// writes that answer beside the pictures; a push reads it even when the phone is light.
+    @Test func bothWritersChooseTheDarkPictureWhenThemeIsDarkAndThePhoneIsLight() throws {
+        let pictures = FileManager.default.temporaryDirectory.appending(path: "usualbot-theme-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: pictures) }
+        try "home".write(to: pictures.appending(path: "gateway"), atomically: true, encoding: .utf8)
+        let light = Data([0x4C])
+        let dark = Data([0x44])
+        try light.write(to: pictures.appending(path: NotificationPictureLookup.fileName(for: "forge", dark: false)))
+        try dark.write(to: pictures.appending(path: NotificationPictureLookup.fileName(for: "forge", dark: true)))
+        try "dark".write(to: pictures.appending(path: "appearance"), atomically: true, encoding: .utf8)
+
+        let appDark = SuggestionPictures.isDark(theme: "dark", phoneIsDark: false)
+        let pushDark = NotificationPictureLookup.isDark(pictures: pictures, fallback: false)
+        let appPicture = NotificationPictureLookup.picture(
+            speaker: "forge", dark: appDark, group: "group.usual", signatureHasGroup: true, pictures: pictures,
+            pushGateway: "home", savedGatewayIDs: ["home"])
+        let pushPicture = NotificationPictureLookup.picture(
+            speaker: "forge", dark: pushDark, group: "group.usual", signatureHasGroup: true, pictures: pictures,
+            pushGateway: "home", savedGatewayIDs: ["home"])
+        #expect(appDark)
+        #expect(pushDark)
+        #expect(appPicture == dark)
+        #expect(pushPicture == dark)
+    }
 }
 
 /// A PNG's pixels as RGBA bytes.
