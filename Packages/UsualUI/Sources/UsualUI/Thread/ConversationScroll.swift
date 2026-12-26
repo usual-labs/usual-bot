@@ -526,17 +526,14 @@ struct ConversationScroll<Content: View>: View {
         #endif
     }
 
-    /// The button at the top of what's built, or Loading while a press is under way, or while
-    /// the fill is unfinished and the reader is within a screen of the built edge. A chat whose
-    /// true start is inside the window shows neither: nothing at the top reserves space that
-    /// later collapses.
+    /// The button at the top of what's built. Loading only while a press is under way: the
+    /// opening fill leaves the button at rest. A chat whose true start is inside the window
+    /// shows neither: nothing at the top reserves space that later collapses.
     @ViewBuilder private var earlierControl: some View {
         // A short chat's fill must not put a control at the top that later vanishes and shifts
         // the rows: only a window that will still leave older rows shows one while it fills.
         if loadingEarlier || (needsFill() ? leavesEarlier() : hasEarlier()) {
-            LoadEarlierMessagesButton(
-                loading: loadingEarlier || (needsFill() && leavesEarlier() && scroll.nearBuiltEdge)
-            ) {
+            LoadEarlierMessagesButton(loading: loadingEarlier) {
                 pressLoad()
             }
         }

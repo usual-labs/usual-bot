@@ -173,10 +173,10 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   rest of the window arrives above and the rows on screen keep their place. The fill must keep
   waiting for that growth: clearing the wait before a long lot had laid out left the offset
   at the top and pushed the rows the reader was looking at off screen (December 2026).
-  Loading shows only while older rows of the window are unbuilt and the reader is within a
-  screen of that edge. Leaving the chat cancels the fill's wait and lets that wait go: the
-  tracker outlives the view, and a cancelled wait left in place kept the next visit from
-  filling, so a fling to the top stayed on Loading (iPhone Simulator, December 2026).
+  Loading shows only after a press of Load earlier messages. The opening fill leaves the
+  button at rest, so a fling to the built edge ends on Load earlier messages. Leaving the
+  chat cancels the fill's wait and lets that wait go: the tracker outlives the view, and a
+  cancelled wait left in place kept the next visit from filling (iPhone Simulator, December 2026).
   The Mac moves nothing (`WholePixelStack`). A shown chat does not drop
   rows above: the fill would put them back. A hidden kept chat still gives rows beyond the
   kept screens back, and the fill at rest restores the window when it is shown again. Later

@@ -133,14 +133,14 @@ struct TranscriptWindow: Equatable {
         items.indices.count(where: shown) > loaded
     }
 
-    /// Loading only while older rows of this window are still unbuilt and the reader is within
-    /// a screen of the built edge. A short chat never shows it: its start is inside the window.
+    /// The opening fill never shows Loading. That word is only for a press of the button.
+    /// A short chat never shows the button either: its start is inside the window.
     func showsLoading(
         in items: [TranscriptItem], nearEdge: Bool, including target: Int? = nil,
         shown: (Int) -> Bool = { _ in true }, exchanges: [BotExchange] = []
     ) -> Bool {
-        nearEdge && windowLeavesEarlier(in: items, shown: shown)
-            && needsFill(in: items, including: target, shown: shown, exchanges: exchanges)
+        _ = (items, nearEdge, target, shown, exchanges)
+        return false
     }
 
     /// How many shown rows the next fill lot builds. Resting at the built edge, the rest of

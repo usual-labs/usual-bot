@@ -126,6 +126,7 @@ struct LoadEarlierMessagesTests {
     }
 
     /// A chat whose true start is inside the window never shows Loading, even at the built edge.
+    /// The opening fill of a long chat does not show it either: Loading is only for a press.
     @Test func aFortyMessageChatNeverShowsLoading() {
         let items = items(0..<40)
         var window = TranscriptWindow()
@@ -133,6 +134,22 @@ struct LoadEarlierMessagesTests {
         #expect(window.needsFill(in: items))
         #expect(!window.showsLoading(in: items, nearEdge: true))
         #expect(!window.showsLoading(in: items, nearEdge: false))
+        let long = self.items(0..<320)
+        var filling = TranscriptWindow()
+        filling.reset(long)
+        #expect(filling.needsFill(in: long))
+        #expect(!filling.showsLoading(in: long, nearEdge: true))
+    }
+
+    /// The pill's pressable row: 44 pt on iPhone, 28 pt on the Mac.
+    @Test func theButtonHitRowMatchesThePlatform() {
+        #if os(iOS)
+            #expect(LoadEarlierMessagesButton.hitHeight == 44)
+            #expect(LoadEarlierMessagesButton.pillHeight == 30)
+        #else
+            #expect(LoadEarlierMessagesButton.hitHeight == 28)
+            #expect(LoadEarlierMessagesButton.pillHeight == 22)
+        #endif
     }
 
     /// iPhone: rows coming in above while a scroll is under way must not move the offset.

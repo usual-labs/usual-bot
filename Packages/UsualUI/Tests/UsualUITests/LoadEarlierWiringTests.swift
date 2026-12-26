@@ -143,6 +143,8 @@
             scroll.endLiveScroll()
             window.contentView?.layoutSubtreeIfNeeded()
             #expect(built.count < min(TranscriptWindow.held, items.count), "the fill finished before the edge")
+            #expect(labelled("Load earlier messages") != nil, "the edge showed no Load earlier messages button")
+            #expect(labelled("Loading earlier messages") == nil, "the opening fill showed Loading")
             let before = try #require(onScreen(scroll).first)
             let builtBefore = built.count
             try await wait("the rest of the window") { built.count >= min(TranscriptWindow.held, items.count) }
@@ -216,6 +218,44 @@
                 lastOffset = offset
             }
             #expect(built.count <= TranscriptWindow.held + TranscriptWindow.fillLot)
+        }
+
+        /// The button's name, its loading name, and the Mac hit row.
+        @Test func theButtonNamesItselfAndKeepsTheHitRow() async throws {
+            let host = FocusWindow.make(width: 400, height: 120)
+            host.contentView = NSHostingView(
+                rootView: LoadEarlierMessagesButton(loading: false) {}
+                    .environment(\.accessibilityEnabled, true))
+            host.makeKeyAndOrderFront(nil)
+            host.contentView?.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(80))
+            let rest = try #require(labelled(in: host, "Load earlier messages"))
+            let frame = rest.accessibilityFrame?() ?? .zero
+            #expect(frame.height >= LoadEarlierMessagesButton.hitHeight - 1)
+            #expect(frame.height <= LoadEarlierMessagesButton.hitHeight + 8)
+
+            host.contentView = NSHostingView(
+                rootView: LoadEarlierMessagesButton(loading: true) {}
+                    .environment(\.accessibilityEnabled, true))
+            host.contentView?.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(labelled(in: host, "Loading earlier messages") != nil)
+            #expect(labelled(in: host, "Load earlier messages") == nil)
+            host.orderOut(nil)
+        }
+
+        private func labelled(in host: NSWindow, _ label: String) -> AnyObject? {
+            func walk(_ element: Any) -> AnyObject? {
+                let object = element as AnyObject
+                let name = object.accessibilityLabel?() ?? ""
+                if name == label { return object }
+                for child in object.accessibilityChildren?() ?? [] {
+                    if let found = walk(child) { return found }
+                }
+                return nil
+            }
+            guard let view = host.contentView else { return nil }
+            return walk(view)
         }
     }
 #endif
