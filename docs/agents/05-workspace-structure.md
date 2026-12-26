@@ -16,13 +16,13 @@
   the scroll and switch benchmarks
 - `App/Assets.xcassets` — the app icon (`AppIcon`; `AppIconDev`, its DEV-banded copy for Debug builds), the iPhone launch image (`LaunchMark`) and its
   background (`LaunchBackground`)
-- `.github/workflows/ci.yml` — `scripts/check.sh` in one macOS job (`apple`, `macos`, `ios`) and
-  one Linux job for the web client and its image (`web`, `image`) on pushes and PRs (skipped for
-  documentation-only changes; the macOS job also for web-only ones), gated by the required `build`
-  job; `.github/workflows/web-image.yml` publishes the web image on each upload's `vX.Y.Z` tag
+- `.github/workflows/ci.yml` — `scripts/check.sh` in one macOS job on pushes to main (`apple`,
+  `macos`, `ios`), and on pushes and PRs one Linux job for the checks that need no Xcode (`plain`)
+  and one for the web client and its image (`web`, `image`) (skipped for documentation-only
+  changes; the macOS and `plain` jobs also for web-only ones), gated by the required `build` job; `.github/workflows/web-image.yml` publishes the web image on each upload's `vX.Y.Z` tag
 - `scripts/check.sh` — the same checks locally (`--fast` skips the app builds and the image, and
-  the trackpad event tests when the swipe is unchanged; `apple`, `events`, `web`, `image`, `macos`,
-  `ios` run one part);
+  the trackpad event tests when the swipe is unchanged; `apple`, `plain`, `events`, `web`, `image`,
+  `macos`, `ios` run one part);
   `scripts/xcode.sh` — picks the Xcode in `.xcode-version` for it and `testflight.sh`;
   `scripts/check-test-waits.sh` — rejects unexplained fixed sleeps in tests;
   `scripts/check-shortcuts.sh` (with `scripts/fixtures/HotKeyCheck.swift`) — checks the Mac hot

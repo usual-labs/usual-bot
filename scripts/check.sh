@@ -1,11 +1,12 @@
 #!/bin/sh
 # The same checks as CI, which runs each part as its own step.
 #
-# Usage: scripts/check.sh [--fast | apple | events | web | image | macos | ios]
+# Usage: scripts/check.sh [--fast | apple | plain | events | web | image | macos | ios]
 #   (nothing)  everything: the Apple apps' checks, the web client's, its image and both app builds
 #   --fast     everything but the two app builds and the image, and the trackpad event tests
 #              when the swipe's sources are as on origin/main
 #   apple      lint, the checks and both Swift test suites (CI's macOS job)
+#   plain      the checks that need no Xcode or Swift (CI runs them on Linux for pull requests too)
 #   events     the trackpad event tests, one process each (a step of CI's macOS job)
 #   web        the release scripts' tests, and the web client's types, lint, tests, build and
 #              browser tests (CI's web job)
@@ -23,18 +24,26 @@ xcode() {
 
 checks() {
     xcode
+    # Swift's own: formatting needs the toolchain's swift-format, and the shortcut check compiles
+    # AppKit code.
     swift format lint --strict --recursive App NotificationService ShareExtension Widgets Packages scripts/fixtures
+    scripts/check-shortcuts.sh
+    plain_checks
+    swift_test 300 --package-path Packages/HermesKit
+    swift_test 900 --package-path Packages/UsualUI
+}
+
+# Shell, awk, git and Python only, so they run on Linux too: CI's `checks` job runs them for every
+# pull request, which skips the macOS job. Add a check here, not to the workflow.
+plain_checks() {
     scripts/check-test-waits.sh
     scripts/check-text-tint.sh
     scripts/check-ellipsis.sh
-    scripts/check-shortcuts.sh
     scripts/test-version.sh
     scripts/test-upload-retry.sh
     scripts/test-run-summary.sh
     python3 -m unittest discover -s Integrations/usual-bot/tests
     python3 -m unittest discover -s scripts/tests -p 'test_*.py'
-    swift_test 300 --package-path Packages/HermesKit
-    swift_test 900 --package-path Packages/UsualUI
 }
 
 # `swift test`, and on CI ended with where it's stuck once it prints nothing for <limit> seconds
@@ -131,10 +140,11 @@ case "${1:-}" in
     '') checks; events; web; image; build macOS; build 'iOS Simulator' ;;
     --fast) checks; events_if_changed; web ;;
     apple) checks ;;
+    plain) plain_checks ;;
     events) events ;;
     web) web ;;
     image) image ;;
     macos) build macOS ;;
     ios) build 'iOS Simulator' ;;
-    *) echo "Pick --fast, apple, events, web, image, macos or ios, not $1." >&2; exit 64 ;;
+    *) echo "Pick --fast, apple, plain, events, web, image, macos or ios, not $1." >&2; exit 64 ;;
 esac

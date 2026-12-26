@@ -39,9 +39,10 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
 
 ## Merging
 
-We merge fast and fix after. A pull request runs only the Linux jobs (what changed, and the web
-client and its image when something it reads changed), so it is **not** tested on macOS by CI
-before it merges: run `scripts/check.sh` locally first, the only check on macOS before the merge.
+We merge fast and fix after. A pull request runs only the Linux jobs (what changed, the checks
+that need no Xcode when the app changed, and the web client and its image when something it reads
+changed), so it is **not** linted for formatting, tested or built on macOS by CI before it merges:
+run `scripts/check.sh` locally first, the only check on macOS before the merge.
 CI's macOS job runs after the merge, on the push to main. A run on main is never cancelled: it
 finishes, the next push waits behind it, and a newer push replaces the one waiting, so a burst of
 merges costs at most two macOS runs and the second covers every commit since the first. When main

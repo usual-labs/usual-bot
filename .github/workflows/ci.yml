@@ -1,10 +1,10 @@
 name: CI
 
-# Lints, tests and builds the app for macOS and the iOS Simulator in one macOS job, and the web
-# client and its Docker image in one Linux job. The macOS job runs only on pushes to main, after the
+# Lints, tests and builds the app for macOS and the iOS Simulator in one macOS job, runs the checks
+# that need no Xcode in one Linux job, and the web client and its Docker image in another. The macOS job runs only on pushes to main, after the
 # merge, never on a pull request: macOS runners are scarce and sometimes never start, and the owner
 # chose merging fast over testing first (docs/guides/releasing.md, "Merging"). A red main is fixed
-# or reverted after the fact. The web job runs on pull requests and on main. A change to
+# or reverted after the fact. The checks and web jobs run on pull requests and on main. A change to
 # documentation alone skips both; a change to documentation and Web/ alone skips the macOS job, and
 # one that touches nothing the web job reads skips the web job. On main "the change" is everything
 # since the last commit whose CI run finished, so a run that waited behind another covers the
@@ -38,6 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      app: ${{ steps.diff.outputs.app }}
       mac: ${{ steps.diff.outputs.mac }}
       web: ${{ steps.diff.outputs.web }}
     steps:
@@ -97,8 +98,26 @@ jobs:
           mac=$app
           [ "$EVENT" = push ] || mac=false
           echo "The app changed: $app. Run the macOS job: $mac. Run the web job: $web."
+          echo "app=$app" >> "$GITHUB_OUTPUT"
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
           echo "web=$web" >> "$GITHUB_OUTPUT"
+
+  # The checks that need no Xcode (`scripts/check.sh plain`), on Linux, on pull requests as well as
+  # main, so a lint line no longer waits for the macOS job after the merge. The macOS job runs them
+  # again with formatting and the shortcut check, which need Swift.
+  checks:
+    name: Checks without Xcode
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Tests' waits, tint, ellipses, release and script tests
+        run: scripts/check.sh plain
 
   app:
     name: Lint, test and build
@@ -178,7 +197,7 @@ jobs:
   build:
     # The name is the required status check on main.
     name: build
-    needs: [changes, app, web]
+    needs: [changes, checks, app, web]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -187,12 +206,19 @@ jobs:
         env:
           MAC: ${{ needs.changes.outputs.mac }}
           WEB: ${{ needs.changes.outputs.web }}
+          APP: ${{ needs.changes.outputs.app }}
           CHANGES: ${{ needs.changes.result }}
+          CHECKS_JOB: ${{ needs.checks.result }}
           APP_JOB: ${{ needs.app.result }}
           WEB_JOB: ${{ needs.web.result }}
         run: |
-          echo "What changed: $CHANGES. Lint, test and build: $APP_JOB. Web client and image: $WEB_JOB."
+          echo "What changed: $CHANGES. Checks without Xcode: $CHECKS_JOB. Lint, test and build: $APP_JOB." \
+            "Web client and image: $WEB_JOB."
           [ "$CHANGES" = success ] || exit 1
+          # The checks without Xcode run on every event when the app changed.
+          expected=success
+          [ "$APP" = true ] || expected=skipped
+          [ "$CHECKS_JOB" = "$expected" ] || exit 1
           expected=success
           # The macOS job runs on main when the app changed, and is skipped otherwise.
           [ "$MAC" = true ] || expected=skipped
