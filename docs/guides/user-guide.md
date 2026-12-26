@@ -1631,8 +1631,10 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   background tasks finishing, plus sounds and previews. A preview shows a reply's words without its
   Markdown marks, and a reply's preview is its first line (pushed ones need the push plugin 0.23.0
   or later). With previews off, new alerts say only who it's from. System notification settings and Focus also apply. A chat you're reading doesn't alert;
-  any other does, even while you're in the app. Tapping one opens that chat. You can also answer
-  from the notification itself, without opening the app: **Allow Once** or **Don't Allow** an approval,
+  any other does, even while you're in the app. A message's notification shows the Bot's picture
+  in the appearance of Settings › Theme, or the device when Theme is System. Tapping one opens
+  that chat. You can also answer from the notification itself, without opening the app:
+  **Allow Once** or **Don't Allow** an approval,
   pick one of a question's choices (when it has four or fewer) or type an answer, and **Reply** to
   a message, in a chat or a room. The answer shows in the chat as if you'd given it there. If the
   question was already answered on another device, timed out or was withdrawn, a notification says

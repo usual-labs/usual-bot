@@ -95,4 +95,16 @@ public enum NotificationPictureLookup {
         if let pushGateway { return tag == pushGateway }
         return savedGatewayIDs.count == 1 && savedGatewayIDs[0] == tag
     }
+
+    /// The word the app writes beside the pictures (`GlanceStore.appearanceFileName`): `dark` or
+    /// `light`. Missing, as on an install that hasn't run the app since the update: `fallback`.
+    public static func isDark(pictures: URL, fallback: Bool) -> Bool {
+        switch (try? String(contentsOf: pictures.appending(path: "appearance"), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        {
+        case "dark": true
+        case "light": false
+        default: fallback
+        }
+    }
 }

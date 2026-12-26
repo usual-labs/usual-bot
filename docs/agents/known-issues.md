@@ -545,11 +545,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Push notifications
 
-- **`GlanceStore.keepPictures` must leave the gateway tag and the share key.** The notification
-  extension reads `Glance/Pictures/gateway` to know whose Bots the PNGs are, and
-  `Glance/Pictures/share-key` so a push names the same conversation as the share sheet. Removing
-  every file that isn't a picture would drop those, and a later push would show no avatar or a
-  different conversation ID.
+- **`GlanceStore.keepPictures` must leave the gateway tag, the share key and the picture
+  appearance.** The notification extension reads `Glance/Pictures/gateway` to know whose Bots the
+  PNGs are, `Glance/Pictures/share-key` so a push names the same conversation as the share sheet,
+  and `Glance/Pictures/appearance` (`dark` or `light`) so a push uses the same picture as a local
+  alert. Removing every file that isn't a picture would drop those, and a later push would show
+  no avatar, a different conversation ID, or the other appearance.
 - **A Mac notification extension must not open the App Group until the signature carries it.**
   `ShareContainer.hasGroup` is that check. Calling `containerURL` first can stall the extension,
   and the banner then shows the relay's generic text.

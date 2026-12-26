@@ -357,13 +357,14 @@ private enum Communication {
     }
 
     /// The Bot's saved PNG, or `nil` unless the App Group, the signature and the gateway tag all
-    /// allow it. Light or dark: the system's appearance when this extension can read it.
+    /// allow it. Light or dark: the word the app wrote beside the pictures, else the system's
+    /// appearance when this extension can read it.
     private static func picture(for speaker: String, gateway: String?) -> Data? {
         let group = shareGroup()
         guard let pictures = picturesFolder() else { return nil }
         return NotificationPictureLookup.picture(
-            speaker: speaker, dark: isDark, group: group, signatureHasGroup: true, pictures: pictures,
-            pushGateway: gateway, savedGatewayIDs: Array(GatewayNames.load().keys))
+            speaker: speaker, dark: isDark(pictures: pictures), group: group, signatureHasGroup: true,
+            pictures: pictures, pushGateway: gateway, savedGatewayIDs: Array(GatewayNames.load().keys))
     }
 
     /// The App Group pictures folder, or `nil` until Info.plist names a group and, on the Mac,
@@ -383,7 +384,13 @@ private enum Communication {
         return (trimmed?.isEmpty == false) ? trimmed : nil
     }
 
-    private static var isDark: Bool {
+    /// The saved answer, or today's reading of the system's appearance when the app hasn't
+    /// written it yet.
+    private static func isDark(pictures: URL) -> Bool {
+        NotificationPictureLookup.isDark(pictures: pictures, fallback: systemIsDark)
+    }
+
+    private static var systemIsDark: Bool {
         #if canImport(UIKit)
             UITraitCollection.current.userInterfaceStyle == .dark
         #elseif canImport(AppKit)

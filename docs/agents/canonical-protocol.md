@@ -113,13 +113,15 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   replies is told from an idle one by that row. `goal.resume` answers with the prompt to send
   (`dispatch.message`); the gateway doesn't send it.
 - **A widget's prompt is `prompt.submit` with `display_kind: "hidden"`**, the one kind a client may
-  set (`gateway/session_display.py`; the dashboard takes the same key). The stored row has the
-  kind; the queue's `pending` rows don't, so the app knows its own by `submission_id`, and sends
-  it as `widget-…` so another device knows it isn't a typed message.
+  set (`gateway/session_display.py`; the dashboard takes the same key). The stored row and each
+  `pending` admission carry that kind; `message.start` for a hidden turn does not. The app still
+  knows its own widgets by `submission_id`, and sends them as `widget-…` so another device knows
+  they aren't a typed message.
 - **Another device's message shows from `pending` as its turn starts**, since `message.start`
   carries no words. The row has the text only, not the images, so the stored row replaces it
-  once the turn ends (`finishTurnElsewhere`), matched by its words. Rows Hermes admits itself
-  (`["producer",…]`, `bot:…`) and an empty text (an image sent alone) wait for the stored row.
+  once the turn ends (`finishTurnElsewhere`), matched by its words. A started row whose
+  `display_kind` is `hidden` is not shown. Rows Hermes admits itself (`["producer",…]`, `bot:…`)
+  and an empty text (an image sent alone) wait for the stored row.
   The ID shapes are read from Hermes's source (`gateway/session_automation.py`, `session_bot.py`),
   not from a recording.
 - **The app names itself on every connection** (`client.capabilities {client: {name: "usual-bot",

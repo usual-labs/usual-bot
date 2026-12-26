@@ -10,14 +10,18 @@ final class GatewayRecording: @unchecked Sendable {
     }
 
     static let mimeType = "audio/m4a"
+    static var sessionChoice: DictationSessionChoice { DictationSession.choice }
 
     /// Where the recording is, until whoever finishes with it deletes it.
     let file: URL
-    private let engine = AVAudioEngine()
+    private let mic: RecordingMic
     private let lock = NSLock()
     private var output: AVAudioFile?
     private var frames = 0
     private var stopped = false
+    private var converter: AVAudioConverter?
+    private var converterFrom: AVAudioFormat?
+    private let target: AVAudioFormat
     #if os(iOS)
         /// The session as it was: `MediaPlayback` leaves a `.record` session alone, so one left
         /// behind would keep playback and Read Aloud silent.
@@ -29,25 +33,42 @@ final class GatewayRecording: @unchecked Sendable {
     /// How much has been recorded.
     var seconds: Double { lock.withLock { Double(frames) / 16_000 } }
 
-    init(onPCM: @escaping @Sendable (Data) -> Void, onLevel: @escaping @MainActor (Double) -> Void) throws {
+    /// The format the tap last used, for tests of a restart.
+    var tappedFormat: AVAudioFormat? { mic.tappedFormat }
+
+    convenience init(
+        onPCM: @escaping @Sendable (Data) -> Void, onLevel: @escaping @MainActor (Double) -> Void
+    ) throws {
         RealHardware.reach("microphone (GatewayRecording)")
+        try self.init(onPCM: onPCM, onLevel: onLevel, input: EngineMicInput(), clock: { RecordingMic.now })
+    }
+
+    /// A recording against a fake input, for tests: no microphone.
+    convenience init(
+        testing onPCM: @escaping @Sendable (Data) -> Void,
+        onLevel: @escaping @MainActor (Double) -> Void,
+        input: any MicInput, clock: @escaping () -> TimeInterval
+    ) throws {
+        try self.init(onPCM: onPCM, onLevel: onLevel, input: input, clock: clock)
+    }
+
+    private init(
+        onPCM: @escaping @Sendable (Data) -> Void, onLevel: @escaping @MainActor (Double) -> Void,
+        input: any MicInput, clock: @escaping () -> TimeInterval
+    ) throws {
         file = FileManager.default.temporaryDirectory.appending(path: "dictation-\(UUID().uuidString).m4a")
         #if os(iOS)
             let audio = AVAudioSession.sharedInstance()
             (category, mode, options) = (audio.category, audio.mode, audio.categoryOptions)
-            try audio.setCategory(.record, mode: .measurement, options: .duckOthers)
-            try audio.setActive(true, options: .notifyOthersOnDeactivation)
         #endif
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.channelCount > 0,
+        guard
             let target = AVAudioFormat(
-                commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false),
-            let converter = AVAudioConverter(from: format, to: target)
+                commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)
         else {
-            stop()
             throw Problem(message: String(localized: "No microphone is connected."))
         }
+        self.target = target
+        mic = RecordingMic(input: input, bufferSize: 4096, at: clock(), clock: clock)
         do {
             output = try AVAudioFile(
                 forWriting: file,
@@ -57,25 +78,27 @@ final class GatewayRecording: @unchecked Sendable {
             stop()
             throw error
         }
-        input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
-            let level = MicLevel.of(buffer)
-            Task { @MainActor in onLevel(level) }
-            guard let self, let converted = Self.convert(buffer, with: converter, to: target) else { return }
-            lock.withLock {
-                try? output?.write(from: converted)
-                frames += Int(converted.frameLength)
-            }
-            onPCM(Self.pcm16(converted))
-        }
-        engine.prepare()
         do {
-            try engine.start()
+            try mic.start { [weak self] buffer, format in
+                let level = MicLevel.of(buffer)
+                Task { @MainActor in onLevel(level) }
+                self?.take(buffer, format: format, onPCM: onPCM)
+            }
         } catch {
             stop()
             try? FileManager.default.removeItem(at: file)
             throw error
         }
+        let format = input.outputFormat()
+        guard format.channelCount > 0, AVAudioConverter(from: format, to: target) != nil else {
+            stop()
+            try? FileManager.default.removeItem(at: file)
+            throw Problem(message: String(localized: "No microphone is connected."))
+        }
     }
+
+    /// `false` once starting again keeps failing: the recording up to then is kept.
+    func keepListening() -> Bool { mic.keepListening() }
 
     /// Stops the microphone and finishes the file. Also after iOS stopped the engine itself (a call,
     /// or the app leaving the screen): the session still goes back to how it was.
@@ -85,18 +108,41 @@ final class GatewayRecording: @unchecked Sendable {
             return !stopped
         }
         if first {
-            if engine.isRunning { engine.stop() }
-            engine.inputNode.removeTap(onBus: 0)
+            let token = mic.ownedSession
+            mic.stop()
+            DictationSession.deactivate(ifOwned: token)
             #if os(iOS)
-                let audio = AVAudioSession.sharedInstance()
-                try? audio.setActive(false, options: .notifyOthersOnDeactivation)
-                try? audio.setCategory(category, mode: mode, options: options)
+                if !DictationSession.held {
+                    try? AVAudioSession.sharedInstance().setCategory(
+                        category, mode: mode, options: options)
+                }
             #endif
         }
         lock.withLock {
             output?.close()
             output = nil
         }
+    }
+
+    /// Converts with a converter for this buffer's format, so a restart after a route change
+    /// still writes 16 kHz mono.
+    private func take(
+        _ buffer: AVAudioPCMBuffer, format: AVAudioFormat, onPCM: @escaping @Sendable (Data) -> Void
+    ) {
+        let converted: AVAudioPCMBuffer? = lock.withLock {
+            if converterFrom != format {
+                converter = AVAudioConverter(from: format, to: target)
+                converterFrom = format
+            }
+            guard let converter else { return nil }
+            return Self.convert(buffer, with: converter, to: target)
+        }
+        guard let converted else { return }
+        lock.withLock {
+            try? output?.write(from: converted)
+            frames += Int(converted.frameLength)
+        }
+        onPCM(Self.pcm16(converted))
     }
 
     static func convert(

@@ -200,6 +200,34 @@ struct NotificationPictureLookupTests {
                 pushGateway: "home", savedGatewayIDs: ["home"]) == nil)
     }
 
+    /// Theme Dark written beside the pictures: a push takes the dark picture even when the
+    /// phone, the fallback, is light.
+    @Test func aSavedDarkAnswerChoosesTheDarkPictureWhenThePhoneIsLight() throws {
+        let pictures = try folder()
+        try "home".write(to: pictures.appending(path: "gateway"), atomically: true, encoding: .utf8)
+        let light = Data([0x4C])
+        let dark = Data([0x44])
+        try light.write(to: pictures.appending(path: NotificationPictureLookup.fileName(for: "forge", dark: false)))
+        try dark.write(to: pictures.appending(path: NotificationPictureLookup.fileName(for: "forge", dark: true)))
+        try "dark".write(to: pictures.appending(path: "appearance"), atomically: true, encoding: .utf8)
+        let chosen = NotificationPictureLookup.isDark(pictures: pictures, fallback: false)
+        #expect(chosen)
+        #expect(
+            NotificationPictureLookup.picture(
+                speaker: "forge", dark: chosen, group: "group.usual", signatureHasGroup: true, pictures: pictures,
+                pushGateway: "home", savedGatewayIDs: ["home"]) == dark)
+    }
+
+    /// An install that hasn't run the app since the update has no saved word: the push still
+    /// follows the system's appearance, as it did.
+    @Test func aMissingSavedAnswerFallsBackToThePhone() throws {
+        let pictures = try folder()
+        #expect(!NotificationPictureLookup.isDark(pictures: pictures, fallback: false))
+        #expect(NotificationPictureLookup.isDark(pictures: pictures, fallback: true))
+        try "nope".write(to: pictures.appending(path: "appearance"), atomically: true, encoding: .utf8)
+        #expect(!NotificationPictureLookup.isDark(pictures: pictures, fallback: false))
+    }
+
     @Test func aPushWithNoGatewayUsesPicturesOnlyWhenOneGatewayIsSaved() throws {
         let pictures = try folder()
         try "home".write(to: pictures.appending(path: "gateway"), atomically: true, encoding: .utf8)
@@ -231,9 +259,29 @@ struct GlanceGatewayTagTests {
         try store.writePicture(Data([1]), for: "forge", dark: false)
         try store.writeGateway("home")
         try store.writeShareKey("k1")
+        try store.writePictureAppearance(dark: true)
         store.keepPictures(of: ["forge"])
         #expect(store.gatewayTag() == "home")
         #expect(store.shareKey() == "k1")
+        #expect(store.pictureAppearanceIsDark() == true)
         #expect(store.picture(for: "forge", dark: false) == Data([1]))
+    }
+
+    /// Settings › Theme changed: the word beside the pictures is rewritten, so the next push
+    /// matches.
+    @Test func theSavedAnswerIsRewrittenWhenTheSettingChanges() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "usualbot-appear-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = GlanceStore(directory: root)
+        try store.writePictureAppearance(dark: true)
+        #expect(store.pictureAppearanceIsDark() == true)
+        #expect(
+            NotificationPictureLookup.isDark(
+                pictures: root.appending(path: "Pictures", directoryHint: .isDirectory), fallback: false))
+        try store.writePictureAppearance(dark: false)
+        #expect(store.pictureAppearanceIsDark() == false)
+        #expect(
+            !NotificationPictureLookup.isDark(
+                pictures: root.appending(path: "Pictures", directoryHint: .isDirectory), fallback: true))
     }
 }

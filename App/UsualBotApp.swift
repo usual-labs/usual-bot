@@ -33,6 +33,7 @@ struct UsualBotApp: App {
         @State private var lockCover: LockCover
         @Environment(\.scenePhase) private var scenePhase
     #endif
+    @Environment(\.colorScheme) private var colorScheme
 
     init() {
         // Which nightly logged what follows: the system log outlives each update.
@@ -198,13 +199,11 @@ struct UsualBotApp: App {
                 // After the send's own work: a picture that changed takes a few milliseconds to draw.
                 Task { @MainActor in
                     guard let model else { return }
-                    // The phone's appearance is known in the background too, as for a notification's
-                    // reply; with no scene at all it counts as light.
-                    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-                    let phoneIsDark = scenes.first?.traitCollection.userInterfaceStyle == .dark
+                    // Theme first, else the phone, as a notification's picture (`SystemPictureAppearance`).
                     let picture = suggestionPictures.png(
-                        for: contact, in: model, dark: SuggestionPictures.isDark(phoneIsDark: phoneIsDark))
+                        for: contact, in: model, dark: SystemPictureAppearance.isDark)
                     ShareSuggestions.donate(contact, conversation: conversation, picture: picture)
+                    glance.writePictureAppearance()
                 }
             }
         #endif
@@ -330,6 +329,7 @@ struct UsualBotApp: App {
     var body: some Scene {
         WindowGroup(id: "main") {
             rootView
+                .onChange(of: colorScheme, initial: true) { glance.writePictureAppearance() }
                 .task {
                     await model.restore()
                     QuickActions.refresh()

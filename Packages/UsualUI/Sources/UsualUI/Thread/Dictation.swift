@@ -110,6 +110,8 @@ final class Dictation {
     }
 
     @ObservationIgnored private var session: (any SpeechRecording)?
+    /// Asks the recording to start the microphone again, a few times a second, as a call does.
+    @ObservationIgnored private var micWatch: Task<Void, Never>?
     /// Counts recordings. Only the latest may write to the box or end: a stopped recognizer still
     /// sends its final words, which landed after Send and put the message back.
     @ObservationIgnored private var recording = 0
@@ -233,6 +235,7 @@ final class Dictation {
                         }))
                 self.session = session
                 state = .listening
+                watchMicrophone()
             } catch {
                 state = .failed(Self.describe(error))
             }
@@ -248,6 +251,7 @@ final class Dictation {
             return
         }
         if !keepingLateWords { recording += 1 }
+        stopWatchingMicrophone()
         session?.stop()
         session = nil
         if isActive { land() }
@@ -302,6 +306,7 @@ final class Dictation {
         // Transcribing before the recognizer stops: one that ends at once, inside `stop()`, goes
         // idle and settles (`finish`), and no spinner is left behind.
         state = .transcribing
+        stopWatchingMicrophone()
         session.stop()
         self.session = nil
         guard state == .transcribing else { return }
@@ -354,6 +359,7 @@ final class Dictation {
             sending = nil
             editsWhenIn = false
             recording += 1
+            stopWatchingMicrophone()
             if gateway != nil { dropGateway() } else { stop() }
             if let box, written != prefix, box.current() == written { box.update(prefix) }
         }
@@ -379,6 +385,7 @@ final class Dictation {
         settled = nil
         sending = nil
         editsWhenIn = false
+        stopWatchingMicrophone()
         guard throughGateway else { return stop() }
         if keptRecording {
             discardKeptRecording()
@@ -410,7 +417,53 @@ final class Dictation {
         lastBar = now
     }
 
+    /// Starts the microphone again if it stopped under dictation. Called from the watch, and from
+    /// tests with an injected clock on the recording.
+    func keepTheMicrophone() {
+        guard isListening else { return }
+        let going =
+            throughGateway ? (gateway?.ears.keepListening() ?? true) : (session?.keepListening() ?? true)
+        guard !going else { return }
+        microphoneStopped()
+    }
+
+    func watchMicrophone() {
+        stopWatchingMicrophone()
+        let recording = recording
+        micWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, self.recording == recording else { return }
+                self.keepTheMicrophone()
+                if !self.isListening { return }
+            }
+        }
+    }
+
+    func stopWatchingMicrophone() {
+        micWatch?.cancel()
+        micWatch = nil
+    }
+
+    /// Restarting kept failing: end, and keep the words or the gateway recording.
+    private func microphoneStopped() {
+        stopWatchingMicrophone()
+        if throughGateway {
+            finishGateway()
+            return
+        }
+        session?.stop()
+        session = nil
+        if heardWords {
+            state = .failed(String(localized: "The microphone stopped. The words so far are kept."))
+        } else {
+            state = .failed(String(localized: "The microphone stopped."))
+        }
+        settle()
+    }
+
     private func finish(_ error: (any Error)?) {
+        stopWatchingMicrophone()
         session = nil
         // Stopped to edit: the recognizer's end is expected, and the keys end the take.
         if awaitsKeys { return }
@@ -540,77 +593,12 @@ struct SpeechCallbacks {
 protocol SpeechRecording: AnyObject {
     /// Stops the microphone. The recognizer still reports its final words, then ends.
     func stop()
+    /// Starts the microphone again if it stopped. `false` once that keeps failing.
+    func keepListening() -> Bool
 }
 
-/// One recording: the microphone feeding the recognizer. Lives off the main actor because the
-/// audio tap runs on the audio thread; its callbacks hop back to the main actor.
-private final class SpeechSession: SpeechRecording, @unchecked Sendable {
-    struct Problem: Error {
-        let message: String
-    }
-
-    private let engine = AVAudioEngine()
-    private let request = SFSpeechAudioBufferRecognitionRequest()
-    private var task: SFSpeechRecognitionTask?
-
-    init(callbacks: SpeechCallbacks) throws {
-        RealHardware.reach("speech recogniser and microphone (dictation)")
-        let onText = callbacks.onText
-        let onLevel = callbacks.onLevel
-        let onEnd = callbacks.onEnd
-        guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else {
-            throw Problem(message: String(localized: "Dictation isn't available for your language right now."))
-        }
-        request.shouldReportPartialResults = true
-        request.addsPunctuation = true
-        // On the device when it can: audio stays here and it works offline.
-        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
-
-        #if os(iOS)
-            let audio = AVAudioSession.sharedInstance()
-            try audio.setCategory(.record, mode: .measurement, options: .duckOthers)
-            try audio.setActive(true, options: .notifyOthersOnDeactivation)
-        #endif
-
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.channelCount > 0 else {
-            throw Problem(message: String(localized: "No microphone is connected."))
-        }
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [request] buffer, _ in
-            request.append(buffer)
-            let level = MicLevel.of(buffer)
-            Task { @MainActor in onLevel(level) }
-        }
-        engine.prepare()
-        try engine.start()
-
-        task = recognizer.recognitionTask(with: request) { [weak self] result, error in
-            let words = result?.bestTranscription.formattedString
-            let endsUtterance = result?.speechRecognitionMetadata != nil
-            let ended = error != nil || result?.isFinal == true
-            Task { @MainActor in
-                if let words { onText(words, endsUtterance) }
-                if ended { onEnd(error) }
-            }
-            if ended { self?.stopAudio() }
-        }
-    }
-
-    func stop() {
-        request.endAudio()
-        task?.finish()
-        stopAudio()
-    }
-
-    private func stopAudio() {
-        guard engine.isRunning else { return }
-        engine.stop()
-        engine.inputNode.removeTap(onBus: 0)
-        #if os(iOS)
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        #endif
-    }
+extension SpeechRecording {
+    func keepListening() -> Bool { true }
 }
 
 /// Why dictation can't run, under the message box, with a way to fix it.

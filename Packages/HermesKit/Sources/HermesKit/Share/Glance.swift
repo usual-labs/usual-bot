@@ -140,11 +140,13 @@ public struct GlanceStore: Sendable {
         #endif
     }
 
-    /// Removes the pictures of Bots other than `ids`. The gateway tag and share key beside them stay.
+    /// Removes the pictures of Bots other than `ids`. The gateway tag, share key and picture
+    /// appearance beside them stay.
     public func keepPictures(of ids: Set<Contact.ID>) {
         var kept = Set(ids.flatMap { id in [false, true].map { pictureFile(for: id, dark: $0).lastPathComponent } })
         kept.insert(Self.gatewayFileName)
         kept.insert(Self.shareKeyFileName)
+        kept.insert(Self.appearanceFileName)
         let files = (try? FileManager.default.contentsOfDirectory(at: pictures, includingPropertiesForKeys: nil)) ?? []
         for file in files where !kept.contains(file.lastPathComponent) {
             try? FileManager.default.removeItem(at: file)
@@ -187,5 +189,32 @@ public struct GlanceStore: Sendable {
     public func shareKey() -> String? {
         (try? String(contentsOf: pictures.appending(path: Self.shareKeyFileName), encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines).nonBlank
+    }
+
+    /// Whether a Bot's picture handed to the system is the dark one: one word, `dark` or `light`.
+    /// The app writes it; the notification extension, which can't read the app's Theme, reads it.
+    static let appearanceFileName = "appearance"
+
+    public func writePictureAppearance(dark: Bool) throws {
+        try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
+        let file = pictures.appending(path: Self.appearanceFileName)
+        let word = dark ? "dark" : "light"
+        #if os(iOS)
+            try Data(word.utf8).write(
+                to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+            try Data(word.utf8).write(to: file, options: .atomic)
+        #endif
+    }
+
+    /// `nil` when the app hasn't written the word yet.
+    public func pictureAppearanceIsDark() -> Bool? {
+        switch (try? String(contentsOf: pictures.appending(path: Self.appearanceFileName), encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        {
+        case "dark": true
+        case "light": false
+        default: nil
+        }
     }
 }

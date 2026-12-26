@@ -95,6 +95,10 @@ import SwiftUI
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard let self, let recording = self.recording else { return }
+                if !recording.keepListening() {
+                    stopEarly(String(localized: "The microphone stopped. The recording is kept."))
+                    return
+                }
                 seconds = recording.seconds
                 if seconds >= Self.limit {
                     finish()
