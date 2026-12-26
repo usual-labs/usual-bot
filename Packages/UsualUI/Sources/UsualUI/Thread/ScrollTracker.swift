@@ -35,6 +35,8 @@ import SwiftUI
         var lineRetryQueued = false
         /// Whether the call tray was shown at the last height report (`noteCallTray`).
         var trayShown = false
+        /// The row held after Load earlier messages, until the chat follows its end again.
+        var heldEarlierRow: Int?
     #endif
     #if os(macOS)
         let link = TranscriptScrollLink()
