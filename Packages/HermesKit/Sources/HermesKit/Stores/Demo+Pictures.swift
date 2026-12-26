@@ -48,7 +48,9 @@
             ]
         }
 
-        static var files: [String: Data] {
+        /// Drawn once a process: each demo model asks, and twelve PNGs up to 1200 pt a side took
+        /// most of a second each time, on the main actor (HermesKit's tests build hundreds).
+        static let files: [String: Data] = {
             var files: [String: Data?] = [
                 markedPath: page(width: 390, height: 844, fixed: false),
                 desktopPath: page(width: 1280, height: 800, fixed: true),
@@ -61,7 +63,7 @@
                     width: size.0, height: size.1, hue: CGFloat(index) * 0.13, label: pileLabel(path))
             }
             return files.compactMapValues { $0 }
-        }
+        }()
 
         private static let pileRoot = "/home/hermes/.hermes/profiles/forge/cache/piles/"
 

@@ -96,12 +96,14 @@ struct CloudMachinesTests {
             #expect(request.jsonBody == ["rejectedToken": "old-pass"])
             return (200, #"{"access_token":"new-pass","expires_in":240,"scope":"","token_type":"Bearer"}"#)
         }
+        // Its 240 s count from when it came, no earlier than this, however long the run took.
+        let asked = Date.now
         let pass = try await CloudMachines.pass(
             for: "m1", account: "acct-1", rejected: "old-pass", from: session(http))
         #expect(pass.accessToken == "new-pass")
         #expect(pass.provider == CloudMachines.passProvider)
         #expect(pass.refreshToken.isEmpty)
-        #expect(pass.expiresAt > .now.addingTimeInterval(200))
+        #expect(pass.expiresAt >= asked.addingTimeInterval(240))
     }
 
     @Test func aRefusedPassRenewsThroughTheRenewalNotTheRefreshRoute() async throws {
