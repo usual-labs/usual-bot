@@ -577,7 +577,8 @@ sending also puts the keyboard away; tap the message box to write again.
 - **React, reply, copy.** Hover or right-click a message on the Mac, or long-press it on iPhone,
   which opens a sheet with reactions above the message's actions and when it was sent. **+** (or
   **More Reactions** on the Mac) has the full set. Reply quotes the message above the box; on iPhone you can
-  also swipe a message to the right to reply to it. To copy part of a
+  also swipe a message to the right to reply to it. On the Mac, a two-finger
+  swipe to the right on a message does the same. To copy part of a
   message, drag across its text on the Mac, across paragraphs, headings and list items alike; on
   iPhone, long-press it, choose **Select Text**, and select what you want in the sheet that opens.
   With VoiceOver, each message starts with who wrote it, and these are in its actions.

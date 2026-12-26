@@ -72,6 +72,10 @@ struct ConversationScroll<Content: View>: View {
     @State private var highlighted: Int?
     /// Pulled or swiped left, the conversation shows when each message was sent.
     @State private var reveal = TimeReveal()
+    #if os(macOS)
+        /// The row a two-finger swipe to the right follows (`ReplySwipe`).
+        @State private var replySwipe = ReplySwipe()
+    #endif
     #if os(iOS)
         @State private var position = ScrollPosition()
         /// A message's words, shown to select part of.
@@ -89,6 +93,8 @@ struct ConversationScroll<Content: View>: View {
         @Environment(\.rowsBackClock) private var rowsBackClock
         /// How far a swipe slides your bubbles: the iPhone's reach, with the window's zoom.
         @Zoomed private var revealWidth: CGFloat = 64
+        /// How far a swipe to the right goes before it replies: the iPhone's, zoomed.
+        @Zoomed private var replyReach: CGFloat = 56
     #endif
 
     var body: some View {
@@ -128,6 +134,9 @@ struct ConversationScroll<Content: View>: View {
                 .inConversationColumn(margin: ThreadPane.contentMargin)
                 .frame(maxWidth: .infinity)
                 .environment(reveal)
+                #if os(macOS)
+                    .environment(replySwipe)
+                #endif
                 #if os(iOS)
                     .modifier(RevealShift(reveal: reveal))
                 #endif
@@ -178,7 +187,8 @@ struct ConversationScroll<Content: View>: View {
             following(
                 GeometryReader { proxy in
                     TranscriptScroller(
-                        link: tracker.link, reveal: reveal, revealWidth: revealWidth, insets: proxy.safeAreaInsets,
+                        link: tracker.link, reveal: reveal, revealWidth: revealWidth, replySwipe: replySwipe,
+                        replyReach: replyReach, insets: proxy.safeAreaInsets,
                         fade: fade, barsEnd: proxy.frame(in: .named(HeaderGlass.space)).minY,
                         changed: { viewportChanged($0, reach: tracker.link.show(item:)) },
                         scrollingByHand: { byHand in

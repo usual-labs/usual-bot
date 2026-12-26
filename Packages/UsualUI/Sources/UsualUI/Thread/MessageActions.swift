@@ -184,6 +184,8 @@ struct MessageRow<Content: View>: View {
                 .padding(isMine ? .leading : .trailing, isMine ? 70 : 0)
                 // A two-finger swipe to the left shows every message's time (`TimeSwipe`).
                 .modifier(RevealSlide(moves: isMine))
+                // A two-finger swipe to the right replies to this message (`ReplySwipe`).
+                .modifier(ReplySwipeIfAble(item: item, actions: actions))
                 .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
                 .overlay(alignment: Alignment(horizontal: .trailing, vertical: .firstTextBaseline)) {
                     if let date = item.date, !isWriting { StripTime(date: date) }
