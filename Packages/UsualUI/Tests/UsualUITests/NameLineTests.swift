@@ -1,7 +1,7 @@
 import Foundation
-@testable import HermesKit
 import Testing
 
+@testable import HermesKit
 @testable import UsualUI
 
 struct NameLineTests {

@@ -87,9 +87,10 @@
             let status = try #require(frames.each["replyStatus"])
             #expect(name.contains(status.insetBy(dx: 1, dy: 1)), "status \(status) outside the name \(name)")
             // The plain verb, not the Bot's reasoning.
-            #expect(NameLine.choose(
-                link: nil, paused: false, reply: WorkingRow.plainWords(for: thread.state), workingSince: nil,
-                advanced: false) == .reply("Running a command", since: thread.state.replyBegan))
+            #expect(
+                NameLine.choose(
+                    link: nil, paused: false, reply: WorkingRow.plainWords(for: thread.state), workingSince: nil,
+                    advanced: false) == .reply("Running a command", since: thread.state.replyBegan))
             // VoiceOver reads it with the name, and not what the Bot said.
             let heard = elements { $0.hasPrefix(contact.name) && $0.contains("Running a command") }
             #expect(!heard.isEmpty, "VoiceOver doesn't hear the verb with the name")

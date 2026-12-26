@@ -190,7 +190,10 @@
             let helper: JSONValue = ["subagent_id": "demo-helper", "goal": "Look through the logs"]
             var script: [(pause: Double, type: String, payload: JSONValue)] = [
                 (0.3, "thinking.delta", ["text": "(¬‿¬) pondering..."]),
-                (0.4, "reasoning.delta", ["text": "I'll read the notes first, then run the tests to see which check fails."]),
+                (
+                    0.4, "reasoning.delta",
+                    ["text": "I'll read the notes first, then run the tests to see which check fails."]
+                ),
                 (0.5, "todo.updated", todos("in_progress", "pending")),
                 (1.0, "tool.start", ["tool_id": "demo-1", "name": "read_file", "context": "notes.md"]),
                 (1.2, "tool.complete", ["tool_id": "demo-1"]),

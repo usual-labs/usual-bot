@@ -38,13 +38,13 @@
             var body: some View {
                 @Bindable var draft = draft
                 MessageBox(
-                conversation: "atlas", text: $draft.text, placeholder: "Tell Atlas more", isRunning: draft.running,
-                canSend: true, stopLabel: "Stop Atlas",
-                attaching: AttachmentSending(
-                    attachments: $draft.attachments, notice: .constant(nil), canSend: true, isUploading: false,
-                    send: { _, _ in true }),
-                quotes: $draft.quotes, queue: { _ in }, send: { _ in }, stop: {}, stopsInCorner: true,
-                now: { Date(timeIntervalSinceReferenceDate: 0) }
+                    conversation: "atlas", text: $draft.text, placeholder: "Tell Atlas more", isRunning: draft.running,
+                    canSend: true, stopLabel: "Stop Atlas",
+                    attaching: AttachmentSending(
+                        attachments: $draft.attachments, notice: .constant(nil), canSend: true, isUploading: false,
+                        send: { _, _ in true }),
+                    quotes: $draft.quotes, queue: { _ in }, send: { _ in }, stop: {}, stopsInCorner: true,
+                    now: { Date(timeIntervalSinceReferenceDate: 0) }
                 )
                 .environment(\.testFrames) { name, frame in
                     if let frame { frames.each[name] = frame } else { frames.each[name] = nil }
@@ -89,7 +89,9 @@
             }
             let row = ["mic", "queue", "send", "boxStop"].compactMap { frames.each[$0] }
             let box = try #require(frames.each["messageBox"])
-            print("MessageBoxStop: box \(box) " + zip(["mic", "queue", "send", "stop"], row).map { "\($0) \($1)" }.joined(separator: ", "))
+            print(
+                "MessageBoxStop: box \(box) "
+                    + zip(["mic", "queue", "send", "stop"], row).map { "\($0) \($1)" }.joined(separator: ", "))
             for (left, right) in zip(row, row.dropFirst()) {
                 #expect(left.maxX <= right.minX, "\(left) runs into \(right)")
                 #expect(abs(left.midY - right.midY) < 0.5)
@@ -114,7 +116,9 @@
             let during = try #require(frames.each["messageBox"])
             draft.running = false
             try await wait("the mic alone") { frames.each["boxStop"] == nil && frames.each["mic"] != nil }
-            #expect(frames.each["messageBox"] == during, "box \(during) -> \(String(describing: frames.each["messageBox"]))")
+            #expect(
+                frames.each["messageBox"] == during, "box \(during) -> \(String(describing: frames.each["messageBox"]))"
+            )
             draft.text = "hi"
             draft.running = true
             try await wait("Stop with a draft") { frames.each["boxStop"] != nil && frames.each["send"] != nil }

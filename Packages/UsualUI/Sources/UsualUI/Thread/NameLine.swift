@@ -135,7 +135,9 @@ struct WorkingNameLine: View {
                 .truncationMode(.tail)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
-                    Text(verbatim: ([words] + [time.map(ReplyTimeWords.spoken)].compactMap(\.self)).joined(separator: ", ")))
+                    Text(
+                        verbatim: ([words] + [time.map(ReplyTimeWords.spoken)].compactMap(\.self)).joined(
+                            separator: ", ")))
         }
 
         private func text(_ string: String) -> some View {

@@ -275,8 +275,8 @@ struct WorkingRow: View {
     }
 
     /// Every plain verb above that the app words itself, and the header's "Waiting on you" for a
-    /// card, for the header's fixed width. A wait in
-    /// Hermes's words can be longer, and is cut at its end.
+    /// card, for the header's fixed width. A wait in Hermes's words can be longer, and is cut at
+    /// its end.
     nonisolated static var plainVerbs: [String] {
         [
             String(localized: "Typing"), String(localized: "Thinking"),

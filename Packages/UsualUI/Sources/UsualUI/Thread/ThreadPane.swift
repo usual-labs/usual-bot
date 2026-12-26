@@ -459,14 +459,16 @@ struct ThreadPane: View {
         if let toggleProfile {
             NamePill(
                 contact: contact, members: members, note: note, workingSince: workingSince, reply: reply,
-                action: toggleProfile)
-                .accessibilityHint(Text("Shows routines and details"))
-                #if os(macOS)
-                    .tip("Profile", shortcut: TipShortcut("i"), hint: false)
-                    .contextMenu { moreItems }
-                #endif
+                action: toggleProfile
+            )
+            .accessibilityHint(Text("Shows routines and details"))
+            #if os(macOS)
+                .tip("Profile", shortcut: TipShortcut("i"), hint: false)
+                .contextMenu { moreItems }
+            #endif
         } else {
-            let pill = NamePill(contact: contact, members: members, note: note, workingSince: workingSince, reply: reply)
+            let pill = NamePill(
+                contact: contact, members: members, note: note, workingSince: workingSince, reply: reply)
             #if os(macOS)
                 // A chat's own window has no profile beside it, so the name opens what's there.
                 Menu {
