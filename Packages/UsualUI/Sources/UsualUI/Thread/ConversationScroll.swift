@@ -34,6 +34,9 @@ struct ConversationScroll<Content: View>: View {
     var later: (Int) -> Bool = { _ in false }
     /// Whether the newest messages aren't built, so there are later ones to add.
     var hasLater: () -> Bool = { false }
+    /// Whether End, Jump to latest, or a send should put the newest page back: the newest
+    /// aren't built, or a far jump's window still starts above that page.
+    var needsNewestPage: () -> Bool = { false }
     /// Builds the newest page in place of what's shown, for the way back to it from a window
     /// short of them: building everything between would hold the chat for seconds.
     var latest: () -> Void = {}
@@ -481,10 +484,15 @@ struct ConversationScroll<Content: View>: View {
     private func apply(_ change: (inout ConversationScrollState) -> CGFloat?) {
         tracker.state.endIsBuilt = !hasLater()
         let offset = change(&tracker.state)
-        // Back to the end (its button, or a message you sent) from a window short of the newest
-        // messages: the newest page takes its place, and the chat goes to its end once it's
-        // laid out, as after a reload.
-        if tracker.state.followsEnd, !tracker.state.endIsBuilt { showLatest() }
+        // Back to the end (its button, the End key, or a message you sent): the newest page
+        // takes the place of a window short of those messages, or of a far jump's window that
+        // scrolling down has already built to them. The chat goes to its end once it's laid
+        // out, as after a reload.
+        if tracker.state.takeNewestPageAsk(), needsNewestPage() {
+            showLatest()
+        } else if tracker.state.followsEnd, !tracker.state.endIsBuilt {
+            showLatest()
+        }
         #if os(macOS)
             // Back at the end, or still there with more than the kept screens above: rows
             // beyond those screens go, and every row on screen stays.
@@ -649,14 +657,14 @@ struct ConversationScroll<Content: View>: View {
         #if os(macOS)
             tracker.later(\.latestQueued) {
                 // A jump that came meanwhile, with history it loaded, leaves the end again.
-                guard tracker.state.followsEnd, hasLater() else { return }
+                guard tracker.state.followsEnd, needsNewestPage() else { return }
                 latest()
                 tracker.state.endIsBuilt = true
             }
         #else
             DispatchQueue.main.async {
                 // A jump that came meanwhile, with history it loaded, leaves the end again.
-                guard tracker.state.followsEnd, hasLater() else { return }
+                guard tracker.state.followsEnd, needsNewestPage() else { return }
                 latest()
                 tracker.state.endIsBuilt = true
             }

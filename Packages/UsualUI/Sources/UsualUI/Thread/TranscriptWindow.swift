@@ -43,8 +43,10 @@ struct TranscriptWindow: Equatable {
         static let fillLot = 4
     #endif
     /// A jump to a message no further than this from what's built builds what's between; a
-    /// further one starts a window around the message (`go`).
-    static let near = 2 * first
+    /// further one starts a window around the message (`go`). Kept at 24 when the opening page
+    /// grew to 36: scaled with that page, a jump about 70 rows up a long room joined down to
+    /// the newest, and End had no window short of the newest to put back.
+    static let near = 24
     /// The rows built either side of a message a jump went far to, which it's shown in the middle
     /// of: about half a screen of short messages each way. The rest of the screen fills up a few
     /// at a time after it's shown, as later messages do. All in the jump's own pass, a screen's
@@ -73,6 +75,10 @@ struct TranscriptWindow: Equatable {
     /// Gone back to the newest page by the way back (`showNewest`): it doesn't reach up to the
     /// NEW line the chat opened at, which may be anywhere above.
     private var leftOpening = false
+    /// A far jump left a window of its own. Scrolling down can build to the newest (`setLast`)
+    /// while that window's top is still far above the newest page: End then has to put the page
+    /// back, or the old message stays built and the newest is only the end of what's shown.
+    private var jumpedAway = false
     /// How many shown rows this window means to hold, once filled: 150 at open, 150 more per
     /// press of Load earlier messages. A drop (`keep`) can build fewer; the fill at rest
     /// brings them back while the chat is shown.
@@ -107,6 +113,13 @@ struct TranscriptWindow: Equatable {
 
     /// The newest items aren't shown: a jump went far up and nothing has scrolled down to them.
     func hasLater(in items: [TranscriptItem]) -> Bool { end(in: items) < items.count }
+
+    /// End, Jump to latest, or a message you send should put the newest page back: the newest
+    /// aren't built yet, or a far jump's window still starts above that page.
+    func needsNewestPage(in items: [TranscriptItem]) -> Bool {
+        hasLater(in: items)
+            || (jumpedAway && start(in: items) < max(items.count - Self.first, 0))
+    }
 
     /// Older shown rows sit above what's built.
     func hasEarlier(
@@ -143,6 +156,7 @@ struct TranscriptWindow: Equatable {
         setFirst(max(items.count - Self.first, 0), in: items)
         lastID = nil
         leftOpening = false
+        jumpedAway = false
     }
 
     /// The way back from a window short of the newest: their page, and nothing up to the line the
@@ -210,6 +224,7 @@ struct TranscriptWindow: Equatable {
                     Self.index(before: index, rows: Self.jumpPad, in: items, shown: shown), exchanges: exchanges),
                 in: items)
             setLast(below, in: items)
+            jumpedAway = true
         }
     }
 

@@ -559,6 +559,16 @@ struct ConversationScrollState {
 
     #endif
 
+    /// End, Jump to latest, or a send asked for the newest page, until `apply` takes it.
+    private(set) var asksForNewestPage = false
+
+    /// Whether that ask is still waiting. Taken once.
+    mutating func takeNewestPageAsk() -> Bool {
+        let asked = asksForNewestPage
+        asksForNewestPage = false
+        return asked
+    }
+
     /// The jump-to-latest button: back to the newest message, and follow it again.
     mutating func jumpToEnd() -> CGFloat? {
         opening.touched()
@@ -602,6 +612,7 @@ struct ConversationScrollState {
         isScrollingByHand = false
         isTouching = false
         followsEnd = true
+        asksForNewestPage = true
         #if os(macOS)
             cameBackToTheEnd()
         #endif
