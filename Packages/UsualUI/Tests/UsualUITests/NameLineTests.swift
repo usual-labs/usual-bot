@@ -26,23 +26,21 @@ struct NameLineTests {
         #expect(NameLine.choose(link: nil, workingSince: since, advanced: true) == nil)
     }
 
-    /// On both: iPhone's pill drops the time only when there's no room for it.
-    @Test func itSaysForHowLong() {
-        #expect(NameLine.workingText(seconds: 4 * 60 + 10) == "Working · 4m")
-        #expect(NameLine.workingText(seconds: 30) == "Working")
-        #expect(NameLine.workingText(seconds: 4 * 60, withTime: false) == "Working")
-    }
-
-    /// Background work's time reads as a running reply's: whole minutes, nothing in the first.
-    @Test(arguments: [0.0, 59, 60, 3_599, 3_900] as [TimeInterval])
-    func backgroundWorkWritesTheTimeAsAReplyDoes(seconds: TimeInterval) {
-        let reply = ReplyTimeWords.elapsed(seconds).map { "Working · " + $0 } ?? "Working"
-        #expect(NameLine.workingText(seconds: seconds) == reply)
+    /// Commands left running read "Running in background", not a running reply's "Working", with
+    /// the time as a reply writes it: whole minutes, nothing in the first.
+    @Test(
+        arguments: [
+            (0.0, "Running in background"), (60, "Running in background · 1m"),
+            (3_900, "Running in background · 1h 5m"),
+        ] as [(TimeInterval, String)])
+    func backgroundWorkSaysRunningInBackground(seconds: TimeInterval, shown: String) {
+        #expect(NameLine.workingText(seconds: seconds) == shown)
+        #expect(NameLine.workingText(seconds: seconds, withTime: false) == "Running in background")
     }
 
     @Test func voiceOverHearsItInWords() {
-        #expect(NameLine.workingSpoken(seconds: 4 * 60) == "Working in the background, 4 minutes")
-        #expect(NameLine.workingSpoken(seconds: 10) == "Working in the background")
+        #expect(NameLine.workingSpoken(seconds: 4 * 60) == "Running in the background, 4 minutes")
+        #expect(NameLine.workingSpoken(seconds: 10) == "Running in the background")
     }
 
     /// The Simple view has no bar for background commands; the Advanced view keeps it.
