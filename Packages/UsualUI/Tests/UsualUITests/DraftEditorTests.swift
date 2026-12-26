@@ -140,8 +140,10 @@
             view.insertText("Z", replacementRange: view.selectedRange())
             try await wait("the caret's letter") { draft.text.hasSuffix("Z") }
             draft.selection = TextSelection(insertionPoint: draft.text.endIndex)
+            // Esc is the focused editor's `onKeyPress`, and an Esc before its focus lands is lost.
+            window.makeFirstResponder(view)
             try pressEscape()
-            host.layoutSubtreeIfNeeded()
+            try await wait("escape closes") { draft.closed == 1 }
             #expect(draft.closed == 1)
             #expect(draft.text.hasSuffix("Z"))
             #expect(draft.selection != nil)
@@ -206,6 +208,8 @@
             defer { shut() }
             open()
             try await wait("the editor's text") { textView() != nil }
+            // Esc is the focused editor's `onKeyPress`, and an Esc before its focus lands is lost.
+            window.makeFirstResponder(try #require(textView()))
             try pressEscape()
             try await wait("escape closes") { draft.closed == 1 }
             #expect(draft.closed == 1)

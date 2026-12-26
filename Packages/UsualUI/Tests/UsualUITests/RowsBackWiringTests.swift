@@ -78,18 +78,22 @@
             try await pass(0.8)
         }
 
-        /// Scrolls up until more than the drop line is built, or the top is reached.
+        /// Scrolls up until more than the drop line is built, or the top of what's built is
+        /// reached: scrolling builds no rows above since #374.
         private func scrollUp(_ scroll: TranscriptScrollView) async throws {
             try await walk(
-                "more than the drop line built", seen: { seen },
-                until: { built.count >= items.count || scroll.viewport.end > scroll.viewport.height * 6 }
+                "more than the drop line built, or the top", seen: { seen },
+                until: {
+                    built.count >= items.count || scroll.viewport.end > scroll.viewport.height * 6
+                        || scroll.viewport.offset <= 1
+                }
             ) {
                 scroll.startLiveScroll()
                 scroll.scroll(toOffset: max(scroll.viewport.offset - 400, 0))
                 scroll.endLiveScroll()
                 try await pass(0.2)
             }
-            #expect(built.count > TranscriptWindow.first)
+            #expect(built.count > TranscriptWindow.first || scroll.viewport.offset <= 1)
         }
 
         private func scrollToEnd(_ scroll: TranscriptScrollView) async throws {
