@@ -56,7 +56,7 @@ struct RoomPane: View {
             .chatFinding(
                 finder, chat: contact.id, isRoom: true, items: { [room] in room.state.items }, hasAll: { true }
             )
-            .chatBars(chat: contact.id, measured: tookComposer) {
+            .chatBars(chat: contact.id, measured: tookComposer, trailingButtons: room.phase == .ready ? 1 : 0) {
                 NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
                     .accessibilityHint(Text("Shows the room's members"))
                     #if os(macOS)

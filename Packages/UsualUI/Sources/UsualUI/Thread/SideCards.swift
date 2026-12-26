@@ -96,7 +96,7 @@ struct BackgroundTasksBar: View {
 
     private var summary: String {
         let names = tasks.map(\.task)
-        guard names.count > 1 else { return String(localized: "Working in the background: \(names.first ?? "")") }
-        return String(localized: "\(names.count) tasks working in the background: \(names.joined(separator: " · "))")
+        guard names.count > 1 else { return String(localized: "Running in background: \(names.first ?? "")") }
+        return String(localized: "\(names.count) tasks running in background: \(names.joined(separator: " · "))")
     }
 }

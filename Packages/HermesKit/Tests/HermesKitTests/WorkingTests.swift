@@ -144,7 +144,7 @@ struct WorkingTests {
 
     @Test func twoProcessesAreCounted() {
         let processes = ["a", "b"].map { BackgroundProcess(id: $0, command: $0, startedAt: .now) }
-        #expect(BackgroundProcess.summary(processes) == "2 commands running in the background")
+        #expect(BackgroundProcess.summary(processes) == "2 commands running in background")
         #expect(BackgroundProcess.summary([]) == nil)
     }
 

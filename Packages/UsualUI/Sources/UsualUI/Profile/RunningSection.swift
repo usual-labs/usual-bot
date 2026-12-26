@@ -59,7 +59,8 @@ struct RunningSection: View {
         Group {
             if thread.isAttached {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
-                    Text(RunTime.text(context.date.timeIntervalSince(since))).monospacedDigit()
+                    let seconds = context.date.timeIntervalSince(since)
+                    Text(RunTime.text(seconds)).monospacedDigit().accessibilityLabel(RunTime.spoken(seconds))
                 }
             } else {
                 Text("Offline")

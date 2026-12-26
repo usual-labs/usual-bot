@@ -3,7 +3,8 @@ import HermesKit
 import SwiftUI
 
 /// Sizes to its content, up to `maximum`. `frame(maxWidth:)` would fill the width it's offered
-/// instead, and a bubble's background would run past short text.
+/// instead, and a bubble's background would run past short text. An infinite `maximum` changes
+/// nothing (iPhone's name pill without a room, and the Mac's).
 struct UpToWidth: Layout {
     var maximum = Theme.bubbleWidth
 
@@ -16,7 +17,9 @@ struct UpToWidth: Layout {
     }
 
     private func narrowed(_ proposal: ProposedViewSize) -> ProposedViewSize {
-        ProposedViewSize(width: min(proposal.width ?? maximum, maximum), height: proposal.height)
+        // No limit: the proposal as it came, so an ideal-size one stays ideal, not infinite.
+        guard maximum.isFinite else { return proposal }
+        return ProposedViewSize(width: min(proposal.width ?? maximum, maximum), height: proposal.height)
     }
 }
 

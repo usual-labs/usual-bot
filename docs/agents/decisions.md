@@ -1115,7 +1115,7 @@ read at Hermes `2bd378ed1b`.
   Only the sidebar's dot said one was running, and the old tool activity switch hid the line for
   its end, so a watcher that ran for hours came and went unseen. In the Advanced view the bar names the
   command, its run time and its output's last lines, with a Stop per process (`process.kill`, which
-  accepts `profile` like `process.list`). The Simple view's bar says "Working in the background",
+  accepts `profile` like `process.list`). The Simple view's bar says "Running in background",
   for how long since the first started, with one Stop for all. Simple hides a process's notices,
   whatever the outcome, as it does helpers finishing: the line holds the command and raw output.
   That includes a heartbeat and the watch notices, which the Webapp stores as
@@ -1131,7 +1131,7 @@ read at Hermes `2bd378ed1b`.
   process id; when the cut falls before the outcome it says "Background command update", not a guess.
   Before the chat has been opened or cached on this device there is none, so the row shows what a
   silent reply does: the Bot's description, or nothing. The row keeps the roster's time. Between replies the sidebar names the command (Advanced)
-  or says "Working in the background" (Simple), but not over a reply you haven't read. Not run against a real
+  or says "Running in background" (Simple), but not over a reply you haven't read. Not run against a real
   gateway: Stop, and the Webapp's `started_epoch` and `output_tail` fields (read from its source).
 - **Routines come from `live_execution` in `/api/cron/jobs?profile=all`,** one call for every Bot,
   filled while a run holds its claim (Hermes 0.23.0 on). A run's session has no live owner, so no
