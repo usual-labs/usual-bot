@@ -16,10 +16,12 @@ enum DictationBar {
     }
 
     /// `wordsIn`: the words have landed and the take waits for the keys (`Dictation.awaitsKeys`).
-    static func fill(_ state: Dictation.State, sending: Bool, wordsIn: Bool = false) -> Fill {
+    /// The row stays on "Transcribing…" until the keys take it to typing: going back to the
+    /// waveform and Stop for that wait reads as the wrong state.
+    static func fill(_ state: Dictation.State, sending: Bool, wordsIn _: Bool = false) -> Fill {
         if sending { return .sending }
         switch state {
-        case .transcribing: return wordsIn ? .bars : .transcribing
+        case .transcribing: return .transcribing
         default: return .bars
         }
     }
