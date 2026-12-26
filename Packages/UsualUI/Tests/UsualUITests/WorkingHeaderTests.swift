@@ -71,7 +71,7 @@
             GatewayEvent(type: type, sessionID: "sample", seq: nil, payload: payload)
         }
 
-        @Test func aRunningReplyPutsTheVerbUnderTheNameAndStopInTheCorner() async throws {
+        @Test func aRunningReplyPutsWorkingUnderTheNameAndStopInTheCorner() async throws {
             let contact = try #require(model.contacts.first { $0.id == "ops" })
             let thread = model.thread(for: contact)
             try #require(thread.state.isRunning)
@@ -88,14 +88,14 @@
             let name = try #require(frames.each["name"])
             let status = try #require(frames.each["replyStatus"])
             #expect(name.contains(status.insetBy(dx: 1, dy: 1)), "status \(status) outside the name \(name)")
-            // The plain verb, not the Bot's reasoning.
+            // "Working", not the Bot's reasoning or the command.
             #expect(
                 NameLine.choose(
-                    link: nil, paused: false, reply: WorkingRow.plainWords(for: thread.state), workingSince: nil,
-                    advanced: false) == .reply("Running a command", since: thread.state.replyBegan))
+                    link: nil, paused: false, reply: WorkingRow.words(for: thread.state), workingSince: nil,
+                    advanced: false) == .reply("Working", since: thread.state.replyBegan))
             // VoiceOver reads it with the name, and not what the Bot said.
-            let heard = elements { $0.hasPrefix(contact.name) && $0.contains("Running a command") }
-            #expect(!heard.isEmpty, "VoiceOver doesn't hear the verb with the name")
+            let heard = elements { $0.hasPrefix(contact.name) && $0.contains("Working") }
+            #expect(!heard.isEmpty, "VoiceOver doesn't hear Working with the name")
             // The reasoning is nowhere: not on screen, not for VoiceOver.
             #expect(elements { $0.contains("splitting the plan") }.isEmpty, "VoiceOver hears the reasoning")
 
@@ -186,9 +186,9 @@
         @Test func theNameKeepsItsPlaceAsAReplyStartsAndEnds() async throws {
             let idle = try #require(try await frames(nil)["name"])
             for words in [
-                WorkingRow.Words(text: "Reading", since: .now.addingTimeInterval(-12)),
-                WorkingRow.Words(text: "Running a command", since: .now.addingTimeInterval(-125)),
-                WorkingRow.Words(text: "Waiting on you"),
+                WorkingRow.Words(text: "Working", since: .now.addingTimeInterval(-12)),
+                WorkingRow.Words(text: "Working", since: .now.addingTimeInterval(-3_900)),
+                WorkingRow.Words(text: "Typing"),
             ] {
                 let working = try #require(try await frames(words)["name"])
                 #expect(
@@ -198,7 +198,7 @@
         }
 
         @Test func aLongLineStopsAtTheBarsEdge() async throws {
-            let words = WorkingRow.Words(text: "Running a command", since: .now.addingTimeInterval(-125))
+            let words = WorkingRow.Words(text: "Working", since: .now.addingTimeInterval(-3_900))
             let shown = try await frames(words, width: 120)
             let status = try #require(shown["replyStatus"])
             #expect(status.maxX <= 120.5, "the line \(status) runs past a 120 pt bar")

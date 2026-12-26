@@ -61,55 +61,46 @@ struct ReplyNameLineTests {
 
     /// Offline or reconnecting the link says so; then Paused; then the reply; then background work.
     @Test func theLinkThenPausedThenTheReplyThenBackgroundWork() {
-        let reply = WorkingRow.Words(text: "Reading", since: since)
+        let reply = WorkingRow.Words(text: "Working", since: since)
         #expect(
             NameLine.choose(link: .noNetwork, paused: false, reply: reply, workingSince: since, advanced: false)
                 == .link(.noNetwork))
         #expect(NameLine.choose(link: nil, paused: true, reply: reply, workingSince: since, advanced: false) == .paused)
         #expect(
             NameLine.choose(link: nil, paused: false, reply: reply, workingSince: since, advanced: false)
-                == .reply("Reading", since: since))
+                == .reply("Working", since: since))
         #expect(
             NameLine.choose(link: nil, paused: false, reply: reply, workingSince: nil, advanced: true)
-                == .reply("Reading", since: since))
+                == .reply("Working", since: since))
     }
 
-    /// The plain verb without "…", never the Bot's reasoning nor a tool's name.
-    @Test func theVerbIsPlainAndNeverTheReasoning() {
-        var state = ThreadState()
-        state.sendLocally("Hi")
-        state.apply(event("reasoning.delta", ["text": "I'm splitting the work into two parts."]))
-        #expect(WorkingRow.plainWords(for: state).text == "Thinking")
-        state.apply(event("tool.start", ["tool_id": "1", "name": "terminal", "context": "ls"]))
-        state.apply(event("reasoning.delta", ["text": "Now the logs."]))
-        #expect(WorkingRow.plainWords(for: state).text == "Running a command")
-        state.apply(event("tool.complete", ["tool_id": "1"]))
-        state.apply(event("tool.start", ["tool_id": "2", "name": "cronjob_secret", "context": ""]))
-        #expect(WorkingRow.plainWords(for: state).text == "Using a tool")
-        state.apply(event("status.update", ["kind": "compacting"]))
-        #expect(WorkingRow.plainWords(for: state).text == "Summarising the chat")
-        state.apply(event("message.delta", ["text": "Hel"]))
-        #expect(WorkingRow.plainWords(for: state).text == "Typing")
+    /// A running reply's time: whole minutes, and nothing in its first minute.
+    @Test(
+        arguments: [
+            (0.0, nil), (59, nil), (60, "1m"), (119, "1m"), (3_599, "59m"), (3_600, "1h"), (3_900, "1h 5m"),
+        ] as [(TimeInterval, String?)])
+    func theTimeIsInWholeMinutes(seconds: TimeInterval, shown: String?) {
+        #expect(ReplyTimeWords.elapsed(seconds) == shown)
     }
 
-    /// Hermes's wait line names the provider and the error after its fixed start: the header says
-    /// only that the Bot waits.
-    @Test func aProvidersWaitIsJustWaiting() {
-        var state = ThreadState()
-        state.sendLocally("Hi")
-        state.apply(event("thinking.delta", ["text": "⏳ Waiting on provider response (Acme overloaded: try later)"]))
-        #expect(state.live.status != nil)
-        #expect(WorkingRow.plainWords(for: state).text == "Waiting")
-        #expect(WorkingRow.plainWords(for: state, needsYou: true).text == "Waiting on you")
+    @Test func voiceOverSaysTheMinutes() {
+        #expect(ReplyTimeWords.spokenElapsed(12 * 60 + 30) == "12 minutes")
+        #expect(ReplyTimeWords.spokenElapsed(3_900) == "1 hour, 5 minutes")
+        #expect(ReplyTimeWords.spokenElapsed(30) == nil)
     }
 
-    /// Every outcome, both ways the tools can read: at most three words, no "…".
-    @Test func eachStateIsAFewPlainWords() {
-        let tools: [ReplyState.Tool] = [.read, .edit, .run, .search, .web, .phone, .other]
-        let all: [ReplyState] = [.typing, .thinking, .waiting, .summarising, .needsYou] + tools.map { .tool($0) }
-        for state in all {
-            let words = state.words
-            #expect(words.split(separator: " ").count <= 3 && !words.contains("…"), "\(words)")
-        }
+    /// The time changes on the minute the reply began, not every second.
+    @Test func theTimeChangesOnTheNextWholeMinute() {
+        let since = Date(timeIntervalSince1970: 1_000)
+        #expect(ElapsedMinutes.nextChange(after: since, since: since) == since.addingTimeInterval(60))
+        #expect(
+            ElapsedMinutes.nextChange(after: since.addingTimeInterval(59), since: since) == since.addingTimeInterval(60)
+        )
+        #expect(
+            ElapsedMinutes.nextChange(after: since.addingTimeInterval(60), since: since)
+                == since.addingTimeInterval(120))
+        let start = since.addingTimeInterval(75)
+        let entries = Array(ElapsedMinutes(since: since).entries(from: start, mode: .normal).prefix(3))
+        #expect(entries == [start, since.addingTimeInterval(120), since.addingTimeInterval(180)])
     }
 }

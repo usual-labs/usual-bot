@@ -43,9 +43,6 @@ public struct LiveActivity: Equatable, Sendable {
         compressing ? String(localized: "Summarising the chat…") : wait
     }
 
-    /// Hermes is summarising the chat to make room (`status.update`).
-    public var isCompressing: Bool { compressing }
-
     /// The latest line of the agent's reasoning, when Hermes is set to share it.
     public var thought: String? {
         reasoning.split(whereSeparator: \.isNewline).last.flatMap { String($0).nonBlank }

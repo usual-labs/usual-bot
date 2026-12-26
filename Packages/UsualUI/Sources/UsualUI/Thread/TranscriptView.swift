@@ -488,12 +488,7 @@ struct TranscriptView: View, @MainActor Equatable {
         // A card with nothing after it is what the agent waits for, so it isn't thinking. Once you
         // write after the card, the agent is working on that.
         guard thread.state.isRunning, !hasCards || cardsIndex < items.count else { return nil }
-        #if os(macOS)
-            // The header's words: VoiceOver isn't read the Bot's reasoning either.
-            return WorkingRow.plainWords(for: thread.state)
-        #else
-            return WorkingRow.words(for: thread.state)
-        #endif
+        return WorkingRow.words(for: thread.state)
     }
 
     /// What the agent waits on you for.

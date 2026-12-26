@@ -14,7 +14,7 @@ import SwiftUI
 enum NameLine: Equatable {
     case link(LinkNote)
     case paused
-    /// A reply running: the plain verb (`WorkingRow.plainWords`), and since when.
+    /// A reply running: "Typing" or "Working" (`WorkingRow.words`), and since when.
     case reply(String, since: Date?)
     /// Commands the Bot left running, the oldest since `since`.
     case working(since: Date)
@@ -77,7 +77,7 @@ struct WorkingNameLine: View {
 }
 
 #if os(macOS)
-    /// `NameLine.reply`: a dot and "Running a command · 2m 5s", cut at its end where the bar runs
+    /// `NameLine.reply`: a dot and "Working · 2m", cut at its end where the bar runs
     /// out. It takes the place of the line at rest, so the name above it doesn't move.
     struct ReplyNameLine: View {
         let words: String
@@ -95,7 +95,7 @@ struct WorkingNameLine: View {
                     .background { WorkingPulse(color: Theme.online) }
                     .accessibilityHidden(true)
                 if let since, !motionPaused {
-                    TimelineView(.periodic(from: since, by: ReplyElapsed.pace)) { context in
+                    TimelineView(ElapsedMinutes(since: since)) { context in
                         line(seconds: context.date.timeIntervalSince(since))
                     }
                 } else {
@@ -106,9 +106,8 @@ struct WorkingNameLine: View {
         }
 
         private func line(seconds: TimeInterval?) -> some View {
-            // The first few seconds go unsaid, as in `ReplyElapsed`.
-            let time = seconds.flatMap { $0 >= ReplyElapsed.pace ? $0 : nil }
-            return Text(verbatim: words + (time.map { " · " + ReplyTimeWords.shown($0) } ?? ""))
+            let time = seconds.flatMap(ReplyTimeWords.elapsed)
+            return Text(verbatim: words + (time.map { " · " + $0 } ?? ""))
                 .scaledFont(size: size)
                 .foregroundStyle(Theme.secondaryInk)
                 .monospacedDigit()
@@ -117,8 +116,8 @@ struct WorkingNameLine: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
                     Text(
-                        verbatim: ([words] + [time.map(ReplyTimeWords.spoken)].compactMap(\.self)).joined(
-                            separator: ", ")))
+                        verbatim: ([words] + [seconds.flatMap(ReplyTimeWords.spokenElapsed)].compactMap(\.self))
+                            .joined(separator: ", ")))
         }
     }
 #endif
