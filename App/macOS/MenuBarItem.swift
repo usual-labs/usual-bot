@@ -3,7 +3,7 @@
     import HermesKit
     import UsualUI
 
-    /// The menu bar item: what waits on you, the panel, the main window, Pause Every Bot, Settings
+    /// The menu bar item: what waits on you, the panel, the main window, Settings
     /// and Quit, while the app runs without a window. AppKit's own. SwiftUI's `MenuBarExtra` drew
     /// itself again after every update anywhere in the app, each time inside the commit a scroll
     /// was waiting for (see the known issues).
@@ -13,10 +13,6 @@
         private let model: AppModel
         private var item: NSStatusItem?
         private var quickMessage: NSMenuItem?
-        /// Pause Every Bot, while any Bot isn't paused.
-        private var pauseAll: NSMenuItem?
-        /// Resume All, while any Bot is paused.
-        private var resumeAll: NSMenuItem?
         /// "Hold Right ⌥ to Talk", while push-to-talk has a key.
         private var talkHint: NSMenuItem?
         /// "Waiting on you" and its rows, at the top of the menu while anything waits.
@@ -63,10 +59,6 @@
             menu.addItem(talkHint)
             self.talkHint = talkHint
             menu.addItem(entry(String(localized: "Open Usual Bot"), #selector(showMainWindow)))
-            let pauseAll = entry(String(localized: "Pause Every Bot"), #selector(pauseEveryBot))
-            menu.addItem(pauseAll)
-            let resumeAll = entry(String(localized: "Resume All"), #selector(resumeEveryBot))
-            menu.addItem(resumeAll)
             menu.addItem(entry(String(localized: "Settings"), #selector(showSettings)))
             menu.addItem(entry(String(localized: "Report a Problem"), #selector(reportProblem)))
             menu.addItem(.separator())
@@ -77,8 +69,6 @@
             menu.addItem(quit)
             item.menu = menu
             self.quickMessage = quickMessage
-            self.pauseAll = pauseAll
-            self.resumeAll = resumeAll
         }
 
         private func entry(_ title: String, _ action: Selector) -> NSMenuItem {
@@ -93,7 +83,6 @@
             quickMessage?.title =
                 controller.shortcut.map { String(localized: "Quick Message (\($0))") }
                 ?? String(localized: "Quick Message")
-            showPauseAll()
             let talk = controller.pushToTalk
             talkHint?.isHidden = talk.key == nil
             if let key = talk.key {
@@ -187,30 +176,6 @@
             submenu.addItem(ActionItem(open, openChat))
             item.submenu = submenu
             return item
-        }
-
-        /// Pause Every Bot while any Bot isn't paused, and Resume All while any is. Hidden while
-        /// signed out; greyed out offline or while a pause is under way.
-        private func showPauseAll() {
-            guard let pauseAll, let resumeAll else { return }
-            let paused = model.pausedBotCount
-            pauseAll.isHidden = !model.isSignedIn || model.everyBotPaused
-            resumeAll.isHidden = !model.isSignedIn || paused == 0
-            resumeAll.title = String(localized: "Resume All (\(paused))")
-            // The menu enables an item by its action, so one without is greyed out.
-            let free = model.pausingUnavailable == nil && model.pauses.busy.isEmpty
-            pauseAll.action = free ? #selector(pauseEveryBot) : nil
-            resumeAll.action = free ? #selector(resumeEveryBot) : nil
-        }
-
-        @objc private func pauseEveryBot() {
-            let model = model
-            Task { @MainActor in await model.pauseEveryBot() }
-        }
-
-        @objc private func resumeEveryBot() {
-            let model = model
-            Task { @MainActor in await model.resumeEveryBot() }
         }
 
         @objc private func showPanel() { controller.show() }

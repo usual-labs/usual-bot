@@ -30,7 +30,6 @@ struct Composer: View {
     var computerAsk: ComputerAskCard? = nil
     @Environment(\.drafts) private var drafts
     @Environment(\.linkStatus) private var linkStatus
-    @Environment(\.botPausing) private var pausing
     @AppStorage(PlanLimitNotice.dismissedKey) private var dismissedPlanLimits = ""
     @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
     /// The text while you rewrite a message. Your draft waits meanwhile, and is back in
@@ -112,7 +111,6 @@ struct Composer: View {
         var bars: [ComposerBar] = []
         if computerAsk != nil { bars.append(.computerAsk) }
         if connectionNoted, linkStatus.applies, !linkStatus.isOnline { bars.append(.connection) }
-        if pausing?.pauses.isPaused(chatID) == true { bars.append(.paused) }
         if let warning = thread.planLimitWarning, !PlanLimitNotice.isDismissed(warning, in: dismissedPlanLimits) {
             bars.append(.planLimit)
         }
@@ -139,8 +137,6 @@ struct Composer: View {
             if let computerAsk { computerAsk }
         case .connection:
             ConnectionNoticeBar(subject: String(localized: "\(agentName)'s chat"), asOf: thread.detachedAt)
-        case .paused:
-            PausedBar(chatID: chatID, agentName: agentName)
         case .planLimit:
             if let warning = thread.planLimitWarning {
                 let switchable = thread.modelSwitchUnavailable == nil

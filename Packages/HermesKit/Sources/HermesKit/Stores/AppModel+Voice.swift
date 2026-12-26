@@ -1,7 +1,7 @@
 import Foundation
 
 extension AppModel {
-    /// The Bots Settings › Voice reads and writes: every agent, hidden and paused included.
+    /// The Bots Settings › Voice reads and writes: every agent, hidden ones included.
     public func syncVoiceBots() {
         let agents = (contacts + hiddenBots).filter { $0.kind == .agent }
         var seen: Set<String> = []

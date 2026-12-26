@@ -82,8 +82,6 @@ public enum AskHermesTopic: String, CaseIterable, Identifiable, Sendable {
 /// The main Bot (the `default` profile), as Ask Hermes finds it.
 public enum MainBotState: Equatable, Sendable {
     case ready(Contact)
-    /// Messages still reach a paused Bot (decisions.md › Pausing Bots); the sheet says so.
-    case paused(Contact)
     /// Out of the sidebar, so its chat can't open: Show puts it back.
     case hidden(Contact)
     case missing
@@ -129,8 +127,7 @@ extension AppModel {
 
     /// Puts `message` in the main Bot's message box, after anything typed there, and opens its
     /// chat, for you to read and send: nothing goes, and nothing runs. `false` when the main Bot
-    /// isn't in the sidebar (missing or hidden), for Ask Hermes's sheet to handle instead. A paused
-    /// main Bot still gets it: messages reach it (decisions.md › Pausing Bots).
+    /// isn't in the sidebar (missing or hidden), for Ask Hermes's sheet to handle instead.
     @discardableResult
     public func draftForMainBot(_ message: String) -> Bool {
         guard let bot = contacts.first(where: \.isMainBot) else { return false }
@@ -155,9 +152,7 @@ extension AppModel {
     }
 
     public var mainBotState: MainBotState {
-        if let bot = contacts.first(where: \.isMainBot) {
-            return bot.pausedSince == nil ? .ready(bot) : .paused(bot)
-        }
+        if let bot = contacts.first(where: \.isMainBot) { return .ready(bot) }
         if let bot = hiddenBots.first(where: \.isMainBot) { return .hidden(bot) }
         return .missing
     }

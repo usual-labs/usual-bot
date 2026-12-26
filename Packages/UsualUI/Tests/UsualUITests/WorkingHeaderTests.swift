@@ -92,7 +92,7 @@
             // "Working", not the Bot's reasoning or the command.
             #expect(
                 NameLine.choose(
-                    link: nil, paused: false, reply: WorkingRow.words(for: thread.state), workingSince: nil,
+                    link: nil, reply: WorkingRow.words(for: thread.state), workingSince: nil,
                     advanced: false) == .reply("Working", since: thread.state.replyBegan))
             // VoiceOver reads it with the name, and not what the Bot said.
             let heard = elements { $0.hasPrefix(contact.name) && $0.contains("Working") }

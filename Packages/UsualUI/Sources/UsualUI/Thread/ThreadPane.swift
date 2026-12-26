@@ -705,7 +705,6 @@ struct NamePill: View {
     var reply: WorkingRow.Words? = nil
     var action: (() -> Void)?
     @State private var shownNote: LinkNote?
-    @Environment(\.botPausing) private var pausing
     @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
     // On iPhone as tall as the bar's glass buttons beside it. On the Mac it's the bar's name block,
@@ -758,9 +757,7 @@ struct NamePill: View {
     }
 
     private var line: NameLine? {
-        NameLine.choose(
-            link: shownNote, paused: contact.kind == .agent && pausing?.pauses.isPaused(contact.id) == true,
-            reply: reply, workingSince: workingSince, advanced: advanced)
+        NameLine.choose(link: shownNote, reply: reply, workingSince: workingSince, advanced: advanced)
     }
 
     /// On the Mac a click opens or closes the side panel a moment after the button lets go. In the
@@ -790,11 +787,6 @@ struct NamePill: View {
                 case .link(let note):
                     LinkNoteLine(note: note, size: Self.noteSize)
                         .transition(.opacity)
-                case .paused:
-                    Text("Paused")
-                        .scaledFont(size: Self.noteSize)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .lineLimit(1)
                 case .working(let since):
                     WorkingNameLine(since: since, size: Self.noteSize)
                         .transition(.opacity)

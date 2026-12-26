@@ -8,24 +8,22 @@ struct NameLineTests {
     private let since = Date(timeIntervalSince1970: 1_000_000)
 
     @Test func nothingAppliesSaysNothing() {
-        #expect(NameLine.choose(link: nil, paused: false, workingSince: nil, advanced: false) == nil)
+        #expect(NameLine.choose(link: nil, workingSince: nil, advanced: false) == nil)
     }
 
-    /// The link note, then Paused, then Working.
-    @Test func theLinkNoteComesFirstThenPausedThenWorking() {
+    /// The link note, then Working.
+    @Test func theLinkNoteComesFirstThenWorking() {
         #expect(
-            NameLine.choose(link: .noNetwork, paused: true, workingSince: since, advanced: false)
+            NameLine.choose(link: .noNetwork, workingSince: since, advanced: false)
                 == .link(.noNetwork))
-        #expect(NameLine.choose(link: nil, paused: true, workingSince: since, advanced: false) == .paused)
         #expect(
-            NameLine.choose(link: nil, paused: false, workingSince: since, advanced: false)
+            NameLine.choose(link: nil, workingSince: since, advanced: false)
                 == .working(since: since))
     }
 
     /// The Advanced view keeps its bar, so the name says nothing about the work.
     @Test func theAdvancedViewSaysNothingAboutTheWork() {
-        #expect(NameLine.choose(link: nil, paused: false, workingSince: since, advanced: true) == nil)
-        #expect(NameLine.choose(link: nil, paused: true, workingSince: since, advanced: true) == .paused)
+        #expect(NameLine.choose(link: nil, workingSince: since, advanced: true) == nil)
     }
 
     @Test func theMacSaysForHowLong() {
@@ -63,13 +61,13 @@ struct ReplyNameLineTests {
     @Test func theLinkThenTheReplyThenBackgroundWork() {
         let reply = WorkingRow.Words(text: "Working", since: since)
         #expect(
-            NameLine.choose(link: .noNetwork, paused: false, reply: reply, workingSince: since, advanced: false)
+            NameLine.choose(link: .noNetwork, reply: reply, workingSince: since, advanced: false)
                 == .link(.noNetwork))
         #expect(
-            NameLine.choose(link: nil, paused: false, reply: reply, workingSince: since, advanced: false)
+            NameLine.choose(link: nil, reply: reply, workingSince: since, advanced: false)
                 == .reply("Working", since: since))
         #expect(
-            NameLine.choose(link: nil, paused: false, reply: reply, workingSince: nil, advanced: true)
+            NameLine.choose(link: nil, reply: reply, workingSince: nil, advanced: true)
                 == .reply("Working", since: since))
     }
 

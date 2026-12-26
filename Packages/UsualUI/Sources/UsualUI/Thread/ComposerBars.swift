@@ -8,7 +8,6 @@ enum ComposerBar: Hashable {
     /// The Bot's reply asks you to its computer (`ComputerAskCard`).
     case computerAsk
     case connection
-    case paused
     /// Stop didn't reach Hermes (`StopFailedBar`).
     case stopFailed
     case queue
@@ -24,7 +23,7 @@ enum ComposerBar: Hashable {
     case planLimit
     case allowed
 
-    /// Where it goes. iPhone: something waiting on you, then the connection, paused, running work,
+    /// Where it goes. iPhone: something waiting on you, then the connection, running work,
     /// and last the notices. Mac: the order the stack has always had.
     func rank(onPhone: Bool) -> Int {
         if onPhone {
@@ -33,31 +32,29 @@ enum ComposerBar: Hashable {
             case .stopFailed: 1
             case .sideQuestion(_, answered: true): 2
             case .connection: 3
-            case .paused: 4
-            case .queue: 5
-            case .backgroundTasks: 6
-            case .goal: 7
-            case .processes: 8
-            case .branches: 9
-            case .sideQuestion(_, answered: false): 10
-            case .planLimit: 11
-            case .allowed: 12
+            case .queue: 4
+            case .backgroundTasks: 5
+            case .goal: 6
+            case .processes: 7
+            case .branches: 8
+            case .sideQuestion(_, answered: false): 9
+            case .planLimit: 10
+            case .allowed: 11
             }
         } else {
             switch self {
             case .computerAsk: 0
             case .connection: 1
-            case .paused: 2
-            case .planLimit: 3
-            case .goal: 4
-            case .backgroundTasks: 5
-            case .processes: 6
-            case .branches: 7
-            case .sideQuestion: 8
-            case .queue: 9
+            case .planLimit: 2
+            case .goal: 3
+            case .backgroundTasks: 4
+            case .processes: 5
+            case .branches: 6
+            case .sideQuestion: 7
+            case .queue: 8
             // Beside the Stop button it's about.
-            case .stopFailed: 10
-            case .allowed: 11
+            case .stopFailed: 9
+            case .allowed: 10
             }
         }
     }
