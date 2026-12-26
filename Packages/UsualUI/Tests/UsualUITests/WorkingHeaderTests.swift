@@ -67,10 +67,11 @@
             return found
         }
 
-        /// The box and what's in its row, for a failure to say which of them changed: only CI's
-        /// runner (macOS 27.0.1, December 2026) saw the box change height as a reply ended.
-        private func parts() -> String {
-            ["messageBox", "field", "attach", "mic", "boxStop", "send"]
+        /// The box and what's in its row, and `also`, for a failure to say which of them changed:
+        /// only CI's runner (macOS 27.0.1, December 2026) saw the box change height as a reply
+        /// ended, and the gap under your message 1 pt larger while one ran at 402 pt.
+        func parts(also: [String] = []) -> String {
+            (also + ["messageBox", "field", "attach", "mic", "boxStop", "send"])
                 .map { name in "\(name) \(frames.each[name].map { "\($0.minY)+\($0.height)" } ?? "none")" }
                 .joined(separator: ", ")
         }
@@ -212,12 +213,17 @@
             try await header.wait("the chat") { header.frames.each["messageBox"] != nil }
             header.exchange(in: thread)
             let rest = try await header.gapUnderTheLastMessage(of: thread)
+            let atRest = header.parts(also: thread.state.items.suffix(2).map { "item \($0.id)" })
 
             thread.state.sendLocally("Draft the plan for Forge.")
             try #require(thread.state.isRunning && thread.state.draft.isEmpty)
             try await header.wait("the reply's status") { header.frames.each["replyStatus"] != nil }
             let running = try await header.gapUnderTheLastMessage(of: thread)
-            #expect(abs(running - rest) < 0.5, "\(width) pt: \(running) pt under your message running, \(rest) at rest")
+            let whileRunning = header.parts(also: thread.state.items.suffix(2).map { "item \($0.id)" })
+            #expect(
+                abs(running - rest) < 0.5,
+                "\(width) pt: \(running) pt under your message running, \(rest) at rest. At rest: \(atRest). Running: \(whileRunning)"
+            )
             #expect(header.frames.each["working"] == nil, "the transcript drew a working row")
         }
     }

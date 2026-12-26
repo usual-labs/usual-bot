@@ -70,7 +70,9 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   `_accessibilityReduceTransparency` on the view under test (the plain keys are read-only). The
   runner is also on an older macOS than a developer's Mac (27.0.1 against 27.3, image `xcode-27-arm64`,
   December 2026), and SwiftUI comes with the OS: `WorkingHeaderTests` saw the box change by 3 pt
-  after a Stop only there, and not here with both settings and a 1x `displayScale` set.
+  after a Stop only there, and the gap under your message 1 pt larger while a reply ran at 402 pt.
+  Neither shows here with both settings and a 1x `displayScale` set, and the gap here was read
+  only once settled, so their failures print the frames under the last message for the runner to name.
   A hook for tests must reach every place that reads the setting: `TimeSwipe.reduceMotionForTests`
   missed `RevealSlide`, so locally the times closed and on CI they stayed open. Don't end a state
   in a `withAnimation` completion where Reduce Motion strips the animation: it never came there.
