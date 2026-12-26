@@ -96,16 +96,16 @@
             }
         }
 
-        /// iPhone's pill: the name and its line, mark and words as one, are centred on each other,
-        /// whichever is longer.
+        /// iPhone's pill: the name and its line share a leading edge, the line's mark where the
+        /// name starts, whichever is longer.
         @Test(arguments: [false, true])
-        func onIPhoneTheLinesAreCentred(longName: Bool) async throws {
+        func onIPhoneTheLinesShareALeadingEdge(longName: Bool) async throws {
             let contact = longName ? Self.longName : Self.agent
             for (what, note, reply, since) in Self.states {
                 let shown = try await frames(contact, metrics: .phone, note: note, reply: reply, workingSince: since)
                 let line = try #require(shown["statusLine"])
                 let name = try #require(shown["nameWords"])
-                #expect(abs(line.midX - name.midX) < 0.5, "\(what): line centred at \(line.midX), name at \(name.midX)")
+                #expect(abs(line.minX - name.minX) < 0.5, "\(what): line at \(line.minX), name at \(name.minX)")
             }
         }
 
@@ -182,7 +182,7 @@
         /// its time ran under the back button and the trailing buttons. Offered no more than the
         /// bar's room (151 pt with three trailing buttons, 207 with two, on a 402 pt iPhone), the
         /// pill stays inside it: the avatar whole, the name cut, the time dropped and then the words
-        /// cut, the two lines still centred on each other.
+        /// cut, the two lines still on one leading edge.
         @Test(arguments: [151, 207] as [CGFloat])
         func thePillNeverGoesPastItsRoom(room: CGFloat) async throws {
             let long = Contact(id: "scout", name: "Northwind Pricing Research")
@@ -207,7 +207,7 @@
                 #expect(
                     abs(avatar.width - 32) < 0.5 && avatar.minX >= pill.minX, "\(what): avatar \(avatar) in \(pill)")
                 #expect(line.maxX <= pill.maxX + 0.5 && name.maxX <= pill.maxX + 0.5, "\(what): text past the pill")
-                #expect(abs(line.midX - name.midX) < 0.5, "\(what): the lines aren't centred")
+                #expect(abs(line.minX - name.minX) < 0.5, "\(what): the lines don't share a leading edge")
             }
         }
 
