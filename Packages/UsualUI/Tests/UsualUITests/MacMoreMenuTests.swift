@@ -7,12 +7,12 @@
     @testable import UsualUI
 
     /// Mac: a chat's header has a ••• whose first item is Voice Call; a room's ••• has none.
-    /// The + menu offers Dictate. Fake ears hear a take started from the box, never the microphone.
+    /// Fake ears hear a take started from the box, never the microphone.
     ///
-    /// Opening the + menu needs the window on screen: off-screen, AppKit never puts the popup up.
-    /// The click is queued so the wait can read the open menu. Choosing a menu item needs the
-    /// test helper to be the active app, which it isn't, so the take is started from the mic
-    /// after Dictate is shown: Dictate calls the same `startDictation()`.
+    /// No test here opens a real menu. Its tracking loop runs nested in the test process: closing
+    /// its window left the loop running, so every test after it waited on a run loop mode that
+    /// never came, and ending the loop stopped the process's own run loop, which ends the process
+    /// as if every test had passed. The + menu's Dictate calls the mic's `startDictation()`.
     @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct MacMoreMenuTests {
         @Observable final class Draft {
             var text = ""
@@ -39,7 +39,6 @@
         private let host = NSHostingView(rootView: AnyView(EmptyView()))
 
         private func show(_ view: some View, width: CGFloat = 900, height: CGFloat = 700) {
-            closeMenus()
             window.setContentSize(NSSize(width: width, height: height))
             host.rootView = AnyView(view.frame(width: width, height: height))
             host.frame = NSRect(x: 0, y: 0, width: width, height: height)
@@ -56,13 +55,7 @@
                 what, sourceLocation: sourceLocation, step: { host.layoutSubtreeIfNeeded() }, until: done)
         }
 
-        private func closeMenus() {
-            for extra in NSApp.windows where String(describing: type(of: extra)).contains("PopupMenu") {
-                extra.close()
-            }
-        }
-
-        /// A click queued on the main queue so the test can read the menu the click opens.
+        /// A click queued on the main queue, as AppKit delivers one.
         private func click(_ name: String) throws {
             let frame = try #require(frames.each[name], "no \(name) in \(frames.each.keys.sorted())")
             let y = host.isFlipped ? frame.midY : host.bounds.height - frame.midY
@@ -76,23 +69,6 @@
                     self.window.sendEvent(event)
                 }
             }
-        }
-
-        /// Titles of the open popup, top to bottom, from each item's field.
-        private func openMenuTitles() -> [String] {
-            var rows: [(CGFloat, String)] = []
-            func walk(_ view: NSView) {
-                if String(describing: type(of: view)).contains("MenuItemTextField"),
-                    let field = view as? NSTextField, !field.stringValue.isEmpty
-                {
-                    rows.append((field.convert(field.bounds, to: nil).midY, field.stringValue))
-                }
-                for child in view.subviews { walk(child) }
-            }
-            for extra in NSApp.windows where String(describing: type(of: extra)).contains("PopupMenu") {
-                if let content = extra.contentView { walk(content) }
-            }
-            return rows.sorted { $0.0 > $1.0 }.map(\.1)
         }
 
         private func chatPane() throws -> some View {
@@ -188,13 +164,9 @@
             .frame(width: 600)
         }
 
-        @Test func thePlusMenuOffersDictateAndChoosingItStartsDictation() async throws {
+        @Test func theMicBesideThePlusStartsDictation() async throws {
             show(box().frame(height: 300, alignment: .bottom), width: 600, height: 300)
             try await wait("the + button") { frames.each["attach"] != nil && frames.each["mic"] != nil }
-            try click("attach")
-            try await wait("the open + menu") { !openMenuTitles().isEmpty }
-            #expect(openMenuTitles().contains("Dictate"), "\(openMenuTitles())")
-            closeMenus()
             try click("mic")
             try await wait("dictation to start") { ears.began }
             #expect(ears.began)

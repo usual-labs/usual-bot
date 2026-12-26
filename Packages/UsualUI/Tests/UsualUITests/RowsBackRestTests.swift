@@ -166,8 +166,9 @@
             }
         }
 
-        /// Up until more than the drop screens are built above, then back to the end, which
-        /// asks for the kept screens. The clock stands still, so the drop waits.
+        /// Up until more than the drop screens are built above, the first message or the top of
+        /// what's built (scrolling builds no rows above since #374), then back to the end. The
+        /// clock stands still, so the drop waits.
         private func scrollUpAndBack(_ scroll: TranscriptScrollView) async throws {
             let first = thread.state.items.first?.id
             try await walk(
@@ -175,6 +176,7 @@
                 until: {
                     scroll.viewport.end >= scroll.viewport.height * 7
                         || first.map { scroll.anchor?.top(of: $0) != nil } ?? true
+                        || scroll.viewport.offset <= 1
                 }
             ) {
                 scroll.startLiveScroll()
@@ -253,11 +255,12 @@
             let scroll = try await open()
             try await scrollUpAndBack(scroll)
             let up = built(scroll)
-            // Held clock: the drop waits for the spring the opening started.
+            // Held clock: the drop waits for the spring the opening started. At rest at the end
+            // the opening fill goes on (#374), so rows may come; none go.
             try await turns()
-            #expect(built(scroll) == up)
+            #expect(built(scroll) >= up)
             try await springEnds(scroll, "idle at the end")
-            #expect(built(scroll) == up)
+            #expect(built(scroll) >= up)
         }
 
         /// The reply ends in one update, as with no drop at all: the rows above are where the

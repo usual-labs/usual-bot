@@ -116,7 +116,12 @@
             await Task.yield()
             window.contentView?.layoutSubtreeIfNeeded()
             var opened = false
-            for row in rowButtons(in: window) {
+            // From the bottom: the backups result is the Inbox's oldest, so its row is the last.
+            // Top down, the clicks went to the Show picker and the newer results first, and the
+            // narrow test then found Close outside the window. A click that leaves the Inbox stops.
+            for row in rowButtons(in: window).reversed() {
+                guard UserDefaults.standard.string(forKey: modeKey) == AllRoutinesView.Mode.inbox.rawValue
+                else { break }
                 click(row, in: window)
                 await Task.yield()
                 window.contentView?.layoutSubtreeIfNeeded()

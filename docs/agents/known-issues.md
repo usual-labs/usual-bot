@@ -104,6 +104,23 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   another. Not explained. On CI, `scripts/quiet-watch.sh` now ends a `swift test` that prints
   nothing for 5 minutes (UsualUI: 15, as a passing run is quiet for up to 329 s) and prints `ps -M`,
   a `sample` of the test process and the tests still running first: read those if it recurs.
+- **A real menu in a UsualUI test ends or freezes the whole run.** A click that opens a SwiftUI
+  `Menu` starts AppKit's menu loop inside the test process, and every test after it runs nested in
+  that loop. Closing the menu's window leaves the loop running, in event-tracking mode, so every
+  wait on a timer or a commit in the default mode times out at 6 min (26 December 2026). Ending the
+  loop also stops the process's own run loop, and Swift's test main then calls `exit(0)`: the run
+  stops halfway and `swift test` still exits 0, as it does for a killed test process. The run
+  prints no `Test run with` line, so look for that. Lay a menu's items out as a view instead
+  (`ChatMoreItems`).
+- **A message box with its editor open can update without end** (open, 26 December 2026, not
+  seen in the app). In UsualUI runs the main thread stayed in one SwiftUI transaction re-running
+  a `MessageBox` body, each pass through `DraftEditorPortal.Host.show`, which sets the open
+  panel's frame to the window's (`panel.setFrame`, with AppKit's menu-bar avoidance below it),
+  until every test after it timed out. The boxes were other suites' (`MacMoreMenuTests`',
+  `MessageBoxReturnTests`'), opened by `DraftEditorTests.aLetterTypedAfterEscapeLandsAtTheEndOfTheDraft`:
+  it sets `USUALBOT_SHOW_LONG_DRAFT`, which a box reads from the process's environment as it
+  appears, so every box shown meanwhile opens its editor. A click on Expand Draft didn't open the
+  editor in that test, so it still uses the switch.
 - **A scripted gateway answers off the main actor.** A canonical link closes its socket when a
   call's ping goes unanswered for 19 s (`JSONRPCChannel.probe`), and a `FakeSocket` handed out by
   `makeSocket: { _ in socket }` can't be dialled again. A responder started with `Task {}` in a
