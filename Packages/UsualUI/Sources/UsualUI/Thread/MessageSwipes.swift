@@ -208,16 +208,6 @@ final class TimeReveal {
         }
     }
 
-    extension TranscriptItem {
-        /// What a swipe can reply to: someone's words, not a tool's.
-        var swipesToReply: Bool {
-            switch content {
-            case .user, .assistant, .member: true
-            default: false
-            }
-        }
-    }
-
     /// Swipe to reply on the messages that can be replied to, in a conversation that replies.
     struct SwipeToReplyIfAble: ViewModifier {
         let item: TranscriptItem

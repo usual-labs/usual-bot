@@ -62,6 +62,30 @@ struct SidewaysSwipeTests {
         #expect(swipe.ended() == .pass)
     }
 
+    @Test func aSwipeToTheRightOverAReplyableMessageFollowsTheFingers() {
+        var swipe = SidewaysSwipe(cap: 64)
+        swipe.began(contentTakesLeft: false, canReply: true)
+        #expect(swipe.moved(x: 5, y: 1) == .reply(5))
+        #expect(swipe.moved(x: 20, y: 0) == .reply(25))
+        #expect(swipe.moved(x: 40, y: 0) == .reply(SwipeToReplyLook.resisted(65, limit: 56)))
+        #expect(swipe.ended() == .finishReply)
+        #expect(swipe.coasting() == .swallow)
+    }
+
+    @Test func aVerticalFirstGestureNeverReplies() {
+        var swipe = SidewaysSwipe(cap: 64)
+        swipe.began(contentTakesLeft: false, canReply: true)
+        #expect(swipe.moved(x: 1, y: -6) == .pass)
+        #expect(swipe.moved(x: 80, y: 0) == .pass)
+        #expect(swipe.ended() == .pass)
+    }
+
+    @Test func sidewaysContentWithRoomToTheRightKeepsTheSwipe() {
+        var swipe = SidewaysSwipe(cap: 64)
+        swipe.began(contentTakesLeft: false, contentTakesRight: true, canReply: true)
+        #expect(swipe.moved(x: 10, y: 0) == .pass)
+    }
+
     @Test func sidewaysContentUnderTheFingersKeepsItsSwipe() {
         var swipe = swipe(overSidewaysContent: true)
         #expect(swipe.moved(x: -10, y: 0) == .pass)

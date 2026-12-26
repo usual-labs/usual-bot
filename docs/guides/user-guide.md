@@ -531,7 +531,8 @@ sending also puts the keyboard away; tap the message box to write again.
   don't show branches.
 - **Stop and steer.** While a reply runs, the send button becomes Stop, and ⌘. stops it even once
   you've started typing (on the Mac it's also View ▸ Stop Reply). On the Mac, Stop stays in the
-  box's corner while you type, with Queue and Send beside it. Or just send another message: it steers the running turn instead of waiting for it.
+  box's corner while you type, with the mic, Queue and Send beside it. Or just send another
+  message: it steers the running turn instead of waiting for it.
 - **Queue a message for later.** To have a message wait instead, type it while a reply runs and
   choose **Queue** beside Send (on the Mac, ⌥Return). It's sent as a message of its own when the
   reply ends, and several go one after another, in order. Queued messages wait above the message
@@ -578,7 +579,8 @@ sending also puts the keyboard away; tap the message box to write again.
 - **React, reply, copy.** Hover or right-click a message on the Mac, or long-press it on iPhone,
   which opens a sheet with reactions above the message's actions and when it was sent. **+** (or
   **More Reactions** on the Mac) has the full set. Reply quotes the message above the box; on iPhone you can
-  also swipe a message to the right to reply to it. To copy part of a
+  also swipe a message to the right to reply to it. On the Mac, a two-finger
+  swipe to the right on a message does the same. To copy part of a
   message, drag across its text on the Mac, across paragraphs, headings and list items alike; on
   iPhone, long-press it, choose **Select Text**, and select what you want in the sheet that opens.
   With VoiceOver, each message starts with who wrote it, and these are in its actions.
@@ -920,8 +922,8 @@ Bot's name above the chat):
 ## Dictation and voice calls
 
 - **Dictation.** Tap the mic beside Send and speak; your words go after anything already in the
-  box. On the Mac, choose **Dictate** in the **+** menu, or press ⌘D, with text already in the box
-  too. On iPhone the keyboard goes down, and your words appear as you talk, recognised on
+  box. On the Mac the mic stays in the box when there's a draft; **Dictate** is also in the **+**
+  menu, and ⌘D starts it too. On iPhone the keyboard goes down, and your words appear as you talk, recognised on
   the device when it can, above a row of ✕, the bars of your voice, Stop and Send. The first few
   times, the empty box says **Stop to edit. ✕ to discard.** The box grows a
   line at a time up to three, then shows the newest. **Preparing…** shows until the

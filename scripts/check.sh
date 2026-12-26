@@ -75,35 +75,45 @@ swift_test() {
 # test and pass; a hang ends its process, failing.
 events() {
     xcode
-    tests=Packages/UsualUI/Tests/UsualUITests/TimeSwipeEventTests.swift
     swift build --package-path Packages/UsualUI --build-tests
-    # The suite's tests: each `func` after an `@Test`, up to the suite's end.
-    names=$(awk '/^    struct EventTestRun/ { exit } /@Test/ { test = 1 }
-        test && match($0, /func [A-Za-z0-9_]+\(/) { print substr($0, RSTART + 5, RLENGTH - 6); test = 0 }' "$tests")
-    [ -n "$names" ] || { echo "No trackpad event tests in $tests." >&2; return 1; }
     failed=
-    for name in $names; do
-        status=0
-        log=$(USUALBOT_EVENT_TESTS=1 swift test --package-path Packages/UsualUI --skip-build \
-            --filter "TimeSwipeEventTests/$name\\(" 2>&1) || status=$?
-        if [ "$status" -ne 0 ] || ! printf '%s\n' "$log" | grep -q 'Test run with 1 test in 1 suite passed'; then
-            printf '%s\n' "$log" | grep -v '^\[' | tail -30 >&2
-            failed="$failed $name"
-        fi
+    ran=0
+    # The suite's tests: each `func` after an `@Test`, up to the suite's end.
+    for tests in Packages/UsualUI/Tests/UsualUITests/TimeSwipeEventTests.swift \
+        Packages/UsualUI/Tests/UsualUITests/ReplySwipeEventTests.swift
+    do
+        suite=$(basename "$tests" .swift)
+        names=$(awk '/^    struct EventTestRun/ { exit } /@Test/ { test = 1 }
+            test && match($0, /func [A-Za-z0-9_]+\(/) { print substr($0, RSTART + 5, RLENGTH - 6); test = 0 }' "$tests")
+        [ -n "$names" ] || { echo "No trackpad event tests in $tests." >&2; return 1; }
+        for name in $names; do
+            status=0
+            log=$(USUALBOT_EVENT_TESTS=1 swift test --package-path Packages/UsualUI --skip-build \
+                --filter "$suite/$name\\(" 2>&1) || status=$?
+            ran=$((ran + 1))
+            if [ "$status" -ne 0 ] || ! printf '%s\n' "$log" | grep -q 'Test run with 1 test in 1 suite passed'; then
+                printf '%s\n' "$log" | grep -v '^\[' | tail -30 >&2
+                failed="$failed $suite/$name"
+            fi
+        done
     done
     [ -z "$failed" ] || { echo "Trackpad event tests that failed or didn't run:$failed" >&2; return 1; }
-    echo "$(printf '%s\n' "$names" | wc -l | tr -d ' ') trackpad event tests passed."
+    echo "$ran trackpad event tests passed."
 }
 
 # What the trackpad event tests cover: `--fast` runs them (a minute or two) only when one of
 # these differs from where this branch left `origin/main`, or that can't be told.
 swipe_paths="
     Packages/UsualUI/Sources/UsualUI/Thread/TimeSwipe.swift
+    Packages/UsualUI/Sources/UsualUI/Thread/ReplySwipe.swift
     Packages/UsualUI/Sources/UsualUI/Thread/MessageSwipes.swift
+    Packages/UsualUI/Sources/UsualUI/Thread/MessageActions.swift
+    Packages/UsualUI/Sources/UsualUI/Thread/ConversationScroll.swift
     Packages/UsualUI/Sources/UsualUI/Thread/TranscriptScrollView.swift
     Packages/UsualUI/Sources/UsualUI/Thread/TranscriptScroller.swift
     Packages/UsualUI/Sources/UsualUI/Thread/TranscriptWheel.swift
     Packages/UsualUI/Tests/UsualUITests/TimeSwipeEventTests.swift
+    Packages/UsualUI/Tests/UsualUITests/ReplySwipeEventTests.swift
     scripts/check.sh"
 
 events_if_changed() {
