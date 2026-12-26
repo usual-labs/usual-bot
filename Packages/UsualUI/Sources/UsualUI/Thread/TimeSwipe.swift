@@ -3,7 +3,8 @@ import CoreGraphics
 /// What a two-finger swipe over a Mac conversation is, decided from the trackpad's scroll events
 /// as they come (`TimeSwipe`). One that starts sideways (at least `ratio` times the vertical over
 /// its first `decideAfter` points) and to the left shows each message's time, following the
-/// fingers up to `cap`, until they lift. Anything else is the conversation's, or the sideways
+/// fingers up to `cap`, until they lift. To the right over a message that can be replied to, that
+/// row follows the fingers (`ReplySwipe`). Anything else is the conversation's, or the sideways
 /// content's under the fingers: once decided, a swipe stays what it is.
 struct SidewaysSwipe: Equatable {
     static let ratio: CGFloat = 1.5
@@ -19,7 +20,9 @@ struct SidewaysSwipe: Equatable {
         /// The conversation's (or the sideways content's), to its end.
         case scrolling
         case revealing
-        /// The fingers lifted from a reveal: its coasting is swallowed too.
+        /// This row follows a swipe to the right, to reply.
+        case replying
+        /// The fingers lifted from a reveal or a reply: its coasting is swallowed too.
         case released
     }
 
@@ -31,14 +34,20 @@ struct SidewaysSwipe: Equatable {
         case pass
         /// Shows the times, the bubbles this far to the left.
         case reveal(CGFloat)
+        /// This row this far to the right, rubber-banded past the threshold.
+        case reply(CGFloat)
         /// Back to no times.
         case release
-        /// Part of a reveal: taken and dropped.
+        /// The fingers lifted from a reply: commit if past the threshold, then spring back.
+        case finishReply
+        /// Part of a reveal or a reply: taken and dropped.
         case swallow
     }
 
     /// A zoom can change it mid-swipe (`TimeSwipe.cap`).
     var cap: CGFloat
+    /// How far a reply swipe goes before it resists: the iPhone's reach, zoomed.
+    var reach: CGFloat = SwipeToReplyLook.reach
     private(set) var phase = Phase.idle
     /// The fingers' travel since the start, negative to the left and up.
     private var x: CGFloat = 0
@@ -46,15 +55,21 @@ struct SidewaysSwipe: Equatable {
     /// Whether what's under the fingers scrolls sideways for a swipe to the left: a code block,
     /// a table or its card, sources or attachments with more to show that way.
     private var contentTakesLeft = false
+    /// The same, for a swipe to the right: room towards the leading edge.
+    private var contentTakesRight = false
+    /// A message that can be replied to is under the fingers.
+    private var canReply = false
 
     init(cap: CGFloat) { self.cap = cap }
 
     /// The fingers moved on the trackpad and a swipe began.
-    mutating func began(contentTakesLeft: Bool) {
+    mutating func began(contentTakesLeft: Bool, contentTakesRight: Bool = false, canReply: Bool = false) {
         phase = .deciding
         x = 0
         y = 0
         self.contentTakesLeft = contentTakesLeft
+        self.contentTakesRight = contentTakesRight
+        self.canReply = canReply
     }
 
     /// The fingers moved this far, in points, negative to the left and up.
@@ -65,16 +80,23 @@ struct SidewaysSwipe: Equatable {
         case .revealing:
             x += dx
             return .reveal(distance)
+        case .replying:
+            x += dx
+            return .reply(replyDistance)
         case .deciding:
             x += dx
             y += dy
             guard abs(x) + abs(y) >= Self.decideAfter else { return .hold }
-            guard abs(x) >= Self.ratio * abs(y), x < 0, !contentTakesLeft else {
-                phase = .scrolling
-                return .pass
+            if abs(x) >= Self.ratio * abs(y), x < 0, !contentTakesLeft {
+                phase = .revealing
+                return .reveal(distance)
             }
-            phase = .revealing
-            return .reveal(distance)
+            if abs(x) >= Self.ratio * abs(y), x > 0, canReply, !contentTakesRight {
+                phase = .replying
+                return .reply(replyDistance)
+            }
+            phase = .scrolling
+            return .pass
         }
     }
 
@@ -84,6 +106,9 @@ struct SidewaysSwipe: Equatable {
         case .revealing:
             phase = .released
             return .release
+        case .replying:
+            phase = .released
+            return .finishReply
         case .deciding:
             // Too short to be anything but the conversation's.
             phase = .scrolling
@@ -100,11 +125,19 @@ struct SidewaysSwipe: Equatable {
     mutating func cancel() -> Outcome {
         let was = phase
         phase = .idle
-        return was == .revealing ? .release : .pass
+        if was == .revealing { return .release }
+        if was == .replying { return .finishReply }
+        return .pass
     }
 
     /// How far the bubbles move: with the fingers, to the left only, no further than the cap.
     var distance: CGFloat { min(max(-x, 0), cap) }
+
+    /// How far this row moves: with the fingers, to the right only, then a quarter pace past the reach.
+    var replyDistance: CGFloat { SwipeToReplyLook.resisted(max(x, 0), limit: reach) }
+
+    /// Whether the fingers have gone far enough that lifting replies.
+    var replyPastReach: Bool { x >= reach }
 }
 
 #if os(macOS)
@@ -121,7 +154,7 @@ struct SidewaysSwipe: Equatable {
     /// conversation's scrolling: the subclass's wheel goes first (`TranscriptWheel`), and only a
     /// trackpad's or a Magic Mouse's phased events, which the wheel leaves alone, get here.
     class TimeSwipeScrollView: NSScrollView {
-        /// A trackpad's two-finger swipe to the left, which shows the times.
+        /// A trackpad's two-finger swipe: left shows the times, right over a message replies.
         private(set) lazy var times = TimeSwipe(view: self)
 
         override func scrollWheel(with event: NSEvent) {
@@ -189,6 +222,10 @@ struct SidewaysSwipe: Equatable {
                 if forced { open() }
             }
         }
+        /// Mac: the row a swipe to the right follows, and the reply it sets on lift.
+        var replySwipe: ReplySwipe? {
+            didSet { replySwipe?.reach = swipe.reach }
+        }
         /// How far the bubbles go: the reveal's width, with the window's zoom.
         var cap: CGFloat = 64 {
             didSet {
@@ -243,7 +280,8 @@ struct SidewaysSwipe: Equatable {
         /// it on with those held before it (`passOn`, and the event queue).
         func take(_ event: NSEvent, passOn: (NSEvent) -> Void) -> Bool {
             // A mouse's wheel has no phases, and is the conversation's.
-            guard reveal != nil, event.type == .scrollWheel, event.hasPreciseScrollingDeltas else { return false }
+            guard reveal != nil || replySwipe != nil, event.type == .scrollWheel, event.hasPreciseScrollingDeltas
+            else { return false }
             // The queue hands back a copy: the same event by its time and what it says.
             if let index = replayed.firstIndex(where: { Self.same($0, event) }) {
                 replayed.removeFirst(index + 1)
@@ -282,7 +320,12 @@ struct SidewaysSwipe: Equatable {
             held = []
             replayed = []
             swipe = SidewaysSwipe(cap: cap)
-            swipe.began(contentTakesLeft: contentTakesLeft(event))
+            swipe.reach = replySwipe?.reach ?? SwipeToReplyLook.reach
+            let target = replyTarget(event)
+            swipe.began(
+                contentTakesLeft: contentTakesLeft(event), contentTakesRight: contentTakesRight(event),
+                canReply: target != nil)
+            if let target { replySwipe?.begin(target) }
         }
 
         /// The chat went out of sight, or its window lost the swipe: no times, and nothing held.
@@ -292,7 +335,9 @@ struct SidewaysSwipe: Equatable {
             // AppKit's end of a live scroll can go missing then (`TranscriptScrollView` ends its
             // own here too); kept, resting fingers would be AppKit's until the next scroll ends.
             appKitScrolling = false
-            if swipe.cancel() == .release || reveal?.isOpen == true, !forced { close(animated: false) }
+            let cancelled = swipe.cancel()
+            if cancelled == .release || reveal?.isOpen == true, !forced { close(animated: false) }
+            if cancelled == .finishReply || replySwipe?.itemID != nil { replySwipe?.cancel() }
         }
 
         private func act(_ outcome: SidewaysSwipe.Outcome, _ event: NSEvent, _ passOn: (NSEvent) -> Void) -> Bool {
@@ -301,6 +346,7 @@ struct SidewaysSwipe: Equatable {
                 held.append(event)
                 return true
             case .pass:
+                if replySwipe?.itemID != nil { replySwipe?.cancel() }
                 guard let first = held.first else { return false }
                 // AppKit tracks a gesture from its first event and takes the rest from the event
                 // queue itself, in a loop that ends with the gesture: handed on one by one, the
@@ -315,8 +361,15 @@ struct SidewaysSwipe: Equatable {
                 held = []
                 show(distance)
                 return true
+            case .reply(let distance):
+                held = []
+                replySwipe?.show(distance, pastReach: swipe.replyPastReach)
+                return true
             case .release:
                 close(animated: true)
+                return true
+            case .finishReply:
+                replySwipe?.finish(commit: swipe.replyPastReach)
                 return true
             case .swallow:
                 return true
@@ -375,11 +428,19 @@ struct SidewaysSwipe: Equatable {
         /// Whether a view under the pointer scrolls sideways itself, with more to show the way a
         /// swipe to the left would move it.
         private func contentTakesLeft(_ event: NSEvent) -> Bool {
+            contentTakes(event, towardsRightEnd: event.isDirectionInvertedFromDevice)
+        }
+
+        /// A swipe to the right: the table or code keeps it until it is at its leading edge.
+        private func contentTakesRight(_ event: NSEvent) -> Bool {
+            contentTakes(event, towardsRightEnd: !event.isDirectionInvertedFromDevice)
+        }
+
+        private func contentTakes(_ event: NSEvent, towardsRightEnd: Bool) -> Bool {
             guard let view, let superview = view.superview else { return false }
             var current = view.hitTest(superview.convert(event.locationInWindow, from: nil))
             // A swipe to the left moves the content left, towards its right end, with natural
             // scrolling; right, towards its left end, without.
-            let towardsRightEnd = event.isDirectionInvertedFromDevice
             while let found = current, found !== view {
                 if let scroll = found as? NSScrollView, let document = scroll.documentView,
                     Self.hasRoom(document: document.bounds.width, shown: scroll.documentVisibleRect, towardsRightEnd)
@@ -389,6 +450,13 @@ struct SidewaysSwipe: Equatable {
                 current = found.superview
             }
             return false
+        }
+
+        /// The replyable message under the pointer, if any.
+        private func replyTarget(_ event: NSEvent) -> Int? {
+            guard let view, let replySwipe else { return nil }
+            let point = view.convert(event.locationInWindow, from: nil)
+            return replySwipe.message(at: point, in: view)
         }
 
         static func hasRoom(document width: CGFloat, shown: CGRect, _ towardsRightEnd: Bool) -> Bool {
