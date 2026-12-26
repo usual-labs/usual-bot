@@ -116,9 +116,7 @@
             let newest = try #require(items.last?.id)
             let up = built.count
             try await scrollToEnd(scroll)
-            try await wait("the fill") {
-                built.count >= min(TranscriptWindow.held, items.count) || built.contains(newest)
-            }
+            try await wait("the drop") { built.count < up || built.count <= TranscriptWindow.first + 40 }
             _ = up
             #expect(built.contains(newest))
             #expect(scroll.viewport.isNearEnd)

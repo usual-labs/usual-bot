@@ -44,19 +44,17 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   to the end until it ends. Not tried with a real trackpad, a Magic Mouse or a flick on a phone.
 - **The non-lazy transcript costs every built message on every layout.** A 165-message demo chat
   took about 800 ms to open and 37 ms per resize step even in Release. `TranscriptWindow` builds the
-  newest 36 rows. Earlier ones come from the fill at the bottom at rest, or from Load earlier
-  messages. A jump to a message more than 24 rows above what's built (`TranscriptWindow.near`)
+  newest 12 rows. Earlier ones come only from Load earlier messages. A jump to a message more than 24 rows above what's built (`TranscriptWindow.near`)
   gets a window of its own around it, apart from the newest
   (`TranscriptWindow.go`, Mac only: `jumpsApart`), which adds later messages as the reader nears its bottom; its end isn't
   followed and the way back shows, and the way back (or a message you send) builds the newest
   page in its place (`ConversationScroll.showLatest`). `near` stays 24 when the opening page
   grows: scaled with that page to 72, a jump about 70 rows up a long room joined down to the
   newest and built 90 rows. The last lot down from a far jump builds the newest when fewer than
-  an opening page remain (`setLast`); with that page at 36, a short scroll down from the jump
+  an opening page remain (`setLast`); a short scroll down from the jump
   can reach them while the old message is still built, and End has to put the newest page back
   even though the newest are already shown (`needsNewestPage`). On the Mac a
-  shown chat keeps its opening window; a hidden kept chat at its end still gives rows beyond four
-  screens back. iPhone keeps the newest page as it grows, as before.
+  chat at its end gives rows beyond the kept screens back. iPhone keeps the newest page as it grows, as before.
   A drop in the update right after a reply ends took the rows' arrival spring: on screen the rows
   above jumped, then eased about 60 pt over the NEW line. So a drop waits for the spring's end
   (`RowsBack.spring`, one wake, as an `.animation` reports no end), and nothing else holds it.
@@ -160,23 +158,19 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Find's marks after a resize, a narrower column and a zoom. The holder's line alone keeps about
   half the gain (300 messages a chat: let-go 160–205 ms with both, 460–520 with the holder's
   alone, 910–1,020 with neither). A text view of another kind in a long list needs the same.
-- **The background fill runs only while the chat is pinned at the bottom and at rest.**
-  A chat opens on its newest 36 rows, then fills to 150 shown rows in lots of 4, and only
-  while `mayFillEarlier`: following the end, the newest built, no finger down, not coasting.
-  On the Mac a lot also waits until the keyboard and the mouse have been still for 300 ms.
-  The moment the person leaves the bottom, the fill stops and does not resume until the chat
-  is back at the bottom and at rest. A fling to the top of what's built ends on Load earlier
-  messages, and nothing more arrives above until that button is pressed. A press builds the
-  rest of the 150 if the window is still short, otherwise the next 150, and the rows on screen
-  keep their place. Loading shows only after that press.
+- **A chat at rest keeps its opening page.**
+  A chat opens on its newest 12 rows and does not fill further: `mayFillEarlier` is false.
+  Filling to 150 at the bottom built hundreds of rows, and every change re-ran their bodies
+  (0.14.0, iPhone stalls). On the Mac a chat at its end gives rows beyond the kept screens
+  back, as before #374. A fling to the top of what's built ends on Load earlier
+  messages, and nothing more arrives above until that button is pressed. A press builds two
+  opening pages, and the rows on screen keep their place. Loading shows only after that press.
   On iPhone a press adds rows above and `ConversationScrollState` moves the offset by the
   growth; that move runs only while `isScrollingByHand` is false, because setting the position
   from code ends a fling. Leaving the chat cancels the fill's wait: the tracker outlives the
   view, and a cancelled wait left in place kept the next visit from filling (iPhone Simulator,
   December 2026).
-  The Mac moves nothing (`WholePixelStack`). A shown chat does not drop
-  rows above: the fill would put them back. A hidden kept chat still gives rows beyond the
-  kept screens back, and the fill at rest restores the window when it is shown again. Later
+  The Mac moves nothing (`WholePixelStack`). Later
   rows below a far jump still come in as you scroll down (`nearsBottom`).
 - **On iPhone, geometry after a move can still carry the old offset.** `position.scrollTo` lands a layout
   later, so the next `onScrollGeometryChange` may report the new height with the offset from
@@ -220,7 +214,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   removed one slid down under the box's row as it faded.
 - **On iPhone a move made under a finger doesn't hold.** The drag puts its own offset back on the
   next frame, so a move asked for mid-drag landed and was undone. Older rows are no longer added
-  by a scroll: the background fill runs only at the bottom at rest, Load earlier messages
+  by a scroll: nothing fills in at rest, Load earlier messages
   adds rows only at rest, and `update` returns
   no offset correction while `isScrollingByHand` is set. A press while coasting waits for rest.
 - **Nothing that changes every frame of a scroll may reach a view's body.** `ConversationScroll`

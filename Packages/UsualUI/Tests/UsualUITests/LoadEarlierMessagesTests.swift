@@ -25,65 +25,60 @@ struct LoadEarlierMessagesTests {
         #expect(!state.nearsTop)
     }
 
-    @Test func aChatHoldsItsLatestHundredAndFiftyRows() {
+    @Test func aChatOpensOnItsLatestPageAndDoesNotFill() {
         let items = items(0..<320)
         var window = TranscriptWindow()
         window.reset(items)
         #expect(window.start(in: items) == 320 - TranscriptWindow.first)
-        while window.fill(in: items) {}
-        #expect(window.shownCount(in: items) == 150)
-        #expect(window.start(in: items) == 320 - 150)
+        #expect(window.shownCount(in: items) == TranscriptWindow.first)
         #expect(window.hasEarlier(in: items))
         #expect(!window.needsFill(in: items))
     }
 
-    /// A press before the window is filled builds the rest of the 150, not a further 150.
-    @Test func aPressBeforeTheWindowIsFilledBuildsTheRestOfIt() {
+    /// A press adds two opening pages, not a fill up to 150 and not a further 150.
+    @Test func aPressAddsTwoOpeningPages() {
         let items = items(0..<320)
         var window = TranscriptWindow()
         window.reset(items)
-        #expect(window.needsFill(in: items))
         let pressed = window.loadEarlier(in: items)
         #expect(pressed)
-        #expect(window.shownCount(in: items) == TranscriptWindow.held)
-        #expect(window.loaded == TranscriptWindow.held)
+        #expect(window.shownCount(in: items) == TranscriptWindow.first + TranscriptWindow.press)
+        #expect(window.loaded == TranscriptWindow.first + TranscriptWindow.press)
     }
 
-    @Test func aPressAddsTheNextHundredAndFifty() {
+    @Test func pressesReachTheFirstMessage() {
         let items = items(0..<320)
         var window = TranscriptWindow()
         window.reset(items)
-        while window.fill(in: items) {}
-        let first = window.loadEarlier(in: items)
-        #expect(first)
-        #expect(window.shownCount(in: items) == 300)
-        let second = window.loadEarlier(in: items)
-        #expect(second)
+        var presses = 0
+        while window.loadEarlier(in: items) { presses += 1 }
+        #expect(presses > 1)
         #expect(window.start(in: items) == 0)
         #expect(!window.hasEarlier(in: items))
-        let third = window.loadEarlier(in: items)
-        #expect(!third)
+        let again = window.loadEarlier(in: items)
+        #expect(!again)
     }
 
-    @Test func exactlyOneHundredAndFiftyHasNoButton() {
-        let items = items(0..<150)
+    @Test func aChatNoLongerThanTheOpeningPageHasNoButton() {
+        let items = items(0..<TranscriptWindow.first)
         var window = TranscriptWindow()
         window.reset(items)
-        while window.fill(in: items) {}
         #expect(window.start(in: items) == 0)
         #expect(!window.hasEarlier(in: items))
-        let short = self.items(0..<40)
+        let short = self.items(0..<(TranscriptWindow.first - 1))
         var small = TranscriptWindow()
         small.reset(short)
-        while small.fill(in: short) {}
         #expect(!small.hasEarlier(in: short))
+        let longer = self.items(0..<(TranscriptWindow.first + 1))
+        var page = TranscriptWindow()
+        page.reset(longer)
+        #expect(page.hasEarlier(in: longer))
     }
 
     @Test func aJumpGrowsToTheTargetAndTwentyAbove() {
         let items = items(0..<400)
         var window = TranscriptWindow()
         window.reset(items)
-        while window.fill(in: items) {}
         window.go(to: 40, in: items, apart: false)
         #expect(window.start(in: items, including: 40) == 40 - TranscriptWindow.jumpPad)
     }
@@ -100,29 +95,25 @@ struct LoadEarlierMessagesTests {
         let advanced = TranscriptWindow.shown(in: items, showingTools: true, keeping: [], exchanges: exchanges)
         var window = TranscriptWindow()
         window.reset(items)
-        while window.fill(in: items, shown: simple, exchanges: exchanges) {}
         let start = window.start(in: items, shown: simple, exchanges: exchanges)
         #expect(!exchanges.contains { $0.items.contains(start) && $0.items.lowerBound != start })
-        #expect(window.shownCount(in: items, shown: simple, exchanges: exchanges) == 150)
+        #expect(window.shownCount(in: items, shown: simple, exchanges: exchanges) == TranscriptWindow.first)
         #expect(!simple(80))
         #expect(simple(68) && !simple(69))
         var tools = TranscriptWindow()
         tools.reset(items)
-        while tools.fill(in: items, shown: advanced, exchanges: exchanges) {}
-        #expect(tools.shownCount(in: items, shown: advanced, exchanges: exchanges) == 150)
+        #expect(tools.shownCount(in: items, shown: advanced, exchanges: exchanges) == TranscriptWindow.first)
         #expect(advanced(80))
     }
 
-    @Test func jumpToLatestReturnsToTheNewestHundredAndFifty() {
+    @Test func jumpToLatestReturnsToTheNewestPage() {
         let items = items(0..<320)
         var window = TranscriptWindow()
         window.reset(items)
-        while window.fill(in: items) {}
         _ = window.loadEarlier(in: items)
         window.showNewest(items)
-        #expect(window.loaded == TranscriptWindow.held)
-        while window.fill(in: items) {}
-        #expect(window.shownCount(in: items) == 150)
+        #expect(window.loaded == TranscriptWindow.first)
+        #expect(window.shownCount(in: items) == TranscriptWindow.first)
     }
 
     /// No rows are added above while a finger is down or the view is coasting.
@@ -142,11 +133,11 @@ struct LoadEarlierMessagesTests {
         let items = items(0..<40)
         var window = TranscriptWindow()
         window.reset(items)
-        #expect(window.needsFill(in: items))
+        #expect(!window.needsFill(in: items))
         let long = self.items(0..<320)
         var filling = TranscriptWindow()
         filling.reset(long)
-        #expect(filling.needsFill(in: long))
+        #expect(!filling.needsFill(in: long))
     }
 
     /// The pill's pressable row: 44 pt on iPhone, 28 pt on the Mac.
@@ -210,11 +201,11 @@ struct LoadEarlierMessagesTests {
         #expect(!state.waitingForAbove)
     }
 
-    /// Away from the bottom, the fill does not run. At the bottom at rest, it may.
-    @Test func theFillRunsOnlyAtTheBottomAtRest() {
+    /// Nothing fills in, at the bottom or away from it.
+    @Test func theFillDoesNotRun() {
         var state = ConversationScrollState()
         _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
-        #expect(state.mayFillEarlier)
+        #expect(!state.mayFillEarlier)
         _ = state.scrollingByHand(true)
         #expect(!state.mayFillEarlier)
         _ = state.scrollingByHand(true)

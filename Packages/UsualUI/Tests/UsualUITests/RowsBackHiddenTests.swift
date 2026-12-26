@@ -253,9 +253,8 @@
                 "the divider is drawn above the first unseen message")
         }
 
-        /// A reload with the NEW line far above, the reader at the end: the shown chat keeps its
-        /// 150-row window. The NEW line stays above it, and the divider is not drawn over a later
-        /// message.
+        /// A reload with the NEW line far above, the reader at the end: one settle gives back the
+        /// rows between the line and the kept screens, and the divider leaves with them.
         @Test func aCatchUpAtTheEndGivesBackRowsBelowTheNewLine() async throws {
             let finder = ChatFinder()
             built.rows = [:]
@@ -279,12 +278,11 @@
             try await scrollToEnd(scroll)
             try await pass(1.2)
 
+            let bound = (1 + RowsBack.drop(reach: 3)) * scroll.viewport.height + 80
+            #expect(scroll.viewport.contentHeight <= bound)
             let rowsBuilt = built.rows["scribe"] ?? []
             let line = thread.newLine?.itemID(in: thread.state.items)
             if let line, !rowsBuilt.contains(line) {
-                #expect(
-                    rowsBuilt.count <= TranscriptWindow.held + TranscriptWindow.fillLot,
-                    "\(rowsBuilt.count) built, line \(String(describing: line)), min \(rowsBuilt.min() ?? -1)")
                 let start = thread.state.items.firstIndex { rowsBuilt.contains($0.id) } ?? thread.state.items.count
                 let lineAt = thread.state.items.firstIndex { $0.id == line } ?? -1
                 #expect(lineAt < start, "the divider is not drawn above another message")
