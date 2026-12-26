@@ -47,6 +47,8 @@ final class CallSession {
     @ObservationIgnored private var quietMark = QuietMark()
     /// Ticks `checkIdle` while the call is live, including with the tray gone.
     @ObservationIgnored private var idleWatch: Task<Void, Never>?
+    /// Set when five minutes of silence end the call, so `call.ended` can say so.
+    @ObservationIgnored private var endedForQuiet = false
 
     /// What's happening in the call, for the silence count: words, the engine, a reply.
     private struct QuietMark: Equatable {
@@ -256,10 +258,12 @@ final class CallSession {
     /// is on screen now (a chat switch ends the call after the pane has moved on). The one place
     /// a call ends: the engine, the microphone, the audio session and the gateway hold all go here.
     func finish() {
+        guard !isOver else { return }
         let failed = {
             if case .failed = call.phase { return true }; return false
         }()
-        Diagnostics.note("call.ended", "reason=\(failed ? "failed" : "ended_by_person")")
+        let reason = endedForQuiet ? "silence" : failed ? "failed" : "ended_by_person"
+        Diagnostics.note("call.ended", "reason=\(reason)")
         Diagnostics.work("idle")
         let seconds = hangUp()
         releaseHeldLink()
@@ -322,6 +326,7 @@ final class CallSession {
         }
         guard now.timeIntervalSince(quietSince) >= Self.silenceLimit else { return }
         let thread = call.thread
+        endedForQuiet = true
         finish()
         thread.addNotice(Self.endedForSilence)
     }

@@ -74,18 +74,23 @@ import QuartzCore
     }
 
     /// iPhone: the conversation's offset. A step over 40 pt that no finger caused is a jump.
+    /// The Mac records only the box.
     static func offset(_ value: CGFloat, touching: Bool) {
-        guard Diagnostics.isRecording else { return }
-        let previous = lastOffset
-        lastOffset = value
-        guard let previous, !touching else { return }
-        let step = value - previous
-        guard abs(step) > 40 else { return }
-        let since = Int((Date.now.timeIntervalSince(lastKeyboardOrBox) * 1000).rounded())
-        log(
-            "ui.jump",
-            Trace.fields(
-                "pt=\(Int(abs(step).rounded()))", "dir=\(step > 0 ? "down" : "up")", "since_ms=\(max(0, since))"))
+        #if os(macOS)
+            return
+        #else
+            guard Diagnostics.isRecording else { return }
+            let previous = lastOffset
+            lastOffset = value
+            guard let previous, !touching else { return }
+            let step = value - previous
+            guard abs(step) > 40 else { return }
+            let since = Int((Date.now.timeIntervalSince(lastKeyboardOrBox) * 1000).rounded())
+            log(
+                "ui.jump",
+                Trace.fields(
+                    "pt=\(Int(abs(step).rounded()))", "dir=\(step > 0 ? "down" : "up")", "since_ms=\(max(0, since))"))
+        #endif
     }
 
     #if os(iOS)

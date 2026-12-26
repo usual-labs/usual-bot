@@ -45,11 +45,28 @@ public enum Diagnostics {
         }
         if name == "ui.chat_open" { health.withLock { $0.chat() } }
         if name == "turn.first_text" { health.withLock { $0.reply() } }
+        if name == "turn.submit" || name == "turn.start" { workPhase.withLock { $0 = "streaming" } }
+        if name == "turn.complete" || name == "turn.failed" { workPhase.withLock { $0 = "idle" } }
     }
 
     /// A diagnostics-only line, while recording. Off, this returns at once.
     public static func note(_ name: String, _ fields: String = "") {
         Trace.verbose(name, fields)
+    }
+
+    /// When the last dictation phase was noted, so the next says how long the gap was.
+    private static let dictationAt = OSAllocatedUnfairLock(initialState: Date.now)
+
+    /// One dictation phase, with the milliseconds since the previous one (`start` is 0).
+    public static func dictationPhase(_ phase: String) {
+        guard recorder.isOn else { return }
+        let now = Date.now
+        let ms = dictationAt.withLock { previous -> Int in
+            let gap = phase == "start" ? 0 : Int((now.timeIntervalSince(previous) * 1000).rounded())
+            previous = now
+            return max(0, gap)
+        }
+        note("dictation.phase", "phase=\(phase) ms=\(ms)")
     }
 
     /// The last few lines' names, for a stall's or a mark's context: `verbose` lines aren't in
@@ -196,6 +213,8 @@ public enum Diagnostics {
             if !becameActive, let launchAt {
                 becameActive = true
                 note("launch.active", "ms=\(Int((Date.now.timeIntervalSince(launchAt) * 1000).rounded()))")
+            } else {
+                work("returning")
             }
             if foregroundSince == nil { foregroundSince = .now }
         } else if let since = foregroundSince {

@@ -29,6 +29,7 @@ import Testing
         #expect(fields.contains("phase"), "\(context)")
         #expect(fields.contains("ages"), "\(context)")
         #expect(fields.contains("built") && fields.contains("row_bodies"), "\(context)")
+        #expect(context.contains("phase=idle"), "\(context)")
     }
 
     @MainActor @Test func aLaunchRecordsHowTheLastRunEnded() throws {
@@ -138,8 +139,8 @@ import Testing
             "ui.box from=40 to=72 animating=true",
             "ui.jump pt=80 dir=up since_ms=16",
             "call.began engine=gpt_live",
-            "call.ended reason=person",
-            "dictation.phase phase=audio",
+            "call.ended reason=silence",
+            "dictation.phase phase=audio ms=12",
             "chat.earlier stage=press",
             "chat.fill path=fill built=40",
             "draft.editor state=open",

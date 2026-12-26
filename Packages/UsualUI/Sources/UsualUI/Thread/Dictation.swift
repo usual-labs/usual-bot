@@ -202,7 +202,7 @@ final class Dictation {
         loudest = 0
         state = .starting
         Diagnostics.work("dictation")
-        Diagnostics.note("dictation.phase", "phase=start ms=0")
+        Diagnostics.dictationPhase("start")
         let write: @MainActor (String) -> Void = { [weak self] text in
             if let self, self.recording == recording { written = text }
             update(text)
@@ -251,7 +251,7 @@ final class Dictation {
     /// still correct; sending takes the box as it is (`keepingLateWords: false`). The gateway now
     /// transcribes the recording.
     func stop(keepingLateWords: Bool = true) {
-        Diagnostics.note("dictation.phase", "phase=stop")
+        Diagnostics.dictationPhase("stop")
         if throughGateway {
             if isListening { finishGateway() }
             return
@@ -266,7 +266,7 @@ final class Dictation {
     /// The take's words are in. After Stop to edit, it waits for the keys (`awaitsKeys`); otherwise
     /// it ends.
     func land() {
-        Diagnostics.note("dictation.phase", "phase=words")
+        Diagnostics.dictationPhase("words")
         if editsWhenIn {
             editsWhenIn = false
             awaitsKeys = true
@@ -279,7 +279,7 @@ final class Dictation {
     /// The keys are up after Stop to edit: the take ends, in their animation (not `endMotion`).
     func keysUp() {
         guard awaitsKeys else { return }
-        Diagnostics.note("dictation.phase", "phase=keys")
+        Diagnostics.dictationPhase("keys")
         phase = .idle
         Diagnostics.work("idle")
     }
@@ -418,7 +418,7 @@ final class Dictation {
     /// How loud the microphone is now, 0…1.
     func hear(_ level: Double) {
         guard isListening else { return }
-        if !heardAudio { heardAudio = true; Diagnostics.note("dictation.phase", "phase=audio") }
+        if !heardAudio { heardAudio = true; Diagnostics.dictationPhase("audio") }
         loudest = max(loudest, level)
         let now = ContinuousClock.now
         guard now - lastBar >= Self.barInterval else { return }
