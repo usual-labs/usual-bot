@@ -14,6 +14,7 @@
 set -eu
 . "$(dirname "$0")/low-priority.sh"
 cd "$(dirname "$0")/.."
+. scripts/run-summary.sh
 
 # The web checks run on Linux too, so Xcode is picked only for the Apple parts.
 xcode() {
@@ -29,6 +30,7 @@ checks() {
     scripts/check-shortcuts.sh
     scripts/test-version.sh
     scripts/test-upload-retry.sh
+    scripts/test-run-summary.sh
     python3 -m unittest discover -s Integrations/usual-bot/tests
     python3 -m unittest discover -s scripts/tests -p 'test_*.py'
     swift_test 300 --package-path Packages/HermesKit
@@ -38,10 +40,25 @@ checks() {
 # `swift test`, and on CI ended with where it's stuck once it prints nothing for <limit> seconds
 # (`quiet-watch.sh`). The longest quiet in passing CI runs: under a minute for HermesKit, and
 # 253–329 s over nine runs for UsualUI, whose results come in a burst near the end.
+# Passing, the run must also end with its summary (`run_summary`): a test process that quits
+# halfway leaves `swift test` exiting 0.
 swift_test() {
     limit=$1
     shift
-    if [ "${CI:-}" = true ]; then scripts/quiet-watch.sh "$limit" swift test "$@"; else swift test "$@"; fi
+    log=$(mktemp)
+    {
+        status=0
+        if [ "${CI:-}" = true ]; then
+            scripts/quiet-watch.sh "$limit" swift test "$@" 2>&1 || status=$?
+        else
+            swift test "$@" 2>&1 || status=$?
+        fi
+        echo "$status" > "$log.status"
+    } | tee "$log"
+    status=$(cat "$log.status")
+    if [ "$status" -eq 0 ]; then run_summary "$(basename "$2")" "$log" || status=1; fi
+    rm -f "$log" "$log.status"
+    return "$status"
 }
 
 # The trackpad event tests (`TimeSwipeEventTests`) hand made scroll events to AppKit, whose state

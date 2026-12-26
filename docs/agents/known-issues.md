@@ -110,7 +110,7 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   wait on a timer or a commit in the default mode times out at 6 min (26 December 2026). Ending the
   loop also stops the process's own run loop, and Swift's test main then calls `exit(0)`: the run
   stops halfway and `swift test` still exits 0, as it does for a killed test process. The run
-  prints no `Test run with` line, so look for that. Lay a menu's items out as a view instead
+  prints no `Test run with` line, and `scripts/check.sh` fails such a run (`run-summary.sh`). Lay a menu's items out as a view instead
   (`ChatMoreItems`).
 - **A message box with its editor open can update without end** (open, 26 December 2026, not
   seen in the app). In UsualUI runs the main thread stayed in one SwiftUI transaction re-running
