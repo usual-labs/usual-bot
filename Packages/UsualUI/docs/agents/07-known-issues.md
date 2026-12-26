@@ -163,8 +163,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Filling to 150 at the bottom built hundreds of rows, and every change re-ran their bodies
   (0.14.0, iPhone stalls). On the Mac a chat at its end gives rows beyond the kept screens
   back, as before #374. A fling to the top of what's built ends on Load earlier
-  messages, and nothing more arrives above until that button is pressed. A press builds two
-  opening pages, and the rows on screen keep their place. Loading shows only after that press.
+  messages, and nothing more arrives above until that button is pressed. A press builds 72
+  shown rows, and the rows on screen keep their place. Loading shows only after that press.
   On iPhone a press adds rows above and `ConversationScrollState` moves the offset by the
   growth; that move runs only while `isScrollingByHand` is false, because setting the position
   from code ends a fling. Leaving the chat cancels the fill's wait: the tracker outlives the
