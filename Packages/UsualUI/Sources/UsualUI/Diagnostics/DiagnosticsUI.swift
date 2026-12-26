@@ -149,8 +149,10 @@ import SwiftUI
         if on {
             lastCounts = PerfCounts.now
             InputWatch.shared.start()
+            MotionWatch.start()
         } else {
             InputWatch.shared.stop()
+            MotionWatch.stop()
         }
         watchActive(on)
     }
@@ -186,6 +188,10 @@ import SwiftUI
             FrameMark.untilFrame(name, from: CACurrentMediaTime()) { fields }
         }
         Diagnostics.aroundStall = { FrameWatch.shared.writeRingSoon() }
+        Diagnostics.stallCounts = {
+            let built = BuiltTranscripts.sizes.values.map(\.built).max() ?? 0
+            return (built, PerfCounts.rowBodies)
+        }
         Diagnostics.sampleFields = { [weak model] in
             let now = PerfCounts.now
             let ran = now - lastCounts
@@ -241,7 +247,15 @@ import SwiftUI
         for (name, active) in [(became, true), (resigned, false)] {
             activeObservers.append(
                 center.addObserver(forName: name, object: nil, queue: .main) { _ in
-                    MainActor.assumeIsolated { Diagnostics.appActive(active) }
+                    MainActor.assumeIsolated {
+                        Diagnostics.appActive(active)
+                        #if os(iOS)
+                            if !active {
+                                let state = UIApplication.shared.applicationState
+                                Diagnostics.phase(state == .background ? "background" : "inactive")
+                            }
+                        #endif
+                    }
                 })
         }
         Diagnostics.appActive(isActive)

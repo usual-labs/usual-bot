@@ -135,6 +135,7 @@ private struct PictureViewerPresenting: ViewModifier {
 
     /// The pile's pictures, each matched to the chat's Library picture, opened at `start`.
     private func openPile(_ contactID: Contact.ID, _ requests: [PictureRequest], _ start: Int) {
+        Diagnostics.note("picture.pile", "n=\(requests.count)")
         let library = (library?.pictures(contactID) ?? []).map(ChatPicture.init)
         let shown = PicturePile.showing(requests, in: library, start: start)
         showing = PictureShowing(

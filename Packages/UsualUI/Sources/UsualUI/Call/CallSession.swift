@@ -47,6 +47,8 @@ final class CallSession {
     @ObservationIgnored private var quietMark = QuietMark()
     /// Ticks `checkIdle` while the call is live, including with the tray gone.
     @ObservationIgnored private var idleWatch: Task<Void, Never>?
+    /// Set when five minutes of silence end the call, so `call.ended` can say so.
+    @ObservationIgnored private var endedForQuiet = false
 
     /// What's happening in the call, for the silence count: words, the engine, a reply.
     private struct QuietMark: Equatable {
@@ -78,6 +80,12 @@ final class CallSession {
 
     /// The Hermes profile whose voice and speech the gateway uses.
     @ObservationIgnored private let profile: String
+
+    static func engineName(_ engine: any CallEngine) -> String {
+        if engine is LiveCall { return "gpt_live" }
+        if engine is GatewayCall { return "gateway" }
+        return "on_device"
+    }
 
     init(thread: ChatThread, profile: String) {
         picksEngine = true
@@ -136,6 +144,8 @@ final class CallSession {
     private func startCall(_ mine: Int) async {
         guard generation == mine, !isOver else { return }
         let engine = call
+        Diagnostics.work("call")
+        Diagnostics.note("call.began", "engine=\(Self.engineName(engine))")
         await engine.start()
         if generation != mine {
             engine.end()
@@ -248,6 +258,13 @@ final class CallSession {
     /// is on screen now (a chat switch ends the call after the pane has moved on). The one place
     /// a call ends: the engine, the microphone, the audio session and the gateway hold all go here.
     func finish() {
+        guard !isOver else { return }
+        let failed = {
+            if case .failed = call.phase { return true }; return false
+        }()
+        let reason = endedForQuiet ? "silence" : failed ? "failed" : "ended_by_person"
+        Diagnostics.note("call.ended", "reason=\(reason)")
+        Diagnostics.work("idle")
         let seconds = hangUp()
         releaseHeldLink()
         if pausedReading {
@@ -309,6 +326,7 @@ final class CallSession {
         }
         guard now.timeIntervalSince(quietSince) >= Self.silenceLimit else { return }
         let thread = call.thread
+        endedForQuiet = true
         finish()
         thread.addNotice(Self.endedForSilence)
     }

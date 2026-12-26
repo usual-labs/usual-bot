@@ -307,6 +307,7 @@ final class LiveCall: CallEngine {
         guard phase != .ended else { return }
         if case .failed = phase { return }
         guard let lastPageBeat, now().timeIntervalSince(lastPageBeat) >= Self.pageSilence else { return }
+        Diagnostics.note("call.watchdog")
         fail(CallAway.pageStopped())
     }
 
