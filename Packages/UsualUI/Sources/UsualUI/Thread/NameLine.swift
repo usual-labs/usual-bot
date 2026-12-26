@@ -1,16 +1,19 @@
 import HermesKit
 import SwiftUI
 
-/// The line under a chat's name (`NamePill`): the link's state, or, in the Simple view, that it
-/// works in the background. One line fits, so the first that applies shows.
+/// The line under a chat's name (`NamePill`), on the Mac's bar and in iPhone's pill. One line
+/// fits, so the first that applies shows, in this order:
+/// 1. the link's state ("Connecting…", "No network"), since a reply offline or reconnecting isn't
+///    moving;
+/// 2. a running reply, "Working" or "Typing" (`WorkingRow.words`), which is what is happening now
+///    and has Stop in the box;
+/// 3. in the Simple view, the commands the Bot left running, which Stop doesn't touch;
+/// 4. at rest (`nil`): "Online" for a Bot; a room says how many Bots it has on the Mac and nothing
+///    on iPhone (`NamePill.idleWords`).
+///
 /// The Simple view had a bar above the message box for the background work, which took room for
 /// something you can rarely act on; Stop is on the Bot's profile (`RunningSection`), which the
 /// name opens. The Advanced view keeps its bar, so its name says nothing more.
-///
-/// Mac chat: while a reply runs, what it is doing (`reply`). Which wins: the link's state, since a
-/// reply offline or reconnecting isn't moving; then the reply, which is what is
-/// happening now and has Stop in the box; then the background work, which Stop doesn't touch. At
-/// rest the Mac's line says Online, or a room's Bots (`NamePill.idleWords`).
 enum NameLine: Equatable {
     case link(LinkNote)
     /// A reply running: "Typing" or "Working" (`WorkingRow.words`), and since when.
@@ -27,12 +30,10 @@ enum NameLine: Equatable {
         return nil
     }
 
-    /// Mac: "Working · 4 min", or "Working" in its first minute or with no room for the time.
-    /// iPhone: always "Working": with the time the name leaves too little room beside the bar's
-    /// buttons.
-    static func workingText(seconds: TimeInterval, onPhone: Bool, withTime: Bool = true) -> String {
+    /// "Working · 4 min", or "Working" in its first minute or with no room for the time.
+    static func workingText(seconds: TimeInterval, withTime: Bool = true) -> String {
         let working = String(localized: "Working")
-        guard !onPhone, withTime, seconds >= 60 else { return working }
+        guard withTime, seconds >= 60 else { return working }
         return working + " · " + RunTime.text(seconds)
     }
 
@@ -44,28 +45,77 @@ enum NameLine: Equatable {
     }
 }
 
-/// `NameLine.working` as the name shows it: on the Mac with the time, kept current as the
-/// processes bar's is, and dropped when the window leaves no room for it. VoiceOver hears the time
-/// on both.
+/// What starts every line under a chat's name, in one slot as wide as the link's spinner, so the
+/// words start at the same place in every state and never move sideways as a reply starts or
+/// ends: a still dot for Online and Typing, a pulsing one for Working, the spinner while the link
+/// comes back, and nothing for No network or a room's Bots.
+struct StatusMark: View {
+    enum Kind: Equatable { case dot, pulse, spinner, none }
+
+    let kind: Kind
+
+    static let width: CGFloat = 10
+    static let spacing: CGFloat = 4
+    static let dot: CGFloat = 6
+
+    var body: some View {
+        Group {
+            switch kind {
+            case .dot, .pulse:
+                Circle()
+                    .fill(Theme.online)
+                    .zoomedFrame(width: Self.dot, height: Self.dot)
+                    // Still with Reduce Motion, and while the chat isn't shown.
+                    .background { if kind == .pulse { WorkingPulse(color: Theme.online) } }
+            case .spinner:
+                ProgressView()
+                    .controlSize(.small)
+                    .scaleEffect(0.6)
+            case .none:
+                Color.clear
+            }
+        }
+        .zoomedFrame(width: Self.width, height: Self.width)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A mark and words, the words where every state's start (`testFrame("statusWords")`).
+struct StatusLine<Words: View>: View {
+    let mark: StatusMark.Kind
+    @ViewBuilder let words: Words
+
+    var body: some View {
+        HStack(spacing: StatusMark.spacing) {
+            StatusMark(kind: mark)
+            words.testFrame("statusWords")
+        }
+    }
+}
+
+/// `NameLine.working` as the name shows it: with the time, kept current as the processes bar's
+/// is, and dropped when there's no room for it. VoiceOver hears the time.
 struct WorkingNameLine: View {
     let since: Date
     let size: CGFloat
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-            let seconds = context.date.timeIntervalSince(since)
-            // The time goes first: the name never pushes the toolbar's buttons.
-            ViewThatFits(in: .horizontal) {
-                line(seconds: seconds, withTime: true)
-                line(seconds: seconds, withTime: false)
+        StatusLine(mark: .pulse) {
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                let seconds = context.date.timeIntervalSince(since)
+                // The time goes first: the name never pushes the toolbar's buttons.
+                ViewThatFits(in: .horizontal) {
+                    line(seconds: seconds, withTime: true)
+                    line(seconds: seconds, withTime: false)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(NameLine.workingSpoken(seconds: seconds)))
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(NameLine.workingSpoken(seconds: seconds)))
         }
     }
 
     private func line(seconds: TimeInterval, withTime: Bool) -> some View {
-        Text(NameLine.workingText(seconds: seconds, onPhone: ComposerBar.onPhone, withTime: withTime))
+        Text(NameLine.workingText(seconds: seconds, withTime: withTime))
             .scaledFont(size: size)
             .foregroundStyle(Theme.secondaryInk)
             .monospacedDigit()
@@ -74,51 +124,65 @@ struct WorkingNameLine: View {
     }
 }
 
-#if os(macOS)
-    /// `NameLine.reply`: a dot and "Working · 2m", cut at its end where the bar runs
-    /// out. It takes the place of the line at rest, so the name above it doesn't move.
-    struct ReplyNameLine: View {
-        let words: String
-        let since: Date?
-        let size: CGFloat
-        @Environment(\.motionPaused) private var motionPaused
+/// `NameLine.reply`: the dot and "Working · 2m". Where it doesn't fit the time goes first, then
+/// the words are cut at their end. It takes the place of the line at rest, so the name above it
+/// doesn't move.
+struct ReplyNameLine: View {
+    let words: String
+    let since: Date?
+    let size: CGFloat
+    @Environment(\.motionPaused) private var motionPaused
 
-        static let dot: CGFloat = 6
+    static func pulses(_ words: String) -> Bool { words != WorkingRow.typing }
 
-        static func pulses(_ words: String) -> Bool { words != WorkingRow.typing }
-
-        var body: some View {
-            HStack(spacing: 5) {
-                Circle()
-                    .fill(Theme.online)
-                    .frame(width: Self.dot, height: Self.dot)
-                    // Pulses while the Bot works, still while its words come in (and with Reduce Motion).
-                    .background { if Self.pulses(words) { WorkingPulse(color: Theme.online) } }
-                    .accessibilityHidden(true)
-                if let since, !motionPaused {
-                    TimelineView(ElapsedMinutes(since: since)) { context in
-                        line(seconds: context.date.timeIntervalSince(since))
-                    }
-                } else {
-                    line(seconds: since.map { Date.now.timeIntervalSince($0) })
+    var body: some View {
+        StatusLine(mark: Self.pulses(words) ? .pulse : .dot) {
+            if let since, !motionPaused {
+                TimelineView(ElapsedMinutes(since: since)) { context in
+                    fitting(seconds: context.date.timeIntervalSince(since))
                 }
+            } else {
+                fitting(seconds: since.map { Date.now.timeIntervalSince($0) })
             }
-            .testFrame("replyStatus")
         }
+        .testFrame("replyStatus")
+    }
 
-        private func line(seconds: TimeInterval?) -> some View {
-            let time = seconds.flatMap(ReplyTimeWords.elapsed)
-            return Text(verbatim: words + (time.map { " · " + $0 } ?? ""))
+    private func fitting(seconds: TimeInterval?) -> some View {
+        let time = seconds.flatMap(ReplyTimeWords.elapsed)
+        return ViewThatFits(in: .horizontal) {
+            if let time { line(words + " · " + time).fixedSize().testFrame("statusTime") }
+            line(words)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            Text(
+                verbatim: ([words] + [seconds.flatMap(ReplyTimeWords.spokenElapsed)].compactMap(\.self))
+                    .joined(separator: ", ")))
+    }
+
+    private func line(_ text: String) -> some View {
+        Text(verbatim: text)
+            .scaledFont(size: size)
+            .foregroundStyle(Theme.secondaryInk)
+            .monospacedDigit()
+            .lineLimit(1)
+            .truncationMode(.tail)
+    }
+}
+
+/// The line at rest: "Online" beside a still dot, or a room's Bots.
+struct IdleNameLine: View {
+    let words: String
+    let mark: StatusMark.Kind
+    let size: CGFloat
+
+    var body: some View {
+        StatusLine(mark: mark) {
+            Text(words)
                 .scaledFont(size: size)
                 .foregroundStyle(Theme.secondaryInk)
-                .monospacedDigit()
                 .lineLimit(1)
-                .truncationMode(.tail)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(
-                    Text(
-                        verbatim: ([words] + [seconds.flatMap(ReplyTimeWords.spokenElapsed)].compactMap(\.self))
-                            .joined(separator: ", ")))
         }
     }
-#endif
+}

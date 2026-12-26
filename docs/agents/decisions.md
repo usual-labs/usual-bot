@@ -1042,15 +1042,21 @@ read at Hermes `2bd378ed1b`.
   lists; an explained wait instead; or `""` to clear. Only that shape counts as a mood
   (`LiveActivity.Mood`). Nothing shows it any more (below). `tool.generating` and
   `tool.output_risk` are ignored.
-- **A running reply says "Working" or "Typing", everywhere** (`WorkingRow.words`: the Mac header,
-  iPhone's working row, the ⌥Space panel). The owner, on the reasoning line that wrapped above the
+- **A running reply says "Working" or "Typing", everywhere** (`WorkingRow.words`: the line under
+  the name on the Mac's bar and in iPhone's pill, the ⌥Space panel). The owner, on the reasoning line that wrapped above the
   Mac's box: it "doesn't feel like it's providing any value"; "some indicator that work is
   actually happening is good" (December 2026). So no text the model, a tool or the gateway wrote
   reaches it: not `live.thought`, not `live.status` (ours while Hermes summarises, otherwise
   Hermes's wait line, matched only by its start and then in the provider's or the error's words),
   not a tool's kind, not the mood, and no "Thinking…". "Waiting on you" went too: a card waiting
-  is the sidebar's Needs You. The Advanced view's activity lines still name each step. The Mac
-  header's line is always there (Online at rest), so the name doesn't move. Stop is the box's
+  is the sidebar's Needs You. The Advanced view's activity lines still name each step. The line
+  under a Bot's name is always there (Online at rest), on iPhone too, so the name doesn't move,
+  and its words start after one fixed slot (`StatusMark`: a still dot for Online and Typing, a
+  pulsing one for Working, the spinner while reconnecting, nothing for No network), so they don't
+  move sideways either (the owner's call, December 2026). iPhone's working row at the end of the
+  chat went with it: before a reply's first words the chat ends on your message. VoiceOver hears
+  the words with the name, and in a row it isn't drawn at the chat's end, as on the Mac. A room's
+  iPhone pill still says nothing at rest; its "X is replying…" rows stay. Stop is the box's
   corner button for the whole reply, draft or not. Rooms keep their plain Stop and their own
   "X is replying…" rows, which never read the reasoning.
 

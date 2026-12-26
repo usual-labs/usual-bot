@@ -438,15 +438,11 @@ struct ThreadPane: View {
             copyLink: linking.map { linking in { linking.copy(contact.id, message: $0) } })
     }
 
-    /// Mac chat: what a running reply is doing, for the line under the name. A turn waiting on a
-    /// card you answer says so. iPhone keeps its working row in the conversation.
+    /// What a running reply is doing, for the line under the name, on the Mac's bar and in
+    /// iPhone's pill. The conversation draws no working row.
     private var replyWords: WorkingRow.Words? {
-        #if os(macOS)
-            guard let thread, thread.state.isRunning else { return nil }
-            return WorkingRow.words(for: thread.state)
-        #else
-            nil
-        #endif
+        guard let thread, thread.state.isRunning else { return nil }
+        return WorkingRow.words(for: thread.state)
     }
 
     /// The name opens the profile, as a contact's name does in Messages.
@@ -701,31 +697,29 @@ struct NamePill: View {
     var note: LinkNote? = nil
     /// When the oldest of the commands the Bot left running started, while any run.
     var workingSince: Date? = nil
-    /// Mac chat: what the running reply is doing (`NameLine.reply`).
+    /// What the running reply is doing (`NameLine.reply`).
     var reply: WorkingRow.Words? = nil
     var action: (() -> Void)?
+    /// Tests: iPhone's sizes and words in a Mac window.
+    var metrics = Metrics.here
     @State private var shownNote: LinkNote?
     @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
-    // On iPhone as tall as the bar's glass buttons beside it. On the Mac it's the bar's name block,
-    // as in 0.13.4: a 32 pt avatar, the name in 16 pt semibold and a 12 pt line under it.
-    #if os(iOS)
-        private static let height: CGFloat = 44
-        private static let avatar: CGFloat = 32
-        private static let nameSize: CGFloat = 17
-        private static let noteSize: CGFloat = 12
-        private static let nameWeight: Font.Weight = .semibold
-        private static let leading: CGFloat = 6
-        private static let trailing: CGFloat = 18
-    #else
-        private static let height: CGFloat = 44
-        private static let avatar: CGFloat = 32
-        private static let nameSize: CGFloat = 16
-        private static let noteSize: CGFloat = 12
-        private static let nameWeight: Font.Weight = .semibold
-        private static let leading: CGFloat = 0
-        private static let trailing: CGFloat = 0
-    #endif
+    /// On iPhone as tall as the bar's glass buttons beside it. On the Mac it's the bar's name block,
+    /// as in 0.13.4: a 32 pt avatar, the name in 16 pt semibold and a 12 pt line under it.
+    struct Metrics {
+        var onPhone: Bool
+        var height: CGFloat = 44
+        var avatar: CGFloat = 32
+        var nameSize: CGFloat
+        var noteSize: CGFloat = 12
+        var leading: CGFloat
+        var trailing: CGFloat
+
+        static let phone = Metrics(onPhone: true, nameSize: 17, leading: 6, trailing: 18)
+        static let mac = Metrics(onPhone: false, nameSize: 16, leading: 0, trailing: 0)
+        static var here: Metrics { ComposerBar.onPhone ? phone : mac }
+    }
 
     var body: some View {
         Group {
@@ -775,43 +769,37 @@ struct NamePill: View {
     private var label: some View {
         HStack(spacing: 8) {
             switch contact.kind {
-            case .agent: AgentAvatar(contact: contact, size: Self.avatar)
-            case .room: RoomAvatar(members: members, size: Self.avatar, activity: contact.activity)
+            case .agent: AgentAvatar(contact: contact, size: metrics.avatar)
+            case .room: RoomAvatar(members: members, size: metrics.avatar, activity: contact.activity)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(contact.name)
-                    .scaledFont(size: Self.nameSize, weight: Self.nameWeight)
+                    .scaledFont(size: metrics.nameSize, weight: .semibold)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
+                    .testFrame("nameWords")
                 switch line {
                 case .link(let note):
-                    LinkNoteLine(note: note, size: Self.noteSize)
+                    LinkNoteLine(note: note, size: metrics.noteSize)
                         .transition(.opacity)
                 case .working(let since):
-                    WorkingNameLine(since: since, size: Self.noteSize)
+                    WorkingNameLine(since: since, size: metrics.noteSize)
                         .transition(.opacity)
                 case .reply(let words, let since):
-                    #if os(macOS)
-                        ReplyNameLine(words: words, since: since, size: Self.noteSize)
-                            .transition(.opacity)
-                    #endif
+                    ReplyNameLine(words: words, since: since, size: metrics.noteSize)
+                        .transition(.opacity)
                 case nil:
-                    #if os(macOS)
-                        // The line is always there, so nothing in the bar moves as a reply starts
-                        // or ends.
-                        Text(idleWords)
-                            .scaledFont(size: Self.noteSize)
-                            .foregroundStyle(Theme.secondaryInk)
-                            .lineLimit(1)
-                    #else
-                        EmptyView()
-                    #endif
+                    // The line is always there for a Bot, so its name doesn't move as a reply
+                    // starts or ends.
+                    if let idle = Self.idleWords(contact.kind, members: members.count, onPhone: metrics.onPhone) {
+                        IdleNameLine(words: idle, mark: contact.kind == .agent ? .dot : .none, size: metrics.noteSize)
+                    }
                 }
             }
         }
-        .padding(.leading, Self.leading)
-        .padding(.trailing, Self.trailing)
-        .zoomedFrame(height: Self.height)
+        .padding(.leading, metrics.leading)
+        .padding(.trailing, metrics.trailing)
+        .zoomedFrame(height: metrics.height)
         #if os(macOS)
             // Solid, on the bar: avatar, name and line are one target, and the rest of the bar is
             // free (the window's double-click).
@@ -829,16 +817,15 @@ struct NamePill: View {
         .testFrame("name")
     }
 
-    #if os(macOS)
-        /// The line at rest, as 0.13.4's bar had it: a Bot is Online; a room says how many Bots it
-        /// has.
-        private var idleWords: String {
-            switch contact.kind {
-            case .agent: String(localized: "Online")
-            case .room: String(AttributedString(localized: "^[\(members.count) Bot](inflect: true)").characters)
-            }
+    /// The line at rest, as 0.13.4's Mac bar had it: a Bot is Online; a room says how many Bots
+    /// it has on the Mac, and nothing on iPhone, whose pill keeps its room for the name.
+    static func idleWords(_ kind: Contact.Kind, members: Int, onPhone: Bool) -> String? {
+        switch kind {
+        case .agent: String(localized: "Online")
+        case .room where onPhone: nil
+        case .room: String(AttributedString(localized: "^[\(members) Bot](inflect: true)").characters)
         }
-    #endif
+    }
 }
 
 private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {

@@ -49,18 +49,14 @@ struct LinkNoteLine: View {
     let size: CGFloat
 
     var body: some View {
-        HStack(spacing: 4) {
-            if note != .noNetwork {
-                ProgressView()
-                    .controlSize(.small)
-                    .scaleEffect(0.6)
-                    .zoomedFrame(width: 10, height: 10)
-            }
+        // No network has no spinner, but its words start where the others' do.
+        StatusLine(mark: note == .noNetwork ? .none : .spinner) {
             Text(note.text)
                 .scaledFont(size: size)
                 .foregroundStyle(Theme.secondaryInk)
                 .lineLimit(1)
         }
+        .testFrame("linkNote")
     }
 }
 
