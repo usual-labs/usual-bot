@@ -149,13 +149,19 @@
             return found
         }
 
-        private func pressRoutine(in host: NSView) throws {
+        /// `settles: false` presses and lays out once, with no run-loop turn. A turn in a whole
+        /// package run also runs other suites' main-actor work, and can take seconds.
+        private func pressRoutine(in host: NSView, settles: Bool = true) throws {
             let name = TranscriptItem.Content.routineLabel("Lesson notes")
             let button = try #require(
                 labelled(name, in: host) ?? labelled("\(name), Collapsed", in: host)
                     ?? labelled("\(name), Expanded", in: host),
                 "no folded routine line to open")
             #expect(button.accessibilityPerformPress?() == true)
+            guard settles else {
+                host.layoutSubtreeIfNeeded()
+                return
+            }
             for _ in 0..<8 {
                 host.layoutSubtreeIfNeeded()
                 RunLoop.main.run(until: Date().addingTimeInterval(0.01))
@@ -187,12 +193,13 @@
                 #expect(frames.output == .zero, "closed routine recorded \(frames.output)")
                 try pressRoutine(in: host)
                 #expect(frames.output.width > 0, "opened routine recorded \(frames.output)")
-                try pressRoutine(in: host)
-                host.layoutSubtreeIfNeeded()
-                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+                // Read before the run loop turns: the close animation is 0.2 s, and a turn in a
+                // whole package run can outlast it (35 s for this test on CI, December 2026).
+                try pressRoutine(in: host, settles: false)
                 #expect(frames.output.width > 0, "close dropped the output before the animation ended")
-                // The close animation is 0.2 s. Leaving the tree records a zero frame.
-                for _ in 0..<40 {
+                // Leaving the tree when the animation ends records a zero frame.
+                let end = Date().addingTimeInterval(5)
+                while frames.output != .zero, Date() < end {
                     host.layoutSubtreeIfNeeded()
                     RunLoop.main.run(until: Date().addingTimeInterval(0.01))
                 }
