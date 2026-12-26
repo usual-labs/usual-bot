@@ -264,7 +264,8 @@ struct RoomPane: View {
                 #else
                     openingSpot
                 #endif
-            }
+            },
+            earlierAnchor: { window.firstID }
         ) {
             if !room.driverRunning {
                 NoticeLine(

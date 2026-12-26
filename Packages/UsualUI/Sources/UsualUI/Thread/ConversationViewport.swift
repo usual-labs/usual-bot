@@ -62,6 +62,14 @@ struct ConversationScrollState {
     private var heightBeforeBelow: CGFloat?
     /// The content's height when earlier messages were added above it, until they're measured.
     private var heightBeforeAbove: CGFloat?
+    /// After that first measure, rows above can still grow (a picture pile leaves its placeholder).
+    /// The last content height, until the reader is followed to the end again.
+    private var heightAfterAbove: CGFloat?
+    /// The held row's top in the content, once it has said so. Later growth then follows that
+    /// row, so a reply growing at the end does not move the view.
+    private var earlierAnchorY: CGFloat?
+    /// Growth of the held row's place that landed while a scroll was under way.
+    private var pendingAnchorShift: CGFloat = 0
     /// The scroll view leaves what's shown where it is as they come in (the Mac's), so there's
     /// no move to make for them.
     private var aboveKeepsPlace = false
@@ -209,9 +217,23 @@ struct ConversationScrollState {
                 // moves by the growth, the same as a press. Pinning the top would push them down.
                 let offset = viewport.offset + viewport.contentHeight - before
                 movingAbove = (viewport.offset, offset)
+                heightAfterAbove = viewport.contentHeight
                 return offset
             }
         }
+        // The first measure is not the last: rows above can still take their height. Until the
+        // held row reports, keep the place by the growth itself (`earlierAnchorMoved` takes over).
+        if heightBeforeAbove == nil, earlierAnchorY == nil, let before = heightAfterAbove,
+            viewport.contentHeight != before, !followsEnd, !aboveKeepsPlace
+        {
+            if isScrollingByHand { return nil }
+            let offset = viewport.offset + viewport.contentHeight - before
+            heightAfterAbove = viewport.contentHeight
+            movingAbove = (viewport.offset, offset)
+            gliding = nil
+            return offset
+        }
+        if heightAfterAbove != nil { heightAfterAbove = viewport.contentHeight }
         guard let offset = correction else { return nil }
         if followsEnd, let previous, !cameAbove, !afterSend {
             if viewport.height != previous.height {
@@ -395,6 +417,28 @@ struct ConversationScrollState {
     mutating func addingAbove(keepsPlace: Bool = false) {
         heightBeforeAbove = viewport?.contentHeight
         aboveKeepsPlace = keepsPlace
+        heightAfterAbove = nil
+        earlierAnchorY = nil
+        pendingAnchorShift = 0
+    }
+
+    /// iPhone: the row that was at the top of what's built, laid out at `y` in the content.
+    /// A later change of that place is growth above it, and the offset follows.
+    mutating func earlierAnchorMoved(to y: CGFloat) -> CGFloat? {
+        let previous = earlierAnchorY
+        earlierAnchorY = y
+        guard heightBeforeAbove == nil, !followsEnd, !aboveKeepsPlace, let previous, let viewport
+        else { return nil }
+        let delta = y - previous
+        guard abs(delta) > 0.5 else { return nil }
+        if isScrollingByHand {
+            pendingAnchorShift += delta
+            return nil
+        }
+        let offset = viewport.offset + delta
+        movingAbove = (viewport.offset, offset)
+        gliding = nil
+        return offset
     }
 
     /// The growth from those messages hasn't been measured yet.
@@ -410,7 +454,12 @@ struct ConversationScrollState {
     /// The messages being added above changed no height, as rows that show nothing don't: stop
     /// waiting for them. `false` when they were measured already.
     mutating func addedAbove() -> Bool {
-        defer { heightBeforeAbove = nil }
+        defer {
+            heightBeforeAbove = nil
+            heightAfterAbove = nil
+            earlierAnchorY = nil
+            pendingAnchorShift = 0
+        }
         return heightBeforeAbove != nil
     }
 
@@ -456,6 +505,23 @@ struct ConversationScrollState {
                 heightBeforeAbove = nil
                 let offset = viewport.offset + viewport.contentHeight - before
                 movingAbove = (viewport.offset, offset)
+                heightAfterAbove = viewport.contentHeight
+                gliding = nil
+                return offset
+            }
+            if pendingAnchorShift != 0, let viewport, !followsEnd, !aboveKeepsPlace {
+                let offset = viewport.offset + pendingAnchorShift
+                pendingAnchorShift = 0
+                movingAbove = (viewport.offset, offset)
+                gliding = nil
+                return offset
+            }
+            if earlierAnchorY == nil, let before = heightAfterAbove, let viewport,
+                viewport.contentHeight != before, !followsEnd, !aboveKeepsPlace
+            {
+                let offset = viewport.offset + viewport.contentHeight - before
+                heightAfterAbove = viewport.contentHeight
+                movingAbove = (viewport.offset, offset)
                 gliding = nil
                 return offset
             }
@@ -469,6 +535,9 @@ struct ConversationScrollState {
         // The reload shows the newest page again, so a page being added is gone; with the same
         // newest messages no new height would ever say it arrived, and scrolling up would stop.
         heightBeforeAbove = nil
+        heightAfterAbove = nil
+        earlierAnchorY = nil
+        pendingAnchorShift = 0
         heightBeforeBelow = nil
         movingAbove = nil
         gliding = nil

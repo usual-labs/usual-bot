@@ -53,6 +53,8 @@ struct ConversationScroll<Content: View>: View {
     /// iPhone: counts the loads that left the chat with a NEW line (`ChatThread.lineLoads`): each
     /// opens it there again, unless you've moved it.
     var lineLoads = 0
+    /// iPhone: the row at the top of what's built, held after Load earlier messages.
+    var earlierAnchor: () -> Int? = { nil }
     @ViewBuilder let content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -133,6 +135,13 @@ struct ConversationScroll<Content: View>: View {
                 #endif
                 .inConversationColumn(margin: ThreadPane.contentMargin)
                 .frame(maxWidth: .infinity)
+                #if os(iOS)
+                    .environment(
+                        \.earlierHold,
+                        EarlierHold(row: tracker.heldEarlierRow) { y in
+                            apply { $0.earlierAnchorMoved(to: y) }
+                        })
+                #endif
                 .environment(reveal)
                 #if os(macOS)
                     .environment(replySwipe)
@@ -583,9 +592,11 @@ struct ConversationScroll<Content: View>: View {
             DispatchQueue.main.async {
                 defer { loadingEarlier = false }
                 guard sight.isShown, !tracker.state.isScrollingByHand else { return }
+                tracker.heldEarlierRow = earlierAnchor()
                 tracker.state.addingAbove()
                 guard !tracker.state.isScrollingByHand, loadEarlier() else {
                     _ = tracker.state.addedAbove()
+                    tracker.heldEarlierRow = nil
                     return
                 }
                 Diagnostics.earlierPlaced(rows: TranscriptWindow.press)

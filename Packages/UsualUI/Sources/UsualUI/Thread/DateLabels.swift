@@ -121,3 +121,34 @@ extension EnvironmentValues {
     /// `nil` outside an iPhone conversation.
     @Entry var newLineReport: NewLineReport? = nil
 }
+
+#if os(iOS)
+    /// iPhone: the row held after Load earlier messages, and where to say it was laid out.
+    struct EarlierHold {
+        var row: Int?
+        var laidOut: (CGFloat) -> Void
+    }
+
+    extension EnvironmentValues {
+        @Entry var earlierHold: EarlierHold? = nil
+    }
+
+    /// Reports the held row's top in the conversation's content (`FoldReveal.space`).
+    struct EarlierHoldReport: ViewModifier {
+        let row: Int
+        @Environment(\.earlierHold) private var hold
+
+        func body(content: Content) -> some View {
+            content.background {
+                if hold?.row == row {
+                    Color.clear
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.frame(in: .named(FoldReveal.space)).minY
+                        } action: {
+                            hold?.laidOut($0)
+                        }
+                }
+            }
+        }
+    }
+#endif
