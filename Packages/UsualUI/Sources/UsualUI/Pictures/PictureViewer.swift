@@ -15,6 +15,8 @@ struct PictureShowing: Identifiable {
     let start: Int
     /// The bytes of the picture opened, when this device had them.
     let data: Data?
+    /// iPhone: a pile's viewer holding more than one picture, so the next picture peeks.
+    var peeks = false
 }
 
 /// One picture full size, with next and previous through its chat's others. Over the window on
@@ -150,34 +152,12 @@ struct PictureViewer: View {
 
     private var stage: some View {
         GeometryReader { geometry in
-            Group {
-                if let shown {
-                    withMenu(shown.image.resizable().scaledToFit())
-                } else if let problem {
-                    VStack(spacing: 10) {
-                        Text(problem).multilineTextAlignment(.center)
-                        Button("Try Again") { attempt += 1 }
-                            .buttonStyle(.clickable(.bordered))
-                    }
-                    .scaledFont(size: 13)
-                    .foregroundStyle(.white.opacity(0.8))
-                    .padding(.horizontal, 32)
-                    #if os(macOS)
-                        .onGeometryChange(for: CGRect.self) {
-                            $0.frame(in: .named(Self.stageSpace))
-                        } action: {
-                            problemFrame = $0
-                        }
-                        .onDisappear { problemFrame = nil }
-                    #endif
-                } else if let placeholder {
-                    withMenu(placeholder.image.resizable().scaledToFit())
-                        .overlay { ProgressView().controlSize(.small) }
-                } else {
-                    ProgressView().controlSize(.small)
-                }
+            ZStack {
+                #if os(iOS)
+                    if peeks { peekNeighbours(in: geometry.size) }
+                #endif
+                picture.padding(stageMargin)
             }
-            .padding(Self.margin)
             .scaleEffect(zoom.scale * pinch)
             .offset(position)
             .frame(width: geometry.size.width, height: geometry.size.height)
@@ -218,6 +198,85 @@ struct PictureViewer: View {
         .accessibilityAction(.escape, close)
         .accessibilityActions { actions }
     }
+
+    @ViewBuilder private var picture: some View {
+        Group {
+            if let shown {
+                withMenu(shown.image.resizable().scaledToFit())
+            } else if let problem {
+                VStack(spacing: 10) {
+                    Text(problem).multilineTextAlignment(.center)
+                    Button("Try Again") { attempt += 1 }
+                        .buttonStyle(.clickable(.bordered))
+                }
+                .scaledFont(size: 13)
+                .foregroundStyle(.white.opacity(0.8))
+                .padding(.horizontal, 32)
+                #if os(macOS)
+                    .onGeometryChange(for: CGRect.self) {
+                        $0.frame(in: .named(Self.stageSpace))
+                    } action: {
+                        problemFrame = $0
+                    }
+                    .onDisappear { problemFrame = nil }
+                #endif
+            } else if let placeholder {
+                withMenu(placeholder.image.resizable().scaledToFit())
+                    .overlay { ProgressView().controlSize(.small) }
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+    }
+
+    /// iPhone, a pile of more than one: 20 pt in from each side, so 12 pt of the next picture
+    /// shows, 8 pt from this one. The previous shows the same way once you have moved on.
+    private var peeks: Bool {
+        #if os(iOS)
+            showing.peeks && pictures.count > 1 && !zoom.isZoomed
+        #else
+            false
+        #endif
+    }
+
+    private var stageMargin: EdgeInsets {
+        peeks ? EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20) : Self.margin
+    }
+
+    #if os(iOS)
+        /// Each neighbour is laid out as the current picture is (20 pt in), then moved so 12 pt
+        /// of it shows at the screen's edge, 8 pt from this one.
+        @ViewBuilder private func peekNeighbours(in size: CGSize) -> some View {
+            if index > 0 {
+                peek(pictures[index - 1], in: size)
+                    .offset(x: 32 - size.width)
+            }
+            if index + 1 < pictures.count {
+                peek(pictures[index + 1], in: size)
+                    .offset(x: size.width - 32)
+            }
+        }
+
+        @ViewBuilder private func peek(_ picture: ChatPicture, in size: CGSize) -> some View {
+            Group {
+                if let entry = decoded(picture) {
+                    entry.image.resizable().scaledToFit()
+                } else {
+                    Theme.selection
+                }
+            }
+            .padding(.horizontal, 20)
+            .frame(width: size.width, height: size.height)
+        }
+
+        private func decoded(_ picture: ChatPicture) -> DecodedImages.Entry? {
+            for pixels in [1400, 400] {
+                let key = DecodedImages.key(picture.source, profile: picture.profile, maxPixels: pixels)
+                if let entry = DecodedImages.shared.entry(key) { return entry }
+            }
+            return nil
+        }
+    #endif
 
     #if os(macOS)
         /// Room for the bar above and the arrows beside; as much below as above, so the picture

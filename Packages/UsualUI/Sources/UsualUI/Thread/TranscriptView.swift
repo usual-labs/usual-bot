@@ -664,6 +664,8 @@ struct ItemView: View, Equatable {
     @Environment(\.highlightedItem) private var highlighted
     @Environment(\.editingFrom) private var editingFrom
     @Environment(\.waitingAsks) private var waitingAsks
+    @Environment(\.bubblesOnGlass) private var onGlass
+    @Environment(\.tablesMatchBubbles) private var matchesBubbles
     #if os(macOS)
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     #endif
@@ -698,7 +700,12 @@ struct ItemView: View, Equatable {
 
     private var hasBubble: Bool {
         switch item.content {
-        case .user, .assistant, .member: true
+        case .user: true
+        case .assistant(let text), .member(_, let text):
+            // A bare pile skips the bubble only where one would be drawn. The Mac chat still
+            // wraps it in `AgentBubble`, which holds Find's outline.
+            !(PictureRun.isBarePile(of: text)
+                && ReplyLook.drawsBubble(onGlass: onGlass, matchesBubbles: matchesBubbles))
         default: false
         }
     }

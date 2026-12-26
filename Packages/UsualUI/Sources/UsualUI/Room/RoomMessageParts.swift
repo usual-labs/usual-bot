@@ -154,7 +154,7 @@ private struct RoomFileTile: View {
                                 PictureRequest(
                                     source: .gateway(file.name), name: file.name, profile: nil, roomFileID: file.id,
                                     data: data))
-                        ], 0)
+                        ], 0, false)
                 } else if file.kind != .image {
                     opened = Opened(data: data)
                 }

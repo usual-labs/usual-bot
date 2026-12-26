@@ -430,6 +430,8 @@
                         history: DemoChats.history(DemoChats.forge, endingAt: ago(2 * 1440))
                             // A log you pasted went as a file (`PastedText`).
                             + dated(DemoSending.pasteTurn, from: ago(1440 + 120), to: ago(1440 + 118))
+                            // Picture-only piles, older than the screenshots so those stay last (`DemoPictures`).
+                            + dated(DemoPictures.pileTurns, from: ago(1440 + 90), to: ago(1440 + 50))
                             // Yesterday's screenshots, for the picture viewer (`DemoPictures`).
                             + dated(DemoPictures.turn, from: ago(1440 + 40), to: ago(1440 + 30))
                             + dated(forgeChat, from: ago(6), to: ago(2.5)),

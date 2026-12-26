@@ -142,25 +142,11 @@ struct ReplyImage: View {
     @Environment(\.mediaProfile) private var profile
     @Environment(\.openFile) private var openFile
     @Environment(\.pictureViewing) private var pictureViewing
-    @State private var phase = Phase.loading
-
-    enum Phase {
-        case loading
-        case loaded(Data, Image, CGSize)
-        case failed(String)
-    }
-
-    /// Decoded at most this big, for showing in a reply.
-    private static let maxPixels = 1400
-
-    private var cacheKey: String { DecodedImages.key(source, profile: profile, maxPixels: Self.maxPixels) }
+    @State private var phase = ReplyImageLoading.Phase.loading
 
     /// What's shown: an image decoded before draws at once, while `load` confirms it.
-    private var shown: Phase {
-        if case .loading = phase, let cached = DecodedImages.shared.entry(cacheKey) {
-            return .loaded(cached.data, cached.image, cached.pixels)
-        }
-        return phase
+    private var shown: ReplyImageLoading.Phase {
+        ReplyImageLoading.shown(phase, source: source, profile: profile)
     }
 
     var body: some View {
@@ -203,26 +189,64 @@ struct ReplyImage: View {
         } else if let pictureViewing {
             // No file viewer here (the Inbox, a routine's run): the window's picture viewer still is.
             pictureViewing.show(
-                [ChatPicture(PictureRequest(source: source, name: name, profile: profile, data: data))], 0)
+                [ChatPicture(PictureRequest(source: source, name: name, profile: profile, data: data))], 0, false)
         }
     }
 
     private func load() async {
-        let key = cacheKey
+        phase = await ReplyImageLoading.load(source, store: store, profile: profile, phase: phase)
+    }
+}
+
+/// Reads and decodes a reply's picture, from `DecodedImages` when the chat already has it.
+enum ReplyImageLoading {
+    enum Phase {
+        case loading
+        case loaded(Data, Image, CGSize)
+        case failed(String)
+    }
+
+    /// Decoded at most this big, for showing in a reply.
+    static let maxPixels = 1400
+
+    @MainActor static func key(_ source: MediaSource, profile: String?) -> String {
+        DecodedImages.key(source, profile: profile, maxPixels: maxPixels)
+    }
+
+    /// What's shown: an image decoded before draws at once, while `load` confirms it.
+    @MainActor static func shown(_ phase: Phase, source: MediaSource, profile: String?) -> Phase {
+        if case .loading = phase, let cached = DecodedImages.shared.entry(key(source, profile: profile)) {
+            return .loaded(cached.data, cached.image, cached.pixels)
+        }
+        return phase
+    }
+
+    @MainActor static func load(
+        _ source: MediaSource, store: MediaStore?, profile: String?, phase: Phase
+    ) async -> Phase {
+        let key = key(source, profile: profile)
         // Already showing from the cache: nothing to read, and no second layout.
-        if DecodedImages.shared.entry(key) != nil { return }
+        if let cached = DecodedImages.shared.entry(key) {
+            return .loaded(cached.data, cached.image, cached.pixels)
+        }
         do {
             let data = try await MediaLoading.data(source, store: store, profile: profile)
-            guard let decoded = await MediaLoading.decodedAway(data, maxPixels: Self.maxPixels) else {
-                phase = .failed(String(localized: "This isn't an image Usual Bot can show."))
-                return
+            guard let decoded = await MediaLoading.decodedAway(data, maxPixels: maxPixels) else {
+                return .failed(String(localized: "This isn't an image Usual Bot can show."))
             }
             DecodedImages.shared.keep(.init(data: data, image: decoded.image, pixels: decoded.pixels), as: key)
-            phase = .loaded(data, decoded.image, decoded.pixels)
+            return .loaded(data, decoded.image, decoded.pixels)
         } catch {
-            phase = .failed(AppModel.describe(error))
+            return .failed(AppModel.describe(error))
         }
     }
+
+    /// Today's size: the picture's own shape, at most 420 × 360, and no bigger than half its pixels.
+    static func displaySize(pixels: CGSize) -> CGSize {
+        MediaLoading.displaySize(pixels: pixels, limit: CGSize(width: 420, height: 360))
+    }
+
+    static let placeholder = CGSize(width: 280, height: 180)
 }
 
 /// A non-image file in a reply: its name, which opens a PDF or Markdown file in the viewer, and a

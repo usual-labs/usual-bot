@@ -367,7 +367,7 @@ struct AttachmentChips: View {
         guard let pictureViewing, let start = pictures.firstIndex(where: { $0.id == attachment.id }) else {
             return nil
         }
-        return { pictureViewing.show(pictures.map(ChatPicture.init(waiting:)), start) }
+        return { pictureViewing.show(pictures.map(ChatPicture.init(waiting:)), start, false) }
     }
 
     #if os(iOS)
@@ -491,7 +491,7 @@ struct AttachmentTile: View {
         } else if let view {
             view()
         } else if let pictureViewing, let data {
-            pictureViewing.show([ChatPicture(waiting: Attachment(name: name, data: data))], 0)
+            pictureViewing.show([ChatPicture(waiting: Attachment(name: name, data: data))], 0, false)
         }
     }
 

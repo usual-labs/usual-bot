@@ -30,6 +30,12 @@ enum ReplyLook {
             true
         #endif
     }
+
+    /// A reply that is only one pile of pictures has no bubble, wherever a bubble would be drawn.
+    /// A reply with words, or a single picture alone, keeps today's bubble.
+    static func drawsBubble(for blocks: [MarkdownBlock], onGlass: Bool, matchesBubbles: Bool) -> Bool {
+        drawsBubble(onGlass: onGlass, matchesBubbles: matchesBubbles) && !PictureRun.isBarePile(blocks)
+    }
 }
 
 /// An agent's message: as wide as its text. Messages in a row share a corner where they meet.
