@@ -149,6 +149,11 @@ struct MessageBox: View {
     @State private var editorOpen = false
     /// The field's laid-out height, so a wrapped line counts toward the expand icon.
     @State private var fieldHeight: CGFloat = 0
+    #if os(iOS)
+        /// The field's height when Stop's words landed, so a wrapping draft can finish growing
+        /// before the take ends with the keys already up.
+        @State private var fieldHeightWhenWordsLanded: CGFloat = 0
+    #endif
     #if DEBUG
         /// The demo seeds the long draft once.
         @State private var longDraftSeeded = false
@@ -211,7 +216,11 @@ struct MessageBox: View {
         return Self.dictationBar
     }
     /// The bar is drawing this take: the field shows the words, untouchable, with no caret.
-    private var barDraws: Bool { dictationBar && dictation.isActive }
+    /// After Stop's words (`awaitsKeys`) the typing box takes over with the keys still down, so
+    /// the box is at its typing height before the keyboard is asked for.
+    private var barDraws: Bool { dictationBar && dictation.isActive && !dictation.awaitsKeys }
+    /// The take's row: ✕, the bar or the Mac's one line, until Stop's words land on the bar.
+    private var showsTakeRow: Bool { dictation.isActive && !(dictationBar && dictation.awaitsKeys) }
     /// The Mac's take, on the box's one row: ✕ in `+`'s place, the words in the field, and how
     /// long and how loud beside Stop and Send.
     private var lineDraws: Bool { !dictationBar && dictation.isActive }
@@ -394,11 +403,16 @@ struct MessageBox: View {
                     Task { @MainActor in
                         withAnimation(barMotion) {
                             open = keyboardUp && focused
-                            if !starts { dictation.keysUp() }
                         }
                         // Outside the animation: a take starts at once (`listen(in:)`).
                         if starts, pendingTake.startsOnKeysDown(in: here) { listen(in: here) }
                     }
+                }
+                // The take ends once the keys have finished rising, so the typing box keeps the
+                // height it settled at while they move. Ending as soon as they start grew the
+                // field mid-rise. A wrapping field that hasn't taken that height yet waits for it.
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    if dictation.awaitsKeys { dictation.keysUp() }
                 }
                 // Keys that never moved (none were up yet) don't hold the take.
                 .task(id: pendingTake.keysDownIn) {
@@ -507,8 +521,26 @@ struct MessageBox: View {
                     }
                 #endif
             }
-            // Stop on the bar: the words are in, so the keys come up to edit them.
-            .onChange(of: dictation.awaitsKeys) { _, waits in if dictationBar, waits { focused = true } }
+            // Stop on the bar: the words are in. The typing box takes its height with the keys
+            // still down; the keys are asked for on the next turn, once that layout has committed.
+            .onChange(of: dictation.awaitsKeys) { _, waits in
+                guard dictationBar, waits else { return }
+                #if os(iOS)
+                    boxLanding?.atOnce = true
+                    fieldHeightWhenWordsLanded = fieldHeight
+                #endif
+                Task { @MainActor in
+                    await Task.yield()
+                    focused = true
+                }
+            }
+            #if os(iOS)
+                // Keys already up: they won't rise, so the take ends once the field has wrapped.
+                .onChange(of: fieldHeight) { _, height in
+                    guard dictation.awaitsKeys, keyboardUp, focused else { return }
+                    if height > fieldHeightWhenWordsLanded + 1 { dictation.keysUp() }
+                }
+            #endif
             .onChange(of: dictation.sending != nil) { _, sending in
                 if sending {
                     AccessibilityNotification.Announcement(String(localized: "Sending")).post()
@@ -650,10 +682,10 @@ struct MessageBox: View {
                         ZStack {
                             attachButton(attaching)
                                 .testFrame("attach")
-                                .opacity(dictation.isActive ? 0 : 1)
-                                .allowsHitTesting(!dictation.isActive)
-                                .accessibilityHidden(dictation.isActive)
-                            if dictation.isActive {
+                                .opacity(showsTakeRow ? 0 : 1)
+                                .allowsHitTesting(!showsTakeRow)
+                                .accessibilityHidden(showsTakeRow)
+                            if showsTakeRow {
                                 cancelButton
                                     .opacity(DictationBar.offersCancel(talking: fingerHold) ? 1 : 0)
                                     .allowsHitTesting(DictationBar.offersCancel(talking: fingerHold))
@@ -663,7 +695,7 @@ struct MessageBox: View {
                         .modifier(DictationBar.Slot(row: rowKey))
                         .layoutValue(key: ComposerLayout.RoleKey.self, value: .leading)
                         if barDraws { fill(shifted: true) }
-                    } else if dictation.isActive {
+                    } else if showsTakeRow {
                         // ✕, then your voice, then Stop and Send.
                         cancelButton
                             .opacity(DictationBar.offersCancel(talking: fingerHold) ? 1 : 0)
@@ -684,8 +716,20 @@ struct MessageBox: View {
                     }
                     ZStack(alignment: .leading) {
                         field
+                            .opacity(dictationBar && dictation.awaitsKeys ? 0 : 1)
+                        // An unfocused field stays one line tall until it takes the keys. After
+                        // Stop, this sizes the box to the draft's wrap with the keys still down.
+                        if dictationBar, dictation.awaitsKeys {
+                            Text(text)
+                                .scaledFont(size: Self.fontSize)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.leading, fieldLeading)
+                                .padding(.vertical, Self.fieldPadding)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
                         // The Mac says "Preparing…" beside Stop (`DictationStatus`).
-                        if dictation.isActive, showsBarCaption {
+                        if showsTakeRow, showsBarCaption {
                             // Only ever in a take: it goes as the words come, never beside them.
                             // A hold's caption is there at once, with no fade, and wraps.
                             DictationHint(
@@ -702,7 +746,7 @@ struct MessageBox: View {
                         }
                     }
                     // Words first for VoiceOver, then ✕, your voice, Stop and Send.
-                    .accessibilitySortPriority(dictation.isActive ? 2 : 0)
+                    .accessibilitySortPriority(showsTakeRow ? 2 : 0)
                     buttons
                         .modifier(DictationBar.Slot(row: rowKey))
                         .layoutValue(key: ComposerLayout.RoleKey.self, value: .trailing)
@@ -1006,7 +1050,7 @@ struct MessageBox: View {
             #endif
             .scaledFont(size: Self.fontSize)
             // The bar's field has every line, shown from its end (`FieldWords`).
-            .lineLimit(barDraws ? 1...1000 : 1...8)
+            .lineLimit(barDraws || dictation.awaitsKeys ? 1...1000 : 1...8)
             #if os(macOS)
                 // Wrapping lines are 18 pt and Return lines 19, so the eight-line clip can show a
                 // strip of a ninth wrapped line. Keep the clip eight whole lines of this field.
