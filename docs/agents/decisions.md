@@ -183,7 +183,7 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   sidebar's preview; without that kind it would read as a message of yours. A card is a note, not
   news: no notification, no unread, and it ends another Bot's folded exchange rather than joining
   it. Rooms have neither cards nor reactions: both belong to one Bot's session.
-- **On the Mac the message box's mic stays beside Send when there's a draft** (December 2026). Empty, the corner is the mic alone; with text or files, Send takes the corner and the mic sits just left of it, as on iPhone. A call starts from the Bot's profile or the menu of its name, not from the box.
+- **On the Mac the message box's mic stays beside Send when there's a draft** (December 2026). Empty, the corner is the mic alone; with text or files, Send takes the corner and the mic sits just left of it, as on iPhone. While a reply runs and the box is empty, Stop has the corner; it was on the line above the box for a day, which the developer found the wrong place. A call starts from the Bot's profile or the menu of its name, not from the box.
 - **Send while a reply runs still steers; Queue is the second button.** The official app follows
   Hermes's `display.busy_input_mode`, whose default is `interrupt` (the terminal's is `queue`).
   Following either would change what Send has always done here without anyone asking, and

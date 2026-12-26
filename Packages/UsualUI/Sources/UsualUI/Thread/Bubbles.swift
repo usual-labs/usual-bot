@@ -291,41 +291,21 @@ struct WorkingWords: View {
 }
 
 #if os(macOS)
-    /// Mac chat: while a reply runs, what the Bot is doing, with Stop at the end. The words wrap
-    /// rather than cut; VoiceOver still hears them from the transcript's working row.
+    /// Mac chat: while a reply runs, what the Bot is doing, over the message box; Stop is in the
+    /// box. The words wrap rather than cut; VoiceOver hears them from the transcript's working row.
     struct ReplyLine: View {
         let words: WorkingRow.Words
-        /// Today's Stop hint: the box named who it stops.
-        let hint: String
-        let stop: () -> Void
 
         var body: some View {
-            HStack(alignment: .center, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(words.text)
-                        .scaledFont(size: 13)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let since = words.since { ReplyElapsed(since: since) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityHidden(true)
-                Button(action: stop) {
-                    Text("Stop")
-                        .scaledFont(size: 13, weight: .medium)
-                        .foregroundStyle(Theme.ink)
-                        .zoomedFrame(width: 62, height: 24)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(Theme.secondaryInk, lineWidth: 1)
-                        }
-                }
-                .buttonStyle(.clickable)
-                .accessibilityLabel(Text("Stop"))
-                .tip("Stop", shortcut: .stop, hint: false)
-                .accessibilityHint(Text(verbatim: TipShortcut.said(hint, .stop.spoken())))
-                .testFrame("stop")
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(words.text)
+                    .scaledFont(size: 13)
+                    .foregroundStyle(Theme.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let since = words.since { ReplyElapsed(since: since) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityHidden(true)
             .zoomedFrame(minHeight: 32)
             .testFrame("replyLine")
         }
