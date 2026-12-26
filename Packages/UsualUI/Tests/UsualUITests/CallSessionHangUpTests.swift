@@ -277,6 +277,30 @@ struct CallSessionHangUpTests {
         #expect(holds == 0, "the hold stayed taken after the call failed")
     }
 
+    @Test func aFailureDropsTheHoldWithoutTheTray() async throws {
+        let engine = FakeCall(phase: .listening)
+        let session = CallSession(engine: engine)
+        var holds = 0
+        let hold = CallLinkHold(begin: { holds += 1 }, end: { holds -= 1 })
+        session.holdLink(hold)
+        #expect(holds == 1)
+        engine.phase = .failed("The microphone stopped.")
+        try await poll("the hold to drop without the tray") { holds == 0 }
+    }
+
+    @Test func aRetryThatBecomesLiveTakesTheHoldAgain() async throws {
+        let engine = FakeCall(phase: .listening)
+        let session = CallSession(engine: engine)
+        var holds = 0
+        let hold = CallLinkHold(begin: { holds += 1 }, end: { holds -= 1 })
+        session.holdLink(hold)
+        engine.phase = .failed("The microphone stopped.")
+        try await poll("the hold to drop") { holds == 0 }
+        engine.phase = .listening
+        try await poll("the hold to return") { holds == 1 }
+        session.finish()
+    }
+
     @Test func endingTheCallLetsTheLinkHoldGo() {
         let engine = FakeCall(phase: .listening)
         let session = CallSession(engine: engine)

@@ -159,7 +159,6 @@ final class LiveCall: CallEngine {
             return
         }
         run("start()")
-        heardPage()
     }
 
     fileprivate func received(_ message: [String: Any]) {
@@ -170,7 +169,6 @@ final class LiveCall: CallEngine {
             Task { await exchange(sdp) }
         case "started":
             if phase == .starting { phase = .listening }
-            heardPage()
         case "heartbeat":
             heardPage()
         case "level":
@@ -246,7 +244,7 @@ final class LiveCall: CallEngine {
             if phase != .ended, reason != "close_requested" {
                 phase = .failed(
                     CallAway.isAway
-                        ? CallAway.endedWhileLocked
+                        ? CallAway.pageStopped()
                         : String(localized: "The call ended (\(reason))."))
             }
         case "micmuted", "micended":
@@ -309,11 +307,11 @@ final class LiveCall: CallEngine {
         guard phase != .ended else { return }
         if case .failed = phase { return }
         guard let lastPageBeat, now().timeIntervalSince(lastPageBeat) >= Self.pageSilence else { return }
-        fail(CallAway.endedWhileLocked)
+        fail(CallAway.pageStopped())
     }
 
     /// WebKit killed the page: it cannot post that the call ended.
-    func pageDied() { fail(CallAway.endedWhileLocked) }
+    func pageDied() { fail(CallAway.pageStopped()) }
 
     /// The call can't go on: says why, ends it, and leaves the engine choice to the person.
     private func fail(_ message: String) {

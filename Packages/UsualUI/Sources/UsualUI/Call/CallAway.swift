@@ -8,11 +8,19 @@ import Foundation
 /// iPhone: whether a call is off the screen (locked, or another app in front). The Mac never
 /// treats a call as away this way: a Mac call still ends when the app goes to the background.
 enum CallAway {
+    #if DEBUG
+        /// Tests set this. Production leaves it `nil`.
+        nonisolated(unsafe) static var awayForTesting: Bool?
+    #endif
+
     static var isAway: Bool {
+        #if DEBUG
+            if let awayForTesting { return awayForTesting }
+        #endif
         #if os(iOS)
-            UIApplication.shared.applicationState != .active
+            return UIApplication.shared.applicationState != .active
         #else
-            false
+            return false
         #endif
     }
 
@@ -24,6 +32,15 @@ enum CallAway {
     /// Why `keepListening()` gave up: today's sentence on screen, the locked one while away.
     static func microphoneStopped() -> String {
         isAway ? endedWhileLocked : CallAudio.stopped
+    }
+
+    /// GPT-Live's page stopped answering. The locked wording only when the app was away then.
+    static var stoppedResponding: String {
+        String(localized: "The call stopped responding and was ended.")
+    }
+
+    static func pageStopped() -> String {
+        isAway ? endedWhileLocked : stoppedResponding
     }
 }
 

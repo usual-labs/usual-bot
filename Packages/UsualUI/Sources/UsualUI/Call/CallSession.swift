@@ -125,6 +125,7 @@ final class CallSession {
         call.end()
         engineProblem = nil
         call = engine
+        watchEngine()
     }
 
     /// The engine setting changed: end this call and start one with the new engine. The clock
@@ -154,14 +155,36 @@ final class CallSession {
         await startCall(generation)
     }
 
-    /// What the view saw the engine's phase become. A call that is no longer live (failed, or
-    /// failed to start) lets the gateway hold go at once; the tray can stay up to say why.
+    /// What the view saw the engine's phase become. The hold itself follows the engine from
+    /// `syncHold()`, which does not need the tray: a locked phone may not run the view's callback.
     func phaseChanged(_ phase: VoiceCall.Phase) {
         cardsBefore = phase == .thinking ? cards : nil
         clock.take(phase, at: hooks.now())
-        switch phase {
-        case .failed, .ended: releaseHeldLink()
-        case .starting, .listening, .thinking, .speaking: break
+        syncHold()
+    }
+
+    /// Drops the hold when the call is no longer live, and takes it again when a retry is live.
+    func syncHold() {
+        guard !isOver else { return }
+        switch call.phase {
+        case .failed, .ended:
+            releaseHeldLink()
+        case .listening, .thinking, .speaking:
+            if let linkHold { holdLink(linkHold) }
+        case .starting:
+            break
+        }
+    }
+
+    /// Watches the engine so a failure while the tray is not updating still drops the hold.
+    private func watchEngine() {
+        withObservationTracking {
+            _ = call.phase
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.syncHold()
+                self?.watchEngine()
+            }
         }
     }
 
@@ -208,6 +231,7 @@ final class CallSession {
     /// Counts this call toward the background link hold, once.
     func holdLink(_ hold: CallLinkHold) {
         linkHold = hold
+        watchEngine()
         guard !holdingLink else { return }
         switch call.phase {
         case .failed, .ended: return
