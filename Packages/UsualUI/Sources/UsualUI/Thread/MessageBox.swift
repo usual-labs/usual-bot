@@ -10,10 +10,9 @@ import SwiftUI
 /// The rounded message box shared by chats and rooms: a growing text field, Send, and Stop while
 /// something runs and the box is empty. In rooms, typing `@` suggests members to mention. On
 /// iPhone a chat's box opens up while you type: the text gets its own row, and its buttons a row
-/// below it. Text that wraps keeps that layout with the keys down too. On iPhone the mic stays
-/// beside Send with text in the box, as in Grok's app. On the Mac the mic gives way to Send once
-/// there's something to send, and a call starts from the Bot's profile. The chat's model, thinking
-/// and context are in the agent's profile.
+/// below it. Text that wraps keeps that layout with the keys down too. On iPhone and on the Mac
+/// the mic stays beside Send with text in the box, as in Grok's app. A call starts from the Bot's
+/// profile on the Mac. The chat's model, thinking and context are in the agent's profile.
 struct MessageBox: View {
     /// The chat or room this box writes to. The Mac shows the next one in the same pane, and the
     /// box goes with it.
@@ -312,7 +311,7 @@ struct MessageBox: View {
     #endif
     private var fieldLeading: CGFloat { expanded ? Self.expandedLeading : (attaching == nil && !lineDraws ? 12 : 0) }
 
-    /// Mac chat: Stop lives on the reply line, so the box keeps the mic or Send.
+    /// Mac chat: Stop lives on the reply line, so the box keeps the mic and Send.
     private var hidesStop: Bool {
         #if os(macOS)
             replyWords != nil
@@ -1140,10 +1139,9 @@ struct MessageBox: View {
         }
     #endif
 
-    /// The mic, then Stop or Send (iPhone: the call button while the box is empty). On the Mac
-    /// the mic gives way to Send once there's something to send, and a take keeps both. On
-    /// iPhone the mic stays with text in the box, as in Grok's app: dictating adds to what's
-    /// there. A call holds the microphone meanwhile.
+    /// The mic, then Stop or Send (iPhone: the call button while the box is empty). The mic
+    /// stays with text or files in the box: dictating adds to what's there. A call holds the
+    /// microphone meanwhile.
     private var buttons: some View {
         HStack(spacing: 6) {
             if voiceNotes.isRecording {
@@ -1166,16 +1164,9 @@ struct MessageBox: View {
         }
     }
 
-    /// Mac: the mic while the box is empty, and through a take. iPhone, and a Mac test of its
-    /// bar (`dictationBar`): always, beside Send.
+    /// The mic, beside Send once there's something to send.
     @ViewBuilder private var cornerMic: some View {
-        #if os(macOS)
-            if dictationBar || dictation.isActive || (hasNothingToSay && !hasAttachments) {
-                micButton
-            }
-        #else
-            micButton
-        #endif
+        micButton
     }
 
     @ViewBuilder private var micButton: some View {
@@ -1213,7 +1204,7 @@ struct MessageBox: View {
         } else if !inCall, hasNothingToSay, !hasAttachments, !dictation.isActive {
             // iPhone: in a chat, the call button holds the spot Send takes over once there's
             // something to send. The Mac starts a call from the Bot's profile, and the mic holds
-            // this spot while the box is empty.
+            // this spot while the box is empty, then sits left of Send.
             #if os(iOS)
                 if let startCall, !isRunning {
                     CallStartButton(action: startCall)

@@ -529,7 +529,7 @@ sending also puts the keyboard away; tap the message box to write again.
   don't show branches.
 - **Stop and steer.** While a reply runs, the send button becomes Stop, and ⌘. stops it even once
   you've started typing (on the Mac it's also View ▸ Stop Reply). On the Mac a chat shows a line
-  above the box with what the Bot is doing and **Stop**; the box keeps the mic or Send. Or just
+  above the box with what the Bot is doing and **Stop**; the box keeps the mic beside Send. Or just
   send another message: it steers the running turn instead of waiting for it.
 - **Queue a message for later.** To have a message wait instead, type it while a reply runs and
   choose **Queue** beside Send (on the Mac, ⌥Return). It's sent as a message of its own when the
@@ -919,8 +919,8 @@ Bot's name above the chat):
 ## Dictation and voice calls
 
 - **Dictation.** Tap the mic beside Send and speak; your words go after anything already in the
-  box. On the Mac, choose **Dictate** in the **+** menu, or press ⌘D, with text already in the box
-  too. On iPhone the keyboard goes down, and your words appear as you talk, recognised on
+  box. On the Mac the mic stays in the box when there's a draft; **Dictate** is also in the **+**
+  menu, and ⌘D starts it too. On iPhone the keyboard goes down, and your words appear as you talk, recognised on
   the device when it can, above a row of ✕, the bars of your voice, Stop and Send. The first few
   times, the empty box says **Stop to edit. ✕ to discard.** The box grows a
   line at a time up to three, then shows the newest. **Preparing…** shows until the
