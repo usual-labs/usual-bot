@@ -512,8 +512,8 @@ sending also puts the keyboard away; tap the message box to write again.
   WebM) can still be shared.
 - **While the Bot works.** It says what it's doing: reading, running a command, waiting on its
   provider or summarising the chat, with how long it has been at it. On the Mac that's the line
-  under the Bot's name at the top of the chat, and anything the Bot says as it thinks shows in the
-  conversation as part of its reply; on iPhone it's the line under your message. In the Advanced view, if it
+  under the Bot's name at the top of the chat, in a few words such as "Running a command"; on
+  iPhone it's the line under your message. In the Advanced view, if it
   keeps a to-do list or hands work to helpers, a line such as "2 of 5 done" or "2 helpers working" shows that; click it to
   see each one. A helper left working in the background stays listed after the reply until it
   finishes, and the Bot's row in the list says how many helpers are working.

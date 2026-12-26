@@ -254,24 +254,10 @@ struct WorkingRow: View {
         return words
     }
 
-    /// The Mac header's words for a running reply (`NameLine.reply`): the same plain verbs
-    /// without "…", never the Bot's reasoning, which the conversation shows as reply text
-    /// (`TurnThoughts`), nor a tool's name.
-    nonisolated static func plainWords(for state: ThreadState) -> Words {
-        Words(text: plainActivity(in: state), since: state.replyBegan)
-    }
-
-    private nonisolated static func plainActivity(in state: ThreadState) -> String {
-        if !state.draft.isEmpty { return String(localized: "Typing") }
-        if let status = state.live.status { return status.trimmingSuffix("…") }
-        // A step still running, though the helpers' or the to-do list's line came after it.
-        for item in state.items.reversed() {
-            if case .user = item.content { break }
-            if case .activity(let steps) = item.content, let step = steps.last(where: { $0.state == .running }) {
-                return ActivitySummary.doing(step.name, naming: false)
-            }
-        }
-        return String(localized: "Thinking")
+    /// The Mac header's words for a running reply (`NameLine.reply`), from `ReplyState`: never
+    /// the Bot's reasoning, a tool's name or a wait line's words.
+    nonisolated static func plainWords(for state: ThreadState, needsYou: Bool = false) -> Words {
+        Words(text: ReplyState.of(state, needsYou: needsYou).words, since: state.replyBegan)
     }
 
     private nonisolated static func activity(in state: ThreadState) -> Words {
@@ -307,12 +293,6 @@ struct WorkingWords: View {
 
     var body: some View {
         Text(text).scaledFont(size: 13).lineLimit(1, accessibility: 3).foregroundStyle(Theme.secondaryInk)
-    }
-}
-
-extension String {
-    fileprivate func trimmingSuffix(_ suffix: String) -> String {
-        hasSuffix(suffix) ? String(dropLast(suffix.count)) : self
     }
 }
 

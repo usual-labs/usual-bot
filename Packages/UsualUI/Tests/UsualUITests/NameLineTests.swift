@@ -91,4 +91,25 @@ struct ReplyNameLineTests {
         state.apply(event("message.delta", ["text": "Hel"]))
         #expect(WorkingRow.plainWords(for: state).text == "Typing")
     }
+
+    /// Hermes's wait line names the provider and the error after its fixed start: the header says
+    /// only that the Bot waits.
+    @Test func aProvidersWaitIsJustWaiting() {
+        var state = ThreadState()
+        state.sendLocally("Hi")
+        state.apply(event("thinking.delta", ["text": "⏳ Waiting on provider response (Acme overloaded: try later)"]))
+        #expect(state.live.status != nil)
+        #expect(WorkingRow.plainWords(for: state).text == "Waiting")
+        #expect(WorkingRow.plainWords(for: state, needsYou: true).text == "Waiting on you")
+    }
+
+    /// Every outcome, both ways the tools can read: at most three words, no "…".
+    @Test func eachStateIsAFewPlainWords() {
+        let tools: [ReplyState.Tool] = [.read, .edit, .run, .search, .web, .phone, .other]
+        let all: [ReplyState] = [.typing, .thinking, .waiting, .summarising, .needsYou] + tools.map { .tool($0) }
+        for state in all {
+            let words = state.words
+            #expect(words.split(separator: " ").count <= 3 && !words.contains("…"), "\(words)")
+        }
+    }
 }

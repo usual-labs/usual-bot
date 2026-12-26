@@ -72,8 +72,7 @@ enum ActivitySummary {
     }
 
     /// What using a tool looks like while it runs.
-    /// `naming: false`: a tool of another kind is "Using a tool", without its name.
-    static func doing(_ tool: String, naming: Bool = true) -> String {
+    static func doing(_ tool: String) -> String {
         switch category(of: tool) {
         case .read: return String(localized: "Reading")
         case .edit: return String(localized: "Editing")
@@ -82,7 +81,6 @@ enum ActivitySummary {
         case .web: return String(localized: "Browsing the web")
         case .other:
             if tool.hasPrefix("mobile_") { return String(localized: "Asking your iPhone") }
-            if !naming { return String(localized: "Using a tool") }
             return String(localized: "Using \(tool.replacingOccurrences(of: "_", with: " "))")
         }
     }

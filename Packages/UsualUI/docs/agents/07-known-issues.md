@@ -817,12 +817,6 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
 
 ## Message box
 
-- **Mac: the Bot's reasoning is kept only by the conversation that saw it** (`TurnThoughts`). It
-  is view state, heard as `live.thought` changes, because Hermes clears the reasoning on the next
-  tool or reply word and keeps none in history. A chat not on screen while the Bot reasoned, a
-  reload, or a restart has no such line. A test that sets up a turn before showing the chat has to
-  send the reasoning after the view appears, or after the last `tool.start`, which clears it.
-
 - **On Mac, Return can commit marked text and fire `onSubmit` in the same press.** By then the
   field editor has cleared its mark. Check the editor in the box's own window at key-down and
   leave that Return to the input method. Sending from `onSubmit` as well sends the draft early.

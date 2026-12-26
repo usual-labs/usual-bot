@@ -1044,15 +1044,18 @@ read at Hermes `2bd378ed1b`.
   verb. Only that shape counts as a mood (`LiveActivity.Mood`), so other text on the event isn't
   shown. Rooms keep "X is replying…": their events don't carry a member's mood.
   `tool.generating` and `tool.output_risk` are ignored.
-- **Mac chat: the header says the verb, the conversation says the reasoning.** While a reply runs,
-  the line under the Bot's name is a plain verb and the time (`WorkingRow.plainWords`: no mood
-  face, no tool name, no reasoning). The bar's line is always there, so the name doesn't move; a
-  long one stops at the bar's edge. The reasoning's newest line (`reasoning.delta`, so only with
-  `show_reasoning` on) is drawn as reply text under the message it followed (`TurnThoughts`), and
-  stays there after the reply: Hermes clears it as the turn moves on, and a line that went with it
-  made the chat jump. It's live only, since history has no reasoning, so a reload or a restart
-  drops it. Stop is the box's corner button for the whole reply, draft or not. Rooms keep their
-  plain Stop and have no reasoning to show; iPhone and the ⌥Space panel keep the working row.
+- **Mac chat: the header says a plain state, and the reasoning shows nowhere.** The owner, on the
+  reasoning line that wrapped above the box: it "doesn't feel like it's providing any value";
+  something that says work is happening is enough (December 2026). While a reply runs, the line
+  under the Bot's name is a `ReplyState` and the time: a closed set of at most three words, so no
+  text the model or a tool wrote can reach it. Not `live.thought`, and not `live.status` either:
+  that's ours while Hermes summarises, otherwise Hermes's wait line (`thinking.delta`), which is
+  matched only by its start and goes on in the provider's or the error's words, so it reads
+  "Waiting". Whether tools read as their verbs or all as "Working" is one flag
+  (`ReplyState.namesTools`), still to be settled. The bar's line is always there, so the name
+  doesn't move; a long one stops at the bar's edge. Stop is the box's corner button for the
+  whole reply, draft or not. Rooms keep their plain Stop and "X is replying…"; iPhone and the
+  ⌥Space panel keep the working row, which shows the reasoning's newest line.
 
 ## Reply times
 

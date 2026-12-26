@@ -443,8 +443,7 @@ struct ThreadPane: View {
     private var replyWords: WorkingRow.Words? {
         #if os(macOS)
             guard let thread, thread.state.isRunning else { return nil }
-            if thread.activity == .needsYou { return WorkingRow.Words(text: String(localized: "Waiting on you")) }
-            return WorkingRow.plainWords(for: thread.state)
+            return WorkingRow.plainWords(for: thread.state, needsYou: thread.activity == .needsYou)
         #else
             nil
         #endif

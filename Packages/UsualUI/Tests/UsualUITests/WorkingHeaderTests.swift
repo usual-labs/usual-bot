@@ -6,9 +6,9 @@
     @testable import HermesKit
     @testable import UsualUI
 
-    /// Mac chat: while a reply runs, the line under the Bot's name says what it is doing, Stop is
-    /// the box's corner button, and what the Bot says as it works is reply text in the
-    /// conversation. Nothing sits above the box.
+    /// Mac chat: while a reply runs, the line under the Bot's name says what it is doing in a
+    /// fixed few words, and Stop is the box's corner button. The Bot's reasoning shows nowhere,
+    /// and nothing sits above the box.
     ///
     /// One window, as `ThreadPane` hosts a chat. Stop is pressed through the button's
     /// accessibility action, not a mouse click: a click here waits on AppKit's tracking.
@@ -75,7 +75,9 @@
             let contact = try #require(model.contacts.first { $0.id == "ops" })
             let thread = model.thread(for: contact)
             try #require(thread.state.isRunning)
-            try #require(thread.state.live.thought != nil, "the demo's Ops says what it's doing")
+            // Ops's reasoning, as Hermes sends it with `show_reasoning` on, after its command started.
+            thread.apply(event("reasoning.delta", ["text": .string(Self.thought)]))
+            try #require(thread.state.live.thought != nil)
             try show("ops")
             try await wait("the header and the box") {
                 frames.each["replyStatus"] != nil && frames.each["boxStop"] != nil && frames.each["mic"] != nil
@@ -94,7 +96,8 @@
             // VoiceOver reads it with the name, and not what the Bot said.
             let heard = elements { $0.hasPrefix(contact.name) && $0.contains("Running a command") }
             #expect(!heard.isEmpty, "VoiceOver doesn't hear the verb with the name")
-            #expect(heard.allSatisfy { !($0.accessibilityLabel?() ?? "").contains("/var") })
+            // The reasoning is nowhere: not on screen, not for VoiceOver.
+            #expect(elements { $0.contains("splitting the plan") }.isEmpty, "VoiceOver hears the reasoning")
 
             // Stop: the corner button, filled, the size of Send, right of the mic.
             let stop = try #require(frames.each["boxStop"])
@@ -104,10 +107,7 @@
             #expect(frames.each["send"] == nil)
             #expect(!elements { $0 == "Stop" }.isEmpty, "no button VoiceOver calls Stop")
 
-            // The Bot's words are in the conversation, above the box.
-            let thought = try #require(frames.each["thought"], "the reasoning isn't in the conversation")
             let box = try #require(frames.each["messageBox"])
-            #expect(thought.maxY <= box.minY, "thought \(thought) box \(box)")
 
             let button = try #require(elements { $0 == "Stop" }.first)
             _ = button.accessibilityPerformPress?()
@@ -120,7 +120,7 @@
         }
 
         /// The box keeps its height through a reply, the conversation's bottom with it, and the
-        /// reply lands under what the Bot said as it worked.
+        /// bar and the name don't move.
         @Test func nothingJumpsAsAReplyStartsAndEnds() async throws {
             let contact = try #require(model.contacts.first { $0.id == "atlas" })
             let thread = model.thread(for: contact)
@@ -133,20 +133,16 @@
 
             thread.state.sendLocally("Draft the plan for Forge.")
             thread.apply(event("reasoning.delta", ["text": .string(Self.thought)]))
-            try await wait("the reply's status and words") {
-                frames.each["replyStatus"] != nil && frames.each["thought"] != nil
-            }
+            try await wait("the reply's status") { frames.each["replyStatus"] != nil }
             let during = try #require(frames.each["messageBox"])
-            let working = try #require(frames.each["thought"])
             let workingName = try #require(frames.each["name"])
             let workingHeader = try #require(frames.each["header"])
+            #expect(elements { $0.contains("splitting the plan") }.isEmpty, "VoiceOver hears the reasoning")
             thread.apply(event("tool.start", ["tool_id": "t1", "name": "terminal", "context": "ls"]))
-            try await wait("the verb") { frames.each["thought"] != nil }
 
             thread.apply(event("message.complete", ["text": "The plan is in Forge's chat."]))
             try await wait("the reply to end") { !thread.state.isRunning && frames.each["replyStatus"] == nil }
             let after = try #require(frames.each["messageBox"])
-            let ended = try #require(frames.each["thought"], "the Bot's words left the conversation")
 
             #expect(before == during, "box before \(before) during \(during)")
             #expect(during == after, "box during \(during) after \(after)")
@@ -155,9 +151,6 @@
             #expect(idleName.minX == workingName.minX && idleName.minY == workingName.minY)
             #expect(idleName.height == workingName.height, "name idle \(idleName) working \(workingName)")
             #expect(frames.each["header"] == idleHeader)
-            // Measured, for the record: how far the words moved as the reply landed.
-            print("WorkingHeader: thought \(working.minY) -> \(ended.minY) (\(ended.minY - working.minY))")
-            #expect(ended.minY <= working.minY, "the words moved down as the reply landed")
         }
     }
 
