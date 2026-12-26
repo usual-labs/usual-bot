@@ -1,6 +1,12 @@
 import HermesKit
 import SwiftUI
 
+#if os(iOS)
+    import UIKit
+#elseif os(macOS)
+    import AppKit
+#endif
+
 /// The rounded message box shared by chats and rooms: a growing text field, Send, and Stop while
 /// something runs and the box is empty. In rooms, typing `@` suggests members to mention. On
 /// iPhone a chat's box opens up while you type: the text gets its own row, and its buttons a row
@@ -140,6 +146,14 @@ struct MessageBox: View {
     @State private var afterTake: Contact.ID?
     /// Mac: the conversation whose field measures taller than one line (`wrapIfTall`).
     @State private var tallIn: Contact.ID?
+    /// The larger editor is open: same draft, same caret, same attachments.
+    @State private var editorOpen = false
+    /// The field's laid-out height, so a wrapped line counts toward the expand icon.
+    @State private var fieldHeight: CGFloat = 0
+    #if DEBUG
+        /// The demo seeds the long draft once.
+        @State private var longDraftSeeded = false
+    #endif
 
     #if os(iOS)
         /// Larger than the Mac's, for thumbs: 34 pt buttons in 6 pt of padding. They grow with the
@@ -310,6 +324,11 @@ struct MessageBox: View {
     var body: some View {
         // One container: the menus above the box, the box and its glass buttons are drawn together.
         GlassEffectContainer(spacing: 0) { stack }
+            #if os(macOS)
+                .opacity(editorOpen ? 0 : 1)
+                .allowsHitTesting(!editorOpen)
+                .accessibilityHidden(editorOpen)
+            #endif
             #if os(macOS)
                 // Overlay after the field, so Tab reaches Stop after it. The words wrap, so the
                 // line's height is measured rather than fixed.
@@ -560,6 +579,22 @@ struct MessageBox: View {
             .onChange(of: commands?.prefill, initial: true) { takePrefill() }
             // Left for the window you're at, which may come to the front after it was set.
             .onChange(of: appearsActive) { _, active in if active { takePrefill() } }
+            .modifier(DraftEditorPresenter(open: $editorOpen, editor: { draftEditor }, close: closeEditor))
+            .onAppear { seedLongDraft() }
+            #if os(macOS)
+                .focusedSceneValue(
+                    \.openDraftEditor,
+                    focused && !editorOpen
+                        ? OpenDraftEditorCommand(open: { openEditor() }) : nil
+                )
+                .onKeyPress(keys: [KeyEquivalent("e")], phases: .down) { press in
+                    guard press.modifiers.contains(.command), press.modifiers.contains(.option), focused,
+                        !editorOpen
+                    else { return .ignored }
+                    openEditor()
+                    return .handled
+                }
+            #endif
     }
 
     /// Takes the text Edit or Siri left for this chat's box: ahead of a draft,
@@ -728,6 +763,18 @@ struct MessageBox: View {
             #else
                 .modifier(TrayAbove(tray: tray, grows: false, height: .constant(0)))
             #endif
+            // Inside the box's glass: on iPhone an overlay after `glassEffect` is in the
+            // accessibility tree and never drawn.
+            .overlay(alignment: .topTrailing) {
+                if expandShows {
+                    DraftExpandButton(action: openEditor)
+                        .offset(
+                            x: DraftExpandButton.target / 2 - DraftExpandButton.fromTrailing,
+                            y: DraftExpandButton.fromTop - DraftExpandButton.target / 2
+                        )
+                        .testFrame("expandDraft")
+                }
+            }
             #if os(macOS)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: cornerRadius))
                 .overlay {
@@ -1052,7 +1099,11 @@ struct MessageBox: View {
                 // Clear of the scroll knob, and as far from the box's edge as the leading side.
                 .padding(.trailing, expanded ? 8 : 0)
             #endif
+            #if os(iOS)
+                .padding(.trailing, expandShows ? DraftExpandButton.extraTrailing : 0)
+            #endif
             .padding(.vertical, Self.fieldPadding)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { fieldHeight = $0 }
             #if os(macOS)
                 // One line of text is 26 pt tall here at actual size. Measured afresh for each
                 // conversation: going from one wrapped draft to another changes nothing here.
@@ -1069,6 +1120,8 @@ struct MessageBox: View {
                 }
                 .fieldScrollKnob()
                 .inlinePredictions()
+            #else
+                .phoneFieldScrollIndicator()
             #endif
     }
 
@@ -1633,6 +1686,219 @@ struct MessageBox: View {
         replaceText(with: words.joined(separator: " ") + " ")
         focused = true
     }
+
+    /// Five laid-out lines, not while a take or a call has the box.
+    private var expandShows: Bool {
+        let line: CGFloat = {
+            #if os(iOS)
+                21.47
+            #else
+                19
+            #endif
+        }()
+        let laid = DraftExpand.lines(fieldHeight: fieldHeight, lineHeight: line)
+        // Hard breaks count even before the field has been measured; wrapping still raises `laid`.
+        let hard = text.split(separator: "\n", omittingEmptySubsequences: false).count
+        let lines = max(laid, hard)
+        let taking = dictation.isActive || voiceNotes.isRecording || inCall || talking
+        return DraftExpand.shows(lines: lines, taking: taking) && !text.isEmpty
+    }
+
+    private func openEditor() {
+        guard !editorOpen else { return }
+        #if os(macOS)
+            DraftEditorCaret.last = nil
+        #endif
+        editorOpen = true
+        focused = false
+    }
+
+    private func closeEditor() {
+        // Focusing the box selects its whole draft. Put the caret back where the editor left it,
+        // with any selection collapsed to its end, and scroll so that caret is on screen.
+        #if os(macOS)
+            let panelCaret = DraftEditorCaret.last ?? editorCaret()
+            let window = input.window
+        #else
+            let panelCaret = phoneEditorCaret()
+        #endif
+        let kept = collapsedSelection(panelCaret: panelCaret)
+        editorOpen = false
+        focused = true
+        selection = kept
+        Task { @MainActor in
+            // AppKit selects the whole draft as the box takes focus, and can do it after the
+            // first turn. Keep the caret until that selection has landed.
+            for _ in 0..<12 {
+                selection = kept
+                #if os(macOS)
+                    restoreBoxCaret(kept, panelCaret: panelCaret, in: window)
+                #else
+                    restorePhoneCaret(kept)
+                #endif
+                try? await Task.sleep(for: .milliseconds(15))
+            }
+        }
+    }
+
+    /// A selection in the editor becomes a caret at its end.
+    private func collapsedSelection(panelCaret: NSRange?) -> TextSelection {
+        if let panelCaret {
+            let end = min(panelCaret.location + panelCaret.length, text.utf16.count)
+            let index = text.utf16.index(text.utf16.startIndex, offsetBy: end)
+            if let same = index.samePosition(in: text) {
+                return TextSelection(insertionPoint: same)
+            }
+        }
+        guard let selection else { return TextSelection(insertionPoint: text.endIndex) }
+        switch selection.indices {
+        case .selection(let range):
+            return TextSelection(insertionPoint: range.upperBound)
+        default:
+            return selection
+        }
+    }
+
+    #if os(macOS)
+        /// The editor panel's caret, before the panel closes.
+        private func editorCaret() -> NSRange? {
+            // SwiftUI's TextEditor edits in the field editor. A click on Close or the scrim
+            // moves focus first, and the cover has already kept that range.
+            for child in input.window?.childWindows ?? [] {
+                if let editor = child.firstResponder as? NSTextView, editor.isFieldEditor {
+                    return editor.selectedRange()
+                }
+            }
+            return DraftEditorCaret.last
+        }
+
+        private func restoreBoxCaret(_ kept: TextSelection, panelCaret: NSRange?, in window: NSWindow?) {
+            let window = window ?? input.window ?? NSApp.keyWindow
+            window?.makeKey()
+            guard let editor = window?.firstResponder as? NSTextView, editor.isFieldEditor else { return }
+            let end = (editor.string as NSString).length
+            let at = caretOffset(kept, panelCaret: panelCaret, limit: end)
+            editor.setSelectedRange(NSRange(location: at, length: 0))
+            editor.scrollRangeToVisible(NSRange(location: at, length: 0))
+        }
+    #else
+        private func restorePhoneCaret(_ kept: TextSelection) {
+            guard let editor = phoneField() else { return }
+            let end = (editor.text as NSString).length
+            let at = caretOffset(kept, panelCaret: nil, limit: end)
+            editor.selectedRange = NSRange(location: at, length: 0)
+            editor.scrollRangeToVisible(editor.selectedRange)
+        }
+
+        /// The sheet's caret, before it closes.
+        private func phoneEditorCaret() -> NSRange? {
+            phoneField()?.selectedRange
+        }
+
+        private func phoneField() -> UITextView? {
+            for scene in UIApplication.shared.connectedScenes {
+                guard let windows = (scene as? UIWindowScene)?.windows else { continue }
+                for window in windows {
+                    if let found = Self.phoneText(in: window), found.isFirstResponder, found.text == text {
+                        return found
+                    }
+                }
+            }
+            return nil
+        }
+
+        private static func phoneText(in view: UIView) -> UITextView? {
+            if let text = view as? UITextView { return text }
+            for child in view.subviews {
+                if let found = phoneText(in: child) { return found }
+            }
+            return nil
+        }
+    #endif
+
+    private func caretOffset(_ kept: TextSelection, panelCaret: NSRange?, limit: Int) -> Int {
+        if let panelCaret { return min(panelCaret.location + panelCaret.length, limit) }
+        switch kept.indices {
+        case .selection(let range):
+            return min(text.utf16.distance(from: text.utf16.startIndex, to: range.upperBound), limit)
+        case .multiSelection(let ranges):
+            guard let last = ranges.ranges.last else { return limit }
+            return min(text.utf16.distance(from: text.utf16.startIndex, to: last.upperBound), limit)
+        @unknown default:
+            return limit
+        }
+    }
+
+    private func sendFromEditor(queueing: Bool = false) {
+        guard canSubmit else { return }
+        submit(queueing: queueing)
+        closeEditor()
+    }
+
+    private var draftEditor: DraftEditor {
+        DraftEditor(
+            text: $text, selection: $selection, attaching: attaching, voiceNotes: voiceNotes, videos: videos,
+            dictation: dictation,
+            talk: MicButton.Talk(
+                begin: { talk.begin() },
+                send: {
+                    talk.send()
+                    closeEditor()
+                }, cancel: { talk.cancel() }),
+            talking: talking, inCall: inCall, dictationBar: dictationBar,
+            isRunning: isRunning, canSubmit: canSubmit, queue: queue, hasAttachments: hasAttachments,
+            startDictation: startDictation,
+            send: { sendFromEditor() },
+            queueSend: { sendFromEditor(queueing: true) },
+            close: closeEditor,
+            attach: {
+                if let attaching {
+                    AnyView(attachButton(attaching))
+                } else {
+                    AnyView(EmptyView())
+                }
+            })
+    }
+
+    /// Debug demo: a 14-line draft, optionally files, optionally the editor already open.
+    private func seedLongDraft() {
+        #if DEBUG
+            guard !longDraftSeeded, let mode = LongDraftDemo.mode else { return }
+            longDraftSeeded = true
+            if text.isEmpty { text = LongDraftDemo.text }
+            if mode == .files, let attaching, attaching.attachments.isEmpty {
+                attaching.attachments.append(contentsOf: LongDraftDemo.images)
+            }
+            focused = true
+            if mode == .editor { editorOpen = true }
+        #endif
+    }
+}
+
+/// iPhone: a large sheet. Mac: a panel over the window.
+private struct DraftEditorPresenter: ViewModifier {
+    @Binding var open: Bool
+    let editor: () -> DraftEditor
+    let close: () -> Void
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+            content.sheet(isPresented: $open, onDismiss: close) {
+                editor()
+            }
+        #else
+            content.background {
+                DraftEditorPortal(shown: open) {
+                    DraftEditorMacCover(editor: editor(), close: close)
+                }
+            }
+        #endif
+    }
+}
+
+/// Mac: File › Open in Editor, ⌥⌘E, while the message box has focus.
+struct OpenDraftEditorCommand {
+    let open: () -> Void
 }
 
 /// Send, in the Bot's colour, and Stop, in plain glass.

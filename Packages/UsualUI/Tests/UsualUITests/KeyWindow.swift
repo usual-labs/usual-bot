@@ -5,7 +5,7 @@
 
     /// Keys sent to a text field in an offscreen window, for the Return-key tests.
     @MainActor enum KeyWindow {
-        enum Key { case standard, shiftReturn, commandReturn, keypadEnter, fnReturn }
+        enum Key { case standard, shiftReturn, commandReturn, optionCommandReturn, keypadEnter, fnReturn }
 
         /// Shows `view` in `window`, one of `FocusWindow`'s not shown in yet, and puts the cursor
         /// at the end of its first text field.
@@ -58,6 +58,7 @@
                 case .standard: []
                 case .shiftReturn: .shift
                 case .commandReturn: .command
+                case .optionCommandReturn: [.command, .option]
                 case .keypadEnter: .numericPad
                 case .fnReturn: .function
                 }

@@ -340,6 +340,12 @@ method, such as Japanese or Chinese, Return first confirms what you're composing
 shortcut when you've finished composing. After you click a Bot in the Mac sidebar or somewhere in
 the chat, typing goes straight into the message box.
 
+When a draft grows past four lines, an expand button appears in the box. It opens the same draft
+in a larger editor: a sheet on iPhone, a panel over the chat on the Mac. On the Mac you can also
+open it with ⌥⌘E while the box has focus, or from File › Open in Editor. The draft stays in the
+box if you close the editor. Send in the editor sends as the box does, and queues while a reply
+runs. Past eight lines the box scrolls, with a thin indicator so you can see where you are.
+
 A reply shows whole once the Bot has written it, with "Typing…" under the last message meanwhile, and has
 Markdown, code blocks you can copy, tables, diagrams and maths (below). In the Advanced view, while
 the Bot uses tools, one line such as "Forge edited a file and ran a command" sums them up; click it
