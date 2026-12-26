@@ -31,7 +31,8 @@ struct DiagnosticsSection: View {
             Toggle(isOn: Binding(get: { records }, set: { Diagnostics.setRecording($0) })) {
                 Text("Record diagnostics")
                 Text(
-                    "Saves timings and counts on this device to help find slow moments. Never messages, names or keys.")
+                    "Saves timings, counts, how a run ended, what a freeze was doing, keyboard and box motion, and what calls, dictation and the transcript did. Never messages, names or keys."
+                )
             }
             // On a row, not the section: a form gives a section's modifiers to each of its rows.
             .task(id: records) { if shownUsage == nil { await refresh() } }

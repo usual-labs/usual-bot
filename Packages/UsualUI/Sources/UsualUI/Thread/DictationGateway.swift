@@ -72,6 +72,7 @@ extension Dictation {
     /// The recording's words from the gateway, into the box; a failure keeps the recording.
     private func transcribe(_ job: GatewayJob) {
         state = .transcribing
+        Diagnostics.note("dictation.phase", "phase=transcribing")
         job.work = Task { [weak self] in
             do {
                 let words = try await job.transcript()

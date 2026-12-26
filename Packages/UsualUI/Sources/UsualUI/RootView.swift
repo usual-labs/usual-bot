@@ -642,6 +642,7 @@ struct ContactsSplitView<Footer: View>: View {
             case .room: "room"
             }
         Diagnostics.showing(screen, chat: selected)
+        if selected != nil { Diagnostics.work("opening") }
         guard old != selected else { return }
         Trace.verbose(
             selected == nil ? "ui.chat_close" : "ui.chat_open",

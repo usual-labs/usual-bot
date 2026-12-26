@@ -31,7 +31,8 @@ submission ID the gateway also logs, left as is on purpose so a recording lines 
 unsalted (the plugin's `push.tag` pins it), so the recorder hashes `chat`, `from` and `device` tags
 again with a per-install key kept beside the folder (`DiagnosticsKey`), never in an export. Spans
 ended with `logging: false` are written to the file anyway, so every gateway call is timed there.
-Off means no file, no buffer and no timers; `scripts/diagnostics-summary` reads an export.
+Off means no file, no buffer and no timers; `scripts/diagnostics-summary` reads an export. The last
+run's phase lives in `DiagnosticsRun` beside the folder, written only while recording.
 
 ## Maintenance rule
 

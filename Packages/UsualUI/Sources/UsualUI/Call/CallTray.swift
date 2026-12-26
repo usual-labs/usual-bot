@@ -1,6 +1,10 @@
 import HermesKit
 import SwiftUI
 
+#if os(iOS)
+    import UIKit
+#endif
+
 /// The call: a tray in the message box's own glass, above its row, so the chat moves up by its
 /// height and nothing covers it (`MessageBox.tray`). The Bot's picture over `+`, its voice, the
 /// call's time, then settings, mute and End over Send. A hearing notice or a failure is a line
@@ -114,6 +118,13 @@ struct CallTray: View {
         #if os(macOS)
             // A Mac call doesn't go on in the background.
             .onChange(of: scenePhase) { _, phase in if phase == .background { hangUp() } }
+        #else
+            .onChange(of: scenePhase) { _, phase in
+                Diagnostics.note(
+                    "call.away",
+                    "phase=\(phase == .background ? "background" : "front") locked=\(!UIApplication.shared.isProtectedDataAvailable)"
+                )
+            }
         #endif
         .onChange(of: session.hearing?.notice) { _, notice in
             guard let notice else { return }

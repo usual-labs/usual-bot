@@ -247,6 +247,7 @@ struct PicturePile: View {
             PictureRequest(source: $0.source, name: $0.name, profile: profile, data: data(of: $0))
         }
         if let openPile {
+            Diagnostics.note("picture.pile", "n=\(requests.count)")
             openPile(requests, 0)
         } else if let pictureViewing {
             let shown = Self.showing(requests, in: [], start: 0)

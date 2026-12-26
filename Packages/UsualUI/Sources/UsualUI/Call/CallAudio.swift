@@ -281,8 +281,10 @@ final class CallAudio: @unchecked Sendable {
             if type == AVAudioSession.InterruptionType.began.rawValue {
                 let now = interruptionClock()
                 lock.withLock { interruption.began(at: now) }
+                Diagnostics.note("call.interrupt", "state=began")
             } else if type == AVAudioSession.InterruptionType.ended.rawValue {
                 lock.withLock { interruption.becameActive() }
+                Diagnostics.note("call.interrupt", "state=ended")
             }
         #endif
     }
@@ -301,6 +303,7 @@ final class CallAudio: @unchecked Sendable {
         let step = lock.withLock { interruption.step(at: now) }
         guard step == .probe else { return step }
         let activated = activateSession()
+        Diagnostics.note("call.probe", "result=\(activated ? "ok" : "fail")")
         let after = lock.withLock { interruption.probed(activated: activated) }
         if activated {
             #if DEBUG

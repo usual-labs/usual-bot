@@ -123,6 +123,8 @@ final class Dictation {
     @ObservationIgnored var prefix = ""
     /// Words arrived in this recording, so an error ends dictation rather than preventing it.
     @ObservationIgnored var heardWords = false
+    /// First microphone level this take, for `dictation.phase`.
+    @ObservationIgnored var heardAudio = false
     /// The gateway recording in progress, and what it delivers to (`DictationGateway.swift`).
     @ObservationIgnored var gateway: GatewayJob?
     /// Asks for what On-device needs, then starts Apple's recognizer. Tests put fakes here.
@@ -195,9 +197,12 @@ final class Dictation {
         prefix = text
         written = text
         heardWords = false
+        heardAudio = false
         levels = []
         loudest = 0
         state = .starting
+        Diagnostics.work("dictation")
+        Diagnostics.note("dictation.phase", "phase=start ms=0")
         let write: @MainActor (String) -> Void = { [weak self] text in
             if let self, self.recording == recording { written = text }
             update(text)
@@ -246,6 +251,7 @@ final class Dictation {
     /// still correct; sending takes the box as it is (`keepingLateWords: false`). The gateway now
     /// transcribes the recording.
     func stop(keepingLateWords: Bool = true) {
+        Diagnostics.note("dictation.phase", "phase=stop")
         if throughGateway {
             if isListening { finishGateway() }
             return
@@ -260,18 +266,22 @@ final class Dictation {
     /// The take's words are in. After Stop to edit, it waits for the keys (`awaitsKeys`); otherwise
     /// it ends.
     func land() {
+        Diagnostics.note("dictation.phase", "phase=words")
         if editsWhenIn {
             editsWhenIn = false
             awaitsKeys = true
         } else {
             state = .idle
+            Diagnostics.work("idle")
         }
     }
 
     /// The keys are up after Stop to edit: the take ends, in their animation (not `endMotion`).
     func keysUp() {
         guard awaitsKeys else { return }
+        Diagnostics.note("dictation.phase", "phase=keys")
         phase = .idle
+        Diagnostics.work("idle")
     }
 
     /// Ends a take waiting for the keys, for what acts on it now.
@@ -408,6 +418,7 @@ final class Dictation {
     /// How loud the microphone is now, 0…1.
     func hear(_ level: Double) {
         guard isListening else { return }
+        if !heardAudio { heardAudio = true; Diagnostics.note("dictation.phase", "phase=audio") }
         loudest = max(loudest, level)
         let now = ContinuousClock.now
         guard now - lastBar >= Self.barInterval else { return }
@@ -424,6 +435,7 @@ final class Dictation {
         let going =
             throughGateway ? (gateway?.ears.keepListening() ?? true) : (session?.keepListening() ?? true)
         guard !going else { return }
+        Diagnostics.note("dictation.give_up")
         microphoneStopped()
     }
 

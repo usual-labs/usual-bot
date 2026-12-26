@@ -226,6 +226,7 @@ struct ConversationScroll<Content: View>: View {
                         contentHeight: geometry.contentSize.height, height: geometry.containerSize.height,
                         offset: geometry.contentOffset.y + geometry.contentInsets.top)
                 } action: { _, viewport in
+                    MotionWatch.offset(viewport.offset, touching: scroll.isTouching)
                     viewportChanged(viewport) { scrollTo($0, with: proxy) }
                 }
                 .onScrollPhaseChange { _, phase in
@@ -531,6 +532,7 @@ struct ConversationScroll<Content: View>: View {
     /// A press is never dropped because the window is still filling.
     private func pressLoad() {
         guard hasEarlier(), !loadingEarlier else { return }
+        Diagnostics.note("chat.earlier", "stage=press")
         stopFill()
         if scroll.isScrollingByHand {
             pendingLoad = true
@@ -555,6 +557,7 @@ struct ConversationScroll<Content: View>: View {
                 guard tracker.link.isShown, !tracker.state.isScrollingByHand else { return }
                 tracker.link.carryOn()
                 guard !tracker.state.isScrollingByHand, loadEarlier() else { return }
+                Diagnostics.note("chat.earlier", "stage=added")
                 tracker.state.addingAbove(keepsPlace: true)
             }
         #else
@@ -566,6 +569,7 @@ struct ConversationScroll<Content: View>: View {
                     _ = tracker.state.addedAbove()
                     return
                 }
+                Diagnostics.note("chat.earlier", "stage=added")
             }
         #endif
     }
@@ -609,6 +613,8 @@ struct ConversationScroll<Content: View>: View {
                 tracker.link.carryOn()
                 tracker.built = ProcessInfo.processInfo.systemUptime
                 guard tracker.state.mayFillEarlier, fillEarlier() else { return }
+                Diagnostics.note(
+                    "chat.fill", "path=fill built=\(BuiltTranscripts.sizes.values.map(\.built).max() ?? 0)")
                 tracker.state.addingAbove(keepsPlace: true)
                 tracker.addedSoon?.cancel()
                 tracker.addedSoon = Task {
@@ -630,6 +636,8 @@ struct ConversationScroll<Content: View>: View {
                     _ = tracker.state.addedAbove()
                     return
                 }
+                Diagnostics.note(
+                    "chat.fill", "path=fill built=\(BuiltTranscripts.sizes.values.map(\.built).max() ?? 0)")
                 // Wait for this lot's height before the next, so one pass stays small.
                 // Cancelled when the chat leaves the bottom: the wait stays, and rest applies it.
                 while tracker.state.waitingForAbove {

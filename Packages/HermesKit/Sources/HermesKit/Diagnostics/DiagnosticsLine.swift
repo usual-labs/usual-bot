@@ -32,7 +32,7 @@ enum DiagnosticsLine {
 
     /// Fields whose value is a list of event or method names (`rpc,chat.open`): dotted lowercase
     /// words, which elsewhere would look like a host.
-    static let namedFields: Set<String> = ["method", "last", "sheet"]
+    static let namedFields: Set<String> = ["method", "last", "sheet", "ages"]
 
     /// The JSON object for `text` (`name key=value …`), or `nil` when its name isn't one of the
     /// app's own (`chat.open`).

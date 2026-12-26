@@ -78,6 +78,30 @@ final class PushRegistration: NSObject {
     }
 #else
     final class AppDelegate: NSObject, UIApplicationDelegate {
+        func application(
+            _ application: UIApplication,
+            didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+        ) -> Bool {
+            if launchOptions?[.remoteNotification] != nil {
+                Diagnostics.launchOpener = "push"
+            } else if ProcessInfo.processInfo.environment["ActivePrewarm"] != nil {
+                Diagnostics.launchOpener = "prewarm"
+            } else if application.applicationState == .background {
+                Diagnostics.launchOpener = "checkin"
+            } else {
+                Diagnostics.launchOpener = "person"
+            }
+            Diagnostics.launchState =
+                application.applicationState == .active
+                ? "active" : application.applicationState == .inactive ? "inactive" : "background"
+            if Diagnostics.isRecording {
+                Trace.event(
+                    "launch.this",
+                    "opener=\(Diagnostics.launchOpener) state=\(Diagnostics.launchState)")
+            }
+            return true
+        }
+
         /// The window's scene also hears the app icon's quick actions (`QuickActionSceneDelegate`).
         func application(
             _ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession,

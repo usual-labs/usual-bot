@@ -58,6 +58,12 @@ final class CallSession {
     /// The Hermes profile whose voice and speech the gateway uses.
     @ObservationIgnored private let profile: String
 
+    static func engineName(_ engine: any CallEngine) -> String {
+        if engine is LiveCall { return "gpt_live" }
+        if engine is GatewayCall { return "gateway" }
+        return "on_device"
+    }
+
     init(thread: ChatThread, profile: String) {
         picksEngine = true
         self.profile = profile
@@ -115,6 +121,8 @@ final class CallSession {
     private func startCall(_ mine: Int) async {
         guard generation == mine, !isOver else { return }
         let engine = call
+        Diagnostics.work("call")
+        Diagnostics.note("call.began", "engine=\(Self.engineName(engine))")
         await engine.start()
         if generation != mine { engine.end() }
     }
@@ -218,6 +226,11 @@ final class CallSession {
     /// is on screen now (a chat switch ends the call after the pane has moved on). The one place
     /// a call ends: the engine, the microphone, the audio session and the gateway hold all go here.
     func finish() {
+        let failed = {
+            if case .failed = call.phase { return true }; return false
+        }()
+        Diagnostics.note("call.ended", "reason=\(failed ? "failed" : "ended_by_person")")
+        Diagnostics.work("idle")
         let seconds = hangUp()
         releaseHeldLink()
         if pausedReading {

@@ -1103,7 +1103,9 @@ struct MessageBox: View {
                 .padding(.trailing, expandShows ? DraftExpandButton.extraTrailing : 0)
             #endif
             .padding(.vertical, Self.fieldPadding)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { fieldHeight = $0 }
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) {
+                fieldHeight = $0; MotionWatch.box($0)
+            }
             #if os(macOS)
                 // One line of text is 26 pt tall here at actual size. Measured afresh for each
                 // conversation: going from one wrapped draft to another changes nothing here.
@@ -1710,6 +1712,7 @@ struct MessageBox: View {
             DraftEditorCaret.last = nil
         #endif
         editorOpen = true
+        Diagnostics.note("draft.editor", "state=open")
         focused = false
     }
 
@@ -1724,6 +1727,7 @@ struct MessageBox: View {
         #endif
         let kept = collapsedSelection(panelCaret: panelCaret)
         editorOpen = false
+        Diagnostics.note("draft.editor", "state=close")
         focused = true
         selection = kept
         Task { @MainActor in
