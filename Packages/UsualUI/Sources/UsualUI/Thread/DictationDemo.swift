@@ -86,7 +86,9 @@
             onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void,
             cantStream: @escaping @MainActor () -> Void
         ) {
-            if case .empty = mode { Task { cantStream() } }
+            // Before `begin` returns, so the first listening frame already has the hint: a Task
+            // left the taller box's top strip empty until it ran.
+            if case .empty = mode { cantStream() }
             let streams = streams
             running = Task { [weak self] in
                 var tick = 0

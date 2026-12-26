@@ -285,6 +285,8 @@
         }
 
         private var cantStream: (@MainActor () -> Void)?
+        /// A gateway that can't stream may say so inside `begin` itself.
+        var saysCantStreamInBegin = false
 
         func begin(
             onWords: @escaping @MainActor (String) -> Void, onLevel: @escaping @MainActor (Double) -> Void,
@@ -293,6 +295,7 @@
             self.onWords = onWords
             self.cantStream = cantStream
             began = true
+            if saysCantStreamInBegin { cantStream() }
         }
 
         /// The gateway says it can't stream, before any live words.

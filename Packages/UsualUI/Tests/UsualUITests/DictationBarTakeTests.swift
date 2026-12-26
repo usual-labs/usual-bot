@@ -159,6 +159,26 @@
             #expect(dictation.wordsLive == nil)
         }
 
+        /// Said in `begin` itself: the take must already be this job's, or the callback drops it
+        /// and the listening box's strip stays empty.
+        @Test func aGatewayThatCantStreamInBeginIsHeard() async throws {
+            ears.saysCantStreamInBegin = true
+            try await listening()
+            #expect(dictation.wordsLive == false)
+        }
+
+        #if DEBUG
+            /// The demo's empty gateway says it can't stream before `begin` returns, so the first
+            /// listening frame already has the hint.
+            @Test func theDemosEmptyGatewaySaysSoBeforeBeginReturns() {
+                let ears = DemoEars(mode: .empty)
+                var heard = false
+                ears.begin(onWords: { _ in }, onLevel: { _ in }, cantStream: { heard = true })
+                #expect(heard)
+                ears.close()
+            }
+        #endif
+
         @Test func onDevicesWordsAreAlwaysLive() async {
             let box = box
             dictation.permission = { nil }

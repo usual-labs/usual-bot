@@ -89,8 +89,9 @@ final class Dictation {
     /// Whether live words come: `nil` until known. On-device's always do; a gateway that can't
     /// stream says so before any (`GatewayEars.begin`), and its words come after Stop.
     var wordsLive: Bool?
-    /// The words landed after Stop to edit (`stopToEdit`): the take keeps its look until the keys
-    /// are up (`keysUp`), so the box changes once, with them. Any other end clears it.
+    /// The words landed after Stop to edit (`stopToEdit`): the take keeps "Transcribing…" until
+    /// the keys take it to typing (`keysUp`), so the box changes once, with them. Any other end
+    /// clears it.
     private(set) var awaitsKeys = false
     /// Stop was pressed to edit the words. Anything else that ends the take clears it.
     @ObservationIgnored private var editsWhenIn = false

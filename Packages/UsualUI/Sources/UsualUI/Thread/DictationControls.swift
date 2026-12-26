@@ -64,8 +64,9 @@ struct MicButton: View {
     var body: some View {
         // The ✕ beside the waveform cancels, so there's no Stop to tap twice and throw the
         // recording away.
-        // Send's spinner once Send is pressed, and none once the bar's words are in.
-        if dictation.state == .transcribing, !sending, !(bar && dictation.awaitsKeys) {
+        // Send's spinner once Send is pressed. The bar keeps Transcribing until the keys take it
+        // to typing: Stop coming back for that wait is the waveform flicker.
+        if dictation.state == .transcribing, !sending {
             // In Stop's circle, which can't be pressed again. Not disabled, which would dim the
             // circle: one fill in every state of the take (the bar's was darker than ✕'s). Not a
             // button to VoiceOver either, and pressed by it, nothing (`button`).
