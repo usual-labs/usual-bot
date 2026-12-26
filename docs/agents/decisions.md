@@ -1055,7 +1055,9 @@ read at Hermes `2bd378ed1b`.
   pulsing one for Working, the spinner while reconnecting, nothing for No network), so they don't
   move sideways either (the owner's call, December 2026). iPhone's working row at the end of the
   chat went with it: before a reply's first words the chat ends on your message. VoiceOver hears
-  the words with the name, and in a row it isn't drawn at the chat's end, as on the Mac. A room's
+  the words with the name. A chat's transcript has no working row at all: one kept undrawn for
+  VoiceOver still took the stack's spacing, so your message rose 12 pt as a reply started. The
+  ⌥Space panel and rooms keep theirs. A room's
   iPhone pill still says nothing at rest; its "X is replying…" rows stay. Stop is the box's
   corner button for the whole reply, draft or not. Rooms keep their plain Stop and their own
   "X is replying…" rows, which never read the reasoning.

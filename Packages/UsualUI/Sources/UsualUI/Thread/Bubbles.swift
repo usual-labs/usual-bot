@@ -216,7 +216,8 @@ struct WorkingRow: View {
     }
 
     let words: Words
-    /// Tests look for a drawn row. The Mac chat's transcript keeps the row for VoiceOver only.
+    /// Tests look for a drawn row. The Advanced view's activity line keeps its words for VoiceOver
+    /// only, as the name's line shows them.
     var drawn = true
     @Environment(\.chatContact) private var contact
 

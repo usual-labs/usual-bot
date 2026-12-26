@@ -28,9 +28,16 @@ struct NameLineTests {
 
     /// On both: iPhone's pill drops the time only when there's no room for it.
     @Test func itSaysForHowLong() {
-        #expect(NameLine.workingText(seconds: 4 * 60 + 10) == "Working · 4 min")
+        #expect(NameLine.workingText(seconds: 4 * 60 + 10) == "Working · 4m")
         #expect(NameLine.workingText(seconds: 30) == "Working")
         #expect(NameLine.workingText(seconds: 4 * 60, withTime: false) == "Working")
+    }
+
+    /// Background work's time reads as a running reply's: whole minutes, nothing in the first.
+    @Test(arguments: [0.0, 59, 60, 3_599, 3_900] as [TimeInterval])
+    func backgroundWorkWritesTheTimeAsAReplyDoes(seconds: TimeInterval) {
+        let reply = ReplyTimeWords.elapsed(seconds).map { "Working · " + $0 } ?? "Working"
+        #expect(NameLine.workingText(seconds: seconds) == reply)
     }
 
     @Test func voiceOverHearsItInWords() {
