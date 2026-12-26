@@ -274,16 +274,6 @@ struct WorkingRow: View {
         return String(localized: "Thinking")
     }
 
-    /// Every plain verb above that the app words itself, and the header's "Waiting on you" for a
-    /// card, for the header's fixed width. A wait in Hermes's words can be longer, and is cut at
-    /// its end.
-    nonisolated static var plainVerbs: [String] {
-        [
-            String(localized: "Typing"), String(localized: "Thinking"),
-            String(localized: "Summarising the chat…").trimmingSuffix("…"), String(localized: "Waiting on you"),
-        ] + ActivitySummary.plainVerbs
-    }
-
     private nonisolated static func activity(in state: ThreadState) -> Words {
         if !state.draft.isEmpty { return Words(text: typing) }
         if let said = state.live.status ?? state.live.thought { return Words(text: said) }

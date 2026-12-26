@@ -21,18 +21,21 @@
             #expect(opening(0.5) - closing(0.5) == 195)
         }
 
-        /// In a chat narrower than its column the messages don't move, and the name over them still
-        /// slides from the old centre to the new.
-        @Test func theNameSlidesHalfAsFarAsThePanelHoweverFarTheMessagesDo() {
+        /// The name sits at the pane's leading edge, which a panel opening at the other side doesn't
+        /// move: however far the messages slide, the name stays where it is the whole way.
+        @Test func theNameStaysAtThePanesEdgeHoweverFarTheMessagesSlide() {
             for messages: CGFloat in [0, 80, 195] {
-                let clock = SlideClock(presented: false, duration: 0.4)
-                clock.panelDistance = 390
-                clock.chatDistance = messages
-                let now = CACurrentMediaTime()
-                clock.turn(to: true, at: now)
-                #expect(clock.chatOffset(at: now) + clock.centreOffset(at: now) == 195)
-                clock.startSlide(at: now)
-                #expect(clock.chatOffset(at: now + 1) + clock.centreOffset(at: now + 1) == 0)
+                for opens in [true, false] {
+                    let clock = SlideClock(presented: !opens, duration: 0.4)
+                    clock.panelDistance = 390
+                    clock.chatDistance = messages
+                    let now = CACurrentMediaTime()
+                    clock.turn(to: opens, at: now)
+                    clock.startSlide(at: now)
+                    for time in [now, now + 0.1, now + 0.2, now + 1] {
+                        #expect(clock.chatOffset(at: time) + clock.leadingEdgeOffset(at: time) == 0)
+                    }
+                }
             }
         }
 
@@ -45,8 +48,8 @@
             // Laid out open already, everything still where it was.
             #expect(clock.panelOffset(at: now + 1) == 390)
             #expect(clock.chatOffset(at: now + 1) == 195)
-            // The messages carry the name along with them the whole way.
-            #expect(clock.centreOffset(at: now + 1) == 0)
+            // The name is held back as far as the messages moved.
+            #expect(clock.leadingEdgeOffset(at: now + 1) == -195)
             clock.begin()
             #expect(clock.isSliding)
             await waitFor { clock.progress(at: CACurrentMediaTime()) > 0 }

@@ -9,7 +9,8 @@ import SwiftUI
 ///
 /// Mac chat: while a reply runs, what it is doing (`reply`). Which wins: the link's state, since a
 /// reply offline or reconnecting isn't moving; then Paused; then the reply, which is what is
-/// happening now and has Stop in the box; then the background work, which Stop doesn't touch.
+/// happening now and has Stop in the box; then the background work, which Stop doesn't touch. At
+/// rest the Mac's line says Online, or a room's Bots (`NamePill.idleWords`).
 enum NameLine: Equatable {
     case link(LinkNote)
     case paused
@@ -26,11 +27,6 @@ enum NameLine: Equatable {
         if let reply { return .reply(reply.text, since: reply.since) }
         if let workingSince, !advanced { return .working(since: workingSince) }
         return nil
-    }
-
-    /// Whether the name shows a running reply, for the capsule's fixed width.
-    var isReply: Bool {
-        if case .reply = self { true } else { false }
     }
 
     /// Mac: "Working · 4 min", or "Working" in its first minute or with no room for the time.
@@ -81,18 +77,14 @@ struct WorkingNameLine: View {
 }
 
 #if os(macOS)
-    /// `NameLine.reply`: a dot and "Running a command · 2m 5s". Its width is fixed while the reply
-    /// runs, sized for the longest of the app's own verbs with a time in tabular digits, so the
-    /// capsule round the name changes width as the reply starts and ends, not with each verb or
-    /// second. A longer wait in Hermes's words is cut at its end.
+    /// `NameLine.reply`: a dot and "Running a command · 2m 5s", cut at its end where the bar runs
+    /// out. It takes the place of the line at rest, so the name above it doesn't move.
     struct ReplyNameLine: View {
         let words: String
         let since: Date?
         let size: CGFloat
         @Environment(\.motionPaused) private var motionPaused
 
-        /// The widest time this line shows before an hour: narrow units, two digits each.
-        static let widestTime = "· 59m 59s"
         static let dot: CGFloat = 6
 
         var body: some View {
@@ -102,50 +94,31 @@ struct WorkingNameLine: View {
                     .frame(width: Self.dot, height: Self.dot)
                     .background { WorkingPulse(color: Theme.online) }
                     .accessibilityHidden(true)
-                widest
-                    .hidden()
-                    .overlay(alignment: .leading) {
-                        if let since, !motionPaused {
-                            TimelineView(.periodic(from: since, by: ReplyElapsed.pace)) { context in
-                                line(seconds: context.date.timeIntervalSince(since))
-                            }
-                        } else {
-                            line(seconds: since.map { Date.now.timeIntervalSince($0) })
-                        }
+                if let since, !motionPaused {
+                    TimelineView(.periodic(from: since, by: ReplyElapsed.pace)) { context in
+                        line(seconds: context.date.timeIntervalSince(since))
                     }
-            }
-            .testFrame("replyStatus")
-        }
-
-        /// Every verb with the widest time, one over another: the line takes the widest.
-        private var widest: some View {
-            ZStack(alignment: .leading) {
-                ForEach(WorkingRow.plainVerbs, id: \.self) { verb in
-                    text(verb + " " + Self.widestTime)
+                } else {
+                    line(seconds: since.map { Date.now.timeIntervalSince($0) })
                 }
             }
-            .fixedSize()
-            .accessibilityHidden(true)
+            .testFrame("replyStatus")
         }
 
         private func line(seconds: TimeInterval?) -> some View {
             // The first few seconds go unsaid, as in `ReplyElapsed`.
             let time = seconds.flatMap { $0 >= ReplyElapsed.pace ? $0 : nil }
-            return text(words + (time.map { " · " + ReplyTimeWords.shown($0) } ?? ""))
+            return Text(verbatim: words + (time.map { " · " + ReplyTimeWords.shown($0) } ?? ""))
+                .scaledFont(size: size)
+                .foregroundStyle(Theme.secondaryInk)
+                .monospacedDigit()
+                .lineLimit(1)
                 .truncationMode(.tail)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
                     Text(
                         verbatim: ([words] + [time.map(ReplyTimeWords.spoken)].compactMap(\.self)).joined(
                             separator: ", ")))
-        }
-
-        private func text(_ string: String) -> some View {
-            Text(verbatim: string)
-                .scaledFont(size: size)
-                .foregroundStyle(Theme.secondaryInk)
-                .monospacedDigit()
-                .lineLimit(1)
         }
     }
 #endif

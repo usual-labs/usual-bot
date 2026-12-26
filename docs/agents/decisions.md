@@ -1046,8 +1046,8 @@ read at Hermes `2bd378ed1b`.
   `tool.generating` and `tool.output_risk` are ignored.
 - **Mac chat: the header says the verb, the conversation says the reasoning.** While a reply runs,
   the line under the Bot's name is a plain verb and the time (`WorkingRow.plainWords`: no mood
-  face, no tool name, no reasoning), at a fixed width so the name's capsule changes size only as
-  the reply starts and ends. The reasoning's newest line (`reasoning.delta`, so only with
+  face, no tool name, no reasoning). The bar's line is always there, so the name doesn't move; a
+  long one stops at the bar's edge. The reasoning's newest line (`reasoning.delta`, so only with
   `show_reasoning` on) is drawn as reply text under the message it followed (`TurnThoughts`), and
   stays there after the reply: Hermes clears it as the turn moves on, and a line that went with it
   made the chat jump. It's live only, since history has no reasoning, so a reload or a restart
@@ -1400,7 +1400,7 @@ read at Hermes `2bd378ed1b`.
   - Mac: the row stays pinned until you move the chat, the keys and VoiceOver included, so a message
     above it growing can't push the line down. When the content, with the space kept under it,
     ends too soon below the row, the chat goes to the end.
-  - Mac: the label sits about 12 pt under what covers the top, the header's fade or a bar pinned under
+  - Mac: the label sits about 12 pt under what covers the top, the header's hairline or a bar pinned under
     it, worked out each time the row is placed, so a bar that comes or goes keeps the rule.
   - Not covered on the Mac: a chat that catches up instead of loading in full ends at the end, as
     before.

@@ -90,6 +90,5 @@ struct ReplyNameLineTests {
         #expect(WorkingRow.plainWords(for: state).text == "Summarising the chat")
         state.apply(event("message.delta", ["text": "Hel"]))
         #expect(WorkingRow.plainWords(for: state).text == "Typing")
-        #expect(WorkingRow.plainVerbs.allSatisfy { !$0.hasSuffix("…") && !$0.contains("cronjob") })
     }
 }

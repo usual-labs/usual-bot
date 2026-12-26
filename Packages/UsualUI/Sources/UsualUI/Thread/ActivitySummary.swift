@@ -87,13 +87,6 @@ enum ActivitySummary {
         }
     }
 
-    /// Every `doing` without a tool's name.
-    static var plainVerbs: [String] {
-        ["read_file", "patch", "terminal", "search_files", "web_search", "mobile_x", "x"].map {
-            doing($0, naming: false)
-        }
-    }
-
     static func line(for steps: [ToolStep], agent: String) -> String {
         var counts: [Category: Int] = [:]
         for step in steps { counts[category(of: step.name), default: 0] += 1 }

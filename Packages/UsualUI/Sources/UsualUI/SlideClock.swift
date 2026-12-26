@@ -3,10 +3,10 @@
     import SwiftUI
 
     /// One side panel's slide, read on every frame by everything that moves with it: the chat,
-    /// the panel, and the name centred over the chat (`slidesWithPaneCentre`). Each works out where
-    /// it is from the same start and the same curve, so nothing drifts. With SwiftUI animations
-    /// instead, what was in the header's bar started its own later than the chat's, and the
-    /// panel's glass buttons didn't show mid-slide.
+    /// the panel, and the name held still at the chat's leading edge (`staysAtPaneLeadingEdge`).
+    /// Each works out where it is from the same start and the same curve, so nothing drifts. With
+    /// SwiftUI animations instead, what was in the header's bar started its own later than the
+    /// chat's, and the panel's glass buttons didn't show mid-slide.
     @MainActor @Observable final class SlideClock {
         /// Counts the slides that have ended, so what reads `isSliding` hears the end. The start
         /// needs no signal: `turn` runs in the body that turns, so its frames start in that same
@@ -145,11 +145,10 @@
             Self.offset(openness: openness(at: time), presented: presented, distance: chatDistance)
         }
 
-        /// What's centred on the pane moves half as far as the panel. In a chat narrower than its
-        /// column the messages move less than that, or not at all, so this is the rest of the way.
-        func centreOffset(at time: CFTimeInterval) -> CGFloat {
-            Self.offset(
-                openness: openness(at: time), presented: presented, distance: panelDistance / 2 - chatDistance)
+        /// What sits at the pane's leading edge stays there: the chat moves as a picture, and this
+        /// takes it back the same way. The pane's leading edge doesn't move as a panel opens.
+        func leadingEdgeOffset(at time: CFTimeInterval) -> CGFloat {
+            -chatOffset(at: time)
         }
 
         /// Laid out for an open panel, a view `distance` further while it's closed; laid out for
@@ -186,21 +185,39 @@
     }
 
     extension View {
-        /// Centred on the chat's pane: slides from its old centre to its new one as a side panel
-        /// opens or closes, however far the messages move.
-        func slidesWithPaneCentre() -> some View {
-            modifier(SlidesWithPaneCentre())
+        /// At the chat pane's leading edge: stays put while a side panel slides the chat beside it.
+        func staysAtPaneLeadingEdge() -> some View {
+            modifier(StaysAtPaneLeadingEdge())
         }
     }
 
-    private struct SlidesWithPaneCentre: ViewModifier {
+    private struct StaysAtPaneLeadingEdge: ViewModifier {
         @Environment(\.slideClock) private var slide
 
         func body(content: Content) -> some View {
             let clock = slide?.clock
             TimelineView(.animation(paused: clock?.isSliding != true)) { _ in
-                content.offset(x: clock?.centreOffset(at: CACurrentMediaTime()) ?? 0)
+                content.offset(x: clock?.leadingEdgeOffset(at: CACurrentMediaTime()) ?? 0)
             }
+        }
+    }
+
+    /// The header's hairline, from the pane's leading edge to the panel's while the chat under it
+    /// slides: moved with the chat alone, it left a gap at one end for the slide's length.
+    struct SlidingHairline: View {
+        @Environment(\.slideClock) private var slide
+
+        var body: some View {
+            let clock = slide?.clock
+            TimelineView(.animation(paused: clock?.isSliding != true)) { _ in
+                let moved = clock?.chatOffset(at: CACurrentMediaTime()) ?? 0
+                let sliding = clock?.isSliding == true
+                Theme.border.frame(maxWidth: .infinity).frame(height: 1)
+                    // The trailing end runs on under the panel; past the window it isn't drawn.
+                    .padding(.leading, -max(0, moved))
+                    .padding(.trailing, sliding ? -(clock?.panelDistance ?? 0) : 0)
+            }
+            .allowsHitTesting(false)
         }
     }
 #endif

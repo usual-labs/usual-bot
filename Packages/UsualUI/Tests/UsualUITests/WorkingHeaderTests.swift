@@ -129,6 +129,7 @@
             try await wait("the box") { frames.each["messageBox"] != nil && frames.each["name"] != nil }
             let before = try #require(frames.each["messageBox"])
             let idleName = try #require(frames.each["name"])
+            let idleHeader = try #require(frames.each["header"])
 
             thread.state.sendLocally("Draft the plan for Forge.")
             thread.apply(event("reasoning.delta", ["text": .string(Self.thought)]))
@@ -138,6 +139,7 @@
             let during = try #require(frames.each["messageBox"])
             let working = try #require(frames.each["thought"])
             let workingName = try #require(frames.each["name"])
+            let workingHeader = try #require(frames.each["header"])
             thread.apply(event("tool.start", ["tool_id": "t1", "name": "terminal", "context": "ls"]))
             try await wait("the verb") { frames.each["thought"] != nil }
 
@@ -148,31 +150,34 @@
 
             #expect(before == during, "box before \(before) during \(during)")
             #expect(during == after, "box during \(during) after \(after)")
-            // Measured, for the record: the capsule widths and how far the words moved as the reply landed.
-            print(
-                "WorkingHeader: name idle \(idleName.width) working \(workingName.width); "
-                    + "thought \(working.minY) -> \(ended.minY) (\(ended.minY - working.minY))")
+            // The bar and the name's place in it stay put: only the line under the name changes.
+            #expect(idleHeader == workingHeader, "header idle \(idleHeader) working \(workingHeader)")
+            #expect(idleName.minX == workingName.minX && idleName.minY == workingName.minY)
+            #expect(idleName.height == workingName.height, "name idle \(idleName) working \(workingName)")
+            #expect(frames.each["header"] == idleHeader)
+            // Measured, for the record: how far the words moved as the reply landed.
+            print("WorkingHeader: thought \(working.minY) -> \(ended.minY) (\(ended.minY - working.minY))")
             #expect(ended.minY <= working.minY, "the words moved down as the reply landed")
         }
     }
 
-    /// The capsule round the name is as wide for any verb and any time, so it changes width as a
-    /// reply starts and ends and not in between.
-    @MainActor @Suite(.serialized, .hostedTimeLimit) struct ReplyNameWidthTests {
+    /// The name block in the bar: idle and working it starts at the same place and is as tall, and
+    /// a long line stops at the bar's edge instead of pushing past it.
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct NameBlockPlaceTests {
         @MainActor final class Frames {
             var each: [String: CGRect] = [:]
         }
 
-        private func width(_ reply: WorkingRow.Words?) async throws -> CGFloat {
+        private func frames(_ reply: WorkingRow.Words?, width: CGFloat = 600) async throws -> [String: CGRect] {
             let frames = Frames()
-            let window = FocusWindow.make(width: 600, height: 120, style: [.borderless])
+            let window = FocusWindow.make(width: width, height: 120, style: [.borderless])
             let contact = Contact(id: "atlas", name: "Atlas")
             let host = NSHostingView(
                 rootView: AnyView(
                     NamePill(contact: contact, members: [], reply: reply, action: {})
                         .environment(\.testFrames) { name, frame in frames.each[name] = frame }
-                        .frame(width: 600, height: 120)))
-            host.frame = NSRect(x: 0, y: 0, width: 600, height: 120)
+                        .frame(width: width, height: 120, alignment: .leading)))
+            host.frame = NSRect(x: 0, y: 0, width: width, height: 120)
             window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
             window.contentView = host
             window.orderFrontRegardless()
@@ -182,19 +187,28 @@
             ) {
                 frames.each["name"] != nil && (reply == nil) == (frames.each["replyStatus"] == nil)
             }
-            return frames.each["name"]?.width ?? 0
+            return frames.each
         }
 
-        @Test func theNameIsAsWideForEveryVerbAndTime() async throws {
-            let short = try await width(WorkingRow.Words(text: "Reading", since: .now.addingTimeInterval(-12)))
-            let long = try await width(
-                WorkingRow.Words(text: "Running a command", since: .now.addingTimeInterval(-125)))
-            let waiting = try await width(WorkingRow.Words(text: "Waiting on you"))
-            let idle = try await width(nil)
-            print("ReplyNameWidth: idle \(idle) working \(short)")
-            #expect(short == long, "Reading · 12s \(short), Running a command · 2m 5s \(long)")
-            #expect(short == waiting)
-            #expect(idle < short)
+        @Test func theNameKeepsItsPlaceAsAReplyStartsAndEnds() async throws {
+            let idle = try #require(try await frames(nil)["name"])
+            for words in [
+                WorkingRow.Words(text: "Reading", since: .now.addingTimeInterval(-12)),
+                WorkingRow.Words(text: "Running a command", since: .now.addingTimeInterval(-125)),
+                WorkingRow.Words(text: "Waiting on you"),
+            ] {
+                let working = try #require(try await frames(words)["name"])
+                #expect(
+                    working.minX == idle.minX && working.minY == idle.minY, "\(words.text): \(working) idle \(idle)")
+                #expect(working.height == idle.height, "\(words.text): \(working) idle \(idle)")
+            }
+        }
+
+        @Test func aLongLineStopsAtTheBarsEdge() async throws {
+            let words = WorkingRow.Words(text: "Running a command", since: .now.addingTimeInterval(-125))
+            let shown = try await frames(words, width: 120)
+            let status = try #require(shown["replyStatus"])
+            #expect(status.maxX <= 120.5, "the line \(status) runs past a 120 pt bar")
         }
     }
 #endif
