@@ -17,16 +17,18 @@ enum ReplyTimeWords {
 
     /// A running reply's time, in whole minutes: nothing for its first minute, then "1m", "59m",
     /// "1h", "1h 5m".
-    static func elapsed(_ seconds: TimeInterval) -> String? {
+    nonisolated static func elapsed(_ seconds: TimeInterval) -> String? {
         minutes(seconds, width: .narrow)
     }
 
     /// The same as VoiceOver reads it: "12 minutes", "1 hour, 5 minutes".
-    static func spokenElapsed(_ seconds: TimeInterval) -> String? {
+    nonisolated static func spokenElapsed(_ seconds: TimeInterval) -> String? {
         minutes(seconds, width: .wide)
     }
 
-    private static func minutes(_ seconds: TimeInterval, width: Duration.UnitsFormatStyle.UnitWidth) -> String? {
+    nonisolated private static func minutes(_ seconds: TimeInterval, width: Duration.UnitsFormatStyle.UnitWidth)
+        -> String?
+    {
         let minutes = Int(max(seconds, 0) / 60)
         guard minutes > 0 else { return nil }
         return Duration.seconds(minutes * 60)

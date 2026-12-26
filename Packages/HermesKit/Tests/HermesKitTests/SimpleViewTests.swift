@@ -75,7 +75,7 @@ struct SimpleViewTests {
                 == "Running gh pr checks 214 --watch")
         #expect(
             AppModel.workingLine(helpers: 0, processes: [watch], replying: false, advanced: false)
-                == "Working in the background")
+                == "Running in background")
         #expect(AppModel.workingLine(helpers: 0, processes: [watch], replying: true, advanced: false) == nil)
     }
 

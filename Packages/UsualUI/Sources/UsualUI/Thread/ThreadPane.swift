@@ -772,7 +772,9 @@ struct NamePill: View {
             case .agent: AgentAvatar(contact: contact, size: metrics.avatar)
             case .room: RoomAvatar(members: members, size: metrics.avatar, activity: contact.activity)
             }
-            VStack(alignment: .leading, spacing: 0) {
+            // iPhone's pill centres its two lines on each other, the line's mark and words as one
+            // (the owner's call, December 2026); the Mac's bar keeps them on its leading edge.
+            VStack(alignment: metrics.onPhone ? .center : .leading, spacing: 0) {
                 Text(contact.name)
                     .scaledFont(size: metrics.nameSize, weight: .semibold)
                     .foregroundStyle(Theme.ink)

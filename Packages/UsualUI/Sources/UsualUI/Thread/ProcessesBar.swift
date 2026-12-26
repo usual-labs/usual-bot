@@ -168,18 +168,25 @@ struct RunTime: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            Text(verbatim: "· " + Self.text(context.date.timeIntervalSince(since)))
+            let seconds = context.date.timeIntervalSince(since)
+            Text(verbatim: "· " + Self.text(seconds))
                 .scaledFont(size: 12)
                 .foregroundStyle(Theme.secondaryInk)
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
+                .accessibilityLabel(Self.spoken(seconds))
         }
     }
 
+    /// "just started", then "4m" or "1h 5m", as a running reply's time reads (`ReplyTimeWords`).
     nonisolated static func text(_ seconds: TimeInterval) -> String {
-        guard seconds >= 60 else { return String(localized: "just started") }
-        return Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+        ReplyTimeWords.elapsed(seconds) ?? String(localized: "just started")
+    }
+
+    /// The same in words for VoiceOver: "4 minutes", not "4m".
+    nonisolated static func spoken(_ seconds: TimeInterval) -> String {
+        ReplyTimeWords.spokenElapsed(seconds) ?? String(localized: "just started")
     }
 }
 

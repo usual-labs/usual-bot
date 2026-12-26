@@ -58,27 +58,51 @@
             return frames.each
         }
 
-        /// Online, Working (in its first minute and after), Typing, Connecting… and No network:
-        /// the words start at one x, so they don't move sideways as the state changes.
-        @Test(arguments: [false, true])
-        func theWordsStartAtOnePlace(onPhone: Bool) async throws {
-            let metrics: NamePill.Metrics = onPhone ? .phone : .mac
-            let idle = try #require(try await frames(metrics: metrics)["statusWords"])
-            let states: [(String, LinkNote?, WorkingRow.Words?)] = [
-                ("working", nil, WorkingRow.Words(text: WorkingRow.working, since: .now.addingTimeInterval(-12))),
+        private typealias State = (String, LinkNote?, WorkingRow.Words?, Date?)
+        private static var states: [State] {
+            [
+                ("online", nil, nil, nil),
+                ("working", nil, WorkingRow.Words(text: WorkingRow.working, since: .now.addingTimeInterval(-12)), nil),
+                (
+                    "working 12m", nil,
+                    WorkingRow.Words(text: WorkingRow.working, since: .now.addingTimeInterval(-12 * 60 - 5)), nil
+                ),
                 (
                     "working 1h 5m", nil,
-                    WorkingRow.Words(text: WorkingRow.working, since: .now.addingTimeInterval(-3_900))
+                    WorkingRow.Words(text: WorkingRow.working, since: .now.addingTimeInterval(-3_900)), nil
                 ),
-                ("typing", nil, WorkingRow.Words(text: WorkingRow.typing)),
-                ("connecting", .connecting, nil),
-                ("no network", .noNetwork, nil),
+                ("typing", nil, WorkingRow.Words(text: WorkingRow.typing), nil),
+                ("running in background", nil, nil, .now),
+                ("connecting", .connecting, nil, nil),
+                ("no network", .noNetwork, nil, nil),
             ]
-            for (what, note, reply) in states {
-                let words = try #require(try await frames(metrics: metrics, note: note, reply: reply)["statusWords"])
+        }
+
+        /// The Mac's bar: the line's words start at one x in every state, so they don't move
+        /// sideways as the state changes, and the name and its line share a leading edge.
+        @Test func onTheMacTheWordsStartAtOnePlace() async throws {
+            let idle = try #require(try await frames(metrics: .mac)["statusWords"])
+            for (what, note, reply, since) in Self.states {
+                let shown = try await frames(metrics: .mac, note: note, reply: reply, workingSince: since)
+                let words = try #require(shown["statusWords"])
+                let line = try #require(shown["statusLine"])
+                let name = try #require(shown["nameWords"])
                 #expect(abs(words.minX - idle.minX) < 0.5, "\(what): words at \(words.minX), Online's at \(idle.minX)")
-                #expect(
-                    abs(words.midY - idle.midY) < 0.5, "\(what): words at y \(words.midY), Online's at \(idle.midY)")
+                #expect(abs(words.midY - idle.midY) < 0.5, "\(what): words at y \(words.midY), Online's \(idle.midY)")
+                #expect(abs(line.minX - name.minX) < 0.5, "\(what): line at \(line.minX), name at \(name.minX)")
+            }
+        }
+
+        /// iPhone's pill: the name and its line, mark and words as one, are centred on each other,
+        /// whichever is longer.
+        @Test(arguments: [false, true])
+        func onIPhoneTheLinesAreCentred(longName: Bool) async throws {
+            let contact = longName ? Self.longName : Self.agent
+            for (what, note, reply, since) in Self.states {
+                let shown = try await frames(contact, metrics: .phone, note: note, reply: reply, workingSince: since)
+                let line = try #require(shown["statusLine"])
+                let name = try #require(shown["nameWords"])
+                #expect(abs(line.midX - name.midX) < 0.5, "\(what): line centred at \(line.midX), name at \(name.midX)")
             }
         }
 

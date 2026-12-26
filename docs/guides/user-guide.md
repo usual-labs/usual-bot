@@ -41,7 +41,7 @@ In the Simple view:
 - Something a Bot left running says "Running in background" under the chat's name, and after a
   minute for how long, such as "Running in background · 4m".
   Tap the name: the Bot's profile starts with **Running**, how long, and **Stop**, which stops all
-  of it. The Bot's row in the chat list says "Working in the background" between replies. If one fails
+  of it. The Bot's row in the chat list says "Running in background" between replies. If one fails
   and the Bot says nothing about it, the chat says "A background task failed".
 - A Bot's profile keeps **Skills**, **Allowed** and **Machine** under **Advanced**, and calls the
   context **Chat memory**: how full the chat is, with **Make Room** once it's nearly full.

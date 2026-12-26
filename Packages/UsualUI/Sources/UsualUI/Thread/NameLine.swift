@@ -93,6 +93,7 @@ struct StatusLine<Words: View>: View {
             StatusMark(kind: mark)
             words.testFrame("statusWords")
         }
+        .testFrame("statusLine")
     }
 }
 
