@@ -47,6 +47,7 @@ struct DraftEditor: View {
                 VStack(alignment: .leading, spacing: 8) {
                     chips
                     TextEditor(text: $text, selection: $selection)
+                        .textInputTint()
                         .scrollContentBackground(.hidden)
                         .scrollIndicators(.visible)
                         .font(.system(size: 18))
