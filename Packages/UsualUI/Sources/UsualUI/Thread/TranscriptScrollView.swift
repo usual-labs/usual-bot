@@ -163,7 +163,12 @@
 
         // MARK: Geometry
 
-        func setInsets(top: CGFloat, bottom: CGFloat) {
+        /// On whole pixels, up, so nothing goes under the header or the box. A bar's height between
+        /// pixels put the conversation's end between them too, and the ways to it round it
+        /// differently: at 1x the chat rested a point higher or lower by which way it got there.
+        func setInsets(top unrounded: CGFloat, bottom unroundedBottom: CGFloat) {
+            let top = onPixels(unrounded, .up)
+            let bottom = onPixels(unroundedBottom, .up)
             guard insets.top != top || insets.bottom != bottom else { return }
             own {
                 // The same message stays under the header as the bars change.
