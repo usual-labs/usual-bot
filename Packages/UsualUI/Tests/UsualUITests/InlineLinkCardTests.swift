@@ -6,7 +6,7 @@
 
     /// A reply's link card on the Mac: its wait while words stream in, where it goes in a short
     /// window, the pointer after something else hides it, and the links listed once a rebuild.
-    @MainActor @Suite(.timeLimit(.minutes(6)))
+    @MainActor @Suite(.hostedTimeLimit)
     struct InlineLinkCardTests {
         private let pull = "https://github.com/usual-demo/docs-site/pull/128"
 

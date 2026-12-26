@@ -9,7 +9,7 @@
     /// A zoom's held rows (`StagedZoom`) and a far jump's window of its own (`TranscriptWindow.go`)
     /// meet in the same rows: in the demo's Scribe chat, on real views, each row in sight is at the
     /// window's zoom and nothing is drawn over anything else, whichever came first.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct StagedZoomFarJumpTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct StagedZoomFarJumpTests {
         /// This suite's own catch-up: others running alongside zoom too.
         static let catchUp = ZoomCatchUp()
 

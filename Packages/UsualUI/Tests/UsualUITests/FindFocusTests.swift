@@ -7,7 +7,7 @@
     @testable import UsualUI
 
     /// ⌘F puts the keyboard in the find bar's field, also when the message box had it.
-    @MainActor @Suite(.timeLimit(.minutes(6)))
+    @MainActor @Suite(.hostedTimeLimit)
     struct FindFocusTests {
         private struct Pane: View {
             let finder: ChatFinder

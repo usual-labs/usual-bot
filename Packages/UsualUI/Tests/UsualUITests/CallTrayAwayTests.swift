@@ -15,7 +15,7 @@ import Testing
 
 /// iPhone: locking the phone or switching apps must leave a live call up. On today's code the
 /// tray hangs up as soon as the scene goes to the background, on every platform.
-@MainActor @Suite(.timeLimit(.minutes(6))) struct CallTrayAwayTests {
+@MainActor @Suite(.hostedTimeLimit) struct CallTrayAwayTests {
     @MainActor @Observable final class FakeCall: CallEngine {
         let thread: ChatThread
         var phase: VoiceCall.Phase

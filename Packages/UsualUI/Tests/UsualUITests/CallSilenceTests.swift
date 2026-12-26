@@ -8,7 +8,7 @@ import Testing
 
 /// A live call with nobody speaking ends itself after 5 minutes. The clock is injected, so the
 /// test does not wait. Fakes only; no real gateway or microphone.
-@MainActor @Suite(.timeLimit(.minutes(6)))
+@MainActor @Suite(.hostedTimeLimit)
 struct CallSilenceTests {
     /// A call that never reaches a microphone. `start` can wait, as a real engine does.
     @MainActor @Observable final class FakeCall: CallEngine {

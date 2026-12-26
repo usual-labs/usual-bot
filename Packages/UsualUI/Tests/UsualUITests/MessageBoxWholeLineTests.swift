@@ -8,7 +8,7 @@
 
     /// Mac: past eight lines the message box is eight whole lines tall, so a ninth does not
     /// show as a strip at the edge.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct MessageBoxWholeLineTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct MessageBoxWholeLineTests {
         @Observable final class Draft {
             var text = ""
             var attachments: [HermesKit.Attachment] = []

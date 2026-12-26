@@ -7,7 +7,7 @@
     @testable import UsualUI
 
     /// Esc in Search closes it, as Find's field does.
-    @MainActor @Suite(.timeLimit(.minutes(6)))
+    @MainActor @Suite(.hostedTimeLimit)
     struct CommandPaletteEscTests {
         @Observable final class Flag {
             var closed = false

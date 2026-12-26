@@ -8,7 +8,7 @@
 
     /// A kept Mac chat shown again after another chat took its place: the NEW line went while it
     /// was hidden, and the chat is where it was left.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct NewLineLeavingScrollTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct NewLineLeavingScrollTests {
         private let window = FocusWindow.make(width: 900, height: 700)
         private let sight = ConversationSight(shown: true)
 

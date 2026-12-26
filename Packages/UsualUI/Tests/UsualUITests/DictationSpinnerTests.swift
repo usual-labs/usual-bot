@@ -7,7 +7,7 @@
 
     /// The bar's Stop while the gateway transcribes: not disabled, which dimmed its circle, yet
     /// still nothing VoiceOver can press. It reads as "Transcribing", under way, not as a button.
-    @MainActor @Suite(.timeLimit(.minutes(6))) struct DictationSpinnerTests {
+    @MainActor @Suite(.hostedTimeLimit) struct DictationSpinnerTests {
         @MainActor final class Starts {
             var count = 0
         }

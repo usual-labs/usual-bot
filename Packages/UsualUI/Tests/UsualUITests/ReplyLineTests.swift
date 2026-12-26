@@ -12,7 +12,7 @@
     /// One window, as `ThreadPane` hosts a chat. `ops` in the demo has a reply running. Stop is
     /// pressed through the button's accessibility action, not a mouse click: a click here waits
     /// on AppKit's tracking.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct ReplyLineTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct ReplyLineTests {
         @MainActor final class Frames {
             var each: [String: CGRect] = [:]
         }

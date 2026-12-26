@@ -8,7 +8,7 @@
 
     /// Mac: at rest the message box's corner is the mic while empty, and Send with the mic
     /// beside it once there's something to send. The call button is not in the box.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct MessageBoxCornerTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct MessageBoxCornerTests {
         @Observable final class Draft {
             var text = ""
             var attachments: [HermesKit.Attachment] = []

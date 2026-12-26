@@ -8,7 +8,7 @@
 
     /// One draft: the editor writes the box's text, Send goes once, and Mac keys in the panel
     /// add a line, send, or close.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct DraftEditorTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct DraftEditorTests {
         @Observable final class Draft {
             var text = "Line one\nLine two\nLine three\nLine four\nLine five"
             var selection: TextSelection?

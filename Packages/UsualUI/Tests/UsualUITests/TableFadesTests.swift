@@ -7,7 +7,7 @@ import Testing
 /// A wide table's fades by scroll, the hold menu's table group, and that a scrolling
 /// first column keeps its natural width. Layout decisions are pure; the iPhone frame
 /// test hosts one card.
-@Suite(.serialized, .timeLimit(.minutes(6))) struct TableFadesTests {
+@Suite(.serialized, .hostedTimeLimit) struct TableFadesTests {
     // MARK: - Fades by scroll position
 
     @Test func atRestOnlyTheRightFadeShows() {

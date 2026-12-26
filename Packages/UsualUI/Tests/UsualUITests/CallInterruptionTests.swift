@@ -7,7 +7,7 @@ import Testing
 @testable import UsualUI
 
 /// An interruption whose ended notice never comes. The clock is injected: no real wait.
-@MainActor @Suite(.timeLimit(.minutes(6))) struct CallInterruptionTests {
+@MainActor @Suite(.hostedTimeLimit) struct CallInterruptionTests {
     @Test func aSecondProbeThatActivatesListensAgain() {
         var time: TimeInterval = 0
         var probes = 0
