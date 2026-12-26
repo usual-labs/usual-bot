@@ -228,6 +228,40 @@ struct LoadEarlierMessagesTests {
         #expect(state.update(.init(contentHeight: 2_400, height: 700, offset: 0)) == 900)
     }
 
+    /// Rows added above can take their height over more than one layout: a picture pile is a
+    /// placeholder, then its own size. Each later growth must keep the same row in sight.
+    /// On `main` the first growth clears the wait, so the second returns nil.
+    @Test func laterGrowthOfRowsAddedAboveKeepsThePlace() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 800))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 0))
+        _ = state.scrollingByHand(false)
+        state.addingAbove()
+        #expect(state.update(.init(contentHeight: 2_400, height: 700, offset: 0)) == 900)
+        #expect(state.update(.init(contentHeight: 2_400, height: 700, offset: 900)) == nil)
+        #expect(state.update(.init(contentHeight: 2_800, height: 700, offset: 900)) == 1_300)
+        #expect(state.update(.init(contentHeight: 2_800, height: 700, offset: 1_300)) == nil)
+    }
+
+    /// Scrolling up through newly added rows: a row above the fold taking its height must
+    /// not move what the scroll did not ask for. The correction waits for rest, as the first
+    /// growth does, then lands.
+    @Test func laterGrowthWhileScrollingUpIsCorrectedWhenTheScrollRests() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 800))
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 0))
+        _ = state.scrollingByHand(false)
+        state.addingAbove()
+        #expect(state.update(.init(contentHeight: 2_400, height: 700, offset: 0)) == 900)
+        #expect(state.update(.init(contentHeight: 2_400, height: 700, offset: 900)) == nil)
+        _ = state.scrollingByHand(true, touching: true)
+        _ = state.update(.init(contentHeight: 2_400, height: 700, offset: 700))
+        #expect(state.update(.init(contentHeight: 2_800, height: 700, offset: 680)) == nil)
+        #expect(state.scrollingByHand(false) == 1_080)
+    }
+
     /// A programmatic scroll from the end to the top of the window, with no rows coming in,
     /// asks for no correction: each report's offset is the scroll's own.
     @Test func aScrollToTheTopAsksForNoCorrection() {

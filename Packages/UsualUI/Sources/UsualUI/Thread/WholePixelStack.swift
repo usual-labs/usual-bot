@@ -534,6 +534,9 @@ extension View {
     /// On the Mac a row out of sight takes a new zoom a moment later (`StagedZoom`).
     func row(of item: Int) -> some View {
         modifier(StagedZoom(row: item)).layoutValue(key: RowIdentity.self, value: item)
+            #if os(iOS)
+                .modifier(EarlierHoldReport(row: item))
+            #endif
     }
 
     /// The row grows in from nothing, and its gap with it (`WholePixelStack.place`).
