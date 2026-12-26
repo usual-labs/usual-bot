@@ -321,12 +321,12 @@ open it with ⌥⌘E while the box has focus, or from File › Open in Editor. T
 box if you close the editor. Send in the editor sends as the box does, and queues while a reply
 runs. Past eight lines the box scrolls, with a thin indicator so you can see where you are.
 
-A reply shows whole once the Bot has written it, with "Typing" under the last message meanwhile, and has
+A reply shows whole once the Bot has written it, with "Typing" under the Bot's name meanwhile, and has
 Markdown, code blocks you can copy, tables, diagrams and maths (below). In the Advanced view, while
 the Bot uses tools, one line such as "Forge edited a file and ran a command" sums them up; click it
 to see each step. The Simple view leaves out those lines, to-do lists, helpers and the approvals you
-answered: messages, Bots talking to each other and routines' results stay. While a Bot works, the line under the last message says
-**Working**, and **Typing** once its reply is coming in. The Advanced view's lines say what each
+answered: messages, Bots talking to each other and routines' results stay. While a Bot works, the line under its name at the top of
+the chat says **Working**, and **Typing** once its reply is coming in; at rest it says **Online**. The Advanced view's lines say what each
 step was.
 
 Once a reply has run a minute, that line also says for how long, in whole minutes, such as
@@ -485,8 +485,8 @@ sending also puts the keyboard away; tap the message box to write again.
   that isn't downloaded yet while you're offline says so. Types this device can't play (such as
   WebM) can still be shared.
 - **While the Bot works.** It says **Working**, or **Typing** once its reply is coming in, and after
-  a minute for how long, such as "Working · 2m". On the Mac that's the line under the Bot's name at
-  the top of the chat; on iPhone it's the line under your message. In the Advanced view, if it
+  a minute for how long, such as "Working · 2m". That's the line under the Bot's name at the top of
+  the chat, on the Mac and iPhone. Where iPhone's bar is short of room, the time goes first. In the Advanced view, if it
   keeps a to-do list or hands work to helpers, a line such as "2 of 5 done" or "2 helpers working" shows that; click it to
   see each one. A helper left working in the background stays listed after the reply until it
   finishes, and the Bot's row in the list says how many helpers are working.

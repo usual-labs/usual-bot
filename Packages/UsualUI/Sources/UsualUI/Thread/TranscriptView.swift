@@ -456,29 +456,11 @@ struct TranscriptView: View, @MainActor Equatable {
         }
     }
 
-    /// Mac chat: the line under the Bot's name says this, so the row isn't drawn. VoiceOver still
-    /// reads it here. iPhone and the panel keep the row.
-    @ViewBuilder private func workingRow(_ working: WorkingRow.Words) -> some View {
-        #if os(macOS)
-            WorkingRow(working, drawn: false)
-                .opacity(0)
-                .frame(height: 0)
-                .clipped()
-                .allowsHitTesting(false)
-                .accessibilityHidden(false)
-        #else
-            WorkingRow(working).transition(Self.workingRowTransition)
-        #endif
-    }
-
-    /// iPhone: the working row is gone at once when it ends, as the reply that takes its place would
-    /// show through it. The Mac's fades as before.
-    private static var workingRowTransition: AnyTransition {
-        #if os(iOS)
-            .asymmetric(insertion: .settle, removal: .identity)
-        #else
-            .settle
-        #endif
+    /// The line under the Bot's name says this, on the Mac's bar and in iPhone's pill, so the row
+    /// isn't drawn: before the reply's first words the chat ends on your message. VoiceOver still
+    /// reads it here, at the end of the chat. The ⌥Space panel keeps its row.
+    private func workingRow(_ working: WorkingRow.Words) -> some View {
+        WorkingRow(working, drawn: false).readOnly()
     }
 
     /// What the agent is doing, shown in one row: the newest tool line, or a row of its own after
@@ -642,7 +624,7 @@ extension TranscriptItem {
     }
 
     /// How the item comes in. On iPhone messages are there whole from their first frame: your own
-    /// as Send's answer, and a reply in place of the working row, while the conversation glides up
+    /// as Send's answer, and a reply after it, while the conversation glides up
     /// to show it. Faded in, a long reply left the screen blank for its first frames. The Mac's
     /// weren't measured and keep their rise and settle.
     var arrival: AnyTransition {
@@ -1044,16 +1026,8 @@ private struct ActivityLine: View {
             openByDefault: now != nil
         ) {
             if let now {
-                #if os(macOS)
-                    WorkingRow(now, drawn: false)
-                        .opacity(0)
-                        .frame(height: 0)
-                        .clipped()
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(false)
-                #else
-                    WorkingRow(now)
-                #endif
+                // The name's line says it (`workingRow`).
+                WorkingRow(now, drawn: false).readOnly()
             } else {
                 Text(ActivitySummary.line(for: steps, agent: agentName))
             }
@@ -1164,5 +1138,16 @@ struct FoundHighlight: View {
             #endif
             .padding(-6)
             .transition(.opacity)
+    }
+}
+
+extension WorkingRow {
+    /// Not drawn and takes no room, but VoiceOver reads it where it would be.
+    fileprivate func readOnly() -> some View {
+        opacity(0)
+            .frame(height: 0)
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(false)
     }
 }

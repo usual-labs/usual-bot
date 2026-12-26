@@ -26,14 +26,11 @@ struct NameLineTests {
         #expect(NameLine.choose(link: nil, workingSince: since, advanced: true) == nil)
     }
 
-    @Test func theMacSaysForHowLong() {
-        #expect(NameLine.workingText(seconds: 4 * 60 + 10, onPhone: false) == "Working · 4 min")
-        #expect(NameLine.workingText(seconds: 30, onPhone: false) == "Working")
-        #expect(NameLine.workingText(seconds: 4 * 60, onPhone: false, withTime: false) == "Working")
-    }
-
-    @Test func theIPhoneSaysOnlyWorking() {
-        #expect(NameLine.workingText(seconds: 4 * 60, onPhone: true) == "Working")
+    /// On both: iPhone's pill drops the time only when there's no room for it.
+    @Test func itSaysForHowLong() {
+        #expect(NameLine.workingText(seconds: 4 * 60 + 10) == "Working · 4 min")
+        #expect(NameLine.workingText(seconds: 30) == "Working")
+        #expect(NameLine.workingText(seconds: 4 * 60, withTime: false) == "Working")
     }
 
     @Test func voiceOverHearsItInWords() {
@@ -49,7 +46,7 @@ struct NameLineTests {
     }
 }
 
-/// Mac chat: a running reply's line under the name.
+/// A running reply's line under the name, on the Mac and iPhone.
 struct ReplyNameLineTests {
     private let since = Date(timeIntervalSince1970: 1_000_000)
 
@@ -86,13 +83,11 @@ struct ReplyNameLineTests {
         #expect(ReplyTimeWords.spokenElapsed(30) == nil)
     }
 
-    #if os(macOS)
-        /// The header's dot pulses while the Bot works and is still while its words come in.
-        @Test func theDotPulsesForWorkingOnly() {
-            #expect(ReplyNameLine.pulses(WorkingRow.working))
-            #expect(!ReplyNameLine.pulses(WorkingRow.typing))
-        }
-    #endif
+    /// The name's dot pulses while the Bot works and is still while its words come in.
+    @Test func theDotPulsesForWorkingOnly() {
+        #expect(ReplyNameLine.pulses(WorkingRow.working))
+        #expect(!ReplyNameLine.pulses(WorkingRow.typing))
+    }
 
     /// The time changes on the minute the reply began, not every second.
     @Test func theTimeChangesOnTheNextWholeMinute() {

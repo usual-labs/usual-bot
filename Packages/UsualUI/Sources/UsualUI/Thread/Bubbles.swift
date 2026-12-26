@@ -247,10 +247,11 @@ struct WorkingRow: View {
 
     nonisolated static func text(for state: ThreadState) -> String { words(for: state).text }
 
-    /// What a running reply shows, everywhere it shows (the Mac header, iPhone's working row, the
-    /// ⌥Space panel): "Typing", or "Working" with how long it has gone. Two words, so nothing the
-    /// model, a tool or the gateway wrote reaches it: not the reasoning, a wait line, a tool's kind
-    /// or Hermes's mood (the owner's call, December 2026). The Advanced view's steps say the rest.
+    /// What a running reply shows, everywhere it shows (the line under the name on the Mac and
+    /// iPhone, the ⌥Space panel): "Typing", or "Working" with how long it has gone. Two words, so
+    /// nothing the model, a tool or the gateway wrote reaches it: not the reasoning, a wait line, a
+    /// tool's kind or Hermes's mood (the owner's call, December 2026). The Advanced view's steps say
+    /// the rest.
     nonisolated static func words(for state: ThreadState) -> Words {
         state.draft.isEmpty ? Words(text: working, since: state.replyBegan) : Words(text: typing)
     }
