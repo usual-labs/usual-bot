@@ -4,20 +4,21 @@ import HermesKit
 /// The part of a long conversation that's built. The transcript's stack isn't lazy (see the
 /// known issues), so each message in it is measured on every layout: a chat of a few hundred
 /// took most of a second to open and stuttered as the window resized. A conversation opens on
-/// its newest 36 rows so the first screen stays quick, then fills up to 150 shown rows while the
-/// chat is pinned at the bottom and at rest.
-/// Older rows come only from Load earlier messages, 150 at a time. Scrolling never adds them.
+/// its newest 12 rows so the first screen stays quick, and keeps that page at rest.
+/// Older rows come only from Load earlier messages, two opening pages at a time. Scrolling never adds them.
 ///
 /// A jump to a message far up shows the message and a few either side, apart from the newest
 /// ones (`go`), and adds later ones as you scroll down to them. Built down to the newest, a
 /// jump 800 messages up held the Mac for seconds (December 2026).
 struct TranscriptWindow: Equatable {
-    /// What a conversation opens with: about three screens of short rows, so a fling that
-    /// starts as the chat opens has more built before the edge. The rest of the 150 fill in
-    /// at rest.
-    static let first = 36
-    /// Shown rows a chat holds once the fill is done, and how many a press of Load earlier
-    /// messages adds. Counted as the transcript draws them: a folded Bot-to-Bot exchange is one.
+    /// What a conversation opens with, the same page v0.13.4 opened with. Nothing fills in
+    /// past this at rest: the opening page is what stays built at the bottom.
+    static let first = 12
+    /// Shown rows one press of Load earlier messages adds: two opening pages, placed above
+    /// without moving what is being read. Counted as the transcript draws them.
+    static let press = 2 * first
+    /// The window a chat held when the opening fill ran. The fill is off; the name stays for
+    /// the rows a far jump must not build past.
     static let held = 150
     /// Shown rows kept above a jump's target, so the landing isn't at the top of what's built.
     static let jumpPad = 20
@@ -79,10 +80,9 @@ struct TranscriptWindow: Equatable {
     /// while that window's top is still far above the newest page: End then has to put the page
     /// back, or the old message stays built and the newest is only the end of what's shown.
     private var jumpedAway = false
-    /// How many shown rows this window means to hold, once filled: 150 at open, 150 more per
-    /// press of Load earlier messages. A drop (`keep`) can build fewer; the fill at rest
-    /// brings them back while the chat is shown.
-    private(set) var loaded = held
+    /// How many shown rows this window means to hold: the opening page, plus two pages per
+    /// press of Load earlier messages. A drop (`keep`) can build fewer.
+    private(set) var loaded = first
 
     /// Where the shown items start. `including` keeps an item in view, such as one a search
     /// jumped to, or the NEW line the chat opens at, with `jumpPad` shown rows above it.
@@ -152,7 +152,7 @@ struct TranscriptWindow: Equatable {
     /// Back to the newest page, held there so messages arriving at the end don't push the top
     /// ones out from under the reader.
     mutating func reset(_ items: [TranscriptItem]) {
-        loaded = Self.held
+        loaded = Self.first
         setFirst(max(items.count - Self.first, 0), in: items)
         lastID = nil
         leftOpening = false
@@ -322,20 +322,15 @@ struct TranscriptWindow: Equatable {
             min(count, loaded - have), in: items, including: target, shown: shown, exchanges: exchanges)
     }
 
-    /// From the button: the rest of the window if it isn't all built, otherwise the next 150.
-    /// A further 150 grows `loaded` so a later fill at the bottom doesn't stop short.
+    /// From the button: two opening pages, above what's built. Nothing fills in at rest, so
+    /// a press is the only way the window grows upward.
     mutating func loadEarlier(
         in items: [TranscriptItem], including target: Int? = nil,
         shown: (Int) -> Bool = { _ in true }, exchanges: [BotExchange] = []
     ) -> Bool {
         guard hasEarlier(in: items, including: target, shown: shown, exchanges: exchanges) else { return false }
-        if needsFill(in: items, including: target, shown: shown, exchanges: exchanges) {
-            let have = shownCount(in: items, including: target, shown: shown, exchanges: exchanges)
-            return showEarlier(
-                max(loaded - have, 1), in: items, including: target, shown: shown, exchanges: exchanges)
-        }
-        loaded += Self.held
-        return showEarlier(Self.held, in: items, including: target, shown: shown, exchanges: exchanges)
+        loaded += Self.press
+        return showEarlier(Self.press, in: items, including: target, shown: shown, exchanges: exchanges)
     }
 
     /// Adds `count` later items; `false` when the newest are shown already.

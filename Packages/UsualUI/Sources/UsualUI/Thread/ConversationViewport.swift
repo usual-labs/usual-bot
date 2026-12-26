@@ -329,17 +329,17 @@ struct ConversationScrollState {
         return abs(offset - viewport.offset) > 1 ? offset : nil
     }
 
-    /// Scrolling never asks for earlier rows: those come from the fill at the bottom and from the
-    /// Load earlier messages button.
+    /// Scrolling never asks for earlier rows: those come from the Load earlier messages button.
     var nearsTop: Bool { false }
 
     /// Rows above may be built only at rest. A finger down or a coasting scroll holds them;
     /// inserting then would move the content under the scroll, even with no offset correction.
     var mayAddEarlier: Bool { !isScrollingByHand }
 
-    /// The background fill runs only while the chat is pinned at the bottom and at rest.
-    /// Away from the bottom, rows above come only from Load earlier messages.
-    var mayFillEarlier: Bool { followsEnd && !isScrollingByHand && endIsBuilt }
+    /// No background fill: at rest at the bottom a chat keeps its opening page. Rows above
+    /// come only from Load earlier messages. Filling to 150 here built hundreds of rows and
+    /// re-ran their bodies on every change (0.14.0).
+    var mayFillEarlier: Bool { false }
 
     /// The fill of the opening window can wait while the newest rows follow the end.
     var fillCanWait: Bool {
@@ -553,9 +553,12 @@ struct ConversationScrollState {
         /// Left scrolled up, it keeps them.
         func givesRowsBackWhenHidden() -> Bool { followsEnd && !isScrollingByHand }
 
-        /// A shown chat keeps its opening window: dropping rows the fill would put back would
-        /// take turns with it. A hidden kept chat still gives rows back (`givesRowsBackWhenHidden`).
-        func mayDropRowsAbove() -> Bool { false }
+        /// Rows above the end may be dropped only while the reader follows it and isn't
+        /// scrolling, and only once more than `reach + 2` screens are above the fold.
+        func mayDropRowsAbove() -> Bool {
+            guard followsEnd, !isScrollingByHand, endIsBuilt, let viewport else { return false }
+            return viewport.end > viewport.height * RowsBack.drop(reach: reach)
+        }
 
     #endif
 

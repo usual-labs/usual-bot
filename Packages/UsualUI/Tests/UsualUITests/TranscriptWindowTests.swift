@@ -260,7 +260,7 @@ struct TranscriptWindowTests {
 
     /// The threshold between joining what's built and a window of its own, at its edges.
     @Test func aJumpJoinsWhatsBuiltUpToNearAndNoFurther() {
-        // The opening page is 36; joining stays at 24, the distance it was when that page was 12.
+        // Joining stays at 24, the distance it was when the opening page was 12.
         #expect(TranscriptWindow.near == 24)
         let items = items(0..<900)
         let near = TranscriptWindow.near
