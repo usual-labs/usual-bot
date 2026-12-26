@@ -26,14 +26,18 @@ struct ThreadPane: View {
     #else
         static let composerMargin: CGFloat = 20
         static let contentMargin: CGFloat = 20
-        /// The header's name and round buttons and the sidebar's footer items are all this tall, so
-        /// the window's controls read as one set. The message box is roomier (`MessageBox`).
+        /// The name's capsule, the side panels' round buttons and the sidebar's footer items are all
+        /// this tall, so the window's controls read as one set. The message box is roomier
+        /// (`MessageBox`).
         static let barItemHeight: CGFloat = 36
-        /// The Mac chat header: the name block on the left, the buttons on the right.
-        static let headerHeight: CGFloat = 60
-        /// How far those controls keep from the window's top and bottom edges: the header's below
+        /// How far those controls keep from the window's top and bottom edges: the name's below
         /// the top, on the line of the window buttons; the sidebar footer above the bottom.
         static let barEdgeMargin: CGFloat = 9
+        /// The Mac chat header, its fade below left out: the name's capsule and the room round it.
+        static let headerHeight = barEdgeMargin + barItemHeight + 8
+        /// The name keeps this far from the chat's sides: in a chat's own window, the window's
+        /// buttons are at its left.
+        static let headerSideRoom: CGFloat = 84
         /// The message box's distance from the window's bottom edge: more than the footer's, as in
         /// Grok's app, so the box doesn't sit on the edge (December 2026, the developer's call).
         static let composerBottomMargin: CGFloat = 16
@@ -52,7 +56,6 @@ struct ThreadPane: View {
     @State private var editing: TranscriptItem.ID?
     /// An edit or Try Again that removes enough to ask first.
     @State private var rewindRequest: RewindRequest?
-    @State private var calling = false
     /// The running call. The tray only draws it: locking can hide the tray, and the call goes on.
     /// The chat or the Bot going away ends it here, so the microphone does not depend on the view.
     @State private var callSession: CallSession?
@@ -68,8 +71,6 @@ struct ThreadPane: View {
     #endif
     @State private var showsComputer = false
     @State private var showsBrowser = false
-    @State private var showsExport = false
-    @State private var showsAllowed = false
     /// Unobserved: the body keeps what `showing` says, which already counts the chat shown.
     @State private var recent = Unobserved(RecentChats())
     /// The chat on screen now, for a drop's read that ends after you've moved on.
@@ -82,8 +83,9 @@ struct ThreadPane: View {
     #endif
     /// Mac: the room each kept chat leaves for its message box.
     @State private var composerRooms = ComposerRooms()
-    /// Find, pins and the other ways through this chat.
-    @State private var finder = ChatFinder()
+    /// The call, Find and the sheets, where no side panel shares its own (`ChatControls`).
+    @State private var ownControls = ChatControls()
+    @Environment(\.chatControls) private var sharedControls
     #if os(macOS)
         /// The terminal drawer (⌘J): open for every Bot's chat until you hide it.
         @AppStorage("showsTerminal") private var showsTerminal = false
@@ -102,6 +104,13 @@ struct ThreadPane: View {
     #if os(macOS)
         @Environment(\.openWindow) private var openWindow
     #endif
+
+    private var controls: ChatControls { sharedControls ?? ownControls }
+    private var finder: ChatFinder { controls.finder }
+    private var calling: Bool {
+        get { controls.calling }
+        nonmutating set { controls.calling = newValue }
+    }
 
     var body: some View {
         // Nothing in the environment here that changes from chat to chat: it would reach every
@@ -128,12 +137,11 @@ struct ThreadPane: View {
             .chatBars(chat: contact.id, measured: tookComposer) {
                 namePill
             } actions: {
-                browserButton
-                computerButton
-                #if os(macOS)
-                    terminalButton
+                #if os(iOS)
+                    browserButton
+                    computerButton
+                    moreMenu
                 #endif
-                moreMenu
             } bottom: {
                 // The Bot's reply asks you to its computer: the card waits over the message box. On
                 // iPhone it leads the message box's strip of bars instead.
@@ -153,7 +161,7 @@ struct ThreadPane: View {
                             attachments: $attachments, attachmentNotice: $attachmentNotice, quotes: quotesBinding,
                             editing: $editing, confirm: { rewindRequest = $0 },
                             inCall: calling, startCall: { calling = true }, callTray: callTray,
-                            showAllowed: offersAllowed ? { showsAllowed = true } : nil,
+                            showAllowed: offersAllowed ? { controls.showsAllowed = true } : nil,
                             computerAsk: ComposerBar.onPhone ? computerAskCard : nil
                         )
                         .environment(\.chatContact, contact)
@@ -244,14 +252,15 @@ struct ThreadPane: View {
                     await terminal?.refresh()
                 #endif
             }
-            .chatExport(isPresented: $showsExport, contact: contact, thread: thread)
-            .sheet(isPresented: $showsAllowed) {
+            .chatExport(isPresented: Bindable(controls).showsExport, contact: contact, thread: thread)
+            .sheet(isPresented: Bindable(controls).showsAllowed) {
                 if let thread, let allowRules {
                     AllowedSheet(list: allowRules.list(contact), thread: thread, agentName: contact.name)
                 }
             }
             #if os(macOS)
-                .focusedSceneValue(\.showAllowed, offersAllowed ? ShowAllowedCommand { showsAllowed = true } : nil)
+                .focusedSceneValue(
+                    \.showAllowed, offersAllowed ? ShowAllowedCommand { controls.showsAllowed = true } : nil)
             #endif
             #if os(macOS)
                 // USUALBOT_SHOW_DROP_NOTICE=1: a dropped screen recording too big to attach, for
@@ -274,8 +283,8 @@ struct ThreadPane: View {
                 #if DEBUG
                     shownCall = nil
                 #endif
-                showsExport = false
-                showsAllowed = false
+                controls.showsExport = false
+                controls.showsAllowed = false
                 editing = nil
                 rewindRequest = nil
             }
@@ -434,47 +443,46 @@ struct ThreadPane: View {
     @ViewBuilder private var namePill: some View {
         let note = linkStatus.note(catchingUp: thread?.isCatchingUp ?? false)
         let workingSince = thread?.runningProcesses.map(\.startedAt).min()
-        let replying = thread?.state.isRunning == true
         if let toggleProfile {
-            NamePill(
-                contact: contact, members: members, note: note, workingSince: workingSince, replying: replying,
-                action: toggleProfile
-            )
-            .accessibilityHint(Text("Shows routines and details"))
+            NamePill(contact: contact, members: members, note: note, workingSince: workingSince, action: toggleProfile)
+                .accessibilityHint(Text("Shows routines and details"))
+                #if os(macOS)
+                    .tip("Profile", shortcut: TipShortcut("i"), hint: false)
+                    .contextMenu { moreItems }
+                #endif
         } else {
-            NamePill(
-                contact: contact, members: members, note: note, workingSince: workingSince, replying: replying)
+            let pill = NamePill(contact: contact, members: members, note: note, workingSince: workingSince)
+            #if os(macOS)
+                // A chat's own window has no profile beside it, so the name opens what's there.
+                Menu {
+                    moreItems
+                } label: {
+                    pill
+                }
+                .menuStyle(.button)
+                // Not `.clickable`, which a menu ignores: AppKit then draws its grey box round it.
+                .buttonStyle(.plain)
+                .clickable()
+                .menuIndicator(.hidden)
+                .fixedSize()
+            #else
+                pill
+            #endif
         }
     }
 
-    /// The chat's other ways in. On iPhone, Grok's "…" at the top right: the message box has the
-    /// call too, so the bar doesn't show it as a button of its own. On the Mac the call starts
-    /// here, so Voice Call is first.
-    @ViewBuilder private var moreMenu: some View {
-        #if os(iOS)
-            Menu("More", systemImage: "ellipsis") {
-                ChatMoreItems(
-                    contact: contact, thread: thread, toggleProfile: toggleProfile, finder: finder,
-                    calling: $calling, showsExport: $showsExport, showsAllowed: $showsAllowed)
-            }
-        #else
-            Menu {
-                ChatMoreItems(
-                    contact: contact, thread: thread, toggleProfile: toggleProfile, finder: finder,
-                    calling: $calling, showsExport: $showsExport, showsAllowed: $showsAllowed)
-            } label: {
-                Label("More", systemImage: "ellipsis")
-                    .labelStyle(.iconOnly)
-                    .modifier(MacBarGlyph())
-            }
-            .menuStyle(.button)
-            .buttonStyle(.clickable)
-            .menuIndicator(.hidden)
-            .tip("More", hint: false)
-            .accessibilityLabel(Text("More"))
-            .testFrame("more")
-        #endif
+    private var moreItems: some View {
+        ChatMoreItems(contact: contact, thread: thread, toggleProfile: toggleProfile, controls: controls)
     }
+
+    #if os(iOS)
+        /// The chat's other ways in, Grok's "…" at the top right: the message box has the call too,
+        /// so the bar doesn't show it as a button of its own. On the Mac they're in the Bot's
+        /// profile, and in the name's menu.
+        private var moreMenu: some View {
+            Menu("More", systemImage: "ellipsis") { moreItems }
+        }
+    #endif
 
     /// What You've Allowed: a Bot's chat, where the app can find its rules.
     private var offersAllowed: Bool {
@@ -486,49 +494,48 @@ struct ThreadPane: View {
         contact.kind == .agent ? screens?.screen(for: contact) : nil
     }
 
-    /// The agent's browser, for agents only.
     #if os(macOS)
         /// The agent's shell and the commands it ran, for agents only, in the Advanced view: its
         /// button, drawer and ⌘J go with it.
         private var terminal: BotTerminal? {
             contact.kind == .agent && advanced ? screens?.terminal(for: contact) : nil
         }
-
-        /// Opens the terminal drawer. A dot shows while the agent is running a command.
-        @ViewBuilder private var terminalButton: some View {
-            if terminal != nil {
-                let working = thread?.state.isRunningCommand == true
-                LiveButton("Terminal", systemImage: "apple.terminal", working: working, isOn: showsTerminal) {
-                    showsTerminal.toggle()
-                }
-                .tip(showsTerminal ? "Hide Terminal" : "Show Terminal", shortcut: .terminal, hint: false)
-                .accessibilityHint(
-                    working
-                        ? Text("\(contact.name) is running a command")
-                        : showsTerminal ? Text("Hide Terminal") : Text("Show Terminal")
-                )
-                .accessibilityLabel(Text("\(contact.name)'s Terminal"))
-            }
-        }
     #endif
 
+    /// The agent's browser, for agents only.
     private var browser: BotBrowser? {
         contact.kind == .agent ? screens?.browser(for: contact) : nil
     }
 
-    /// Opens the agent's computer: a window on the Mac, full screen on iPhone. A dot shows while the
-    /// agent is using it.
-    @ViewBuilder private var computerButton: some View {
-        if let screen, screen.hasScreen {
-            let working = thread?.state.isUsingComputer == true
-            LiveButton("Computer", systemImage: "display", working: working, action: openComputer)
-                .tip("Computer", hint: false)
-                .accessibilityHint(
-                    working ? Text("\(contact.name) is using its computer") : Text("\(contact.name)'s Computer")
-                )
-                .accessibilityLabel(Text("\(contact.name)'s Computer"))
+    #if os(iOS)
+        /// Opens the agent's computer, full screen. A dot shows while the agent is using it. The
+        /// Mac's is in the profile (`ChatActions`).
+        @ViewBuilder private var computerButton: some View {
+            if let screen, screen.hasScreen {
+                let working = thread?.state.isUsingComputer == true
+                LiveButton("Computer", systemImage: "display", working: working, action: openComputer)
+                    .tip("Computer", hint: false)
+                    .accessibilityHint(
+                        working ? Text("\(contact.name) is using its computer") : Text("\(contact.name)'s Computer")
+                    )
+                    .accessibilityLabel(Text("\(contact.name)'s Computer"))
+            }
         }
-    }
+
+        /// Opens the agent's browser, full screen, for an agent that browses with your real browser
+        /// profile. A dot shows while the agent is browsing.
+        @ViewBuilder private var browserButton: some View {
+            if let browser, browser.isAvailable {
+                let working = thread?.state.isUsingBrowser == true
+                LiveButton("Browser", systemImage: "globe", working: working) { showsBrowser = true }
+                    .tip("Browser", hint: false)
+                    .accessibilityHint(
+                        working ? Text("\(contact.name) is browsing") : Text("\(contact.name)'s Browser")
+                    )
+                    .accessibilityLabel(Text("\(contact.name)'s Browser"))
+            }
+        }
+    #endif
 
     /// The card for the Bot's ask to come to its computer, while its newest reply asks.
     private var computerAskCard: ComputerAskCard? {
@@ -542,24 +549,6 @@ struct ThreadPane: View {
         #else
             showsComputer = true
         #endif
-    }
-
-    /// Opens the agent's browser, for an agent that browses with your real browser profile: a window
-    /// on the Mac, full screen on iPhone. A dot shows while the agent is browsing.
-    @ViewBuilder private var browserButton: some View {
-        if let browser, browser.isAvailable {
-            let working = thread?.state.isUsingBrowser == true
-            LiveButton("Browser", systemImage: "globe", working: working) {
-                #if os(macOS)
-                    openWindow(id: "bot-browser", value: contact.id)
-                #else
-                    showsBrowser = true
-                #endif
-            }
-            .tip("Browser", hint: false)
-            .accessibilityHint(working ? Text("\(contact.name) is browsing") : Text("\(contact.name)'s Browser"))
-            .accessibilityLabel(Text("\(contact.name)'s Browser"))
-        }
     }
 
     @ViewBuilder private var content: some View {
@@ -667,8 +656,8 @@ extension View {
 
     /// Pins `top` (the name), `actions` and `bottom` (the message box) over a conversation that
     /// scrolls beneath them. On iPhone the name and actions ride in the navigation bar, which the
-    /// system draws in Liquid Glass; on the Mac they float over the conversation in glass of their
-    /// own.
+    /// system draws in Liquid Glass; on the Mac the name floats over the conversation in glass of its
+    /// own, alone: the actions are in the side panel.
     /// `chat`: whose message box `bottom` is. `measured`: Mac, the box and its bars measured with
     /// that chat, for conversations that leave room for it (`ComposerRooms`).
     func chatBars(
@@ -688,8 +677,8 @@ extension View {
 }
 
 /// The name at the top of a chat or room: avatar and name, which opens the profile or the room's
-/// details when there's an `action`. On iPhone it's the navigation bar's title item, in a glass
-/// capsule. On the Mac it's plain, with a status line under the name.
+/// details when there's an `action`, in a glass capsule. On iPhone it's the navigation bar's title
+/// item; on the Mac it's all there is over the chat.
 struct NamePill: View {
     let contact: Contact
     let members: [Contact]
@@ -697,15 +686,13 @@ struct NamePill: View {
     var note: LinkNote? = nil
     /// When the oldest of the commands the Bot left running started, while any run.
     var workingSince: Date? = nil
-    /// Mac: a reply is running, so the status line says Working.
-    var replying = false
     var action: (() -> Void)?
     @State private var shownNote: LinkNote?
     @Environment(\.botPausing) private var pausing
     @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
     // On iPhone as tall as the bar's glass buttons beside it; on the Mac as tall as the sidebar's
-    // Search and New Room, on the same line as them.
+    // Search and New Room and the side panel's round buttons, on the same line as them.
     #if os(iOS)
         private static let height: CGFloat = 44
         private static let avatar: CGFloat = 32
@@ -715,13 +702,13 @@ struct NamePill: View {
         private static let leading: CGFloat = 6
         private static let trailing: CGFloat = 18
     #else
-        private static let height: CGFloat = 44
-        private static let avatar: CGFloat = 32
-        private static let nameSize: CGFloat = 16
-        private static let noteSize: CGFloat = 12
-        private static let nameWeight: Font.Weight = .semibold
-        private static let leading: CGFloat = 0
-        private static let trailing: CGFloat = 0
+        private static let height = ThreadPane.barItemHeight
+        private static let avatar: CGFloat = 26
+        private static let nameSize: CGFloat = 14
+        private static let noteSize: CGFloat = 11
+        private static let nameWeight: Font.Weight = .medium
+        private static let leading: CGFloat = 5
+        private static let trailing: CGFloat = 16
     #endif
 
     var body: some View {
@@ -759,15 +746,6 @@ struct NamePill: View {
             workingSince: workingSince, advanced: advanced)
     }
 
-    #if os(macOS)
-        private var macStatus: NameLine.MacStatus {
-            NameLine.macStatus(
-                link: shownNote,
-                paused: contact.kind == .agent && pausing?.pauses.isPaused(contact.id) == true,
-                replying: replying, isRoom: contact.kind != .agent)
-        }
-    #endif
-
     /// On the Mac a click opens or closes the side panel a moment after the button lets go. In the
     /// same update as the release, the button's pressed look turns animation off for its label, so
     /// the name jumped to its new place while the rest of the chat slid. A press from VoiceOver or
@@ -791,84 +769,44 @@ struct NamePill: View {
                     .scaledFont(size: Self.nameSize, weight: Self.nameWeight)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
-                #if os(macOS)
-                    macStatusLine
-                #else
-                    switch line {
-                    case .link(let note):
-                        LinkNoteLine(note: note, size: Self.noteSize)
-                            .transition(.opacity)
-                    case .paused:
-                        Text("Paused")
-                            .scaledFont(size: Self.noteSize)
-                            .foregroundStyle(Theme.secondaryInk)
-                            .lineLimit(1)
-                    case .working(let since):
-                        WorkingNameLine(since: since, size: Self.noteSize)
-                            .transition(.opacity)
-                    case nil:
-                        EmptyView()
-                    }
-                #endif
-            }
-        }
-        .padding(.leading, Self.leading)
-        .padding(.trailing, Self.trailing)
-        .zoomedFrame(height: Self.height)
-        #if os(macOS)
-            .contentShape(Rectangle())
-        #else
-            .contentShape(Capsule())
-            // Liquid Glass of its own: iOS draws a bar's title item without any, and a plain name
-            // was hard to read over a dark bubble scrolling under it. It answers a press as a button.
-            // Behind the label, not around it: glass recolours what it holds, which turned the
-            // status dot a paler green with a lighter crescent where it caught the glass's light.
-            .background { Color.clear.glassEffect(action == nil ? .regular : .regular.interactive(), in: Capsule()) }
-        #endif
-        .accessibilityElement(children: .combine)
-    }
-
-    #if os(macOS)
-        /// The status under the name. Online and Working share one reserved width so the block
-        /// stays centred when a reply starts or ends.
-        @ViewBuilder private var macStatusLine: some View {
-            let status = macStatus
-            ZStack(alignment: .leading) {
-                if contact.kind == .agent {
-                    HStack(spacing: 4) {
-                        Circle().fill(Color.clear).frame(width: 6, height: 6)
-                        Text("Working").scaledFont(size: Self.noteSize)
-                    }
-                    .hidden()
-                    Text("Online").scaledFont(size: Self.noteSize).hidden()
-                }
-                switch status {
+                switch line {
                 case .link(let note):
                     LinkNoteLine(note: note, size: Self.noteSize)
+                        .transition(.opacity)
                 case .paused:
                     Text("Paused")
                         .scaledFont(size: Self.noteSize)
                         .foregroundStyle(Theme.secondaryInk)
                         .lineLimit(1)
-                case .working:
-                    HStack(spacing: 4) {
-                        Circle().fill(Theme.online).frame(width: 6, height: 6)
-                        Text("Working")
-                            .scaledFont(size: Self.noteSize)
-                            .foregroundStyle(Theme.secondaryInk)
-                    }
-                    .lineLimit(1)
-                case .online:
-                    Text("Online")
-                        .scaledFont(size: Self.noteSize)
-                        .foregroundStyle(Theme.secondaryInk)
-                        .lineLimit(1)
-                case .none:
+                case .working(let since):
+                    WorkingNameLine(since: since, size: Self.noteSize)
+                        .transition(.opacity)
+                case nil:
                     EmptyView()
                 }
             }
         }
-    #endif
+        .padding(.leading, Self.leading)
+        .padding(.trailing, Self.trailing)
+        .zoomedFrame(height: Self.height)
+        .contentShape(Capsule())
+        // Liquid Glass of its own: iOS draws a bar's title item without any, and a plain name
+        // was hard to read over a dark bubble scrolling under it. It answers a press as a button.
+        // Behind the label, not around it: glass recolours what it holds, which turned the
+        // status dot a paler green with a lighter crescent where it caught the glass's light.
+        .background { Color.clear.glassEffect(isPressable ? .regular.interactive() : .regular, in: Capsule()) }
+        .accessibilityElement(children: .combine)
+        .testFrame("name")
+    }
+
+    /// It opens something: the Mac's is a button or, in a chat's own window, a menu.
+    private var isPressable: Bool {
+        #if os(macOS)
+            true
+        #else
+            action != nil
+        #endif
+    }
 }
 
 private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
@@ -886,8 +824,6 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     #if os(macOS)
         /// Mac: how far down the header's fade reaches (`HeaderFade`).
         @State private var fade = HeaderFade()
-        /// Mac: how wide the buttons at the header's trailing end are, with their margin.
-        @State private var actionsWidth: CGFloat = 0
         /// Mac: the message box and the bars over it, for the call tray's `PointerHold`.
         @State private var composerStack = ViewProbe.Box()
     #endif
@@ -949,42 +885,38 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     }
 
     #if os(macOS)
-        /// The name and actions sit on a solid header; the conversation ends at the hairline under
-        /// it. The message box and the bars above it sit on `ComposerFloor`. Not window toolbar
-        /// items: those centre on the window, not the chat beside the sidebar (see known issues).
+        /// The name floats over the conversation, which scrolls under it and under the message box.
+        /// It sits on `HeaderGlass`, as the sidebar's top does; the message box and the bars above
+        /// it sit on `ComposerFloor`. Not a window toolbar item: those centre on the window, not
+        /// the chat beside the sidebar (see known issues).
         ///
         /// The message box is drawn over the conversation, and only its height reaches it: as a bar
         /// it was measured again on every switch, and its height changes from chat to chat, which
         /// laid out every kept chat beneath it again too. Each conversation leaves room for its own
-        /// chat's box (`ComposerRooms`). The header keeps its bar: it's as tall in every chat.
+        /// chat's box (`ComposerRooms`). The header keeps its bar: it's as tall in every chat, and
+        /// its soft edge is the bar's.
         private func macBars(_ conversation: some View, @ViewBuilder bottom: () -> some View) -> some View {
             conversation
                 .environment(\.composerRoom, composer)
                 .environment(\.headerFade, fade)
-                // Not clipped: the buttons slide past the chat's edge with a side panel's.
+                // Not clipped: the glass reaches past the bar.
                 .paneBar(edge: .top, clips: false) {
-                    // Right-click the name: Open in New Window and Copy Link, as on its sidebar row.
-                    top.contextMenu { ChatLinkItems(chat: chat, divided: false) }
-                        // The name block on the left, its avatar 20 pt into the pane.
-                        .padding(.leading, ThreadPane.contentMargin)
-                        .padding(.trailing, actionsWidth + 8)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        // In a row: an overlay alone would stack the actions on top of each other.
-                        .overlay(alignment: .trailing) {
-                            HStack(spacing: 8) { actions }.padding(.trailing, ThreadPane.composerMargin)
-                                .onGeometryChange(for: CGFloat.self, of: \.size.width) { actionsWidth = $0 }
-                                // At the chat's trailing end: with a side panel's edge as it slides.
-                                .slidesWithPanelEdge()
-                        }
-                        .zoomedFrame(height: ThreadPane.headerHeight)
+                    top
+                        .padding(.horizontal, ThreadPane.headerSideRoom)
+                        .frame(maxWidth: .infinity)
+                        .slidesWithPaneCentre()
+                        // On the line of the window buttons and the sidebar's.
+                        .padding(.top, ThreadPane.barEdgeMargin)
+                        .padding(.bottom, 8)
                         .onGeometryChange(for: CGFloat.self) {
-                            $0.frame(in: .named(HeaderGlass.space)).maxY
+                            $0.frame(in: .named(HeaderGlass.space)).maxY + HeaderGlass.fade
                         } action: { [fade] in
                             fade.end = $0
                         }
-                        .background(Theme.pane)
-                        .overlay(alignment: .bottom) {
-                            Theme.border.frame(maxWidth: .infinity).frame(height: 1).allowsHitTesting(false)
+                        .background {
+                            HeaderGlass(ground: Theme.pane)
+                                .padding(.bottom, -HeaderGlass.fade)
+                                .padding(.horizontal, -HeaderGlass.sideRoom)
                         }
                 }
                 .overlay(alignment: .bottom) {
@@ -1000,8 +932,7 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                     .frame(maxWidth: .infinity)
                     .composerFloor()
                 }
-                .scrollEdgeEffectStyle(.hard, for: .top)
-                .scrollEdgeEffectStyle(.soft, for: .bottom)
+                .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
                 .coordinateSpace(.named(HeaderGlass.space))
         }
     #endif
@@ -1040,15 +971,14 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     #endif
 }
 
-/// The ••• menu's items. iPhone keeps its order; the Mac puts Voice Call first, then Find.
+/// The items of iPhone's ••• menu, and on the Mac of the name's own menu: a right-click, or a click
+/// in a chat's own window, which has no profile beside it.
 struct ChatMoreItems: View {
     let contact: Contact
     let thread: ChatThread?
+    /// iPhone's View Profile; on the Mac a click on the name does that.
     var toggleProfile: (() -> Void)?
-    var finder: ChatFinder
-    @Binding var calling: Bool
-    @Binding var showsExport: Bool
-    @Binding var showsAllowed: Bool
+    let controls: ChatControls
     @Environment(\.allowRules) private var allowRules
 
     private var offersAllowed: Bool {
@@ -1057,51 +987,48 @@ struct ChatMoreItems: View {
 
     var body: some View {
         #if os(macOS)
-            if thread?.phase == .ready, !calling {
-                Button("Voice Call", systemImage: "waveform") { calling = true }
-                    .testFrame("voiceCall")
-            }
-            if let toggleProfile {
-                Button("View Profile", systemImage: "person.crop.circle", action: toggleProfile)
-            }
+            ChatActions(contact: contact, thread: thread, controls: controls, look: .items)
+            Divider()
             ChatAlertsMenu(contact: contact)
-            if thread?.phase == .ready {
-                Divider()
-                Button("Find in Chat", systemImage: "magnifyingglass", action: finder.open)
-                    .keyboardShortcut("f")
-                    .testFrame("findInChat")
-                Button("Go To", systemImage: "list.bullet.indent") { finder.showsOutline = true }
+            if offersAllowed {
+                Button("What You've Allowed", systemImage: "checkmark.shield") { controls.showsAllowed = true }
             }
             Divider()
-            ChatLinkItems(chat: contact.id, divided: false)
-            if thread?.offersExport == true {
-                Button("Export Chat", systemImage: "square.and.arrow.up") { showsExport = true }
-            }
-            if offersAllowed {
-                Button("What You've Allowed", systemImage: "checkmark.shield") { showsAllowed = true }
-            }
+            ChatCopyItems(contact: contact, thread: thread, controls: controls)
         #else
             if let toggleProfile {
                 Button("View Profile", systemImage: "person.crop.circle", action: toggleProfile)
             }
-            if thread?.phase == .ready, !calling {
-                Button("Voice Call", systemImage: "waveform") { calling = true }
+            if thread?.phase == .ready, !controls.calling {
+                Button("Voice Call", systemImage: "waveform") { controls.calling = true }
             }
             ChatAlertsMenu(contact: contact)
-            ChatLinkItems(chat: contact.id, divided: false)
-            if thread?.offersExport == true {
-                Button("Export Chat", systemImage: "square.and.arrow.up") { showsExport = true }
-            }
+            ChatCopyItems(contact: contact, thread: thread, controls: controls)
             if offersAllowed {
-                Button("What You've Allowed", systemImage: "checkmark.shield") { showsAllowed = true }
+                Button("What You've Allowed", systemImage: "checkmark.shield") { controls.showsAllowed = true }
             }
             if thread?.phase == .ready {
                 Section {
-                    Button("Find in Chat", systemImage: "magnifyingglass", action: finder.open)
-                    Button("Go To", systemImage: "list.bullet.indent") { finder.showsOutline = true }
+                    Button("Find in Chat", systemImage: "magnifyingglass", action: controls.finder.open)
+                    Button("Go To", systemImage: "list.bullet.indent") { controls.finder.showsOutline = true }
                 }
             }
         #endif
+    }
+}
+
+/// Open in New Window (Mac), Copy Link and Export Chat: in the chat's menu, and in the ••• of the
+/// Mac's profile panel.
+struct ChatCopyItems: View {
+    let contact: Contact
+    let thread: ChatThread?
+    let controls: ChatControls
+
+    var body: some View {
+        ChatLinkItems(chat: contact.id, divided: false)
+        if thread?.offersExport == true {
+            Button("Export Chat", systemImage: "square.and.arrow.up") { controls.showsExport = true }
+        }
     }
 }
 

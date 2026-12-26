@@ -8,9 +8,9 @@ import Testing
 /// ones, so this counts them.
 struct ConversationUpkeepTests {
     /// The same for `onHover`: the sidebar's rows, other scroll views' knobs, the slash menu, the
-    /// Mac header's bare glyphs (`MacBarGlyph`).
+    /// buttons at the top of a Bot's profile.
     private static let hoverOutsideMessages = [
-        "Bubbles.swift": 1, "LiveButton.swift": 1, "ScrollKnob.swift": 1, "SlashMenu.swift": 1,
+        "Bubbles.swift": 1, "ChatActions.swift": 1, "ScrollKnob.swift": 1, "SlashMenu.swift": 1,
     ]
 
     /// The system's tooltip, only where `tip` can't attach: the window toolbar's Search, New (a menu,
@@ -30,6 +30,16 @@ struct ConversationUpkeepTests {
             try Self.uses(of: ".onHover", in: ["Thread", "Room"]) == Self.hoverOutsideMessages,
             "Inside a message, use onPointer(_:). For an onHover outside the messages, count it in hoverOutsideMessages."
         )
+    }
+
+    /// While a text field has the keyboard, SwiftUI tells every reader of a focused value again on
+    /// each frame of a scroll, changed or not, and a view that reads one builds its body each time:
+    /// read in the message box, that was most of a scroll's frames. So only the menu commands and a
+    /// view that draws nothing (`ShellFocusWatch`) read them.
+    @Test func focusedValuesAreReadOnlyWhereABodyCostsNothing() throws {
+        #expect(
+            Set(try Self.uses(of: "@FocusedValue(", in: nil).keys) == ["AppCommands.swift", "TerminalDrawer.swift"],
+            "Read a focused value in a view that draws nothing, as ShellFocusWatch does, and pass on what changed.")
     }
 
     /// How often each file in `folders` uses `modifier`; every file in the package with `nil`.

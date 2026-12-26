@@ -19,6 +19,8 @@ public enum Theme {
     static let surface = Color(light: 0xFFFFFF, dark: 0x1F1F1F)
     /// What floats over a message's own words and has to hide them: a step lighter than `bubble`.
     static let floating = Color(light: 0xFFFFFF, dark: 0x2C2C2C)
+    /// Between a conversation's rows, before what a row adds of its own.
+    static let rowSpacing: CGFloat = 12
     /// Chat text: 15 pt on the Mac, and 18 pt with a 24 pt line on iPhone, as in Grok's phone app,
     /// since a phone is held further from the eye. On the Mac, the spacing is as measured in Grok's
     /// Mac app: lines 1.5 times the size, paragraphs 14 pt apart, a list's items closer than that, and
@@ -32,6 +34,13 @@ public enum Theme {
         /// Between your message and the reply, and a reply and your next message. The stack
         /// already leaves 12 pt between rows, so a turn adds this much more.
         static let turnSpacing: CGFloat = 12
+        /// The hover bar under a reply (`MessageRow`), and so the least room there is under one.
+        static let replyBarHeight: CGFloat = 20
+        /// What a reply adds to the rows' own spacing for its hover bar to fit under it, whatever
+        /// comes next.
+        static func replyBarRoom(for zoom: DynamicTypeSize) -> CGFloat {
+            max(0, zoomed(replyBarHeight, for: zoom) - rowSpacing)
+        }
         /// Between the lines of what you type: 15 pt lines 21 pt apart, roomier than a text field's
         /// own 17.5 pt and closer than a reply's 23 pt, as you read it while you write it.
         static let typedLineSpacing: CGFloat = 3
@@ -60,7 +69,7 @@ public enum Theme {
         static let columnWidth: CGFloat = 960
     #endif
     public static let border = Color(light: 0xE6E6E6, dark: 0x2E2E2E)
-    /// Mac chat header buttons under the pointer: a fill behind the bare glyph.
+    /// The buttons at the top of a Mac profile, under the pointer.
     static let barHover = Color(light: 0xE4E4E4, dark: 0x3A3A3A)
     /// The Mac message box's edge, a step stronger than `border` so the solid box reads on the pane.
     static let boxEdge = Color(light: 0xD9D9D9, dark: 0x3A3A3A)

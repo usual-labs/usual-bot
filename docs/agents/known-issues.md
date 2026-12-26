@@ -164,6 +164,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Mac
 
+- **`NSApp` is nil in `UsualBotApp.init`, and in everything it makes.** SwiftUI makes the
+  application after it. `GlanceWatcher` read it there (#379), so the Mac app of 26 December 2026
+  (0.14.0, build 202612260839) crashed as it launched, in Debug and Release. Use
+  `NSApplication.shared`, which makes the application if there's none yet. Nothing in
+  `scripts/check.sh` or CI starts the app, so all of it passed: open a Release build before a
+  Mac release.
 - **A hand-rolled letter shortcut must read `NSEvent.shortcutCharacters`.** On a non-Latin layout
   (Persian, Russian) `charactersIgnoringModifiers` is the layout's own letter (ی on D's key), so a
   check against "d" never matches; `characters` holds the Latin letter only while ⌘ alone is held
