@@ -125,10 +125,19 @@ struct CanonicalProtocol {
         if result["running"]?.boolValue == true {
             // The running prompt is usually stored already; then only the reply so far is new.
             let stored = Self.promptRow(in: result) != nil
-            object["inflight"] = [
-                "user": .string(stored ? "" : Self.startedAdmission(in: result)?["text"]?.stringValue ?? ""),
+            let started = Self.startedAdmission(in: result)
+            var inflight: [String: JSONValue] = [
+                "user": .string(stored ? "" : started?["text"]?.stringValue ?? ""),
                 "assistant": .string(replySoFar ?? ""),
             ]
+            // The stored row isn't there yet, so the admission's own kind is all that hides it.
+            if !stored {
+                if let kind = started?["display_kind"] { inflight["display_kind"] = kind }
+                if let title = started?["display_text"] {
+                    inflight["display_metadata"] = ["display_text": title]
+                }
+            }
+            object["inflight"] = .object(inflight)
         }
         return .object(object)
     }

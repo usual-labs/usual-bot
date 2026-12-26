@@ -121,4 +121,130 @@ struct TurnElsewhereTests {
         try await waitUntilOnMain { userTexts(thread).last == "Typed" }
         #expect(userTexts(thread) == ["Hi", "Typed"])
     }
+
+    /// A scheduled reminder: Hermes starts the turn with an empty `message.start`, and the
+    /// pending row is the only place the hidden kind arrives before the stored history.
+    private static let hiddenTrigger = "[Demo background event 001]"
+
+    private func holdsNoTrigger(_ thread: ChatThread) {
+        #expect(!userTexts(thread).contains(Self.hiddenTrigger))
+        #expect(
+            !thread.state.items.contains {
+                if case .user(let text) = $0.content { text.contains(Self.hiddenTrigger) } else { false }
+            })
+    }
+
+    private func hiddenStarted(_ id: String) -> JSONValue {
+        event(
+            "session.info",
+            [
+                "model": "demo-model",
+                "running": true,
+                "pending": [
+                    [
+                        "admission_id": "adm-1", "input_id": .string(id), "text": .string(Self.hiddenTrigger),
+                        "status": "started", "steering": false, "display_kind": "hidden", "controls": [],
+                    ]
+                ],
+            ])
+    }
+
+    private func hiddenHistory() -> JSONValue {
+        [
+            "messages": [
+                ["role": "user", "text": "Hi", "row_id": 1], ["role": "assistant", "text": "Hello", "row_id": 2],
+                [
+                    "role": "user", "text": .string(Self.hiddenTrigger), "row_id": 3, "display_kind": "hidden",
+                ],
+                ["role": "assistant", "text": "Reminder.", "row_id": 4],
+            ]
+        ]
+    }
+
+    @Test func aHiddenTriggerNeverShowsAsAUserBubble() async throws {
+        let (thread, gateway, routing) = try await open()
+        defer { routing.cancel() }
+        holdsNoTrigger(thread)
+
+        try gateway.socket.deliver(event("message.start"))
+        try await waitUntilOnMain { thread.state.isRunning }
+        holdsNoTrigger(thread)
+
+        try gateway.socket.deliver(hiddenStarted("demo-001"))
+        try await waitUntilOnMain { thread.model?.name == "demo-model" }
+        holdsNoTrigger(thread)
+
+        try gateway.socket.deliver(event("message.delta", ["text": "Reminder."]))
+        try await waitUntilOnMain { thread.state.draft == "Reminder." }
+        holdsNoTrigger(thread)
+
+        try gateway.socket.deliver(event("message.complete", ["text": "Reminder.", "status": "complete"]))
+        try await waitUntilOnMain { !thread.state.isRunning }
+        holdsNoTrigger(thread)
+
+        _ = try await gateway.answer(1, method: "session.history", result: hiddenHistory())
+        // The stored hidden row replaces whatever the queue showed; it never becomes a bubble.
+        try await waitUntilOnMain { userTexts(thread) == ["Hi"] }
+        holdsNoTrigger(thread)
+    }
+
+    @Test func aHiddenTriggerNeverShowsWhileReconnectingMidReply() async throws {
+        let gateway = ScriptedGateway()
+        let channel = JSONRPCChannel(socket: gateway.socket, heartbeatInterval: .noProbe, probeAfter: .noProbe)
+        await channel.start()
+        try gateway.socket.deliver(Self.ready)
+        #expect(try await channel.waitUntilReady().dialect == .canonical)
+        let thread = ChatThread(contactID: "scout", channel: { channel })
+        let events = channel.events
+        let routing = Task { @MainActor in for await event in events { thread.apply(event) } }
+        defer { routing.cancel() }
+
+        thread.open(knownID: "local-chat", dialect: .canonical)
+        _ = try await gateway.answer(
+            0, method: "session.resume",
+            result: [
+                "session_id": "local-chat", "running": true, "replay_epoch": "e1", "last_sequence": 2,
+                "display_messages": [
+                    ["role": "user", "text": "Hi"], ["role": "assistant", "text": "Hello"],
+                ],
+                "pending": [
+                    [
+                        "admission_id": "adm-1", "input_id": "demo-001", "text": .string(Self.hiddenTrigger),
+                        "status": "started", "steering": false, "display_kind": "hidden",
+                    ]
+                ],
+            ])
+        _ = try await gateway.answer(
+            1, method: "session.events.since",
+            result: [
+                "replay_epoch": "e1", "truncated": false,
+                "events": [
+                    ["type": "message.start", "admission_id": "adm-1", "payload": [:]],
+                    ["type": "message.delta", "admission_id": "adm-1", "payload": ["text": "On it"]],
+                ],
+            ])
+        try await waitUntilOnMain { thread.isAttached && thread.state.isRunning }
+        holdsNoTrigger(thread)
+
+        try gateway.socket.deliver(hiddenStarted("demo-001"))
+        try await waitUntilOnMain { thread.model?.name == "demo-model" }
+        holdsNoTrigger(thread)
+
+        try gateway.socket.deliver(event("message.delta", ["text": " still"]))
+        try await waitUntilOnMain { thread.state.draft.contains("still") }
+        holdsNoTrigger(thread)
+
+        try gateway.socket.deliver(event("message.complete", ["text": "On it still", "status": "complete"]))
+        try await waitUntilOnMain { !thread.state.isRunning }
+        holdsNoTrigger(thread)
+        #expect(userTexts(thread) == ["Hi"])
+    }
+
+    @Test func aStartedRowFromAnotherDeviceStillShows() async throws {
+        let (thread, gateway, routing) = try await open()
+        defer { routing.cancel() }
+        try gateway.socket.deliver(event("message.start"))
+        try gateway.socket.deliver(started("phone-1", "From the other phone"))
+        try await waitUntilOnMain { userTexts(thread) == ["Hi", "From the other phone"] }
+    }
 }
