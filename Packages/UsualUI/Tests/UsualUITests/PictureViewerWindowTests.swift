@@ -7,7 +7,7 @@
     @testable import UsualUI
 
     /// The Routines window's picture viewer, at the window's narrowest and after the window closes.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct PictureViewerWindowTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct PictureViewerWindowTests {
         @Test func aNarrowRoutinesViewerKeepsItsButtonsAndNameInside() async throws {
             let window = try await openRoutinesChart(width: 1100)
             defer { close(window) }
@@ -154,13 +154,21 @@
         /// Every viewer button, Close included, and the picture's name, lie inside the window.
         /// Close can be pressed.
         private func expectBarInside(_ window: NSWindow) async throws {
-            try await poll("the viewer bar to settle") {
-                window.contentView?.layoutSubtreeIfNeeded()
-                return labelled("Close", in: window) != nil && labelled("Share", in: window) != nil
-            }
-            let bounds = window.contentView?.bounds ?? .zero
             var titles = ["Copy", "Save As", "Share", "Zoom Out", "Zoom In", "Close"]
             if labelled("Show in Chat", in: window) != nil { titles.insert("Show in Chat", at: 0) }
+            // The buttons were there before the resize: wait for the bar to come in to the new
+            // width, which a run one test at a time read before it had.
+            try await poll("the viewer bar to settle inside the window") {
+                window.contentView?.layoutSubtreeIfNeeded()
+                let bounds = window.contentView?.bounds ?? .zero
+                let inside = titles.allSatisfy { title in
+                    guard let frame = labelled(title, in: window)?.accessibilityFrame?() else { return false }
+                    let local = window.contentView?.convert(window.convertFromScreen(frame), from: nil) ?? .null
+                    return bounds.contains(local)
+                }
+                return inside && nameFrame(in: window).map(bounds.contains) == true
+            }
+            let bounds = window.contentView?.bounds ?? .zero
             for title in titles {
                 let button = try #require(labelled(title, in: window), "\(title) is missing")
                 let frame = try #require(button.accessibilityFrame?())

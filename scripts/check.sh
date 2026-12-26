@@ -30,7 +30,9 @@ checks() {
     scripts/check-shortcuts.sh
     plain_checks
     swift_test 300 --package-path Packages/HermesKit
-    swift_test 900 --package-path Packages/UsualUI
+    # One test at a time: UsualUI's tests share one main actor, so in parallel a test's time
+    # limit counted the whole run's wait for it (`.hostedTimeLimit`). It takes no longer.
+    swift_test 900 --package-path Packages/UsualUI --no-parallel
 }
 
 # Shell, awk, git and Python only, so they run on Linux too: CI's `checks` job runs them for every

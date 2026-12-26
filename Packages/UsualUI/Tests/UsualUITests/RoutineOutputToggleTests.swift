@@ -12,7 +12,7 @@
     ///
     /// Two windows: the chat closed and open, and a reply of the output's own words. No real
     /// wait: geometry is read after the hosting view has laid out.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct RoutineOutputToggleTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct RoutineOutputToggleTests {
         final class Frames {
             var stack = CGRect.zero
             var reply = CGRect.zero

@@ -7,7 +7,7 @@
     @testable import UsualUI
 
     /// iPhone: the Chats bar no longer opens Routines or the Library, and a routine result opens the Bot.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct PictureViewerPhoneTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct PictureViewerPhoneTests {
         @Test func theChatsBarHasNeitherLibraryNorRoutines() async throws {
             let host = show(RootView(model: AppModel.demo(), presenter: NoSignIn()))
             defer { host.close() }

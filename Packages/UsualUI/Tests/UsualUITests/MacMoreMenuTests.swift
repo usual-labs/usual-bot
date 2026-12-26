@@ -15,7 +15,7 @@
     /// its window left the loop running, so every test after it waited on a run loop mode that
     /// never came, and ending the loop stopped the process's own run loop, which ends the process
     /// as if every test had passed. The + menu's Dictate calls the mic's `startDictation()`.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct MacMoreMenuTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct MacMoreMenuTests {
         @Observable final class Draft {
             var text = ""
             var attachments: [HermesKit.Attachment] = []

@@ -11,7 +11,7 @@
     /// spring's time is a hand-turned clock, so no check here depends on how fast the Mac is.
     /// What's drawn mid-animation isn't in reach of a test: these read the laid-out rows and the
     /// scroll view's applied offset, and the motion itself is for the screen.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct RowsBackRestTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct RowsBackRestTests {
         private let window = FocusWindow.make(width: 900, height: 600)
         private let clock = HandClock()
         private let sight = ConversationSight(shown: true)

@@ -9,7 +9,7 @@
     /// At rest at the bottom a long chat keeps its opening page. The bound is what v0.13.4 kept
     /// (Find's built rows, demo Scribe), plus a few. Nothing fills in past the opening page, and
     /// after a press of Load earlier messages and a return to the bottom the count falls back.
-    @MainActor @Suite(.serialized, .timeLimit(.minutes(6))) struct FillAtRestTests {
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct FillAtRestTests {
         /// v0.13.4, demo Scribe after scrolling up and back to the newest: 24 rows Find had built.
         /// At rest the same chat kept 16. The bound is the larger of those.
         static let bound = 24
