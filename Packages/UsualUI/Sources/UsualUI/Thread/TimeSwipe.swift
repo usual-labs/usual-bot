@@ -410,7 +410,17 @@ struct SidewaysSwipe: Equatable {
                 reveal.isOpen = false
                 return
             }
-            withAnimation(Self.reduceMotion ? .easeOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0.15)) {
+            // With Reduce Motion the bubbles' slide has no animation (`RevealSlide`), and the close's
+            // completion never came: the times stayed open and the hover bar hidden. They close in
+            // the same fade instead, and the times leave with it.
+            if Self.reduceMotion {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    reveal.offset = 0
+                    reveal.isOpen = false
+                }
+                return
+            }
+            withAnimation(.spring(duration: 0.3, bounce: 0.15)) {
                 reveal.offset = 0
             } completion: { [weak self] in
                 guard let self, self.springs == spring else { return }
@@ -472,12 +482,20 @@ struct SidewaysSwipe: Equatable {
         @Environment(TimeReveal.self) private var reveal: TimeReveal?
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+        /// The Mac's setting, or the tests' (`TimeSwipe.reduceMotionForTests`), as the swipe reads it.
+        private var reducesMotion: Bool {
+            #if DEBUG
+                if let given = TimeSwipe.reduceMotionForTests { return given }
+            #endif
+            return reduceMotion
+        }
+
         func body(content: Content) -> some View {
             if moves, let reveal {
                 content
                     .offset(x: -reveal.offset)
                     // With Reduce Motion the bubbles make way at once; the times fade.
-                    .transaction { if reduceMotion { $0.animation = nil } }
+                    .transaction { if reducesMotion { $0.animation = nil } }
             } else {
                 content
             }
