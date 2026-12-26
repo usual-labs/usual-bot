@@ -212,6 +212,31 @@ struct CanonicalProtocolTests {
         #expect(legacy["inflight"] == ["user": "", "assistant": "Got it"])
     }
 
+    /// A hidden admission whose prompt is not stored yet: the inflight turn must carry the kind,
+    /// or the chat paints the trigger as a user bubble.
+    @Test func aHiddenAdmissionKeepsItsKindWhileThePromptIsUnstored() {
+        let trigger = "[Demo background event 001]"
+        let result: JSONValue = [
+            "session_id": "local-1", "running": true, "replay_epoch": "e1", "last_sequence": 3,
+            "display_messages": [
+                ["role": "user", "text": "Hi", "row_id": 1],
+                ["role": "assistant", "text": "Hello", "row_id": 2],
+            ],
+            "pending": [
+                [
+                    "admission_id": "a1", "status": "started", "input_id": "demo-001",
+                    "text": .string(trigger), "display_kind": "hidden",
+                ]
+            ],
+        ]
+        var canonical = CanonicalProtocol()
+        canonical.absorbSnapshot(result, profile: "scout")
+        let inflight = canonical.legacySnapshot(result, replySoFar: "On it")["inflight"]
+        #expect(inflight?["user"] == .string(trigger))
+        #expect(inflight?["display_kind"] == "hidden")
+        #expect(inflight?["assistant"] == "On it")
+    }
+
     /// Sending the same words again still shows the new message while Hermes hasn't stored it.
     @Test func aRepeatedMessageOfYoursIsStillShownWhileRunning() {
         let result: JSONValue = [

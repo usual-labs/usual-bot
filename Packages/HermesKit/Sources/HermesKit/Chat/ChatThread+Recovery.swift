@@ -33,7 +33,11 @@ extension ChatThread {
             let id = row["input_id"]?.stringValue, !["[", "bot:", Self.widgetPrefix].contains(where: id.hasPrefix),
             !sentDirectly.contains(id), !queue.contains(where: { $0.id == id }),
             let text = row["text"]?.stringValue?.nonBlank, !state.hiddenPrompts.contains(text),
-            let item = state.insertPrompt(HistoryMessage(role: "user", text: text), at: start)
+            let item = state.insertPrompt(
+                HistoryMessage(
+                    role: "user", text: text, displayKind: row["display_kind"]?.stringValue,
+                    displayText: row["display_text"]?.stringValue),
+                at: start)
         else { return }
         elsewherePrompt = (item, text)
         turnTiming.shownElsewhere(id, chat: contactID)
