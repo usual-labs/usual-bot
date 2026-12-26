@@ -822,9 +822,9 @@ struct NamePill: View {
             case .room:
                 RoomAvatar(members: members, size: metrics.avatar, activity: metrics.onPhone ? .idle : contact.activity)
             }
-            // iPhone's pill centres its two lines on each other, the line's mark and words as one
-            // (the owner's call, December 2026); the Mac's bar keeps them on its leading edge.
-            VStack(alignment: metrics.onPhone ? .center : .leading, spacing: 0) {
+            // The name and its line share a leading edge, the line's mark under the name's first
+            // letter, on iPhone's pill (beside the back button since #421) as on the Mac's bar.
+            VStack(alignment: .leading, spacing: 0) {
                 Text(contact.name)
                     .scaledFont(size: metrics.nameSize, weight: .semibold)
                     .foregroundStyle(Theme.ink)
