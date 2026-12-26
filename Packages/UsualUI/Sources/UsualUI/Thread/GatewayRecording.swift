@@ -108,11 +108,14 @@ final class GatewayRecording: @unchecked Sendable {
             return !stopped
         }
         if first {
+            let token = mic.ownedSession
             mic.stop()
+            DictationSession.deactivate(ifOwned: token)
             #if os(iOS)
-                let audio = AVAudioSession.sharedInstance()
-                DictationSession.deactivateNotifyingOthers()
-                try? audio.setCategory(category, mode: mode, options: options)
+                if !DictationSession.held {
+                    try? AVAudioSession.sharedInstance().setCategory(
+                        category, mode: mode, options: options)
+                }
             #endif
         }
         lock.withLock {

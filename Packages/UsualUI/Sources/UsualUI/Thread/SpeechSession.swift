@@ -14,6 +14,9 @@ final class SpeechSession: SpeechRecording, @unchecked Sendable {
     private let request = SFSpeechAudioBufferRecognitionRequest()
     private var task: SFSpeechRecognitionTask?
     private let mic: RecordingMic
+    /// The format the request first heard. A later tap is converted to it.
+    private var requestFormat: AVAudioFormat?
+    private var converter: AVAudioConverter?
 
     init(callbacks: SpeechCallbacks) throws {
         RealHardware.reach("speech recogniser and microphone (dictation)")
@@ -53,32 +56,67 @@ final class SpeechSession: SpeechRecording, @unchecked Sendable {
         try startMic(onLevel: onLevel)
     }
 
+    /// Tests of a format change: the format the request started with, and the last buffer fed.
+    var fedFormat: AVAudioFormat? { requestFormat }
+    private(set) var lastFedFormat: AVAudioFormat?
+
     /// The format the tap last used, for tests of a restart.
     var tappedFormat: AVAudioFormat? { mic.tappedFormat }
 
     func stop() {
         request.endAudio()
         task?.finish()
-        stopAudio()
+        releaseAudio()
     }
+
+    /// The recognizer's late finished callback, for tests of a stop then a new start.
+    func deliverLateFinish() { stopAudio() }
 
     func keepListening() -> Bool {
         if mic.keepListening() { return true }
-        stopAudio()
+        releaseAudio()
         return false
     }
 
     private func startMic(onLevel: @escaping @MainActor (Double) -> Void) throws {
         let request = request
-        try mic.start { buffer, _ in
-            request.append(buffer)
-            let level = MicLevel.of(buffer)
+        try mic.start { [weak self] buffer, format in
+            guard let self, let fed = self.feed(buffer, format: format) else { return }
+            self.lastFedFormat = fed.format
+            request.append(fed)
+            let level = MicLevel.of(fed)
             Task { @MainActor in onLevel(level) }
         }
+        requestFormat = mic.tappedFormat
     }
 
+    /// Converts a new tap format to the one the request started with, so a Mac input change
+    /// does not feed the recognizer a format it did not start on.
+    private func feed(_ buffer: AVAudioPCMBuffer, format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        if requestFormat == nil { requestFormat = format }
+        guard let started = requestFormat,
+            format.sampleRate != started.sampleRate || format.channelCount != started.channelCount
+        else { return buffer }
+        if converter?.inputFormat.sampleRate != format.sampleRate
+            || converter?.inputFormat.channelCount != format.channelCount
+        {
+            converter = AVAudioConverter(from: format, to: started)
+        }
+        guard let converter,
+            let converted = GatewayRecording.convert(buffer, with: converter, to: started)
+        else { return nil }
+        return converted
+    }
+
+    /// As `main`: a late finished callback after Stop finds the engine already stopped.
     private func stopAudio() {
+        guard mic.isRunning else { return }
+        releaseAudio()
+    }
+
+    private func releaseAudio() {
+        let token = mic.ownedSession
         mic.stop()
-        DictationSession.deactivateNotifyingOthers()
+        DictationSession.deactivate(ifOwned: token)
     }
 }

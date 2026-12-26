@@ -22,6 +22,14 @@ struct DictationSessionChoice: Equatable, Sendable {
 /// and ⌥Space push-to-talk). `.allowBluetoothHFP` is valid with `.record`. The mode stays
 /// `.measurement`: Apple's measurement documentation does not say it hides a headset's input.
 enum DictationSession {
+    private static let lock = NSLock()
+    /// The recording that last activated the session. Only that owner may deactivate it.
+    nonisolated(unsafe) private static var owner = 0
+    /// Tests read this: whether a recording still holds the session. Tracked on the Mac too.
+    nonisolated(unsafe) static var held = false
+    /// iPhone: a call or Siri has the session. Tests set this too. The watch holds while it is true.
+    nonisolated(unsafe) static var interrupted = false
+
     static let choice = DictationSessionChoice(
         category: "record",
         mode: "measurement",
@@ -29,17 +37,32 @@ enum DictationSession {
         setsPreferredInput: false)
 
     /// iPhone only. The Mac records from the system's default input and has no session to set.
-    static func activate() throws {
+    /// Activates the session and returns the token that may later deactivate it.
+    @discardableResult
+    static func activate() throws -> Int {
+        let token = lock.withLock {
+            owner += 1
+            held = true
+            return owner
+        }
         #if os(iOS)
             let audio = AVAudioSession.sharedInstance()
             try audio.setCategory(
                 .record, mode: .measurement, options: [.duckOthers, .allowBluetoothHFP])
             try audio.setActive(true, options: .notifyOthersOnDeactivation)
         #endif
+        return token
     }
 
-    /// Hands other apps' audio back, as dictation does today.
-    static func deactivateNotifyingOthers() {
+    /// Hands other apps' audio back, only if `token` is still the recording that activated.
+    static func deactivate(ifOwned token: Int) {
+        let ours = lock.withLock { () -> Bool in
+            guard held, token == owner else { return false }
+            held = false
+            return true
+        }
+        guard ours else { return }
+        interrupted = false
         #if os(iOS)
             try? AVAudioSession.sharedInstance().setActive(
                 false, options: .notifyOthersOnDeactivation)

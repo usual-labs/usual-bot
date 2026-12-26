@@ -59,8 +59,15 @@ final class RecordingMic: @unchecked Sendable {
     private var watch: MicWatch
     private var receive: ((AVAudioPCMBuffer, AVAudioFormat) -> Void)?
     private var stopped = false
+    private var interruption: NSObjectProtocol?
+    /// The session token from the last successful activate. Only this recording may deactivate.
+    private var sessionToken = 0
     /// The format the tap was last installed with.
     private(set) var tappedFormat: AVAudioFormat?
+    /// Whether the input is still running, as `main`'s `engine.isRunning` guard asked.
+    var isRunning: Bool { input.isRunning }
+    /// The token this recording holds, for a stop that must not deactivate a newer recording.
+    var ownedSession: Int { lock.withLock { sessionToken } }
 
     init(
         input: any MicInput, bufferSize: AVAudioFrameCount, at time: TimeInterval,
@@ -77,6 +84,7 @@ final class RecordingMic: @unchecked Sendable {
     /// Sets the session up on iPhone, taps the input in its current format and starts.
     func start(receive: @escaping (AVAudioPCMBuffer, AVAudioFormat) -> Void) throws {
         lock.withLock { self.receive = receive }
+        watchInterruptions()
         try tapAndStart()
     }
 
@@ -84,6 +92,8 @@ final class RecordingMic: @unchecked Sendable {
     func keepListening() -> Bool {
         let ended = lock.withLock { stopped }
         if ended { return true }
+        // A call or Siri: do not spend the three restarts while the interruption lasts.
+        if DictationSession.interrupted { return true }
         let running = input.isRunning
         let action = lock.withLock { watch.check(running: running, at: clock()) }
         switch action {
@@ -101,6 +111,25 @@ final class RecordingMic: @unchecked Sendable {
         lock.withLock { stopped = true }
         if input.isRunning { input.stop() }
         input.removeTap()
+        if let interruption { NotificationCenter.default.removeObserver(interruption) }
+        interruption = nil
+    }
+
+    /// iPhone: a call or Siri. The watch holds while the interruption notification says began.
+    private func watchInterruptions() {
+        #if os(iOS)
+            guard interruption == nil else { return }
+            interruption = NotificationCenter.default.addObserver(
+                forName: AVAudioSession.interruptionNotification, object: nil, queue: nil
+            ) { note in
+                let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                if type == AVAudioSession.InterruptionType.began.rawValue {
+                    DictationSession.interrupted = true
+                } else if type == AVAudioSession.InterruptionType.ended.rawValue {
+                    DictationSession.interrupted = false
+                }
+            }
+        #endif
     }
 
     private func heard() {
@@ -114,7 +143,8 @@ final class RecordingMic: @unchecked Sendable {
     }
 
     private func tapAndStart() throws {
-        try DictationSession.activate()
+        let token = try DictationSession.activate()
+        lock.withLock { sessionToken = token }
         let format = input.outputFormat()
         guard format.channelCount > 0, format.sampleRate > 0 else {
             throw Problem(message: String(localized: "No microphone is connected."))

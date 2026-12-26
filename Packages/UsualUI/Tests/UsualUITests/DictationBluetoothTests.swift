@@ -7,6 +7,7 @@ import Testing
 /// Dictation asks for a Bluetooth headset's microphone, sets no preferred input, and starts the
 /// microphone again if it stops, as a call does.
 @MainActor
+@Suite(.serialized)
 struct DictationBluetoothTests {
     @Test func bothRecordersAskForTheHeadsetMicrophone() {
         for choice in [SpeechSession.sessionChoice, GatewayRecording.sessionChoice] {
@@ -103,6 +104,126 @@ struct DictationBluetoothTests {
         try? FileManager.default.removeItem(at: recording.file)
     }
 
+    @Test func aLateFinishAfterANewStartLeavesTheSessionAndTheNewTap() throws {
+        let clock = Clock()
+        let firstInput = FakeMicInput(sampleRate: 48_000)
+        let first = try SpeechSession(
+            testing: SpeechCallbacks(onText: { _, _ in }, onLevel: { _ in }, onEnd: { _ in }),
+            input: firstInput, clock: { clock.time })
+        first.stop()
+        let secondInput = FakeMicInput(sampleRate: 48_000)
+        let second = try SpeechSession(
+            testing: SpeechCallbacks(onText: { _, _ in }, onLevel: { _ in }, onEnd: { _ in }),
+            input: secondInput, clock: { clock.time })
+        first.deliverLateFinish()
+        #expect(DictationSession.held)
+        secondInput.emit(at: clock)
+        #expect(secondInput.delivered > 0)
+        second.stop()
+    }
+
+    @Test func aDelayedGatewayStopAfterANewStartLeavesTheSessionAndTheNewTap() throws {
+        let clock = Clock()
+        let firstInput = FakeMicInput(sampleRate: 48_000)
+        let first = try GatewayRecording(
+            testing: { _ in }, onLevel: { _ in }, input: firstInput, clock: { clock.time })
+        let secondInput = FakeMicInput(sampleRate: 48_000)
+        let pcm = PCMCount()
+        let second = try GatewayRecording(
+            testing: { pcm.add($0.count) }, onLevel: { _ in }, input: secondInput, clock: { clock.time })
+        first.stop()
+        #expect(DictationSession.held)
+        secondInput.emit(at: clock)
+        #expect(pcm.bytes > 0)
+        #expect(secondInput.delivered > 0)
+        second.stop()
+        try? FileManager.default.removeItem(at: first.file)
+        try? FileManager.default.removeItem(at: second.file)
+    }
+
+    @Test func aLateGatewayStopAfterANewStartLeavesTheSessionAndTheNewTap() throws {
+        let clock = Clock()
+        let firstInput = FakeMicInput(sampleRate: 48_000)
+        let first = try GatewayRecording(
+            testing: { _ in }, onLevel: { _ in }, input: firstInput, clock: { clock.time })
+        first.stop()
+        let secondInput = FakeMicInput(sampleRate: 48_000)
+        let pcm = PCMCount()
+        let second = try GatewayRecording(
+            testing: { pcm.add($0.count) }, onLevel: { _ in }, input: secondInput, clock: { clock.time })
+        first.stop()
+        first.stop()
+        #expect(DictationSession.held)
+        secondInput.emit(at: clock)
+        #expect(pcm.bytes > 0)
+        #expect(secondInput.delivered > 0)
+        second.stop()
+        try? FileManager.default.removeItem(at: first.file)
+        try? FileManager.default.removeItem(at: second.file)
+    }
+
+    @Test func anInterruptionHoldsTheWatchUntilItEnds() throws {
+        let clock = Clock()
+        let input = FakeMicInput(sampleRate: 48_000)
+        let session = try SpeechSession(
+            testing: SpeechCallbacks(onText: { _, _ in }, onLevel: { _ in }, onEnd: { _ in }),
+            input: input, clock: { clock.time })
+        input.emit(at: clock)
+        input.isRunning = false
+        DictationSession.interrupted = true
+        for _ in 0..<8 {
+            clock.time += 1.1
+            #expect(session.keepListening())
+        }
+        #expect(input.starts == 1)
+        DictationSession.interrupted = false
+        clock.time += 1.1
+        #expect(session.keepListening())
+        #expect(input.starts == 2)
+        session.stop()
+    }
+
+    @Test func aGatewayInterruptionHoldsTheWatchUntilItEnds() throws {
+        let clock = Clock()
+        let input = FakeMicInput(sampleRate: 48_000)
+        let recording = try GatewayRecording(
+            testing: { _ in }, onLevel: { _ in }, input: input, clock: { clock.time })
+        input.emit(at: clock)
+        input.isRunning = false
+        DictationSession.interrupted = true
+        for _ in 0..<8 {
+            clock.time += 1.1
+            #expect(recording.keepListening())
+        }
+        #expect(input.starts == 1)
+        DictationSession.interrupted = false
+        clock.time += 1.1
+        #expect(recording.keepListening())
+        #expect(input.starts == 2)
+        recording.stop()
+        try? FileManager.default.removeItem(at: recording.file)
+    }
+
+    @Test func onDeviceConvertsANewTapFormatForTheRecogniser() throws {
+        let clock = Clock()
+        let input = FakeMicInput(sampleRate: 48_000)
+        let session = try SpeechSession(
+            testing: SpeechCallbacks(onText: { _, _ in }, onLevel: { _ in }, onEnd: { _ in }),
+            input: input, clock: { clock.time })
+        input.emit(at: clock)
+        #expect(session.fedFormat?.sampleRate == 48_000)
+        #expect(session.lastFedFormat?.sampleRate == 48_000)
+        input.routeChanged(to: 8_000)
+        clock.time += 0.05
+        #expect(session.keepListening())
+        #expect(session.tappedFormat?.sampleRate == 8_000)
+        input.emit(at: clock)
+        #expect(session.fedFormat?.sampleRate == 48_000)
+        #expect(session.lastFedFormat?.sampleRate == 48_000)
+        #expect(input.delivered > 1)
+        session.stop()
+    }
+
     @Test func onDeviceGivesUpAfterRepeatedFailedRestarts() throws {
         let clock = Clock()
         let input = FakeMicInput(sampleRate: 48_000)
@@ -139,6 +260,7 @@ private final class FakeMicInput: MicInput, @unchecked Sendable {
     var isRunning = false
     var refuseStart = false
     var starts = 0
+    var delivered = 0
     private var format: AVAudioFormat
     private var tap: ((AVAudioPCMBuffer) -> Void)?
 
@@ -180,6 +302,7 @@ private final class FakeMicInput: MicInput, @unchecked Sendable {
             for index in 0..<1024 { samples[index] = 0.1 }
         }
         tap?(buffer)
+        delivered += 1
         clock.time += 0.02
     }
 
