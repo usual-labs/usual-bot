@@ -528,9 +528,9 @@ sending also puts the keyboard away; tap the message box to write again.
   machine, so they can't be opened from the app. A detached checkout says "Detached". Rooms
   don't show branches.
 - **Stop and steer.** While a reply runs, the send button becomes Stop, and ⌘. stops it even once
-  you've started typing (on the Mac it's also View ▸ Stop Reply). On the Mac a chat shows a line
-  above the box with what the Bot is doing and **Stop**; the box keeps the mic beside Send. Or just
-  send another message: it steers the running turn instead of waiting for it.
+  you've started typing (on the Mac it's also View ▸ Stop Reply). On the Mac a line above a chat's
+  box says what the Bot is doing and for how long. Or just send another message: it steers the
+  running turn instead of waiting for it.
 - **Queue a message for later.** To have a message wait instead, type it while a reply runs and
   choose **Queue** beside Send (on the Mac, ⌥Return). It's sent as a message of its own when the
   reply ends, and several go one after another, in order. Queued messages wait above the message

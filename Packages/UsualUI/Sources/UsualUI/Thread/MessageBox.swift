@@ -58,7 +58,7 @@ struct MessageBox: View {
     /// The time, for the moment after a menu pick (`pickedAt`); tests stop it.
     var now: () -> Date = { .now }
     /// Mac chat: the working words for the line above the box. Rooms, iPhone and the panel leave
-    /// it `nil` and keep Stop in the box.
+    /// it `nil`.
     var replyWords: WorkingRow.Words? = nil
 
     #if os(macOS)
@@ -311,15 +311,6 @@ struct MessageBox: View {
     #endif
     private var fieldLeading: CGFloat { expanded ? Self.expandedLeading : (attaching == nil && !lineDraws ? 12 : 0) }
 
-    /// Mac chat: Stop lives on the reply line, so the box keeps the mic and Send.
-    private var hidesStop: Bool {
-        #if os(macOS)
-            replyWords != nil
-        #else
-            false
-        #endif
-    }
-
     var body: some View {
         // One container: the menus above the box, the box and its glass buttons are drawn together.
         GlassEffectContainer(spacing: 0) { stack }
@@ -329,12 +320,11 @@ struct MessageBox: View {
                 .accessibilityHidden(editorOpen)
             #endif
             #if os(macOS)
-                // Overlay after the field, so Tab reaches Stop after it. The words wrap, so the
-                // line's height is measured rather than fixed.
+                // The words wrap, so the line's height is measured rather than fixed.
                 .padding(.top, replyWords != nil && isRunning ? replyLineHeight : 0)
                 .overlay(alignment: .top) {
                     if let words = replyWords, isRunning {
-                        ReplyLine(words: words, hint: stopLabel, stop: stop)
+                        ReplyLine(words: words)
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) { replyLineHeight = $0 }
                     }
                 }
@@ -1191,7 +1181,7 @@ struct MessageBox: View {
                 .controlSize(.small)
                 .frame(width: buttonSize, height: buttonSize)
                 .accessibilityLabel(Text("Uploading"))
-        } else if isRunning, hasNothingToSay, !hasAttachments, !dictation.isActive, !hidesStop {
+        } else if isRunning, hasNothingToSay, !hasAttachments, !dictation.isActive {
             // iPhone: the one thing to press while a reply runs, so in the Bot's colour.
             #if os(iOS)
                 RoundButton(systemImage: "stop.fill", label: stopLabel, action: stop)
