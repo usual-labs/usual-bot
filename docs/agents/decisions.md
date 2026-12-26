@@ -1244,7 +1244,11 @@ read at Hermes `2bd378ed1b`.
   sealed: no image, URL or new readable field goes to the relay or Apple. Local alerts draw the
   picture as the share sheet does; a push reads the PNG `GlanceWatcher` already writes, and only
   when the extension's App Group, the signature (on the Mac) and a gateway tag beside those
-  pictures all match. The conversation ID is the share sheet's (`ShareTargets.conversationID`);
+  pictures all match. Light or dark is one rule: Settings › Theme, else the device
+  (`SuggestionPictures.isDark`; on the Mac the app reads `NSApp.effectiveAppearance` for the
+  device). The app writes that answer as one word, `dark` or `light`, in `Glance/Pictures/appearance`
+  beside the pictures; a push reads it, and only when it is missing falls back to the extension's
+  own reading of the system. The conversation ID is the share sheet's (`ShareTargets.conversationID`);
   the app writes that key beside the pictures so a push can reuse it. Messages only: "needs
   you", tasks, goals and routines stay as they are. A room's title is the speaking Bot and the
   subtitle the room, once plugin 0.23.0 and later seals `speaker`.

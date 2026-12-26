@@ -7,8 +7,6 @@ import os
 
 #if os(iOS)
     import UIKit
-#elseif os(macOS)
-    import AppKit
 #endif
 
 /// Tells you what agents did while you weren't looking, and opens the chat when you tap it.
@@ -274,15 +272,7 @@ final class AgentNotifications: NSObject, UNUserNotificationCenterDelegate {
         return AvatarSnapshot.png(of: bot, pictures: model.pictures, dark: isDark)
     }
 
-    private static var isDark: Bool {
-        #if os(iOS)
-            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            let phoneIsDark = scenes.first?.traitCollection.userInterfaceStyle == .dark
-            return SuggestionPictures.isDark(phoneIsDark: phoneIsDark)
-        #else
-            NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        #endif
-    }
+    private static var isDark: Bool { SystemPictureAppearance.isDark }
 
     /// Takes down what was said about a chat on `gateway` you've now seen, here or on another
     /// device (the gateway's silent push, `PushRegistration`), or all of that gateway's after

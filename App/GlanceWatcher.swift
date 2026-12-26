@@ -3,6 +3,10 @@ import Observation
 import UsualUI
 import WidgetKit
 
+#if os(macOS)
+    import AppKit
+#endif
+
 /// Keeps the widgets' `Glance` current while the app runs: who waits on you and who works. It
 /// watches the model, waits a moment so a burst of changes is one write, and writes and reloads
 /// the widgets only when what they show changed. The Mac's menu bar takes the count from here
@@ -22,6 +26,9 @@ final class GlanceWatcher {
     /// The avatars written, as they looked then.
     private var drawn: [Contact.ID: AvatarSnapshot.Look] = [:]
     private var pending: Task<Void, Never>?
+    #if os(macOS)
+        private var appearanceObservation: NSKeyValueObservation?
+    #endif
 
     /// One write at most this often, so a streaming reply doesn't write on every word.
     private static let settle: Duration = .milliseconds(800)
@@ -32,6 +39,7 @@ final class GlanceWatcher {
         self.model = model
         self.store = store
         look()
+        watchPictureAppearance()
     }
 
     /// Writes now, without waiting: the app is about to stop running.
@@ -40,6 +48,30 @@ final class GlanceWatcher {
         pending = nil
         // Watching again too: a change already seen was waiting on the write just cancelled.
         look()
+        writePictureAppearance()
+    }
+
+    /// Theme, else the device: the word a push reads beside the pictures.
+    func writePictureAppearance() {
+        guard let store else { return }
+        let dark = SystemPictureAppearance.isDark
+        guard store.pictureAppearanceIsDark() != dark else { return }
+        try? store.writePictureAppearance(dark: dark)
+    }
+
+    /// Theme in Settings, and the phone's appearance while the app runs.
+    private func watchPictureAppearance() {
+        writePictureAppearance()
+        NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.writePictureAppearance() }
+        }
+        #if os(macOS)
+            appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
+                Task { @MainActor in self?.writePictureAppearance() }
+            }
+        #endif
     }
 
     private func look() {
@@ -74,6 +106,7 @@ final class GlanceWatcher {
             let key = ShareTargets.key(for: gateway.address)
             if store.shareKey() != key { try? store.writeShareKey(key) }
         }
+        writePictureAppearance()
         guard looks != drawn else { return false }
         for (id, look) in looks.filter({ drawn[$0.key] != $0.value }).prefix(Self.drawnAtOnce) {
             if let contact = model.contacts.first(where: { $0.id == id }) {
