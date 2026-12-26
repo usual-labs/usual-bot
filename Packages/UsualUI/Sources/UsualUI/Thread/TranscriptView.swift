@@ -83,6 +83,7 @@ struct TranscriptView: View, @MainActor Equatable {
             },
             later: { window.showLater($0, in: thread.state.items) },
             hasLater: { window.hasLater(in: thread.state.items) },
+            needsNewestPage: { window.needsNewestPage(in: thread.state.items) },
             latest: {
                 target = nil
                 window.showNewest(thread.state.items)

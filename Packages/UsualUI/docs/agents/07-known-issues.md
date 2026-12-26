@@ -44,15 +44,19 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   to the end until it ends. Not tried with a real trackpad, a Magic Mouse or a flick on a phone.
 - **The non-lazy transcript costs every built message on every layout.** A 165-message demo chat
   took about 800 ms to open and 37 ms per resize step even in Release. `TranscriptWindow` builds the
-  newest page and adds earlier messages as the reader nears the top. A jump to a message more than
-  a couple of pages above what's built gets a window of its own around it, apart from the newest
+  newest 36 rows. Earlier ones come from the fill at the bottom at rest, or from Load earlier
+  messages. A jump to a message more than 24 rows above what's built (`TranscriptWindow.near`)
+  gets a window of its own around it, apart from the newest
   (`TranscriptWindow.go`, Mac only: `jumpsApart`), which adds later messages as the reader nears its bottom; its end isn't
   followed and the way back shows, and the way back (or a message you send) builds the newest
-  page in its place (`ConversationScroll.showLatest`). On the Mac, coming back to the end, and a
-  kept chat hidden while it follows its end, keep the rows within four screens above the fold and
-  give back only what is beyond that, so rows on screen stay. A chat left at the end gives rows
-  back only once more than five screens are above, and then only down to four, which is past the
-  three screens the refill keeps ready. iPhone keeps the newest page as it grows, as before.
+  page in its place (`ConversationScroll.showLatest`). `near` stays 24 when the opening page
+  grows: scaled with that page to 72, a jump about 70 rows up a long room joined down to the
+  newest and built 90 rows. The last lot down from a far jump builds the newest when fewer than
+  an opening page remain (`setLast`); with that page at 36, a short scroll down from the jump
+  can reach them while the old message is still built, and End has to put the newest page back
+  even though the newest are already shown (`needsNewestPage`). On the Mac a
+  shown chat keeps its opening window; a hidden kept chat at its end still gives rows beyond four
+  screens back. iPhone keeps the newest page as it grows, as before.
   A drop in the update right after a reply ends took the rows' arrival spring: on screen the rows
   above jumped, then eased about 60 pt over the NEW line. So a drop waits for the spring's end
   (`RowsBack.spring`, one wake, as an `.animation` reports no end), and nothing else holds it.
