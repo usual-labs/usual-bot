@@ -1909,7 +1909,7 @@ file on this device: how long each step took, moments the app stopped responding
 doing then, how the previous run ended, frames that came late while something moved, keyboard and
 message-box motion, how much you scrolled, typed and tapped or clicked (counts, never which keys,
 what or where), CPU and memory once a minute, which screen and sheet were open, what a call,
-dictation, Load earlier messages, the transcript fill, the draft editor and a picture pile did,
+dictation, Load earlier messages, the draft editor and a picture pile did,
 and one health line a session. The export also holds `summary.json`, those health lines.
 Each file starts with the app's version, this device's model code (such as `Mac15,6`) and its
 system version and build, zoom or text size, and theme. It never keeps messages, Bot or chat names, file names, addresses or keys. A chat shows only as a short

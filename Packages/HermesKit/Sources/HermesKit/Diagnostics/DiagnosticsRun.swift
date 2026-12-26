@@ -25,14 +25,20 @@ extension Diagnostics {
                 "boot_same=\(previous.map { abs($0.boot - PreviousRun.boot) < 2 } ?? false)",
                 "mem_mb=\(PreviousRun.oneDecimal(previous?.memMb ?? 0))",
                 "crash=\(PreviousRun.crashWord(CrashReports.previousRun))"))
-        let opener =
-            ProcessInfo.processInfo.environment["ActivePrewarm"] != nil ? "prewarm" : launchOpener
-        Trace.event("launch.this", "opener=\(opener) state=\(launchState)")
+        loggedThis = false
+        freshRun()
+        work("launching")
+    }
+
+    /// A new run record without the launch lines: recording turned on mid-session.
+    @MainActor static func freshRun() {
+        launchAt = launchAt ?? .now
+        health.withLock { $0 = SessionHealth(build: ProblemReport.appVersion.build) }
         run = PreviousRun.Record(
-            phase: "active", heartbeat: .now, build: buildNow, os: osNow, boot: PreviousRun.boot,
+            phase: "active", heartbeat: .now, build: PreviousRun.plain(ProblemReport.appVersion.build),
+            os: PreviousRun.os, boot: PreviousRun.boot,
             memMb: Double(ResourceSample.now().footprint) / 1_048_576)
         PreviousRun.write(run, beside: folder)
-        work("launching")
     }
 
     /// Writes the last known phase, memory and heartbeat. Called on each phase change and each
@@ -47,16 +53,28 @@ extension Diagnostics {
         PreviousRun.write(run, beside: folder)
     }
 
-    /// `session.summary`, refreshed while the app runs and when it leaves the foreground.
+    /// The live health line, rewritten in place so a kill without notice still leaves it.
+    @MainActor static func keepSummary() {
+        guard recorder.isOn else { return }
+        SessionHealth.writeLive(snapshot(), session: recorder.session, beside: folder)
+    }
+
+    /// `session.summary` in the jsonl: on background and when recording stops.
     @MainActor static func writeSummary() {
         guard recorder.isOn else { return }
+        let fields = snapshot()
+        keepSummary()
+        Trace.event("session.summary", fields)
+    }
+
+    @MainActor private static func snapshot() -> String {
         if let since = foregroundSince {
             health.withLock { $0.addForeground(Date.now.timeIntervalSince(since)) }
             foregroundSince = .now
         }
-        var snapshot = health.withLock { $0 }
-        if snapshot.build.isEmpty { snapshot.build = ProblemReport.appVersion.build }
-        Trace.event("session.summary", snapshot.fields())
+        var healthNow = health.withLock { $0 }
+        if healthNow.build.isEmpty { healthNow.build = ProblemReport.appVersion.build }
+        return healthNow.fields()
     }
 }
 

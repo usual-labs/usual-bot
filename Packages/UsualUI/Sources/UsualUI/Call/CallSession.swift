@@ -258,13 +258,14 @@ final class CallSession {
     /// is on screen now (a chat switch ends the call after the pane has moved on). The one place
     /// a call ends: the engine, the microphone, the audio session and the gateway hold all go here.
     func finish() {
-        guard !isOver else { return }
-        let failed = {
-            if case .failed = call.phase { return true }; return false
-        }()
-        let reason = endedForQuiet ? "silence" : failed ? "failed" : "ended_by_person"
-        Diagnostics.note("call.ended", "reason=\(reason)")
-        Diagnostics.work("idle")
+        if !isOver {
+            let failed = {
+                if case .failed = call.phase { return true }; return false
+            }()
+            let reason = endedForQuiet ? "silence" : failed ? "failed" : "ended_by_person"
+            Diagnostics.note("call.ended", "reason=\(reason)")
+            Diagnostics.work("idle")
+        }
         let seconds = hangUp()
         releaseHeldLink()
         if pausedReading {

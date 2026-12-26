@@ -82,22 +82,11 @@ final class PushRegistration: NSObject {
             _ application: UIApplication,
             didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
         ) -> Bool {
+            // With scenes this state is still background for a tap, so the opener waits for the scene.
             if launchOptions?[.remoteNotification] != nil {
                 Diagnostics.launchOpener = "push"
             } else if ProcessInfo.processInfo.environment["ActivePrewarm"] != nil {
                 Diagnostics.launchOpener = "prewarm"
-            } else if application.applicationState == .background {
-                Diagnostics.launchOpener = "checkin"
-            } else {
-                Diagnostics.launchOpener = "person"
-            }
-            Diagnostics.launchState =
-                application.applicationState == .active
-                ? "active" : application.applicationState == .inactive ? "inactive" : "background"
-            if Diagnostics.isRecording {
-                Trace.event(
-                    "launch.this",
-                    "opener=\(Diagnostics.launchOpener) state=\(Diagnostics.launchState)")
             }
             return true
         }
