@@ -23,8 +23,14 @@ public enum Diagnostics {
     static let defaultFolder = URL.applicationSupportDirectory
         .appending(path: Bundle.main.bundleIdentifier ?? "UsualBot", directoryHint: .isDirectory)
         .appending(path: "Diagnostics", directoryHint: .isDirectory)
-    /// Replaced only by tests, before recording starts, to write somewhere of their own.
-    nonisolated(unsafe) static var recorder = DiagnosticsRecorder(folder: defaultFolder, header: { header() })
+    /// Replaced only by tests, before recording starts, to write somewhere of their own. Every
+    /// `Trace` line reads it, from any thread, so a replaced one is kept for the process's life:
+    /// freed, a line read on another thread as it was swapped used a freed recorder, and
+    /// HermesKit's test process died of it (December 2026). The app never replaces it.
+    nonisolated(unsafe) static var recorder = DiagnosticsRecorder(folder: defaultFolder, header: { header() }) {
+        didSet { replaced.withLock { $0.append(oldValue) } }
+    }
+    private static let replaced = OSAllocatedUnfairLock(initialState: [DiagnosticsRecorder]())
     static var folder: URL { recorder.folder }
 
     /// Settings the app adds to each file's first line, such as `zoom` and `appearance`. Called

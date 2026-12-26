@@ -62,6 +62,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Tests
 
+- **A test that replaces a shared class reference races every other test that reads it.**
+  `Diagnostics.recorder` is read by every `Trace` line on any thread, and the tests swap it while
+  the rest of the package runs. A freed one killed HermesKit's test process with signal 10, 56 s in,
+  and never reproduced in ten local runs. So replaced recorders are kept for the process's life.
+  Do the same for any other global a test swaps.
 - **A Bot made in the demo doesn't open while `-selectedContact` is passed.** That launch argument
   pins the stored selection for the run, so the app's write to it is ignored. New Room behaves the
   same. Launch without it, or pick the Bot from the sidebar.
