@@ -73,7 +73,7 @@ what merges is what you reviewed.
   were tagged `testflight/<build>` only; `version.sh` reads their version from the xcconfig on that
   commit, so the first tagged version comes after 0.8.0.
 - **The cost:** Apple gives the first build of each version a full beta review, so external testers
-  may wait up to a day for every upload. The internal group still gets each build as soon as Apple
+  may wait up to a day for every build submitted, which is why only the nightly one is. The internal group still gets each build as soon as Apple
   has processed it.
 - **No patch releases off a branch.** Every version comes from `main`. A patch built from an older
   tag would get a later build number than newer versions, and the update check, which compares
@@ -93,7 +93,11 @@ what merges is what you reviewed.
 
 1. **Check CI is green** on the commit you want to ship.
 2. **Upload.** An agent runs the `testflight-upload` skill (`.agents/skills`), which uploads the
-   newest commit on `main`, tags it and does step 3 with the external group. By hand, run the
+   newest commit on `main` and tags it. It runs twice a day: the midday run (13:00) and any extra
+   upload reach the internal group only, and the nightly run (23:30) also does step 3 with the
+   external group for the newest build, even when nothing merged since midday, with What to Test
+   covering everything since the last build submitted for review. So outside testers get one build,
+   and Apple reviews one version, a day. By hand, run the
    **TestFlight** workflow from the Actions tab (see [From GitHub Actions](#from-github-actions)), or
    from your Mac, with a clean working tree:
 
@@ -159,8 +163,8 @@ runs can make, change or revoke anything in the Apple account.
 - **Each night:** set the repository variable `TESTFLIGHT_NIGHTLY` to `true` (Settings › Secrets and
   variables › Actions › Variables) once a run by hand has worked. A night with nothing new on `main`
   since the last nightly does nothing. Each build gets its own version, as above; tag its commit
-  afterwards. From a Mac, the `testflight-upload` skill does the same, tags it and also hands the
-  build to the external group.
+  afterwards. From a Mac, the `testflight-upload` skill does the same and tags it; its nightly run
+  also hands the newest build to the external group.
 
 ### Signing material
 
