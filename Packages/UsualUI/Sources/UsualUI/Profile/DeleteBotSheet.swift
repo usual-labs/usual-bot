@@ -72,10 +72,8 @@ struct DeleteBotSheet: View {
         #endif
     }
 
-    /// What deleting it now would cut short, if anything. A paused Bot is not working: the chat
-    /// list uses `pausedSince` for that, even when a leftover activity still says working.
+    /// What deleting it now would cut short, if anything.
     static func activityNote(for contact: Contact) -> String? {
-        if contact.pausedSince != nil, contact.activity == .working { return nil }
         switch contact.activity {
         case .idle: return nil
         case .working: return String(localized: "\(contact.name) is working on something. Deleting it stops that.")

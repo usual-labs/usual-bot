@@ -200,7 +200,6 @@ struct ProfilePanel: View {
                 ChatModelSection(thread: thread, agentName: contact.name, agentDefault: contact.details)
             }
         #endif
-        PauseSection(contact: contact)
         ChatAlertsSection(contact: contact)
         ProfileRows(
             contact: contact, routines: routines, skills: skills, apps: apps, vault: vault, allowed: allowed,

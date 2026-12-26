@@ -481,7 +481,6 @@ struct ContactsSplitView<Footer: View>: View {
     @State private var looking = Unobserved(false)
     @Environment(\.pushSettings) private var pushSettings
     @Environment(\.gatewayOnline) private var isOnline
-    @Environment(\.botPausing) private var botPausing
     @Environment(\.chatLinking) private var chatLinking
     /// The open chat, for `leave`: the Bot menu that hides a Bot keeps the `botEditing` this view
     /// made before you opened the chat, and the selection read there was the chat open then.
@@ -918,11 +917,6 @@ struct ContactsSplitView<Footer: View>: View {
             commands.numberedChats = shown.filter { numbers[$0.id] != nil }.map { chat in
                 (chat.name, { picking.wrappedValue = chat.id })
             }
-            if let pausing = botPausing, pausing.unavailable == nil, pausing.pauses.busy.isEmpty {
-                if !pausing.everyBotPaused() { commands.pauseAll = { pausing.all(resuming: false) } }
-                let paused = pausing.pausedCount()
-                if paused > 0 { commands.resumeAll = (paused, { pausing.all(resuming: true) }) }
-            }
             return commands
         }
 
@@ -1186,10 +1180,6 @@ struct ContactsSplitView<Footer: View>: View {
                     isOn: $unreadOnly.animation(.smooth(duration: 0.2)))
                 Button("Mark All as Read", systemImage: "envelope.open") { markAllRead?() }
                     .disabled(markAllRead == nil)
-                if let botPausing {
-                    Divider()
-                    botPausing.allItems
-                }
             } label: {
                 Label(
                     "Filter",

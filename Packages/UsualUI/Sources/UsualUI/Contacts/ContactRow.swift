@@ -163,11 +163,6 @@ struct ContactRow: View {
     /// The row's second line, which the rail's card shows too.
     static func previewText(for contact: Contact) -> String {
         if let until = contact.snoozedUntil { return SnoozeWording.line(until) }
-        // Paused, unless it's answering you: a message still reaches a paused Bot.
-        if contact.pausedSince != nil, contact.activity != .working {
-            guard let preview = contact.preview, !preview.isEmpty else { return String(localized: "Paused") }
-            return String(localized: "Paused · \(preview)")
-        }
         if contact.activity == .working, contact.preview == nil { return String(localized: "Working…") }
         return contact.preview ?? ""
     }

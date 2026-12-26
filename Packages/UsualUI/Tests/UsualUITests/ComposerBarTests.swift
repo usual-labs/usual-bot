@@ -3,16 +3,16 @@ import Testing
 @testable import UsualUI
 
 struct ComposerBarTests {
-    /// iPhone: what waits on you first, then the connection, paused, running work, and notices.
+    /// iPhone: what waits on you first, then the connection, running work, and notices.
     @Test func thePhoneShowsWhatWaitsOnYouFirst() {
         let bars: [ComposerBar] = [
             .allowed, .planLimit, .sideQuestion("a", answered: false), .goal, .queue, .backgroundTasks,
-            .paused, .connection, .sideQuestion("b", answered: true), .branches, .processes, .computerAsk,
+            .connection, .sideQuestion("b", answered: true), .branches, .processes, .computerAsk,
             .stopFailed,
         ]
         #expect(
             ComposerBar.ordered(bars, onPhone: true) == [
-                .computerAsk, .stopFailed, .sideQuestion("b", answered: true), .connection, .paused, .queue,
+                .computerAsk, .stopFailed, .sideQuestion("b", answered: true), .connection, .queue,
                 .backgroundTasks, .goal, .processes, .branches, .sideQuestion("a", answered: false), .planLimit,
                 .allowed,
             ])
@@ -30,11 +30,11 @@ struct ComposerBarTests {
     @Test func theMacKeepsItsOrder() {
         let bars: [ComposerBar] = [
             .allowed, .queue, .sideQuestion("b", answered: true), .sideQuestion("a", answered: false), .processes,
-            .backgroundTasks, .goal, .planLimit, .paused, .connection, .branches, .stopFailed,
+            .backgroundTasks, .goal, .planLimit, .connection, .branches, .stopFailed,
         ]
         #expect(
             ComposerBar.ordered(bars, onPhone: false) == [
-                .connection, .paused, .planLimit, .goal, .backgroundTasks, .processes, .branches,
+                .connection, .planLimit, .goal, .backgroundTasks, .processes, .branches,
                 .sideQuestion("b", answered: true), .sideQuestion("a", answered: false), .queue, .stopFailed,
                 .allowed,
             ])

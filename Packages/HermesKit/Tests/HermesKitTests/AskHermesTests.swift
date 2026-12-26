@@ -59,16 +59,12 @@ struct AskHermesTests {
         #expect(model.hasSecretTool)
     }
 
-    @Test func aHiddenOrPausedMainBotIsSaidSo() async throws {
+    @Test func aHiddenMainBotIsSaidSo() async throws {
         let model = AppModel.demo()
         model.showHomeDemo(now: .now)
         let bot = try #require(model.contacts.first(where: { $0.isMainBot }))
         try await model.hideBot(bot)
         #expect(model.mainBotState == .hidden(bot))
-        try await model.showBot(bot)
-        let index = try #require(model.contacts.firstIndex(where: { $0.isMainBot }))
-        model.contacts[index].pausedSince = .now
-        #expect(model.mainBotState == .paused(model.contacts[index]))
     }
 
     @Test func theDemosMainBotWalksThroughConnectingEmail() async throws {

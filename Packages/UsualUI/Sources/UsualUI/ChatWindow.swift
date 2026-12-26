@@ -38,7 +38,6 @@ extension View {
             .environment(\.drafts, model.drafts)
             .environment(\.gatewayOnline, model.isOnline)
             .environment(\.pushSettings, model.push)
-            .environment(\.botPausing, BotPausing(model))
             .environment(\.linkStatus, model.linkStatus)
             .environment(\.linkRetry, LinkRetry { model.reconnect() })
             .environment(\.callLinkHold, CallLinkHold(begin: { model.beginCall() }, end: { model.endCall() }))

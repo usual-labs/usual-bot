@@ -229,7 +229,7 @@ struct AllBotsVoiceTests {
         #expect(voice.unavailableReason == "Offline. Change voices when the gateway is back.")
     }
 
-    @Test func hiddenAndPausedBotsAreWritten() async {
+    @Test func hiddenBotsAreWritten() async {
         let files = ["default": edge(), "courier": edge("en-GB-SoniaNeural"), "tutor": edge("en-GB-SoniaNeural")]
         let http = http(files: files)
         let voice = store(
@@ -314,7 +314,7 @@ struct AllBotsVoiceTests {
         #expect(voice.voiceDiffers.isEmpty)
     }
 
-    @Test func hiddenAndPausedDemoBotsAreWritten() async {
+    @Test func hiddenDemoBotsAreWritten() async {
         let model = AppModel.demo()
         await model.voice.refresh()
         await model.voice.setVoice("en-US-JennyNeural")

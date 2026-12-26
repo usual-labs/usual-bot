@@ -136,7 +136,7 @@ struct AskHermesSheet: View {
         }
     }
 
-    /// The main Bot paused, hidden or missing, or Hermes offline: what's wrong and one thing to do.
+    /// The main Bot hidden or missing, or Hermes offline: what's wrong and one thing to do.
     private var status: AnyView? {
         switch model.mainBotState {
         case .ready(let bot):
@@ -144,16 +144,6 @@ struct AskHermesSheet: View {
             // A reply running: the message waits in the chat's queue (`sendFromShortcut`).
             guard model.thread(for: bot).canQueue else { return nil }
             return AnyView(Text("\(bot.name) is replying. Your message goes next."))
-        case .paused(let bot):
-            return AnyView(
-                HStack {
-                    Text("\(bot.name) is paused. Messages still reach it.")
-                    Spacer(minLength: 8)
-                    Button("Resume") { Task { await model.resumeBot(bot) } }
-                        #if os(iOS)
-                            .buttonStyle(.borderless)
-                        #endif
-                })
         case .hidden(let bot):
             return AnyView(
                 HStack {
@@ -175,7 +165,7 @@ struct AskHermesSheet: View {
             return false
         }
         switch model.mainBotState {
-        case .ready, .paused: return true
+        case .ready: return true
         case .hidden, .missing: return false
         }
     }

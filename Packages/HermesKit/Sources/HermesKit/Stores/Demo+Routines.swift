@@ -264,8 +264,8 @@
     }
 
     extension DemoRoutines {
-        /// The routines each demo agent has: Ops and Atlas have some, with past runs, and Tutor's are
-        /// held by its pause.
+        /// The routines each demo agent has: Ops and Atlas have some, with past runs, and Tutor's
+        /// weekly review is off.
         static func list(
             for agent: String, now: Date, skills: [Skill] = [], runTime: Duration = .seconds(4)
         ) -> RoutineList {
@@ -424,11 +424,10 @@
                     runs: ["pricing": pricing, "papers": papers, "reading": reading, "calendar": calendar],
                     runTime: runTime, skills: skills, now: now)
             case "tutor":
-                // Tutor is paused (`showWorkDemo`): the pause holds the daily lesson, and Resume turns
-                // it back on. The weekly review was off before the pause, so it stays off.
+                // The weekly review is off, as a routine you turned off stays.
                 let routines = [
                     Routine(
-                        id: "lesson", name: "Daily Dutch lesson", schedule: "0 7 * * *", isOn: false,
+                        id: "lesson", name: "Daily Dutch lesson", schedule: "0 7 * * *", isOn: true,
                         lastRun: hours(-17), prompt: "Write today's 10-minute Dutch lesson and post it here.",
                         deliver: "bot-chat:tutor"),
                     Routine(

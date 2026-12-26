@@ -76,7 +76,7 @@ struct DiagnosticsSection: View {
                         deleteButton
                     }
                 #else
-                    // A row each, with an icon, as Settings › General's Pause Every Bot and Resume All.
+                    // A row each, with an icon, as the other Settings buttons that stand alone.
                     if usage.map({ $0.bytes > 0 }) == true { exportButton }
                     deleteButton
                 #endif

@@ -117,10 +117,6 @@ struct ChatHistory: Equatable {
         var unreadOnly: Binding<Bool>?
         /// Mark All as Read; `nil` while nothing is unread.
         var markAllRead: (() -> Void)?
-        /// Pause Every Bot; `nil` while every Bot is paused, or nothing can be paused.
-        var pauseAll: (() -> Void)?
-        /// Resume All, with how many are paused; `nil` while none is, or nothing can be resumed.
-        var resumeAll: (count: Int, run: () -> Void)?
     }
 
     /// The open chat's side panel: an agent's profile or a room's details.
@@ -406,11 +402,6 @@ struct ChatHistory: Equatable {
                     // Shown in the window in front, Settings included (`asksHermes(model:)`).
                     Button("Ask Hermes") { model?.askHermes() }
                         .disabled(model?.isSignedIn != true)
-                    Button("Pause Every Bot") { window?.pauseAll?() }
-                        .disabled(window?.pauseAll == nil)
-                    if let resume = window?.resumeAll {
-                        Button("Resume All (\(resume.count))", action: resume.run)
-                    }
                 }
                 .disabled(isLocked)
             }
