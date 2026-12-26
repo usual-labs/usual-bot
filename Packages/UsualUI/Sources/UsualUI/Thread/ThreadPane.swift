@@ -53,6 +53,9 @@ struct ThreadPane: View {
     /// An edit or Try Again that removes enough to ask first.
     @State private var rewindRequest: RewindRequest?
     @State private var calling = false
+    /// The running call. The tray only draws it: locking can hide the tray, and the call goes on.
+    /// The chat or the Bot going away ends it here, so the microphone does not depend on the view.
+    @State private var callSession: CallSession?
     #if DEBUG
         /// A call held in one state (`CallShow`), in place of the next real one.
         @State private var shownCall: CallShow?
@@ -265,6 +268,8 @@ struct ThreadPane: View {
             .onChange(of: contact.id) {
                 attachments = []
                 attachmentNotice = nil
+                callSession?.finish()
+                callSession = nil
                 calling = false
                 #if DEBUG
                     shownCall = nil
@@ -285,6 +290,22 @@ struct ThreadPane: View {
             .onChange(of: thread?.phase == .ready) { _, ready in
                 if !ready { editing = nil }
                 calling = CallTray.goesOn(calling, chatReady: ready)
+                if !calling {
+                    callSession?.finish()
+                    callSession = nil
+                }
+            }
+            .onChange(of: calling) { _, on in
+                if on, callSession == nil, let thread {
+                    #if DEBUG
+                        if shownCall != nil { return }
+                    #endif
+                    callSession = CallSession(thread: thread, profile: contact.details?.profile ?? contact.id)
+                }
+                if !on {
+                    callSession?.finish()
+                    callSession = nil
+                }
             }
             #if DEBUG
                 // A call that hears a sound file (`CallFeed`) starts in the first chat that's ready.
@@ -310,7 +331,7 @@ struct ThreadPane: View {
 
     /// The call, for the message box to draw above its row (`CallTray`).
     private var callTray: CallTray? {
-        guard calling, let thread else { return nil }
+        guard calling, thread != nil else { return nil }
         #if DEBUG
             if let shownCall {
                 return CallTray(contact: contact, engine: shownCall) {
@@ -319,7 +340,8 @@ struct ThreadPane: View {
                 }
             }
         #endif
-        return CallTray(contact: contact, thread: thread) { calling = false }
+        guard let callSession else { return nil }
+        return CallTray(contact: contact, session: callSession) { calling = false }
     }
 
     private var callAsked: Bool {

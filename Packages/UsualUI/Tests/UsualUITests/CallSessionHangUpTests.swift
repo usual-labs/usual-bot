@@ -257,9 +257,35 @@ struct CallSessionHangUpTests {
         session.holdLink(hold)
         #expect(holds == 1)
         engine.phase = .failed("The microphone couldn't start.")
+        session.phaseChanged(.failed("The microphone couldn't start."))
+        #expect(holds == 0, "the hold stayed taken after the call failed to start")
         session.finish()
         session.releaseLink(hold)
         #expect(holds == 0)
+    }
+
+    @Test func aFailureMidCallLetsTheLinkHoldGo() {
+        let engine = FakeCall(phase: .listening)
+        let session = CallSession(engine: engine)
+        var holds = 0
+        let hold = CallLinkHold(begin: { holds += 1 }, end: { holds -= 1 })
+        session.holdLink(hold)
+        session.phaseChanged(.listening)
+        #expect(holds == 1)
+        engine.phase = .failed("The microphone stopped.")
+        session.phaseChanged(.failed("The microphone stopped."))
+        #expect(holds == 0, "the hold stayed taken after the call failed")
+    }
+
+    @Test func endingTheCallLetsTheLinkHoldGo() {
+        let engine = FakeCall(phase: .listening)
+        let session = CallSession(engine: engine)
+        var holds = 0
+        let hold = CallLinkHold(begin: { holds += 1 }, end: { holds -= 1 })
+        session.holdLink(hold)
+        session.phaseChanged(.listening)
+        session.finish()
+        #expect(holds == 0, "the hold stayed taken after the call ended")
     }
 
     @Test func endingACallDeactivatesTheAudioSession() {

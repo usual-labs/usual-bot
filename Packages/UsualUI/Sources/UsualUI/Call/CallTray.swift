@@ -40,18 +40,19 @@ struct CallTray: View {
             end: end)
     }
 
+    /// The pane's call: the session outlives the tray, so locking can hide the tray.
+    init(contact: Contact, session: CallSession, end: @escaping () -> Void) {
+        _contact = State(initialValue: contact)
+        self.end = end
+        _session = State(initialValue: session)
+    }
+
     /// A call on `engine` as it is: for tests and `CallShow`, which mustn't reach a microphone.
     init(contact: Contact, engine: any CallEngine, end: @escaping () -> Void = {}, now: @escaping () -> Date = { .now })
     {
         let session = CallSession(engine: engine)
         session.hooks.now = now
         self.init(contact: contact, session: session, end: end)
-    }
-
-    private init(contact: Contact, session: CallSession, end: @escaping () -> Void) {
-        _contact = State(initialValue: contact)
-        self.end = end
-        _session = State(initialValue: session)
     }
 
     private var call: any CallEngine { session.call }
@@ -96,22 +97,19 @@ struct CallTray: View {
             #endif
         }
         // The call has the microphone: nothing is read aloud until it ends. The gateway link
-        // stays up while the call is live, including a start that failed.
-        .onAppear {
-            ReadAloud.shared.callStarted()
-            session.holdLink(callLinkHold)
-        }
+        // stays up while the call is live.
+        .onAppear { session.appeared(callLinkHold) }
         // However it ends (End, ⇧⌘H, another chat, the window closing), a call that came up
         // leaves its line in its own chat, once (`CallSession.finish`). On iPhone, locking or
-        // switching apps can hide the tray; the call goes on, and the microphone stays with it.
+        // switching apps can hide the tray while the call goes on. If the tray is removed for
+        // any other reason, the session's end (`CallSession.finish`, also from its deinit) is
+        // what stops the microphone.
         .onDisappear {
             #if os(iOS)
                 if scenePhase == .background { return }
             #endif
             session.finish()
-            session.releaseLink(callLinkHold)
             popUp?.content = nil
-            ReadAloud.shared.callEnded()
         }
         #if os(macOS)
             // A Mac call doesn't go on in the background.
@@ -322,7 +320,6 @@ struct CallTray: View {
         settingsOpen = false
         // The line comes in with the tray's going, not after it (`onDisappear`).
         session.finish()
-        session.releaseLink(callLinkHold)
         end()
     }
 }

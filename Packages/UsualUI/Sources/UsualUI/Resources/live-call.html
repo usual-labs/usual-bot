@@ -36,6 +36,8 @@ const START_FALLBACK_MS = 2000
 const STATS_EARLY_MS = 30000
 const STATS_EARLY_EVERY_MS = 2000
 const STATS_EVERY_MS = 10000
+// The app ends the call if this stops: a suspended page cannot say it ended.
+const HEARTBEAT_MS = 3000
 
 let peer = null
 let events = null
@@ -69,6 +71,7 @@ let micMuted = false
 let hangingUp = false
 let answeredAt = null
 let statsTimer = null
+let beat = null
 // Which of our events each `event_id` was, so a rejection names it.
 const sentTypes = new Map()
 
@@ -226,6 +229,10 @@ function opened() {
 function markStarted() {
   if (startFallback) clearTimeout(startFallback)
   startFallback = null
+  if (!beat && !hangingUp) {
+    post('heartbeat')
+    beat = setInterval(() => { if (!hangingUp) post('heartbeat') }, HEARTBEAT_MS)
+  }
   if (!started) {
     started = true
     if (greeting && !hangingUp) {
@@ -498,6 +505,8 @@ function stopMedia() {
   startFallback = null
   if (probe) clearInterval(probe)
   probe = null
+  if (beat) clearInterval(beat)
+  beat = null
   if (microphone) microphone.getTracks().forEach(track => track.stop())
   if (audio) {
     audio.muted = true

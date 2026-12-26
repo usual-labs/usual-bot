@@ -30,6 +30,10 @@ final class CallSession {
     private(set) var isOver = false
     /// The gateway link is held for this call (`CallLinkHold`).
     @ObservationIgnored private var holdingLink = false
+    /// The hold this call took, so ending it can let go without the tray.
+    @ObservationIgnored private var linkHold: CallLinkHold?
+    /// Read-aloud was paused for this call.
+    @ObservationIgnored private var pausedReading = false
     /// Raised by every engine change and by hanging up. Whatever comes back from a wait to find
     /// it raised ends the engine it made and gives up, so only the newest engine is ever on.
     private var generation = 0
@@ -150,10 +154,30 @@ final class CallSession {
         await startCall(generation)
     }
 
-    /// What the view saw the engine's phase become.
+    /// What the view saw the engine's phase become. A call that is no longer live (failed, or
+    /// failed to start) lets the gateway hold go at once; the tray can stay up to say why.
     func phaseChanged(_ phase: VoiceCall.Phase) {
         cardsBefore = phase == .thinking ? cards : nil
         clock.take(phase, at: hooks.now())
+        switch phase {
+        case .failed, .ended: releaseHeldLink()
+        case .starting, .listening, .thinking, .speaking: break
+        }
+    }
+
+    /// The tray is on screen: pause read-aloud and take the gateway hold.
+    func appeared(_ hold: CallLinkHold) {
+        if !pausedReading {
+            pausedReading = true
+            ReadAloud.shared.callStarted()
+        }
+        holdLink(hold)
+    }
+
+    isolated deinit {
+        // The tray can go without `finish` (the chat fails while the phone is locked). The
+        // session owns the call, so tearing it down ends the engine, the microphone and the hold.
+        finish()
     }
 
     /// Ends the call, once; how long it was up, or `nil` if it never came up or was already over.
@@ -168,24 +192,41 @@ final class CallSession {
     }
 
     /// Hangs up and, if the call came up, leaves its line in the call's own chat, whichever chat
-    /// is on screen now (a chat switch ends the call after the pane has moved on).
+    /// is on screen now (a chat switch ends the call after the pane has moved on). The one place
+    /// a call ends: the engine, the microphone, the audio session and the gateway hold all go here.
     func finish() {
-        guard let seconds = hangUp() else { return }
+        let seconds = hangUp()
+        releaseHeldLink()
+        if pausedReading {
+            pausedReading = false
+            ReadAloud.shared.callEnded()
+        }
+        guard let seconds else { return }
         call.thread.addVoiceCall(seconds: seconds)
     }
 
     /// Counts this call toward the background link hold, once.
     func holdLink(_ hold: CallLinkHold) {
+        linkHold = hold
         guard !holdingLink else { return }
+        switch call.phase {
+        case .failed, .ended: return
+        case .starting, .listening, .thinking, .speaking: break
+        }
         holdingLink = true
         hold.begin()
     }
 
     /// Lets the hold go, once, however the call ended (including a failed start).
     func releaseLink(_ hold: CallLinkHold) {
+        linkHold = hold
+        releaseHeldLink()
+    }
+
+    private func releaseHeldLink() {
         guard holdingLink else { return }
         holdingLink = false
-        hold.end()
+        linkHold?.end()
     }
 
     var hearing: (any CallHearing)? { call as? any CallHearing }

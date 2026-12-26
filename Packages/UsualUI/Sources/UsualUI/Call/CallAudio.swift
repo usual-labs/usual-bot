@@ -38,6 +38,8 @@ final class CallAudio: @unchecked Sendable {
     private var generation = 0
     private var watch = MicWatch(at: CallAudio.now)
     private var observers: [NSObjectProtocol] = []
+    /// iPhone: a phone call or Siri has the audio. Restarts wait until it ends.
+    private var interrupted = false
     /// Injected in tests; production uses `Self.now`.
     private var clock: () -> TimeInterval = { CallAudio.now }
 
@@ -193,11 +195,13 @@ final class CallAudio: @unchecked Sendable {
             })
         #if os(iOS)
             observers.append(
-                center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { note in
+                center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) {
+                    [weak self] note in
                     let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
                     let reason = note.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt
                     Self.log.notice(
                         "Call audio interrupted: type \(type ?? 99), reason \(reason ?? 99)")
+                    self?.noteInterruption(type)
                 })
             observers.append(
                 center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { note in
@@ -212,6 +216,8 @@ final class CallAudio: @unchecked Sendable {
     /// should end. Called on the call's loop, a few times a second.
     func keepListening() -> Bool {
         applyRate()
+        // Siri or a phone call: don't spend the restarts, and don't end the call, until it ends.
+        if lock.withLock({ interrupted }) { return true }
         let running = engine.isRunning
         let action = lock.withLock { watch.check(running: running, at: Self.now) }
         switch action {
@@ -235,6 +241,19 @@ final class CallAudio: @unchecked Sendable {
             }
             return true
         }
+    }
+
+    /// iPhone: began holds the watch; ended starts the engine again, or the next checks give up
+    /// and the call ends with a sentence.
+    private func noteInterruption(_ type: UInt?) {
+        #if os(iOS)
+            if type == AVAudioSession.InterruptionType.began.rawValue {
+                lock.withLock { interrupted = true }
+            } else if type == AVAudioSession.InterruptionType.ended.rawValue {
+                // The call's own loop starts the engine again (`keepListening`).
+                lock.withLock { interrupted = false }
+            }
+        #endif
     }
 
     private func restart() throws {

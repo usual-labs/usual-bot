@@ -24,6 +24,8 @@ import Testing
         var levels = [Double](repeating: 0, count: 14)
         var muted = false
         private(set) var starts = 0
+        private(set) var microphoneOpen = false
+        var onEnd: (() -> Void)?
 
         init(phase: VoiceCall.Phase = .listening, chat: String = "forge") {
             thread = ChatThread(contactID: chat) { nil }
@@ -32,31 +34,56 @@ import Testing
 
         func start() async {
             starts += 1
+            microphoneOpen = true
             if phase == .starting { phase = .listening }
         }
-        func end() { phase = .ended }
+        func end() {
+            microphoneOpen = false
+            phase = .ended
+            onEnd?()
+        }
     }
 
     @MainActor @Observable final class Away {
         var phase = ScenePhase.active
         var ended = false
+        var showsTray = true
+        var trayLeft = false
+        var holds = 0
         /// The host saw the scene leave, so the tray's `onChange` of the same value has had its turn.
         var sawBackground = false
         let call: FakeCall
-        init(_ call: FakeCall) { self.call = call }
+        let session: CallSession
+        init(_ call: FakeCall) {
+            self.call = call
+            session = CallSession(engine: call)
+        }
     }
 
     private struct HostedTray: View {
         let away: Away
 
         var body: some View {
-            CallTray(
-                contact: Contact(id: away.call.thread.contactID, name: "Forge"), engine: away.call,
-                end: { away.ended = true }
-            )
+            Group {
+                if away.showsTray {
+                    CallTray(
+                        contact: Contact(id: away.call.thread.contactID, name: "Forge"), session: away.session,
+                        end: { away.ended = true }
+                    )
+                    .onDisappear { away.trayLeft = true }
+                }
+            }
             .environment(\.scenePhase, away.phase)
+            .environment(
+                \.callLinkHold, CallLinkHold(begin: { away.holds += 1 }, end: { away.holds -= 1 })
+            )
             .onChange(of: away.phase) { _, phase in
                 if phase == .background { away.sawBackground = true }
+            }
+            .onChange(of: away.showsTray) { _, shown in
+                // The pane ends the call when the chat is no longer ready, even if the tray's
+                // disappearance is ignored because the phone is locked.
+                if !shown { away.session.finish() }
             }
         }
     }
@@ -106,6 +133,54 @@ import Testing
             window.rootViewController = nil
         #endif
     }
+
+    #if os(iOS)
+        /// The chat stops being ready while the phone is locked: the tray goes. The call must end
+        /// with it, or the microphone stays on with nothing on screen.
+        @Test func aTrayRemovedInTheBackgroundEndsTheCall() async throws {
+            try await trayGoneInTheBackground(because: "the tray was removed")
+        }
+
+        /// Sign-out takes the chat away, which takes the tray with it.
+        @Test func signingOutInTheBackgroundEndsTheCall() async throws {
+            try await trayGoneInTheBackground(because: "signing out")
+        }
+
+        /// Deleting the Bot takes its chat away, which takes the tray with it.
+        @Test func deletingTheBotInTheBackgroundEndsTheCall() async throws {
+            try await trayGoneInTheBackground(because: "the Bot was deleted")
+        }
+
+        private func trayGoneInTheBackground(because reason: String) async throws {
+            var deactivated = 0
+            CallAudioSession.deactivateForTesting = { deactivated += 1 }
+            defer { CallAudioSession.deactivateForTesting = nil }
+            let call = FakeCall(phase: .starting)
+            call.onEnd = { CallAudioSession.deactivate() }
+            let away = Away(call)
+            let root = UIHostingController(rootView: HostedTray(away: away))
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 200))
+            window.rootViewController = root
+            window.makeKeyAndVisible()
+            try await poll("the call to come up") {
+                root.view.layoutIfNeeded()
+                return call.phase == .listening && away.holds == 1
+            }
+            away.phase = .background
+            try await poll("the scene to leave") {
+                root.view.layoutIfNeeded()
+                return away.sawBackground
+            }
+            away.showsTray = false
+            try await poll("the call to end after \(reason)") {
+                root.view.layoutIfNeeded()
+                return away.trayLeft && call.phase == .ended && !call.microphoneOpen && deactivated == 1
+                    && away.holds == 0
+            }
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+    #endif
 
     @Test func aMicrophoneThatGaveUpShowsTheLockedSentence() async throws {
         let sentence = CallAway.endedWhileLocked
