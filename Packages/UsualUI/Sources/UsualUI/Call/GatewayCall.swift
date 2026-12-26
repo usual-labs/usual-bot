@@ -137,7 +137,7 @@ final class GatewayCall: CallEngine, CallHearing {
     /// Twenty times a second: your loudness for turns, and the reply's new sentences.
     private func tick() {
         if let audio, !audio.keepListening() {
-            fail(CallAudio.stopped, reason: "microphone-stopped")
+            fail(CallAway.microphoneStopped(), reason: "microphone-stopped")
             return
         }
         let decibels = audio?.decibels ?? NoiseFloor.silence

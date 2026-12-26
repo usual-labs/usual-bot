@@ -79,6 +79,8 @@ final class VoiceCall: CallHearing {
     @ObservationIgnored private var turns = 0
     /// The loudest sound since you were last heard, for the trace.
     @ObservationIgnored private var loudest = NoiseFloor.silence
+    /// Recognition failures while the phone is locked or the app is away. A few in a row end the call.
+    @ObservationIgnored private var awayRecognitionFails = 0
 
     /// How long a pause ends what you're saying.
     private static let pauseLength: Duration = .milliseconds(1100)
@@ -229,6 +231,20 @@ final class VoiceCall: CallHearing {
                 fail(message, reason: "recognizer-\(error.code)")
                 return
             }
+            // Locked, recognition is reported both working and failing (`kAFAssistantErrorDomain`
+            // 1700). A few failures in a row while away end the call with a sentence, rather than
+            // looping silently.
+            if CallAway.isAway, !heardWords {
+                awayRecognitionFails += 1
+                if awayRecognitionFails >= 3 {
+                    fail(CallAway.endedWhileLocked, reason: "recognizer-away")
+                    return
+                }
+            } else if heardWords {
+                awayRecognitionFails = 0
+            }
+        } else if ended {
+            awayRecognitionFails = 0
         }
         if let words, !words.isEmpty, words != heard {
             // A couple of words while the agent talks is you cutting in, not its own echo.
@@ -286,7 +302,7 @@ final class VoiceCall: CallHearing {
     /// Ten times a second: picks up new sentences of the reply and notices when it's done.
     private func tick() {
         if let audio, !audio.keepListening() {
-            fail(CallAudio.stopped, reason: "microphone-stopped")
+            fail(CallAway.microphoneStopped(), reason: "microphone-stopped")
             return
         }
         level = audio?.level ?? 0

@@ -148,6 +148,31 @@ struct LifecycleTests {
         #expect(sockets.count == 1)
     }
 
+    @Test func aCallKeepsTheLinkInTheBackgroundUntilItEnds() async throws {
+        let (model, sockets) = try makeModel()
+        await model.restore()
+        await waitForSockets(1, in: sockets)
+        model.beginCall()
+        #expect(model.callsRunning == 1)
+        model.setForeground(false)
+        #expect(model.linkTask != nil)
+        #expect(!model.isForeground)
+        model.beginCall()
+        #expect(model.callsRunning == 2)
+        #expect(!model.endCall())
+        #expect(model.callsRunning == 1)
+        #expect(model.linkTask != nil)
+        var released = false
+        model.callHoldEnded = { released = true }
+        #expect(model.endCall())
+        #expect(model.callsRunning == 0)
+        #expect(released)
+        // Once the call has ended, going to the background closes the link as before.
+        model.setForeground(true)
+        model.setForeground(false)
+        #expect(model.linkTask == nil)
+    }
+
     @Test func returningFromTheBackgroundDialsAgain() async throws {
         let (model, sockets) = try makeModel()
         await model.restore()

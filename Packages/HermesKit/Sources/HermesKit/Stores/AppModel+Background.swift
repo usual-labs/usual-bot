@@ -140,7 +140,7 @@ extension AppModel {
         defer {
             // A notification's answer or a Shortcut still running keeps the link it uses, and closes
             // it itself when it ends.
-            if !isAnsweringNotification, shortcutsRunning == 0 { isCheckingIn = false }
+            if !isAnsweringNotification, shortcutsRunning == 0, callsRunning == 0 { isCheckingIn = false }
             traced.end("online=\(link.isOnline) attached=\(allChatsAttached)")
         }
         connect(auth)
@@ -152,9 +152,23 @@ extension AppModel {
         }
         guard !isForeground else { return }
         saveCache(for: auth.gateway)
-        guard !isAnsweringNotification, shortcutsRunning == 0 else { return }
+        guard !isAnsweringNotification, shortcutsRunning == 0, callsRunning == 0 else { return }
         linkTask?.cancel()
         linkTask = nil
+    }
+
+    /// A call came up: the link stays while it lasts, even in the background.
+    public func beginCall() {
+        callsRunning += 1
+    }
+
+    /// The call ended. Answers whether that was the last one, so the background path can let go.
+    @discardableResult public func endCall() -> Bool {
+        guard callsRunning > 0 else { return false }
+        callsRunning -= 1
+        guard callsRunning == 0 else { return false }
+        callHoldEnded?()
+        return true
     }
 
     /// A notification says `chat` has something new: connects from the background and loads that
@@ -184,7 +198,9 @@ extension AppModel {
     /// Closes the link `warmUp` or a notification's action left up, unless you came to the app
     /// meanwhile or an action still needs it. Answers whether it did.
     @discardableResult public func endWarmUp() -> Bool {
-        guard isCheckingIn, !isForeground, answeringNotifications == 0, let auth else { return false }
+        guard isCheckingIn, !isForeground, answeringNotifications == 0, callsRunning == 0, let auth else {
+            return false
+        }
         isCheckingIn = false
         saveCache(for: auth.gateway)
         linkTask?.cancel()

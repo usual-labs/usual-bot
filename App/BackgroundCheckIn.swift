@@ -43,6 +43,7 @@
         init(model: AppModel, suspend: @escaping @MainActor () -> Void) {
             self.model = model
             self.suspend = suspend
+            model.callHoldEnded = { [weak self] in self?.callReleased() }
         }
 
         func sceneChanged(to phase: ScenePhase) {
@@ -85,12 +86,12 @@
         func checkIn() async {
             scheduleCheckIn()
             // A Shortcut running now holds the link, and the check-in's reconnect would cut it.
-            guard shortcuts == 0 else { return }
+            guard shortcuts == 0, model.callsRunning == 0 else { return }
             if UIApplication.shared.applicationState == .background { model.setForeground(false) }
             await model.checkIn()
             // A chat that started waiting on you shows on the app icon's quick actions.
             QuickActions.refresh()
-            if UIApplication.shared.applicationState == .background { suspend() }
+            if UIApplication.shared.applicationState == .background, model.callsRunning == 0 { suspend() }
         }
 
         /// A notification woke the app (the relay's `wake`): loads its chat and holds the link a
@@ -108,7 +109,8 @@
             try? await Task.sleep(until: start + Self.wakeHold)
             // You came in, left again into `hold`, or a newer wake holds the link now.
             // Nor while a Shortcut still uses it.
-            guard wake == wakes, shortcuts == 0, hold == nil, UIApplication.shared.applicationState == .background
+            guard wake == wakes, shortcuts == 0, model.callsRunning == 0, hold == nil,
+                UIApplication.shared.applicationState == .background
             else { return }
             if model.endWarmUp() { suspend() }
         }
@@ -125,7 +127,7 @@
                 shortcuts -= 1
                 model.shortcutsRunning = shortcuts
                 // Nor while a notification's answer still uses the link; its own end lets go.
-                if away, shortcuts == 0, hold == nil, !model.isAnsweringNotification,
+                if away, shortcuts == 0, hold == nil, !model.isAnsweringNotification, model.callsRunning == 0,
                     UIApplication.shared.applicationState == .background, model.endShortcut()
                 {
                     suspend()
@@ -147,8 +149,8 @@
             let outcome = await answer()
             // You came in, left again into `hold`, or a newer wake or answer holds the link now.
             // Nor while a Shortcut still uses it.
-            if wake == wakes, shortcuts == 0, hold == nil, UIApplication.shared.applicationState == .background,
-                model.endWarmUp()
+            if wake == wakes, shortcuts == 0, model.callsRunning == 0, hold == nil,
+                UIApplication.shared.applicationState == .background, model.endWarmUp()
             {
                 suspend()
             }
@@ -158,8 +160,21 @@
         private func letGo() {
             // A notification's answer still running keeps the link; its own end lets go.
             guard !model.isAnsweringNotification else { return }
+            // A live call keeps the socket and Tailscale: the reply and your words still go
+            // through the chat link. Mark the app away so the chat isn't read while locked.
+            if model.callsRunning > 0 {
+                model.setForeground(false)
+                return
+            }
             model.setForeground(false)
             suspend()
+        }
+
+        /// The last call ended while the phone is still locked or another app is in front: the
+        /// usual 20 s / 25 s path, as if you had just left.
+        private func callReleased() {
+            guard UIApplication.shared.applicationState == .background, hold == nil else { return }
+            sceneChanged(to: .background)
         }
 
         private func endHold(why: String) {

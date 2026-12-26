@@ -3,6 +3,10 @@ import HermesKit
 import Speech
 import os
 
+#if os(iOS)
+    import UIKit
+#endif
+
 /// A call's audio: one engine for the microphone and the agent's voice, so the system's echo
 /// cancellation keeps the agent from hearing itself. Lives off the main actor: the microphone
 /// tap and playback callbacks run on audio threads.
@@ -38,6 +42,14 @@ final class CallAudio: @unchecked Sendable {
     private var generation = 0
     private var watch = MicWatch(at: CallAudio.now)
     private var observers: [NSObjectProtocol] = []
+    /// iPhone: a phone call or Siri has the audio. Restarts wait until a probe takes the session back.
+    private var interruption = CallInterruption()
+    #if DEBUG
+        /// Tests set this. `true` means the session activated, so the interruption is over.
+        var activateForTesting: (() -> Bool)?
+        /// Tests move this clock. Production uses `Self.now`.
+        var interruptionNow: (() -> TimeInterval)?
+    #endif
     /// Injected in tests; production uses `Self.now`.
     private var clock: () -> TimeInterval = { CallAudio.now }
 
@@ -48,6 +60,8 @@ final class CallAudio: @unchecked Sendable {
         private var feed: CallFeed.Player?
         /// Tests attach the graph without starting the engine, and end speech by the clock.
         private var silentPlayback = false
+        /// `init(testing:)`: the interruption probe must not touch Core Audio.
+        private var testingWithoutHardware = false
     #endif
 
     /// With `cancellingEcho`, what the speakers play is taken out of what the microphone hears.
@@ -82,6 +96,7 @@ final class CallAudio: @unchecked Sendable {
         init(testing mute: MuteSwitch) {
             self.mute = mute
             cancelsEcho = false
+            testingWithoutHardware = true
         }
 
         /// Playback graph for tests: attaches the player without the microphone, speakers, or
@@ -193,11 +208,19 @@ final class CallAudio: @unchecked Sendable {
             })
         #if os(iOS)
             observers.append(
-                center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { note in
+                center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) {
+                    [weak self] note in
                     let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
                     let reason = note.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt
                     Self.log.notice(
                         "Call audio interrupted: type \(type ?? 99), reason \(reason ?? 99)")
+                    self?.noteInterruption(type)
+                })
+            observers.append(
+                center.addObserver(
+                    forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil
+                ) { [weak self] _ in
+                    self?.lock.withLock { self?.interruption.becameActive() }
                 })
             observers.append(
                 center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { note in
@@ -212,6 +235,21 @@ final class CallAudio: @unchecked Sendable {
     /// should end. Called on the call's loop, a few times a second.
     func keepListening() -> Bool {
         applyRate()
+        // Siri or a phone call: don't spend the restarts. Probe until the session can be taken
+        // back; Apple may never send the ended notification.
+        switch probeInterruption() {
+        case .giveUp:
+            Self.log.error("Call audio stayed interrupted")
+            return false
+        case .listening:
+            break
+        case .probe:
+            break
+        }
+        if lock.withLock({ interruption.interrupted }) { return true }
+        #if DEBUG
+            if testingWithoutHardware { return true }
+        #endif
         let running = engine.isRunning
         let action = lock.withLock { watch.check(running: running, at: Self.now) }
         switch action {
@@ -236,6 +274,68 @@ final class CallAudio: @unchecked Sendable {
             return true
         }
     }
+
+    /// iPhone: began holds the watch. Ended is a hint; the probe is what decides.
+    private func noteInterruption(_ type: UInt?) {
+        #if os(iOS)
+            if type == AVAudioSession.InterruptionType.began.rawValue {
+                let now = interruptionClock()
+                lock.withLock { interruption.began(at: now) }
+            } else if type == AVAudioSession.InterruptionType.ended.rawValue {
+                lock.withLock { interruption.becameActive() }
+            }
+        #endif
+    }
+
+    private func interruptionClock() -> TimeInterval {
+        #if DEBUG
+            if let interruptionNow { return interruptionNow() }
+        #endif
+        return clock()
+    }
+
+    /// While interrupted, probe on the 5-second clock. Success clears it and the next lines
+    /// start the engine again. Refusal after 10 minutes ends the call.
+    private func probeInterruption() -> CallInterruption.Step {
+        let now = interruptionClock()
+        let step = lock.withLock { interruption.step(at: now) }
+        guard step == .probe else { return step }
+        let activated = activateSession()
+        let after = lock.withLock { interruption.probed(activated: activated) }
+        if activated {
+            #if DEBUG
+                if !testingWithoutHardware { try? restart() }
+            #else
+                try? restart()
+            #endif
+        }
+        return activated ? after : .listening
+    }
+
+    private func activateSession() -> Bool {
+        #if DEBUG
+            if let activateForTesting { return activateForTesting() }
+        #endif
+        #if os(iOS)
+            do {
+                try AVAudioSession.sharedInstance().setActive(true)
+                return true
+            } catch {
+                return false
+            }
+        #else
+            return true
+        #endif
+    }
+
+    #if DEBUG
+        /// Tests mark an interruption without a real phone call.
+        func interruptForTesting(at time: TimeInterval) {
+            lock.withLock { interruption.began(at: time) }
+        }
+
+        var interruptedForTesting: Bool { lock.withLock { interruption.interrupted } }
+    #endif
 
     private func restart() throws {
         #if DEBUG
@@ -458,9 +558,7 @@ final class CallAudio: @unchecked Sendable {
         #endif
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
-        #if os(iOS)
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        #endif
+        CallAudioSession.deactivate()
     }
 
     private func convert(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {

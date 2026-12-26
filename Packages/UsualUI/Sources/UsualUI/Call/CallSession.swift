@@ -28,6 +28,12 @@ final class CallSession {
     @ObservationIgnored private let picksEngine: Bool
     /// Hung up: nothing starts after this, whatever was still waiting on the gateway.
     private(set) var isOver = false
+    /// The gateway link is held for this call (`CallLinkHold`).
+    @ObservationIgnored private var holdingLink = false
+    /// The hold this call took, so ending it can let go without the tray.
+    @ObservationIgnored private var linkHold: CallLinkHold?
+    /// Read-aloud was paused for this call.
+    @ObservationIgnored private var pausedReading = false
     /// Raised by every engine change and by hanging up. Whatever comes back from a wait to find
     /// it raised ends the engine it made and gives up, so only the newest engine is ever on.
     private var generation = 0
@@ -119,6 +125,7 @@ final class CallSession {
         call.end()
         engineProblem = nil
         call = engine
+        watchEngine()
     }
 
     /// The engine setting changed: end this call and start one with the new engine. The clock
@@ -148,10 +155,52 @@ final class CallSession {
         await startCall(generation)
     }
 
-    /// What the view saw the engine's phase become.
+    /// What the view saw the engine's phase become. The hold itself follows the engine from
+    /// `syncHold()`, which does not need the tray: a locked phone may not run the view's callback.
     func phaseChanged(_ phase: VoiceCall.Phase) {
         cardsBefore = phase == .thinking ? cards : nil
         clock.take(phase, at: hooks.now())
+        syncHold()
+    }
+
+    /// Drops the hold when the call is no longer live, and takes it again when a retry is live.
+    func syncHold() {
+        guard !isOver else { return }
+        switch call.phase {
+        case .failed, .ended:
+            releaseHeldLink()
+        case .listening, .thinking, .speaking:
+            if let linkHold { holdLink(linkHold) }
+        case .starting:
+            break
+        }
+    }
+
+    /// Watches the engine so a failure while the tray is not updating still drops the hold.
+    private func watchEngine() {
+        withObservationTracking {
+            _ = call.phase
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.syncHold()
+                self?.watchEngine()
+            }
+        }
+    }
+
+    /// The tray is on screen: pause read-aloud and take the gateway hold.
+    func appeared(_ hold: CallLinkHold) {
+        if !pausedReading {
+            pausedReading = true
+            ReadAloud.shared.callStarted()
+        }
+        holdLink(hold)
+    }
+
+    isolated deinit {
+        // The tray can go without `finish` (the chat fails while the phone is locked). The
+        // session owns the call, so tearing it down ends the engine, the microphone and the hold.
+        finish()
     }
 
     /// Ends the call, once; how long it was up, or `nil` if it never came up or was already over.
@@ -166,10 +215,42 @@ final class CallSession {
     }
 
     /// Hangs up and, if the call came up, leaves its line in the call's own chat, whichever chat
-    /// is on screen now (a chat switch ends the call after the pane has moved on).
+    /// is on screen now (a chat switch ends the call after the pane has moved on). The one place
+    /// a call ends: the engine, the microphone, the audio session and the gateway hold all go here.
     func finish() {
-        guard let seconds = hangUp() else { return }
+        let seconds = hangUp()
+        releaseHeldLink()
+        if pausedReading {
+            pausedReading = false
+            ReadAloud.shared.callEnded()
+        }
+        guard let seconds else { return }
         call.thread.addVoiceCall(seconds: seconds)
+    }
+
+    /// Counts this call toward the background link hold, once.
+    func holdLink(_ hold: CallLinkHold) {
+        linkHold = hold
+        watchEngine()
+        guard !holdingLink else { return }
+        switch call.phase {
+        case .failed, .ended: return
+        case .starting, .listening, .thinking, .speaking: break
+        }
+        holdingLink = true
+        hold.begin()
+    }
+
+    /// Lets the hold go, once, however the call ended (including a failed start).
+    func releaseLink(_ hold: CallLinkHold) {
+        linkHold = hold
+        releaseHeldLink()
+    }
+
+    private func releaseHeldLink() {
+        guard holdingLink else { return }
+        holdingLink = false
+        linkHold?.end()
     }
 
     var hearing: (any CallHearing)? { call as? any CallHearing }

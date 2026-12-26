@@ -1,6 +1,10 @@
 import AVFoundation
 import Observation
 
+#if os(iOS)
+    import UIKit
+#endif
+
 /// The app's one player for audio and video in chats, so starting one stops whatever played
 /// before. Views ask for it by key (the message and file) and show its state when it's theirs.
 @MainActor @Observable
@@ -37,6 +41,15 @@ final class MediaPlayback {
         endObserver = NotificationCenter.default.addObserver(
             forName: AVPlayerItem.didPlayToEndTimeNotification, object: nil, queue: .main,
             using: Self.onEnd(self))
+        // With `audio` declared, playback would otherwise carry on in the background. Stop it, as
+        // iOS did when that mode was absent.
+        #if os(iOS)
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.stop() }
+            }
+        #endif
     }
 
     func isCurrent(_ key: String) -> Bool { self.key == key }

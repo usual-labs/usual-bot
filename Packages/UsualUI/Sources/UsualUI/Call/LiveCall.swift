@@ -49,6 +49,13 @@ final class LiveCall: CallEngine {
     /// The delegation Hermes is answering.
     @ObservationIgnored private var delegation: Delegation?
     @ObservationIgnored private var watch: Task<Void, Never>?
+    /// Native watchdog: the page posts `heartbeat` while the call is live.
+    @ObservationIgnored private var pageWatch: Task<Void, Never>?
+    @ObservationIgnored private var lastPageBeat: Date?
+    /// Tests move this; production uses the clock.
+    @ObservationIgnored var now: () -> Date = { Date() }
+    /// Seconds without a heartbeat before the call ends. The page posts every few seconds.
+    static let pageSilence: TimeInterval = 15
     @ObservationIgnored private var speaking = false
     @ObservationIgnored private var events = LiveTrace.Events()
     /// The gateway session to end at hang-up (Nous credits), until it's asked for once.
@@ -126,6 +133,7 @@ final class LiveCall: CallEngine {
         guard phase != .ended else { return }
         if case .failed = phase {} else { phase = .ended }
         watch?.cancel()
+        pageWatch?.cancel()
         release()
         // The page reports `closed` when the session is gone; drop the bridge after a grace period
         // either way, so the web view and this call can go.
@@ -134,9 +142,7 @@ final class LiveCall: CallEngine {
             webView.configuration.userContentController.removeScriptMessageHandler(forName: "live")
             bridge.call = nil
         }
-        #if os(iOS)
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        #endif
+        CallAudioSession.deactivate()
     }
 
     // MARK: From the page
@@ -163,6 +169,8 @@ final class LiveCall: CallEngine {
             Task { await exchange(sdp) }
         case "started":
             if phase == .starting { phase = .listening }
+        case "heartbeat":
+            heardPage()
         case "level":
             let mic = message["mic"] as? Double ?? 0
             speaking = message["speaking"] as? Bool ?? false
@@ -229,11 +237,21 @@ final class LiveCall: CallEngine {
             let reason = message["reason"] as? String ?? ""
             Self.log.notice("GPT-Live closed: \(reason, privacy: .public)")
             watch?.cancel()
+            pageWatch?.cancel()
             release()
+            CallAudioSession.deactivate()
             if case .failed = phase { return }  // already says why
             if phase != .ended, reason != "close_requested" {
-                phase = .failed(String(localized: "The call ended (\(reason))."))
+                phase = .failed(
+                    CallAway.isAway
+                        ? CallAway.pageStopped()
+                        : String(localized: "The call ended (\(reason))."))
             }
+        case "micmuted", "micended":
+            // WebKit mutes a web view's microphone when the view is hidden unless `audio` is in
+            // UIBackgroundModes. If the page still reports it, the call can't carry on.
+            fail(CallAway.endedWhileLocked)
+            CallAudioSession.deactivate()
         default:
             break
         }
@@ -272,14 +290,39 @@ final class LiveCall: CallEngine {
         }
     }
 
+    /// The page is still running: start the silence limit from now.
+    func heardPage() {
+        lastPageBeat = now()
+        guard pageWatch == nil else { return }
+        pageWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                self?.checkPage()
+            }
+        }
+    }
+
+    /// Ends the call if the page has posted nothing for `pageSilence`.
+    func checkPage() {
+        guard phase != .ended else { return }
+        if case .failed = phase { return }
+        guard let lastPageBeat, now().timeIntervalSince(lastPageBeat) >= Self.pageSilence else { return }
+        fail(CallAway.pageStopped())
+    }
+
+    /// WebKit killed the page: it cannot post that the call ended.
+    func pageDied() { fail(CallAway.pageStopped()) }
+
     /// The call can't go on: says why, ends it, and leaves the engine choice to the person.
     private func fail(_ message: String) {
         if case .failed = phase { return }
         guard phase != .ended else { return }
         phase = .failed(message)
         watch?.cancel()
+        pageWatch?.cancel()
         run("close()")
         release()
+        CallAudioSession.deactivate()
     }
 
     private func release() {
@@ -416,6 +459,10 @@ private final class LiveBridge: NSObject, WKScriptMessageHandler, WKUIDelegate, 
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         MainActor.assumeIsolated { call?.pageLoaded() }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        MainActor.assumeIsolated { call?.pageDied() }
     }
 
     /// The page may use the microphone (the app already has the person's permission); never the camera.

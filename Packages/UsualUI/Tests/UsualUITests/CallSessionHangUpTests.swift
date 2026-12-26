@@ -35,6 +35,7 @@ struct CallSessionHangUpTests {
         private(set) var microphoneOpen = false
         var startGate: Gate?
         var enteredStart = false
+        var onEnd: (() -> Void)?
 
         init(phase: VoiceCall.Phase = .starting, chat: String = "forge") {
             thread = ChatThread(contactID: chat) { nil }
@@ -52,6 +53,7 @@ struct CallSessionHangUpTests {
         func end() {
             microphoneOpen = false
             phase = .ended
+            onEnd?()
         }
     }
 
@@ -230,5 +232,106 @@ struct CallSessionHangUpTests {
         #expect(secondEngine.phase == .listening)
         _ = second.hangUp()
         #expect(!secondEngine.microphoneOpen)
+    }
+
+    @Test func theLinkHoldCountsTheCallAndLetsGoWhenItEnds() {
+        let engine = FakeCall(phase: .listening)
+        let session = CallSession(engine: engine)
+        var holds = 0
+        let hold = CallLinkHold(begin: { holds += 1 }, end: { holds -= 1 })
+        session.holdLink(hold)
+        session.holdLink(hold)
+        #expect(holds == 1)
+        session.finish()
+        session.releaseLink(hold)
+        session.releaseLink(hold)
+        #expect(holds == 0)
+        #expect(!engine.microphoneOpen)
+    }
+
+    @Test func aFailedStartStillLetsTheLinkHoldGo() async {
+        let engine = FakeCall(phase: .starting)
+        let session = CallSession(engine: engine)
+        var holds = 0
+        let hold = CallLinkHold(begin: { holds += 1 }, end: { holds -= 1 })
+        session.holdLink(hold)
+        #expect(holds == 1)
+        engine.phase = .failed("The microphone couldn't start.")
+        session.phaseChanged(.failed("The microphone couldn't start."))
+        #expect(holds == 0, "the hold stayed taken after the call failed to start")
+        session.finish()
+        session.releaseLink(hold)
+        #expect(holds == 0)
+    }
+
+    @Test func aFailureMidCallLetsTheLinkHoldGo() {
+        let engine = FakeCall(phase: .listening)
+        let session = CallSession(engine: engine)
+        var holds = 0
+        let hold = CallLinkHold(begin: { holds += 1 }, end: { holds -= 1 })
+        session.holdLink(hold)
+        session.phaseChanged(.listening)
+        #expect(holds == 1)
+        engine.phase = .failed("The microphone stopped.")
+        session.phaseChanged(.failed("The microphone stopped."))
+        #expect(holds == 0, "the hold stayed taken after the call failed")
+    }
+
+    @Test func aFailureDropsTheHoldWithoutTheTray() async throws {
+        let engine = FakeCall(phase: .listening)
+        let session = CallSession(engine: engine)
+        var holds = 0
+        let hold = CallLinkHold(begin: { holds += 1 }, end: { holds -= 1 })
+        session.holdLink(hold)
+        #expect(holds == 1)
+        engine.phase = .failed("The microphone stopped.")
+        try await poll("the hold to drop without the tray") { holds == 0 }
+    }
+
+    @Test func aRetryThatBecomesLiveTakesTheHoldAgain() async throws {
+        let engine = FakeCall(phase: .listening)
+        let session = CallSession(engine: engine)
+        var holds = 0
+        let hold = CallLinkHold(begin: { holds += 1 }, end: { holds -= 1 })
+        session.holdLink(hold)
+        engine.phase = .failed("The microphone stopped.")
+        try await poll("the hold to drop") { holds == 0 }
+        engine.phase = .listening
+        try await poll("the hold to return") { holds == 1 }
+        session.finish()
+    }
+
+    @Test func endingTheCallLetsTheLinkHoldGo() {
+        let engine = FakeCall(phase: .listening)
+        let session = CallSession(engine: engine)
+        var holds = 0
+        let hold = CallLinkHold(begin: { holds += 1 }, end: { holds -= 1 })
+        session.holdLink(hold)
+        session.phaseChanged(.listening)
+        session.finish()
+        #expect(holds == 0, "the hold stayed taken after the call ended")
+    }
+
+    @Test func endingACallDeactivatesTheAudioSession() {
+        var deactivated = 0
+        CallAudioSession.deactivateForTesting = { deactivated += 1 }
+        defer { CallAudioSession.deactivateForTesting = nil }
+        let engine = FakeCall(phase: .listening)
+        engine.onEnd = { CallAudioSession.deactivate() }
+        let session = CallSession(engine: engine)
+        session.finish()
+        #expect(deactivated == 1)
+        #expect(!engine.microphoneOpen)
+    }
+
+    @Test func endingALiveCallDeactivatesTheAudioSession() {
+        var deactivated = 0
+        CallAudioSession.deactivateForTesting = { deactivated += 1 }
+        defer { CallAudioSession.deactivateForTesting = nil }
+        let call = LiveCall(
+            thread: ChatThread(contactID: "forge") { nil }, profile: "forge",
+            service: VoiceLiveService(auth: { nil }))
+        call.end()
+        #expect(deactivated == 1)
     }
 }
