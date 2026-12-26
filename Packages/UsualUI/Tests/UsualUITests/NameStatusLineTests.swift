@@ -65,7 +65,10 @@
             let idle = try #require(try await frames(metrics: metrics)["statusWords"])
             let states: [(String, LinkNote?, WorkingRow.Words?)] = [
                 ("working", nil, WorkingRow.Words(text: WorkingRow.working, since: .now.addingTimeInterval(-12))),
-                ("working 1h 5m", nil, WorkingRow.Words(text: WorkingRow.working, since: .now.addingTimeInterval(-3_900))),
+                (
+                    "working 1h 5m", nil,
+                    WorkingRow.Words(text: WorkingRow.working, since: .now.addingTimeInterval(-3_900))
+                ),
                 ("typing", nil, WorkingRow.Words(text: WorkingRow.typing)),
                 ("connecting", .connecting, nil),
                 ("no network", .noNetwork, nil),
@@ -73,7 +76,8 @@
             for (what, note, reply) in states {
                 let words = try #require(try await frames(metrics: metrics, note: note, reply: reply)["statusWords"])
                 #expect(abs(words.minX - idle.minX) < 0.5, "\(what): words at \(words.minX), Online's at \(idle.minX)")
-                #expect(abs(words.midY - idle.midY) < 0.5, "\(what): words at y \(words.midY), Online's at \(idle.midY)")
+                #expect(
+                    abs(words.midY - idle.midY) < 0.5, "\(what): words at y \(words.midY), Online's at \(idle.midY)")
             }
         }
 
