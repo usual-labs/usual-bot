@@ -67,6 +67,14 @@
             return found
         }
 
+        /// The box and what's in its row, for a failure to say which of them changed: only CI's
+        /// runner (macOS 27.0.1, December 2026) saw the box change height as a reply ended.
+        private func parts() -> String {
+            ["messageBox", "field", "attach", "mic", "boxStop", "send"]
+                .map { name in "\(name) \(frames.each[name].map { "\($0.minY)+\($0.height)" } ?? "none")" }
+                .joined(separator: ", ")
+        }
+
         private func event(_ type: String, _ payload: JSONValue) -> GatewayEvent {
             GatewayEvent(type: type, sessionID: "sample", seq: nil, payload: payload)
         }
@@ -112,6 +120,7 @@
             #expect(!elements { $0 == "Stop" }.isEmpty, "no button VoiceOver calls Stop")
 
             let box = try #require(frames.each["messageBox"])
+            let running = parts()
 
             let button = try #require(elements { $0 == "Stop" }.first)
             _ = button.accessibilityPerformPress?()
@@ -120,7 +129,9 @@
                 frames.each["boxStop"] == nil && frames.each["replyStatus"] == nil
             }
             #expect(frames.each["mic"] != nil, "the corner isn't the mic again")
-            #expect(abs((frames.each["messageBox"]?.height ?? 0) - box.height) < 0.5, "the box changed height")
+            #expect(
+                abs((frames.each["messageBox"]?.height ?? 0) - box.height) < 0.5,
+                "the box changed height: running \(running), ended \(parts())")
         }
 
         /// The box keeps its height through a reply, the conversation's bottom with it, and the
