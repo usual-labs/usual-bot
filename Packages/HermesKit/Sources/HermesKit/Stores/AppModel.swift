@@ -225,6 +225,10 @@ public final class AppModel {
     /// Siri and Shortcuts actions using the link (iPhone, `BackgroundLink`): a check-in ending
     /// meanwhile leaves the link to them.
     @ObservationIgnored public var shortcutsRunning = 0
+    /// Voice calls using the link (iPhone): leaving the app keeps the socket while one is live.
+    @ObservationIgnored public var callsRunning = 0
+    /// The last call ended while the app was away: `BackgroundLink` starts the usual let-go path.
+    @ObservationIgnored public var callHoldEnded: (@MainActor () -> Void)?
     /// Text links (`usualbot://chat/<id>?text=`) opened before the drafts were read, which would
     /// replace them: put in the box once they are (`begin`).
     @ObservationIgnored var pendingPrefills: [(id: Contact.ID, text: String)] = []
@@ -640,7 +644,8 @@ public final class AppModel {
     func connect(_ auth: AuthSession) {
         link = .connecting
         linkTask?.cancel()
-        linkTask = isForeground || isCheckingIn ? Task { await stayConnected(auth) } : nil
+        linkTask =
+            isForeground || isCheckingIn || callsRunning > 0 ? Task { await stayConnected(auth) } : nil
     }
 
     /// On iPhone the app closes the socket when it goes to the background, where iOS would cut it

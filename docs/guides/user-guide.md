@@ -967,7 +967,8 @@ Bot's name above the chat):
   counts down the last 15 seconds. In a room, the gateway's own profile hears you. If the gateway
   can't transcribe, the box says why, with **Try Again** to send the recording to your gateway once
   more when that could work; the words land in the box unsent. It never falls back to your device
-  on its own.
+  on its own. On iPhone, dictation stops when Usual Bot leaves the screen; the words stay in the
+  box, and gateway dictation transcribes what it recorded.
 - **Voice calls.** On iPhone, tap the waveform button to call the Bot. On the Mac, choose
   **Voice Call** in the chat's ••• menu. It hears you, answers aloud as it writes, and stops when
   you talk over it. The conversation is saved in the chat as usual. In an
@@ -977,11 +978,14 @@ Bot's name above the chat):
   The call is a tray on the message box: the box grows upward and the chat moves up to make
   room. The tray shows the Bot's picture, its voice as bars, the call's time (it keeps counting
   if you switch engines), then settings, mute and end. Switching chats ends the call, and so does
-  closing the window on the Mac (⇧⌘H there too) or leaving the app on iPhone. When a call that
-  connected ends, a line such as **Voice call · 1:12** stays in that call's chat. If the call
-  fails, its time reads –:–– and the tray says why; End closes it. Your words show in the chat
-  once your turn is sent, not while you speak. On iPhone the settings open as a sheet; the call
-  goes on while it's open.
+  closing the window on the Mac (⇧⌘H there too). On iPhone a call keeps going when you lock the
+  phone or switch to another app; the system's microphone indicator stays up, and there are no
+  Lock Screen controls. Dictation still stops when Usual Bot leaves the screen, and the words
+  stay in the box. When a call that connected ends, a line such as **Voice call · 1:12** stays in
+  that call's chat. If the call fails, its time reads –:–– and the tray says why; End closes it.
+  Your words show in the chat once your turn is sent, not while you speak. On iPhone the settings
+  open as a sheet; the call goes on while it's open. There is no idle time-out: a call you forget
+  runs until you end it.
 
   The gear in the call opens its settings. Speed is a slider you can drag while the Bot talks, in steps of 0.25× from 0.75× to 2×. Engine is last. A GPT-Live voice sets its own pace, so that call shows **This voice sets its own pace** instead of the slider.
 

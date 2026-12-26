@@ -134,9 +134,7 @@ final class LiveCall: CallEngine {
             webView.configuration.userContentController.removeScriptMessageHandler(forName: "live")
             bridge.call = nil
         }
-        #if os(iOS)
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        #endif
+        CallAudioSession.deactivate()
     }
 
     // MARK: From the page
@@ -230,10 +228,19 @@ final class LiveCall: CallEngine {
             Self.log.notice("GPT-Live closed: \(reason, privacy: .public)")
             watch?.cancel()
             release()
+            CallAudioSession.deactivate()
             if case .failed = phase { return }  // already says why
             if phase != .ended, reason != "close_requested" {
-                phase = .failed(String(localized: "The call ended (\(reason))."))
+                phase = .failed(
+                    CallAway.isAway
+                        ? CallAway.endedWhileLocked
+                        : String(localized: "The call ended (\(reason))."))
             }
+        case "micmuted", "micended":
+            // WebKit mutes a web view's microphone when the view is hidden unless `audio` is in
+            // UIBackgroundModes. If the page still reports it, the call can't carry on.
+            fail(CallAway.endedWhileLocked)
+            CallAudioSession.deactivate()
         default:
             break
         }
@@ -280,6 +287,7 @@ final class LiveCall: CallEngine {
         watch?.cancel()
         run("close()")
         release()
+        CallAudioSession.deactivate()
     }
 
     private func release() {

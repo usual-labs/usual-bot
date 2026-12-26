@@ -135,11 +135,35 @@ final class Dictation {
     @ObservationIgnored private var settled: (@MainActor () -> Void)?
     @ObservationIgnored private var loudest = 0.0
     @ObservationIgnored private var lastBar = ContinuousClock.now
+    /// iPhone: leaving the screen stops a take (`stopForLeaving`).
+    @ObservationIgnored private var leaveObserver: NSObjectProtocol?
 
     /// One waveform bar per this long.
     static let barInterval: Duration = .milliseconds(70)
     /// More bars than the widest message box shows.
     static let barCount = 240
+
+    init() {
+        #if os(iOS)
+            leaveObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.stopForLeaving() }
+            }
+        #endif
+    }
+
+    isolated deinit {
+        if let leaveObserver { NotificationCenter.default.removeObserver(leaveObserver) }
+    }
+
+    /// iPhone: the app left the screen. Stop listening and keep the words already in the box;
+    /// gateway dictation transcribes what it recorded. Doing nothing would keep the microphone
+    /// on once `audio` is a background mode.
+    func stopForLeaving() {
+        guard isListening else { return }
+        stop()
+    }
 
     var isListening: Bool { state == .listening || state == .starting }
     /// Listening or transcribing: the button belongs to dictation.

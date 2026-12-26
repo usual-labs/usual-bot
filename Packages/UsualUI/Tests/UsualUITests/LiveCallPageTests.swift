@@ -67,7 +67,7 @@ struct LiveCallPageTests {
             function arriveTrack() { peerListeners.track({track: {kind: 'audio'}}) }
             function Audio() { this.muted = false }
             Audio.prototype = {play: function() { return Promise.resolve() }, pause: function() {}};
-            var track = {enabled: true, stop: function() { stopped += 1 }};
+            var track = {enabled: true, stop: function() { stopped += 1 }, addEventListener: function() {}};
             var navigator = {mediaDevices: {getUserMedia: async function() {
               return {getAudioTracks: function() { return [track] }, getTracks: function() { return [track] }} }}};
             """)

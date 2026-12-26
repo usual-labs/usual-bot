@@ -19,6 +19,7 @@ struct CallTray: View {
     /// Your loudness, newest last, as many as the row could show.
     @State private var heard: [Double] = []
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.callLinkHold) private var callLinkHold
     @Environment(\.voiceLive) private var voiceLive
     @Environment(\.transcriber) private var transcriber
     @Environment(\.speaker) private var speaker
@@ -94,17 +95,28 @@ struct CallTray: View {
                 if ProcessInfo.processInfo.environment["USUALBOT_SHOW_CALL_SETTINGS"] == "1" { settingsOpen = true }
             #endif
         }
-        // The call has the microphone: nothing is read aloud until it ends.
-        .onAppear { ReadAloud.shared.callStarted() }
+        // The call has the microphone: nothing is read aloud until it ends. The gateway link
+        // stays up while the call is live, including a start that failed.
+        .onAppear {
+            ReadAloud.shared.callStarted()
+            session.holdLink(callLinkHold)
+        }
         // However it ends (End, ⇧⌘H, another chat, the window closing), a call that came up
-        // leaves its line in its own chat, once (`CallSession.finish`).
+        // leaves its line in its own chat, once (`CallSession.finish`). On iPhone, locking or
+        // switching apps can hide the tray; the call goes on, and the microphone stays with it.
         .onDisappear {
+            #if os(iOS)
+                if scenePhase == .background { return }
+            #endif
             session.finish()
+            session.releaseLink(callLinkHold)
             popUp?.content = nil
             ReadAloud.shared.callEnded()
         }
-        // A call doesn't go on in the background.
-        .onChange(of: scenePhase) { _, phase in if phase == .background { hangUp() } }
+        #if os(macOS)
+            // A Mac call doesn't go on in the background.
+            .onChange(of: scenePhase) { _, phase in if phase == .background { hangUp() } }
+        #endif
         .onChange(of: session.hearing?.notice) { _, notice in
             guard let notice else { return }
             AccessibilityNotification.Announcement(notice.text(gateway: call is GatewayCall)).post()
@@ -310,8 +322,20 @@ struct CallTray: View {
         settingsOpen = false
         // The line comes in with the tray's going, not after it (`onDisappear`).
         session.finish()
+        session.releaseLink(callLinkHold)
         end()
     }
+}
+
+/// Holds the gateway link while a call is live (`AppModel.beginCall` / `endCall`). Tests leave
+/// the defaults, which do nothing.
+struct CallLinkHold {
+    var begin: @MainActor () -> Void = {}
+    var end: @MainActor () -> Void = {}
+}
+
+extension EnvironmentValues {
+    @Entry var callLinkHold = CallLinkHold()
 }
 
 /// The call's settings (`CallSettingsPanel`), kept up to date with the engine the call is on.

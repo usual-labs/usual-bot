@@ -172,7 +172,11 @@ async function start(history) {
     microphone = await navigator.mediaDevices.getUserMedia({
       audio: { autoGainControl: true, echoCancellation: true, noiseSuppression: true },
     })
-    for (const track of microphone.getAudioTracks()) peer.addTrack(track, microphone)
+    for (const track of microphone.getAudioTracks()) {
+      peer.addTrack(track, microphone)
+      track.addEventListener('mute', () => { if (!micMuted && !hangingUp) post('micmuted') })
+      track.addEventListener('ended', () => { if (!hangingUp) post('micended') })
+    }
     // Before the offer, so its m-line is negotiated.
     events = peer.createDataChannel('oai-events')
     events.addEventListener('message', ({ data }) => handle(String(data)))

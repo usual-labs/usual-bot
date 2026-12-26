@@ -41,6 +41,7 @@ extension View {
             .environment(\.botPausing, BotPausing(model))
             .environment(\.linkStatus, model.linkStatus)
             .environment(\.linkRetry, LinkRetry { model.reconnect() })
+            .environment(\.callLinkHold, CallLinkHold(begin: { model.beginCall() }, end: { model.endCall() }))
     }
 }
 

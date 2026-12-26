@@ -668,6 +668,17 @@ read at Hermes `2bd378ed1b`.
 
 ## Voice
 
+- **On iPhone a voice call carries on while the phone is locked or another app is in front**
+  (`UIBackgroundModes` `audio`). The Mac still ends a call when the app goes to the background.
+  Dictation, including gateway dictation, still stops when Usual Bot leaves the screen and keeps
+  the words (gateway dictation transcribes what it recorded). Media playback and read aloud stop
+  then too, as they did when iOS silenced them. There are no Lock Screen controls, Live Activity,
+  Now Playing entry or CallKit: the system's microphone indicator is the visible sign. A forgotten
+  call runs until ended; there is no idle time-out. GPT-Live is kept going the same way; if the
+  page reports its microphone muted or the session closed, the call ends with a sentence. A call
+  that can't carry on (the microphone giving up, recognition failing while away) ends with "The
+  call ended: the microphone stopped while the phone was locked." Interruptions (a phone call,
+  Siri) still only log and let the existing watch restart the engine or end the call.
 - **Dictation uses `SFSpeechRecognizer`,** not `SpeechAnalyzer`, which needs its language assets
   downloaded first. The original reason, a second code path for macOS 15 / iOS 18, went with the
   move to macOS 26 and iOS 26, so this is open to revisit.
@@ -2374,8 +2385,8 @@ read at Hermes `2bd378ed1b`.
   cards stacked up, most saying only "Open Usual Bot to see the reply". One driven by the gateway
   would need ActivityKit push updates, whose payload goes to APNs in the clear, so the Bot's status
   would pass through Usual's relay readable (Notifications), and it still couldn't show the reply.
-  A call's card would never be seen: a call hangs up when the app leaves the screen, and iOS
-  doesn't show an app's own Live Activity while it's in front.
+  A call has no Live Activity: there are no Lock Screen controls, and iOS doesn't show an app's
+  own Live Activity while it's in front.
 - **The menu bar shows a count only while something waits,** like the sidebar, and builds its rows
   when the menu opens. Its count comes from `GlanceWatcher`, which coalesces changes, so a reply
   streaming doesn't touch the status item (see the known issue on `MenuBarExtra`).

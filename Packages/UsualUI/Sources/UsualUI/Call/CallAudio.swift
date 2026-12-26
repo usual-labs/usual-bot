@@ -458,9 +458,7 @@ final class CallAudio: @unchecked Sendable {
         #endif
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
-        #if os(iOS)
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        #endif
+        CallAudioSession.deactivate()
     }
 
     private func convert(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {

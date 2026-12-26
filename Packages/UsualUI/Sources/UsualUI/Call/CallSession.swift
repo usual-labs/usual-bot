@@ -28,6 +28,8 @@ final class CallSession {
     @ObservationIgnored private let picksEngine: Bool
     /// Hung up: nothing starts after this, whatever was still waiting on the gateway.
     private(set) var isOver = false
+    /// The gateway link is held for this call (`CallLinkHold`).
+    @ObservationIgnored private var holdingLink = false
     /// Raised by every engine change and by hanging up. Whatever comes back from a wait to find
     /// it raised ends the engine it made and gives up, so only the newest engine is ever on.
     private var generation = 0
@@ -170,6 +172,20 @@ final class CallSession {
     func finish() {
         guard let seconds = hangUp() else { return }
         call.thread.addVoiceCall(seconds: seconds)
+    }
+
+    /// Counts this call toward the background link hold, once.
+    func holdLink(_ hold: CallLinkHold) {
+        guard !holdingLink else { return }
+        holdingLink = true
+        hold.begin()
+    }
+
+    /// Lets the hold go, once, however the call ended (including a failed start).
+    func releaseLink(_ hold: CallLinkHold) {
+        guard holdingLink else { return }
+        holdingLink = false
+        hold.end()
     }
 
     var hearing: (any CallHearing)? { call as? any CallHearing }

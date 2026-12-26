@@ -1,6 +1,10 @@
 import AVFoundation
 import Observation
 
+#if os(iOS)
+    import UIKit
+#endif
+
 /// Says sentences aloud. The device's voice in the app; a silent one in tests.
 @MainActor
 protocol ReadingVoice: AnyObject {
@@ -32,6 +36,14 @@ final class ReadAloud {
         // The player tells the reading, so every place that plays or leaves a chat is covered.
         playback.willPlay = { [weak self] in self?.stop() }
         playback.left = { [weak self] scope in self?.stop(in: scope) }
+        // With `audio` declared, reading would otherwise carry on in the background.
+        #if os(iOS)
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.stop() }
+            }
+        #endif
     }
 
     /// Reads `markdown` as words, in place of whatever was read or played before.
