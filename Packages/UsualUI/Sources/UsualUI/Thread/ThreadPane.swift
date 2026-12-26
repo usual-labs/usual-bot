@@ -807,10 +807,20 @@ struct NamePill: View {
     }
 
     private var content: some View {
+        PillTrailing(room: room, roomy: metrics.trailing) { inner }
+            .zoomedFrame(height: metrics.height)
+    }
+
+    private var inner: some View {
         HStack(spacing: 8) {
             switch contact.kind {
-            case .agent: AgentAvatar(contact: contact, size: metrics.avatar).testFrame("pillAvatar")
-            case .room: RoomAvatar(members: members, size: metrics.avatar, activity: contact.activity)
+            // iPhone: no badge on the avatar, as the line beside it already says the Bot is at work
+            // (the owner's call, December 2026). The Mac's bar keeps it, for now.
+            case .agent:
+                AgentAvatar(contact: contact, size: metrics.avatar, showsStatus: !metrics.onPhone)
+                    .testFrame("pillAvatar")
+            case .room:
+                RoomAvatar(members: members, size: metrics.avatar, activity: metrics.onPhone ? .idle : contact.activity)
             }
             // iPhone's pill centres its two lines on each other, the line's mark and words as one
             // (the owner's call, December 2026); the Mac's bar keeps them on its leading edge.
@@ -827,7 +837,7 @@ struct NamePill: View {
                         LinkNoteLine(note: note, size: metrics.noteSize)
                             .transition(.opacity)
                     case .working(let since):
-                        WorkingNameLine(since: since, size: metrics.noteSize)
+                        WorkingNameLine(since: since, size: metrics.noteSize, short: metrics.onPhone)
                             .transition(.opacity)
                     case .reply(let words, let since):
                         ReplyNameLine(words: words, since: since, size: metrics.noteSize)
@@ -844,8 +854,6 @@ struct NamePill: View {
             }
         }
         .padding(.leading, metrics.leading)
-        .padding(.trailing, metrics.trailing)
-        .zoomedFrame(height: metrics.height)
     }
 
     /// The line at rest, as 0.13.4's Mac bar had it: a Bot is Online; a room says how many Bots
@@ -939,8 +947,13 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                 }
                 .toolbar {
                     ToolbarItem(placement: .principal) {
-                        top.environment(
-                            \.namePillRoom, NamePillRoom.width(barWidth: barWidth, trailingButtons: trailingButtons))
+                        let room = NamePillRoom.width(barWidth: barWidth, trailingButtons: trailingButtons)
+                        // The item is the whole room, the pill on its leading edge: iOS then puts it in
+                        // one place in every state, beside the back button, where a pill as wide as
+                        // its text was centred when it cleared both neighbours and moved as its line
+                        // grew (`NamePillRoom`).
+                        top.environment(\.namePillRoom, room)
+                            .frame(width: room, alignment: .leading)
                     }
                     .sharedBackgroundVisibility(.hidden)
                     ToolbarItemGroup(placement: .topBarTrailing) { actions }

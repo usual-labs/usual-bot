@@ -75,6 +75,7 @@ struct StatusDot: View {
                 .overlay(Circle().strokeBorder(Theme.window, lineWidth: avatar < 30 ? 1.5 : 2))
                 .frame(width: diameter, height: diameter)
                 .offset(x: -inward, y: -inward)
+                .testFrame("avatarStatus")
         }
     }
 
