@@ -117,6 +117,7 @@
                 scroll.scroll(toOffset: next)
                 window.contentView?.layoutSubtreeIfNeeded()
                 up.toggle()
+                // sleep-ok: one frame of the live scroll, so a fill lot could land if it ran.
                 try await Task.sleep(for: .milliseconds(16))
             }
             #expect(built.count == held, "rows came in above while the scroll was moving: \(held) → \(built.count)")
@@ -124,19 +125,16 @@
             window.contentView?.layoutSubtreeIfNeeded()
             #expect(built.count == held, "rows came in above during the scroll: \(held) → \(built.count)")
             scroll.endLiveScroll()
-            try await wait("the fill at rest") {
-                built.count >= min(TranscriptWindow.held, items.count)
-            }
+            try await pass(0.4)
+            #expect(built.count == held, "rows came in above after the scroll left the bottom")
         }
 
-        /// Resting at the built edge while the window is still filling: the rest arrives above,
-        /// and the row on screen keeps its frame.
+        /// Resting at the built edge: nothing arrives above, and the button stays.
         @Test func restingAtTheBuiltEdgeKeepsTheRowsOnScreen() async throws {
             show()
             let newest = try #require(items.last?.id)
             try await wait("the newest") { built.contains(newest) }
             let scroll = try #require(scrollView())
-            // Hold the fill, then reach the edge and rest, and measure before the rest arrives.
             scroll.startLiveScroll()
             scroll.scroll(toOffset: 0)
             window.contentView?.layoutSubtreeIfNeeded()
@@ -145,18 +143,13 @@
             #expect(built.count < min(TranscriptWindow.held, items.count), "the fill finished before the edge")
             #expect(labelled("Load earlier messages") != nil, "the edge showed no Load earlier messages button")
             #expect(labelled("Loading earlier messages") == nil, "the opening fill showed Loading")
-            let before = try #require(onScreen(scroll).first)
-            let builtBefore = built.count
-            try await wait("the rest of the window") { built.count >= min(TranscriptWindow.held, items.count) }
-            try await pass(0.3)
-            let after = try #require(scroll.anchor?.top(of: before.id))
-            #expect(built.count > builtBefore)
-            #expect(
-                abs((after - scroll.viewport.offset) - before.place) < 1.5,
-                "row \(before.id) moved from \(before.place) to \(after - scroll.viewport.offset)")
+            let held = built.count
+            try await pass(3)
+            #expect(built.count == held, "rows came in above while resting at the button")
+            #expect(labelled("Load earlier messages") != nil)
         }
 
-        /// A live scroll that never reports its end: after 150 ms with no move, the fill resumes.
+        /// A live scroll that never reports its end does not resume the fill.
         @Test func aHoldWithNoEndOfScrollResumes() async throws {
             show()
             let newest = try #require(items.last?.id)
@@ -165,9 +158,8 @@
             scroll.startLiveScroll()
             let held = built.count
             #expect(held < min(TranscriptWindow.held, items.count), "the fill finished before the scroll")
-            try await wait("the fill after the hold went quiet") {
-                built.count > held
-            }
+            try await pass(0.4)
+            #expect(built.count == held, "the fill resumed under a scroll that never ended")
             scroll.endLiveScroll()
         }
 
@@ -220,6 +212,91 @@
             #expect(built.count <= TranscriptWindow.held + TranscriptWindow.fillLot)
         }
 
+        /// After the scroll leaves the bottom, rows stay put even after 3 seconds at rest.
+        @Test func leavingTheBottomAddsNoRowsWithoutAPress() async throws {
+            show()
+            let newest = try #require(items.last?.id)
+            try await wait("the newest") { built.contains(newest) }
+            let scroll = try #require(scrollView())
+            scroll.startLiveScroll()
+            scroll.scroll(toOffset: max(scroll.viewport.offset - 400, 0))
+            window.contentView?.layoutSubtreeIfNeeded()
+            scroll.endLiveScroll()
+            window.contentView?.layoutSubtreeIfNeeded()
+            let held = built.count
+            #expect(held < min(TranscriptWindow.held, items.count), "the fill finished before the scroll left")
+            try await pass(3)
+            #expect(built.count == held, "rows came in above without a press: \(held) → \(built.count)")
+            #expect(labelled("Load earlier messages") != nil)
+        }
+
+        /// A press while the window is still short of 150 adds rows and keeps the row on screen.
+        @Test func aPressBeforeTheWindowIsFilledAddsRowsAndKeepsPlace() async throws {
+            show()
+            let newest = try #require(items.last?.id)
+            try await wait("the newest") { built.contains(newest) }
+            let scroll = try #require(scrollView())
+            scroll.startLiveScroll()
+            scroll.scroll(toOffset: 0)
+            window.contentView?.layoutSubtreeIfNeeded()
+            scroll.endLiveScroll()
+            window.contentView?.layoutSubtreeIfNeeded()
+            #expect(built.count < min(TranscriptWindow.held, items.count), "the window was already filled")
+            #expect(built.count < TranscriptWindow.held, "the fill finished before the press")
+            let before = try #require(onScreen(scroll).first)
+            let builtBefore = built.count
+            let button = try #require(labelled("Load earlier messages"), "no Load earlier messages button")
+            #expect(button.accessibilityPerformPress?() == true)
+            try await wait("rows from the press") { built.count > builtBefore }
+            try await pass(0.3)
+            let after = try #require(scroll.anchor?.top(of: before.id))
+            #expect(abs((after - scroll.viewport.offset) - before.place) < 1.5)
+        }
+
+        /// Back at the bottom at rest, the fill resumes toward 150.
+        @Test func backAtTheBottomAtRestTheFillResumes() async throws {
+            show()
+            let newest = try #require(items.last?.id)
+            try await wait("the newest") { built.contains(newest) }
+            let scroll = try #require(scrollView())
+            scroll.startLiveScroll()
+            scroll.scroll(toOffset: max(scroll.viewport.offset - 400, 0))
+            window.contentView?.layoutSubtreeIfNeeded()
+            scroll.endLiveScroll()
+            window.contentView?.layoutSubtreeIfNeeded()
+            let held = built.count
+            #expect(held < min(TranscriptWindow.held, items.count), "the fill finished before the scroll left")
+            try await pass(0.4)
+            #expect(built.count == held, "the fill kept going away from the bottom")
+            scroll.startLiveScroll()
+            scroll.scroll(toOffset: scroll.viewport.end)
+            window.contentView?.layoutSubtreeIfNeeded()
+            scroll.endLiveScroll()
+            try await wait("the fill at the bottom") {
+                built.count > held
+            }
+        }
+
+        /// No fill lot runs within 300 ms of a key press.
+        @Test func noFillLotWithinThreeHundredMillisecondsOfAKey() async throws {
+            show()
+            let newest = try #require(items.last?.id)
+            try await wait("the newest") { built.contains(newest) }
+            let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false,
+                keyCode: 0)!
+            // A local monitor sees an event the app takes off its queue.
+            // The hosted runner stops when a key is dispatched, so the test records the key
+            // the way the monitor does (`LastInput.note`).
+            LastInput.note(event.timestamp)
+            let held = built.count
+            #expect(held < min(TranscriptWindow.held, items.count), "the fill finished before the key")
+            try await pass(0.25)
+            #expect(built.count == held, "a lot ran within 300 ms of a key: \(held) → \(built.count)")
+        }
+
         /// The button's name, its loading name, and the Mac hit row.
         @Test func theButtonNamesItselfAndKeepsTheHitRow() async throws {
             let host = FocusWindow.make(width: 400, height: 120)
@@ -228,6 +305,7 @@
                     .environment(\.accessibilityEnabled, true))
             host.makeKeyAndOrderFront(nil)
             host.contentView?.layoutSubtreeIfNeeded()
+            // sleep-ok: the hosted button's accessibility frame lands a layout later.
             try await Task.sleep(for: .milliseconds(80))
             let rest = try #require(labelled(in: host, "Load earlier messages"))
             let frame = rest.accessibilityFrame?() ?? .zero
@@ -238,6 +316,7 @@
                 rootView: LoadEarlierMessagesButton(loading: true) {}
                     .environment(\.accessibilityEnabled, true))
             host.contentView?.layoutSubtreeIfNeeded()
+            // sleep-ok: the loading name replaces the resting name on the next layout.
             try await Task.sleep(for: .milliseconds(50))
             #expect(labelled(in: host, "Loading earlier messages") != nil)
             #expect(labelled(in: host, "Load earlier messages") == nil)

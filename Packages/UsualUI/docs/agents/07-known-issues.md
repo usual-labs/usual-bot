@@ -156,27 +156,20 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   Find's marks after a resize, a narrower column and a zoom. The holder's line alone keeps about
   half the gain (300 messages a chat: let-go 160–205 ms with both, 460–520 with the holder's
   alone, 910–1,020 with neither). A text view of another kind in a long list needs the same.
-- **Earlier messages come in only at rest, and only from the opening fill or Load earlier messages.**
-  A chat opens on its newest 36 rows, then fills to 150 shown rows while nothing is moving,
-  in lots of 4 at the bottom so no pass lays out the rest of the window at once. Resting at
-  the built edge, the rest still comes in one lot.
-  `mayAddEarlier` is false while a finger is down or the view is coasting, so no lot is built
-  above then. A hand scroll that reports no move for 150 ms is treated as rest, and the fill
-  also resumes when the chat is shown again and when the app becomes active.
-  Scrolling never adds older rows: a fling to the top of what's built ends there.
-  On iPhone the fill and a press add rows above and `ConversationScrollState` moves the offset
-  by the growth, so the same message stays put; that move runs only while `isScrollingByHand`
-  is false, because setting the position from code ends a fling. A height that lands while
-  the scroll is still moving keeps the wait, and rest applies the move. Giving up a wait
-  whose lot never changed the height clears it, so a later growth is not taken for rows above.
-  Resting at the built edge, the
-  rest of the window arrives above and the rows on screen keep their place. The fill must keep
-  waiting for that growth: clearing the wait before a long lot had laid out left the offset
-  at the top and pushed the rows the reader was looking at off screen (December 2026).
-  Loading shows only after a press of Load earlier messages. The opening fill leaves the
-  button at rest, so a fling to the built edge ends on Load earlier messages. Leaving the
-  chat cancels the fill's wait and lets that wait go: the tracker outlives the view, and a
-  cancelled wait left in place kept the next visit from filling (iPhone Simulator, December 2026).
+- **The background fill runs only while the chat is pinned at the bottom and at rest.**
+  A chat opens on its newest 36 rows, then fills to 150 shown rows in lots of 4, and only
+  while `mayFillEarlier`: following the end, the newest built, no finger down, not coasting.
+  On the Mac a lot also waits until the keyboard and the mouse have been still for 300 ms.
+  The moment the person leaves the bottom, the fill stops and does not resume until the chat
+  is back at the bottom and at rest. A fling to the top of what's built ends on Load earlier
+  messages, and nothing more arrives above until that button is pressed. A press builds the
+  rest of the 150 if the window is still short, otherwise the next 150, and the rows on screen
+  keep their place. Loading shows only after that press.
+  On iPhone a press adds rows above and `ConversationScrollState` moves the offset by the
+  growth; that move runs only while `isScrollingByHand` is false, because setting the position
+  from code ends a fling. Leaving the chat cancels the fill's wait: the tracker outlives the
+  view, and a cancelled wait left in place kept the next visit from filling (iPhone Simulator,
+  December 2026).
   The Mac moves nothing (`WholePixelStack`). A shown chat does not drop
   rows above: the fill would put them back. A hidden kept chat still gives rows beyond the
   kept screens back, and the fill at rest restores the window when it is shown again. Later
@@ -223,7 +216,8 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   removed one slid down under the box's row as it faded.
 - **On iPhone a move made under a finger doesn't hold.** The drag puts its own offset back on the
   next frame, so a move asked for mid-drag landed and was undone. Older rows are no longer added
-  by a scroll: the opening fill and Load earlier messages run only at rest, and `update` returns
+  by a scroll: the background fill runs only at the bottom at rest, Load earlier messages
+  adds rows only at rest, and `update` returns
   no offset correction while `isScrollingByHand` is set. A press while coasting waits for rest.
 - **Nothing that changes every frame of a scroll may reach a view's body.** `ConversationScroll`
   kept its whole `ConversationScrollState`, offset included, in `@State`, so its body ran once a

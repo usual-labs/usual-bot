@@ -329,19 +329,17 @@ struct ConversationScrollState {
         return abs(offset - viewport.offset) > 1 ? offset : nil
     }
 
-    /// Scrolling never asks for earlier rows: those come from the fill at rest and from the
+    /// Scrolling never asks for earlier rows: those come from the fill at the bottom and from the
     /// Load earlier messages button.
     var nearsTop: Bool { false }
 
-    /// Rows above may be built only at rest. A finger down or a coasting scroll holds the fill;
+    /// Rows above may be built only at rest. A finger down or a coasting scroll holds them;
     /// inserting then would move the content under the scroll, even with no offset correction.
     var mayAddEarlier: Bool { !isScrollingByHand }
 
-    /// Within a screen of the top of what's built.
-    var nearBuiltEdge: Bool {
-        guard let viewport else { return false }
-        return viewport.offset < viewport.height
-    }
+    /// The background fill runs only while the chat is pinned at the bottom and at rest.
+    /// Away from the bottom, rows above come only from Load earlier messages.
+    var mayFillEarlier: Bool { followsEnd && !isScrollingByHand && endIsBuilt }
 
     /// The fill of the opening window can wait while the newest rows follow the end.
     var fillCanWait: Bool {

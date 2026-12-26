@@ -4,7 +4,8 @@ import HermesKit
 /// The part of a long conversation that's built. The transcript's stack isn't lazy (see the
 /// known issues), so each message in it is measured on every layout: a chat of a few hundred
 /// took most of a second to open and stuttered as the window resized. A conversation opens on
-/// its newest 36 rows so the first screen stays quick, then fills up to 150 shown rows at rest.
+/// its newest 36 rows so the first screen stays quick, then fills up to 150 shown rows while the
+/// chat is pinned at the bottom and at rest.
 /// Older rows come only from Load earlier messages, 150 at a time. Scrolling never adds them.
 ///
 /// A jump to a message far up shows the message and a few either side, apart from the newest
@@ -123,35 +124,6 @@ struct TranscriptWindow: Equatable {
         let from = start(in: items, including: target, shown: shown, exchanges: exchanges)
         let to = end(in: items)
         return (from..<to).count(where: shown)
-    }
-
-    /// Whether the finished window still leaves older rows above it. A chat whose true start
-    /// is inside the window never does, so it never shows Loading.
-    func windowLeavesEarlier(
-        in items: [TranscriptItem], shown: (Int) -> Bool = { _ in true }
-    ) -> Bool {
-        items.indices.count(where: shown) > loaded
-    }
-
-    /// The opening fill never shows Loading. That word is only for a press of the button.
-    /// A short chat never shows the button either: its start is inside the window.
-    func showsLoading(
-        in items: [TranscriptItem], nearEdge: Bool, including target: Int? = nil,
-        shown: (Int) -> Bool = { _ in true }, exchanges: [BotExchange] = []
-    ) -> Bool {
-        _ = (items, nearEdge, target, shown, exchanges)
-        return false
-    }
-
-    /// How many shown rows the next fill lot builds. Resting at the built edge, the rest of
-    /// the window comes in one lot, so the rows on screen are not pushed once per small lot.
-    /// At rest at the bottom, each lot is `fillLot`, so no pass lays out the whole window.
-    func fillLotNow(
-        atEdge: Bool, in items: [TranscriptItem], including target: Int? = nil,
-        shown: (Int) -> Bool = { _ in true }, exchanges: [BotExchange] = []
-    ) -> Int {
-        let left = loaded - shownCount(in: items, including: target, shown: shown, exchanges: exchanges)
-        return atEdge ? max(left, 1) : Self.fillLot
     }
 
     /// The fill hasn't reached `loaded` yet, and there are older rows to build.
@@ -335,12 +307,18 @@ struct TranscriptWindow: Equatable {
             min(count, loaded - have), in: items, including: target, shown: shown, exchanges: exchanges)
     }
 
-    /// The next 150 shown rows, from the button. Grows `loaded` so a later fill doesn't stop short.
+    /// From the button: the rest of the window if it isn't all built, otherwise the next 150.
+    /// A further 150 grows `loaded` so a later fill at the bottom doesn't stop short.
     mutating func loadEarlier(
         in items: [TranscriptItem], including target: Int? = nil,
         shown: (Int) -> Bool = { _ in true }, exchanges: [BotExchange] = []
     ) -> Bool {
         guard hasEarlier(in: items, including: target, shown: shown, exchanges: exchanges) else { return false }
+        if needsFill(in: items, including: target, shown: shown, exchanges: exchanges) {
+            let have = shownCount(in: items, including: target, shown: shown, exchanges: exchanges)
+            return showEarlier(
+                max(loaded - have, 1), in: items, including: target, shown: shown, exchanges: exchanges)
+        }
         loaded += Self.held
         return showEarlier(Self.held, in: items, including: target, shown: shown, exchanges: exchanges)
     }

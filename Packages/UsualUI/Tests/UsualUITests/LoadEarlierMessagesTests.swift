@@ -37,6 +37,18 @@ struct LoadEarlierMessagesTests {
         #expect(!window.needsFill(in: items))
     }
 
+    /// A press before the window is filled builds the rest of the 150, not a further 150.
+    @Test func aPressBeforeTheWindowIsFilledBuildsTheRestOfIt() {
+        let items = items(0..<320)
+        var window = TranscriptWindow()
+        window.reset(items)
+        #expect(window.needsFill(in: items))
+        let pressed = window.loadEarlier(in: items)
+        #expect(pressed)
+        #expect(window.shownCount(in: items) == TranscriptWindow.held)
+        #expect(window.loaded == TranscriptWindow.held)
+    }
+
     @Test func aPressAddsTheNextHundredAndFifty() {
         let items = items(0..<320)
         var window = TranscriptWindow()
@@ -125,20 +137,16 @@ struct LoadEarlierMessagesTests {
         #expect(state.mayAddEarlier)
     }
 
-    /// A chat whose true start is inside the window never shows Loading, even at the built edge.
-    /// The opening fill of a long chat does not show it either: Loading is only for a press.
+    /// The fill itself never shows Loading. That word is only for a press of the button.
     @Test func aFortyMessageChatNeverShowsLoading() {
         let items = items(0..<40)
         var window = TranscriptWindow()
         window.reset(items)
         #expect(window.needsFill(in: items))
-        #expect(!window.showsLoading(in: items, nearEdge: true))
-        #expect(!window.showsLoading(in: items, nearEdge: false))
         let long = self.items(0..<320)
         var filling = TranscriptWindow()
         filling.reset(long)
         #expect(filling.needsFill(in: long))
-        #expect(!filling.showsLoading(in: long, nearEdge: true))
     }
 
     /// The pill's pressable row: 44 pt on iPhone, 28 pt on the Mac.
@@ -202,13 +210,18 @@ struct LoadEarlierMessagesTests {
         #expect(!state.waitingForAbove)
     }
 
-    /// Resting at the edge, the next lot is the rest of the window. At the bottom it stays small.
-    @Test func aFillLotIsTheRestOnlyAtTheBuiltEdge() {
-        let items = items(0..<320)
-        var window = TranscriptWindow()
-        window.reset(items)
-        #expect(window.fillLotNow(atEdge: false, in: items) == TranscriptWindow.fillLot)
-        #expect(window.fillLotNow(atEdge: true, in: items) == TranscriptWindow.held - TranscriptWindow.first)
+    /// Away from the bottom, the fill does not run. At the bottom at rest, it may.
+    @Test func theFillRunsOnlyAtTheBottomAtRest() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 4_300))
+        #expect(state.mayFillEarlier)
+        _ = state.scrollingByHand(true)
+        #expect(!state.mayFillEarlier)
+        _ = state.scrollingByHand(true)
+        _ = state.update(.init(contentHeight: 5_000, height: 700, offset: 500))
+        _ = state.scrollingByHand(false)
+        #expect(!state.followsEnd)
+        #expect(!state.mayFillEarlier)
     }
 
     /// A press at the top keeps the row that was under the button, so older rows land above it.

@@ -68,17 +68,12 @@ struct TranscriptView: View, @MainActor Equatable {
             jumped: {
                 if jump == nil { returnJump = nil } else { jumped() }
             },
-            fillEarlier: { atEdge in
+            fillEarlier: {
                 window.fill(
-                    window.fillLotNow(
-                        atEdge: atEdge, in: items, including: target, shown: shown, exchanges: exchanges),
-                    in: items, including: target, shown: shown, exchanges: exchanges)
+                    TranscriptWindow.fillLot, in: items, including: target, shown: shown, exchanges: exchanges)
             },
             needsFill: {
                 window.needsFill(in: items, including: target, shown: shown, exchanges: exchanges)
-            },
-            leavesEarlier: {
-                window.windowLeavesEarlier(in: items, shown: shown)
             },
             loadEarlier: {
                 window.loadEarlier(in: items, including: target, shown: shown, exchanges: exchanges)
