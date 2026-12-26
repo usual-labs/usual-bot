@@ -264,7 +264,6 @@
             }
             chat.zoom(to: .xLarge)
             #expect(chat.stage?.heldCount ?? 0 > 0, "no row held to begin with")
-            let wereHeld = Set(chat.stage?.heldRows.keys.map { $0 } ?? [])
             chat.stage?.builtHeld = []
             try await chat.jump(to: chat.farUp)
             #expect(chat.heldPlaced.isEmpty, "rows of the far jump's window held")

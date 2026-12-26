@@ -51,11 +51,10 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   page in its place (`ConversationScroll.showLatest`). `near` stays 24 when the opening page
   grows: scaled with that page to 72, a jump about 70 rows up a long room joined down to the
   newest and built 90 rows. The last lot down from a far jump builds the newest when fewer than
-  an opening page remain (`setLast`); with that page at 36, a short scroll down from the jump
+  an opening page remain (`setLast`); a short scroll down from the jump
   can reach them while the old message is still built, and End has to put the newest page back
   even though the newest are already shown (`needsNewestPage`). On the Mac a
-  shown chat keeps its opening window; a hidden kept chat at its end still gives rows beyond four
-  screens back. iPhone keeps the newest page as it grows, as before.
+  chat at its end gives rows beyond the kept screens back. iPhone keeps the newest page as it grows, as before.
   A drop in the update right after a reply ends took the rows' arrival spring: on screen the rows
   above jumped, then eased about 60 pt over the NEW line. So a drop waits for the spring's end
   (`RowsBack.spring`, one wake, as an `.animation` reports no end), and nothing else holds it.
@@ -171,9 +170,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   from code ends a fling. Leaving the chat cancels the fill's wait: the tracker outlives the
   view, and a cancelled wait left in place kept the next visit from filling (iPhone Simulator,
   December 2026).
-  The Mac moves nothing (`WholePixelStack`). A shown chat does not drop
-  rows above: the fill would put them back. A hidden kept chat still gives rows beyond the
-  kept screens back, and the fill at rest restores the window when it is shown again. Later
+  The Mac moves nothing (`WholePixelStack`). Later
   rows below a far jump still come in as you scroll down (`nearsBottom`).
 - **On iPhone, geometry after a move can still carry the old offset.** `position.scrollTo` lands a layout
   later, so the next `onScrollGeometryChange` may report the new height with the offset from
