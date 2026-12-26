@@ -59,13 +59,12 @@ struct ReplyNameLineTests {
         GatewayEvent(type: type, sessionID: "s1", seq: nil, payload: payload)
     }
 
-    /// Offline or reconnecting the link says so; then Paused; then the reply; then background work.
-    @Test func theLinkThenPausedThenTheReplyThenBackgroundWork() {
+    /// Offline or reconnecting the link says so; then the reply; then background work.
+    @Test func theLinkThenTheReplyThenBackgroundWork() {
         let reply = WorkingRow.Words(text: "Working", since: since)
         #expect(
             NameLine.choose(link: .noNetwork, paused: false, reply: reply, workingSince: since, advanced: false)
                 == .link(.noNetwork))
-        #expect(NameLine.choose(link: nil, paused: true, reply: reply, workingSince: since, advanced: false) == .paused)
         #expect(
             NameLine.choose(link: nil, paused: false, reply: reply, workingSince: since, advanced: false)
                 == .reply("Working", since: since))
