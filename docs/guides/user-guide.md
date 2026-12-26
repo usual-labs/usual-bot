@@ -423,7 +423,9 @@ sending also puts the keyboard away; tap the message box to write again.
   permission the first time. This is separate from dictation, which turns what you say into text
   in the box. One note goes with a message, and only in a chat with one Bot.
 - **Images from the Bot.** When a reply names an image (a screenshot, a chart, a generated
-  picture), it shows inline.
+  picture), it shows inline. Two or more pictures that come together show as a pile: the first
+  in front, the others behind it, and a count. Tap or click the pile to open those pictures. A
+  reply that is only a pile has no bubble.
 - **Mark up a picture before it goes.** A picture waiting in the message box has a pencil: draw
   on it, or pick **Pin** and tap to drop numbered pins, each with a short note. **Undo** takes back
   the last line or pin and **Clear** starts again; **Cancel** leaves the picture as it was. When you
@@ -474,7 +476,8 @@ sending also puts the keyboard away; tap the message box to write again.
   link reads the same way: tap it to open it, and touch and hold it for **Open Link** and **Copy
   Link**.
 - **Pictures.** Click or tap a picture in a chat or room, yours or a Bot's, to see it full size,
-  with every other picture in that chat or room before and after it, oldest first. On the Mac it
+  with every other picture in that chat or room before and after it, oldest first. A pile opens
+  on its first picture, and swiping or **←** and **→** stay among that pile's pictures. On the Mac it
   opens over the window, in a chat's own window too, and so does a picture waiting in the message
   box, among the others waiting there. **←** and **→** move; a click beside the picture, the
   close button at the top right or **Esc** closes it. Zoom with the buttons at the top, pinch,
@@ -482,7 +485,8 @@ sending also puts the keyboard away; tap the message box to write again.
   held; zoomed in, drag or scroll to move around, and a click no longer closes it. Right-click the
   picture for **Copy**, **Save As**, **Share**, **Open in Preview** and **Show in Chat**. On
   iPhone it fills the screen: swipe across to move, pinch or double-tap to zoom, and swipe down to
-  close. **Share**, **Save As** on the Mac or **Save to Photos** on iPhone, **Copy**, and **Show
+  close. A pile of more than one sits a little in from each side, so the next picture's edge shows.
+  **Share**, **Save As** on the Mac or **Save to Photos** on iPhone, **Copy**, and **Show
   in Chat**, which closes it and scrolls to the message the picture came with. It shows the
   pictures this device has loaded. A picture opened from the ⌥Space panel opens in the main
   window.

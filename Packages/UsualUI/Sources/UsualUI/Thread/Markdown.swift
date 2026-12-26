@@ -299,8 +299,8 @@ struct MarkdownView: View {
     var body: some View {
         // As wide as its text, for a bubble around it.
         VStack(alignment: .leading, spacing: Theme.messageBlockSpacing) {
-            ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                switch part {
+            ForEach(parts) { part in
+                switch part.kind {
                 case .text(let text, let headed):
                     replyText(text).padding(.top, headed ? 4 : 0)
                 case .flow(let blocks, let headed):
@@ -308,6 +308,7 @@ struct MarkdownView: View {
                         MessageText(content: .reply(blocks, size: messageSize)).padding(.top, headed ? 4 : 0)
                     #endif
                 case .block(let block): view(for: block)
+                case .pile(let blocks): PicturePile(blocks: blocks)
                 }
             }
         }
@@ -322,63 +323,89 @@ struct MarkdownView: View {
     /// Select Text shows the words in a sheet, paragraphs and headings in a row are one `Text`.
     /// Either way there's one selectable view where there was one per paragraph: the Mac checked
     /// each on every move of the pointer, which slowed long chats down.
-    private enum Part {
-        /// `headed`: it starts with a heading, which gets a little more room above it.
-        case text(AttributedString, headed: Bool)
-        case flow([MarkdownBlock], headed: Bool)
-        case block(MarkdownBlock)
+    private struct Part: Identifiable {
+        let id: String
+        let kind: Kind
+        enum Kind {
+            /// `headed`: it starts with a heading, which gets a little more room above it.
+            case text(AttributedString, headed: Bool)
+            case flow([MarkdownBlock], headed: Bool)
+            case block(MarkdownBlock)
+            case pile([MarkdownBlock])
+        }
     }
 
     private var parts: [Part] {
         #if os(macOS)
-            var parts: [Part] = []
-            for block in shownBlocks {
-                switch block {
-                case .paragraph, .heading, .listItem, .quote:
-                    if case .flow(let run, let headed) = parts.last {
-                        parts[parts.count - 1] = .flow(run + [block], headed: headed)
-                    } else {
-                        let headed = if case .heading = block { true } else { false }
-                        parts.append(.flow([block], headed: headed))
+            var kinds: [Part.Kind] = []
+            for piece in PictureRun.parts(shownBlocks) {
+                switch piece {
+                case .pile(let blocks):
+                    kinds.append(.pile(blocks))
+                case .block(let block):
+                    switch block {
+                    case .paragraph, .heading, .listItem, .quote:
+                        if case .flow(let run, let headed) = kinds.last {
+                            kinds[kinds.count - 1] = .flow(run + [block], headed: headed)
+                        } else {
+                            let headed = if case .heading = block { true } else { false }
+                            kinds.append(.flow([block], headed: headed))
+                        }
+                    default:
+                        kinds.append(.block(block))
                     }
-                default:
-                    parts.append(.block(block))
                 }
             }
-            return parts
+            return identified(kinds)
         #else
             return textParts
         #endif
     }
 
     private var textParts: [Part] {
-        var parts: [Part] = []
-        for block in shownBlocks {
-            let piece: AttributedString
-            let headed: Bool
-            switch block {
-            case .paragraph(let text):
-                piece = styled(text)
-                headed = false
-            case .heading(let level, let text):
-                let size = headingSize(level)
-                var heading = text
-                heading.font = .system(size: size, weight: .semibold)
-                piece = styled(heading, size: size, weight: .semibold)
-                headed = true
-            default:
-                parts.append(.block(block))
-                continue
-            }
-            if case .text(let previous, let startsHeaded) = parts.last {
-                var blank = AttributedString("\n\n")
-                blank.font = .system(size: Self.blankLineSize(gap: Theme.messageBlockSpacing + (headed ? 4 : 0)))
-                parts[parts.count - 1] = .text(previous + blank + piece, headed: startsHeaded)
-            } else {
-                parts.append(.text(piece, headed: headed))
+        var kinds: [Part.Kind] = []
+        for piece in PictureRun.parts(shownBlocks) {
+            switch piece {
+            case .pile(let blocks):
+                kinds.append(.pile(blocks))
+            case .block(let block):
+                let styledPiece: AttributedString
+                let headed: Bool
+                switch block {
+                case .paragraph(let text):
+                    styledPiece = styled(text)
+                    headed = false
+                case .heading(let level, let text):
+                    let size = headingSize(level)
+                    var heading = text
+                    heading.font = .system(size: size, weight: .semibold)
+                    styledPiece = styled(heading, size: size, weight: .semibold)
+                    headed = true
+                default:
+                    kinds.append(.block(block))
+                    continue
+                }
+                if case .text(let previous, let startsHeaded) = kinds.last {
+                    var blank = AttributedString("\n\n")
+                    blank.font = .system(size: Self.blankLineSize(gap: Theme.messageBlockSpacing + (headed ? 4 : 0)))
+                    kinds[kinds.count - 1] = .text(previous + blank + styledPiece, headed: startsHeaded)
+                } else {
+                    kinds.append(.text(styledPiece, headed: headed))
+                }
             }
         }
-        return parts
+        return identified(kinds)
+    }
+
+    /// A pile keeps the first picture's identity as more pictures arrive; the rest keep their place.
+    private func identified(_ kinds: [Part.Kind]) -> [Part] {
+        kinds.enumerated().map { index, kind in
+            if case .pile(let blocks) = kind {
+                Part(id: PictureRun.identity(blocks), kind: kind)
+            } else {
+                Part(id: "part-\(index)", kind: kind)
+            }
+        }
     }
 
     /// Text ignores paragraph spacing, so blocks in one `Text` are parted by a blank line in a

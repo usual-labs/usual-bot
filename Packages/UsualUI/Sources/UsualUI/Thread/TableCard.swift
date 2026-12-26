@@ -59,6 +59,7 @@ struct SplitReply: View {
     var found: Int? = nil
     @Environment(\.detectedText) private var detectedText
     @Environment(\.tablesMatchBubbles) private var matchesBubbles
+    @Environment(\.bubblesOnGlass) private var onGlass
     private var foundWords = FoundWords()
 
     init(text: String, joinsAbove: Bool = false, joinsBelow: Bool = false, found: Int? = nil) {
@@ -76,6 +77,11 @@ struct SplitReply: View {
         let blocks = MarkdownBlock.blocks(of: text)
         if ReplySegment.hasTable(blocks) {
             split(blocks)
+        } else if PictureRun.isBarePile(blocks),
+            ReplyLook.drawsBubble(onGlass: onGlass, matchesBubbles: matchesBubbles)
+        {
+            // A pile alone has no bubble; the Mac chat already draws none, so it keeps `AgentBubble`.
+            MarkdownView(text)
         } else {
             AgentBubble(joinsAbove: joinsAbove, joinsBelow: joinsBelow, found: found) { MarkdownView(text) }
         }
@@ -100,12 +106,10 @@ struct SplitReply: View {
                 Group {
                     switch segments[index] {
                     case .text(let run):
-                        AgentBubble(
-                            joinsAbove: joinsAbove && index == 0, joinsBelow: joinsBelow && index == segments.count - 1,
-                            found: outlined(index), jumpsHere: foundAt.jump == index
-                        ) {
-                            MarkdownView(blocks: run)
-                        }
+                        textPart(
+                            run, index: index, last: segments.count - 1, found: outlined(index),
+                            jumpsHere: foundAt.jump == index
+                        )
                         // The hover bar sits beside the first text bubble, never over a card.
                         .alignmentGuide(index == firstText ? .messageMiddle : .unusedMessageMiddle) {
                             $0[VerticalAlignment.center]
@@ -120,6 +124,22 @@ struct SplitReply: View {
             .environment(\.stretchesToReplyWidth, matchesBubbles)
         }
         .detectedTextActions(items)
+    }
+
+    /// A text part: a bubble, unless it is only a pile and a bubble would otherwise be drawn.
+    @ViewBuilder private func textPart(
+        _ run: [MarkdownBlock], index: Int, last: Int, found: Int?, jumpsHere: Bool
+    ) -> some View {
+        if PictureRun.isBarePile(run), ReplyLook.drawsBubble(onGlass: onGlass, matchesBubbles: matchesBubbles) {
+            MarkdownView(blocks: run)
+        } else {
+            AgentBubble(
+                joinsAbove: joinsAbove && index == 0, joinsBelow: joinsBelow && index == last, found: found,
+                jumpsHere: jumpsHere
+            ) {
+                MarkdownView(blocks: run)
+            }
+        }
     }
 }
 

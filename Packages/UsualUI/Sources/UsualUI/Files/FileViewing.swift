@@ -51,6 +51,12 @@ private struct FileViewing: ViewModifier {
                 \.openPicture,
                 pictureViewing.map { viewing in PictureOpener(chatID: chatID) { viewing.open(chatID, $0) } }
             )
+            .environment(
+                \.openPile,
+                pictureViewing.map { viewing in
+                    PicturePileOpener(chatID: chatID) { viewing.openPile(chatID, $0, $1) }
+                }
+            )
             // A request can come with the chat it's for, and the order of these two isn't fixed.
             .onChange(of: chatID) {
                 file = nil

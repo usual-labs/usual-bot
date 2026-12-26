@@ -29,8 +29,8 @@ struct ChatPicture: Identifiable, Equatable {
         data = nil
     }
 
-    init(_ request: PictureRequest) {
-        id = "opened"
+    init(_ request: PictureRequest, id: String? = nil) {
+        self.id = id ?? Self.openedID(request)
         source = request.source
         name = request.name
         profile = request.profile
@@ -38,6 +38,14 @@ struct ChatPicture: Identifiable, Equatable {
         author = nil
         date = nil
         data = request.data
+    }
+
+    /// Distinct for two files, so a pile's fallback list can hold more than one.
+    static func openedID(_ request: PictureRequest) -> String {
+        switch request.source {
+        case .gateway(let path): "opened:\(request.profile ?? ""):\(path)"
+        case .web(let url): "opened:web:\(url.absoluteString)"
+        }
     }
 
     /// A picture in the message box, before it's sent: on no gateway yet, from no one.
@@ -122,8 +130,11 @@ struct PictureViewing: Equatable {
     /// Stable for one presenter, and different from the presenter's own viewer.
     let id: UUID
     let open: (Contact.ID, PictureRequest) -> Void
+    /// A pile of this chat's pictures, opened at one of them and scoped to the pile.
+    var openPile: (Contact.ID, [PictureRequest], Int) -> Void = { _, _, _ in }
     /// Pictures that aren't a chat's yet (the message box's), opened at one of them.
-    var show: ([ChatPicture], Int) -> Void = { _, _ in }
+    /// `peeks` is true only for a pile of more than one: iPhone then shows the next picture's edge.
+    var show: ([ChatPicture], Int, Bool) -> Void = { _, _, _ in }
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
 }

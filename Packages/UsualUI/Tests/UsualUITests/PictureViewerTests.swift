@@ -17,6 +17,12 @@ struct PictureViewerTests {
                 roomFile: roomFile, position: 0))
     }
 
+    @Test func twoOpenedPicturesHaveDifferentIDs() {
+        let first = ChatPicture(PictureRequest(source: .gateway("/a.png"), name: "a.png", profile: "forge"))
+        let second = ChatPicture(PictureRequest(source: .gateway("/b.png"), name: "b.png", profile: "forge"))
+        #expect(first.id != second.id)
+    }
+
     @Test func opensAtTheNewestCopyOfTheSameFile() {
         let pictures = [item("/a.png", itemID: 1), item("/b.png", itemID: 2), item("/a.png", itemID: 3)]
         let request = PictureRequest(source: .gateway("/a.png"), name: "a.png", profile: "forge")

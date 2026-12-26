@@ -24,6 +24,7 @@ extension View {
             #if os(iOS)
                 .environment(\.openFile, nil)
                 .environment(\.openPicture, nil)
+                .environment(\.openPile, nil)
             #endif
     }
 }
@@ -48,9 +49,12 @@ private struct PictureViewerPresenting: ViewModifier {
             .environment(
                 \.pictureViewing,
                 library.map { _ in
-                    PictureViewing(id: viewerID, open: { open($0, $1) }) { pictures, start in
+                    PictureViewing(
+                        id: viewerID, open: { open($0, $1) }, openPile: { openPile($0, $1, $2) }
+                    ) { pictures, start, peeks in
                         showing = PictureShowing(
-                            contactID: "", chatName: "", pictures: pictures, start: start, data: nil)
+                            contactID: "", chatName: "", pictures: pictures, start: start, data: nil,
+                            peeks: peeks && pictures.count > 1)
                     }
                 }
             )
@@ -127,6 +131,15 @@ private struct PictureViewerPresenting: ViewModifier {
             showing = PictureShowing(
                 contactID: contactID, chatName: name, pictures: [ChatPicture(request)], start: 0, data: request.data)
         }
+    }
+
+    /// The pile's pictures, each matched to the chat's Library picture, opened at `start`.
+    private func openPile(_ contactID: Contact.ID, _ requests: [PictureRequest], _ start: Int) {
+        let library = (library?.pictures(contactID) ?? []).map(ChatPicture.init)
+        let shown = PicturePile.showing(requests, in: library, start: start)
+        showing = PictureShowing(
+            contactID: contactID, chatName: chatName(contactID), pictures: shown.pictures, start: shown.start,
+            data: requests.indices.contains(shown.start) ? requests[shown.start].data : nil, peeks: shown.peeks)
     }
 }
 
