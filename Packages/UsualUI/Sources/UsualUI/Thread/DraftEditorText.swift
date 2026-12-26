@@ -3,7 +3,7 @@
     import SwiftUI
 
     /// Mac: the editor panel's text, a `TextEditor` built like `GrowingTextEditor`: no system
-    /// scroller, 15 pt lines 21 pt apart, and the 3 pt knob.
+    /// scroller, 15 pt lines 21 pt apart, and the app's knob.
     struct DraftEditorText: View {
         @Binding var text: String
         @Binding var selection: TextSelection?
@@ -25,81 +25,9 @@
                 }
                 .background(DraftEditorAnchor(layout: layout, text: text).accessibilityHidden(true))
                 .overlay {
-                    FieldKnob(model: layout.knob, scroll: layout.scroll(to:))
+                    ScrollKnob(model: layout.knob, scroll: layout.scroll(to:)) { _ in }
                 }
                 .onAppear { focused = true }
-        }
-    }
-
-    /// The restyled 3 pt knob used by the box and the editor panel.
-    struct FieldKnob: View {
-        let model: ScrollKnobModel
-        let scroll: (CGFloat) -> Void
-        @State private var style = KnobReveal.systemStyle
-        @State private var scrolling = false
-        @State private var flashing = false
-        @State private var idle = true
-        @State private var overflowed = false
-        @State private var hideTask: Task<Void, Never>?
-
-        var body: some View {
-            let overflowing = model.geometry.maxOffset > 1
-            let shown = KnobReveal.shows(
-                style: style, overflowing: overflowing, focused: true, scrolling: scrolling, flashing: flashing,
-                idle: idle)
-            ScrollKnob(
-                model: model, idleOpacity: FieldKnobStyle.idleOpacity, restWidth: FieldKnobStyle.restWidth,
-                activeWidth: FieldKnobStyle.activeWidth, activeOpacity: FieldKnobStyle.activeOpacity,
-                fill: Theme.secondaryInk, trailingInset: FieldKnobStyle.trailingInset, trackMargin: 0,
-                visible: shown, scroll: scroll
-            ) { dragging in
-                if dragging { noteScroll() }
-            }
-            .onChange(of: model.geometry) { old, new in
-                if new.maxOffset > 1, old.maxOffset <= 1, !overflowed {
-                    overflowed = true
-                    flash()
-                }
-                if new.maxOffset <= 1 { overflowed = false }
-                if new.offset != old.offset || new.contentHeight != old.contentHeight { noteScroll() }
-            }
-            .onAppear {
-                if overflowing, !overflowed {
-                    overflowed = true
-                    flash()
-                }
-            }
-            .onReceive(
-                NotificationCenter.default.publisher(for: NSScroller.preferredScrollerStyleDidChangeNotification)
-            ) { _ in
-                style = KnobReveal.systemStyle
-            }
-        }
-
-        private func noteScroll() {
-            guard style == .overlay else { return }
-            scrolling = true
-            idle = false
-            hideTask?.cancel()
-            hideTask = Task { @MainActor in
-                try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled else { return }
-                scrolling = false
-                idle = true
-            }
-        }
-
-        private func flash() {
-            flashing = true
-            idle = false
-            hideTask?.cancel()
-            hideTask = Task { @MainActor in
-                try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled else { return }
-                flashing = false
-                scrolling = false
-                idle = true
-            }
         }
     }
 

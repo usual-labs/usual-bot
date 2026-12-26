@@ -32,7 +32,8 @@ struct DraftExpandButton: View {
     #else
         private static let glyph: CGFloat = 13
         static let target: CGFloat = 28
-        static let fromTrailing: CGFloat = 23
+        /// Glyph centre, left of the message box's scroll knob.
+        static let fromTrailing: CGFloat = 46
         static let fromTop: CGFloat = 22
         static let extraTrailing: CGFloat = 30
     #endif

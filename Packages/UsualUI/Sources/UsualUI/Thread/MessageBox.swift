@@ -1099,7 +1099,9 @@ struct MessageBox: View {
                 // Clear of the scroll knob, and as far from the box's edge as the leading side.
                 .padding(.trailing, expanded ? 8 : 0)
             #endif
-            .padding(.trailing, expandShows ? DraftExpandButton.extraTrailing : 0)
+            #if os(iOS)
+                .padding(.trailing, expandShows ? DraftExpandButton.extraTrailing : 0)
+            #endif
             .padding(.vertical, Self.fieldPadding)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { fieldHeight = $0 }
             #if os(macOS)
