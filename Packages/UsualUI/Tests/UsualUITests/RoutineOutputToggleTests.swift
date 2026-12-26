@@ -193,10 +193,15 @@
                 #expect(frames.output == .zero, "closed routine recorded \(frames.output)")
                 try pressRoutine(in: host)
                 #expect(frames.output.width > 0, "opened routine recorded \(frames.output)")
-                // Read before the run loop turns: the close animation is 0.2 s, and a turn in a
-                // whole package run can outlast it (35 s for this test on CI, December 2026).
+                // Read before the run loop turns: the close animation is 0.2 s. Under Reduce Motion
+                // there's none and the output goes at once. GitHub's macOS runners have it on
+                // (runner-images `configure-system.sh`), so CI checks that way.
                 try pressRoutine(in: host, settles: false)
-                #expect(frames.output.width > 0, "close dropped the output before the animation ended")
+                if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                    #expect(frames.output == .zero, "under Reduce Motion the close kept \(frames.output)")
+                } else {
+                    #expect(frames.output.width > 0, "close dropped the output before the animation ended")
+                }
                 // Leaving the tree when the animation ends records a zero frame.
                 let end = Date().addingTimeInterval(5)
                 while frames.output != .zero, Date() < end {
