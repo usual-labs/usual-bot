@@ -67,6 +67,9 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   passes on a Mac with them off, which looks like a race: `RoutineOutputToggleTests` was red four
   runs in a row (26 December 2026). Read `NSWorkspace.shared.accessibilityDisplayShouldReduceMotion`
   and expect what the view does under it. SwiftUI's `accessibilityReduceMotion` can't be set on a view.
+  A hook for tests must reach every place that reads the setting: `TimeSwipe.reduceMotionForTests`
+  missed `RevealSlide`, so locally the times closed and on CI they stayed open. Don't end a state
+  in a `withAnimation` completion where Reduce Motion strips the animation: it never came there.
 - **In a parallel run, a UsualUI time limit counts the whole run.** Every suite starts in the
   first second and waits for the one main actor, so a test of a few seconds reported 365 s and ran
   out of its 6 minutes once the run passed 6 minutes (478 s on CI, 26 December 2026). Run one at a
