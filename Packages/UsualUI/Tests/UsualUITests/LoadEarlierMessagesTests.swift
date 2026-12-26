@@ -35,8 +35,10 @@ struct LoadEarlierMessagesTests {
         #expect(!window.needsFill(in: items))
     }
 
-    /// A press adds two opening pages, not a fill up to 150 and not a further 150.
-    @Test func aPressAddsTwoOpeningPages() {
+    /// A press adds 72 shown rows, not a fill up to 150 and not a further 150.
+    @Test func aPressAddsSeventyTwoRows() {
+        #expect(TranscriptWindow.press == 72)
+        #expect(TranscriptWindow.first == 12)
         let items = items(0..<320)
         var window = TranscriptWindow()
         window.reset(items)

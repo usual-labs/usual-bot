@@ -145,7 +145,7 @@ import Testing
             "call.ended reason=silence",
             "dictation.phase phase=audio ms=12",
             "chat.earlier stage=press",
-            "chat.earlier stage=placed rows=24 ms=40",
+            "chat.earlier stage=placed rows=72 ms=40",
             "draft.editor state=open",
             "picture.pile n=3",
             "session.summary fg_min=2.0 stalls=3 stall_p50=200 hangs=1 chats=1 replies=2 build=14",

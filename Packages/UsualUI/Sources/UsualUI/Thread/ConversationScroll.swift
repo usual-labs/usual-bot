@@ -25,7 +25,7 @@ struct ConversationScroll<Content: View>: View {
     var fillEarlier: () -> Bool = { false }
     /// Whether the opening window still has rows to fill in at rest at the bottom.
     var needsFill: () -> Bool = { false }
-    /// Adds two opening pages from the button; `false` when there are no more.
+    /// Adds 72 shown rows from the button; `false` when there are no more.
     var loadEarlier: () -> Bool = { false }
     /// Whether there are earlier messages still in memory above the window.
     var hasEarlier: () -> Bool = { false }
@@ -556,7 +556,7 @@ struct ConversationScroll<Content: View>: View {
         return hasEarlier()
     }
 
-    /// Shows Loading, then two opening pages. At rest, so the iPhone's offset correction is allowed.
+    /// Shows Loading, then 72 shown rows. At rest, so the iPhone's offset correction is allowed.
     private func performLoad() {
         guard hasEarlier(), !scroll.isScrollingByHand else { return }
         loadingEarlier = true

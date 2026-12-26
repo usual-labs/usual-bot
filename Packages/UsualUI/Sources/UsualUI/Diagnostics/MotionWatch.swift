@@ -26,33 +26,29 @@ import QuartzCore
                 center.addObserver(
                     forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main
                 ) { note in
-                    let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
-                    let height = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect)?.height ?? 0
-                    MainActor.assumeIsolated { keyboard("show", stage: "start", duration: duration, height: height) }
+                    let (duration, frame) = keyboardValues(note)
+                    MainActor.assumeIsolated { keyboard("show", stage: "start", duration: duration, frame: frame) }
                 })
             observers.append(
                 center.addObserver(
                     forName: UIResponder.keyboardDidShowNotification, object: nil, queue: .main
                 ) { note in
-                    let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
-                    let height = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect)?.height ?? 0
-                    MainActor.assumeIsolated { keyboard("show", stage: "end", duration: duration, height: height) }
+                    let (duration, frame) = keyboardValues(note)
+                    MainActor.assumeIsolated { keyboard("show", stage: "end", duration: duration, frame: frame) }
                 })
             observers.append(
                 center.addObserver(
                     forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main
                 ) { note in
-                    let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
-                    let height = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect)?.height ?? 0
-                    MainActor.assumeIsolated { keyboard("hide", stage: "start", duration: duration, height: height) }
+                    let (duration, frame) = keyboardValues(note)
+                    MainActor.assumeIsolated { keyboard("hide", stage: "start", duration: duration, frame: frame) }
                 })
             observers.append(
                 center.addObserver(
                     forName: UIResponder.keyboardDidHideNotification, object: nil, queue: .main
                 ) { note in
-                    let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
-                    let height = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect)?.height ?? 0
-                    MainActor.assumeIsolated { keyboard("hide", stage: "end", duration: duration, height: height) }
+                    let (duration, frame) = keyboardValues(note)
+                    MainActor.assumeIsolated { keyboard("hide", stage: "end", duration: duration, frame: frame) }
                 })
         #endif
     }
@@ -107,17 +103,24 @@ import QuartzCore
     }
 
     #if os(iOS)
-        private static func keyboard(
-            _ kind: String, stage: String, duration: Double, height: CGFloat
-        ) {
+        /// What `keyboard` logs, read where the notification arrives: a `Notification` can't be sent
+        /// into the main actor.
+        private nonisolated static func keyboardValues(_ note: Notification) -> (Double, CGRect?) {
+            let duration = note.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
+            let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+            return (duration, frame)
+        }
+
+        private static func keyboard(_ kind: String, stage: String, duration: Double, frame: CGRect?) {
             guard Diagnostics.isRecording else { return }
             lastKeyboardOrBox = .now
             Diagnostics.work("keyboard")
+            let height = Int((frame?.height ?? 0).rounded())
             log(
                 "ui.keyboard",
                 Trace.fields(
                     "kind=\(kind)", "stage=\(stage)", "ms=\(Int((duration * 1000).rounded()))",
-                    "height=\(Int(height.rounded()))"))
+                    "height=\(height)"))
         }
     #endif
 
