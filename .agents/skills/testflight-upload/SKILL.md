@@ -1,6 +1,6 @@
 ---
 name: testflight-upload
-description: Upload the newest commit on main to TestFlight as its own version and tag it, the same way from any maintainer's Mac; the nightly run also hands the newest build to external testers. Use for the nightly and midday uploads, or when asked to upload, release or push main to TestFlight. Every upload is a release; docs/guides/releasing.md has the rest.
+description: Upload the newest commit on main to TestFlight as its own version and tag it, the same way from any maintainer's Mac; the nightly run also hands the newest build to external testers. Use for the nightly upload, or when asked to upload, release or push main to TestFlight. Every upload is a release; docs/guides/releasing.md has the rest.
 ---
 
 # Upload main to TestFlight
@@ -34,9 +34,9 @@ It needs a Mac with:
   fails. `scripts/testflight.sh` itself tries an upload again, for up to 15 minutes, when App Store
   Connect says it's busy updating the app; don't run it again on top of that.
 - **Which run this is.** It's the **nightly** run when its prompt's first word is "Nightly", or the
-  request says to submit for beta review. Every other run, the "Midday" one and any upload asked for
-  on its own, is **internal only**: it stops after the upload, the tag and the web image, and
-  doesn't run the Beta Review workflow. The internal group gets every build by itself.
+  request says to submit for beta review. It's the one scheduled upload a day. Every other run, an
+  upload asked for by hand at any time, is **internal only**: it stops after the upload, the tag
+  and the web image, and doesn't run the Beta Review workflow. The internal group gets every build by itself.
 - Submitting the nightly's build for beta review is part of this skill. Being asked for the nightly
   run is the go-ahead.
 - A major version, or a minor one without an `Added` entry, only when you're asked for it: then set
@@ -55,8 +55,8 @@ It needs a Mac with:
 4. In `$WT`, set `PREV` to `scripts/version.sh --last`, the commit the last upload built. If `PREV`
    is `SHA`, nothing is new, unless you were asked to upload this commit again: then go on to step
    5. Otherwise say "Nothing new on main since <short SHA>; no upload." An internal-only run then
-   does step 11 and stops. The nightly still submits the newest upload, which a midday run
-   may have made: set `BUILD` from the message of `PREV`'s tag (`Usual Bot <version> (<build>)`),
+   does step 11 and stops. The nightly still submits the newest upload, which an internal-only
+   run may have made: set `BUILD` from the message of `PREV`'s tag (`Usual Bot <version> (<build>)`),
    `BUILD=$(git -C "$WT" tag --points-at "$PREV" --list 'v*' --format='%(contents:subject)' | sed -nE 's/.*\(([0-9]+)\)$/\1/p')`,
    and skip to step 8.
 5. In `$WT`, run `scripts/testflight.sh > "$TMP/upload.log" 2>&1` in the background and wait for it
@@ -75,7 +75,7 @@ It needs a Mac with:
    commit by the message. The tag starts the Web image workflow; step 10 waits for it. An
    internal-only run skips steps 8 and 9.
 8. The nightly's What to Test covers everything since the last build submitted for review, not
-   since the last upload, so outside testers also hear about what the midday build carried. Find
+   since the last upload, so outside testers also hear about what the internal-only builds carried. Find
    that build in the newest Beta Review run whose log says one was submitted:
 
    ```sh

@@ -93,9 +93,9 @@ what merges is what you reviewed.
 
 1. **Check CI is green** on the commit you want to ship.
 2. **Upload.** An agent runs the `testflight-upload` skill (`.agents/skills`), which uploads the
-   newest commit on `main` and tags it. It runs twice a day: the midday run (13:00) and any extra
-   upload reach the internal group only, and the nightly run (23:30) also does step 3 with the
-   external group for the newest build, even when nothing merged since midday, with What to Test
+   newest commit on `main` and tags it. Uploads asked for by hand, at any time, reach the internal
+   group only. The one scheduled upload, each night at 23:30, also does step 3 with the external
+   group for the newest build, even when nothing merged since the last upload, with What to Test
    covering everything since the last build submitted for review. So outside testers get one build,
    and Apple reviews one version, a day. By hand, run the
    **TestFlight** workflow from the Actions tab (see [From GitHub Actions](#from-github-actions)), or
