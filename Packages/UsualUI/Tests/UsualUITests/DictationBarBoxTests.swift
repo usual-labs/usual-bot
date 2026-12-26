@@ -254,5 +254,62 @@
             #expect(frames.each["cancel"] == nil)
             #expect(frames.each["fill"] == nil)
         }
+
+        /// After Stop, the typing box takes its final height before the field asks for the keys.
+        /// Asking while the dictation bar is still drawn grows the box mid-rise, and the first
+        /// line of a wrapping draft is cut under the usage banner.
+        @Test func stopAsksForTheKeysOnlyAfterTheTypingBoxHasItsHeight() async throws {
+            earsBox.current = TestEars()
+            draft.text = ""
+            frames.each = [:]
+            @Bindable var draft = draft
+            let ears = ears
+            let frames = frames
+            let box = MessageBox(
+                conversation: "forge", text: $draft.text, placeholder: "Message", isRunning: false, canSend: true,
+                stopLabel: "Stop", startCall: {}, opensForTyping: true, send: { _ in }, stop: {},
+                now: { Date(timeIntervalSinceReferenceDate: 0) }
+            )
+            .environment(\.dictationFake, DictationFake(ears: { ears }, opensListening: true, bar: true))
+            .environment(\.testFrames) { frames.each[$0] = $1 }
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                frames.each["box"] = $0
+            }
+            host.rootView = AnyView(box.frame(width: 378, height: 280, alignment: .bottom))
+            host.frame = NSRect(x: 0, y: 0, width: 378, height: 280)
+            window.setFrame(NSRect(x: -10_000, y: -10_000, width: 378, height: 280), display: false)
+            window.contentView = host
+            window.makeKeyAndOrderFront(nil)
+            await settle { ears.began && frames.each["mic"] != nil }
+            try #require(ears.began, "the box didn't start listening")
+            try click("mic")
+            await settle { ears.transcripts == 1 }
+            try #require(ears.transcripts == 1, "Stop didn't ask for the transcript")
+            let words = "Can you check whether last night's backup finished?"
+            ears.hears(words)
+            await settle { draft.text == words }
+            try #require(draft.text == words, "the words didn't land")
+
+            var askedWhileBarDrawn = false
+            var askedAt: CGFloat?
+            try await poll(
+                "the field to take the keys after Stop",
+                step: { host.layoutSubtreeIfNeeded() },
+                seen: {
+                    "fill=\(frames.each["fill"] != nil) height=\(frames.each["box"]?.height ?? -1) first=\(String(describing: window.firstResponder))"
+                },
+                until: {
+                    let fieldHasKeys = window.firstResponder is NSTextView
+                    if fieldHasKeys, frames.each["fill"] != nil { askedWhileBarDrawn = true }
+                    if fieldHasKeys, askedAt == nil { askedAt = frames.each["box"]?.height }
+                    return fieldHasKeys
+                })
+            #expect(!askedWhileBarDrawn, "the keys were asked for while the dictation bar still drew")
+            let typing = try #require(frames.each["box"]?.height, "no box height")
+            #expect(askedAt == typing, "the keys were asked for at height \(askedAt as Any), typing height \(typing)")
+            #expect(frames.each["fill"] == nil, "the dictation bar was still drawn when the keys were asked for")
+        }
     }
 #endif
