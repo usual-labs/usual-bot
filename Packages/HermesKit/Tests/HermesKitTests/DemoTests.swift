@@ -115,6 +115,15 @@ struct DemoTests {
         #expect(contacts.first { $0.id == "atlas" }?.unreadCount == 1)
         // Snoozed, with nothing waiting that would bring it back.
         #expect(contacts.first { $0.id == "scout" }?.snoozedUntil != nil)
+        let scout = try #require(AppModel.demo().threads["scout"])
+        #expect(scout.state.items.count > 300)
+        // The long notes sit above Scout's calendar turn and its stopped reply, which stay at the end.
+        #expect(
+            scout.state.items.contains {
+                if case .user(let text) = $0.content { return text.contains("When am I free on Thursday") }
+                return false
+            })
+        #expect(scout.state.items.last?.content == .notice("Stopped"))
         #expect(contacts.first { $0.id == "ledger" }?.isMarkedUnread == true)
         #expect(contacts.first { $0.id == "ops" }?.preview == "Find what's filling the disk on db-1.")
     }

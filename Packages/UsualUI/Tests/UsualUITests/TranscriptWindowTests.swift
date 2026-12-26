@@ -65,9 +65,10 @@ struct TranscriptWindowTests {
         let items = items(0..<100)
         var window = TranscriptWindow()
         window.reset(items)
-        #expect(window.start(in: items, including: 12) == 12)
-        #expect(window.showEarlier(TranscriptWindow.page, in: items, including: 12) == true)
-        #expect(window.start(in: items, including: 12) == max(12 - TranscriptWindow.page, 0))
+        #expect(window.start(in: items, including: 40) == 40 - TranscriptWindow.jumpPad)
+        #expect(window.showEarlier(TranscriptWindow.page, in: items, including: 40) == true)
+        // Adding above never drops the jumped-to message out of the window.
+        #expect(window.start(in: items, including: 40) <= 40)
     }
 
     @Test func undoingTheFirstMessageShownStartsAtTheNextOne() {
@@ -91,9 +92,10 @@ struct TranscriptWindowTests {
         window.reset(items)
         window.go(to: 50, in: items)
         let around = TranscriptWindow.around
-        #expect(window.start(in: items, including: 50) == 50 - around)
+        let pad = TranscriptWindow.jumpPad
+        #expect(window.start(in: items, including: 50) == 50 - pad)
         #expect(window.end(in: items) == 50 + around + 1)
-        #expect(window.end(in: items) - window.start(in: items) <= 2 * around + 1)
+        #expect(window.end(in: items) - window.start(in: items) <= pad + around + 1)
         #expect(window.hasLater(in: items))
         // Going to it again, or to one already built, changes nothing.
         let built = window
@@ -108,13 +110,13 @@ struct TranscriptWindowTests {
         var window = TranscriptWindow()
         window.reset(items)
         window.go(to: 50, in: items, apart: false)
-        #expect(window.start(in: items, including: 50) == 50)
+        #expect(window.start(in: items, including: 50) == 50 - TranscriptWindow.jumpPad)
         #expect(window.end(in: items) == items.count)
         #expect(!window.hasLater(in: items))
         let rows = TranscriptView.rows(
             of: items, cardsAt: items.count, from: window.start(in: items, including: 50),
             until: window.hasLater(in: items) ? window.end(in: items) : nil)
-        #expect(rows.compactMap(\.items).map(\.count).reduce(0, +) == 850)
+        #expect(rows.compactMap(\.items).map(\.count).reduce(0, +) == 850 + TranscriptWindow.jumpPad)
         #if os(macOS)
             #expect(TranscriptWindow.jumpsApart)
         #else
@@ -129,7 +131,7 @@ struct TranscriptWindowTests {
         window.reset(items)
         window.go(to: 500, in: items) { $0.id.isMultiple(of: 2) }
         let around = TranscriptWindow.around
-        #expect(window.start(in: items) == 500 - 2 * around)
+        #expect(window.start(in: items) == 500 - 2 * TranscriptWindow.jumpPad)
         #expect(window.end(in: items) == 500 + 2 * around + 1)
     }
 
@@ -140,13 +142,13 @@ struct TranscriptWindowTests {
         window.reset(items)
         let newest = 900 - TranscriptWindow.first
         window.go(to: newest - TranscriptWindow.near, in: items)
-        #expect(window.start(in: items) == newest - TranscriptWindow.near)
+        #expect(window.start(in: items) == newest - TranscriptWindow.near - TranscriptWindow.jumpPad)
         #expect(!window.hasLater(in: items))
         // One near the end of a window short of the newest extends it down to past the message.
         window.go(to: 100, in: items)
         let end = window.end(in: items)
         window.go(to: end + 3, in: items)
-        #expect(window.start(in: items) == 100 - TranscriptWindow.around)
+        #expect(window.start(in: items) == 100 - TranscriptWindow.jumpPad)
         #expect(window.end(in: items) == end + 3 + TranscriptWindow.around + 1)
     }
 
@@ -158,7 +160,7 @@ struct TranscriptWindowTests {
         window.go(to: 0, in: items)
         window.go(to: 890, in: items)
         #expect(window.end(in: items) == 900)
-        #expect(window.start(in: items) == 890 - TranscriptWindow.around)
+        #expect(window.start(in: items) == 890 - TranscriptWindow.jumpPad)
     }
 
     /// Scrolling down from a jump far up adds later messages a lot at a time until the newest
@@ -174,7 +176,7 @@ struct TranscriptWindowTests {
         #expect(window.end(in: items) == 900)
         items += self.items(900..<905)
         #expect(window.end(in: items) == 905)
-        #expect(window.start(in: items) == 50 - TranscriptWindow.around)
+        #expect(window.start(in: items) == 50 - TranscriptWindow.jumpPad)
     }
 
     @Test func undoingTheLastMessageShownEndsAtTheOneBefore() {
@@ -213,11 +215,11 @@ struct TranscriptWindowTests {
         window.go(to: 44, in: items)
         #expect(window.end(in: items) == 44 + TranscriptWindow.around + 1)
         #expect(window.hasLater(in: items))
-        // 55 is at 56: its window starts at 50, which holds 900.
+        // 69 is at 70: its window starts at 50, which holds 900.
         window.reset(items)
-        window.go(to: 55, in: items)
-        #expect(window.start(in: items) == 56 - TranscriptWindow.around)
-        #expect(window.end(in: items) == 56 + TranscriptWindow.around + 1)
+        window.go(to: 69, in: items)
+        #expect(window.start(in: items) == 70 - TranscriptWindow.jumpPad)
+        #expect(window.end(in: items) == 70 + TranscriptWindow.around + 1)
         // With 900 gone, the item now in its place starts the window.
         let undone = items.filter { $0.id != 900 }
         #expect(window.start(in: undone) == 50)
@@ -242,14 +244,14 @@ struct TranscriptWindowTests {
         let line = 300
         var window = TranscriptWindow()
         window.reset(items)
-        #expect(window.start(in: items, including: line) == line)
+        #expect(window.start(in: items, including: line) == line - TranscriptWindow.jumpPad)
         window.go(to: 50, in: items)
         window.showNewest(items)
         #expect(window.start(in: items, including: line) == 900 - TranscriptWindow.first)
         #expect(!window.hasLater(in: items))
         // A jump after that is kept in view again.
         window.go(to: 880, in: items)
-        #expect(window.start(in: items, including: 870) == 870)
+        #expect(window.start(in: items, including: 870) == 870 - TranscriptWindow.jumpPad)
     }
 
     /// The threshold between joining what's built and a window of its own, at its edges.
@@ -262,21 +264,21 @@ struct TranscriptWindowTests {
         var window = TranscriptWindow()
         window.reset(items)
         window.go(to: newest - near, in: items)
-        #expect(window.start(in: items) == newest - near)
+        #expect(window.start(in: items) == newest - near - TranscriptWindow.jumpPad)
         #expect(!window.hasLater(in: items))
         window.reset(items)
         window.go(to: newest - near - 1, in: items)
-        #expect(window.start(in: items) == newest - near - 1 - around)
+        #expect(window.start(in: items) == newest - near - 1 - TranscriptWindow.jumpPad)
         #expect(window.end(in: items) == newest - near - 1 + around + 1)
         // Below a window's end: fewer than `near` past it extends it, `near` starts a window.
         window.go(to: 100, in: items)
         let end = window.end(in: items)
         var extended = window
         extended.go(to: end + near - 1, in: items)
-        #expect(extended.start(in: items) == 100 - around)
+        #expect(extended.start(in: items) == 100 - TranscriptWindow.jumpPad)
         #expect(extended.end(in: items) == end + near - 1 + around + 1)
         window.go(to: end + near, in: items)
-        #expect(window.start(in: items) == end + near - around)
+        #expect(window.start(in: items) == end + near - TranscriptWindow.jumpPad)
         #expect(window.end(in: items) == end + near + around + 1)
     }
 
@@ -322,7 +324,7 @@ struct TranscriptWindowTests {
         let line = 10
         var window = TranscriptWindow()
         window.reset(items)
-        #expect(window.start(in: items, including: line) == line)
+        #expect(window.start(in: items, including: line) == max(line - TranscriptWindow.jumpPad, 0))
         let kept = window.keep(from: 70, in: items, including: line)
         #expect(kept)
         #expect(window.start(in: items) == 70)
@@ -339,7 +341,7 @@ struct TranscriptWindowTests {
         let kept = window.keep(from: 70, in: items)
         #expect(kept)
         window.reachOpening(40, in: items)
-        #expect(window.start(in: items, including: 40) == 40)
+        #expect(window.start(in: items, including: 40) == 40 - TranscriptWindow.jumpPad)
         #expect(window.start(in: items) == 40)
     }
 
@@ -350,7 +352,7 @@ struct TranscriptWindowTests {
         let line = 10
         var opening = TranscriptWindow()
         opening.reset(items)
-        #expect(opening.start(in: items, including: line) == line)
+        #expect(opening.start(in: items, including: line) == max(line - TranscriptWindow.jumpPad, 0))
         var window = TranscriptWindow()
         window.followEnd(items)
         #expect(window.start(in: items, including: line) == 100 - TranscriptWindow.first)

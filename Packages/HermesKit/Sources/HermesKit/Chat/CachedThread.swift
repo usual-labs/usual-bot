@@ -2,7 +2,7 @@ import Foundation
 
 /// What the app keeps of a chat between launches.
 struct CachedThread: Codable, Equatable, Sendable {
-    static let itemLimit = 60
+    static let itemLimit = 150
 
     var state: ThreadState
     var lastViewed: Date?

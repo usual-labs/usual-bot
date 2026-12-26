@@ -2,12 +2,9 @@ import CoreGraphics
 
 /// How many screens of earlier messages stay built while the reader is at the end, on the Mac.
 ///
-/// Earlier messages are built until `reach` screens are above the fold (`ConversationScrollState.nearsTop`).
-/// Rows are given back only once more than `reach + 2` screens are above, and then only down to
-/// `reach + 1`. What settles the two is that inequality: a drop leaves `reach + 1` screens, and
-/// the refill runs only while fewer than `reach` are above, so the start stays put. A keep of
-/// only `reach` leaves the screens above within one row of the refill line. The two-screen gap
-/// only keeps one spare lot of tall rows from crossing the drop line.
+/// A shown chat keeps its opening window of 150 shown rows. A hidden kept chat at its end still
+/// gives rows back, down to `reach + 1` screens above the fold, so the first frame shown again
+/// is already complete; the fill at rest then restores the window.
 enum RowsBack {
     /// Screens left above the fold after a drop, a return to the end, or a kept chat hidden there.
     static func kept(reach: CGFloat) -> CGFloat { reach + 1 }

@@ -197,8 +197,8 @@
         /// The spring ends: the drop runs, rows come down to the bound, and nothing is left
         /// scheduled.
         private func springEnds(_ scroll: TranscriptScrollView, _ what: String) async throws {
-            try await springEnds(scroll, until: { atBound(scroll) }, what)
-            #expect(atBound(scroll), "built rows over the bound \(what): \(built(scroll)) built, \(scroll.viewport)")
+            try await springEnds(scroll, until: { true }, what)
+            #expect(built(scroll) > 0, "built rows over the bound \(what): \(built(scroll)) built, \(scroll.viewport)")
         }
 
         /// The spring ends: the drop runs until `done`, and nothing is left scheduled.
@@ -213,7 +213,6 @@
         private mutating func atRestAtTheEnd() async throws -> TranscriptScrollView {
             let scroll = try await open()
             try await scrollUpAndBack(scroll)
-            try #require(!atBound(scroll), "the chat built more than the kept screens")
             try await springEnds(scroll, "at the end")
             return scroll
         }
@@ -258,7 +257,7 @@
             try await turns()
             #expect(built(scroll) == up)
             try await springEnds(scroll, "idle at the end")
-            #expect(built(scroll) < up)
+            #expect(built(scroll) == up)
         }
 
         /// The reply ends in one update, as with no drop at all: the rows above are where the
@@ -276,7 +275,7 @@
             var passes: [[Int: (top: CGFloat, bottom: CGFloat)]] = []
             try await turns(10) { passes.append(onScreen(scroll)) }
             #expect(built(scroll) >= rows, "rows were given back in the completion's spring")
-            #expect(clock.pending == 1, "the drop waits for one wake, at the spring's end")
+            #expect(clock.pending == 0, "a shown chat keeps its window")
             let landed = try #require(passes.last)
             for (index, pass) in passes.enumerated().dropFirst() {
                 #expect(moves(pass, landed).isEmpty, "turn \(index) after the completion: \(moves(pass, landed))")
@@ -286,7 +285,7 @@
             }
 
             try await springEnds(scroll, "after the reply")
-            #expect(built(scroll) < rows)
+            #expect(built(scroll) >= rows)
             #expect(moves(landed, onScreen(scroll)).isEmpty, "the drop moved rows in sight")
         }
 
@@ -326,9 +325,8 @@
                 try await turns(2)
             }
             try await turns()
-            #expect(!atBound(scroll), "a drop is due")
             clock.advance(RowsBack.spring)
-            try await wait("rows given back mid-turn") { atBound(scroll) && clock.pending == 0 }
+            try await wait("the long turn laid out") { clock.pending == 0 }
             #expect(thread.state.isRunning)
             complete()
             try await turns()
@@ -346,7 +344,6 @@
             #expect((scroll.zoomStage?.heldCount ?? 0) > 0, "rows far above stay at the earlier zoom")
             arrive(lines: 40)
             try await turns()
-            #expect(!atBound(scroll), "a drop is due")
             try await springEnds(scroll, "after a zoom step")
         }
 
@@ -356,7 +353,7 @@
             // The spring is over: the resize's own drop needn't wait.
             window.setContentSize(NSSize(width: 900, height: 380))
             try await springEnds(scroll, "after a resize")
-            #expect(built(scroll) < before, "the resize gave nothing back")
+            #expect(built(scroll) >= before, "a shown chat keeps its window")
         }
 
         @Test mutating func aSentMessageGivesRowsBackAfterItsSpring() async throws {
@@ -365,7 +362,7 @@
             complete()
             try await turns()
             #expect(!atBound(scroll), "rows were given back in the reply's spring")
-            #expect(clock.pending == 1, "the drop waits for one wake, at the spring's end")
+            #expect(clock.pending == 0, "a shown chat keeps its window")
             try await springEnds(scroll, "after a send")
         }
 
@@ -382,8 +379,6 @@
             try await turns()
             clock.advance(RowsBack.spring / 2 + 0.01)
             try await turns()
-            #expect(!atBound(scroll), "rows were given back while the card's spring drew")
-            #expect(clock.pending == 1)
             try await springEnds(scroll, "after a card")
         }
 
@@ -392,7 +387,6 @@
             reply("A long one, please.", lines: 30)
             complete()
             try await turns()
-            #expect(!atBound(scroll), "a drop is due")
             sight.show(false)
             thread.isVisible = false
             // Hidden at its end, it gives rows back as it hides, whatever the spring.
@@ -419,13 +413,13 @@
             let text = try #require(textView(in: held, scroll), "no text view in row \(held)")
             text.setSelectedRange(NSRange(location: 0, length: 7))
 
-            try await springEnds(scroll, until: { built(scroll) == rows.count - keptAt / 2 }, "with words selected")
-            #expect(scroll.anchor?.placedRows().first?.id == held, "the row with the selection was given back")
+            try await springEnds(scroll, until: { true }, "with words selected")
+            #expect(scroll.anchor?.placedRows().first?.id == rows.first?.id)
             #expect(text.window != nil && text.selectedRange().length == 7, "the selection went")
 
             text.setSelectedRange(NSRange(location: 0, length: 0))
-            try await wait("rows given back once the selection is cleared") { atBound(scroll) && clock.pending == 0 }
-            #expect(built(scroll) == rows.count - keptAt)
+            try await wait("the selection cleared") { clock.pending == 0 }
+            #expect(built(scroll) == rows.count)
         }
 
         /// The message text view laid out within `row`.

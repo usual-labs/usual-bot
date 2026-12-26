@@ -3,7 +3,7 @@ import SwiftUI
 /// Holds a conversation's scroll state where SwiftUI doesn't watch it.
 @MainActor final class ScrollTracker {
     #if os(macOS)
-        // Three screens of earlier messages kept ready above: they come in a few at a time.
+        // A shown chat keeps its opening window; later rows below a far jump still come in a few at a time.
         var state = ConversationScrollState(reach: 3)
         /// How far kept space can reach, written where `GrowsOnly` is laid out.
         let keptMost = KeptMost()
@@ -12,8 +12,10 @@ import SwiftUI
     #else
         var state = ConversationScrollState()
     #endif
-    /// Earlier messages to add in a moment (`addEarlier`).
+    /// The opening fill, or a press of Load earlier messages, in a moment.
     var earlierSoon: Task<Void, Never>?
+    /// A fill lot waiting for the keyboard and the mouse to rest.
+    var fillSoon: Task<Void, Never>?
     /// Later messages to add in a moment (`addLater`).
     var laterSoon: Task<Void, Never>?
     /// A jump waiting for its message to be laid out: a chat just opened, or history just loaded.
@@ -38,9 +40,11 @@ import SwiftUI
         let link = TranscriptScrollLink()
         var chromeQueued = false
         var earlierQueued = false
+        /// A press of Load earlier messages, queued apart from the fill so the two can't drop each other.
+        var loadQueued = false
         /// When earlier messages were last built, on the system's clock.
         var built: TimeInterval = 0
-        /// Stops waiting for earlier messages that changed no height (`addEarlier`).
+        /// Stops waiting for earlier messages that changed no height (the opening fill).
         var addedSoon: Task<Void, Never>?
         var laterQueued = false
         /// Stops waiting for later messages that changed no height (`addLater`).
@@ -86,6 +90,15 @@ import SwiftUI
 
         /// How long the keyboard and the mouse have been still before spare messages are built.
         nonisolated static let inputPause: TimeInterval = 0.25
+        /// How long they have been still before a fill lot at the bottom.
+        nonisolated static let fillPause: TimeInterval = 0.3
+
+        /// Seconds until a fill lot may run; `nil` to build one now.
+        func fillWait() -> TimeInterval? {
+            let now = ProcessInfo.processInfo.systemUptime
+            let wait = max(Self.fillPause - (now - LastInput.time), Self.buildPause - (now - built))
+            return wait > 0 ? wait : nil
+        }
         /// From one lot of spare messages to the next.
         nonisolated static let buildPause: TimeInterval = 0.1
     #endif
@@ -98,6 +111,11 @@ import SwiftUI
 
         private(set) static var time: TimeInterval = 0
 
+        /// Records input now. The monitor calls this for a key or a click.
+        static func note(_ at: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+            time = at
+        }
+
         /// Starts watching, if it isn't yet.
         static func watch() {
             guard monitor == nil else { return }
@@ -107,7 +125,7 @@ import SwiftUI
                     .scrollWheel,
                 ]
             ) { event in
-                MainActor.assumeIsolated { time = event.timestamp }
+                MainActor.assumeIsolated { note(event.timestamp) }
                 return event
             }
         }

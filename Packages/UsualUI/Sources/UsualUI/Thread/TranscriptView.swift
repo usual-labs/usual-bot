@@ -38,8 +38,11 @@ struct TranscriptView: View, @MainActor Equatable {
         // Found once: every row asks whether the line goes above it.
         let newLine = newLineID
         // Before the chat places its line, the page holds the one it opens at.
+        let shown = TranscriptWindow.shown(
+            in: items, showingTools: showsTools, keeping: keptFailures, exchanges: exchanges)
         let start = window.start(
-            in: items, including: target ?? newLine ?? ConversationOpening.opensAt(thread.openingLine, in: items))
+            in: items, including: target ?? newLine ?? ConversationOpening.opensAt(thread.openingLine, in: items),
+            shown: shown, exchanges: exchanges)
         // Short of the newest after a jump far up.
         let end = window.end(in: items)
         let kept = keptFailures
@@ -65,8 +68,19 @@ struct TranscriptView: View, @MainActor Equatable {
             jumped: {
                 if jump == nil { returnJump = nil } else { jumped() }
             },
-            earlier: { window.showEarlier($0, in: items, including: target) },
-            hasEarlier: { window.start(in: items, including: target) > 0 },
+            fillEarlier: {
+                window.fill(
+                    TranscriptWindow.fillLot, in: items, including: target, shown: shown, exchanges: exchanges)
+            },
+            needsFill: {
+                window.needsFill(in: items, including: target, shown: shown, exchanges: exchanges)
+            },
+            loadEarlier: {
+                window.loadEarlier(in: items, including: target, shown: shown, exchanges: exchanges)
+            },
+            hasEarlier: {
+                window.hasEarlier(in: items, including: target, shown: shown, exchanges: exchanges)
+            },
             later: { window.showLater($0, in: thread.state.items) },
             hasLater: { window.hasLater(in: thread.state.items) },
             latest: {
@@ -194,7 +208,11 @@ struct TranscriptView: View, @MainActor Equatable {
     private func goToTarget() {
         guard let target else { return }
         let kept = keptFailures
-        window.go(to: target, in: items) { !$0.isHidden(showingTools: showsTools, keeping: kept) }
+        window.go(
+            to: target, in: items,
+            shownAt: TranscriptWindow.shown(
+                in: items, showingTools: showsTools, keeping: kept, exchanges: exchanges),
+            exchanges: exchanges)
     }
 
     /// The same chat and jump: `jumped` is a new closure on each update, and comparing it ran the
@@ -229,14 +247,21 @@ struct TranscriptView: View, @MainActor Equatable {
             // The shown-again report runs before SwiftUI hears the sight change, so the window
             // reaches the line here, not in `onChange`.
             if moment == .shownAgain, let lineID { window.reachOpening(lineID, in: items) }
-            let start = window.start(in: items, including: target ?? lineID)
+            let shown = TranscriptWindow.shown(
+                in: items, showingTools: showsTools, keeping: keptFailures, exchanges: exchanges)
+            let start = window.start(in: items, including: target ?? lineID, shown: shown, exchanges: exchanges)
             let rows = Self.rows(
                 of: items, cardsAt: cardsIndex, from: start, folding: exchanges, showingTools: showsTools,
                 keeping: keptFailures)
             return ConversationOpening.Spot(row: Self.newLineRow(in: rows, items: items, line: lineID, from: start))
         #else
             let rows = Self.rows(
-                of: items, cardsAt: cardsIndex, from: window.start(in: items, including: target ?? lineID),
+                of: items, cardsAt: cardsIndex,
+                from: window.start(
+                    in: items, including: target ?? lineID,
+                    shown: TranscriptWindow.shown(
+                        in: items, showingTools: showsTools, keeping: keptFailures, exchanges: exchanges),
+                    exchanges: exchanges),
                 folding: exchanges, showingTools: showsTools, keeping: keptFailures)
             return ConversationOpening.Spot(row: Self.newLineRow(in: rows, items: items, line: lineID))
         #endif

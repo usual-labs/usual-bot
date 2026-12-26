@@ -192,12 +192,21 @@ struct ConversationScrollState {
         }
         var cameAbove = false
         if let before = heightBeforeAbove, viewport.contentHeight != before {
+            // A height that lands while the view is still moving keeps the wait: clearing it
+            // here dropped the correction, and the new rows showed in place of the ones on screen.
+            if isScrollingByHand, !followsEnd, !aboveKeepsPlace {
+                return nil
+            }
             heightBeforeAbove = nil
             cameAbove = true
             // A glide under way was going to an end these moved: what follows jumps.
             gliding = nil
-            // Even mid-gesture: what grew is above the reader, so this keeps them where they were.
-            if !followsEnd, !aboveKeepsPlace {
+            // At rest only: setting the position from code ends a fling. Rows above come in
+            // only while nothing is moving (`ConversationScroll.fillEarlier` / the button), so
+            // this correction never meets `.tracking`, `.interacting` or `.decelerating`.
+            if !followsEnd, !aboveKeepsPlace, !isScrollingByHand {
+                // Resting at the built edge, the rows on screen keep their place: the offset
+                // moves by the growth, the same as a press. Pinning the top would push them down.
                 let offset = viewport.offset + viewport.contentHeight - before
                 movingAbove = (viewport.offset, offset)
                 return offset
@@ -320,40 +329,23 @@ struct ConversationScrollState {
         return abs(offset - viewport.offset) > 1 ? offset : nil
     }
 
-    /// How much of the conversation is built above what's shown.
-    private var above: CGFloat? {
-        viewport.map { followsEnd ? $0.end : $0.offset }
-    }
+    /// Scrolling never asks for earlier rows: those come from the fill at the bottom and from the
+    /// Load earlier messages button.
+    var nearsTop: Bool { false }
 
-    /// Fewer than `reach` screens of earlier messages are ready above, so more should be built.
-    /// A scroll under way gets them only once it's within a screen of the top: building holds
-    /// the main thread, which a mouse's wheel is scrolled from, so the rest wait for the scroll
-    /// to pause.
-    var nearsTop: Bool {
-        guard let viewport, let above, heightBeforeAbove == nil, movingAbove == nil, !isTouching, opening.held == nil
-        else { return false }
-        return above < viewport.height * (isScrollingByHand ? min(reach, 1) : reach)
-    }
+    /// Rows above may be built only at rest. A finger down or a coasting scroll holds them;
+    /// inserting then would move the content under the scroll, even with no offset correction.
+    var mayAddEarlier: Bool { !isScrollingByHand }
 
-    /// Earlier messages are wanted only to have more ready: a screen of them is above already,
-    /// so they can be built whenever suits (`ScrollTracker.spareWait`).
-    var earlierIsSpare: Bool {
-        guard let viewport, let above else { return false }
-        return above >= viewport.height
-    }
+    /// The background fill runs only while the chat is pinned at the bottom and at rest.
+    /// Away from the bottom, rows above come only from Load earlier messages.
+    var mayFillEarlier: Bool { followsEnd && !isScrollingByHand && endIsBuilt }
 
-    #if os(macOS)
-        /// How many earlier messages to add at once. A scroll by hand takes a page: each lot holds
-        /// it a moment, so fewer is better. A screen the messages don't fill yet takes as many as
-        /// a chat opens with: a few at a time, each lot moved what was showing down again. The
-        /// rest are spare and come a few at a time, so a scroll that starts meanwhile waits for
-        /// no more than those.
-        var earlierLot: Int {
-            if isScrollingByHand { return TranscriptWindow.page }
-            if let viewport, viewport.end <= 0 { return TranscriptWindow.first }
-            return TranscriptWindow.spare
-        }
-    #endif
+    /// The fill of the opening window can wait while the newest rows follow the end.
+    var fillCanWait: Bool {
+        guard let viewport else { return false }
+        return followsEnd && viewport.end > 0 && !isScrollingByHand
+    }
 
     /// How much of the conversation is built below what's shown.
     private var below: CGFloat? {
@@ -369,7 +361,7 @@ struct ConversationScrollState {
         return below < viewport.height * (isScrollingByHand ? min(reach, 1) : reach)
     }
 
-    /// Later messages are wanted only to have more ready (`earlierIsSpare`).
+    /// Later messages are wanted only to have more ready: a screen of them is below already.
     var laterIsSpare: Bool {
         guard let viewport, let below else { return false }
         return below >= viewport.height
@@ -398,19 +390,21 @@ struct ConversationScrollState {
         return heightBeforeBelow != nil
     }
 
-    /// Earlier messages are wanted but nothing on screen is missing: following the end over a full
-    /// screen. Building them can wait, so opening a chat draws its newest page first.
-    var earlierCanWait: Bool {
-        guard let viewport else { return false }
-        return followsEnd && viewport.end > 0
-    }
-
-    /// Earlier messages are being added above what's shown. No more are wanted until these
-    /// are measured (`nearsTop`). `keepsPlace` when the scroll view leaves what's shown where it
-    /// is as they come in, so there's no move to make for them.
+    /// Earlier messages are being added above what's shown. `keepsPlace` when the scroll view
+    /// leaves what's shown where it is as they come in, so there's no move to make for them.
     mutating func addingAbove(keepsPlace: Bool = false) {
         heightBeforeAbove = viewport?.contentHeight
         aboveKeepsPlace = keepsPlace
+    }
+
+    /// The growth from those messages hasn't been measured yet.
+    var waitingForAbove: Bool { heightBeforeAbove != nil }
+
+    /// The wait can be dropped only while the height is still the one from before the lot.
+    /// A height that already grew still needs its correction once the scroll rests.
+    var aboveUnmeasured: Bool {
+        guard let before = heightBeforeAbove, let viewport else { return heightBeforeAbove != nil }
+        return viewport.contentHeight == before
     }
 
     /// The messages being added above changed no height, as rows that show nothing don't: stop
@@ -454,6 +448,17 @@ struct ConversationScrollState {
             #if os(macOS)
                 if followsEnd { cameBackToTheEnd() }
             #endif
+            // A lot whose height landed while the scroll was moving: correct now, on rest,
+            // rather than waiting for another geometry report that may not come.
+            if let before = heightBeforeAbove, let viewport, viewport.contentHeight != before,
+                !followsEnd, !aboveKeepsPlace
+            {
+                heightBeforeAbove = nil
+                let offset = viewport.offset + viewport.contentHeight - before
+                movingAbove = (viewport.offset, offset)
+                gliding = nil
+                return offset
+            }
         }
         return correction
     }
@@ -548,13 +553,9 @@ struct ConversationScrollState {
         /// Left scrolled up, it keeps them.
         func givesRowsBackWhenHidden() -> Bool { followsEnd && !isScrollingByHand }
 
-        /// Rows above the end may be dropped only while the reader follows it and isn't
-        /// scrolling, and only once more than `reach + 2` screens are above the fold.
-        /// Refill stops at `reach`, so a drop and a refill cannot take turns.
-        func mayDropRowsAbove() -> Bool {
-            guard followsEnd, !isScrollingByHand, endIsBuilt, let viewport else { return false }
-            return viewport.end > viewport.height * RowsBack.drop(reach: reach)
-        }
+        /// A shown chat keeps its opening window: dropping rows the fill would put back would
+        /// take turns with it. A hidden kept chat still gives rows back (`givesRowsBackWhenHidden`).
+        func mayDropRowsAbove() -> Bool { false }
 
     #endif
 

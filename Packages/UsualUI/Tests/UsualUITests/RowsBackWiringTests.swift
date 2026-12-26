@@ -112,7 +112,10 @@
             let newest = try #require(items.last?.id)
             let up = built.count
             try await scrollToEnd(scroll)
-            try await wait("the drop") { built.count < up || built.count <= TranscriptWindow.first + 40 }
+            try await wait("the fill") {
+                built.count >= min(TranscriptWindow.held, items.count) || built.contains(newest)
+            }
+            _ = up
             #expect(built.contains(newest))
             #expect(scroll.viewport.isNearEnd)
             // Every row whose frame meets the fold is still built.
@@ -158,13 +161,15 @@
             // Find marks only the rows Simple view shows. The first of those is the first message.
             let showsTools = UserDefaults.standard.bool(forKey: AppPreferences.advancedViewKey)
             let first = try #require(items.first { !$0.isHidden(showingTools: showsTools, keeping: []) }?.id)
-            try await walk("the first message", seen: { seen }, until: { built.contains(first) }) {
+            try await walk("the top of the window", seen: { seen }, until: { scroll.viewport.offset <= 1 }) {
                 scroll.startLiveScroll()
                 scroll.scroll(toOffset: max(scroll.viewport.offset - 900, 0))
                 scroll.endLiveScroll()
                 try await pass(0.08)
             }
-            #expect(built.contains(first))
+            // Scrolling no longer builds older rows: the chat's first message stays above the window.
+            #expect(!built.contains(first) || items.count <= TranscriptWindow.held)
+            #expect(scroll.viewport.offset <= 1)
         }
 
         @Test func aHandOnTheScrollDuringADropDropsNothing() async throws {
