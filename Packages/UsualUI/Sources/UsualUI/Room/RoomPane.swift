@@ -59,10 +59,16 @@ struct RoomPane: View {
             .chatBars(chat: contact.id, measured: tookComposer) {
                 NamePill(contact: contact, members: members, note: linkStatus.note()) { showsInfo.toggle() }
                     .accessibilityHint(Text("Shows the room's members"))
+                    #if os(macOS)
+                        .tip("Room Details", shortcut: TipShortcut("i"), hint: false)
+                        .contextMenu { moreItems }
+                    #endif
             } actions: {
-                if room.phase == .ready {
-                    roomMoreMenu
-                }
+                #if os(iOS)
+                    if room.phase == .ready {
+                        Menu("More", systemImage: "ellipsis") { moreItems }
+                    }
+                #endif
             } bottom: {
                 if room.phase == .ready {
                     VStack(spacing: 0) {
@@ -152,29 +158,6 @@ struct RoomPane: View {
             }
     }
 
-    /// The room's other ways in. No Voice Call: a room isn't one Bot.
-    @ViewBuilder private var roomMoreMenu: some View {
-        #if os(iOS)
-            Menu("More", systemImage: "ellipsis") {
-                RoomMoreItems(chat: contact.id, finder: finder)
-            }
-        #else
-            Menu {
-                RoomMoreItems(chat: contact.id, finder: finder)
-            } label: {
-                Label("More", systemImage: "ellipsis")
-                    .labelStyle(.iconOnly)
-                    .modifier(MacBarGlyph())
-            }
-            .menuStyle(.button)
-            .buttonStyle(.clickable)
-            .menuIndicator(.hidden)
-            .tip("More", hint: false)
-            .accessibilityLabel(Text("More"))
-            .testFrame("more")
-        #endif
-    }
-
     /// The room panel's width until you drag it.
     static let panelWidth: CGFloat = 300
     /// Between cards over the message box. Mac: 8 pt, as the chat's bars.
@@ -184,10 +167,15 @@ struct RoomPane: View {
         private static let composerBarSpacing: CGFloat = 6
     #endif
 
+    private var moreItems: some View {
+        RoomMoreItems(chat: contact.id, finder: finder, isReady: room.phase == .ready)
+    }
+
     private var panel: some View {
         RoomPanel(
             room: contact, members: members, thread: room, planLimits: planLimits, hidden: hidden,
-            everyone: agents.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending })
+            everyone: agents.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending },
+            finder: finder)
     }
 
     @ViewBuilder private var content: some View {
@@ -564,17 +552,21 @@ struct RoomPane: View {
     }
 }
 
-/// The room ••• menu's items. iPhone keeps Copy Link first; the Mac puts Find first. No Voice Call.
+/// The items of a room's ••• menu: iPhone's in the bar, the Mac's in the room's panel and on a
+/// right-click of its name. No Voice Call.
 struct RoomMoreItems: View {
     let chat: Contact.ID
-    var finder: ChatFinder
+    let finder: ChatFinder
+    /// Loaded, so there's something to find.
+    var isReady = true
 
     var body: some View {
         #if os(macOS)
-            Button("Find in Room", systemImage: "magnifyingglass", action: finder.open)
-                .testFrame("findInRoom")
-            Button("Go To", systemImage: "list.bullet.indent") { finder.showsOutline = true }
-            Divider()
+            if isReady {
+                Button("Find in Room", systemImage: "magnifyingglass", action: finder.open)
+                    .testFrame("findInRoom")
+                Divider()
+            }
             ChatLinkItems(chat: chat, divided: false)
         #else
             ChatLinkItems(chat: chat)

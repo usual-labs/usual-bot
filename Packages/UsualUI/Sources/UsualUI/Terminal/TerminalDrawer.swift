@@ -14,6 +14,21 @@
         @Entry var shellHasFocus: Bool?
     }
 
+    /// Tells a view when the shell takes or leaves the keyboard. In a view of its own: while a text
+    /// field has the keyboard, SwiftUI tells every reader of a focused value again on each frame of
+    /// a scroll, changed or not, and the message box, reading it itself, was built again each time
+    /// (December 2026).
+    struct ShellFocusWatch: View {
+        @Binding var shellHasFocus: Bool
+        @FocusedValue(\.shellHasFocus) private var focused
+
+        var body: some View {
+            Color.clear
+                .onChange(of: focused == true, initial: true) { _, now in shellHasFocus = now }
+                .accessibilityHidden(true)
+        }
+    }
+
     enum TerminalTab: String {
         case shell, commands
     }

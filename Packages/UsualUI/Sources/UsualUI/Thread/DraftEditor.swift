@@ -211,8 +211,7 @@ struct DraftEditor: View {
         var body: some View {
             GeometryReader { geo in
                 // Under the header, centred in what is left: in a 640 pt window that is about y 123.
-                // `ThreadPane.headerHeight`, which is Mac-only in that type's own terms: 60 pt.
-                let top: CGFloat = 60
+                let top = ThreadPane.headerHeight
                 let y = top + max((geo.size.height - top - 448) / 2, 0)
                 ZStack(alignment: .top) {
                     // The dim is the panel's scrim, `CommandPalette`'s `Color.black.opacity(0.4)`.

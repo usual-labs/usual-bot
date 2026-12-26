@@ -162,6 +162,7 @@ private struct FindBar: View {
                 .background(Theme.bubble, in: Capsule())
             #endif
             .glassBehind(in: Capsule())
+            .testFrame("findBar")
             if partial {
                 Text("Finds only the messages loaded on this device.")
                     .scaledFont(size: 11.5)

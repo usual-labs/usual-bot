@@ -12,7 +12,7 @@ import SwiftUI
 /// iPhone a chat's box opens up while you type: the text gets its own row, and its buttons a row
 /// below it. Text that wraps keeps that layout with the keys down too. On iPhone the mic stays
 /// beside Send with text in the box, as in Grok's app. On the Mac the mic gives way to Send once
-/// there's something to send, and a call starts from the ••• menu. The chat's model, thinking
+/// there's something to send, and a call starts from the Bot's profile. The chat's model, thinking
 /// and context are in the agent's profile.
 struct MessageBox: View {
     /// The chat or room this box writes to. The Mac shows the next one in the same pane, and the
@@ -67,8 +67,8 @@ struct MessageBox: View {
         @State private var input = TypingFocus.Input()
         @Environment(\.messageBoxTakesTyping) private var takesTypingHere
         /// The terminal drawer's shell, when focused, takes the keys it's typed and pasted itself.
-        @FocusedValue(\.shellHasFocus) private var shellHasFocus
-        private var takesTyping: Bool { takesTypingHere && shellHasFocus != true }
+        @State private var shellHasFocus = false
+        private var takesTyping: Bool { takesTypingHere && !shellHasFocus }
     #endif
     /// The menu row Return picks.
     @State private var highlighted = 0
@@ -361,6 +361,7 @@ struct MessageBox: View {
                 .onReceive(NotificationCenter.default.publisher(for: PictureResponder.keyboardUnclaimed)) { note in
                     if let window = note.object as? NSWindow, window === input.window { focused = true }
                 }
+                .background { ShellFocusWatch(shellHasFocus: $shellHasFocus) }
                 .typingFocuses($focused, enabled: takesTyping, input: input)
                 .pastesAttachments(
                     enabled: attaching != nil && takesTyping, focused: focused,
@@ -1209,7 +1210,7 @@ struct MessageBox: View {
             #endif
         } else if !inCall, hasNothingToSay, !hasAttachments, !dictation.isActive {
             // iPhone: in a chat, the call button holds the spot Send takes over once there's
-            // something to send. The Mac starts a call from the ••• menu, and the mic holds
+            // something to send. The Mac starts a call from the Bot's profile, and the mic holds
             // this spot while the box is empty.
             #if os(iOS)
                 if let startCall, !isRunning {

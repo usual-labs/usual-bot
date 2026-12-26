@@ -306,7 +306,7 @@
         }
     }
 
-    /// A side panel's round button: an icon in glass, as the chat's Browser and Computer buttons.
+    /// A side panel's round button: an icon in glass, as the name over the chat is.
     struct SidePanelIcon: View {
         static let size: CGFloat = 36
         let systemName: String
@@ -318,6 +318,29 @@
                 .zoomedFrame(width: Self.size, height: Self.size)
                 .contentShape(Circle())
                 .glassEffect(.regular.interactive(), in: Circle())
+        }
+    }
+
+    /// A side panel's ••• beside its close button. A menu with a drawn label takes the plain style
+    /// and its own pointing hand (see known issues).
+    struct SidePanelMenu<Items: View>: View {
+        @ViewBuilder let items: Items
+
+        var body: some View {
+            Menu {
+                items
+            } label: {
+                SidePanelIcon(systemName: "ellipsis")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .clickable()
+            .tip("More", hint: false)
+            .accessibilityLabel(Text("More"))
+            .testFrame("more")
+            .sidePanelTopRow(beforeClose: true)
         }
     }
 

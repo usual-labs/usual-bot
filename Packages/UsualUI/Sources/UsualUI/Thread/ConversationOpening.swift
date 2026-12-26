@@ -39,7 +39,7 @@ struct ConversationOpening {
 
     #if os(macOS)
         /// The room left above the row, so its NEW label sits clear of what covers the top of the
-        /// conversation: the header's hairline (`fadeEnd`), or the bars pinned under the header when
+        /// conversation: the header's fade (`fadeEnd`), or the bars pinned under the header when
         /// they reach past it (`barsEnd`, where the conversation starts). Both in the chat's pane,
         /// as they are when the row is placed, so a bar that comes or goes keeps the rule.
         static func margin(fadeEnd: CGFloat?, barsEnd: CGFloat) -> CGFloat {

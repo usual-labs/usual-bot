@@ -64,6 +64,8 @@ struct ProfilePanel: View {
     #if os(macOS)
         /// Closed, the Mac's panel stays built (`sidePanel`'s `keepsBuilt`).
         @Environment(\.sidePanelShown) private var shown
+        /// The chat beside it, for its call, Find and export.
+        @Environment(\.chatControls) private var controls
     #endif
 
     /// The Mac panel's width until you drag it, and the narrowest it goes.
@@ -81,7 +83,7 @@ struct ProfilePanel: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(.smooth(duration: 0.2), value: thread?.runningProcesses.isEmpty)
             .overlay(alignment: .topLeading) { backButton }
-            .overlay(alignment: .topTrailing) { editMenu }
+            .overlay(alignment: .topTrailing) { moreMenu }
             .onExitCommand(perform: page == nil ? nil : { goBack() })
             .onChange(of: contact.id) {
                 page = nil
@@ -166,15 +168,24 @@ struct ProfilePanel: View {
     @ViewBuilder private var overview: some View {
         Section {
         } header: {
-            header
+            #if os(macOS)
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    if let controls {
+                        ChatActions(contact: contact, thread: thread, controls: controls, look: .buttons)
+                            // As wide as the form's cards, which reach past its headers.
+                            .padding(.horizontal, -10)
+                    }
+                }
                 .textCase(nil)
-                #if os(macOS)
-                    // As the pages' titles, under the panel's round buttons.
-                    .padding(.top, 8)
-                    .padding(.bottom, 14)
-                #else
+                // As the pages' titles, under the panel's round buttons.
+                .padding(.top, 8)
+                .padding(.bottom, 14)
+            #else
+                header
+                    .textCase(nil)
                     .padding(.bottom, -8)
-                #endif
+            #endif
         }
         if let thread { RunningSection(thread: thread) }
         #if os(iOS)
@@ -310,23 +321,19 @@ struct ProfilePanel: View {
             }
         }
 
-        /// Rename, picture and delete, beside the panel's close button. A menu with a drawn label
-        /// takes the plain style and its own pointing hand (see known issues).
-        @ViewBuilder private var editMenu: some View {
-            if let botEditing {
-                Menu {
-                    BotMenuItems(contact: contact, editing: botEditing, edit: $botEdit)
-                } label: {
-                    SidePanelIcon(systemName: "ellipsis")
+        /// The chat's link, window and export, then the Bot's name, picture and deletion, beside the
+        /// panel's close button.
+        @ViewBuilder private var moreMenu: some View {
+            if controls != nil || botEditing != nil {
+                SidePanelMenu {
+                    if let controls {
+                        ChatCopyItems(contact: contact, thread: thread, controls: controls)
+                        Divider()
+                    }
+                    if let botEditing {
+                        BotMenuItems(contact: contact, editing: botEditing, edit: $botEdit)
+                    }
                 }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .clickable()
-                .tip("Edit Bot")
-                .accessibilityLabel(Text("Edit Bot"))
-                .sidePanelTopRow(beforeClose: true)
             }
         }
     #endif

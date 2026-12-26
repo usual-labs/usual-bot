@@ -409,7 +409,7 @@ struct UsualBotApp: App {
             // Opened only for a chat: File › New would show an empty window.
             .commandsRemoved()
 
-            // An agent's computer, live, from the chat's Computer button.
+            // An agent's computer, live, from its profile's Computer button.
             WindowGroup("Computer", id: "bot-screen", for: String.self) { $contactID in
                 if let contactID {
                     BotScreenWindow(model: model, contactID: contactID).coveredWhileLocked(model.lock)
