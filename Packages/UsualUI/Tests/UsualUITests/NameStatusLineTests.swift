@@ -259,15 +259,24 @@
             #expect(try #require(shown["name"]).width <= room + 0.5)
         }
 
-        /// The pill's avatar has no badge on iPhone, as the line beside it says the Bot is at work;
-        /// the Mac's bar keeps it.
-        @Test func onIPhoneThePillsAvatarHasNoBadge() async throws {
-            var forge = Contact(id: "forge", name: "Forge")
-            forge.activity = .working
-            let phone = try await frames(forge, metrics: .phone, workingSince: .now, room: 207)
-            #expect(phone["pillAvatar"] != nil && phone["avatarStatus"] == nil, "a badge on iPhone's pill")
-            let mac = try await frames(forge, metrics: .mac, workingSince: .now)
-            #expect(mac["avatarStatus"] != nil, "the Mac's bar lost its badge")
+        /// The header's avatar has no badge, on iPhone's pill or the Mac's bar: the line beside it
+        /// says the Bot is at work. Online, a reply running, commands left running.
+        @Test func theHeadersAvatarHasNoBadge() async throws {
+            let since = Date.now.addingTimeInterval(-240)
+            let cases: [(String, Contact.Activity, WorkingRow.Words?, Date?)] = [
+                ("online", .idle, nil, nil),
+                ("working", .working, WorkingRow.Words(text: "Working", since: since), nil),
+                ("background work", .needsYou, nil, since),
+            ]
+            for (what, activity, reply, workingSince) in cases {
+                var forge = Contact(id: "forge", name: "Forge")
+                forge.activity = activity
+                let phone = try await frames(
+                    forge, metrics: .phone, reply: reply, workingSince: workingSince, room: 207)
+                #expect(phone["pillAvatar"] != nil && phone["avatarStatus"] == nil, "\(what): a badge on iPhone's pill")
+                let mac = try await frames(forge, metrics: .mac, reply: reply, workingSince: workingSince)
+                #expect(mac["pillAvatar"] != nil && mac["avatarStatus"] == nil, "\(what): a badge on the Mac's bar")
+            }
         }
     }
 #endif

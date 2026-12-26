@@ -814,10 +814,11 @@ struct NamePill: View {
     private var inner: some View {
         HStack(spacing: 8) {
             switch contact.kind {
-            // iPhone: no badge on the avatar, as the line beside it already says the Bot is at work
-            // (the owner's call, December 2026). The Mac's bar keeps it, for now.
+            // No badge on a Bot's avatar, on iPhone's pill as on the Mac's bar: the line beside it
+            // already says it's at work (the owner's call, December 2026). A room's line never says
+            // a Bot is replying, so on the Mac its avatar keeps the mark.
             case .agent:
-                AgentAvatar(contact: contact, size: metrics.avatar, showsStatus: !metrics.onPhone)
+                AgentAvatar(contact: contact, size: metrics.avatar, showsStatus: false)
                     .testFrame("pillAvatar")
             case .room:
                 RoomAvatar(members: members, size: metrics.avatar, activity: metrics.onPhone ? .idle : contact.activity)
