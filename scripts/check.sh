@@ -49,8 +49,10 @@ plain_checks() {
 }
 
 # `swift test`, and on CI ended with where it's stuck once it prints nothing for <limit> seconds
-# (`quiet-watch.sh`). The longest quiet in passing CI runs: under a minute for HermesKit, and
-# 253–329 s over nine runs for UsualUI, whose results come in a burst near the end.
+# (`quiet-watch.sh`): a limit on silence, not on the run's length. The longest quiet in passing CI
+# runs: under a minute for HermesKit. UsualUI in parallel: 253–329 s over nine runs, its results
+# in a burst near the end. One test at a time (`1897c329`): 173 s, output coming in blocks, in a
+# 723 s run whose job took 24 of its 45 minutes.
 # Passing, the run must also end with its summary (`run_summary`): a test process that quits
 # halfway leaves `swift test` exiting 0.
 swift_test() {
