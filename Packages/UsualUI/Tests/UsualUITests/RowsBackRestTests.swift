@@ -400,29 +400,31 @@
             try await springEnds(scroll, "shown again")
         }
 
-        /// Words selected in a row far above the end keep that row, and the rows below it, which
-        /// the window can't leave out; the rows above it still go. Cleared, the rest go too.
-        @Test mutating func aSelectionKeepsItsRowAndTheRowsAboveStillGo() async throws {
+        /// A shown chat keeps the rows it has. Scrolling up builds none earlier (#374), so after
+        /// going up and back the window is still shorter than the four screens a drop would keep,
+        /// and `firstKept` finds nothing to give back. Words selected stay, and so do the rows.
+        /// Not a loss: a shown chat keeps its opening window so a drop wouldn't fight the fill,
+        /// and a hidden kept chat still gives rows back (`aChatShownAgainGivesRowsBack`).
+        @Test mutating func aSelectionKeepsItsRowAndTheShownChatKeepsItsRows() async throws {
             let scroll = try await open()
             try await scrollUpAndBack(scroll)
             let rows = try #require(scroll.anchor?.placedRows())
-            let kept = try #require(
+            #expect(
                 RowsBack.firstKept(
                     rows: rows, fold: scroll.viewport.offset, screen: scroll.viewport.height,
-                    screens: RowsBack.kept(reach: 3)))
-            let keptAt = try #require(rows.firstIndex { $0.id == kept })
-            try #require(keptAt >= 4, "too few rows above the keep line: \(keptAt)")
-            let held = rows[keptAt / 2].id
+                    screens: RowsBack.kept(reach: 3)) == nil)
+            let held = try #require(rows.dropFirst(4).first).id
             let text = try #require(textView(in: held, scroll), "no text view in row \(held)")
             text.setSelectedRange(NSRange(location: 0, length: 7))
 
             try await springEnds(scroll, until: { true }, "with words selected")
-            #expect(scroll.anchor?.placedRows().first?.id == rows.first?.id)
+            // The fill at rest may add rows above; none go, and the selected row stays.
+            #expect(scroll.anchor?.top(of: held) != nil)
             #expect(text.window != nil && text.selectedRange().length == 7, "the selection went")
 
             text.setSelectedRange(NSRange(location: 0, length: 0))
             try await wait("the selection cleared") { clock.pending == 0 }
-            #expect(built(scroll) == rows.count)
+            #expect(built(scroll) >= rows.count)
         }
 
         /// The message text view laid out within `row`.

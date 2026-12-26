@@ -112,15 +112,12 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   stops halfway and `swift test` still exits 0, as it does for a killed test process. The run
   prints no `Test run with` line, and `scripts/check.sh` fails such a run (`run-summary.sh`). Lay a menu's items out as a view instead
   (`ChatMoreItems`).
-- **A message box with its editor open can update without end** (open, 26 December 2026, not
-  seen in the app). In UsualUI runs the main thread stayed in one SwiftUI transaction re-running
-  a `MessageBox` body, each pass through `DraftEditorPortal.Host.show`, which sets the open
-  panel's frame to the window's (`panel.setFrame`, with AppKit's menu-bar avoidance below it),
-  until every test after it timed out. The boxes were other suites' (`MacMoreMenuTests`',
-  `MessageBoxReturnTests`'), opened by `DraftEditorTests.aLetterTypedAfterEscapeLandsAtTheEndOfTheDraft`:
-  it sets `USUALBOT_SHOW_LONG_DRAFT`, which a box reads from the process's environment as it
-  appears, so every box shown meanwhile opens its editor. A click on Expand Draft didn't open the
-  editor in that test, so it still uses the switch.
+- **A message box with its editor open can update without end** (fixed, 26 December 2026, not
+  seen in the app). `DraftEditorPortal.Host.show` set the open panel's frame on every SwiftUI
+  update (`panel.setFrame`, menu-bar avoidance below it) and replaced the root view, and that
+  layout ran the `MessageBox` body again. The portal now sets the frame only when the window's
+  frame differs, from the window's move and resize notifications, and replaces the root view
+  only when the editor's content changed. Don't set the panel's frame from `updateNSView`.
 - **A scripted gateway answers off the main actor.** A canonical link closes its socket when a
   call's ping goes unanswered for 19 s (`JSONRPCChannel.probe`), and a `FakeSocket` handed out by
   `makeSocket: { _ in socket }` can't be dialled again. A responder started with `Task {}` in a

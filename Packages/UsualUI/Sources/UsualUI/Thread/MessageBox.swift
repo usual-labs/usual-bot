@@ -1892,8 +1892,9 @@ private struct DraftEditorPresenter: ViewModifier {
             }
         #else
             content.background {
-                DraftEditorPortal(shown: open) {
-                    DraftEditorMacCover(editor: editor(), close: close)
+                let made = editor()
+                DraftEditorPortal(shown: open, stamp: DraftEditorStamp(made)) {
+                    DraftEditorMacCover(editor: made, close: close)
                 }
             }
         #endif

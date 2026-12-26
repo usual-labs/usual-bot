@@ -255,6 +255,7 @@ struct RoomPane: View {
             hasEarlier: { window.hasEarlier(in: room.state.items, including: target, shown: shown) },
             later: { window.showLater($0, in: room.state.items) },
             hasLater: { window.hasLater(in: room.state.items) },
+            needsNewestPage: { window.needsNewestPage(in: room.state.items) },
             latest: {
                 jumpedTo = nil
                 window.showNewest(room.state.items)

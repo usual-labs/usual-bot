@@ -674,7 +674,9 @@ read at Hermes `2bd378ed1b`.
   the words (gateway dictation transcribes what it recorded). Media playback and read aloud stop
   then too, as they did when iOS silenced them. There are no Lock Screen controls, Live Activity,
   Now Playing entry or CallKit: the system's microphone indicator is the visible sign. A forgotten
-  call runs until ended; there is no idle time-out. GPT-Live is kept going the same way; if the
+  call ends itself after 5 minutes of silence (`CallSession`): no words the call took in, the Bot
+  not speaking, and no reply being worked on or played. Sound with no words does not restart it.
+  The count lives on the session so it still fires with the tray gone. GPT-Live is kept going the same way; if the
   page reports its microphone muted or the session closed, the call ends with a sentence. A call
   that can't carry on (the microphone giving up, recognition failing while away) ends with "The
   call ended: the microphone stopped while the phone was locked." Interruptions (a phone call,

@@ -177,6 +177,10 @@ struct TranscriptWindowTests {
         items += self.items(900..<905)
         #expect(window.end(in: items) == 905)
         #expect(window.start(in: items) == 50 - TranscriptWindow.jumpPad)
+        // Scrolled down to the newest, End still has the newest page to put back.
+        #expect(window.needsNewestPage(in: items))
+        window.showNewest(items)
+        #expect(!window.needsNewestPage(in: items))
     }
 
     @Test func undoingTheLastMessageShownEndsAtTheOneBefore() {
@@ -256,6 +260,8 @@ struct TranscriptWindowTests {
 
     /// The threshold between joining what's built and a window of its own, at its edges.
     @Test func aJumpJoinsWhatsBuiltUpToNearAndNoFurther() {
+        // The opening page is 36; joining stays at 24, the distance it was when that page was 12.
+        #expect(TranscriptWindow.near == 24)
         let items = items(0..<900)
         let near = TranscriptWindow.near
         let around = TranscriptWindow.around

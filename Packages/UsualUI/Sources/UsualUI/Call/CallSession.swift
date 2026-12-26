@@ -39,6 +39,27 @@ final class CallSession {
     private var generation = 0
     /// Where the engine choice, the gateway's answer and the clock come from; tests replace them.
     @ObservationIgnored var hooks = Hooks()
+    /// Nobody speaking this long ends the call.
+    static let silenceLimit: TimeInterval = 5 * 60
+    /// When the current quiet stretch began; `nil` until the call is live.
+    @ObservationIgnored private var quietSince: Date?
+    /// Last words, phase and reply seen, so a change restarts the count.
+    @ObservationIgnored private var quietMark = QuietMark()
+    /// Ticks `checkIdle` while the call is live, including with the tray gone.
+    @ObservationIgnored private var idleWatch: Task<Void, Never>?
+
+    /// What's happening in the call, for the silence count: words, the engine, a reply.
+    private struct QuietMark: Equatable {
+        var heard = ""
+        var said = ""
+        var phase = VoiceCall.Phase.starting
+        var running = false
+    }
+
+    /// Shown in the chat when the call ends itself.
+    static var endedForSilence: String {
+        String(localized: "The call ended after 5 minutes of silence.")
+    }
 
     struct Services {
         var voiceLive: VoiceLiveService?
@@ -124,7 +145,12 @@ final class CallSession {
         Diagnostics.work("call")
         Diagnostics.note("call.began", "engine=\(Self.engineName(engine))")
         await engine.start()
-        if generation != mine { engine.end() }
+        if generation != mine {
+            engine.end()
+        } else {
+            startIdleWatch()
+            checkIdle()
+        }
     }
 
     /// Ends the engine on now for another; what was still on its way to start gives up.
@@ -169,6 +195,7 @@ final class CallSession {
         cardsBefore = phase == .thinking ? cards : nil
         clock.take(phase, at: hooks.now())
         syncHold()
+        checkIdle()
     }
 
     /// Drops the hold when the call is no longer live, and takes it again when a retry is live.
@@ -191,6 +218,7 @@ final class CallSession {
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.syncHold()
+                self?.checkIdle()
                 self?.watchEngine()
             }
         }
@@ -216,6 +244,8 @@ final class CallSession {
         guard !isOver else { return nil }
         isOver = true
         generation += 1
+        idleWatch?.cancel()
+        idleWatch = nil
         call.end()
         let now = hooks.now()
         clock.take(.ended, at: now)
@@ -252,6 +282,8 @@ final class CallSession {
         }
         holdingLink = true
         hold.begin()
+        startIdleWatch()
+        checkIdle()
     }
 
     /// Lets the hold go, once, however the call ended (including a failed start).
@@ -264,6 +296,67 @@ final class CallSession {
         guard holdingLink else { return }
         holdingLink = false
         linkHold?.end()
+    }
+
+    /// Ends the call if 5 minutes have passed with nobody speaking: no words from the person,
+    /// the Bot not speaking, and no reply being worked on or played. Tests call this after
+    /// moving `hooks.now`; production's watch calls it while the call is live.
+    func checkIdle() {
+        guard !isOver else { return }
+        switch call.phase {
+        case .listening, .thinking, .speaking: break
+        case .starting, .ended, .failed: return
+        }
+        startIdleWatch()
+        let now = hooks.now()
+        let mark = currentMark()
+        if mark != quietMark || isBusy(mark) {
+            quietMark = mark
+            quietSince = now
+            return
+        }
+        guard let quietSince else {
+            self.quietSince = now
+            quietMark = mark
+            return
+        }
+        guard now.timeIntervalSince(quietSince) >= Self.silenceLimit else { return }
+        let thread = call.thread
+        finish()
+        thread.addNotice(Self.endedForSilence)
+    }
+
+    /// The watch runs on the session, not the tray: a locked phone may not run the view.
+    private func startIdleWatch() {
+        guard idleWatch == nil, !isOver else { return }
+        idleWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(1))
+                } catch {
+                    return
+                }
+                self?.checkIdle()
+            }
+        }
+    }
+
+    private func currentMark() -> QuietMark {
+        QuietMark(
+            heard: call.heard.trimmingCharacters(in: .whitespacesAndNewlines),
+            said: call.transcript.filter(\.fromYou).map(\.text).joined(),
+            phase: call.phase,
+            running: call.thread.state.isRunning)
+    }
+
+    /// A reply being worked on or played, the Bot speaking, or the person's words still coming in.
+    /// Sound with no words is not this: a TV in the room must not keep a call alive.
+    private func isBusy(_ mark: QuietMark) -> Bool {
+        if !mark.heard.isEmpty || mark.running { return true }
+        switch mark.phase {
+        case .thinking, .speaking: return true
+        case .starting, .listening, .ended, .failed: return false
+        }
     }
 
     var hearing: (any CallHearing)? { call as? any CallHearing }
