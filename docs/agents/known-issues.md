@@ -62,17 +62,20 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
 
 ## Tests
 
+- **Test windows are at 1x, and a length between pixels rounds either way there.** An offscreen
+  `FocusWindow` has a backing scale of 1. The transcript's insets came from bar heights between
+  pixels, so the conversation's end was too (1933.5), and the ways to it rounded it up or down by
+  which way the scroll got there: `ChatEndTests` saw the chat rest 1 pt apart, only in a long
+  run or under load, which looked like a CI-only fault. The insets are now on whole pixels
+  (`TranscriptScrollView.setInsets`); a non-Retina display had the same point.
 - **GitHub's macOS runners have Reduce Motion and Reduce Transparency on** (runner-images
   `configure-system.sh`). A UsualUI test that expects an animation fails there every time and
   passes on a Mac with them off, which looks like a race: `RoutineOutputToggleTests` was red four
   runs in a row (26 December 2026). Read `NSWorkspace.shared.accessibilityDisplayShouldReduceMotion`
   and expect what the view does under it, or set SwiftUI's `_accessibilityReduceMotion` and
   `_accessibilityReduceTransparency` on the view under test (the plain keys are read-only). The
-  runner is also on an older macOS than a developer's Mac (27.0.1 against 27.3, image `xcode-27-arm64`,
-  December 2026), and SwiftUI comes with the OS: `WorkingHeaderTests` saw the box change by 3 pt
-  after a Stop only there, and the gap under your message 1 pt larger while a reply ran at 402 pt.
-  Neither shows here with both settings and a 1x `displayScale` set, and the gap here was read
-  only once settled, so their failures print the frames under the last message for the runner to name.
+  runner is also on an older macOS than a developer's Mac (27.0.1 against 27.3, image
+  `xcode-27-arm64`, December 2026).
   A hook for tests must reach every place that reads the setting: `TimeSwipe.reduceMotionForTests`
   missed `RevealSlide`, so locally the times closed and on CI they stayed open. Don't end a state
   in a `withAnimation` completion where Reduce Motion strips the animation: it never came there.

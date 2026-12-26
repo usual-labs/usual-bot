@@ -73,7 +73,29 @@
         func parts(also: [String] = []) -> String {
             (also + ["messageBox", "field", "attach", "mic", "boxStop", "send"])
                 .map { name in "\(name) \(frames.each[name].map { "\($0.minY)+\($0.height)" } ?? "none")" }
-                .joined(separator: ", ")
+                .joined(separator: ", ") + ", " + scrolled()
+        }
+
+        /// Where the transcript rests against its end, and the window's pixels it rounds to.
+        private func scrolled() -> String {
+            let scale = "scale \(window.backingScaleFactor)"
+            guard let viewport = transcript()?.viewport else { return scale + ", no transcript" }
+            return scale + ", offset \(viewport.offset) of \(viewport.end), content \(viewport.contentHeight)"
+        }
+
+        func transcript() -> TranscriptScrollView? {
+            func find(_ view: NSView) -> TranscriptScrollView? {
+                (view as? TranscriptScrollView) ?? view.subviews.lazy.compactMap(find).first
+            }
+            return find(host)
+        }
+
+        /// The conversation's end on a whole pixel of the window: between two, the ways to it
+        /// rounded it either way, and the chat rested a point apart at 1x.
+        func endIsOnAPixel() -> Bool {
+            guard let end = transcript()?.viewport.end else { return false }
+            let pixels = end * window.backingScaleFactor
+            return abs(pixels - pixels.rounded()) < 0.01
         }
 
         private func event(_ type: String, _ payload: JSONValue) -> GatewayEvent {
@@ -214,12 +236,14 @@
             header.exchange(in: thread)
             let rest = try await header.gapUnderTheLastMessage(of: thread)
             let atRest = header.parts(also: thread.state.items.suffix(2).map { "item \($0.id)" })
+            #expect(header.endIsOnAPixel(), "\(width) pt at rest: \(atRest)")
 
             thread.state.sendLocally("Draft the plan for Forge.")
             try #require(thread.state.isRunning && thread.state.draft.isEmpty)
             try await header.wait("the reply's status") { header.frames.each["replyStatus"] != nil }
             let running = try await header.gapUnderTheLastMessage(of: thread)
             let whileRunning = header.parts(also: thread.state.items.suffix(2).map { "item \($0.id)" })
+            #expect(header.endIsOnAPixel(), "\(width) pt running: \(whileRunning)")
             #expect(
                 abs(running - rest) < 0.5,
                 "\(width) pt: \(running) pt under your message running, \(rest) at rest. At rest: \(atRest). Running: \(whileRunning)"
