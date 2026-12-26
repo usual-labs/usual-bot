@@ -17,8 +17,8 @@
             var each: [String: CGRect] = [:]
         }
 
-        private let model = AppModel.demo()
-        private let frames = Frames()
+        let model = AppModel.demo()
+        let frames = Frames()
         private let window = FocusWindow.make(width: 900, height: 700, style: [.borderless])
         private let host = NSHostingView(rootView: AnyView(EmptyView()))
         private static let thought =
@@ -36,17 +36,17 @@
                 }
         }
 
-        private func show(_ id: String) throws {
+        func show(_ id: String, width: CGFloat = 900) throws {
             frames.each = [:]
-            host.rootView = AnyView(try pane(id).frame(width: 900, height: 700))
-            host.frame = NSRect(x: 0, y: 0, width: 900, height: 700)
+            host.rootView = AnyView(try pane(id).frame(width: width, height: 700))
+            host.frame = NSRect(x: 0, y: 0, width: width, height: 700)
             window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
             window.contentView = host
             window.orderFrontRegardless()
             host.layoutSubtreeIfNeeded()
         }
 
-        private func wait(
+        func wait(
             _ what: String, sourceLocation: SourceLocation = #_sourceLocation, until done: () -> Bool
         ) async throws {
             try await poll(
@@ -77,6 +77,36 @@
 
         private func event(_ type: String, _ payload: JSONValue) -> GatewayEvent {
             GatewayEvent(type: type, sessionID: "sample", seq: nil, payload: payload)
+        }
+
+        /// Atlas's chat as finished exchanges, so it ends on a message.
+        func atlasEndingOnAnExchange() throws -> ChatThread {
+            let contact = try #require(model.contacts.first { $0.id == "atlas" })
+            let thread = model.thread(for: contact)
+            thread.state = ThreadState()
+            // Enough to fill the window, so the chat sits at its end rather than at its top.
+            for _ in 0..<12 { exchange(in: thread) }
+            try #require(!thread.state.isRunning)
+            return thread
+        }
+
+        func exchange(in thread: ChatThread) {
+            thread.state.sendLocally("What's on the deploy queue?")
+            thread.apply(event("message.start", [:]))
+            thread.apply(event("message.complete", ["text": "Two deploys are waiting: search and billing."]))
+        }
+
+        /// From the newest message's bottom to the top of the box, once the chat holds still at its
+        /// end.
+        func gapUnderTheLastMessage(of thread: ChatThread) async throws -> CGFloat {
+            let last = try #require(thread.state.items.last).id
+            var seen: [CGFloat] = []
+            try await wait("the chat to settle at its end") {
+                guard let item = frames.each["item \(last)"], let box = frames.each["messageBox"] else { return false }
+                seen.append(box.minY - item.maxY)
+                return seen.count >= 5 && Set(seen.suffix(5)).count == 1
+            }
+            return seen.last ?? 0
         }
 
         @Test func aRunningReplyPutsWorkingUnderTheNameAndStopInTheCorner() async throws {
@@ -166,6 +196,29 @@
             #expect(idleName.minX == workingName.minX && idleName.minY == workingName.minY)
             #expect(idleName.height == workingName.height, "name idle \(idleName) working \(workingName)")
             #expect(frames.each["header"] == idleHeader)
+        }
+    }
+
+    /// The transcript has no working row, not even one kept for VoiceOver: one with no height
+    /// still took the stack's spacing, about 12 pt under your message while a reply ran. The
+    /// chat ends on your message as it does at rest; the name's line says Working.
+    @MainActor @Suite(.serialized, .hostedTimeLimit) struct ChatEndTests {
+        @Test(arguments: [900, 402] as [CGFloat])
+        func theChatEndsOnYourMessageWhileAReplyStarts(width: CGFloat) async throws {
+            let header = WorkingHeaderTests()
+            let thread = try header.atlasEndingOnAnExchange()
+            try header.show("atlas", width: width)
+            // One more exchange on screen, so the chat follows its end as it will while you write.
+            try await header.wait("the chat") { header.frames.each["messageBox"] != nil }
+            header.exchange(in: thread)
+            let rest = try await header.gapUnderTheLastMessage(of: thread)
+
+            thread.state.sendLocally("Draft the plan for Forge.")
+            try #require(thread.state.isRunning && thread.state.draft.isEmpty)
+            try await header.wait("the reply's status") { header.frames.each["replyStatus"] != nil }
+            let running = try await header.gapUnderTheLastMessage(of: thread)
+            #expect(abs(running - rest) < 0.5, "\(width) pt: \(running) pt under your message running, \(rest) at rest")
+            #expect(header.frames.each["working"] == nil, "the transcript drew a working row")
         }
     }
 

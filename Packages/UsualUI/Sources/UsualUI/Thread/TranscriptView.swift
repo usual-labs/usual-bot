@@ -420,6 +420,7 @@ struct TranscriptView: View, @MainActor Equatable {
             .equatable()
             .transition(item.arrival)
             .accessibilityElement(children: .contain)
+            .testFrame("item \(item.id)")
             // How long the reply took and in how many steps: what the Bot did on the way, so it
             // goes with tool activity when Settings hides that.
             if showsTools, let time = thread.state.replyTimes[item.id] {
@@ -449,18 +450,10 @@ struct TranscriptView: View, @MainActor Equatable {
         // A turn for another Bot shows in the exchange's line.
         if !runsForABot {
             if showsTools { LiveCards(live: thread.state.live, thread: thread) }
-            // With tools hidden, the activity line that would say what's happening isn't shown.
-            if let working, !lastItemIsActivity || !showsTools {
-                workingRow(working)
-            }
+            // No working row: the line under the Bot's name says Working or Typing, and VoiceOver
+            // hears it there with the name. A row kept only for VoiceOver still took the stack's
+            // spacing, so the chat's end moved as a reply started.
         }
-    }
-
-    /// The line under the Bot's name says this, on the Mac's bar and in iPhone's pill, so the row
-    /// isn't drawn: before the reply's first words the chat ends on your message. VoiceOver still
-    /// reads it here, at the end of the chat. The ⌥Space panel keeps its row.
-    private func workingRow(_ working: WorkingRow.Words) -> some View {
-        WorkingRow(working, drawn: false).readOnly()
     }
 
     /// What the agent is doing, shown in one row: the newest tool line, or a row of its own after
