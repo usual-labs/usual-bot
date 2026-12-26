@@ -22,7 +22,9 @@ struct ConversationScroll<Content: View>: View {
     /// Told the jump was taken, so it isn't taken again.
     var jumped: () -> Void = {}
     /// Builds the next fill lot of the opening window; `false` when the fill is done.
-    var fillEarlier: () -> Bool = { false }
+    /// Builds the next fill lot. `true` when the reader is resting at the built edge, so the
+    /// rest of the window can come in one lot; otherwise the lot stays small.
+    var fillEarlier: (Bool) -> Bool = { _ in false }
     /// Whether the opening window still has rows to fill in at rest.
     var needsFill: () -> Bool = { false }
     /// Whether the finished window still leaves older rows above it. A short chat does not.
@@ -180,13 +182,23 @@ struct ConversationScroll<Content: View>: View {
                         changed: { viewportChanged($0, reach: tracker.link.show(item:)) },
                         scrollingByHand: { byHand in
                             apply { $0.scrollingByHand(byHand) }
-                            if !byHand { fillOpening() }
+                            if byHand {
+                                tracker.lastMove = ProcessInfo.processInfo.systemUptime
+                                armIdleFill()
+                            } else {
+                                tracker.idleSoon?.cancel()
+                                tracker.idleSoon = nil
+                                fillOpening()
+                            }
                             if takePendingLoad() { performLoad() }
                             if scroll.nearsBottom { addLater() }
                         },
                         marked: { if let pending = tracker.pendingJump { show(pending, tracker.link.show(item:)) } },
                         clicked: { clicks?.count += 1 },
-                        shownAgain: { tracker.state.opening.shownAgain() },
+                        shownAgain: {
+                            tracker.state.opening.shownAgain()
+                            fillOpening()
+                        },
                         hiddenOutOfSight: {
                             #if os(macOS)
                                 giveRowsBackIfHidden()
@@ -229,7 +241,14 @@ struct ConversationScroll<Content: View>: View {
                     let touching = phase == .tracking || phase == .interacting
                     let lifted = scroll.isTouching && !touching
                     apply { $0.scrollingByHand(byHand, touching: touching, animating: phase == .animating) }
-                    if !byHand { fillOpening() }
+                    if byHand {
+                        tracker.lastMove = ProcessInfo.processInfo.systemUptime
+                        armIdleFill()
+                    } else {
+                        tracker.idleSoon?.cancel()
+                        tracker.idleSoon = nil
+                        fillOpening()
+                    }
                     if takePendingLoad() { performLoad() }
                     if lifted, scroll.nearsBottom { addLater() }
                 }
@@ -294,9 +313,19 @@ struct ConversationScroll<Content: View>: View {
                     if !loading { tracker.state.opening.stoppedLoading(at: reload) }
                 }
             #endif
-            .onAppear { settledReload = reload }
+            .onAppear {
+                settledReload = reload
+                fillOpening()
+            }
+            #if os(iOS)
+                .onChange(of: sight.isShown) { _, shown in
+                    if shown { fillOpening() }
+                }
+            #endif
             .onDisappear {
                 tracker.earlierSoon?.cancel()
+                tracker.idleSoon?.cancel()
+                tracker.idleSoon = nil
                 // Let go of, not only stopped: the tracker outlives the view, and a fill still
                 // waiting would hold back every later one when the chat is shown again. The
                 // cancelled task must not clear a fill started after that (`fillOpening`).
@@ -304,6 +333,7 @@ struct ConversationScroll<Content: View>: View {
                 tracker.laterSoon?.cancel()
                 tracker.laterSoon = nil
                 _ = tracker.state.addedBelow()
+                _ = tracker.state.addedAbove()
                 #if os(macOS)
                     tracker.addedSoon?.cancel()
                     tracker.addedBelowSoon?.cancel()
@@ -333,7 +363,10 @@ struct ConversationScroll<Content: View>: View {
                 }
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { apply { $0.resume() } }
+                if phase == .active {
+                    apply { $0.resume() }
+                    fillOpening()
+                }
             }
             .onChange(of: arrival(), initial: true) {
                 #if os(macOS)
@@ -429,6 +462,7 @@ struct ConversationScroll<Content: View>: View {
             }
             moveToLine()
         #endif
+        noteScrollMotion(viewport)
         if !scroll.isScrollingByHand { fillOpening() }
         if scroll.nearsBottom { addLater() }
         // The Mac's scroll view says it moved as it moves, so also from inside `show`.
@@ -549,43 +583,57 @@ struct ConversationScroll<Content: View>: View {
         #endif
     }
 
+    /// A hand scroll that stops reporting is treated as at rest after 150 ms, so a lost
+    /// end-of-scroll cannot hold the fill.
+    private func armIdleFill() {
+        tracker.idleSoon?.cancel()
+        tracker.idleSoon = Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            tracker.idleSoon = nil
+            guard tracker.state.isScrollingByHand else { return }
+            let quiet = ProcessInfo.processInfo.systemUptime - tracker.lastMove
+            guard quiet >= 0.15 else {
+                armIdleFill()
+                return
+            }
+            apply { $0.scrollingByHand(false) }
+            fillOpening()
+        }
+    }
+
+    /// A scroll report that moved the offset restarts the idle wait.
+    private func noteScrollMotion(_ viewport: ConversationViewport) {
+        let moved = tracker.lastOffset.map { abs($0 - viewport.offset) > 0.5 } ?? true
+        tracker.lastOffset = viewport.offset
+        if moved { tracker.lastMove = ProcessInfo.processInfo.systemUptime }
+        if scroll.isScrollingByHand, moved { armIdleFill() }
+    }
+
     /// Fills the opening window up to 150 shown rows, only while nothing is moving.
     private func fillOpening() {
         // The closure that builds a lot is `fillEarlier`; this drives it at rest.
         guard scroll.mayAddEarlier, needsFill() else { return }
         #if os(macOS)
-            if scroll.fillCanWait, !tracker.hasDrawn {
-                guard tracker.earlierSoon == nil else { return }
-                tracker.earlierSoon = Task {
-                    try? await Task.sleep(for: .milliseconds(500))
-                    guard !Task.isCancelled else { return }
-                    tracker.earlierSoon = nil
-                    tracker.hasDrawn = true
-                    fillOpening()
-                }
-                return
-            }
+            // Small lots start as soon as the chat is drawn: a 500 ms hold left the window
+            // unfinished for longer than a switch, and one lot a frame stays short.
+            tracker.hasDrawn = true
             tracker.later(\.earlierQueued) {
                 guard tracker.link.isShown, tracker.state.mayAddEarlier, needsFill() else { return }
-                if let wait = tracker.spareWait() {
-                    guard tracker.earlierSoon == nil else { return }
-                    tracker.earlierSoon = Task {
-                        try? await Task.sleep(for: .seconds(wait))
-                        guard !Task.isCancelled else { return }
-                        tracker.earlierSoon = nil
-                        fillOpening()
-                    }
-                    return
-                }
+                // The opening fill is one small lot a frame, so the window is there in well
+                // under a second. `spareWait` is for lots nobody is waiting on.
                 tracker.link.carryOn()
                 tracker.built = ProcessInfo.processInfo.systemUptime
-                guard tracker.state.mayAddEarlier, fillEarlier() else { return }
+                let atEdge = tracker.state.nearBuiltEdge && !tracker.state.followsEnd
+                guard tracker.state.mayAddEarlier, fillEarlier(atEdge) else { return }
                 tracker.state.addingAbove(keepsPlace: true)
                 tracker.addedSoon?.cancel()
                 tracker.addedSoon = Task {
-                    try? await Task.sleep(for: .milliseconds(100))
+                    // One lot a frame: the next lot waits for this one's layout, not 100 ms.
+                    try? await Task.sleep(for: .milliseconds(16))
                     guard !Task.isCancelled else { return }
-                    if tracker.state.addedAbove(), needsFill(), tracker.state.mayAddEarlier {
+                    _ = tracker.state.addedAbove()
+                    if needsFill(), tracker.state.mayAddEarlier {
                         fillOpening()
                     }
                 }
@@ -593,31 +641,29 @@ struct ConversationScroll<Content: View>: View {
         #else
             guard tracker.earlierSoon == nil else { return }
             tracker.earlierSoon = Task {
-                // A fling that starts as the chat opens must take the scroll before a lot is
-                // built: the first screen is the newest rows, already drawn. Cleared after the
-                // wait so a second call cannot start another lot meanwhile. A cancel while
-                // waiting leaves `earlierSoon` for `onDisappear` to clear: clearing it here
-                // could drop a fill the chat started when it came back.
-                try? await Task.sleep(for: .milliseconds(80))
-                guard !Task.isCancelled else { return }
+                // A fling that starts as the chat opens holds the fill (`mayAddEarlier`); there
+                // is no extra wait, so the rest of the window can land on the frame it rests.
                 tracker.earlierSoon = nil
                 guard sight.isShown, tracker.state.mayAddEarlier, needsFill()
                 else { return }
                 // Capture the height before the lot: a long fill can lay out before the next line.
                 tracker.state.addingAbove()
-                guard tracker.state.mayAddEarlier, fillEarlier() else {
+                let atEdge = tracker.state.nearBuiltEdge && !tracker.state.followsEnd
+                guard tracker.state.mayAddEarlier, fillEarlier(atEdge) else {
                     _ = tracker.state.addedAbove()
                     return
                 }
                 // Wait until the growth is measured. Clearing the wait before that dropped the
                 // offset move, and the rows on screen were pushed off (iOS Simulator, December 2026).
                 // A successful lot that has not laid out yet still needs that move, so the wait
-                // stays until the height changes.
+                // stays until the height changes. Giving up clears the wait: a later growth, such
+                // as a streaming reply, must not be taken for rows above.
                 for _ in 0..<120 {
                     try? await Task.sleep(for: .milliseconds(16))
                     guard !Task.isCancelled else { return }
                     if !tracker.state.waitingForAbove { break }
                 }
+                if tracker.state.aboveUnmeasured { _ = tracker.state.addedAbove() }
                 if needsFill(), tracker.state.mayAddEarlier, !tracker.state.waitingForAbove {
                     fillOpening()
                 }

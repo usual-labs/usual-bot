@@ -4,16 +4,17 @@ import HermesKit
 /// The part of a long conversation that's built. The transcript's stack isn't lazy (see the
 /// known issues), so each message in it is measured on every layout: a chat of a few hundred
 /// took most of a second to open and stuttered as the window resized. A conversation opens on
-/// its newest 12 rows so the first screen stays quick, then fills up to 150 shown rows at rest.
+/// its newest 36 rows so the first screen stays quick, then fills up to 150 shown rows at rest.
 /// Older rows come only from Load earlier messages, 150 at a time. Scrolling never adds them.
 ///
 /// A jump to a message far up shows the message and a few either side, apart from the newest
 /// ones (`go`), and adds later ones as you scroll down to them. Built down to the newest, a
 /// jump 800 messages up held the Mac for seconds (December 2026).
 struct TranscriptWindow: Equatable {
-    /// What a conversation opens with: enough to fill a tall window with short messages, few
-    /// enough that switching chats stays quick. The rest of the 150 fill in at rest.
-    static let first = 12
+    /// What a conversation opens with: about three screens of short rows, so a fling that
+    /// starts as the chat opens has more built before the edge. The rest of the 150 fill in
+    /// at rest.
+    static let first = 36
     /// Shown rows a chat holds once the fill is done, and how many a press of Load earlier
     /// messages adds. Counted as the transcript draws them: a folded Bot-to-Bot exchange is one.
     static let held = 150
@@ -31,11 +32,14 @@ struct TranscriptWindow: Equatable {
         /// What's added while nothing scrolls, to have more ready: a click or a key that comes
         /// in meanwhile waits for a lot to be built, so these are small.
         static let spare = 2
-        /// A fill lot at rest: as many as a chat opens with, so the 150 land in a few passes.
-        static let fillLot = 12
+        /// A fill lot at rest at the bottom. Hosted Mac, December 2026: one pass that built
+        /// the rest of the window took 155 ms on Scout and 387 ms on Scribe; lots of 4 took
+        /// 51 ms and 40 ms. The stack measures every built row.
+        static let fillLot = 4
     #else
         static let page = 30
-        static let fillLot = 12
+        /// A fill lot at rest at the bottom: small enough that one pass stays short.
+        static let fillLot = 4
     #endif
     /// A jump to a message no further than this from what's built builds what's between; a
     /// further one starts a window around the message (`go`).
@@ -139,13 +143,15 @@ struct TranscriptWindow: Equatable {
             && needsFill(in: items, including: target, shown: shown, exchanges: exchanges)
     }
 
-    /// How many shown rows the next fill lot builds. At rest the rest of the window comes in
-    /// one lot, so a reader at the edge sees one arrival rather than a push per small lot.
+    /// How many shown rows the next fill lot builds. Resting at the built edge, the rest of
+    /// the window comes in one lot, so the rows on screen are not pushed once per small lot.
+    /// At rest at the bottom, each lot is `fillLot`, so no pass lays out the whole window.
     func fillLotNow(
-        in items: [TranscriptItem], including target: Int? = nil,
+        atEdge: Bool, in items: [TranscriptItem], including target: Int? = nil,
         shown: (Int) -> Bool = { _ in true }, exchanges: [BotExchange] = []
     ) -> Int {
-        max(loaded - shownCount(in: items, including: target, shown: shown, exchanges: exchanges), Self.fillLot)
+        let left = loaded - shownCount(in: items, including: target, shown: shown, exchanges: exchanges)
+        return atEdge ? max(left, 1) : Self.fillLot
     }
 
     /// The fill hasn't reached `loaded` yet, and there are older rows to build.

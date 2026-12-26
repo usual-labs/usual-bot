@@ -109,7 +109,16 @@
             scroll.startLiveScroll()
             let held = built.count
             #expect(held < min(TranscriptWindow.held, items.count), "the fill finished before the scroll")
-            try await pass(0.6)
+            // Keep the offset moving: a scroll that reports no move for 150 ms is treated as rest.
+            let end = Date().addingTimeInterval(0.6)
+            var up = true
+            while Date() < end {
+                let next = up ? max(scroll.viewport.offset - 20, 0) : scroll.viewport.offset + 20
+                scroll.scroll(toOffset: next)
+                window.contentView?.layoutSubtreeIfNeeded()
+                up.toggle()
+                try await Task.sleep(for: .milliseconds(16))
+            }
             #expect(built.count == held, "rows came in above while the scroll was moving: \(held) → \(built.count)")
             scroll.scroll(toOffset: max(scroll.viewport.offset - 200, 0))
             window.contentView?.layoutSubtreeIfNeeded()
@@ -143,6 +152,21 @@
             #expect(
                 abs((after - scroll.viewport.offset) - before.place) < 1.5,
                 "row \(before.id) moved from \(before.place) to \(after - scroll.viewport.offset)")
+        }
+
+        /// A live scroll that never reports its end: after 150 ms with no move, the fill resumes.
+        @Test func aHoldWithNoEndOfScrollResumes() async throws {
+            show()
+            let newest = try #require(items.last?.id)
+            try await wait("the newest") { built.contains(newest) }
+            let scroll = try #require(scrollView())
+            scroll.startLiveScroll()
+            let held = built.count
+            #expect(held < min(TranscriptWindow.held, items.count), "the fill finished before the scroll")
+            try await wait("the fill after the hold went quiet") {
+                built.count > held
+            }
+            scroll.endLiveScroll()
         }
 
         @Test func aPressKeepsTheRowInSightWhereItWas() async throws {

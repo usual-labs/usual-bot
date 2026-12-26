@@ -157,12 +157,19 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   half the gain (300 messages a chat: let-go 160–205 ms with both, 460–520 with the holder's
   alone, 910–1,020 with neither). A text view of another kind in a long list needs the same.
 - **Earlier messages come in only at rest, and only from the opening fill or Load earlier messages.**
-  A chat opens on its newest 12 rows, then fills to 150 shown rows while nothing is moving.
+  A chat opens on its newest 36 rows, then fills to 150 shown rows while nothing is moving,
+  in lots of 4 at the bottom so no pass lays out the rest of the window at once. Resting at
+  the built edge, the rest still comes in one lot.
   `mayAddEarlier` is false while a finger is down or the view is coasting, so no lot is built
-  above then. Scrolling never adds older rows: a fling to the top of what's built ends there.
+  above then. A hand scroll that reports no move for 150 ms is treated as rest, and the fill
+  also resumes when the chat is shown again and when the app becomes active.
+  Scrolling never adds older rows: a fling to the top of what's built ends there.
   On iPhone the fill and a press add rows above and `ConversationScrollState` moves the offset
   by the growth, so the same message stays put; that move runs only while `isScrollingByHand`
-  is false, because setting the position from code ends a fling. Resting at the built edge, the
+  is false, because setting the position from code ends a fling. A height that lands while
+  the scroll is still moving keeps the wait, and rest applies the move. Giving up a wait
+  whose lot never changed the height clears it, so a later growth is not taken for rows above.
+  Resting at the built edge, the
   rest of the window arrives above and the rows on screen keep their place. The fill must keep
   waiting for that growth: clearing the wait before a long lot had laid out left the offset
   at the top and pushed the rows the reader was looking at off screen (December 2026).

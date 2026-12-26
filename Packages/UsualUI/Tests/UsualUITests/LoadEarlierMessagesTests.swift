@@ -159,6 +159,41 @@ struct LoadEarlierMessagesTests {
         #expect(state.update(.init(contentHeight: 2_400, height: 700, offset: 0)) == 900)
     }
 
+    /// A fill lot that was never measured: giving up clears the wait, so a later growth of the
+    /// last row is not taken for rows above and the offset stays.
+    @Test func aGiveUpFollowedByAGrowingLastRowDoesNotMoveTheView() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 2_000, height: 700, offset: 800))
+        _ = state.scrollingByHand(true)
+        _ = state.scrollingByHand(false)
+        state.addingAbove()
+        #expect(state.waitingForAbove)
+        _ = state.addedAbove()
+        #expect(!state.waitingForAbove)
+        #expect(state.update(.init(contentHeight: 2_100, height: 700, offset: 800)) == nil)
+    }
+
+    /// A lot whose height landed while the scroll was still moving keeps its correction for rest.
+    @Test func aLotThatLandsWhileMovingIsCorrectedOnceTheScrollRests() {
+        var state = ConversationScrollState()
+        _ = state.update(.init(contentHeight: 1_500, height: 700, offset: 0))
+        _ = state.scrollingByHand(true)
+        state.addingAbove()
+        #expect(state.update(.init(contentHeight: 2_400, height: 700, offset: 0)) == nil)
+        #expect(state.waitingForAbove)
+        #expect(state.scrollingByHand(false) == 900)
+        #expect(!state.waitingForAbove)
+    }
+
+    /// Resting at the edge, the next lot is the rest of the window. At the bottom it stays small.
+    @Test func aFillLotIsTheRestOnlyAtTheBuiltEdge() {
+        let items = items(0..<320)
+        var window = TranscriptWindow()
+        window.reset(items)
+        #expect(window.fillLotNow(atEdge: false, in: items) == TranscriptWindow.fillLot)
+        #expect(window.fillLotNow(atEdge: true, in: items) == TranscriptWindow.held - TranscriptWindow.first)
+    }
+
     /// A press at the top keeps the row that was under the button, so older rows land above it.
     @Test func aPressAtTheTopKeepsTheRowUnderTheButton() {
         var state = ConversationScrollState()

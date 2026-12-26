@@ -192,6 +192,11 @@ struct ConversationScrollState {
         }
         var cameAbove = false
         if let before = heightBeforeAbove, viewport.contentHeight != before {
+            // A height that lands while the view is still moving keeps the wait: clearing it
+            // here dropped the correction, and the new rows showed in place of the ones on screen.
+            if isScrollingByHand, !followsEnd, !aboveKeepsPlace {
+                return nil
+            }
             heightBeforeAbove = nil
             cameAbove = true
             // A glide under way was going to an end these moved: what follows jumps.
@@ -397,6 +402,13 @@ struct ConversationScrollState {
     /// The growth from those messages hasn't been measured yet.
     var waitingForAbove: Bool { heightBeforeAbove != nil }
 
+    /// The wait can be dropped only while the height is still the one from before the lot.
+    /// A height that already grew still needs its correction once the scroll rests.
+    var aboveUnmeasured: Bool {
+        guard let before = heightBeforeAbove, let viewport else { return heightBeforeAbove != nil }
+        return viewport.contentHeight == before
+    }
+
     /// The messages being added above changed no height, as rows that show nothing don't: stop
     /// waiting for them. `false` when they were measured already.
     mutating func addedAbove() -> Bool {
@@ -438,6 +450,17 @@ struct ConversationScrollState {
             #if os(macOS)
                 if followsEnd { cameBackToTheEnd() }
             #endif
+            // A lot whose height landed while the scroll was moving: correct now, on rest,
+            // rather than waiting for another geometry report that may not come.
+            if let before = heightBeforeAbove, let viewport, viewport.contentHeight != before,
+                !followsEnd, !aboveKeepsPlace
+            {
+                heightBeforeAbove = nil
+                let offset = viewport.offset + viewport.contentHeight - before
+                movingAbove = (viewport.offset, offset)
+                gliding = nil
+                return offset
+            }
         }
         return correction
     }

@@ -14,6 +14,12 @@ import SwiftUI
     #endif
     /// The opening fill, or a press of Load earlier messages, in a moment.
     var earlierSoon: Task<Void, Never>?
+    /// A hand scroll that has reported no move: after 150 ms the fill may resume.
+    var idleSoon: Task<Void, Never>?
+    /// The last offset a scroll report carried, to see whether the view is still moving.
+    var lastOffset: CGFloat?
+    /// When the scroll last moved, for the 150 ms idle resume.
+    var lastMove = 0.0
     /// Later messages to add in a moment (`addLater`).
     var laterSoon: Task<Void, Never>?
     /// A jump waiting for its message to be laid out: a chat just opened, or history just loaded.
