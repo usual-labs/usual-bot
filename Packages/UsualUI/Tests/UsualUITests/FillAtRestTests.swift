@@ -132,6 +132,9 @@
             let before = built.count
             #expect(button.accessibilityPerformPress?() == true)
             try await wait("rows from the press") { built.count > before }
+            #expect(
+                built.count >= before + TranscriptWindow.press / 2,
+                "a press built \(built.count) rows from \(before)")
             scroll.startLiveScroll()
             scroll.scroll(toOffset: scroll.viewport.end)
             scroll.endLiveScroll()

@@ -263,6 +263,9 @@
             let button = try #require(labelled("Load earlier messages"), "no Load earlier messages button")
             #expect(button.accessibilityPerformPress?() == true)
             try await wait("rows from the press") { built.count > builtBefore }
+            #expect(
+                built.count == builtBefore + TranscriptWindow.press,
+                "a press built \(built.count) rows from \(builtBefore)")
             try await pass(0.3)
             let after = try #require(scroll.anchor?.top(of: before.id))
             #expect(abs((after - scroll.viewport.offset) - before.place) < 1.5)

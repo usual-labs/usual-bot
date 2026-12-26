@@ -5,7 +5,7 @@ import HermesKit
 /// known issues), so each message in it is measured on every layout: a chat of a few hundred
 /// took most of a second to open and stuttered as the window resized. A conversation opens on
 /// its newest 12 rows so the first screen stays quick, and keeps that page at rest.
-/// Older rows come only from Load earlier messages, two opening pages at a time. Scrolling never adds them.
+/// Older rows come only from Load earlier messages, 72 shown rows at a time. Scrolling never adds them.
 ///
 /// A jump to a message far up shows the message and a few either side, apart from the newest
 /// ones (`go`), and adds later ones as you scroll down to them. Built down to the newest, a
@@ -14,9 +14,10 @@ struct TranscriptWindow: Equatable {
     /// What a conversation opens with, the same page v0.13.4 opened with. Nothing fills in
     /// past this at rest: the opening page is what stays built at the bottom.
     static let first = 12
-    /// Shown rows one press of Load earlier messages adds: two opening pages, placed above
-    /// without moving what is being read. Counted as the transcript draws them.
-    static let press = 2 * first
+    /// Shown rows one press of Load earlier messages adds, placed above without moving what
+    /// is being read. Its own number, not tied to the opening page: 24 made reading back a
+    /// hundred messages four presses. Counted as the transcript draws them.
+    static let press = 72
     /// The window a chat held when the opening fill ran. The fill is off; the name stays for
     /// the rows a far jump must not build past.
     static let held = 150
@@ -80,8 +81,8 @@ struct TranscriptWindow: Equatable {
     /// while that window's top is still far above the newest page: End then has to put the page
     /// back, or the old message stays built and the newest is only the end of what's shown.
     private var jumpedAway = false
-    /// How many shown rows this window means to hold: the opening page, plus two pages per
-    /// press of Load earlier messages. A drop (`keep`) can build fewer.
+    /// How many shown rows this window means to hold: the opening page, plus 72 per press
+    /// of Load earlier messages. A drop (`keep`) can build fewer.
     private(set) var loaded = first
 
     /// Where the shown items start. `including` keeps an item in view, such as one a search
@@ -322,7 +323,7 @@ struct TranscriptWindow: Equatable {
             min(count, loaded - have), in: items, including: target, shown: shown, exchanges: exchanges)
     }
 
-    /// From the button: two opening pages, above what's built. Nothing fills in at rest, so
+    /// From the button: 72 shown rows, above what's built. Nothing fills in at rest, so
     /// a press is the only way the window grows upward.
     mutating func loadEarlier(
         in items: [TranscriptItem], including target: Int? = nil,
