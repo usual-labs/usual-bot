@@ -27,6 +27,7 @@
             DraftEditorPortalShow.frames = 0
             host.want(true, stamp: stamp, content: content)
             try await poll("the panel") { !(window.childWindows ?? []).isEmpty }
+            // sleep-ok: counts updates that must not come; no event says none is still on its way.
             try await Task.sleep(for: .milliseconds(50))
             let roots = DraftEditorPortalShow.roots
             let frames = DraftEditorPortalShow.frames
@@ -34,6 +35,7 @@
             for _ in 0..<8 {
                 host.want(true, stamp: stamp, content: AnyView(Text("Line one")))
             }
+            // sleep-ok: as above, time for a replaced root or frame to show up if one were coming.
             try await Task.sleep(for: .milliseconds(50))
             #expect(DraftEditorPortalShow.roots == roots, "root view replaced with the same content")
             #expect(DraftEditorPortalShow.frames == frames, "frame set again with the window unchanged")
