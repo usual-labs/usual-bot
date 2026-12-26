@@ -66,7 +66,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   `configure-system.sh`). A UsualUI test that expects an animation fails there every time and
   passes on a Mac with them off, which looks like a race: `RoutineOutputToggleTests` was red four
   runs in a row (26 December 2026). Read `NSWorkspace.shared.accessibilityDisplayShouldReduceMotion`
-  and expect what the view does under it. SwiftUI's `accessibilityReduceMotion` can't be set on a view.
+  and expect what the view does under it, or set SwiftUI's `_accessibilityReduceMotion` and
+  `_accessibilityReduceTransparency` on the view under test (the plain keys are read-only). The
+  runner is also on an older macOS than a developer's Mac (27.0.1 against 27.3, image `xcode-27-arm64`,
+  December 2026), and SwiftUI comes with the OS: `WorkingHeaderTests` saw the box change by 3 pt
+  after a Stop only there, and not here with both settings and a 1x `displayScale` set.
   A hook for tests must reach every place that reads the setting: `TimeSwipe.reduceMotionForTests`
   missed `RevealSlide`, so locally the times closed and on CI they stayed open. Don't end a state
   in a `withAnimation` completion where Reduce Motion strips the animation: it never came there.
