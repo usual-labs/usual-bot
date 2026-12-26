@@ -68,7 +68,9 @@ final class GlanceWatcher {
             MainActor.assumeIsolated { self?.writePictureAppearance() }
         }
         #if os(macOS)
-            appearanceObservation = NSApp.observe(\.effectiveAppearance) { [weak self] _, _ in
+            // Not `NSApp`: SwiftUI makes the application after `UsualBotApp.init`, which makes this,
+            // so it's still nil here and reading it crashed the app as it launched.
+            appearanceObservation = NSApplication.shared.observe(\.effectiveAppearance) { [weak self] _, _ in
                 Task { @MainActor in self?.writePictureAppearance() }
             }
         #endif

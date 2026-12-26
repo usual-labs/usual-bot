@@ -17,7 +17,8 @@ enum SystemPictureAppearance {
             let phoneIsDark = scenes.first?.traitCollection.userInterfaceStyle == .dark
             return SuggestionPictures.isDark(phoneIsDark: phoneIsDark)
         #else
-            let systemIsDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let systemIsDark =
+                NSApplication.shared.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             return SuggestionPictures.isDark(phoneIsDark: systemIsDark)
         #endif
     }

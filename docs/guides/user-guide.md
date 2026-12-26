@@ -113,7 +113,7 @@ list. Pinned chats come first, in the order you put them, then the rest by their
 Choose **Open in New Window** in a chat's or room's menu in the sidebar, by right-clicking the name
 at the top of the chat, or in the **File** menu (⌥⌘O); or ⌘-double-click it in the sidebar. The
 chat opens in a window of its own, titled with the Bot's or room's name: just the conversation and
-the message box. The main window keeps working beside it.
+the message box. Click the Bot's name there for its menu: a call, Find, its computer and the rest. The main window keeps working beside it.
 
 It's the same chat in both windows: what you type shows in both, a message read in one is read in
 the other, and each window keeps its own place in the conversation. A chat open in its own window
@@ -969,8 +969,8 @@ Bot's name above the chat):
   more when that could work; the words land in the box unsent. It never falls back to your device
   on its own. On iPhone, dictation stops when Usual Bot leaves the screen; the words stay in the
   box, and gateway dictation transcribes what it recorded.
-- **Voice calls.** On iPhone, tap the waveform button to call the Bot. On the Mac, choose
-  **Voice Call** in the chat's ••• menu. It hears you, answers aloud as it writes, and stops when
+- **Voice calls.** On iPhone, tap the waveform button to call the Bot. On the Mac, click
+  the Bot's name and choose **Call**, or right-click the name and choose **Voice Call**. It hears you, answers aloud as it writes, and stops when
   you talk over it. The conversation is saved in the chat as usual. In an
   On-device or Gateway call the Bot answers briefly, for speaking (Hermes 1.0.3 or later), and the
   chat keeps your words as you said them.
@@ -1100,8 +1100,9 @@ back; if it's paused, messages still reach it, and **Resume** is there.
 ## A Bot's computer
 
 Some Bots have a computer of their own: a Linux desktop Hermes runs for the Bot's profile,
-where it browses and uses apps. When a Bot has one, its chat shows a **Computer** button (a
-display) at the top right, beside **…** on iPhone. A green dot on it means the Bot is using the
+where it browses and uses apps. When a Bot has one, a **Computer** button (a
+display) opens it: on the Mac, click the Bot's name and it's at the top of the profile; on iPhone
+it's at the top right of the chat, beside **…**. A green dot on it means the Bot is using the
 computer right now.
 
 - **Watch.** The Mac opens the screen in a window of its own, so you can keep chatting; iPhone shows
@@ -1151,8 +1152,8 @@ it and check it works. Rooms have no Computer button: open the Bot's own chat.
 
 A Bot can browse with a copy of your own browser profile, signed in where you are, in a browser
 that runs out of sight on your gateway (Hermes' `browser.use_real_profile`). With the
-[Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway, its chat
-shows a **Browser** button (a globe) beside **Computer**, with a green dot while the Bot is browsing.
+[Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway, there's
+a **Browser** button (a globe) beside **Computer**, with a green dot while the Bot is browsing.
 
 On the Mac, **Plugins** in the Usual Bot menu helps set it up. Its Bot's
 Browser row says Off, the Bots that browse signed in as you (by name for one or two), or "Needs
@@ -1179,8 +1180,8 @@ says so.
 
 ## A Bot's terminal (Mac)
 
-In the Advanced view, every Bot's chat on the Mac has a **Terminal** button (a terminal window) at the top right, beside
-**Browser** and **Computer**, with a green dot while the Bot is running a command. It and ⌘J
+In the Advanced view, every Bot's profile on the Mac has a **Terminal** button (a terminal window)
+beside **Browser** and **Computer**, with a green dot while the Bot is running a command. It and ⌘J
 (**View › Show Terminal**) open a drawer along the bottom of the chat, under the message box, so
 you can keep chatting. ⌘J, the button or **Hide** puts it away. Drag its top edge to make it
 taller. It stays open as you move between Bots, and remembers its height and tab.
@@ -1271,7 +1272,9 @@ Library. Rooms can't be exported: Hermes keeps a room as a log, not a chat it ca
 ## A Bot's profile: routines, skills, apps, vault, allowed, phone and machine
 
 Click the Bot's name at the top of the chat (⌘I) to open its profile beside the chat. On iPhone,
-tap the name, **…** › **View Profile**, or flick the chat to the left. The profile shows this
+tap the name, **…** › **View Profile**, or flick the chat to the left. On the Mac it starts with
+buttons for a **Call**, **Find**, and the Bot's **Computer**, **Browser** and **Terminal** where it
+has them; right-click the name for the same in a menu. The profile shows this
 chat's settings, a row for each part below showing at a glance how many are on, and **Next Up**,
 the Bot's two soonest routines with their switches. A row opens its page; on the Mac, the back
 button (or Esc, or ⌘[) returns to the profile.

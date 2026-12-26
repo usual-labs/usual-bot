@@ -34,34 +34,6 @@ enum NameLine: Equatable {
         let time = Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .wide))
         return String(localized: "Working in the background, \(time)")
     }
-
-    /// Mac chat: the line under the name. A link note wins; a room shows only that note.
-    enum MacStatus: Equatable {
-        case online
-        case working
-        case paused
-        case link(LinkNote)
-        case none
-    }
-
-    static func macStatus(link: LinkNote?, paused: Bool, replying: Bool, isRoom: Bool) -> MacStatus {
-        if let link { return .link(link) }
-        if isRoom { return .none }
-        if paused { return .paused }
-        if replying { return .working }
-        return .online
-    }
-
-    /// The words of a Mac status line. Working's green dot is drawn beside "Working", not in the string.
-    static func macStatusWords(_ status: MacStatus) -> String? {
-        switch status {
-        case .online: String(localized: "Online")
-        case .working: String(localized: "Working")
-        case .paused: String(localized: "Paused")
-        case .link(let note): note.text
-        case .none: nil
-        }
-    }
 }
 
 /// `NameLine.working` as the name shows it: on the Mac with the time, kept current as the

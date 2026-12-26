@@ -139,7 +139,9 @@ struct ConversationScroll<Content: View>: View {
     /// of the stack, which tells the scroll view how much of its space they take up.
     @ViewBuilder private var rows: some View {
         #if os(macOS)
-            WholePixelStack(spacing: 12, scale: displayScale, padding: 16, anchor: tracker.link.anchor, hold: hold) {
+            WholePixelStack(
+                spacing: Theme.rowSpacing, scale: displayScale, padding: 16, anchor: tracker.link.anchor, hold: hold
+            ) {
                 Color.clear
                     .onGeometryChange(for: CGRect.self) {
                         $0.frame(in: .named(ConversationPointer.space))
@@ -152,7 +154,7 @@ struct ConversationScroll<Content: View>: View {
             }
             .environment(\.zoomStage, tracker.link.zoomStage)
         #else
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: Theme.rowSpacing) {
                 earlierControl
                 content
             }

@@ -183,7 +183,7 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   sidebar's preview; without that kind it would read as a message of yours. A card is a note, not
   news: no notification, no unread, and it ends another Bot's folded exchange rather than joining
   it. Rooms have neither cards nor reactions: both belong to one Bot's session.
-- **On the Mac the message box's corner button is the mic until there's something to send, then Send** (December 2026). A call starts from the chat's ••• menu, not from the box. iPhone is unchanged: the mic stays beside Send, and the call button holds Send's spot while the box is empty.
+- **On the Mac the message box's corner button is the mic until there's something to send, then Send** (December 2026). A call starts from the Bot's profile or the menu of its name, not from the box. iPhone is unchanged: the mic stays beside Send, and the call button holds Send's spot while the box is empty.
 - **Send while a reply runs still steers; Queue is the second button.** The official app follows
   Hermes's `display.busy_input_mode`, whose default is `interrupt` (the terminal's is `queue`).
   Following either would change what Send has always done here without anyone asking, and
@@ -2328,8 +2328,8 @@ read at Hermes `2bd378ed1b`.
 
 ## A Bot's terminal
 
-- **A drawer under the chat, Mac only, for agents only (November 2026).** ⌘J or a Terminal button
-  beside Browser and Computer opens it below the message box, so the chat stays usable. One
+- **A drawer under the chat, Mac only, for agents only (November 2026).** ⌘J, or Terminal
+  beside Browser and Computer in the Bot's profile, opens it below the message box, so the chat stays usable. One
   `showsTerminal` for every Bot, and one height and tab. iPhone, the ⌥Space panel and rooms have
   none: a room would have to pick a member, and the developer chose the Bot's own chat for it.
 - **Two tabs: a shell, and the commands the Bot ran.** The commands come from the chat's own

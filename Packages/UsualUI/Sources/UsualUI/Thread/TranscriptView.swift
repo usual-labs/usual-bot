@@ -660,7 +660,8 @@ extension TranscriptItem {
 }
 
 extension View {
-    /// Closes most of the gap to the message above, when it's from the same agent.
+    /// Closes most of the gap to the bubble above, when it's from the same agent. Not for the Mac
+    /// chat's plain replies, where the gap is all that tells two messages from two paragraphs.
     fileprivate func joined(_ isJoined: Bool) -> some View {
         padding(.top, isJoined ? -8 : 0)
     }
@@ -709,7 +710,8 @@ struct ItemView: View, Equatable {
             .opacity(editingFrom.map { item.id > $0 } == true ? 0.4 : 1)
             .animation(.easeOut(duration: 0.15), value: editingFrom)
             #if os(macOS)
-                // 24 pt between turns: the stack's 12, and this 12 when a reply doesn't join the one above.
+                // 24 pt between turns: the stack's 12, and this 12 when a reply doesn't join the one
+                // above. After a reply it's 32, with the room it leaves for its hover bar.
                 .padding(.top, joinsAbove ? 0 : Theme.zoomed(Theme.turnSpacing, for: dynamicTypeSize))
             #endif
             // Behind the row, not over it. A message is outlined round its bubble instead: a box
@@ -762,7 +764,7 @@ struct ItemView: View, Equatable {
                     LinkPreviewRow(text: text)
                 }
             }
-            .joined(joinsAbove)
+            .joined(joinsAbove && ReplyLook.drawsBubble(onGlass: onGlass, matchesBubbles: matchesBubbles))
         case .member(let id, let text):
             MessageRow(
                 item: item, text: text, author: author?.name ?? id, agentName: agentName, isMine: false,
