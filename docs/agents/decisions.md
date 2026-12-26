@@ -183,7 +183,7 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   sidebar's preview; without that kind it would read as a message of yours. A card is a note, not
   news: no notification, no unread, and it ends another Bot's folded exchange rather than joining
   it. Rooms have neither cards nor reactions: both belong to one Bot's session.
-- **On the Mac the message box's mic stays beside Send when there's a draft** (December 2026). Empty, the corner is the mic alone; with text or files, Send takes the corner and the mic sits just left of it, as on iPhone. While a reply runs and the box is empty, Stop has the corner; it was on the line above the box for a day, which the developer found the wrong place. A call starts from the Bot's profile or the menu of its name, not from the box.
+- **On the Mac the message box's mic stays beside Send when there's a draft** (December 2026). Empty, the corner is the mic alone; with text or files, Send takes the corner and the mic sits just left of it, as on iPhone. In a chat, while a reply runs, Stop has the corner whether or not there's a draft, with the mic, Queue and Send left of it; it was on a line above the box for a day, which the developer found the wrong place. Rooms keep a plain Stop for an empty box. A call starts from the Bot's profile or the menu of its name, not from the box.
 - **Send while a reply runs still steers; Queue is the second button.** The official app follows
   Hermes's `display.busy_input_mode`, whose default is `interrupt` (the terminal's is `queue`).
   Following either would change what Send has always done here without anyone asking, and
@@ -1039,11 +1039,20 @@ read at Hermes `2bd378ed1b`.
   way; check these after a Hermes update.
 - **`thinking.delta` is Hermes's mood line, one per model call.** Hermes sends `"{face} {verb}..."`
   with both picked at random (`agent/turn_iteration_prep.py`), in the gateway's language, or a skin's
-  lists; an explained wait instead; or `""` to clear. The working row shows the mood after a wait,
-  reasoning and the running tool's kind, so it never hides what's happening; VoiceOver hears only the
-  verb. Only that shape counts as a mood (`LiveActivity.Mood`), so other text on the event isn't
-  shown. Rooms keep "X is replying…": their events don't carry a member's mood.
-  `tool.generating` and `tool.output_risk` are ignored.
+  lists; an explained wait instead; or `""` to clear. Only that shape counts as a mood
+  (`LiveActivity.Mood`). Nothing shows it any more (below). `tool.generating` and
+  `tool.output_risk` are ignored.
+- **A running reply says "Working" or "Typing", everywhere** (`WorkingRow.words`: the Mac header,
+  iPhone's working row, the ⌥Space panel). The owner, on the reasoning line that wrapped above the
+  Mac's box: it "doesn't feel like it's providing any value"; "some indicator that work is
+  actually happening is good" (December 2026). So no text the model, a tool or the gateway wrote
+  reaches it: not `live.thought`, not `live.status` (ours while Hermes summarises, otherwise
+  Hermes's wait line, matched only by its start and then in the provider's or the error's words),
+  not a tool's kind, not the mood, and no "Thinking…". "Waiting on you" went too: a card waiting
+  is the sidebar's Needs You. The Advanced view's activity lines still name each step. The Mac
+  header's line is always there (Online at rest), so the name doesn't move. Stop is the box's
+  corner button for the whole reply, draft or not. Rooms keep their plain Stop and their own
+  "X is replying…" rows, which never read the reasoning.
 
 ## Reply times
 
@@ -1071,8 +1080,11 @@ read at Hermes `2bd378ed1b`.
   Only the Advanced view shows it, as what the Bot did on the way.
 - **Cached, and carried over a reload by the reply's words and time** (`ReturnPoint`), as the
   Stopped line is. A running turn's clock isn't cached: a relaunch can't follow it.
-- **The working line moves every 5 s** (`ReplyElapsed`, a `TimelineView` round the time alone), and
-  stands still with the pulse in a window nobody can see. It says nothing for the first 5 s.
+- **A running reply's time is whole minutes** ("Working · 1m" … "59m", "1h", "1h 5m"), and nothing
+  for its first minute (the owner's call, December 2026). `ReplyElapsed` and the Mac header read
+  `ElapsedMinutes`, a `TimelineView` schedule that changes on each whole minute since the reply
+  began, around the time alone: one redraw a minute, where it was one every 5 s. It stands still
+  in a window nobody can see.
 - **Rooms count each member's running turn from `member_activity.started_at`,** Unix seconds, read
   with the status. A finished room reply gets no line: a room's transcript holds members' replies,
   not their steps, and nothing pairs a reply with its start. A `started_at` more than a minute ahead
@@ -1391,7 +1403,7 @@ read at Hermes `2bd378ed1b`.
   - Mac: the row stays pinned until you move the chat, the keys and VoiceOver included, so a message
     above it growing can't push the line down. When the content, with the space kept under it,
     ends too soon below the row, the chat goes to the end.
-  - Mac: the label sits about 12 pt under what covers the top, the header's fade or a bar pinned under
+  - Mac: the label sits about 12 pt under what covers the top, the header's hairline or a bar pinned under
     it, worked out each time the row is placed, so a bar that comes or goes keeps the rule.
   - Not covered on the Mac: a chat that catches up instead of loading in full ends at the end, as
     before.

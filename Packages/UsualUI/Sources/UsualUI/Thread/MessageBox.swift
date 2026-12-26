@@ -55,11 +55,11 @@ struct MessageBox: View {
     var approvalKeys: ApprovalKeys?
     let send: (String) -> Void
     let stop: () -> Void
+    /// Mac chat: while a reply runs Stop is the corner button, draft or not (`macStop`). A room
+    /// keeps its plain Stop for an empty box.
+    var stopsInCorner = false
     /// The time, for the moment after a menu pick (`pickedAt`); tests stop it.
     var now: () -> Date = { .now }
-    /// Mac chat: the working words for the line above the box. Rooms, iPhone and the panel leave
-    /// it `nil`.
-    var replyWords: WorkingRow.Words? = nil
 
     #if os(macOS)
         @AppStorage(AppPreferences.commandReturnKey) private var commandReturn = false
@@ -135,8 +135,6 @@ struct MessageBox: View {
         @State private var keptPress: NSEvent?
         @State private var boxView = ViewProbe.Box()
         @Environment(\.composerStack) private var composerStack
-        /// Height of the reply line above the box, so the conversation keeps that room.
-        @State private var replyLineHeight: CGFloat = 32
     #endif
     /// Mac: the draft had wrapped before this take, so the box stays open after it.
     @State private var wrappedBeforeTake = false
@@ -168,14 +166,14 @@ struct MessageBox: View {
         private static let fontSize: CGFloat = 18
         private static let fieldPadding: CGFloat = 6
     #else
-        private static let macButtonSize: CGFloat = 30
+        private static let macButtonSize: CGFloat = 34
         /// Grows with the window's zoom, as the header's buttons do.
         private var buttonSize: CGFloat { Theme.zoomed(Self.macButtonSize, for: dynamicTypeSize) }
         /// Two rows at rest: the text, then `+` and the corner button.
         private static let inset: CGFloat = 8
         private static let fontSize: CGFloat = 15
         private static let fieldPadding: CGFloat = 4
-        private static let restHeight: CGFloat = 84
+        private static let restHeight: CGFloat = 88
         private static let textLeading: CGFloat = 16
         private static let buttonBottom: CGFloat = 10
     #endif
@@ -322,21 +320,11 @@ struct MessageBox: View {
 
     var body: some View {
         // One container: the menus above the box, the box and its glass buttons are drawn together.
-        GlassEffectContainer(spacing: 0) { stack }
+        GlassEffectContainer(spacing: 0) { stack.testFrame("messageBox") }
             #if os(macOS)
                 .opacity(editorOpen ? 0 : 1)
                 .allowsHitTesting(!editorOpen)
                 .accessibilityHidden(editorOpen)
-            #endif
-            #if os(macOS)
-                // The words wrap, so the line's height is measured rather than fixed.
-                .padding(.top, replyWords != nil && isRunning ? replyLineHeight : 0)
-                .overlay(alignment: .top) {
-                    if let words = replyWords, isRunning {
-                        ReplyLine(words: words)
-                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { replyLineHeight = $0 }
-                    }
-                }
             #endif
             // The box stays as you switch chats: the next one's text and buttons come without a morph.
             .transaction(value: conversation) { $0.animation = nil }
@@ -1220,58 +1208,100 @@ struct MessageBox: View {
     }
 
     @ViewBuilder private var sendButton: some View {
-        if attaching?.isUploading == true || voiceNotes.isSending {
-            ProgressView()
-                .controlSize(.small)
-                .frame(width: buttonSize, height: buttonSize)
-                .accessibilityLabel(Text("Uploading"))
-        } else if isRunning, hasNothingToSay, !hasAttachments, !dictation.isActive {
-            // iPhone: the one thing to press while a reply runs, so in the Bot's colour.
-            #if os(iOS)
-                RoundButton(systemImage: "stop.fill", label: stopLabel, action: stop)
-            #else
+        #if os(macOS)
+            if stopsInCorner {
+                // A chat: while a reply runs, Stop holds the corner, and what you'd send sits left
+                // of it.
+                HStack(spacing: 6) {
+                    if isUploading {
+                        uploadingSpinner
+                    } else if inCall && !isRunning || !hasNothingToSay || hasAttachments || dictation.isActive {
+                        submitButtons
+                    }
+                    if isRunning { macStop }
+                }
+            } else if isUploading {
+                uploadingSpinner
+            } else if isRunning, hasNothingToSay, !hasAttachments, !dictation.isActive {
+                // A room: a plain Stop while the box is empty; with a draft, Send takes its place
+                // and ⌘. still stops.
                 RoundButton(
                     systemImage: "stop.fill", label: stopLabel, shortcut: .stop.spoken(), prominent: false, action: stop
                 )
                 .testFrame("boxStop")
-            #endif
-        } else if !inCall, hasNothingToSay, !hasAttachments, !dictation.isActive {
-            // iPhone: in a chat, the call button holds the spot Send takes over once there's
-            // something to send. The Mac starts a call from the Bot's profile, and the mic holds
-            // this spot while the box is empty, then sits left of Send.
-            #if os(iOS)
+            } else if !inCall, hasNothingToSay, !hasAttachments, !dictation.isActive {
+                // The mic holds this spot while the box is empty.
+            } else {
+                submitButtons
+            }
+        #else
+            if isUploading {
+                uploadingSpinner
+            } else if isRunning, hasNothingToSay, !hasAttachments, !dictation.isActive {
+                // iPhone: the one thing to press while a reply runs, so in the Bot's colour.
+                RoundButton(systemImage: "stop.fill", label: stopLabel, action: stop)
+            } else if !inCall, hasNothingToSay, !hasAttachments, !dictation.isActive {
+                // iPhone: in a chat, the call button holds the spot Send takes over once there's
+                // something to send.
                 if let startCall, !isRunning {
                     CallStartButton(action: startCall)
                         .testFrame("call")
                 }
-            #endif
-        } else {
-            // While you dictate Send stays: it stops and sends what you said (`sendOnceHeard`).
-            // With files during a reply there's no steering: Queue is the one way they go.
-            let queuesOnly = queue != nil && isRunning && hasAttachments && !pastesGoAsText
-            HStack(spacing: 6) {
-                if queue != nil {
-                    RoundButton(
-                        systemImage: "text.line.last.and.arrowtriangle.forward",
-                        label: String(localized: "Queue"),
-                        help: dictation.isActive
-                            ? String(localized: "Stops dictation, then queues your message for when this reply ends")
-                            : String(localized: "Sends when this reply ends"),
-                        shortcut: queueShortcut, prominent: queuesOnly, dimsWhenOff: true,
-                        pressed: dictation.sending == true, spins: true, inTake: dictation.isActive
-                    ) { submit(queueing: true) }
-                    .disabled(!canSubmit && dictation.sending != true)
-                }
-                if !queuesOnly {
-                    RoundButton(
-                        systemImage: "arrow.up", label: String(localized: "Send"),
-                        help: dictation.isActive ? String(localized: "Stops dictation and sends what you said") : nil,
-                        shortcut: sendShortcut, dimsWhenOff: true, pressed: dictation.sending == false,
-                        spins: true, inTake: dictation.isActive
-                    ) { submit() }
-                    .disabled(!canSubmit && dictation.sending != false)
-                    .testFrame("send")
-                }
+            } else {
+                submitButtons
+            }
+        #endif
+    }
+
+    private var isUploading: Bool { attaching?.isUploading == true || voiceNotes.isSending }
+
+    private var uploadingSpinner: some View {
+        ProgressView()
+            .controlSize(.small)
+            .frame(width: buttonSize, height: buttonSize)
+            .accessibilityLabel(Text("Uploading"))
+    }
+
+    #if os(macOS)
+        /// The box's corner while a reply runs, with or without a draft: a filled disc in ink, the
+        /// size of Send. The menu bar's ⌘. stops too (`stopReply`).
+        private var macStop: some View {
+            RoundButton(
+                systemImage: "stop.fill", label: String(localized: "Stop"), help: stopLabel,
+                shortcut: .stop.spoken(), prominent: false, fill: Theme.primary, ink: Theme.primaryInk,
+                scale: 14, action: stop
+            )
+            .testFrame("boxStop")
+        }
+    #endif
+
+    @ViewBuilder private var submitButtons: some View {
+        // While you dictate Send stays: it stops and sends what you said (`sendOnceHeard`).
+        // With files during a reply there's no steering: Queue is the one way they go.
+        let queuesOnly = queue != nil && isRunning && hasAttachments && !pastesGoAsText
+        HStack(spacing: 6) {
+            if queue != nil {
+                RoundButton(
+                    systemImage: "text.line.last.and.arrowtriangle.forward",
+                    label: String(localized: "Queue"),
+                    help: dictation.isActive
+                        ? String(localized: "Stops dictation, then queues your message for when this reply ends")
+                        : String(localized: "Sends when this reply ends"),
+                    shortcut: queueShortcut, prominent: queuesOnly, dimsWhenOff: true,
+                    pressed: dictation.sending == true, spins: true, inTake: dictation.isActive
+                ) { submit(queueing: true) }
+                .disabled(!canSubmit && dictation.sending != true)
+                .testFrame("queue")
+            }
+            if !queuesOnly {
+                RoundButton(
+                    systemImage: "arrow.up", label: String(localized: "Send"),
+                    help: dictation.isActive ? String(localized: "Stops dictation and sends what you said") : nil,
+                    shortcut: sendShortcut, dimsWhenOff: true, pressed: dictation.sending == false,
+                    spins: true, inTake: dictation.isActive
+                ) { submit() }
+                .disabled(!canSubmit && dictation.sending != false)
+                .testFrame("send")
             }
         }
     }
@@ -1920,15 +1950,21 @@ private struct RoundButton: View {
     var spins = false
     /// A take is running: Send and Queue come and go at once (`TakeSwap`), not with `main`'s fade.
     var inTake = false
+    /// The circle and symbol in colours of their own: the Mac's Stop, ink with a square in the
+    /// pane's colour.
+    var fill: Color?
+    var ink: Color?
+    var scale: CGFloat = 12
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             ComposerGlyph(
-                systemImage: systemImage, scale: 12, weight: .bold, prominent: prominent, spinning: pressed && spins)
+                systemImage: systemImage, scale: scale, weight: .bold, prominent: prominent,
+                spinning: pressed && spins, ink: ink)
         }
-        .composerGlass(prominent: prominent)
+        .composerGlass(prominent: prominent, fill: fill)
         // The bar's Send and its spinner are two buttons: the glass style would fade one into the other.
         .modifier(SpinSwap(on: spins, spinning: pressed && spins, inTake: inTake))
         .opacity(prominent && dimsWhenOff && !isEnabled ? 0.4 : 1)

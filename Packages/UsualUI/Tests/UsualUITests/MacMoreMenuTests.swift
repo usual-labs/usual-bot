@@ -6,7 +6,8 @@
     @testable import HermesKit
     @testable import UsualUI
 
-    /// Mac: only the name is over a chat, in a capsule. The call, Find, and the Bot's computer,
+    /// Mac: a chat's header is a solid bar with only the name in it, at the left. The call, Find,
+    /// and the Bot's computer,
     /// browser and terminal are buttons in its profile, which act on the chat beside it, and items
     /// in the name's menu, Voice Call first; a room's menu has no call.
     /// Fake ears hear a take started from the box, never the microphone.
@@ -30,6 +31,11 @@
         private let ears = TestEars()
         private let frames = Frames()
         private let controls = ChatControls()
+        private let profile = Presses()
+
+        @MainActor final class Presses {
+            var count = 0
+        }
         private let window = FocusWindow.make(width: 900, height: 700, style: [.borderless])
         private let host = NSHostingView(rootView: AnyView(EmptyView()))
 
@@ -72,8 +78,10 @@
         private func chatPane(hasProfile: Bool = true) throws -> some View {
             let contact = try atlas()
             let thread = model.thread(for: contact)
+            let profile = profile
             return ThreadPane(
-                contact: contact, members: [], thread: thread, toggleProfile: hasProfile ? {} : nil
+                contact: contact, members: [], thread: thread,
+                toggleProfile: hasProfile ? { profile.count += 1 } : nil
             )
             .environment(\.chatControls, controls)
             .environment(\.screens, model)
@@ -129,28 +137,53 @@
 
         private static let actions = ["more", "voiceCall", "findInChat", "computer", "browser", "terminal"]
 
-        @Test(arguments: [true, false]) func onlyTheNameIsOverAChat(hasProfile: Bool) async throws {
-            show(try chatPane(hasProfile: hasProfile))
+        /// The solid bar: 60 pt with the name block on its left, 20 pt in, or past the window's
+        /// buttons in a chat's own window; nothing else in it.
+        private func expectTheBar(nameAt leading: CGFloat) throws {
+            let header = try #require(frames.each["header"], "no header in \(frames.each.keys.sorted())")
+            let name = try #require(frames.each["name"], "no name in \(frames.each.keys.sorted())")
+            #expect(header.minY == 0 && header.height == ThreadPane.headerHeight, "\(header)")
+            #expect(header.width == 900, "\(header)")
+            #expect(abs(name.minX - leading) <= 0.5, "\(name)")
+            #expect(abs(name.midY - header.midY) <= 0.5, "name \(name) header \(header)")
+            // The name block is as wide as what it says: the rest of the bar is the window's.
+            #expect(name.maxX < 300, "\(name)")
+            #expect(Self.actions.filter { frames.each[$0] != nil } == [])
+        }
+
+        @Test(arguments: [true, false]) func theBarHoldsOnlyTheNameAtTheLeft(hasProfile: Bool) async throws {
+            show(try chatPane(hasProfile: hasProfile).environment(\.isOwnChatWindow, !hasProfile))
             let contact = try atlas()
             // The pane asks what the Bot has; the buttons would show once it knows.
             try await wait("the chat to lay out") {
                 frames.each["attach"] != nil && model.screen(for: contact).hasScreen
                     && model.browser(for: contact).isAvailable
             }
-            let name = try #require(frames.each["name"], "no name in \(frames.each.keys.sorted())")
-            // Its own size: with a style a menu ignores, AppKit adds a grey box round it.
-            #expect(name.height == ThreadPane.barItemHeight, "\(name)")
-            #expect(abs(name.midX - 450) <= 1, "\(name)")
-            #expect(Self.actions.filter { frames.each[$0] != nil } == [])
+            try expectTheBar(nameAt: hasProfile ? ThreadPane.contentMargin : ThreadPane.ownWindowLeading)
         }
 
-        @Test func onlyTheNameIsOverARoom() async throws {
+        @Test func aRoomHasTheSameBar() async throws {
             show(try roomPane())
             try await wait("the room to lay out") { frames.each["attach"] != nil }
-            let name = try #require(frames.each["name"], "no name in \(frames.each.keys.sorted())")
-            #expect(name.height == ThreadPane.barItemHeight, "\(name)")
-            #expect(abs(name.midX - 450) <= 1, "\(name)")
-            #expect(Self.actions.filter { frames.each[$0] != nil } == [])
+            try expectTheBar(nameAt: ThreadPane.contentMargin)
+        }
+
+        /// A click on the name opens the profile; one in the bar's empty part does nothing, as that
+        /// part is left to the window.
+        @Test func onlyTheNameTakesAClickInTheBar() async throws {
+            show(try chatPane())
+            try await wait("the chat to lay out") { frames.each["attach"] != nil && frames.each["header"] != nil }
+            let header = try #require(frames.each["header"])
+            frames.each["empty"] = CGRect(x: header.maxX - 200, y: header.minY + 10, width: 40, height: 40)
+            // What the click set off is queued before the block queued after it: the name's action
+            // waits one turn of the main queue (`macAction`).
+            let done = Presses()
+            try click("empty")
+            DispatchQueue.main.async { DispatchQueue.main.async { DispatchQueue.main.async { done.count = 1 } } }
+            try await wait("the empty click to be handled") { done.count == 1 }
+            #expect(profile.count == 0, "the bar's empty part took a click")
+            try click("name")
+            try await wait("the profile to open") { profile.count == 1 }
         }
 
         @Test func theNamesMenuStartsWithVoiceCallAndARoomsHasNone() async throws {

@@ -15,6 +15,24 @@ enum ReplyTimeWords {
         format(seconds, width: .wide)
     }
 
+    /// A running reply's time, in whole minutes: nothing for its first minute, then "1m", "59m",
+    /// "1h", "1h 5m".
+    static func elapsed(_ seconds: TimeInterval) -> String? {
+        minutes(seconds, width: .narrow)
+    }
+
+    /// The same as VoiceOver reads it: "12 minutes", "1 hour, 5 minutes".
+    static func spokenElapsed(_ seconds: TimeInterval) -> String? {
+        minutes(seconds, width: .wide)
+    }
+
+    private static func minutes(_ seconds: TimeInterval, width: Duration.UnitsFormatStyle.UnitWidth) -> String? {
+        let minutes = Int(max(seconds, 0) / 60)
+        guard minutes > 0 else { return nil }
+        return Duration.seconds(minutes * 60)
+            .formatted(.units(allowed: [.hours, .minutes], width: width, maximumUnitCount: 2))
+    }
+
     static func steps(_ count: Int) -> String {
         String(AttributedString(localized: "^[\(count) step](inflect: true)").characters)
     }
@@ -113,8 +131,8 @@ private struct ReplyStepRow: View {
     }
 }
 
-/// How long the running reply has gone, after the working words: "· 12s". It moves on every
-/// few seconds, not every second, and stands still where nobody can see it.
+/// How long the running reply has gone, after the working words: "· 12m". It changes once a
+/// minute, on the minute the reply began, and stands still where nobody can see it.
 struct ReplyElapsed: View {
     let since: Date
     @Environment(\.motionPaused) private var motionPaused
@@ -124,26 +142,40 @@ struct ReplyElapsed: View {
         if motionPaused || !sight.isShown {
             label(at: .now)
         } else {
-            TimelineView(.periodic(from: since, by: Self.pace)) { context in
+            TimelineView(ElapsedMinutes(since: since)) { context in
                 label(at: context.date)
             }
         }
     }
 
-    /// Seconds between updates. Only this text redraws, not the conversation.
-    static let pace: TimeInterval = 5
-
     @ViewBuilder private func label(at date: Date) -> some View {
         let seconds = date.timeIntervalSince(since)
-        // The first few seconds go unsaid: a time starting at 0 reads as a stalled clock.
-        if seconds >= Self.pace {
-            Text(verbatim: "· " + ReplyTimeWords.shown(seconds))
+        // The first minute goes unsaid: a time starting at 0 reads as a stalled clock.
+        if let shown = ReplyTimeWords.elapsed(seconds) {
+            Text(verbatim: "· " + shown)
                 .scaledFont(size: 13)
                 .foregroundStyle(Theme.secondaryInk)
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()
-                .accessibilityLabel(ReplyTimeWords.spoken(seconds))
+                .accessibilityLabel(ReplyTimeWords.spokenElapsed(seconds) ?? "")
         }
+    }
+}
+
+/// Now, then each whole minute after `since`: when a running reply's time changes. Only the
+/// text that reads it redraws.
+struct ElapsedMinutes: TimelineSchedule {
+    let since: Date
+
+    func entries(from start: Date, mode: TimelineScheduleMode) -> some Sequence<Date> {
+        let next = Self.nextChange(after: start, since: since)
+        return sequence(first: start) { $0 < next ? next : $0.addingTimeInterval(60) }
+    }
+
+    /// The first whole minute since `since` that's later than `date`.
+    static func nextChange(after date: Date, since: Date) -> Date {
+        let gone = max(date.timeIntervalSince(since), 0)
+        return since.addingTimeInterval((gone / 60).rounded(.down) * 60 + 60)
     }
 }

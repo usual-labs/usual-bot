@@ -241,34 +241,18 @@ struct WorkingRow: View {
     }
 
     /// Shown while the reply's words come in: the reply itself shows whole when it's done.
-    nonisolated static var typing: String { String(localized: "Typing…") }
+    nonisolated static var typing: String { String(localized: "Typing") }
+    /// Anything else while a reply runs.
+    nonisolated static var working: String { String(localized: "Working") }
 
     nonisolated static func text(for state: ThreadState) -> String { words(for: state).text }
 
-    /// What the turn is doing, for a chat that shows no reply being written: a wait or the
-    /// agent's reasoning first, then the kind of tool running, then the face and verb Hermes
-    /// picked for this model call.
+    /// What a running reply shows, everywhere it shows (the Mac header, iPhone's working row, the
+    /// ⌥Space panel): "Typing", or "Working" with how long it has gone. Two words, so nothing the
+    /// model, a tool or the gateway wrote reaches it: not the reasoning, a wait line, a tool's kind
+    /// or Hermes's mood (the owner's call, December 2026). The Advanced view's steps say the rest.
     nonisolated static func words(for state: ThreadState) -> Words {
-        var words = activity(in: state)
-        words.since = state.replyBegan
-        return words
-    }
-
-    private nonisolated static func activity(in state: ThreadState) -> Words {
-        if !state.draft.isEmpty { return Words(text: typing) }
-        if let said = state.live.status ?? state.live.thought { return Words(text: said) }
-        if case .activity(let steps) = state.items.last?.content,
-            let step = steps.last(where: { $0.state == .running })
-        {
-            // ellipsis: a step still running ("Reading a file…").
-            return Words(text: String(localized: "\(ActivitySummary.doing(step.name))…"))
-        }
-        if let mood = state.live.mood {
-            // ellipsis: still going on, Hermes's verb ("pondering…").
-            let verb = String(localized: "\(mood.verb)…")
-            return Words(text: [mood.face, verb].compactMap(\.self).joined(separator: " "), spoken: verb)
-        }
-        return Words(text: String(localized: "Thinking…"))
+        state.draft.isEmpty ? Words(text: working, since: state.replyBegan) : Words(text: typing)
     }
 }
 
@@ -289,28 +273,6 @@ struct WorkingWords: View {
         Text(text).scaledFont(size: 13).lineLimit(1, accessibility: 3).foregroundStyle(Theme.secondaryInk)
     }
 }
-
-#if os(macOS)
-    /// Mac chat: while a reply runs, what the Bot is doing, over the message box; Stop is in the
-    /// box. The words wrap rather than cut; VoiceOver hears them from the transcript's working row.
-    struct ReplyLine: View {
-        let words: WorkingRow.Words
-
-        var body: some View {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(words.text)
-                    .scaledFont(size: 13)
-                    .foregroundStyle(Theme.secondaryInk)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let since = words.since { ReplyElapsed(since: since) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityHidden(true)
-            .zoomedFrame(minHeight: 32)
-            .testFrame("replyLine")
-        }
-    }
-#endif
 
 extension EnvironmentValues {
     /// The conversation sits on glass (the ⌥Space panel) rather than on the chat's pane.

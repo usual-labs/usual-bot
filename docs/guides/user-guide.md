@@ -321,17 +321,16 @@ open it with ⌥⌘E while the box has focus, or from File › Open in Editor. T
 box if you close the editor. Send in the editor sends as the box does, and queues while a reply
 runs. Past eight lines the box scrolls, with a thin indicator so you can see where you are.
 
-A reply shows whole once the Bot has written it, with "Typing…" under the last message meanwhile, and has
+A reply shows whole once the Bot has written it, with "Typing" under the last message meanwhile, and has
 Markdown, code blocks you can copy, tables, diagrams and maths (below). In the Advanced view, while
 the Bot uses tools, one line such as "Forge edited a file and ran a command" sums them up; click it
 to see each step. The Simple view leaves out those lines, to-do lists, helpers and the approvals you
 answered: messages, Bots talking to each other and routines' results stay. While a Bot works, the line under the last message says
-what kind of tool it's using ("Reading…", "Running a command…") or, between steps, the face and
-word Hermes picked, such as "(¬‿¬) pondering…". A wait on the provider or the Bot's own reasoning
-shows first.
+**Working**, and **Typing** once its reply is coming in. The Advanced view's lines say what each
+step was.
 
-Once a reply has run a few seconds, that line also says how long it has been going, such as
-"Running a command… · 25s". It moves on every few seconds rather than ticking. In a room, each
+Once a reply has run a minute, that line also says for how long, in whole minutes, such as
+"Working · 2m" or "Working · 1h 5m". In a room, each
 Bot's "is replying…" line says the same, where the gateway says when its turn began. When the reply
 is done, a quiet line under it says how many steps (tool calls) it took and how long, such as
 "6 steps · 46s". Click it to see each step with its own time, and each stretch of thinking. Replies
@@ -485,8 +484,9 @@ sending also puts the keyboard away; tap the message box to write again.
   app downloads each file before it plays and deletes the copies when you sign out or quit; a file
   that isn't downloaded yet while you're offline says so. Types this device can't play (such as
   WebM) can still be shared.
-- **While the Bot works.** The line above the box says what it's doing: reading, running a
-  command, waiting on its provider or summarising the chat. In the Advanced view, if it
+- **While the Bot works.** It says **Working**, or **Typing** once its reply is coming in, and after
+  a minute for how long, such as "Working · 2m". On the Mac that's the line under the Bot's name at
+  the top of the chat; on iPhone it's the line under your message. In the Advanced view, if it
   keeps a to-do list or hands work to helpers, a line such as "2 of 5 done" or "2 helpers working" shows that; click it to
   see each one. A helper left working in the background stays listed after the reply until it
   finishes, and the Bot's row in the list says how many helpers are working.
@@ -503,9 +503,9 @@ sending also puts the keyboard away; tap the message box to write again.
   machine, so they can't be opened from the app. A detached checkout says "Detached". Rooms
   don't show branches.
 - **Stop and steer.** While a reply runs, the send button becomes Stop, and ⌘. stops it even once
-  you've started typing (on the Mac it's also View ▸ Stop Reply). On the Mac a line above a chat's
-  box says what the Bot is doing and for how long. Or just send another message: it steers the
-  running turn instead of waiting for it.
+  you've started typing (on the Mac it's also View ▸ Stop Reply). On the Mac, Stop stays in the
+  box's corner while you type, with the mic, Queue and Send beside it. Or just send another
+  message: it steers the running turn instead of waiting for it.
 - **Queue a message for later.** To have a message wait instead, type it while a reply runs and
   choose **Queue** beside Send (on the Mac, ⌥Return). It's sent as a message of its own when the
   reply ends, and several go one after another, in order. Queued messages wait above the message

@@ -311,32 +311,42 @@ struct RoutineStatusTests {
 }
 
 struct WorkingRowTests {
-    @Test func aReplyComingInSaysItsBeingTyped() {
-        var state = ThreadState()
-        state.sendLocally("Hi")
-        #expect(WorkingRow.text(for: state) == "Thinking…")
-        state.apply(GatewayEvent(type: "message.delta", sessionID: "s1", seq: nil, payload: ["text": "Hel"]))
-        #expect(WorkingRow.text(for: state) == "Typing…")
-    }
-
     private func event(_ type: String, _ payload: JSONValue) -> GatewayEvent {
         GatewayEvent(type: type, sessionID: "s1", seq: nil, payload: payload)
     }
 
-    @Test func saysWhatKindOfToolRunsAndHermesMoodBetweenTools() {
+    /// Whatever the turn is doing, a running reply says "Working", or "Typing" while its words come
+    /// in: never the reasoning, a wait line, a tool's kind or Hermes's mood.
+    @Test func aRunningReplyIsWorkingOrTyping() {
         var state = ThreadState()
         state.sendLocally("Hi")
+        let began = state.replyBegan
+        var seen: [String] = []
+        func look() {
+            let words = WorkingRow.words(for: state)
+            seen.append(words.text)
+            #expect(words.spoken == nil)
+            #expect(words.since == (words.text == "Typing" ? nil : began))
+        }
+        look()
         state.apply(event("thinking.delta", ["text": "(¬‿¬) pondering..."]))
-        // VoiceOver hears the verb without the face.
-        #expect(WorkingRow.words(for: state) == .init(text: "(¬‿¬) pondering…", spoken: "pondering…"))
-        state.apply(event("tool.start", ["tool_id": "1", "name": "read_file", "context": "notes.md"]))
-        #expect(WorkingRow.text(for: state) == "Reading…")
-        state.apply(event("tool.complete", ["tool_id": "1"]))
-        #expect(WorkingRow.text(for: state) == "Thinking…")
-        state.apply(event("thinking.delta", ["text": "(◔_◔) mulling..."]))
+        #expect(state.live.mood != nil)
+        look()
         state.apply(event("reasoning.delta", ["text": "Check the logs next."]))
-        #expect(WorkingRow.text(for: state) == "Check the logs next.")
+        #expect(state.live.thought != nil)
+        look()
         state.apply(event("thinking.delta", ["text": "⏳ Still waiting on the provider (30s)"]))
-        #expect(WorkingRow.text(for: state) == "Still waiting on the provider (30s)")
+        #expect(state.live.status != nil)
+        look()
+        state.apply(event("status.update", ["kind": "compacting"]))
+        look()
+        state.apply(event("tool.start", ["tool_id": "1", "name": "read_file", "context": "notes.md"]))
+        state.apply(event("reasoning.delta", ["text": "Now the notes."]))
+        look()
+        state.apply(event("tool.complete", ["tool_id": "1"]))
+        look()
+        state.apply(event("message.delta", ["text": "Hel"]))
+        look()
+        #expect(seen == Array(repeating: "Working", count: seen.count - 1) + ["Typing"], "\(seen)")
     }
 }

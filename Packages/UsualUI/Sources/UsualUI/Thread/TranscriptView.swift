@@ -456,7 +456,7 @@ struct TranscriptView: View, @MainActor Equatable {
         }
     }
 
-    /// Mac chat: the reply line above the box says this, so the row isn't drawn. VoiceOver still
+    /// Mac chat: the line under the Bot's name says this, so the row isn't drawn. VoiceOver still
     /// reads it here. iPhone and the panel keep the row.
     @ViewBuilder private func workingRow(_ working: WorkingRow.Words) -> some View {
         #if os(macOS)

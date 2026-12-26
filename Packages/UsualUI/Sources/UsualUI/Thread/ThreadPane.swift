@@ -26,18 +26,17 @@ struct ThreadPane: View {
     #else
         static let composerMargin: CGFloat = 20
         static let contentMargin: CGFloat = 20
-        /// The name's capsule, the side panels' round buttons and the sidebar's footer items are all
-        /// this tall, so the window's controls read as one set. The message box is roomier
+        /// The side panels' round buttons and the sidebar's footer items are all this tall, so the
+        /// window's controls read as one set. The message box is roomier
         /// (`MessageBox`).
         static let barItemHeight: CGFloat = 36
         /// How far those controls keep from the window's top and bottom edges: the name's below
         /// the top, on the line of the window buttons; the sidebar footer above the bottom.
         static let barEdgeMargin: CGFloat = 9
-        /// The Mac chat header, its fade below left out: the name's capsule and the room round it.
-        static let headerHeight = barEdgeMargin + barItemHeight + 8
-        /// The name keeps this far from the chat's sides: in a chat's own window, the window's
-        /// buttons are at its left.
-        static let headerSideRoom: CGFloat = 84
+        /// The Mac chat header: a solid bar with the name block on the left.
+        static let headerHeight: CGFloat = 60
+        /// The name's room from the left in a chat's own window, past the window's buttons.
+        static let ownWindowLeading: CGFloat = 84
         /// The message box's distance from the window's bottom edge: more than the footer's, as in
         /// Grok's app, so the box doesn't sit on the edge (December 2026, the developer's call).
         static let composerBottomMargin: CGFloat = 16
@@ -439,19 +438,35 @@ struct ThreadPane: View {
             copyLink: linking.map { linking in { linking.copy(contact.id, message: $0) } })
     }
 
+    /// Mac chat: what a running reply is doing, for the line under the name. A turn waiting on a
+    /// card you answer says so. iPhone keeps its working row in the conversation.
+    private var replyWords: WorkingRow.Words? {
+        #if os(macOS)
+            guard let thread, thread.state.isRunning else { return nil }
+            return WorkingRow.words(for: thread.state)
+        #else
+            nil
+        #endif
+    }
+
     /// The name opens the profile, as a contact's name does in Messages.
     @ViewBuilder private var namePill: some View {
         let note = linkStatus.note(catchingUp: thread?.isCatchingUp ?? false)
         let workingSince = thread?.runningProcesses.map(\.startedAt).min()
+        let reply = replyWords
         if let toggleProfile {
-            NamePill(contact: contact, members: members, note: note, workingSince: workingSince, action: toggleProfile)
-                .accessibilityHint(Text("Shows routines and details"))
-                #if os(macOS)
-                    .tip("Profile", shortcut: TipShortcut("i"), hint: false)
-                    .contextMenu { moreItems }
-                #endif
+            NamePill(
+                contact: contact, members: members, note: note, workingSince: workingSince, reply: reply,
+                action: toggleProfile
+            )
+            .accessibilityHint(Text("Shows routines and details"))
+            #if os(macOS)
+                .tip("Profile", shortcut: TipShortcut("i"), hint: false)
+                .contextMenu { moreItems }
+            #endif
         } else {
-            let pill = NamePill(contact: contact, members: members, note: note, workingSince: workingSince)
+            let pill = NamePill(
+                contact: contact, members: members, note: note, workingSince: workingSince, reply: reply)
             #if os(macOS)
                 // A chat's own window has no profile beside it, so the name opens what's there.
                 Menu {
@@ -686,12 +701,14 @@ struct NamePill: View {
     var note: LinkNote? = nil
     /// When the oldest of the commands the Bot left running started, while any run.
     var workingSince: Date? = nil
+    /// Mac chat: what the running reply is doing (`NameLine.reply`).
+    var reply: WorkingRow.Words? = nil
     var action: (() -> Void)?
     @State private var shownNote: LinkNote?
     @AppStorage(AppPreferences.advancedViewKey) private var advanced = false
 
-    // On iPhone as tall as the bar's glass buttons beside it; on the Mac as tall as the sidebar's
-    // Search and New Room and the side panel's round buttons, on the same line as them.
+    // On iPhone as tall as the bar's glass buttons beside it. On the Mac it's the bar's name block,
+    // as in 0.13.4: a 32 pt avatar, the name in 16 pt semibold and a 12 pt line under it.
     #if os(iOS)
         private static let height: CGFloat = 44
         private static let avatar: CGFloat = 32
@@ -701,13 +718,13 @@ struct NamePill: View {
         private static let leading: CGFloat = 6
         private static let trailing: CGFloat = 18
     #else
-        private static let height = ThreadPane.barItemHeight
-        private static let avatar: CGFloat = 26
-        private static let nameSize: CGFloat = 14
-        private static let noteSize: CGFloat = 11
-        private static let nameWeight: Font.Weight = .medium
-        private static let leading: CGFloat = 5
-        private static let trailing: CGFloat = 16
+        private static let height: CGFloat = 44
+        private static let avatar: CGFloat = 32
+        private static let nameSize: CGFloat = 16
+        private static let noteSize: CGFloat = 12
+        private static let nameWeight: Font.Weight = .semibold
+        private static let leading: CGFloat = 0
+        private static let trailing: CGFloat = 0
     #endif
 
     var body: some View {
@@ -740,7 +757,7 @@ struct NamePill: View {
     }
 
     private var line: NameLine? {
-        NameLine.choose(link: shownNote, workingSince: workingSince, advanced: advanced)
+        NameLine.choose(link: shownNote, reply: reply, workingSince: workingSince, advanced: advanced)
     }
 
     /// On the Mac a click opens or closes the side panel a moment after the button lets go. In the
@@ -773,32 +790,55 @@ struct NamePill: View {
                 case .working(let since):
                     WorkingNameLine(since: since, size: Self.noteSize)
                         .transition(.opacity)
+                case .reply(let words, let since):
+                    #if os(macOS)
+                        ReplyNameLine(words: words, since: since, size: Self.noteSize)
+                            .transition(.opacity)
+                    #endif
                 case nil:
-                    EmptyView()
+                    #if os(macOS)
+                        // The line is always there, so nothing in the bar moves as a reply starts
+                        // or ends.
+                        Text(idleWords)
+                            .scaledFont(size: Self.noteSize)
+                            .foregroundStyle(Theme.secondaryInk)
+                            .lineLimit(1)
+                    #else
+                        EmptyView()
+                    #endif
                 }
             }
         }
         .padding(.leading, Self.leading)
         .padding(.trailing, Self.trailing)
         .zoomedFrame(height: Self.height)
-        .contentShape(Capsule())
-        // Liquid Glass of its own: iOS draws a bar's title item without any, and a plain name
-        // was hard to read over a dark bubble scrolling under it. It answers a press as a button.
-        // Behind the label, not around it: glass recolours what it holds, which turned the
-        // status dot a paler green with a lighter crescent where it caught the glass's light.
-        .background { Color.clear.glassEffect(isPressable ? .regular.interactive() : .regular, in: Capsule()) }
+        #if os(macOS)
+            // Solid, on the bar: avatar, name and line are one target, and the rest of the bar is
+            // free (the window's double-click).
+            .contentShape(Rectangle())
+        #else
+            .contentShape(Capsule())
+            // Liquid Glass of its own: iOS draws a bar's title item without any, and a plain name
+            // was hard to read over a dark bubble scrolling under it. It answers a press as a
+            // button. Behind the label, not around it: glass recolours what it holds, which turned
+            // the status dot a paler green with a lighter crescent where it caught the glass's
+            // light.
+            .background { Color.clear.glassEffect(action != nil ? .regular.interactive() : .regular, in: Capsule()) }
+        #endif
         .accessibilityElement(children: .combine)
         .testFrame("name")
     }
 
-    /// It opens something: the Mac's is a button or, in a chat's own window, a menu.
-    private var isPressable: Bool {
-        #if os(macOS)
-            true
-        #else
-            action != nil
-        #endif
-    }
+    #if os(macOS)
+        /// The line at rest, as 0.13.4's bar had it: a Bot is Online; a room says how many Bots it
+        /// has.
+        private var idleWords: String {
+            switch contact.kind {
+            case .agent: String(localized: "Online")
+            case .room: String(AttributedString(localized: "^[\(members.count) Bot](inflect: true)").characters)
+            }
+        }
+    #endif
 }
 
 private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
@@ -814,8 +854,9 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     /// Mac: whether a bar shows over the message box, and whose box it is (`showsOverComposer`).
     @State private var barsOverComposer: ShowsOverComposer.Value?
     #if os(macOS)
-        /// Mac: how far down the header's fade reaches (`HeaderFade`).
+        /// Mac: how far down the header reaches (`HeaderFade`).
         @State private var fade = HeaderFade()
+        @Environment(\.isOwnChatWindow) private var isOwnWindow
         /// Mac: the message box and the bars over it, for the call tray's `PointerHold`.
         @State private var composerStack = ViewProbe.Box()
     #endif
@@ -877,39 +918,43 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
     }
 
     #if os(macOS)
-        /// The name floats over the conversation, which scrolls under it and under the message box.
-        /// It sits on `HeaderGlass`, as the sidebar's top does; the message box and the bars above
-        /// it sit on `ComposerFloor`. Not a window toolbar item: those centre on the window, not
-        /// the chat beside the sidebar (see known issues).
+        /// The name block sits on a solid bar, its avatar 20 pt into the pane, with a hairline under
+        /// it; the conversation ends there, and never passes under the name (legibility over
+        /// glass, the developer's call, December 2026). Nothing else is in the bar: the chat's
+        /// actions are in the profile the name opens, and the rest of the bar is left free of hit
+        /// targets. The message box and the bars above it sit on `ComposerFloor`. Not window
+        /// toolbar items: those centre on the window, not the chat beside the sidebar (see known
+        /// issues).
         ///
         /// The message box is drawn over the conversation, and only its height reaches it: as a bar
         /// it was measured again on every switch, and its height changes from chat to chat, which
         /// laid out every kept chat beneath it again too. Each conversation leaves room for its own
-        /// chat's box (`ComposerRooms`). The header keeps its bar: it's as tall in every chat, and
-        /// its soft edge is the bar's.
+        /// chat's box (`ComposerRooms`). The header keeps its bar: it's as tall in every chat.
         private func macBars(_ conversation: some View, @ViewBuilder bottom: () -> some View) -> some View {
             conversation
                 .environment(\.composerRoom, composer)
                 .environment(\.headerFade, fade)
-                // Not clipped: the glass reaches past the bar.
+                // Not clipped: the name stays at the pane's edge while the chat slides beside a panel.
                 .paneBar(edge: .top, clips: false) {
                     top
-                        .padding(.horizontal, ThreadPane.headerSideRoom)
-                        .frame(maxWidth: .infinity)
-                        .slidesWithPaneCentre()
-                        // On the line of the window buttons and the sidebar's.
-                        .padding(.top, ThreadPane.barEdgeMargin)
-                        .padding(.bottom, 8)
+                        .staysAtPaneLeadingEdge()
+                        // In a chat's own window the window's buttons are at its left.
+                        .padding(.leading, isOwnWindow ? ThreadPane.ownWindowLeading : ThreadPane.contentMargin)
+                        .padding(.trailing, ThreadPane.contentMargin)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .zoomedFrame(height: ThreadPane.headerHeight)
                         .onGeometryChange(for: CGFloat.self) {
-                            $0.frame(in: .named(HeaderGlass.space)).maxY + HeaderGlass.fade
+                            $0.frame(in: .named(HeaderGlass.space)).maxY
                         } action: { [fade] in
                             fade.end = $0
                         }
-                        .background {
-                            HeaderGlass(ground: Theme.pane)
-                                .padding(.bottom, -HeaderGlass.fade)
-                                .padding(.horizontal, -HeaderGlass.sideRoom)
-                        }
+                        // Its empty part is the title bar's: a double-click there zooms or minimises.
+                        // Over the fill, which the hosting view otherwise answered for, and under
+                        // the name, which keeps its clicks (as 0.13.4's solid bar didn't).
+                        .titleBarBackground()
+                        .background(Theme.pane)
+                        .overlay(alignment: .bottom) { SlidingHairline() }
+                        .testFrame("header")
                 }
                 .overlay(alignment: .bottom) {
                     // Measured with the chat it was built for, as one value (`ComposerMeasure`).
@@ -924,7 +969,8 @@ private struct ChatBars<Top: View, Actions: View, Bottom: View>: ViewModifier {
                     .frame(maxWidth: .infinity)
                     .composerFloor()
                 }
-                .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+                .scrollEdgeEffectStyle(.hard, for: .top)
+                .scrollEdgeEffectStyle(.soft, for: .bottom)
                 .coordinateSpace(.named(HeaderGlass.space))
         }
     #endif

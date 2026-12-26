@@ -431,8 +431,8 @@ struct DictationStatus: View {
 
     var body: some View {
         // Each state gives way to nothing, so the field keeps its room and nothing overlaps.
-        // 60×18 at the Mac's 30 pt: 60/28 left a fraction the row rounded off, and ViewThatFits
-        // dropped the bars while the slot stayed sized for them.
+        // 68×20 at 34 pt buttons (60×18 at 30), in whole points: 60/28 left a fraction the row
+        // rounded off, and ViewThatFits dropped the bars while the slot stayed sized for them.
         ViewThatFits(in: .horizontal) {
             if dictation.sending != nil {
                 // ellipsis: under way, nothing to press
@@ -443,9 +443,9 @@ struct DictationStatus: View {
                     time(since)
                     DictationWaveform(
                         levels: dictation.levels, transcribing: dictation.state == .transcribing,
-                        height: size * 18 / 30
+                        height: (size * 18 / 30).rounded()
                     )
-                    .frame(width: size * 60 / 30)
+                    .frame(width: (size * 60 / 30).rounded())
                     .testFrame("bars")
                 }
                 .padding(.trailing, Self.stopGap)
