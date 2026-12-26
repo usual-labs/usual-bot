@@ -251,7 +251,11 @@
             #expect(chat.quotes.isEmpty)
         }
 
-        @Test func aLeftwardSwipeStillShowsTimesAndNeverReplies() async throws {
+        /// With Reduce Motion too, as CI's runners have it: there the lift left the times open.
+        @Test(arguments: [false, true])
+        func aLeftwardSwipeStillShowsTimesAndNeverReplies(reduceMotion: Bool) async throws {
+            TimeSwipe.reduceMotionForTests = reduceMotion
+            defer { TimeSwipe.reduceMotionForTests = nil }
             let chat = try await open("forge")
             defer { chat.close() }
             let point = try #require(chat.messagePoint())
