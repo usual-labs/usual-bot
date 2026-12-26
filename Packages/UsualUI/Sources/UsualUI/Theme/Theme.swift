@@ -34,7 +34,8 @@ public enum Theme {
         /// Between your message and the reply, and a reply and your next message. The stack
         /// already leaves 12 pt between rows, so a turn adds this much more.
         static let turnSpacing: CGFloat = 12
-        /// The hover bar under a reply (`MessageRow`), and so the least room there is under one.
+        /// A reply's hover bar (`MessageRow`), and so the least room there is under a reply: a
+        /// narrow chat has it there, and it parts two messages of a run from two paragraphs.
         static let replyBarHeight: CGFloat = 20
         /// What a reply adds to the rows' own spacing for its hover bar to fit under it, whatever
         /// comes next.

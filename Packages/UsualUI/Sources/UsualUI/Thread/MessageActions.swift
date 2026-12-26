@@ -154,23 +154,14 @@ struct MessageRow<Content: View>: View {
 
     @ViewBuilder private var row: some View {
         #if os(macOS)
-            // The bar sits left of your bubble, in a slot beside it, and under a reply, which has
-            // the column's full width: in the gap to what comes next, which the reply makes sure
-            // is tall enough. Never over words. The room is always there, so nothing moves when
-            // the bar appears. Padding and an overlay rather than a stack with a spacer: a stack
-            // measures each message several ways to share out the room, which made opening a long
-            // chat slow.
+            // The bar sits beside the message: left of your bubble, right of a reply's words. Never
+            // over words. The room is always there, so nothing moves when the bar appears. Padding
+            // and an overlay, or a layout that measures the message once (`ReplyBesideBar`), rather
+            // than a stack with a spacer: a stack measures each message several ways to share out
+            // the room, which made opening a long chat slow.
             // The room grows with the zoom, as the bar does: at a fixed width a zoomed-in bar
             // spilled over the bubble.
-            let slot: CGFloat = actions == nil || !isMine ? 0 : barWidth + 6
-            // The whole rectangle answers a right-click, from a background: a content shape on the
-            // message itself would also stop clicks on what reaches past it, as Reply over a
-            // selection's first line does.
-            message
-                .background { Color.clear.contentShape(Rectangle()) }
-                .contextMenu { if let actions { menu(actions) } }
-                .padding(.leading, slot)
-                .overlay(alignment: barAlignment) { placedBar }
+            besideBar
                 // Near the message shows the bar: where the bar goes, hidden bar and all, and a
                 // margin on the outer side. No further above or below, where it would reach the
                 // next message and show two bars at once.
@@ -224,6 +215,29 @@ struct MessageRow<Content: View>: View {
                 }
         #endif
     }
+
+    #if os(macOS)
+        @ViewBuilder private var besideBar: some View {
+            // The whole rectangle answers a right-click, from a background: a content shape on the
+            // message itself would also stop clicks on what reaches past it, as Reply over a
+            // selection's first line does.
+            let message =
+                message
+                .background { Color.clear.contentShape(Rectangle()) }
+                .contextMenu { if let actions { menu(actions) } }
+            if isMine {
+                message
+                    .padding(.leading, actions == nil ? 0 : barWidth + 6)
+                    // Level with the message's middle, not with its reactions' too.
+                    .overlay(alignment: Alignment(horizontal: .leading, vertical: .messageMiddle)) { barSlot }
+            } else {
+                ReplyBesideBar(hasBar: actions != nil, zoom: zoom, underInset: bubbleInset) {
+                    message
+                    barSlot
+                }
+            }
+        }
+    #endif
 
     private var message: some View {
         let found = foundText
@@ -372,24 +386,11 @@ struct MessageRow<Content: View>: View {
     // MARK: Mac: the hover bar
 
     #if os(macOS)
-        private static var defaultBarWidth: CGFloat { 164 }
+        private static var defaultBarWidth: CGFloat { ReplyBesideBar.barWidth }
         @Zoomed private var barWidth: CGFloat = Self.defaultBarWidth
-        /// Under a reply, the gap's height; beside your bubble there's room for more.
+        /// A reply's is no taller than the gap under it, where a narrow chat has it.
         private var defaultBarHeight: CGFloat { isMine ? 28 : Theme.replyBarHeight }
         private var barHeight: CGFloat { Theme.zoomed(defaultBarHeight, for: zoom) }
-        /// From a bar button's edge to its icon.
-        @Zoomed private var barIconInset: CGFloat = 7
-        /// Yours is level with the message's middle, not with its reactions' too.
-        private var barAlignment: Alignment {
-            isMine ? Alignment(horizontal: .leading, vertical: .messageMiddle) : .bottomLeading
-        }
-
-        /// A reply's starts where the message ends, its first icon on the words' edge.
-        private var placedBar: some View {
-            barSlot
-                .padding(.leading, isMine ? 0 : bubbleInset - barIconInset)
-                .alignmentGuide(.bottom) { $0[isMine ? .bottom : .top] }
-        }
 
         /// How far beside the message, away from the bar, the pointer still counts as on it.
         private static var nearMargin: CGFloat { 24 }
@@ -770,6 +771,23 @@ extension VerticalAlignment {
     }
 
     /// The middle of a message itself, leaving out the reactions and Stop Reading under it: where
-    /// the Mac's hover bar lines up.
+    /// the Mac's hover bar lines up beside your bubble.
     static let messageMiddle = VerticalAlignment(MessageMiddle.self)
+
+    private enum WordsFoot: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context.height }
+    }
+
+    /// The foot of a reply's words, leaving out what's under them (a link's card, reactions): its
+    /// bar is level with the last line (`ReplyBesideBar`).
+    static let wordsFoot = VerticalAlignment(WordsFoot.self)
+}
+
+extension HorizontalAlignment {
+    private enum WordsEnd: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context.width }
+    }
+
+    /// Where a reply's words end in the width it fills: its bar comes straight after them.
+    static let wordsEnd = HorizontalAlignment(WordsEnd.self)
 }

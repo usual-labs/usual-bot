@@ -123,6 +123,9 @@ struct SplitReply: View {
             }
             .environment(\.stretchesToReplyWidth, matchesBubbles)
         }
+        // Its bar goes beside the whole reply: a card reaches past the words.
+        .alignmentGuide(.wordsEnd) { $0.width }
+        .alignmentGuide(.wordsFoot) { $0.height }
         .detectedTextActions(items)
     }
 
@@ -267,7 +270,7 @@ struct TableCard: View {
 
     private var inset: CGFloat { framed ? Theme.bubblePadding : 0 }
 
-    /// Mac chat: a 1 pt outline at the column's width, no fill. Panel and iPhone keep the bubble fill.
+    /// Mac chat: a 1 pt outline at the reply's width, no fill. Panel and iPhone keep the bubble fill.
     private var outlined: Bool {
         framed && !ReplyLook.drawsBubble(onGlass: onGlass, matchesBubbles: matchesBubbles)
     }

@@ -140,14 +140,14 @@
             #expect(frames.mine.width <= column - 70 - barSlot(zoom))
             // Wrapped, it falls short by at most about a word.
             #expect(frames.mine.width > column - 70 - barSlot(zoom) - 80)
-            // The Bot's: on the left edge, the column's width.
+            // The Bot's: on the left edge, leaving the bar's slot on the right.
             #expect(frames.agent.minX == frames.column.minX)
-            #expect(frames.agent.width == column)
-            // A table card is the column's width, on the reply's left edge.
+            #expect(frames.agent.width == column - barSlot(zoom))
+            // A table card is the reply's width, on its left edge.
             #expect(frames.card.minX == frames.agent.minX)
-            #expect(frames.card.width == column)
+            #expect(frames.card.width == frames.agent.width)
             #expect(frames.narrowCard.minX == frames.agent.minX)
-            #expect(frames.narrowCard.width == column)
+            #expect(frames.narrowCard.width == frames.agent.width)
             // In a room, against the member's reply.
             #expect(frames.roomCard.minX == frames.roomAgent.minX)
         }
@@ -158,9 +158,8 @@
                 let frames = layOut(chat: chat)
                 expectRules(frames, column: 768, chat: chat)
                 #expect(frames.mine.width <= 528)
-                // A long reply fills the column.
-                #expect(frames.agent.width == 768)
-                // A wide table's card is the column: its edges are the reply's.
+                #expect(frames.agent.width == 598)
+                // A wide table's card has the reply's edges.
                 #expect(frames.card.minX == frames.agent.minX)
                 #expect(frames.card.maxX == frames.agent.maxX)
                 #expect(frames.roomCard.maxX == frames.roomAgent.maxX)
@@ -182,8 +181,6 @@
             let chat = 1456 - Theme.zoomed(Self.sidebar, for: zoom)
             let frames = layOut(chat: chat, zoom: zoom)
             expectRules(frames, column: 960, chat: chat, zoom: zoom)
-            #expect(frames.agent.width == 960)
-            #expect(frames.card.width == 960)
         }
 
         /// The chat rail's marks, wherever it shows, keep off the column, and so off your bubbles'

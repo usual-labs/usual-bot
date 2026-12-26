@@ -76,6 +76,8 @@ struct AgentBubble<Content: View>: View {
             .padding(.trailing, Theme.agentSideRoom)
         } else {
             content
+                .alignmentGuide(.wordsEnd) { $0.width }
+                .alignmentGuide(.wordsFoot) { $0.height }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fillsReplyWidth()
                 .background {
