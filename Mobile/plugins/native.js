@@ -1,8 +1,8 @@
 // The Swift that has to be in the app's own Xcode project, which Expo makes again each time: Siri and
-// Shortcuts in the app's target, where iOS looks for them, and the share sheet and what opens sealed
-// notifications as targets beside it.
+// Shortcuts in the app's target, where iOS looks for them, and the share sheet, what opens sealed
+// notifications and the widgets as targets beside it.
 const { withDangerousMod, withXcodeProject } = require('expo/config-plugins')
-const { cpSync, mkdirSync } = require('node:fs')
+const { cpSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs')
 const { basename, join } = require('node:path')
 
 const extensions = [
@@ -21,9 +21,21 @@ const extensions = [
     rights: 'native/push/Push.entitlements',
     // The Usual Bot app's own, as it is, and where the trial keeps the Bot's picture.
     sources: [...['NotificationService', 'NotificationPictures', 'OnceDelivery'].map((name) => `../NotificationService/${name}.swift`), 'native/push/PictureFolder.swift']
+  },
+  {
+    name: 'UsualBotTrialWidgets',
+    id: 'Widgets',
+    plist: 'native/widgets/Info.plist',
+    rights: 'native/widgets/Widgets.entitlements',
+    // The Usual Bot app's own, drawing what `SharedGlance.swift` has under the same names.
+    sources: ['../Widgets/GlanceWidget.swift', '../Widgets/UsualBotWidgets.swift', 'modules/share-box/ios/SharedGlance.swift', 'modules/share-box/ios/SharedBox.swift']
   }
 ]
+/** Its package isn't here: what a copied file takes from it is written again beside it. */
+const missing = /^\s*import HermesKit\n/gm
 const intents = 'native/app/ShortcutIntents.swift'
+/** What a source is called in its target: the project takes one file of a name, and two targets share some. */
+const copied = (id, file) => `${id}${basename(file)}`
 
 module.exports = (config, { iosVersion }) => {
   config = withDangerousMod(config, [
@@ -31,9 +43,10 @@ module.exports = (config, { iosVersion }) => {
     (mod) => {
       const { projectRoot, platformProjectRoot, projectName } = mod.modRequest
       cpSync(join(projectRoot, intents), join(platformProjectRoot, projectName, basename(intents)))
-      for (const { name, plist, rights, sources } of extensions) {
+      for (const { name, id, plist, rights, sources } of extensions) {
         mkdirSync(join(platformProjectRoot, name), { recursive: true })
-        for (const file of [plist, rights, ...sources]) cpSync(join(projectRoot, file), join(platformProjectRoot, name, basename(file)))
+        for (const file of [plist, rights]) cpSync(join(projectRoot, file), join(platformProjectRoot, name, basename(file)))
+        for (const file of sources) writeFileSync(join(platformProjectRoot, name, copied(id, file)), readFileSync(join(projectRoot, file), 'utf8').replace(missing, ''))
       }
       return mod
     }
@@ -51,7 +64,7 @@ module.exports = (config, { iosVersion }) => {
     project.hash.project.objects.PBXTargetDependency ??= {}
     project.hash.project.objects.PBXContainerItemProxy ??= {}
     for (const { name, id, rights, sources } of extensions) {
-      const files = sources.map((file) => basename(file))
+      const files = sources.map((file) => copied(id, file))
       const target = project.addTarget(name, 'app_extension', name, `${config.ios.bundleIdentifier}.${id}`)
       project.addBuildPhase(files, 'PBXSourcesBuildPhase', 'Sources', target.uuid)
       project.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', target.uuid)

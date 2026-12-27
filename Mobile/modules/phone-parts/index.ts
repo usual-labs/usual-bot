@@ -1,0 +1,70 @@
+import { type NativeModule, requireNativeView, requireOptionalNativeModule } from 'expo'
+import type { ComponentType } from 'react'
+import type { ViewProps } from 'react-native'
+
+/** A file the phone made, in its temporary folder. */
+export interface MadeFile {
+  uri: string
+  name: string
+  bytes: number
+}
+
+export interface QuickAction {
+  id: string
+  title: string
+  detail?: string
+  /** An SF Symbol. */
+  symbol: string
+  link: string
+}
+
+declare class PhoneParts extends NativeModule<{ onCode: (code: { text: string }) => void; onQuickAction: () => void }> {
+  canScanDocuments(): Promise<boolean>
+  canScanCodes(): Promise<boolean>
+  /** The pages as one PDF and the words on them beside it, or nothing when you cancel. */
+  scanDocument(): Promise<MadeFile[]>
+  /** Shows the camera until `closeScanner`, or you close it; each code it sees comes as `onCode`. */
+  scanCode(hint: string): Promise<void>
+  scannerSays(words: string): Promise<void>
+  closeScanner(): Promise<void>
+  savePicture(uri: string): Promise<void>
+  copyPicture(uri: string): Promise<void>
+  /** How loud each of `bars` parts is, from 0 to 1. */
+  waveform(uri: string, bars: number): Promise<{ seconds: number; levels: number[] }>
+  /** Calendar's own new-event sheet. Times are milliseconds since 1970. */
+  addEvent(event: { title: string; start: number; end: number; isAllDay: boolean; timeZone?: string }): Promise<void>
+  setQuickActions(actions: QuickAction[]): Promise<void>
+  /** The link of the one you chose, once. */
+  takeQuickAction(): Promise<string | null>
+  setBadge(count: number): Promise<void>
+  /** You messaged this chat, for the share sheet's top row. */
+  messaged(chat: { conversation: string; name: string; isRoom: boolean; picture?: string }): Promise<void>
+  forgetMessaged(group: string): Promise<void>
+}
+
+/** `null` in the tests, and in a build from before it was added. */
+export const native = requireOptionalNativeModule<PhoneParts>('PhoneParts')
+
+/** Points run from 0 to 1 across the picture. */
+export type Point = [x: number, y: number]
+export interface Marks {
+  strokes: Point[][]
+  pins: Point[]
+}
+
+declare class PictureMarkup extends NativeModule<Record<never, never>> {
+  render(picture: string, marks: Marks, name: string): Promise<MadeFile>
+}
+
+export const markup = requireOptionalNativeModule<PictureMarkup>('PictureMarkup')
+
+export interface MarkupViewProps extends ViewProps {
+  picture: string
+  marks: Marks
+  /** A tap drops a pin. Otherwise a finger draws. */
+  drops: boolean
+  onStroke: (event: { nativeEvent: { points: Point[] } }) => void
+  onPin: (event: { nativeEvent: { x: number; y: number } }) => void
+}
+
+export const MarkupView: ComponentType<MarkupViewProps> | null = markup ? requireNativeView<MarkupViewProps>('PictureMarkup') : null

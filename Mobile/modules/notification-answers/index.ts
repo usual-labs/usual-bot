@@ -55,9 +55,40 @@ export interface Work {
   fields: Record<string, string>
 }
 
+/** A notification the app shows itself. Another of the same `tag` takes its place. */
+export interface OwnNote {
+  tag: string
+  title: string
+  body: string
+  isSilent: boolean
+  /** What can be answered on it. */
+  category?: 'usualbot.message' | 'usualbot.approval' | 'usualbot.approval.deny'
+  gateway: string
+  chat: string
+  prompt?: string
+  kind?: string
+  /** The Bot's picture, a file. */
+  picture?: string
+}
+
+export interface ShownNote {
+  tag: string
+  gateway?: string
+  chat?: string
+  kind?: string
+  prompt?: string
+}
+
 declare class NotificationAnswers extends NativeModule<{ onAnswer: () => void; onWork: () => void; onTap: () => void }> {
   /** Asks to show notifications, the first time. `false` when you've said no. */
   allow(): Promise<boolean>
+  permission(): Promise<'notDetermined' | 'denied' | 'authorized'>
+  show(note: OwnNote): Promise<void>
+  /** Every notification of the app's still there, pushed ones too. */
+  shown(): Promise<ShownNote[]>
+  remove(tags: string[]): Promise<void>
+  /** The chat in front of you, whose notifications don't show. */
+  reading(gateway: string, chat: string | null): Promise<void>
   /** Posts a notification with Reply on it, `seconds` from now, also when the app is closed by then. */
   post(note: { gateway: string; chat: string; name: string; body: string; seconds: number }): Promise<void>
   /** The next answer nobody has taken yet. */

@@ -1,0 +1,238 @@
+import AVFoundation
+import EventKit
+import EventKitUI
+import ExpoModulesCore
+import Intents
+import UserNotifications
+
+struct EventRecord: Record {
+  @Field var title: String = ""
+  /// Milliseconds since 1970.
+  @Field var start: Double = 0
+  @Field var end: Double = 0
+  @Field var isAllDay: Bool = false
+  @Field var timeZone: String?
+}
+
+struct QuickActionRecord: Record {
+  @Field var id: String = ""
+  @Field var title: String = ""
+  @Field var detail: String?
+  @Field var symbol: String = ""
+  @Field var link: String = ""
+}
+
+struct MessagedRecord: Record {
+  @Field var conversation: String = ""
+  @Field var name: String = ""
+  @Field var isRoom: Bool = false
+  @Field var picture: URL?
+}
+
+struct PhonePartsFailure: Error, LocalizedError {
+  let words: String
+  var errorDescription: String? { words }
+}
+
+/// What `index.ts` calls: things iOS has that React Native doesn't, each a few lines.
+public final class PhonePartsModule: Module {
+  public func definition() -> ModuleDefinition {
+    Name("PhoneParts")
+    Events("onCode", "onQuickAction")
+
+    OnCreate { [weak self] in
+      let quick = { () -> Void in self?.sendEvent("onQuickAction") }
+      let code = { (text: String) -> Void in self?.sendEvent("onCode", ["text": text]) }
+      DispatchQueue.main.async {
+        QuickActions.tell = quick
+        CodeScan.shared.found = code
+      }
+    }
+
+    // MARK: The camera
+
+    AsyncFunction("canScanDocuments") { () -> Bool in MainActor.assumeIsolated { DocumentScan.isSupported } }.runOnQueue(.main)
+    AsyncFunction("canScanCodes") { () -> Bool in MainActor.assumeIsolated { CodeScan.isSupported } }.runOnQueue(.main)
+
+    // The pages as one PDF, and the words on them beside it. Nothing when you cancel.
+    AsyncFunction("scanDocument") { () async throws -> [[String: Any]] in try await DocumentScan.shared.run() }
+
+    // Shows the camera until `closeScanner`, or you do; each code it sees comes as `onCode`.
+    AsyncFunction("scanCode") { (hint: String) async throws in try await CodeScan.shared.run(hint: hint) }
+    AsyncFunction("scannerSays") { (words: String) in MainActor.assumeIsolated { CodeScan.shared.say(words) } }.runOnQueue(.main)
+    AsyncFunction("closeScanner") { MainActor.assumeIsolated { CodeScan.shared.close() } }.runOnQueue(.main)
+
+    // MARK: Pictures and sound
+
+    AsyncFunction("savePicture") { (file: URL) async throws in try await PictureSaver.save(file) }
+
+    AsyncFunction("copyPicture") { (file: URL) throws in
+      guard let picture = UIImage(data: try Data(contentsOf: file)) else { throw PhonePartsFailure(words: "This picture can’t be copied.") }
+      UIPasteboard.general.image = picture
+    }.runOnQueue(.main)
+
+    // A recording's length and how loud each part is, from 0 to 1.
+    AsyncFunction("waveform") { (file: URL, bars: Int) throws -> [String: Any] in try Waveform.read(file, bars: bars) }
+
+    // MARK: The rest of the phone
+
+    // Calendar's own new-event sheet, which needs no permission: nothing is saved without you.
+    AsyncFunction("addEvent") { (event: EventRecord) in MainActor.assumeIsolated { NewEvent.shared.show(event) } }.runOnQueue(.main)
+
+    AsyncFunction("setQuickActions") { (actions: [QuickActionRecord]) in
+      MainActor.assumeIsolated { QuickActions.set(actions) }
+    }.runOnQueue(.main)
+    AsyncFunction("takeQuickAction") { () -> String? in
+      MainActor.assumeIsolated { QuickActions.take() }
+    }.runOnQueue(.main)
+
+    AsyncFunction("setBadge") { (count: Int) async throws in try await UNUserNotificationCenter.current().setBadgeCount(count) }
+
+    // For the share sheet's top row, which shows who you message.
+    AsyncFunction("messaged") { (chat: MessagedRecord) in ShareSuggestions.donate(chat) }
+    AsyncFunction("forgetMessaged") { (group: String) in INInteraction.delete(with: group) { _ in } }
+  }
+}
+
+/// What's on screen now, to show something over it.
+@MainActor func topController() -> UIViewController? {
+  let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+  var top = (windows.first(where: \.isKeyWindow) ?? windows.first { !$0.isHidden && $0.windowLevel == .normal })?.rootViewController
+  while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
+  return top
+}
+
+/// Shows it once whatever is closing has gone: over a menu still on its way out, it would close with it.
+@MainActor func present(_ controller: UIViewController) async throws {
+  for _ in 0..<40 {
+    if let top = topController(), !top.isBeingPresented, !(top is UIAlertController), top.transitionCoordinator == nil {
+      return top.present(controller, animated: true)
+    }
+    try await Task.sleep(for: .milliseconds(50))
+  }
+  throw PhonePartsFailure(words: "The screen was busy. Try again.")
+}
+
+@MainActor private final class NewEvent: NSObject, @preconcurrency EKEventEditViewDelegate {
+  static let shared = NewEvent()
+  private let store = EKEventStore()
+
+  func show(_ record: EventRecord) {
+    let event = EKEvent(eventStore: store)
+    event.title = record.title
+    event.startDate = Date(timeIntervalSince1970: record.start / 1000)
+    event.endDate = Date(timeIntervalSince1970: record.end / 1000)
+    event.isAllDay = record.isAllDay
+    event.timeZone = record.timeZone.flatMap(TimeZone.init(identifier:))
+    let editor = EKEventEditViewController()
+    editor.eventStore = store
+    editor.event = event
+    editor.editViewDelegate = self
+    Task { try? await present(editor) }
+  }
+
+  func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) {
+    controller.dismiss(animated: true)
+  }
+}
+
+private final class PictureSaver: NSObject {
+  private let done: CheckedContinuation<Void, any Error>
+  private init(_ done: CheckedContinuation<Void, any Error>) { self.done = done }
+
+  @MainActor static func save(_ file: URL) async throws {
+    guard let picture = UIImage(data: try Data(contentsOf: file)) else { throw PhonePartsFailure(words: "This picture can’t be saved.") }
+    try await withCheckedThrowingContinuation { continuation in
+      // Kept by the call itself until it answers.
+      let saver = Unmanaged.passRetained(PictureSaver(continuation))
+      UIImageWriteToSavedPhotosAlbum(picture, saver.takeUnretainedValue(), #selector(saved), saver.toOpaque())
+    }
+  }
+
+  @objc private func saved(_ picture: UIImage, error: (any Error)?, context: UnsafeMutableRawPointer) {
+    Unmanaged<PictureSaver>.fromOpaque(context).release()
+    if error != nil {
+      done.resume(throwing: PhonePartsFailure(words: "It wasn’t saved. Allow Usual Bot to add to Photos in Settings, then try again."))
+    } else {
+      done.resume()
+    }
+  }
+}
+
+private enum Waveform {
+  static func read(_ url: URL, bars: Int) throws -> [String: Any] {
+    let file = try AVAudioFile(forReading: url)
+    let format = file.processingFormat
+    let seconds = Double(file.length) / format.sampleRate
+    let count = max(1, bars)
+    let step = max(1, Int(file.length) / count)
+    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(min(step, 1 << 16))) else {
+      return ["seconds": seconds, "levels": [Double]()]
+    }
+    var levels: [Double] = []
+    for bar in 0..<count where bar * step < Int(file.length) {
+      file.framePosition = AVAudioFramePosition(bar * step)
+      try file.read(into: buffer, frameCount: AVAudioFrameCount(min(step, 1 << 16)))
+      guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { continue }
+      var sum: Float = 0
+      for index in 0..<Int(buffer.frameLength) { sum += samples[index] * samples[index] }
+      levels.append(Double((sum / Float(buffer.frameLength)).squareRoot()))
+    }
+    let loudest = levels.max() ?? 0
+    return ["seconds": seconds, "levels": loudest > 0 ? levels.map { $0 / loudest } : levels]
+  }
+}
+
+/// As `App/ShareSuggestions.swift`: the chat's name, its picture and an ID, never what you wrote.
+private enum ShareSuggestions {
+  static func donate(_ chat: MessagedRecord) {
+    let image = chat.picture.flatMap { try? Data(contentsOf: $0) }.map { INImage(imageData: $0) }
+    let recipient = INPerson(
+      personHandle: INPersonHandle(value: chat.conversation, type: .unknown), nameComponents: nil, displayName: chat.name, image: image,
+      contactIdentifier: nil, customIdentifier: chat.conversation)
+    let intent = INSendMessageIntent(
+      recipients: [recipient], outgoingMessageType: .outgoingMessageText, content: nil,
+      speakableGroupName: chat.isRoom ? INSpeakableString(spokenPhrase: chat.name) : nil, conversationIdentifier: chat.conversation,
+      serviceName: nil, sender: nil, attachments: nil)
+    if chat.isRoom, let image { intent.setImage(image, forParameterNamed: \.speakableGroupName) }
+    let interaction = INInteraction(intent: intent, response: nil)
+    interaction.direction = .outgoing
+    // By gateway, so signing out of one takes its suggestions away.
+    interaction.groupIdentifier = String(chat.conversation.prefix { $0 != "/" })
+    interaction.donate { _ in }
+  }
+}
+
+/// What touching and holding the app's icon offers. Each is a link, so it does what that link does.
+@MainActor enum QuickActions {
+  static var tell: (() -> Void)?
+  private static var tapped: String?
+
+  static func set(_ actions: [QuickActionRecord]) {
+    UIApplication.shared.shortcutItems = actions.map {
+      UIApplicationShortcutItem(
+        type: $0.id, localizedTitle: $0.title, localizedSubtitle: $0.detail, icon: UIApplicationShortcutIcon(systemImageName: $0.symbol),
+        userInfo: ["link": $0.link as NSString])
+    }
+  }
+
+  static func perform(_ item: UIApplicationShortcutItem) -> Bool {
+    guard let link = item.userInfo?["link"] as? String else { return false }
+    tapped = link
+    tell?()
+    return true
+  }
+
+  static func take() -> String? {
+    defer { tapped = nil }
+    return tapped
+  }
+}
+
+public final class QuickActionsSubscriber: ExpoAppDelegateSubscriber {
+  public func application(
+    _ application: UIApplication, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void
+  ) {
+    completionHandler(MainActor.assumeIsolated { QuickActions.perform(shortcutItem) })
+  }
+}

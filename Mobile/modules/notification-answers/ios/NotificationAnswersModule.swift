@@ -27,8 +27,29 @@ public final class NotificationAnswersModule: Module {
     }
 
     AsyncFunction("allow") { () async throws -> Bool in
-      try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+      try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
     }
+
+    // `notDetermined`, `denied` or `authorized`.
+    AsyncFunction("permission") { () async -> String in
+      switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+      case .notDetermined: "notDetermined"
+      case .denied: "denied"
+      default: "authorized"
+      }
+    }
+
+    AsyncFunction("show") { (note: OwnNote) async throws in try await OwnNotes.show(note) }
+
+    AsyncFunction("shown") { () async -> [[String: Any]] in await OwnNotes.shown() }
+
+    AsyncFunction("remove") { (tags: [String]) in
+      UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: tags)
+    }
+
+    AsyncFunction("reading") { (gateway: String, chat: String?) in
+      MainActor.assumeIsolated { OwnNotes.reading = chat.map { (gateway, $0) } }
+    }.runOnQueue(.main)
 
     AsyncFunction("post") { (note: TestNote) async throws in
       let content = UNMutableNotificationContent()

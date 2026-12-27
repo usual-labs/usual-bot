@@ -16,3 +16,4 @@ dist/
 /modules/phone-data/ios/PhoneLocation.swift
 /modules/phone-data/ios/PhoneChoices.swift
 /modules/phone-data/ios/JSONValue.swift
+/modules/app-lock/ios/AppLock.swift

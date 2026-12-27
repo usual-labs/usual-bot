@@ -1,4 +1,24 @@
 import ExpoModulesCore
+import UIKit
+import WidgetKit
+
+struct GlanceChatRecord: Record {
+  @Field var id: String = ""
+  @Field var name: String = ""
+  @Field var tint: String = ""
+  @Field var isRoom: Bool = false
+  @Field var status: String = ""
+  @Field var count: Int = 0
+
+  var chat: Glance.Chat { Glance.Chat(id: id, name: name, tint: tint, isRoom: isRoom, status: status, count: count) }
+}
+
+struct GlanceRecord: Record {
+  @Field var isSignedIn: Bool = false
+  @Field var isOnline: Bool = false
+  @Field var waiting: [GlanceChatRecord] = []
+  @Field var working: [GlanceChatRecord] = []
+}
 
 struct BotRecord: Record {
   @Field var gateway: String = ""
@@ -17,6 +37,22 @@ public final class ShareBoxModule: Module {
       if changed, let names = NSClassFromString("TrialShortcutNames") as? NSObject.Type {
         DispatchQueue.main.async { _ = names.perform(NSSelectorFromString("refresh")) }
       }
+      return changed
+    }
+
+    // Who waits and who works, for the widgets, which are drawn again only when that changed. `pictures`
+    // are files by Bot, of every Bot there is.
+    AsyncFunction("keepGlance") { (glance: GlanceRecord, pictures: [String: URL]) -> Bool in
+      let store = GlanceStore()
+      let new = Glance(
+        isSignedIn: glance.isSignedIn, isOnline: glance.isOnline, waiting: glance.waiting.map(\.chat), working: glance.working.map(\.chat))
+      var changed = !new.sameContent(as: store.read()) && store.write(new)
+      store.keepPictures(of: Set(pictures.keys))
+      for (id, file) in pictures {
+        guard let picture = UIImage(contentsOfFile: file.path)?.preparingThumbnail(of: CGSize(width: 78, height: 78))?.pngData() else { continue }
+        if store.writePicture(picture, for: id) { changed = true }
+      }
+      if changed { WidgetCenter.shared.reloadAllTimelines() }
       return changed
     }
 

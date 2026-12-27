@@ -9,6 +9,7 @@ public final class NotificationAnswersSubscriber: ExpoAppDelegateSubscriber {
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
     NotificationAnswers.shared.start()
+    CheckIn.start()
     return true
   }
 }
@@ -181,6 +182,7 @@ extension NotificationAnswers: UNUserNotificationCenterDelegate {
         guard let prompt, picked != UNNotificationDismissActionIdentifier else { return completionHandler() }
         var fields = ["gateway": gateway, "chat": chat, "name": name, "prompt": prompt, "picked": picked]
         if let index = Int(picked.replacingOccurrences(of: "choice.", with: "")), let choice = choices?[index] { fields["shown"] = choice }
+        nonisolated(unsafe) let info = info
         Task {
           do {
             _ = try await AppCode.shared.run("respond", fields, within: 25)
@@ -207,11 +209,13 @@ extension NotificationAnswers: UNUserNotificationCenterDelegate {
     }
   }
 
-  /// Shown with the app open too, so the test looks the same there.
+  /// Shown with the app open too, for every chat but the one you're reading.
   nonisolated func userNotificationCenter(
     _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    completionHandler([.banner, .list, .sound])
+    let info = notification.request.content.userInfo
+    let isReading = MainActor.assumeIsolated { OwnNotes.isReading(info) }
+    completionHandler(isReading ? [] : [.banner, .list, .sound])
   }
 }

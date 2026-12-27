@@ -1,5 +1,5 @@
 // Puts the SwiftUI app's files that the phone's modules use beside them, so nothing is written twice:
-// what a Bot may do with the calendar and the rest, and the built-in Tailscale with Usual's own build
+// what a Bot may do with the calendar and the rest, the lock, and the built-in Tailscale with Usual's own build
 // of TailscaleKit, at the address and checksum that app's package pins. None of it is committed here.
 // Run by `pnpm install`; only a native build needs TailscaleKit, so no network is fine.
 import { execFileSync } from 'node:child_process'
@@ -16,6 +16,8 @@ const kit = join(import.meta.dirname, '../../Packages/HermesKit/Sources/HermesKi
 for (const file of ['Phone/NativePhone', 'Phone/NativePhone+Reminders', 'Phone/NativePhone+Contacts', 'Phone/PhoneLocation', 'Phone/PhoneChoices', 'Gateway/JSONValue']) {
   copyFileSync(join(kit, `${file}.swift`), join(import.meta.dirname, '../modules/phone-data/ios', basename(`${file}.swift`)))
 }
+
+copyFileSync(join(kit, 'Stores/AppLock.swift'), join(import.meta.dirname, '../modules/app-lock/ios/AppLock.swift'))
 
 const pins = readFileSync(join(tailnet, 'Package.swift'), 'utf8')
 const url = /"(https:\/\/[^"]+\.xcframework\.zip)"/.exec(pins)?.[1]
