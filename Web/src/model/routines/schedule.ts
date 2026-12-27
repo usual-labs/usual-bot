@@ -163,7 +163,8 @@ export function plainWords(schedule: string, locale?: string, clock?: RoutineClo
   const text = schedule.trim()
   const every = spanMinutes(text, 'every')
   if (every !== null) return interval(every)
-  const delay = spanMinutes(text, 'in')
+  // The gateway writes "once in 3h" once, when the routine is made, and never updates it.
+  const delay = spanMinutes(text.replace(/^once\s+/i, ''), 'in')
   if (delay !== null) return `Once, in ${delayWords(delay)}`
   const cron = parseCron(text)
   const words = cron ? cronWords(cron, locale, clock ?? null) : null

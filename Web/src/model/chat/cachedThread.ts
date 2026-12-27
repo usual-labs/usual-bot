@@ -46,12 +46,16 @@ export interface CachedRoom {
 export interface AgentAlert {
   /** Stable for a request, so its notification can be taken back. */
   id: string
-  /** A reply (`message`), a Bot waiting on you (`needsYou`), a background task done, or a goal that ended by itself. */
-  kind: 'message' | 'needsYou' | 'taskFinished' | 'goalEnded'
-  /** Who in a room spoke, or the task that finished. */
+  /** A reply (`message`), a Bot waiting on you (`needsYou`), a background task done, a goal that ended by itself, or a routine's result in the Inbox. */
+  kind: 'message' | 'needsYou' | 'taskFinished' | 'goalEnded' | 'routineResult'
+  /** Who in a room spoke, the task that finished, or the routine. */
   subtitle?: string
   /** The Bot that spoke, for a room's message. Absent in a Bot's own chat, where the contact is the Bot. */
   sender?: string
   /** What was said or asked, in plain words. May be private: previews can be turned off. */
   preview: string
+  /** A reply that asks you to the Bot's computer. The gateway pushes it as an ordinary message, which a chat set to notify only when it needs you holds back. */
+  isComputerAsk?: boolean
+  /** The Inbox result it tells of (`resultId`), so opening it opens the Inbox. */
+  inboxResult?: string
 }

@@ -13,6 +13,7 @@ import type { Routine } from '@/model/routines/routine'
 import type { RoutineList } from '@/model/routines/RoutineList'
 import { type RoutineRun, type RunMessage, runStatusWords, runWentWrong } from '@/model/routines/run'
 import { SheetForm } from '@/features/profile/SheetForm'
+import { useShell } from '@/features/shell/ShellContext'
 import { runOutcome, runWhen } from '@/features/routines/routineWords'
 
 /** One past run, read-only: the conversation of a Bot's run, or what a script-only run printed, which the gateway sends only the start of. */
@@ -74,17 +75,22 @@ const markdown =
   '[&_a]:text-new-line [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-secondary-ink [&_code]:rounded [&_code]:bg-code-fill [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.9em] [&_h1]:my-2 [&_h1]:text-[1.25em] [&_h1]:font-semibold [&_h2]:my-2 [&_h2]:text-[1.15em] [&_h2]:font-semibold [&_h3]:my-1.5 [&_h3]:font-semibold [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-5'
 
 /**
- * A message of a run, in the chat's bubbles: the routine's prompt on the right, the Bot's words on
- * the left in Markdown (the Mac's `MarkdownView`), a tool as a line.
+ * A message of a run as the chat shows it: the routine's prompt in a bubble on the right, the Bot's
+ * words in Markdown on the left, in a bubble only on the phone layout, and a tool as a line.
  */
 function Bubble({ role, text, toolName, agentName }: { role: string; text: string; toolName?: string; agentName?: string }) {
+  const { isPhone } = useShell()
   if (role === 'tool') return <p className="px-1 text-[12px] text-secondary-ink">Used {toolName ?? 'a tool'}</p>
   if (!text.trim()) return null
   const mine = role === 'user'
   return (
     <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
       <div
-        className={`message-text max-w-[85%] min-w-0 rounded-bubble px-3.5 py-2 break-words select-text ${mine ? 'bg-user-bubble whitespace-pre-wrap text-user-bubble-ink' : `bg-bubble text-ink ${markdown}`}`}
+        className={cn(
+          'message-text min-w-0 break-words select-text',
+          (mine || isPhone) && 'max-w-[85%] rounded-bubble px-3.5 py-2',
+          mine ? 'bg-user-bubble whitespace-pre-wrap text-user-bubble-ink' : cn('text-ink', isPhone && 'bg-bubble', markdown)
+        )}
       >
         <span className="sr-only">{mine ? 'The routine’s instructions: ' : `${agentName ?? 'The Bot'}: `}</span>
         {mine ? text : <Streamdown mode="static">{text}</Streamdown>}

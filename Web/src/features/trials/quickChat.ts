@@ -9,6 +9,7 @@ import { attachmentsFrom } from '@/features/composer/attachments'
 import { withPastes } from '@/features/composer/longPaste'
 import { chatPreferences } from '@/features/settings/chatPreferences'
 import { contactPath } from '@/features/shell/routes'
+import { lostTurnTitle } from '@/features/thread/cards/LostTurnCard'
 import { isToolActivity, workingWords } from '@/features/thread/transcriptRows'
 import type { Attachment } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -168,7 +169,7 @@ export function answerOf(place: Place, start: number): PanelAnswer {
     working: state.isRunning && !thread.needsYou ? workingWords(state).text : null,
     approvals: thread.approvals.map((prompt) => ({ prompt, asker: contact.name })),
     questions: [...thread.questions],
-    others: others.map((row) => row.title),
+    others: [...(thread.lostTurns.length > 0 ? [lostTurnTitle] : []), ...others.map((row) => row.title)],
     failure: failure ? { title: failureTitle(failure) ?? `${contact.name} couldn’t reply.`, detail: failure.detail } : null,
     // Its reply, not its background work, which can go on long after.
     isAnswering: thread.needsYou || state.isRunning || thread.goalPhase === 'working'

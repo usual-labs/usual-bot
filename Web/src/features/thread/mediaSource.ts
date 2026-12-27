@@ -24,6 +24,8 @@ export interface MediaSource {
   openPicture?: (path: string, profile: string | null) => void
   /** Opens pictures that came together at their first, with only them to step through. */
   openPile?: (paths: readonly string[], profile: string | null) => void
+  /** The bytes of a file sent with a room's message, by the address its picture has (`roomFileAddress`); `null` for any other path. */
+  roomFile?: (address: string) => Promise<Blob> | null
   /** The gateway's reachable, so a file not fetched yet can be. */
   isOnline: boolean
 }
@@ -97,7 +99,10 @@ export function useGatewayFile(path: string | null, enabled = true): { phase: Fi
     const controller = new AbortController()
     setPhase({ kind: 'loading' })
     const file: ViewedFile = { name: fileName(path), path }
-    loadFile({ gatewayId: source.gatewayId, file, profile: source.profile, sessionId: source.sessionId, isDemo: source.isDemo, signal: controller.signal }).then(
+    const bytes =
+      source.roomFile?.(path) ??
+      loadFile({ gatewayId: source.gatewayId, file, profile: source.profile, sessionId: source.sessionId, isDemo: source.isDemo, signal: controller.signal })
+    bytes.then(
       (blob) => {
         if (controller.signal.aborted) return
         keep(key, blob)

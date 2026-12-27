@@ -245,8 +245,8 @@ export function PictureStage({
     <div
       ref={stage}
       className={cn(
-        "relative flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden px-[72px] py-16 select-none max-[699.98px]:py-0",
-        neighbours ? "max-[699.98px]:px-5" : "max-[699.98px]:px-0",
+        "relative flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden px-[72px] py-16 select-none phone:py-0",
+        neighbours ? "phone:px-5" : "phone:px-0",
       )}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

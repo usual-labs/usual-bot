@@ -1,9 +1,8 @@
 /** What the message box does around its text (UsualUI/Thread/MessageBox.swift): grows with it, takes the keyboard, takes back given text and pasted files. */
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { attachmentsFrom, pastedFiles } from '@/features/composer/attachments'
+import { type AttachmentIntake, pastedFiles, takeIn } from '@/features/composer/attachments'
 import { usesTouch } from '@/features/composer/keys'
 import { isEditable } from '@/features/shell/useShortcuts'
-import type { Attachment } from '@/model/chat/attachment'
 
 type Field = RefObject<HTMLTextAreaElement | null>
 
@@ -88,12 +87,12 @@ export function usePrefill(field: Field, prefill: Prefill | null | undefined, te
 }
 
 /** ⌘V of a copied file or picture attaches it, in the box or while nothing else takes typing. */
-export function usePastedFiles(field: Field, add: ((files: Attachment[]) => void) | undefined) {
-  const latest = useRef(add)
+export function usePastedFiles(field: Field, take: ((intake: AttachmentIntake) => void) | undefined, limit?: number) {
+  const latest = useRef(take)
   useLayoutEffect(() => {
-    latest.current = add
+    latest.current = take
   })
-  const canAttach = !!add
+  const canAttach = !!take
   useEffect(() => {
     if (!canAttach) return
     const listener = (event: ClipboardEvent) => {
@@ -104,10 +103,12 @@ export function usePastedFiles(field: Field, add: ((files: Attachment[]) => void
       const files = pastedFiles(event.clipboardData)
       if (!files) return
       event.preventDefault()
-      void attachmentsFrom(files, true).then((picked) => latest.current?.(picked))
+      // To the box it was pasted in, wherever you are once it's read.
+      const taking = latest.current
+      void takeIn(files, { pasted: true, limit }).then((intake) => taking?.(intake))
       if (!inEditor) field.current?.focus()
     }
     window.addEventListener('paste', listener)
     return () => window.removeEventListener('paste', listener)
-  }, [canAttach, field])
+  }, [canAttach, field, limit])
 }

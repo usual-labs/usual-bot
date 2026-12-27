@@ -26,7 +26,7 @@ import { Busy, Group, Note, PageScroll, Row, TextRow, Toggle } from '../kit/rows
 import { useTheme } from '../theme'
 import { CloudMachines } from './CloudMachines'
 import { modelsPage } from './ModelsPage'
-import { PluginsPage } from './PluginsPage'
+import { PluginsPage, useOldPlugin } from './PluginsPage'
 import { WorthDoingRow } from './WorthDoing'
 
 export function GatewayPage() {
@@ -93,7 +93,7 @@ function Checkup({ gateway, summary }: { gateway: GatewayModel; summary: Gateway
 function SetUp({ gateway }: { gateway: GatewayModel }) {
   const { push } = usePages()
   const setup = useModel(modelSetup(gateway))
-  const plugin = usePluginInstall(gateway)
+  const plugin = usePluginInstall(gateway, useOldPlugin(gateway))
   const online = gateway.linkState.kind === 'online'
   useEffect(() => {
     if (online) void setup.refresh()

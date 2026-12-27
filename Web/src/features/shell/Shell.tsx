@@ -8,7 +8,7 @@
  */
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { AskHermesHost } from '@/features/askHermes/AskHermesSheet'
 import { BringOverHost } from '@/features/bringOver/BringOverHost'
@@ -50,6 +50,7 @@ import { unreadFilterShows, useUnreadOnly } from '@/model/sidebar/unread'
 import { appLock } from '@/lib/appLock'
 import type { AppModel } from '@/model/AppModel'
 import { watchAway } from '@/model/gateway/away'
+import { followOtherPages, otherPages } from '@/model/gateway/otherPages'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useActiveGateway, useApp } from '@/model/react'
 import './shell.css'
@@ -87,7 +88,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   // The app lock covers the page: nothing beneath it counts as read.
   useEffect(() => {
     const away = watchAway(gateway, () => appLock.isLocked)
-    const stops = [appLock.subscribe(away.look), away.stop]
+    const stops = [appLock.subscribe(away.look), away.stop, followOtherPages(gateway)]
     return () => stops.forEach((stop) => stop())
   }, [gateway])
 
@@ -153,6 +154,10 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
     if (!next || next === current) return false
     navigation.openContact(next)
   }
+
+  // A chat's own window opens the rest here (ownWindows.ts); in the app, the app passes it on.
+  const navigate = useNavigate()
+  useEffect(() => otherPages.onOpen((path) => parseRoute(path.split('?')[0]).kind !== 'unknown' && void navigate(path)), [navigate])
 
   // What went wrong in the model, said once.
   useEffect(() => {

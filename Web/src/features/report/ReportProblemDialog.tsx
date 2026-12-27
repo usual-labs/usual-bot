@@ -3,21 +3,23 @@
  * sends, and sends nothing until you choose: Save (a download), Copy, or a GitHub issue opened in a
  * new tab for you to read and submit. There's no upload.
  *
- * The web has no screenshot (a page can't capture its window without asking for the screen) and
- * no Share sheet; Save is a download of the same text.
+ * Usual Bot Desktop offers a picture of its window, and Share. A browser has neither: a page can't
+ * picture itself without asking for the screen.
  */
+import type { DesktopAbout } from '@shared/desktop'
 import { FileText, KeyRound, Network } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { reportRequests } from '@/features/report/reportRequests'
-import { SettingsSection } from '@/features/settings/parts'
+import { SettingsSection, SettingsToggle } from '@/features/settings/parts'
 import { useModel } from '@/model/observable'
 import type { ErrorCode } from '@/model/report/errorCode'
 import { problemReport, reportedHermesVersion, reportIssue, reportSections, reportText } from '@/model/report/problemReport'
 import { useApp } from '@/model/react'
-import { isDesktop, newTab } from '@/lib/desktop'
+import { desktop, isDesktop, newTab } from '@/lib/desktop'
+import { cn } from '@/lib/utils'
 
 /** Follows `reportRequests`: mounted once, over the app and the connect screen. */
 export function ReportProblemHost() {
@@ -30,14 +32,48 @@ export function ReportProblemHost() {
           <DialogTitle>Report a Problem</DialogTitle>
           <DialogDescription>Everything the report includes is below. Nothing leaves {isDesktop ? 'this Mac' : 'this page'} until you choose how to send it.</DialogDescription>
         </DialogHeader>
-        {shown && <ReportForm code={shown.code} />}
+        {shown && <ReportForm code={shown.code} screenshot={shown.screenshot} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function ReportForm({ code }: { code: ErrorCode | null }) {
+const textName = 'Usual Bot problem report.txt'
+const pictureName = 'Usual Bot window.png'
+
+function save(file: Blob, name: string) {
+  const url = URL.createObjectURL(file)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** The window as it was when you asked, left out until you say so. */
+function Screenshot({ data, included, onChange }: { data: Uint8Array; included: boolean; onChange: (included: boolean) => void }) {
+  const [url, setURL] = useState<string | null>(null)
+  useEffect(() => {
+    const made = URL.createObjectURL(new Blob([data as BlobPart], { type: 'image/png' }))
+    setURL(made)
+    return () => URL.revokeObjectURL(made)
+  }, [data])
+  return (
+    <SettingsSection title="Screenshot" footer="It shows the window, chats included, with nothing taken out. Share and Save include it; a GitHub issue doesn’t.">
+      <SettingsToggle label="Include this screenshot" checked={included} onChange={onChange} />
+      {url && (
+        <div className="flex justify-center p-3">
+          <img src={url} alt={included ? 'Screenshot of the window, included' : 'Screenshot of the window, not included'} className={cn('max-h-[220px] max-w-full rounded-md object-contain', !included && 'opacity-40')} />
+        </div>
+      )}
+    </SettingsSection>
+  )
+}
+
+function ReportForm({ code, screenshot }: { code: ErrorCode | null; screenshot: Uint8Array | null }) {
   const app = useApp()
+  const [includesScreenshot, setIncludesScreenshot] = useState(false)
+  const [about, setAbout] = useState<DesktopAbout | null>(null)
   const [whatHappened, setWhatHappened] = useState('')
   const [version, setVersion] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -45,6 +81,7 @@ function ReportForm({ code }: { code: ErrorCode | null }) {
   useEffect(() => {
     let live = true
     void reportedHermesVersion(app).then((read) => live && setVersion(read))
+    void desktop?.about?.().then((read) => live && setAbout(read), () => undefined)
     return () => {
       live = false
     }
@@ -55,17 +92,14 @@ function ReportForm({ code }: { code: ErrorCode | null }) {
     return () => clearTimeout(timer)
   }, [copied])
   // Read once on opening (and when the version comes): the trace moves on while you write.
-  const report = useMemo(() => problemReport(app, code, { version }), [app, code, version])
+  const report = useMemo(() => problemReport(app, code, { version, about }), [app, code, version, about])
   const text = reportText(report, whatHappened)
 
   const copy = (value: string) => navigator.clipboard?.writeText(value)
-  const save = () => {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'Usual Bot problem report.txt'
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  const share = () => {
+    const files = [{ name: textName, data: new TextEncoder().encode(text) }]
+    if (screenshot && includesScreenshot) files.push({ name: pictureName, data: screenshot as Uint8Array<ArrayBuffer> })
+    desktop?.files?.shareAll?.(files)
   }
   const openIssue = () => {
     const issue = reportIssue(report, whatHappened)
@@ -85,7 +119,9 @@ function ReportForm({ code }: { code: ErrorCode | null }) {
         />
       </SettingsSection>
 
-      <SettingsSection title="What’s included" footer="This is all of it, besides your words.">
+      {screenshot && <Screenshot data={screenshot} included={includesScreenshot} onChange={setIncludesScreenshot} />}
+
+      <SettingsSection title="What’s included" footer={screenshot ? 'That’s all of it, besides your words and the screenshot.' : 'That’s all of it, besides your words.'}>
         {reportSections(report).map((section) => (
           <div key={section.title} className="flex flex-col gap-1 px-3.5 py-2.5 text-[13px]">
             <h4 className="font-medium text-ink">{section.title}</h4>
@@ -123,20 +159,30 @@ function ReportForm({ code }: { code: ErrorCode | null }) {
           <span className="flex flex-col gap-1.5">
             {copiedForIssue && (
               <span role="status" className="text-ink">
-                The report was too long for a link, so it’s copied: paste it into the issue.
+                Too long for a link, so it’s copied. Paste it into the issue.
               </span>
             )}
             <span>
-              Nothing leaves {isDesktop ? 'this Mac' : 'this page'} until you choose here. Opening a GitHub issue puts the report in the link, so GitHub gets it and your browser’s history keeps it even before you submit,
-              and once submitted anyone can read it. Usual Bot is an independent app, not made by Nous Research, so report Hermes’s own problems to Hermes.
+              Nothing leaves {isDesktop ? 'this Mac' : 'this page'} until you choose here. A GitHub issue puts the report in its link, so GitHub and your browser history get it before you submit, and anyone can read it after. Usual Bot
+              isn’t made by Nous Research: report Hermes’s own problems to Hermes.
             </span>
           </span>
         }
       >
         <div className="flex flex-wrap gap-2 px-3.5 py-2.5">
-          <Button type="button" variant="outline" size="sm" onClick={save}>
+          {desktop?.files?.shareAll && (
+            <Button type="button" variant="outline" size="sm" onClick={share}>
+              Share
+            </Button>
+          )}
+          <Button type="button" variant="outline" size="sm" onClick={() => save(new Blob([text], { type: 'text/plain;charset=utf-8' }), textName)}>
             Save Report
           </Button>
+          {screenshot && includesScreenshot && (
+            <Button type="button" variant="outline" size="sm" onClick={() => save(new Blob([screenshot as BlobPart], { type: 'image/png' }), pictureName)}>
+              Save Screenshot
+            </Button>
+          )}
           <Button type="button" variant="outline" size="sm" onClick={() => void copy(text)?.then(() => setCopied(true), () => undefined)}>
             {copied ? 'Copied' : 'Copy Report'}
           </Button>

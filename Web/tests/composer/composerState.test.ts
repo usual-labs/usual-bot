@@ -101,6 +101,26 @@ describe('ComposerState', () => {
   })
 })
 
+describe('a drop read after you left its chat', () => {
+  it('isn’t attached, and the chat you’re in says so', () => {
+    const model = demo()
+    composerShown(model.id, 'atlas')
+    const atlas = composerState(model.id, 'atlas')
+    const forge = composerState(model.id, 'forge')
+    const file = { id: '1', name: 'chart.png', data: new Blob(['x']) }
+    atlas.take({ attachments: [file], notice: null })
+    expect(atlas.attachments).toEqual([file])
+    composerShown(model.id, 'forge')
+    atlas.take({ attachments: [file], notice: null })
+    expect(atlas.attachments).toEqual([])
+    expect(forge.notice).toBe('“chart.png” isn’t attached: you left the chat it was dropped on.')
+    forge.take({ attachments: [file], notice: null })
+    expect(forge.notice).toBeNull()
+    composerShown(model.id, 'atlas')
+    expect(forge.attachments).toEqual([])
+  })
+})
+
 describe('the rewind question', () => {
   const cost = (messages: number, reachesBack: boolean, fromHermes = 0, steps = 0): RewindCost => ({ messages, fromHermes, steps, reachesBack })
   const item: TranscriptItem = { id: 0, content: { kind: 'user', text: 'Plan my week' } } as TranscriptItem

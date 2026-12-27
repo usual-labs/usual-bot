@@ -5,7 +5,7 @@
 
 /* On a phone a Bot's messages and cards stop short of the right edge, as in Grok's phone app, so they read as the Bot's side even when long (Theme.agentSideRoom). */
 @media (max-width: 699.98px) {
-  .bot-side {
+  :root:not(.own-window) .bot-side {
     margin-right: 44px;
     width: auto;
     /* A long code line or a wide table scrolls inside the message instead of pushing it off the screen. */
@@ -63,6 +63,12 @@
   .message-markdown > * + * {
     margin-top: 14px;
   }
+}
+.own-window .message-markdown {
+  letter-spacing: 0.2px;
+}
+.own-window .message-markdown > * + * {
+  margin-top: 14px;
 }
 .message-markdown p {
   white-space: pre-wrap;
@@ -127,6 +133,10 @@
 }
 
 /* Find's phrase (findMarks.ts): faint in the messages it's in, bright in the one shown. */
+/* Words you're replying to, while the field for it has the keyboard (ReplyToWords). */
+::highlight(reply-words) {
+  background-color: color-mix(in srgb, Highlight 55%, transparent);
+}
 ::highlight(find-match) {
   background-color: var(--find-match);
 }

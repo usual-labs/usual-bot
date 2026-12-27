@@ -144,7 +144,7 @@ function Scrolling({ inset = false, children }: { inset?: boolean; children: Rea
 function CardButton({ label, icon: Icon, onClick }: { label: string; icon: typeof Copy; onClick: () => void }) {
   return (
     <button type="button" aria-label={label} title={label} onClick={onClick} className="flex size-7 cursor-pointer items-center justify-center rounded-md outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
-      <Icon className="size-3.5 max-[699.98px]:size-4" aria-hidden="true" />
+      <Icon className="size-3.5 phone:size-4" aria-hidden="true" />
     </button>
   )
 }

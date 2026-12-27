@@ -23,6 +23,23 @@ describe('a chat’s pictures', () => {
     expect(pictures[1].name).toBe('one.png')
   })
 
+  it('take in the pictures sent with a room’s messages, after what the message’s words name', () => {
+    const file = (attachmentId: string, kind: 'image' | 'file') => ({ attachmentId, eventId: 'e', kind, name: `${attachmentId}.png`, size: 1, mime: 'image/png' })
+    const items = [item(0, { kind: 'user', text: 'The hero' }), item(1, { kind: 'member', id: 'scribe', text: 'MEDIA:/home/hermes/out/one.png' } as Content)]
+    const sent = new Map([
+      [0, [file('hero', 'image'), file('list', 'file')]],
+      [1, [file('draft', 'image')]]
+    ])
+    const pictures = picturesIn(items, () => ({ name: 'Scribe', profile: 'scribe' }), sent)
+    expect(pictures.map((picture) => [picture.path, picture.name])).toEqual([
+      ['room-file:hero', 'hero.png'],
+      ['/home/hermes/out/one.png', 'one.png'],
+      ['room-file:draft', 'draft.png']
+    ])
+    expect(pictures[2].author).toEqual({ kind: 'member', name: 'Scribe' })
+    expect(pictureIndex(pictures, 'room-file:draft', null)).toBe(2)
+  })
+
   it('count a picture a reply shows and names once', () => {
     const items = [item(0, { kind: 'assistant', text: 'MEDIA:/home/hermes/out/one.png\n\nSaved to /home/hermes/out/one.png.' })]
     expect(picturesIn(items).map((picture) => picture.path)).toEqual(['/home/hermes/out/one.png'])

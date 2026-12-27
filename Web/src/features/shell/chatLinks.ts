@@ -9,19 +9,18 @@
  * The apps' `usualbot://chat/…` links can't open the web: a page can register only `web+` link
  * types (`registerProtocolHandler`), so `usualbot:` stays the apps'. A link copied here is an
  * ordinary web address, which the apps don't open either.
- *
- * Open in New Window is ChatWindow.swift's: the chat in a browser window of its own, at the size of
- * the Mac's chat windows, which is narrow enough for the page to show the chat alone.
  */
 import { AppWindow, Link } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { announce } from '@/components/announce'
 import type { MenuEntry } from '@/components/menu'
+import { openInOwnWindow } from '@/features/shell/ownWindows'
 import { phoneBreakpoint } from '@/features/shell/navigation'
 import { linkedMessage, messageQuery, messageRefItemId, messageRefOf } from '@/features/shell/messageRef'
 import { contactPath } from '@/features/shell/routes'
 import { registerRowMenu } from '@/features/sidebar/rowMenu'
+import { isOwnWindow } from '@/lib/ownWindow'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 
 /** The page's address for a chat or room, or a message in it; `null` for an item a link can't name. */
@@ -68,26 +67,20 @@ export function copyChatLink(gatewayId: string, contactId: string, item?: Transc
   void copyText(link).then((copied) => announce(copied ? 'Link copied' : 'Couldn’t copy the link. This browser didn’t allow it.'))
 }
 
-/** The Mac's chat windows open at 620 by 760: narrow enough for the page to lay the chat out alone. */
-const windowSize = { width: 620, height: 760 }
-
-/** Open in New Window: the chat in a browser window of its own. */
+/** Open in New Window: the chat in a window of its own (ChatWindow.tsx). */
 export function openChatWindow(gatewayId: string, contactId: string) {
-  const { width, height } = windowSize
-  const left = Math.max(0, window.screenX + 60)
-  const top = Math.max(0, window.screenY + 60)
-  window.open(contactPath(gatewayId, contactId), '_blank', `popup,width=${width},height=${height},left=${left},top=${top}`)
+  openInOwnWindow(contactPath(gatewayId, contactId))
 }
 
-/** Whether the page is laid out wide now: a phone's layout has no windows to open, as on iPhone, and a chat's own window is laid out as a phone's. */
-function isWide(): boolean {
-  return typeof window !== 'undefined' && !window.matchMedia(`(max-width: ${phoneBreakpoint - 0.02}px)`).matches
+/** Whether the page can open more windows: a phone's layout has none, as on iPhone, and a chat's own window is one. */
+function opensWindows(): boolean {
+  return typeof window !== 'undefined' && !isOwnWindow() && !window.matchMedia(`(max-width: ${phoneBreakpoint - 0.02}px)`).matches
 }
 
 /** ChatLinkItems: Open in New Window (wide only) and Copy Link, for a chat's or room's menus: its sidebar row, the name at its top, and the phone's ⋯. */
 export function chatLinkEntries(gatewayId: string, contactId: string): MenuEntry[] {
   const entries: MenuEntry[] = []
-  if (isWide()) entries.push({ kind: 'item', label: 'Open in New Window', icon: AppWindow, onSelect: () => openChatWindow(gatewayId, contactId) })
+  if (opensWindows()) entries.push({ kind: 'item', label: 'Open in New Window', icon: AppWindow, onSelect: () => openChatWindow(gatewayId, contactId) })
   entries.push({ kind: 'item', label: 'Copy Link', icon: Link, onSelect: () => copyChatLink(gatewayId, contactId) })
   return entries
 }

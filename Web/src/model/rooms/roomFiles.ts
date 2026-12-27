@@ -174,6 +174,24 @@ export async function readRoomFile(room: RoomThread, file: RoomFile): Promise<st
   return encoded
 }
 
+const addressScheme = 'room-file:'
+
+/** What stands in for a path where pictures are opened by theirs: a file sent with a room's message has none. */
+export function roomFileAddress(file: RoomFile): string {
+  return addressScheme + file.attachmentId
+}
+
+/** The bytes at a `roomFileAddress` of `room`'s; `null` for a path. */
+export function roomFileAt(room: RoomThread, address: string): Promise<Blob> | null {
+  if (!address.startsWith(addressScheme)) return null
+  const id = address.slice(addressScheme.length)
+  for (const files of room.state.files.values()) {
+    const file = files.find((file) => file.attachmentId === id)
+    if (file) return roomFileData(room, file)
+  }
+  return Promise.reject(new InvalidResponse())
+}
+
 /** A file the room has here already, by attachment ID: the demo's, or one that was read. */
 export function keepRoomFile(room: RoomThread, attachmentId: string, data: Blob | Promise<Blob>) {
   cacheOf(room).downloaded.set(attachmentId, data)

@@ -4,6 +4,7 @@
  * app shows each alert as a Mac notification. Permission is the app's to give, not a prompt's.
  */
 import type { DesktopBridge } from '@shared/desktop'
+import { maxChoices, type TypedAnswer } from '@/model/notifications/answers'
 import type { PushPlatform } from '@/model/notifications/platform'
 import type { NotificationData, NotificationShelf } from '@/model/notifications/shelf'
 
@@ -16,11 +17,14 @@ export const desktopPush: PushPlatform = {
   deviceName: () => 'Usual Bot Desktop'
 }
 
-/** No buttons on the app's notifications yet: a click opens the chat. */
+const placeholders: Record<TypedAnswer, string> = { answer: 'Your answer', reply: 'Message' }
+
+/** The app shows them as the Mac's own: with a subtitle, the Bot's picture, buttons, and a field to reply in. */
 export function desktopShelf(bridge: DesktopBridge): NotificationShelf {
   return {
-    async show(title, options) {
-      bridge.notify({ title, body: options.body, tag: options.tag, silent: options.silent, data: { ...options.data } })
+    maxActions: maxChoices,
+    async show(title, { typed, data, ...options }) {
+      bridge.notify({ title, ...options, data: { ...data }, ...(typed ? { reply: placeholders[typed] } : {}) })
     },
     async shown() {
       const shown = await bridge.shownNotifications().catch(() => [])

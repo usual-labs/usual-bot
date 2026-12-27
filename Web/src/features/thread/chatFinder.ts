@@ -5,8 +5,7 @@
  * search result's does (`Transcript`'s `target`), so it's shown, kept built and outlined the same
  * way. It reaches only what's loaded.
  *
- * Main's outline rail (ChatRail.swift) is behind a Labs flag on the Mac and isn't ported, and
- * neither is iPhone's Go To sheet that lists the same days and messages.
+ * ChatRail.tsx's rail (Labs, wide pages) and GoToSheet.tsx (a phone) jump through it too.
  */
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
 import { announce } from '@/components/announce'

@@ -3,6 +3,22 @@
 
 /* Appearance is per browser: system, light or dark. `src/theme/appearance.ts` puts `.dark` on <html>. */
 @custom-variant dark (&:where(.dark, .dark *));
+/* The phone's layout and the wide one (`useIsPhone`). A chat's own window is narrow and laid out wide: `html.own-window`. */
+@custom-variant phone {
+  @media (max-width: 699.98px) {
+    :root:not(.own-window) & {
+      @slot;
+    }
+  }
+}
+@custom-variant wide {
+  @media (min-width: 700px) {
+    @slot;
+  }
+  :root.own-window & {
+    @slot;
+  }
+}
 
 /*
  * Usual Bot's colours, from UsualUI's Theme.swift (light / dark pairs), under shadcn's names so its
@@ -312,14 +328,14 @@
  * phone's layout starts below them instead, the page and every full-window view over it
  * (`.desktop-lights-below`): there's no room beside them. Both move with the zoom.
  */
-@media (min-width: 700px) {
-  .desktop-app .desktop-lights-row {
+.desktop-app .desktop-lights-row {
+  @variant wide {
     padding-left: var(--desktop-lights-left, 90px);
   }
 }
-@media (max-width: 699.98px) {
-  .desktop-app #root,
-  .desktop-app .desktop-lights-below {
+.desktop-app #root,
+.desktop-app .desktop-lights-below {
+  @variant phone {
     padding-top: var(--desktop-lights-top, 38px);
   }
 }

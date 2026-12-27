@@ -117,6 +117,11 @@ export class BotBrowser extends Observable {
     return this.options.isDemo === true
   }
 
+  /** The gateway answers under the plugin's old name, `usual-browser`: there's one to update, not none. */
+  get usesOldPlugin() {
+    return this.hasPlugin === true && this.path === UsualPlugin.oldBrowserPath
+  }
+
   // MARK: - Status
 
   /** Asks the plugin whether this Bot has a browser to watch. A gateway without the plugin has none. */

@@ -22,7 +22,7 @@ import { RewindConfirmation } from '@/features/composer/RewindConfirmation'
 import { editingLabel } from '@/features/composer/rewind'
 import { RoomComposer } from '@/features/composer/RoomComposer'
 import { StopFailedBar } from '@/features/composer/StopFailedBar'
-import { pageSelection, selectionQuote } from '@/features/composer/selectionReply'
+import { ReplyToWords } from '@/features/composer/ReplyToWords'
 import '@/features/composer/ChatModelSection'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShell } from '@/features/shell/ShellContext'
@@ -107,11 +107,6 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
   }, [returned, composer, thread])
 
   useShortcut('stopReply', () => thread.stop(), running)
-  useShortcut('replyToSelection', () => {
-    const quote = selectionQuote(pageSelection(), { fallbackAuthor: agentName })
-    if (!quote) return false
-    composer.reply(gateway.drafts, quote)
-  })
 
   const send = (text: string) => {
     if (!edited) {
@@ -161,7 +156,11 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
       node: <ConnectionNotice state={gateway.linkState} subject={`${agentName}’s chat`} asOf={thread.detachedAt} onRetry={() => gateway.reconnect()} />
     })
   }
-  if (planLimitShown && warning) bars.push({ key: 'planLimit', kind: 'planLimit', node: <PlanLimitNotice warning={warning} text={chatWarningText(warning, agentName)} /> })
+  if (planLimitShown && warning) {
+    const switchable = thread.modelSwitchUnavailable === null
+    const text = chatWarningText(warning, agentName, Date.now(), { switchable, onFallback: thread.state.isReplyingOnFallback })
+    bars.push({ key: 'planLimit', kind: 'planLimit', node: <PlanLimitNotice warning={warning} text={text} switching={switchable ? { thread, contact } : null} /> })
+  }
   const accessoryProps = { gateway, contact, thread }
   for (const accessory of composerAccessories()) {
     if (accessory.shows && !accessory.shows(accessoryProps)) continue
@@ -173,7 +172,8 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
 
   return (
     <>
-      <ChatDropZone enabled onDrop={(files) => composer.addAttachments(files)} />
+      <ChatDropZone enabled onDrop={(intake) => composer.take(intake)} />
+      <ReplyToWords composer={composer} drafts={gateway.drafts} author={agentName} />
       {composerAccessories().map((accessory) => accessory.watch && <accessory.watch key={`${accessory.id}-watch`} {...accessoryProps} />)}
       <ComposerBars bars={bars} phone={shell.isPhone} chatId={contact.id} />
       {(thread.canHold || thread.outbox.length > 0) && composer.attachments.some((file) => !isPasted(file.name)) && (
@@ -197,6 +197,9 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
         attaching={{
           attachments: composer.attachments,
           add: (files) => composer.addAttachments(files),
+          take: (intake) => composer.take(intake),
+          notice: composer.notice,
+          clearNotice: () => composer.setNotice(null),
           remove: (attachment) => composer.removeAttachment(attachment.id),
           update: (attachment) => composer.replaceAttachment(attachment),
           canSend: thread.takesAttachments,

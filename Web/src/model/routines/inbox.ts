@@ -2,8 +2,7 @@
  * Port of HermesKit/Routines/RoutineInbox.swift: routine results filed in each Bot's Inbox
  * (`deliver: inbox`, Hermes 0.23.6 and later). A result is the run's own session: Hermes copies
  * nothing, and its read state is that session's, shared by every app. Hidden on a gateway without
- * `inbox.list`. The Mac's notification for a new result isn't ported: the web's notifications are
- * another feature's.
+ * `inbox.list`. Each new result alerts, as the plugin doesn't push routines' sessions.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describeError } from '@/gateway/errors'
@@ -11,6 +10,9 @@ import { field, isObject, nonBlank, str } from '@/gateway/json'
 import type { Link } from '@/gateway/link'
 import { resumeBotChat, type Opened } from '@/model/chat/botChat'
 import { plainMarkdown } from '@/model/chat/agentAlert'
+import { bannerText } from '@/model/chat/notificationBanner'
+import type { AgentAlert } from '@/model/chat/cachedThread'
+import { profileOf } from '@/model/contact'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
 import { attachToGateways } from '@/model/gateway/attachments'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -162,9 +164,13 @@ export class RoutineInbox extends Observable {
   chat: InboxChat | null = null
   /** When the last read started, for reading with the roster. */
   readAt: number | null = null
+  /** Told of each unread result that arrives while the app is connected. */
+  announce: ((result: InboxResult) => void) | null = null
 
   /** Read states written here and not yet seen in a list, by result. */
   private pending = new Map<string, boolean>()
+  /** Results already seen finished. `null` until the first read: nothing older is announced. */
+  private settled: Set<string> | null = null
   private reading: Promise<void> | null = null
   private again = false
   /** What a read still has to list, with what was asked for while one was under way. */
@@ -256,12 +262,16 @@ export class RoutineInbox extends Observable {
         if (written === result.unread) this.pending.delete(resultId(result))
         return { ...result, unread: written }
       })
+    const { settled } = this
+    const arrived = settled ? listed.filter((result) => result.unread && !result.running && !settled.has(resultId(result))) : []
+    this.settled = new Set([...(settled ?? []), ...listed.filter((result) => !result.running).map(resultId)])
     const changed = JSON.stringify(listed) !== JSON.stringify(this.results) || [...answered].join('\n') !== [...this.profiles].join('\n') || this.phase !== 'ready'
     this.results = listed
     this.profiles = answered
     this.phase = 'ready'
     this.failure = null
     if (changed) this.changed()
+    for (const result of arrived) this.announce?.(result)
   }
 
   /** Marks a result read or unread: at once here, and back if the gateway refuses. */
@@ -322,6 +332,7 @@ export class RoutineInbox extends Observable {
     this.reading = null
     this.close()
     this.pending.clear()
+    this.settled = null
     this.results = []
     this.profiles = new Set()
     this.phase = 'loading'
@@ -358,11 +369,24 @@ export async function refreshInbox(model: GatewayModel, named: ReadonlySet<strin
   for (const group of groups) group.list.offersInbox = inbox.profiles.has(group.list.profile)
 }
 
+/** What the notification about a result says. */
+export function resultAlert(result: InboxResult): AgentAlert {
+  const id = resultId(result)
+  return { id: `inbox-${id}`, kind: 'routineResult', subtitle: result.routineName, preview: result.running || result.preview === '' ? resultLine(result) : bannerText(result.preview), inboxResult: id }
+}
+
+/** Alerts about a result that landed, for the Bot it's from. */
+export function announceResult(model: GatewayModel, result: InboxResult) {
+  const contact = [...model.contacts, ...model.hiddenBots].find((item) => item.kind === 'agent' && profileOf(item) === result.profile)
+  if (contact) model.events.emit('alert', { contact, alert: resultAlert(result) })
+}
+
 // Read with the roster: every minute, as the plugin doesn't say when a run lands; every ten on a
 // gateway without an Inbox, in case it's updated. `sessions.changed` reads soon after, once: a run's
 // end changes its session several times in a row.
 attachToGateways((model) => {
   const inbox = routineInbox(model)
+  inbox.announce = (result) => announceResult(model, result)
   let soon: ReturnType<typeof setTimeout> | null = null
   let named: Set<string> | null = null
   // Changes that arrive while the read waits join it. `profiles` is null for every Bot.
@@ -395,6 +419,7 @@ attachToGateways((model) => {
     offEvent()
     offOnline()
     if (soon !== null) clearTimeout(soon)
+    inbox.announce = null
     inbox.clear()
   }
 })

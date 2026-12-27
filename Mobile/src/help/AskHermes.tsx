@@ -130,7 +130,7 @@ export function MainBotNotice({ gateway, canQueue = false, show }: { gateway: Ga
 }
 
 function PluginRow({ gateway, online }: { gateway: GatewayModel; online: boolean }) {
-  const { status, line, button } = usePluginInstall(gateway)
+  const { status, line, button } = usePluginInstall(gateway, false)
   const install = async () => {
     if (await confirm(pluginQuestion(button === 'update'))) await pluginInstaller(gateway).install()
   }

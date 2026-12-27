@@ -11,9 +11,10 @@ import { GatewayHTTPFailure } from '@/gateway/http'
 import { type Contact, makeContact } from '@/model/contact'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
+import { steerClose, steerOpen } from '@/model/chat/gatewayTurn'
 import { OfflineCache } from '@/model/offline/OfflineCache'
 import { contactFromRoom, parseRoomSummary } from '@/model/rooms/room'
-import { gatewayHit, type GatewaySearchResult, parseSearchPage, parseSnippet } from '@/model/search/gatewaySearch'
+import { gatewayHit, type GatewaySearchResult, parseSearchPage, parseSnippet, withoutSteerMarker } from '@/model/search/gatewaySearch'
 import { messageSearcher } from '@/model/search/MessageSearcher'
 import { fold, MessageSearch } from '@/model/search/messageSearch'
 import { plainMessage } from '@/model/chat/attachment'
@@ -199,6 +200,25 @@ describe('the gateway’s snippets', () => {
     const hit = gatewayHit(result('All but two. I matched 39 of 41 receipts to the bank statement; the two >>>Hetzner<<< invoices'), 'ledger', MessageSearch.parse('hetzner')!)!
     expect(hit.snippet).toBe('…statement; the two Hetzner invoices')
     expect(hit.matches.map((range) => hit.snippet.slice(range.start, range.end))).toEqual(['Hetzner'])
+  })
+
+  it('shows only your words of a message sent while the Bot worked', () => {
+    const wrapped = (words: string) => `${steerOpen}\n${words}\n${steerClose}`
+    const read = (raw: string) => {
+      const { text, matches } = withoutSteerMarker(parseSnippet(raw))
+      return [text, ...matches.map((range) => text.slice(range.start, range.end))]
+    }
+    // Cut anywhere in the wrapping, at either end.
+    expect(read('...not a new delivery when replayed from conversation history]\nUse the >>>blue<<< one\n[/OUT-OF-BAND USER...')).toEqual(['Use the blue one', 'blue'])
+    expect(read(wrapped('Use the >>>blue<<< one'))).toEqual(['Use the blue one', 'blue'])
+    expect(read('[OUT-OF-BAND USER MESSAGE — older wording]\nUse the >>>blue<<< one')).toEqual(['Use the blue one', 'blue'])
+    expect(read('...use the >>>blue<<< one...')).toEqual(['…use the blue one…', 'blue'])
+    expect(read(`you wrote ${steerClose} and >>>blue<<< after it`)).toEqual([`you wrote ${steerClose} and blue after it`, 'blue'])
+
+    const search = MessageSearch.parse('blue')!
+    expect(gatewayHit(result(wrapped('Use the >>>blue<<< one'), 'user'), 'scout', search)!.snippet).toBe('Use the blue one')
+    // A reply quoting the wrapping keeps it.
+    expect(gatewayHit(result(`It said ${steerOpen} then >>>blue<<< then ${steerClose}`), 'scout', search)!.snippet).toContain(steerClose)
   })
 
   it('takes only your messages and the Bot’s', () => {

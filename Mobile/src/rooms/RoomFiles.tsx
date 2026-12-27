@@ -2,7 +2,7 @@
 import { Image } from 'expo-image'
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
-import { fileSizeWords } from '@/features/rooms/roomFileWords'
+import { fileSizeWords } from '@/lib/fileSize'
 import { describeError } from '@/gateway/errors'
 import { opensFiles } from '@/model/rooms/roomFiles'
 import type { RoomFile } from '@/model/rooms/roomMessages'

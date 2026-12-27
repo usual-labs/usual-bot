@@ -5,8 +5,9 @@
  * private left out (`reportRedaction.ts`). The form shows all of it, and nothing goes until the
  * user sends it themselves: Copy, Save (a download) and a GitHub issue. There's no upload.
  *
- * The web takes no screenshot: a page can't capture its own window without asking for the screen.
+ * A screenshot is Usual Bot Desktop's alone (features/report): a page can't picture itself.
  */
+import type { DesktopAbout } from '@shared/desktop'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { parseGatewayStatus } from '@/model/gatewayStatus'
@@ -29,6 +30,8 @@ export interface ProblemReport {
   app: string
   /** "Chrome on Mac, in a tab, wide layout": a kind of browser, not this one. */
   browser: string
+  /** Usual Bot Desktop's macOS and Mac: "macOS 27.3", "Mac15,6". */
+  system?: string[]
   /** The gateway in general terms; `null` when not signed in. */
   gateway: string[] | null
   connection: string
@@ -48,7 +51,7 @@ const issueURLLimit = 7000
 export function reportSections(report: ProblemReport): ReportSection[] {
   const sections: ReportSection[] = []
   if (report.errorCode) sections.push({ title: 'Error', lines: [report.errorCode] })
-  sections.push({ title: 'App', lines: [report.app, report.browser] })
+  sections.push({ title: 'App', lines: [report.app, report.browser, ...(report.system ?? [])] })
   if (report.gateway) sections.push({ title: 'Gateway', lines: report.gateway })
   sections.push({ title: 'Connection', lines: [report.connection] })
   sections.push({
@@ -188,16 +191,18 @@ export function demoTrace(now: number): TraceLine[] {
  * of the trace, private details removed. `version` is the gateway's Hermes, once
  * `reportedHermesVersion` has read it. `place` is what the iPhone says it runs in instead.
  */
-export function problemReport(app: AppModel, code: ErrorCode | null, options: { version?: string | null; minutes?: number; now?: number; place?: Pick<ProblemReport, 'app' | 'browser'> } = {}): ProblemReport {
+export function problemReport(app: AppModel, code: ErrorCode | null, options: { version?: string | null; minutes?: number; now?: number; about?: DesktopAbout | null; place?: Pick<ProblemReport, 'app' | 'browser'> } = {}): ProblemReport {
   const now = options.now ?? Date.now()
   const minutes = options.minutes ?? 5
   const build = app.info.build
   const gateway = app.showsConnect ? null : app.active
+  const { about } = options
   return {
     ...(options.place ?? {
       app: `Usual Bot for the web ${build.build > 0 ? `${build.version} (${build.build})` : `${build.version} (built locally)`}`,
-      browser: browserLine()
+      browser: about ? browserLine().replace('Desktop', `Desktop ${about.version} (Electron ${about.electron})`) : browserLine()
     }),
+    ...(about && { system: [about.system, about.device] }),
     gateway: gateway ? gatewayLines(gateway, gateway.isDemo ? '0.23.6' : (options.version ?? gateway.details?.version ?? null)) : null,
     connection: connectionLine(gateway, now),
     errorCode: code,

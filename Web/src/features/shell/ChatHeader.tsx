@@ -8,6 +8,7 @@
  * phone the name is a pill between Back and the Bot's screens and ⋯.
  */
 import { AudioLines, ChevronLeft, Ellipsis, Globe, type LucideIcon, Monitor, ShieldCheck, UserRound } from 'lucide-react'
+import { useState } from 'react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { IconButton } from '@/components/IconButton'
 import { ContextMenuEntries, DropdownMenuEntries, type MenuEntry, separator } from '@/components/menu'
@@ -29,6 +30,7 @@ import type { NameLine } from '@/model/chat/nameLine'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useThread } from '@/model/react'
+import { isOwnWindow } from '@/lib/ownWindow'
 import { cn } from '@/lib/utils'
 
 export function ChatHeader({ gateway, contact, members, panelShown }: { gateway: GatewayModel; contact: Contact; members: Contact[]; panelShown: boolean }) {
@@ -57,6 +59,9 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
     )
   }
 
+  // A chat's own window has no profile beside it: a click on the name is its menu.
+  if (isOwnWindow()) return <OwnWindowHeader gateway={gateway} contact={contact} members={members} line={line} />
+
   const detailsLabel = isBot ? (panelShown ? 'Hide Profile' : 'Show Profile') : panelShown ? 'Hide Room Details' : 'Show Room Details'
   return (
     <header className="desktop-drag flex h-[60px] shrink-0 items-center bg-pane px-4">
@@ -77,14 +82,46 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
   )
 }
 
+function OwnWindowHeader({ gateway, contact, members, line }: { gateway: GatewayModel; contact: Contact; members: Contact[]; line: NameLine | null }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <header className="desktop-drag desktop-lights-row flex h-[60px] shrink-0 items-center bg-pane px-4">
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger asChild>
+          <NamePill
+            contact={contact}
+            members={members}
+            line={line}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              setOpen(true)
+            }}
+          />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="min-w-52 bg-floating shadow-float">
+          <OwnWindowMenu gateway={gateway} contact={contact} />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </header>
+  )
+}
+
 /** The name's menu: what you can do with the Bot, then the chat's notifications, rules, link and export. Built only while it's open. */
-function NameMenu({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
+function useNameMenu(gateway: GatewayModel, contact: Contact): MenuEntry[] {
   const shell = useShell()
   const navigation = useShellNavigation()
   const thread = useThread(contact.kind === 'agent' ? contact.id : null)
   const actions = useBotActions(gateway, contact)
   const allowed: MenuEntry[] = thread ? [{ kind: 'item', label: allowedTitle, icon: ShieldCheck, onSelect: () => navigation.openProfile('allowed') }] : []
-  return <ContextMenuEntries entries={[...botActionEntries(actions), separator, ...alertMenuEntries(gateway, contact), ...allowed, separator, ...chatCopyEntries(shell, gateway, contact, thread)]} />
+  return [...botActionEntries(actions), separator, ...alertMenuEntries(gateway, contact), ...allowed, separator, ...chatCopyEntries(shell, gateway, contact, thread)]
+}
+
+function NameMenu({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
+  return <ContextMenuEntries entries={useNameMenu(gateway, contact)} />
+}
+
+function OwnWindowMenu({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
+  return <DropdownMenuEntries entries={useNameMenu(gateway, contact)} />
 }
 
 /** The picture, the name and its line; a button that opens the profile or the room's details. A capsule on a phone. */
@@ -104,7 +141,7 @@ export function NamePill({
   phone?: boolean
   pressed?: boolean
   hint?: string
-  onClick: () => void
+  onClick?: () => void
 } & React.ComponentProps<'button'>) {
   // The picture's badge, unless it only repeats the line beside it. A room's line never says a Bot
   // is replying, so on a wide page its picture keeps every mark.

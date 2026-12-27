@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
@@ -21,21 +21,46 @@ describe('the log on disk', () => {
     }
   })
 
-  it('keeps the last 30 files, and nothing else’s', () => {
+  it('keeps a week of files, 200 MB at most, and nothing else’s', () => {
+    const now = at + 50 * 86_400_000
+    const file = (days: number, bytes = 1_000) => ({ name: fileName(now - days * 86_400_000), bytes, at: now - days * 86_400_000 })
+    const old = file(8)
+    assert.deepEqual(tooOld([old, file(6), file(1)], now), [old.name])
+    // The oldest go until the rest fit.
+    const big = [file(3, 90_000_000), file(2, 90_000_000), file(1, 90_000_000)]
+    assert.deepEqual(tooOld(big, now), [big[0].name])
+    assert.deepEqual(tooOld([], now), [])
     const folder = mkdtempSync(join(tmpdir(), 'usual-bot-log-'))
     try {
       writeFileSync(join(folder, 'notes.txt'), 'mine')
-      for (let day = 0; day < 40; day++) writeFileSync(join(folder, fileName(at + day * 86_400_000)), '')
-      const log = new LogFile(folder, at + 50 * 86_400_000)
-      log.add({ at, event: 'app.quit', fields: {} })
-      const names = readdirSync(folder)
-      assert.equal(names.filter((name) => name.endsWith('.log')).length, 30)
-      assert.ok(names.includes('notes.txt'))
-      assert.ok(!names.includes(fileName(at)), 'the oldest went')
+      writeFileSync(join(folder, fileName(at)), 'a line\n')
+      utimesSync(join(folder, fileName(at)), new Date(at), new Date(at))
+      const log = new LogFile(folder, now)
+      log.add({ at: now, event: 'app.quit', fields: {} })
+      assert.deepEqual(readdirSync(folder).sort(), [fileName(now), 'notes.txt'].sort())
+      log.deleteAll()
+      assert.deepEqual(readdirSync(folder), ['notes.txt'])
     } finally {
       rmSync(folder, { recursive: true, force: true })
     }
-    assert.deepEqual(tooOld(['a.log', 'notes.txt'], 0), [])
+  })
+
+  it('writes nothing while it doesn’t record, but knows the newest lines', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'usual-bot-log-'))
+    try {
+      const log = new LogFile(folder, at, false)
+      log.add({ at, event: 'app.quit', fields: {} })
+      assert.deepEqual(readdirSync(folder), [])
+      assert.equal(log.recent.length, 1)
+      log.records = true
+      log.add({ at, event: 'chat.shown', fields: {} })
+      // Written before it's off, not after.
+      log.records = false
+      log.add({ at, event: 'app.quit', fields: {} })
+      assert.equal(readFileSync(log.path, 'utf8'), '2026-12-27T12:45:01.123 chat.shown\n')
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
   })
 
   it('goes on without a folder it can write to', () => {

@@ -16,6 +16,7 @@ import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { announce } from '@/components/announce'
 import { RoomAvatar } from '@/components/avatar/AgentAvatar'
 import { composerState } from '@/features/composer/composerState'
+import { selectedRange } from '@/features/composer/selectionReply'
 import { quoteOfMessage, quoteOfSelection } from '@/features/composer/quotes'
 import type { ViewedFile } from '@/features/files/fileSource'
 import { memberColor } from '@/features/rooms/memberColor'
@@ -27,6 +28,7 @@ import type { WindowRows } from '@/model/chat/transcriptWindow'
 import { newLineItem, type ReadableItem } from '@/model/chat/readState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, makeContact, profileOf } from '@/model/contact'
+import { opensFiles, roomFileAt } from '@/model/rooms/roomFiles'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useGateway, useRoom } from '@/model/react'
 import { roomContactId } from '@/model/rooms/room'
@@ -149,14 +151,16 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     opener.current = openFile
   }, [openFile])
   // A member's picture is read from its own profile, as MemberMedia reads it.
-  const pictures = usePictureViewer(items, contact.name, contact.id, (memberId) => {
+  const memberOf = (memberId: string) => {
     const member = author(memberId)
     return { name: member?.name ?? memberId, profile: member?.contact ? profileOf(member.contact) : null }
-  })
+  }
+  // A picture sent with a message can't be shown where the gateway doesn't send files back.
+  const pictures = usePictureViewer(items, contact.name, contact.id, memberOf, opensFiles(room) ? room.state.files : undefined)
   // Files a room's replies name are on the gateway, not in one Bot's chat.
   const media = useMemo<MediaSource>(
-    () => ({ gatewayId: gateway.id, profile: null, sessionId: null, isDemo: gateway.isDemo, openFile: (file) => opener.current(file), openPicture: pictures.open, openPile: pictures.openPile, isOnline }),
-    [gateway.id, gateway.isDemo, pictures.open, pictures.openPile, isOnline]
+    () => ({ gatewayId: gateway.id, profile: null, sessionId: null, isDemo: gateway.isDemo, openFile: (file) => opener.current(file), openPicture: pictures.open, openPile: pictures.openPile, roomFile: (address) => roomFileAt(room, address), isOnline }),
+    [gateway.id, gateway.isDemo, room, pictures.open, pictures.openPile, isOnline]
   )
   // A room's widgets can't send: there's no one Bot's chat for a message to go to.
   const widgets = useMemo<WidgetChat>(() => ({ send: null, turnsEnded: 0, succession: widgetSuccession(items) }), [items])
@@ -328,7 +332,7 @@ function useRoomActions(gateway: GatewayModel, contact: Contact, room: RoomThrea
       // As a reply: words from a member's message address that member.
       quote: (item, words) => {
         const { author, mention } = sender(item)
-        composer().reply(gateway.drafts, quoteOfSelection(author, words, mention))
+        composer().replyToWords({ quote: quoteOfSelection(author, words, mention), range: selectedRange() })
       },
       canEdit: never,
       canRetry: never,

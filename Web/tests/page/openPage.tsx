@@ -10,7 +10,10 @@ import { afterEach } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoApp } from '@/demo'
 import { currentCall } from '@/features/voice/currentCall'
+import { ChatWindow } from '@/features/shell/ChatWindow'
 import { Shell } from '@/features/shell/Shell'
+import { ownWindowName } from '@/lib/ownWindow'
+import { otherPages } from '@/model/gateway/otherPages'
 import type { AppModel } from '@/model/AppModel'
 import { AppProvider } from '@/model/react'
 import '@/model/profile/ProfileFeatures'
@@ -44,8 +47,11 @@ afterEach(() => {
 export const nameOf = (element: Element): string => (element.getAttribute('aria-label') ?? element.textContent ?? '').trim()
 
 /** Opens the page at `path` (`{gateway}` is the demo's gateway in use). */
-export async function openPage(path: string, options: { phone?: boolean; flags?: string } = {}): Promise<Page> {
+export async function openPage(path: string, options: { phone?: boolean; flags?: string; own?: boolean } = {}): Promise<Page> {
   setPhone(!!options.phone)
+  // `own`: a chat in a window of its own.
+  window.name = options.own ? ownWindowName(path) : ''
+  otherPages.isOwn = !!options.own
   const app = createDemoApp(info, new URLSearchParams(options.flags ?? ''))
   app.start()
   window.history.replaceState(null, '', path.replace('{gateway}', app.active!.id))
@@ -56,7 +62,7 @@ export async function openPage(path: string, options: { phone?: boolean; flags?:
       <BrowserRouter>
         <TooltipProvider>
           <AppProvider app={app}>
-            <Shell />
+            {options.own ? <ChatWindow app={app} /> : <Shell />}
           </AppProvider>
         </TooltipProvider>
       </BrowserRouter>

@@ -27,6 +27,7 @@ if (typeof window !== 'undefined') {
   })
   Object.assign(Element.prototype, { scrollIntoView: () => undefined, scrollTo: () => undefined, hasPointerCapture: () => false, setPointerCapture: () => undefined, releasePointerCapture: () => undefined })
   Object.assign(HTMLCanvasElement.prototype, { getContext: () => null })
+  Object.assign(Range.prototype, { getBoundingClientRect: () => new DOMRect(10, 100, 200, 20), getClientRects: () => [] })
   let urls = 0
   Object.assign(URL, { createObjectURL: () => `blob:page/${++urls}`, revokeObjectURL: () => undefined })
 }

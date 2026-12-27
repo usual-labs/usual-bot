@@ -75,6 +75,7 @@ const bridge: DesktopBridge = {
   shownNotifications: () => ipcRenderer.invoke('desktop:shown-notifications'),
   closeNotification: (tag) => ipcRenderer.send('desktop:close-notification', tag),
   onNotificationClick: (handler) => listen('desktop:notification-click', handler),
+  onNotificationAnswer: (handler) => listen('desktop:notification-answer', handler),
   onTitleBar: (handler) => listen('desktop:title-bar', handler),
   zoom: {
     // Desktop/src/zoom.ts's: a sandboxed preload can't load another file.
@@ -86,10 +87,29 @@ const bridge: DesktopBridge = {
   keychainWaiting: () => ipcRenderer.invoke('desktop:keychain-waiting'),
   onKeychainWaiting: (handler) => listen('desktop:keychain-waiting', handler),
   relaunch: () => ipcRenderer.send('desktop:relaunch'),
+  hermesApp: {
+    isInstalled: () => ipcRenderer.invoke('desktop:hermes-app'),
+    openSettings: () => ipcRenderer.send('desktop:hermes-settings')
+  },
   files: {
     share: (name, data) => ipcRenderer.send('desktop:share-file', { name, data }),
-    openInPreview: (name, data) => ipcRenderer.send('desktop:open-in-preview', { name, data })
+    openInPreview: (name, data) => ipcRenderer.send('desktop:open-in-preview', { name, data }),
+    open: (name, data) => ipcRenderer.send('desktop:open-file', { name, data }),
+    quickLook: (name, data) => ipcRenderer.send('desktop:quick-look', { name, data }),
+    shareLink: (address) => ipcRenderer.send('desktop:share-link', address),
+    shareAll: (files) => ipcRenderer.send('desktop:share-files', files)
   },
+  diagnostics: {
+    read: () => ipcRenderer.invoke('desktop:diagnostics'),
+    change: (change) => ipcRenderer.invoke('desktop:diagnostics-change', change),
+    export: () => ipcRenderer.invoke('desktop:diagnostics-export'),
+    deleteAll: () => ipcRenderer.invoke('desktop:diagnostics-delete'),
+    shareCrash: (id) => ipcRenderer.send('desktop:crash-share', id),
+    offered: () => ipcRenderer.send('desktop:crash-offered'),
+    onChange: (handler) => listen('desktop:diagnostics-changed', handler)
+  },
+  snapshot: () => ipcRenderer.invoke('desktop:snapshot'),
+  about: () => ipcRenderer.invoke('desktop:about'),
   trials
 }
 

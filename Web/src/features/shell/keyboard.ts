@@ -19,7 +19,7 @@ export interface Combo {
   shift?: boolean
 }
 
-export type ShortcutSection = 'Essentials' | 'Chat' | 'Navigation' | 'Window'
+export type ShortcutSection = 'Essentials' | 'Chat' | 'Navigation' | 'Window' | 'Help'
 
 export interface ShortcutSpec {
   title: string
@@ -116,6 +116,7 @@ export const webShortcuts = {
   unreadOnly: { title: 'Show unread only', section: 'Navigation', mac: [], other: [] },
   markAllRead: { title: 'Mark all as read', section: 'Navigation', mac: [], other: [] },
   allowed: { title: 'What you’ve allowed', section: 'Chat', mac: [], other: [] },
+  markSlowMoment: { title: 'Mark a slow moment', section: 'Help', hint: 'While recording diagnostics', mac: [], other: [] },
   reportProblem: { title: 'Report a problem', section: 'Window', mac: [], other: [] }
 } satisfies Record<string, ShortcutSpec>
 
@@ -154,6 +155,7 @@ const desktopKeys: Partial<Record<ShortcutId, Partial<ShortcutSpec>>> = {
   goToChat: { hint: 'Hold ⌘ to see the numbers', label: { mac: ['⌘1–9'], other: ['Ctrl+1–9'] } },
   library: appOwn('l', { shift: true }),
   routines: appOwn('r', { shift: true }),
+  markSlowMoment: appOwn('m', { shift: true }),
   // The View menu's own.
   zoom: { hint: undefined },
   actualSize: { hint: undefined },
@@ -168,7 +170,7 @@ export const desktopShortcuts: Record<ShortcutId, ShortcutSpec> = Object.fromEnt
 /** The keys in use here. */
 export const shortcuts: Record<ShortcutId, ShortcutSpec> = isDesktop ? desktopShortcuts : webShortcuts
 
-export const shortcutSections: ShortcutSection[] = ['Essentials', 'Chat', 'Navigation', 'Window']
+export const shortcutSections: ShortcutSection[] = ['Essentials', 'Chat', 'Navigation', 'Window', 'Help']
 
 /** Apple keyboards: the Mac, and an iPad or iPhone with one. */
 export function isAppleKeyboard(platform = typeof navigator === 'undefined' ? '' : `${navigator.platform} ${navigator.userAgent}`): boolean {

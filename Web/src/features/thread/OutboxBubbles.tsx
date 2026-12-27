@@ -46,7 +46,7 @@ function OutboxBubble({ thread, message }: { thread: ChatThread; message: Queued
           aria-label={`Your message: ${message.text}`}
           aria-description={outboxWords(status)}
           // Not sent yet: paler than what has gone.
-          className={cn('message-text rounded-[18px] bg-user-bubble px-3 py-[9px] text-user-bubble-ink select-text max-[699.98px]:px-3.5', !notSent && 'opacity-60')}
+          className={cn('message-text rounded-[18px] bg-user-bubble px-3 py-[9px] text-user-bubble-ink select-text phone:px-3.5', !notSent && 'opacity-60')}
           style={{ overflowWrap: 'anywhere' }}
         >
           <PlainText text={message.text} />

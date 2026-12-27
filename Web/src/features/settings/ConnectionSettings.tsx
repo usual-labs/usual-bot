@@ -25,6 +25,7 @@ import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
 import { connectionCode } from '@/model/report/errorCode'
 import { GatewaySetupSections, GatewaySubpageView, useGatewaySubpage } from '@/features/setup/GatewaySetup'
 import type { AppModel } from '@/model/AppModel'
+import { HermesAppButton, useHermesApp } from '@/features/settings/HermesAppButton'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { notificationCenter } from '@/model/notifications/center'
 import { useModel } from '@/model/observable'
@@ -117,6 +118,7 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
   const choices = useModel(center.choices)
   const [signingOut, setSigningOut] = useState(false)
   const [addsPhone, setAddsPhone] = useState(false)
+  const hermesApp = useHermesApp()
   const summary: GatewaySummary = app.activeGateway ?? gateway.summary
   const link = gateway.link
   // A Hermes Cloud machine: its passes come from that gateway's Nous sign-in.
@@ -156,6 +158,11 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
         {gateway.details?.version && <SettingsValue label="Hermes version">{gateway.details.version}</SettingsValue>}
         {gateway.details?.account && <SettingsValue label="Signed in as">{gateway.details.account}</SettingsValue>}
         {home && <SettingsValue label="Signed in through">{gatewayName(home)}</SettingsValue>}
+        {hermesApp && (
+          <SettingsActions>
+            <HermesAppButton />
+          </SettingsActions>
+        )}
       </SettingsSection>
       <SettingsSection title="Sign Out" footer={signOutNote}>
         <SettingsActions>

@@ -377,22 +377,30 @@ export class RoomThread extends RoomThreadSettings {
 
   /** Sends a message to the room. Without @mentions every member answers (or the room's routing picks); with them, only those named. */
   send(text: string) {
+    void this.post(text)
+  }
+
+  /** `send`, answering whether the gateway took it: `false` once it's back in the message box, or when nothing could go. */
+  async post(text: string): Promise<boolean> {
     const words = text.trim()
-    if (this.isSample && words !== '') return void postSample(this, words, [])
+    if (words === '') return false
+    if (this.isSample) return postSample(this, words, []).then(() => true)
     const link = this.context.link()
-    if (!this.canSend || words === '' || !link) return
+    if (!this.canSend || !link) return false
     this.noteSent()
     const clientId = uuid().toLowerCase()
     this.pending = [...this.pending, { id: clientId, text: words, eventId: userEventId(clientId) }]
     this.update()
-    void link.request('groups.send', { room_id: this.roomId, event_id: clientId, payload: { text: words, thread_id: clientId } }).then(
-      () => this.sync(),
-      (error) => {
-        this.pending = this.pending.filter((message) => message.id !== clientId)
-        this.unsent = words
-        this.addNotice(`Didn’t send. It’s back in the message box: ${describeError(error)}`)
-      }
-    )
+    try {
+      await link.request('groups.send', { room_id: this.roomId, event_id: clientId, payload: { text: words, thread_id: clientId } })
+    } catch (error) {
+      this.pending = this.pending.filter((message) => message.id !== clientId)
+      this.unsent = words
+      this.addNotice(`Didn’t send. It’s back in the message box: ${describeError(error)}`)
+      return false
+    }
+    void this.sync()
+    return true
   }
 
   /** Asks every Bot in the room to stop. */

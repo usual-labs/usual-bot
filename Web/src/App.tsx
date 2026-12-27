@@ -12,6 +12,7 @@ import { AppLockCover } from '@/features/lock/AppLockCover'
 import { loadAppInfo } from '@/features/notifications/pwa'
 import { routeGatewayId, parseRoute } from '@/features/shell/routes'
 import { KeychainWait, SavedSignInsLocked } from '@/features/shell/SavedSignIns'
+import { ChatWindow } from '@/features/shell/ChatWindow'
 import { Shell } from '@/features/shell/Shell'
 import { AppModel } from '@/model/AppModel'
 import { firstRun } from '@/model/firstRun'
@@ -19,6 +20,7 @@ import { useModel } from '@/model/observable'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
 import { AppProvider } from '@/model/react'
 import { isDesktop, serverGone } from '@/lib/desktop'
+import { isOwnWindow } from '@/lib/ownWindow'
 import type { SavedSignInLock } from '@shared/api'
 
 /**
@@ -40,6 +42,8 @@ export function App() {
         // Usual Bot Desktop's sign-ins that the Keychain couldn't open: no app until the person chooses.
         if (info.locked) return setLocked(info.locked)
         made = info.demo ? createDemoApp(info) : new AppModel(info)
+        // The gateway in use is the main window's choice.
+        made.keepsChoice = !isOwnWindow()
         made.start()
         // The demo's switches for You're In and the first Bot (`?demo-youre-in`, `?demo-first-bot`).
         if (made.isDemo) firstRun(made).showDemo(new URLSearchParams(window.location.search), made.active?.id ?? null)
@@ -85,6 +89,7 @@ export function App() {
 function Screen({ app }: { app: AppModel }) {
   useModel(app)
   const setups = useModel(gatewaySetups(app))
+  if (isOwnWindow()) return <ChatWindow app={app} />
   const reload = () => void app.reload()
   const info = { ...app.info, gateways: app.gateways }
   // The Welcome when this server keeps no gateway, and in the demo with `?demo-welcome`.

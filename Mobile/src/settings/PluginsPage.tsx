@@ -69,8 +69,15 @@ function PluginLine({ symbol, title, line, status, action }: { symbol: string; t
   )
 }
 
+/** An older plugin still serves a Bot's browser, so it isn't nothing. */
+export function useOldPlugin(gateway: GatewayModel): boolean {
+  const bots = gateway.contacts.filter((contact) => contact.kind === 'agent')
+  const hub = useBotMedia(gateway, bots, 'browser')
+  return bots.some((bot) => hub.browser(gateway, bot).usesOldPlugin)
+}
+
 function PluginRow({ gateway, online }: { gateway: GatewayModel; online: boolean }) {
-  const { status, line, button, problem } = usePluginInstall(gateway)
+  const { status, line, button, problem } = usePluginInstall(gateway, useOldPlugin(gateway))
   const install = async () => {
     if (!(await confirm(pluginQuestion(button === 'update')))) return
     watch('plugin.install', { update: button === 'update' })

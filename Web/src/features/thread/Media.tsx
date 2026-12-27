@@ -8,6 +8,7 @@ import { Download, FileText, LoaderCircle, Pause, Play, RotateCw, TriangleAlert 
 import { useEffect, useRef, useState } from 'react'
 import { fileKind } from '@/features/files/fileKind'
 import { isSpeechFile } from '@/model/chat/spokenAudio'
+import { playTime, spokenPlayTime } from '@/lib/playTime'
 import { cn } from '@/lib/utils'
 import { fileName, openMedia, startedPlaying, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
 
@@ -65,19 +66,6 @@ function MediaProblem({ name, message, retry }: { name: string; message: string;
 }
 
 const speeds = [1, 1.5, 2]
-
-function clock(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
-  const whole = Math.floor(seconds)
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
-}
-
-function spokenTime(seconds: number): string {
-  const whole = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0))
-  const minutes = Math.floor(whole / 60)
-  const rest = whole % 60
-  return minutes > 0 ? `${minutes} minute${minutes === 1 ? '' : 's'} ${rest} second${rest === 1 ? '' : 's'}` : `${rest} second${rest === 1 ? '' : 's'}`
-}
 
 /** A player in the message: play, where it's at, how fast, and for a voice memo what it says. Fetched when you first press play. */
 function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: boolean; transcript?: string }) {
@@ -138,13 +126,13 @@ function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: bo
           value={time}
           disabled={phase.kind !== 'ready'}
           aria-label={isVoice ? 'Voice memo position' : `Position in ${name}`}
-          aria-valuetext={`${spokenTime(time)} of ${spokenTime(duration)}`}
+          aria-valuetext={`${spokenPlayTime(time)} of ${spokenPlayTime(duration)}`}
           onChange={(event) => {
             if (audio.current) audio.current.currentTime = Number(event.target.value)
           }}
           className="h-1 min-w-0 flex-1 cursor-pointer accent-(--ink)"
         />
-        <span className="shrink-0 text-[12px] text-secondary-ink tabular-nums">{clock(playing || time > 0 ? time : duration)}</span>
+        <span className="shrink-0 text-[12px] text-secondary-ink tabular-nums">{playTime(playing || time > 0 ? time : duration)}</span>
         <button
           type="button"
           aria-label={`Playback speed ${speed}×`}

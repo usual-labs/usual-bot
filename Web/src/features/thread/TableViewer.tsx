@@ -52,11 +52,11 @@ export function TableViewer({ table, close }: { table: ShownTable; close: () => 
           const { at, x, y, beside } = press.current
           if (clickCloses({ beside: beside && event.target === event.currentTarget, zoomed: false, moved: { x: event.clientX - x, y: event.clientY - y }, pressedAt: at, quietSince: quietSince.current })) close()
         }}
-        className="top-0 left-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-black/90 p-0 shadow-none sm:max-w-none min-[700px]:px-[34px] min-[700px]:pb-2 max-[699.98px]:bg-bubble"
+        className="top-0 left-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-black/90 p-0 shadow-none sm:max-w-none wide:px-[34px] wide:pb-2 phone:bg-bubble"
       >
         <DialogTitle className="sr-only">Table</DialogTitle>
         {/* A near miss on Close isn't the scrim. */}
-        <div className="pointer-events-none flex h-14 shrink-0 items-center justify-end max-[699.98px]:px-4">
+        <div className="pointer-events-none flex h-14 shrink-0 items-center justify-end phone:px-4">
           <span className="pointer-events-auto p-2">
             <DialogClose aria-label="Close" title="Close" className="flex size-[38px] cursor-pointer items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/20 backdrop-blur-md outline-none hover:bg-black/60 focus-visible:ring-[3px] focus-visible:ring-white/70">
               <X className="size-4" aria-hidden="true" />
@@ -65,8 +65,8 @@ export function TableViewer({ table, close }: { table: ShownTable; close: () => 
         </div>
         <ContextMenu onOpenChange={(open) => !open && (quietSince.current = performance.now())}>
           <ContextMenuTrigger asChild>
-            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[18px] bg-bubble pt-6 text-ink max-[699.98px]:rounded-none max-[699.98px]:pt-2">
-              <div ref={rows} tabIndex={0} role="region" aria-label="Table" className="message-markdown message-text expanded-table thin-scroll min-h-0 flex-1 overflow-auto px-8 pb-[76px] outline-none max-[699.98px]:px-4">
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[18px] bg-bubble pt-6 text-ink phone:rounded-none phone:pt-2">
+              <div ref={rows} tabIndex={0} role="region" aria-label="Table" className="message-markdown message-text expanded-table thin-scroll min-h-0 flex-1 overflow-auto px-8 pb-[76px] outline-none phone:px-4">
                 <div style={{ fontSize: `${tableZooms[level]}em` }}>
                   <table>{table.rows}</table>
                 </div>
@@ -99,7 +99,7 @@ export function TableViewer({ table, close }: { table: ShownTable; close: () => 
 
 function PillButton({ label, icon: Icon, onClick, disabled }: { label: string; icon: typeof Copy; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="flex size-9 cursor-pointer items-center justify-center rounded-full outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 max-[699.98px]:size-11">
+    <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className="flex size-9 cursor-pointer items-center justify-center rounded-full outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 phone:size-11">
       <Icon className="size-4" aria-hidden="true" />
     </button>
   )

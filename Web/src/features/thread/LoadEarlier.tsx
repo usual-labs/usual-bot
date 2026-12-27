@@ -14,10 +14,10 @@ export function LoadEarlier({ loading, onLoad }: { loading: boolean; onLoad: () 
         aria-label={loading ? 'Loading earlier messages' : 'Load earlier messages'}
         aria-disabled={loading}
         onClick={() => !loading && onLoad()}
-        className="group/earlier flex h-7 cursor-pointer items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:cursor-default max-[699.98px]:h-11"
+        className="group/earlier flex h-7 cursor-pointer items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:cursor-default phone:h-11"
       >
         {/* Resting and loading share one width: both labels stay in the layout. */}
-        <span className="grid h-[22px] items-center rounded-full border border-border bg-bubble px-3 text-[11px] font-semibold text-ink group-hover/earlier:bg-selection group-active/earlier:opacity-55 max-[699.98px]:h-[30px] max-[699.98px]:text-[13px]">
+        <span className="grid h-[22px] items-center rounded-full border border-border bg-bubble px-3 text-[11px] font-semibold text-ink group-hover/earlier:bg-selection group-active/earlier:opacity-55 phone:h-[30px] phone:text-[13px]">
           <span className={cn('col-start-1 row-start-1 flex items-center justify-center gap-1.5', loading && 'invisible')}>
             <ArrowUp className="size-3" strokeWidth={2.5} aria-hidden="true" />
             Load earlier messages

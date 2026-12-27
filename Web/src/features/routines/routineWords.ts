@@ -6,7 +6,7 @@
 import { deviceZone, otherClock } from '@/model/routines/clock'
 import { deliveryOf, deliveryPlaces, isOneOff, type Routine } from '@/model/routines/routine'
 import { type RoutineRun, runDuration } from '@/model/routines/run'
-import { plainWords } from '@/model/routines/schedule'
+import { isOneOffSchedule, plainWords } from '@/model/routines/schedule'
 import { dateAndTime, relativeTime } from '@/features/profile/ProfileParts'
 
 /**
@@ -17,16 +17,61 @@ export function scheduleWords(routine: Routine, device = deviceZone()): string {
   return plainWords(routine.schedule, undefined, otherClock(routine, device))
 }
 
-/** `failure`: whether a failed last run is part of it, as in the list. The detail says it apart. */
-export function routineStatus(routine: Routine, failure = true, now = Date.now()): string {
+/** " · " with a no-break space before the dot, so a line never starts with it. */
+export const separator = '\u00a0· '
+
+/** A list row's line in parts: the schedule and time, then how the last run went wrong or that it's running. */
+export interface ScheduleLine {
+  words: string
+  /** Shown in ink. */
+  running?: string
+  /** Shown in red. */
+  wentWrong?: string
+}
+
+/**
+ * The row's schedule and time, in our words, kept on their own line and never cut. A next time that
+ * has passed is left off, and a one-off reads "Once": the gateway's "once in 3h" is written once
+ * and goes stale.
+ */
+export function scheduleLine(routine: Routine, isRunning: boolean, now = Date.now()): ScheduleLine {
+  const once = isOneOff(routine) || isOneOffSchedule(routine.schedule)
+  const parts = [once ? 'Once' : scheduleWords(routine)]
+  if (!isRunning) {
+    if (routine.isFinished) parts.push('Finished')
+    else if (!routine.isOn) parts.push('Paused')
+    else if (routine.nextRun !== undefined && routine.nextRun > now) {
+      const relative = relativeTime(routine.nextRun, now, false)
+      parts.push(once ? relative : `next ${relative}`)
+    }
+  }
+  const words = keepingNumberWithUnit(parts.filter(Boolean).join(separator))
+  if (isRunning) return { words, running: 'Running now…' }
+  const wentWrong = failureWords(routine)
+  return wentWrong ? { words, wentWrong } : { words }
+}
+
+function failureWords(routine: Routine): string | null {
+  if (routine.lastRunBlocked) return 'Last run didn’t start'
+  if (routine.lastRunFailed) return 'Last run failed'
+  return routine.deliveryError ? 'Last result wasn’t posted' : null
+}
+
+/** The gateway's text for a run that failed, didn't start, or whose result wasn't posted. */
+export function errorLine(routine: Routine): string | null {
+  return (routine.lastRunFailed || routine.lastRunBlocked ? routine.lastError : routine.deliveryError) ?? null
+}
+
+/** "7 hours", "6:00 AM": a no-break space between a digit and the word after it, so a wrap can't part them. */
+export function keepingNumberWithUnit(line: string): string {
+  return line.replace(/(?<=\p{Nd})[ \u202f](?=\p{L})/gu, '\u00a0')
+}
+
+/** When it runs next, for a routine's own page, which says apart how the last run went. */
+export function routineStatus(routine: Routine, now = Date.now()): string {
   if (routine.isFinished) return 'Finished'
   if (!routine.isOn) return 'Paused'
-  const next = routine.nextRun === undefined ? null : `next ${relativeTime(routine.nextRun, now, false)}`
-  const joined = (first: string) => [first, next].filter(Boolean).join(' · ')
-  if (failure && routine.lastRunBlocked) return joined(routine.lastError ? `Last run didn’t start: ${routine.lastError}` : 'Last run didn’t start')
-  if (failure && routine.lastRunFailed) return joined(routine.lastError ? `Last run failed: ${routine.lastError}` : 'Last run failed')
-  if (failure && routine.deliveryError) return joined('Last result wasn’t posted')
-  return next ?? ''
+  return routine.nextRun === undefined ? '' : `next ${relativeTime(routine.nextRun, now, false)}`
 }
 
 /** Where a routine's results go, in words. */

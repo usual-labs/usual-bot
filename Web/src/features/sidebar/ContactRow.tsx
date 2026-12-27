@@ -84,8 +84,7 @@ export function ContactRow(props: RowProps) {
             type="button"
             data-contact-id={contact.id}
             aria-current={selected ? 'page' : undefined}
-            aria-label={rowSpeech(contact, '', null)}
-            title={contact.name}
+            aria-label={rowSpeech(contact, preview, null, alerts)}
             {...drag.listeners}
             onPointerDown={(event) => {
               drag.listeners?.onPointerDown?.(event)

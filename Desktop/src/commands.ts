@@ -44,6 +44,7 @@ const commands = {
   routines: { label: 'Routines', accelerator: 'Shift+CmdOrCtrl+R' },
   library: { label: 'Library', accelerator: 'Shift+CmdOrCtrl+L' },
   keyboardShortcuts: { label: 'Keyboard Shortcuts', accelerator: 'CmdOrCtrl+/' },
+  markSlowMoment: { label: 'Mark a Slow Moment', accelerator: 'Shift+CmdOrCtrl+M' },
   reportProblem: { label: 'Report a Problem' }
 } satisfies Record<string, PageCommand>
 

@@ -6,6 +6,7 @@
  */
 import { idleSeconds } from '@/lib/idle'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { otherPages } from '@/model/gateway/otherPages'
 import { awayFromReadingSeconds } from '@/model/notifications/presence'
 import { watch } from '@/model/watch/watch'
 
@@ -18,7 +19,7 @@ export function watchAway(model: GatewayModel, isCovered: () => boolean = () => 
   let timer: ReturnType<typeof setTimeout> | null = null
   const look = () => {
     if (timer) clearTimeout(timer)
-    const away = isCovered() || idleSeconds() > awayFromReadingSeconds
+    const away = isCovered() || otherPages.idleSeconds(idleSeconds()) > awayFromReadingSeconds
     if (away !== model.isUserAway) watch(away ? 'user.away' : 'user.back')
     model.setUserAway(away)
     timer = setTimeout(look, away ? lookAwayEveryMs : lookEveryMs)

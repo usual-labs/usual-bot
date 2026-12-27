@@ -7,20 +7,20 @@
  * Take Photo, Scan Document and Choose Files, and in a chat Record Voice Note, as the iPhone app
  * does. Scan Document is the browser's camera, one photo (`scannedName`). Files
  * waiting in the box show as tiles above the text, each with a button to remove it; an image as its
- * thumbnail, a long paste as its first line (`PastedTextChip`), and a voice note with what was
+ * thumbnail, a video as a still with its length, a long paste as its first line (`PastedTextChip`), and a voice note with what was
  * heard in it (`VoiceNoteChip`). A picture's pencil marks it up before it goes (`MarkupDialog`).
  */
-import { AudioLines, Camera, Mic, MonitorUp, Pencil, ScanLine, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { AudioLines, Camera, Mic, MonitorUp, Pencil, ScanLine, FolderOpen, Images, Plus, X } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { attachmentsFrom, scannedName, tooLargeNote } from '@/features/composer/attachments'
+import { AttachmentTile } from '@/features/composer/AttachmentTile'
 import { composerButtonLooks, roundButton } from '@/features/composer/ComposerButtons'
 import { MarkupDialog } from '@/features/composer/MarkupDialog'
 import { PastedTextChip } from '@/features/composer/PastedTextChip'
 import { VoiceNoteChip } from '@/features/composer/VoiceNoteChip'
-import { fileKind } from '@/features/files/fileKind'
 import { PictureViewer } from '@/features/pictures/PictureViewer'
 import { shortcutLabels, shortcuts } from '@/features/shell/keyboard'
 import { type Attachment, attachmentKind } from '@/model/chat/attachment'
@@ -64,7 +64,7 @@ export function AttachButton({
   const inputs = (
     <>
       <input ref={any} type="file" multiple hidden tabIndex={-1} aria-hidden="true" onChange={(event) => void take(event.currentTarget)} />
-      <input ref={photos} type="file" accept="image/*" multiple hidden tabIndex={-1} aria-hidden="true" onChange={(event) => void take(event.currentTarget)} />
+      <input ref={photos} type="file" accept="image/*,video/*" multiple hidden tabIndex={-1} aria-hidden="true" onChange={(event) => void take(event.currentTarget)} />
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden tabIndex={-1} aria-hidden="true" onChange={(event) => void take(event.currentTarget)} />
       <input ref={scan} type="file" accept="image/*" capture="environment" hidden tabIndex={-1} aria-hidden="true" onChange={(event) => void take(event.currentTarget, true)} />
     </>
@@ -258,7 +258,7 @@ export function AttachmentChips({
                     <Pencil className="size-2.5" strokeWidth={3} aria-hidden="true" />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent side="top">Mark up {attachment.name}</TooltipContent>
+                <TooltipContent side="top">Mark Up</TooltipContent>
               </Tooltip>
             )}
             <button
@@ -273,41 +273,5 @@ export function AttachmentChips({
         ))}
       </ul>
     </>
-  )
-}
-
-/** One waiting file: an image as a thumbnail, anything else by name. A file the gateway would refuse says so. */
-function AttachmentTile({ attachment, onOpen }: { attachment: Attachment; onOpen: () => void }) {
-  const isImage = attachmentKind(attachment) === 'image'
-  const [url, setUrl] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    if (!isImage) return
-    const made = URL.createObjectURL(attachment.data)
-    setUrl(made)
-    return () => URL.revokeObjectURL(made)
-  }, [attachment.data, isImage])
-  const tooLarge = tooLargeNote(attachment)
-  if (isImage && url && !failed && !tooLarge) {
-    return (
-      <button type="button" title={`Open ${attachment.name}`} onClick={onOpen} className="block size-16 cursor-zoom-in overflow-hidden rounded-[12px] bg-ink/8 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <img src={url} alt={`Image ${attachment.name}`} className="size-full object-cover" onError={() => setFailed(true)} />
-      </button>
-    )
-  }
-  const kind = fileKind(attachment.name, attachment.data.type)
-  const Icon = isImage ? ImageIcon : kind === 'pdf' || kind === 'markdown' || kind === 'text' ? FileText : FileIcon
-  return (
-    <span
-      className={cn('flex min-h-10 items-center gap-2 rounded-[12px] bg-ink/8 px-3', tooLarge && 'py-1.5')}
-      aria-label={`${isImage ? 'Image' : 'File'} ${attachment.name}${tooLarge ? `. ${tooLarge}` : ''}`}
-      role="img"
-    >
-      <Icon className="size-4 shrink-0 text-secondary-ink" aria-hidden="true" />
-      <span className="flex min-w-0 flex-col">
-        <span className="max-w-[180px] truncate text-[13px] text-ink">{attachment.name}</span>
-        {tooLarge && <span className="text-[11.5px] text-danger">{tooLarge}</span>}
-      </span>
-    </span>
   )
 }

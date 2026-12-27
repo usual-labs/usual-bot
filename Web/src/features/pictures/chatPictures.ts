@@ -2,8 +2,8 @@
  * Port of UsualUI/Pictures/ChatPicture.swift and PictureZoom.swift: the pictures of a chat or room
  * the picture viewer steps through, and how far it's zoomed into one.
  *
- * The Mac takes a chat's pictures from its Library; the web has none, so they're the ones in the
- * messages it has loaded: pictures you sent, a reply's files, and the paths its words name.
+ * They're the ones in the messages loaded here: pictures you sent, a reply's files, the paths its
+ * words name, and those sent with a room's message.
  */
 import { fileKind } from '@/features/files/fileKind'
 import { stamp } from '@/features/sidebar/speech'
@@ -11,6 +11,8 @@ import { messageBlocks, namedFiles } from '@/features/thread/markdownBlocks'
 import { fileName } from '@/features/thread/mediaSource'
 import { refName, splitAttachments } from '@/model/chat/attachment'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
+import { roomFileAddress } from '@/model/rooms/roomFiles'
+import type { RoomFile } from '@/model/rooms/roomMessages'
 
 export type PictureAuthor = { kind: 'you' } | { kind: 'agent' } | { kind: 'member'; name: string }
 
@@ -55,8 +57,8 @@ function decodeURIComponentSafely(path: string): string {
   }
 }
 
-/** The chat's pictures, oldest first, each where its message is. */
-export function picturesIn(items: readonly TranscriptItem[], memberOf?: MemberOf): ChatPicture[] {
+/** The chat's pictures, oldest first, each where its message is. `sent`: the files sent with a room's messages, by message, where they can be read back. */
+export function picturesIn(items: readonly TranscriptItem[], memberOf?: MemberOf, sent?: ReadonlyMap<number, readonly RoomFile[]>): ChatPicture[] {
   const pictures: ChatPicture[] = []
   const add = (item: TranscriptItem, path: string, name: string, author: PictureAuthor, profile: string | null) =>
     pictures.push({ id: `${item.id}:${pictures.length}`, path, name, profile, author, date: item.date, itemId: item.id })
@@ -71,6 +73,9 @@ export function picturesIn(items: readonly TranscriptItem[], memberOf?: MemberOf
     } else if (content.kind === 'member') {
       const member = memberOf?.(content.id) ?? { name: content.id, profile: null }
       for (const path of replyPictures(content.text)) add(item, path, fileName(path), { kind: 'member', name: member.name }, member.profile)
+    }
+    for (const file of sent?.get(item.id) ?? []) {
+      if (file.kind === 'image') add(item, roomFileAddress(file), file.name, content.kind === 'member' ? { kind: 'member', name: memberOf?.(content.id).name ?? content.id } : { kind: 'you' }, null)
     }
   }
   return pictures

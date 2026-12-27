@@ -8,12 +8,21 @@ import { apply as applyAppearance } from '@/theme/appearance'
 // The installable app and Web Push: the service worker, and the browser's install prompt, which comes early.
 import { registerServiceWorker } from '@/features/notifications/pwa'
 import { desktopTrials, isDesktop, isDesktopExtraWindow } from '@/lib/desktop'
+import { isOwnWindow } from '@/lib/ownWindow'
+import { page } from '@/lib/page'
+import { otherPages } from '@/model/gateway/otherPages'
 import './styles.css'
 
 applyAppearance()
 // Usual Bot Desktop gets no Web Push and its server is always there, so it needs no service worker.
 if (isDesktop) document.documentElement.classList.add('desktop-app')
 else registerServiceWorker()
+// A chat in a window of its own is laid out as the wide page, and leaves alerts to the main one.
+document.documentElement.classList.toggle('own-window', isOwnWindow())
+if (!isDesktopExtraWindow) {
+  otherPages.start(isOwnWindow())
+  page.onLeaving(() => otherPages.stop())
+}
 // A browser stops a hidden tab's loops itself; a hidden Electron window still ticks them. A window
 // you aren't using steps them instead of drawing 60 frames a second (styles.css).
 const markSeen = () => {

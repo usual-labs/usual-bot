@@ -23,11 +23,24 @@ export type DesktopServerMessage =
 /** What the page shows as a notification of its own (`NotificationShelf.show`). */
 export interface DesktopNotification {
   title: string
+  subtitle?: string
   body: string
+  /** A PNG data URL: who spoke. */
+  icon?: string
+  actions?: Array<{ action: string; title: string }>
+  /** A field to type in, with this in it while it's empty. */
+  reply?: string
   tag: string
   silent: boolean
   /** `NotificationData`: the chat it opens, and what takes it down once read. */
   data: Record<string, unknown>
+}
+
+/** What was pressed or typed on a notification, with its `data`. */
+export interface DesktopNotificationAnswer {
+  data: Record<string, unknown>
+  action?: string
+  text?: string
 }
 
 export interface ShownDesktopNotification {
@@ -66,6 +79,38 @@ export interface DesktopMenuState {
   zoomsPage: boolean
 }
 
+/** How long Usual Bot Desktop keeps what Settings › General › Diagnostics saves, as the Mac app does. */
+export const diagnosticsKept = { days: 7, bytes: 200_000_000, crashDays: 30, crashes: 5 } as const
+
+export interface DesktopCrash {
+  id: string
+  at: number
+  /** The whole app, or one window's page, which opens again by itself. */
+  what: 'app' | 'page'
+}
+
+export interface DesktopDiagnostics {
+  records: boolean
+  bytes: number
+  /** When the oldest file kept was started. */
+  oldest: number | null
+  keepsCrashes: boolean
+  /** Newest first. */
+  crashes: DesktopCrash[]
+  /** The newest crash the sidebar hasn't offered yet. */
+  offer: DesktopCrash | null
+}
+
+/** The app and the Mac it runs on, for a problem report: kinds, never this one's name. */
+export interface DesktopAbout {
+  version: string
+  electron: string
+  /** "macOS 27.3". */
+  system: string
+  /** "Mac15,6". */
+  device: string
+}
+
 /** What the traffic lights cover of the page's top left, in the page's pixels at its zoom. */
 export interface DesktopTitleBar {
   /** Keep the sidebar's buttons right of this. */
@@ -90,6 +135,8 @@ export interface DesktopBridge {
   closeNotification(tag: string): void
   /** A notification was clicked: its `data`. */
   onNotificationClick(handler: (data: Record<string, unknown>) => void): () => void
+  /** A notification was answered where it is, without the window. */
+  onNotificationAnswer?(handler: (answer: DesktopNotificationAnswer) => void): () => void
   /** The traffic lights' room, after each load and zoom change. */
   onTitleBar(handler: (room: DesktopTitleBar) => void): () => void
   /** View's zoom, for Settings. An app from before it was in Settings has none. */
@@ -105,12 +152,40 @@ export interface DesktopBridge {
   onKeychainWaiting(handler: (waiting: boolean) => void): () => void
   /** Quits and opens the app again: the Keychain is asked again only in a new launch. */
   relaunch(): void
+  /** The official Hermes app on this Mac, whose own settings have what Usual Bot has no screen for. */
+  readonly hermesApp?: {
+    isInstalled(): Promise<boolean>
+    openSettings(): void
+  }
   /** Hands a file on the page to the Mac. An app from before this has none. */
   readonly files?: {
     /** The Mac's Share menu, at the pointer. */
     share(name: string, data: Uint8Array): void
     openInPreview(name: string, data: Uint8Array): void
+    /** In the app the Mac opens it with. An app from before the three below has none of them. */
+    open?(name: string, data: Uint8Array): void
+    quickLook?(name: string, data: Uint8Array): void
+    /** The Mac's Share menu for a web address. */
+    shareLink?(address: string): void
+    /** Several at once, as a report with its screenshot. */
+    shareAll?(files: Array<{ name: string; data: Uint8Array }>): void
   }
+  /** Settings › General › Diagnostics. An app from before it has none. */
+  readonly diagnostics?: {
+    read(): Promise<DesktopDiagnostics>
+    change(change: { records?: boolean; keepsCrashes?: boolean }): Promise<DesktopDiagnostics>
+    /** Makes a zip and shows it in the Finder. `false` when it couldn't. */
+    export(): Promise<boolean>
+    deleteAll(): Promise<DesktopDiagnostics>
+    /** The Mac's Share menu for a crash's report, at the pointer. */
+    shareCrash(id: string): void
+    /** The sidebar's offer was answered: it isn't made again. */
+    offered(): void
+    onChange(handler: (state: DesktopDiagnostics) => void): () => void
+  }
+  /** This window as a PNG, for a problem report. `null` while there's nothing to picture. */
+  snapshot?(): Promise<Uint8Array | null>
+  about?(): Promise<DesktopAbout>
   /** What the trials need (`desktopTrials.ts`). An app from before them has none. */
   readonly trials?: DesktopTrials
 }

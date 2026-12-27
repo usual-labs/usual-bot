@@ -263,6 +263,7 @@ export class MenuBar {
           { label: 'Usual Bot Help', click: () => void shell.openExternal(guide) },
           page('keyboardShortcuts'),
           { type: 'separator' },
+          page('markSlowMoment'),
           page('reportProblem'),
           { type: 'separator' },
           { label: 'Trials', click: pages.showTrials }

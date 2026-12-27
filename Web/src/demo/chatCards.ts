@@ -281,6 +281,7 @@ function showHome(model: GatewayModel, context: DemoContext) {
   for (const [id, failing] of chats) {
     const thread = homeChat(model, id, context)
     failing(thread.state)
+    if (id === 'default') thread.lostTurns = [{ id: 'demo-lost', text: 'Turn the porch light on at sunset every day this week.', generation: null }]
     thread.update()
   }
   // Errands filled the basket on its computer and stopped at the shop's sign-in, so its chat asks you to the computer.

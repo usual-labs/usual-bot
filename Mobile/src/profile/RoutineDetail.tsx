@@ -55,7 +55,7 @@ export function RoutineDetail({ list: shared, id, agentName, created, close }: {
       </PageScroll>
     )
   }
-  const status = routineStatus(routine, false)
+  const status = routineStatus(routine)
   const options = optionsWords(routine)
   const next = nextRunWords(routine)
   const outcome = list.outcomes.get(routine.id)

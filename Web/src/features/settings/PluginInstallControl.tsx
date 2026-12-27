@@ -40,11 +40,12 @@ export interface PluginInstallState {
   problem: string | null
 }
 
-export function usePluginInstall(gateway: GatewayModel): PluginInstallState {
+/** `hasOldPlugin`: an older `usual-browser` still serves the browser view, so it's not nothing. */
+export function usePluginInstall(gateway: GatewayModel, hasOldPlugin: boolean): PluginInstallState {
   const plugin = useModel(gateway.plugin)
   const installer = useModel(pluginInstaller(gateway))
   const installing = installer.phase === 'installing'
-  const isUpdate = plugin.needsUpdate
+  const isUpdate = plugin.needsUpdate || hasOldPlugin
   const offersInstall = plugin.phase === 'notInstalled' || plugin.needsUpdate
   // Hermes's installer refused, in its words.
   const problem = installer.phase === 'failed' ? (installer.problem ?? 'Hermes’s installer stopped.') : null
@@ -57,7 +58,7 @@ export function usePluginInstall(gateway: GatewayModel): PluginInstallState {
   if (installing || restarting || plugin.phase === 'loading') status = null
   else if (owed) status = { text: 'Restart needed', tone: 'needsYou' }
   else if (plugin.phase === 'ready') status = plugin.needsUpdate ? { text: 'Update available', tone: 'needsYou' } : { text: 'Installed', tone: 'secondary' }
-  else if (plugin.phase === 'notInstalled') status = { text: 'Not installed', tone: 'needsYou' }
+  else if (plugin.phase === 'notInstalled') status = { text: hasOldPlugin ? 'Older version' : 'Not installed', tone: 'needsYou' }
   else status = { text: 'Couldn’t check', tone: 'danger' }
 
   let line: PluginInstallState['line']

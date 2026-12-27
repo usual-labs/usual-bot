@@ -1,4 +1,5 @@
 /** Usual Bot Desktop's side of `window.usualBotDesktop`, for a page's test. Import it before anything of the page's: the page reads the bridge as it loads. */
+import type { DesktopDiagnostics } from '@shared/desktop'
 import type { DesktopLock, DesktopQuickKey, DesktopQuickKeyChange, DesktopTalkKey, DesktopTalkStatus } from '@shared/desktopTrials'
 import { act } from 'react'
 
@@ -17,6 +18,9 @@ export const desk = {
   lock: { isOn: false, delay: 0, isLocked: false, isAsking: false, method: 'touchID', canAsk: true } as DesktopLock,
   quickKey: { label: '⌥Space', isOn: true, problem: null } as DesktopQuickKey,
   talk: { key: null as DesktopTalkKey | null, status: 'off' as DesktopTalkStatus },
+  diagnostics: { records: true, bytes: 3_400_000, oldest: Date.now() - 86_400_000 * 1.5, keepsCrashes: true, crashes: [], offer: null } as DesktopDiagnostics,
+  snapshot: null as Uint8Array | null,
+  hermesApp: false,
   extras: { packaged: true, opensAtLogin: false, loginNeedsApproval: false, extensions: [], shared: true },
   async fire(name: string, value?: unknown) {
     await act(async () => handlers.get(name)?.forEach((handler) => handler(value as never)))
@@ -69,6 +73,23 @@ Object.assign(window, {
     ...Object.fromEntries(['onCommand', 'onNotificationClick', 'onTitleBar', 'onKeychainWaiting'].map((name) => [name, listen(name)])),
     shownNotifications: async () => [],
     keychainWaiting: async () => false,
+    hermesApp: { isInstalled: async () => desk.hermesApp, openSettings: did('hermesSettings') },
+    files: { share: did('share'), openInPreview: did('preview'), open: did('open'), quickLook: did('quickLook'), shareLink: did('shareLink'), shareAll: did('shareAll') },
+    diagnostics: {
+      read: async () => desk.diagnostics,
+      change: async (change: Partial<DesktopDiagnostics>) => (desk.diagnostics = { ...desk.diagnostics, ...change }),
+      export: async () => (did('export')(), false),
+      deleteAll: async () => (did('deleteAll')(), (desk.diagnostics = { ...desk.diagnostics, bytes: 0, oldest: null, crashes: [], offer: null })),
+      shareCrash: did('shareCrash'),
+      offered: () => {
+        did('offered')()
+        desk.diagnostics = { ...desk.diagnostics, offer: null }
+        void desk.fire('diagnostics', desk.diagnostics)
+      },
+      onChange: listen('diagnostics')
+    },
+    snapshot: async () => desk.snapshot,
+    about: async () => ({ version: '1.2.3', electron: '45.7.0', system: 'macOS 27.3', device: 'Mac15,6' }),
     zoom: { steps: [0.9, 1, 1.1], read: async () => 1, choose: did('zoom'), onChange: listen('zoom') },
     trials
   }

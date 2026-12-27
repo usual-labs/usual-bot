@@ -8,6 +8,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
 import { composerState, useComposerState } from '@/features/composer/composerState'
+import { selectedRange } from '@/features/composer/selectionReply'
 import { quoted, quoteOfMessage, quoteOfSelection } from '@/features/composer/quotes'
 import type { ViewedFile } from '@/features/files/fileSource'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
@@ -21,6 +22,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
 import { appearedAnnouncement, type WaitingCards } from '@/features/thread/announcements'
 import { ApprovalCard } from '@/features/thread/cards/ApprovalCard'
+import { LostTurnCard } from '@/features/thread/cards/LostTurnCard'
 import { TurnFailureCard } from '@/features/thread/cards/TurnFailureCard'
 import { ReplyTimeLine } from '@/features/thread/ChatCardLines'
 import { ConnectCard } from '@/features/thread/cards/ConnectCard'
@@ -146,6 +148,10 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
 
   const cards = (
     <>
+      {/* Not waiting on you, as the rest are: it holds up only what's queued. */}
+      {thread.lostTurns.map((turn) => (
+        <LostTurnCard key={turn.id} turn={turn} disabled={!thread.canSend && !thread.isDemo} onDiscard={() => void thread.discardLostTurn(turn)} />
+      ))}
       {thread.vaultPrompts.map((prompt) => (
         <VaultCard
           key={prompt.id}
@@ -235,7 +241,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
     }
   }
 
-  const arrival = [items.length, running ? 1 : 0, waitingKey, thread.state.live.todos.length > 0 ? 1 : 0, thread.state.live.helpers.length > 0 ? 1 : 0, outbox.length].join('|')
+  const arrival = [items.length, running ? 1 : 0, waitingKey, thread.state.live.todos.length > 0 ? 1 : 0, thread.state.live.helpers.length > 0 ? 1 : 0, outbox.length, thread.lostTurns.length].join('|')
   const sent = useMemo(() => items.filter((item) => item.content.kind === 'user').length, [items])
   const received = useMemo(() => receivedCount(items), [items])
 
@@ -306,7 +312,7 @@ function useChatActions(gateway: GatewayModel, contact: Contact, thread: ChatThr
       },
       quote: (item, words) => {
         const author = quoted(item, name)?.author ?? name
-        composer().reply(gateway.drafts, quoteOfSelection(author, words))
+        composer().replyToWords({ quote: quoteOfSelection(author, words), range: selectedRange() })
       },
       canEdit: (item) => item.content.kind === 'user',
       canRetry: (item) => item.id === thread.retryReply?.id,

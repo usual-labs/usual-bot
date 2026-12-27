@@ -43,6 +43,32 @@ async function open(resume: unknown, setUp?: (gateway: ScriptedGateway) => void)
 }
 
 describe('the queue', () => {
+  it('lists a turn the gateway lost, and lets it go', async () => {
+    const lost = { ...row('in-1', 'Turn the lights on', 'unknown'), admission_id: 'adm-1', execution_generation: 4 }
+    const { thread, gateway } = await open({ ...idle, pending: [lost, row('q1', 'Then the logs', 'queued')] })
+    expect(thread.lostTurns).toEqual([{ id: 'adm-1', text: 'Turn the lights on', generation: 4 }])
+    // It isn't one of yours waiting to go.
+    expect(thread.queue.some((item) => item.text === 'Turn the lights on')).toBe(false)
+
+    const discarded = thread.discardLostTurn(thread.lostTurns[0])
+    const params = await gateway.answer(1, 'prompt.resolve_unknown', {})
+    await discarded
+    expect(params).toEqual({ session_id: 'local-chat', admission_id: 'adm-1', execution_generation: 4 })
+    expect(thread.lostTurns).toEqual([])
+    // The gateway's list can still have it for a moment.
+    gateway.deliver(info([lost], false, 20))
+    expect(thread.lostTurns).toEqual([])
+  })
+
+  it('puts a lost turn back when the gateway wouldn’t let it go, and says so', async () => {
+    const { thread, gateway } = await open({ ...idle, pending: [{ admission_id: 'adm-1', text: 'Turn the lights on', status: 'unknown' }] })
+    const discarded = thread.discardLostTurn(thread.lostTurns[0])
+    await gateway.answer(1, 'prompt.resolve_unknown', undefined, { code: -32000, message: 'busy' })
+    await discarded
+    expect(thread.lostTurns.map((turn) => turn.id)).toEqual(['adm-1'])
+    expect(contents(thread.state.items).at(-1)).toMatchObject({ kind: 'notice', text: expect.stringMatching(/^Couldn’t discard the lost reply: /) })
+  })
+
   it('shows a message queued before you attached, and starts it once', async () => {
     const { thread, gateway } = await open(runningSnapshot([row('q1', 'Then the logs', 'queued')]))
     expect(thread.queue.map((item) => item.text)).toEqual(['Then the logs'])

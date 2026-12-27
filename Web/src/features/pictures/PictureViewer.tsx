@@ -54,6 +54,7 @@ import {
 } from "@/features/thread/mediaSource";
 import { cn } from "@/lib/utils";
 import type { TranscriptItem } from "@/model/chat/transcriptItem";
+import type { RoomFile } from "@/model/rooms/roomMessages";
 import { watch } from "@/model/watch/watch";
 import { PictureStage } from "@/features/pictures/PictureStage";
 import {
@@ -93,15 +94,16 @@ export function usePictureViewer(
   chatName: string,
   contactId: string,
   memberOf?: MemberOf,
+  sent?: ReadonlyMap<number, readonly RoomFile[]>,
 ) {
   const [showing, setShowing] = useState<PictureShowing | null>(null);
-  const latest = useRef({ items, chatName, contactId, memberOf });
+  const latest = useRef({ items, chatName, contactId, memberOf, sent });
   useEffect(() => {
-    latest.current = { items, chatName, contactId, memberOf };
+    latest.current = { items, chatName, contactId, memberOf, sent };
   });
   const open = useCallback((path: string, profile: string | null) => {
-    const { items, chatName, contactId, memberOf } = latest.current;
-    const pictures = picturesIn(items, memberOf);
+    const { items, chatName, contactId, memberOf, sent } = latest.current;
+    const pictures = picturesIn(items, memberOf, sent);
     const start = pictureIndex(pictures, path, profile);
     const alone: ChatPicture = {
       id: "opened",
@@ -120,9 +122,13 @@ export function usePictureViewer(
   }, []);
   const openPile = useCallback(
     (paths: readonly string[], profile: string | null) => {
-      const { items, chatName, contactId, memberOf } = latest.current;
+      const { items, chatName, contactId, memberOf, sent } = latest.current;
       setShowing({
-        pictures: pilePictures(picturesIn(items, memberOf), paths, profile),
+        pictures: pilePictures(
+          picturesIn(items, memberOf, sent),
+          paths,
+          profile,
+        ),
         start: 0,
         chatName,
         contactId,
@@ -418,7 +424,7 @@ export function PictureViewer({
           )}
         </div>
         {/* On a phone you swipe; elsewhere the arrows are beside the picture. */}
-        <div className="pointer-events-none absolute inset-y-0 left-4 flex items-center max-[699.98px]:hidden">
+        <div className="pointer-events-none absolute inset-y-0 left-4 flex items-center phone:hidden">
           {index > 0 && (
             <button
               type="button"
@@ -431,7 +437,7 @@ export function PictureViewer({
             </button>
           )}
         </div>
-        <div className="pointer-events-none absolute inset-y-0 right-4 flex items-center max-[699.98px]:hidden">
+        <div className="pointer-events-none absolute inset-y-0 right-4 flex items-center phone:hidden">
           {index < pictures.length - 1 && (
             <button
               type="button"
@@ -444,7 +450,7 @@ export function PictureViewer({
             </button>
           )}
         </div>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 pt-5 pb-[max(12px,env(safe-area-inset-bottom))] max-[699.98px]:bg-gradient-to-t max-[699.98px]:from-black/55 max-[699.98px]:to-transparent">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 pt-5 pb-[max(12px,env(safe-area-inset-bottom))] phone:bg-gradient-to-t phone:from-black/55 phone:to-transparent">
           {note && (
             <span className="rounded-full bg-black/60 px-3.5 py-2 text-[13px] font-medium text-white ring-1 ring-white/20 backdrop-blur-md">
               {note}

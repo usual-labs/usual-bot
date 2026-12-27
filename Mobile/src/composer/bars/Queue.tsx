@@ -56,7 +56,7 @@ function Queued({ thread, message }: { thread: ChatThread; message: QueuedMessag
         </Text>
       ) : (
         <>
-          <View style={styles.said} accessible accessibilityLabel={queuedLabel(message, thread.isHeldByStop(message))}>
+          <View style={styles.said} accessible accessibilityLabel={queuedLabel(message)}>
             {message.text !== '' && (
               <Text numberOfLines={2} style={{ color: isSendingQueued(message) ? theme.secondary : theme.ink, fontSize: 15, lineHeight: 20 }}>
                 {message.text}

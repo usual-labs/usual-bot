@@ -3,19 +3,22 @@
  * Desktop's window. The phone's app has its own (`Mobile/src/outside/notifications.ts`).
  */
 import { desktop } from '@/lib/desktop'
+import type { NotificationData } from '@/model/notifications/shelf'
 
 /** What a page says to the service worker, and back (sw.js). */
 export interface WorkerMessage {
   type: 'usualbot:open' | 'usualbot:pushed' | 'usualbot:push' | 'usualbot:answer'
   gateway?: string | null
   chat?: string | null
+  /** The Inbox rather than the chat, for `usualbot:open`. */
+  inbox?: boolean
   /** What was picked on a notification, for `usualbot:answer` (answers.ts `NotificationResponse`). */
   response?: unknown
 }
 
 export interface NotificationHome {
   /** Tells when it comes to the front, when it's left, and what a notification says. Returns how to stop. */
-  listen(heard: { front(): void; leaving(): void; said(message: WorkerMessage | null): void }): () => void
+  listen(heard: { front(): void; leaving(): void; said(message: WorkerMessage | null): void; answered(about: NotificationData, picked: { action?: string; text?: string }): void }): () => void
   isShowing(): boolean
   /** You're in it, so an alert goes in the app itself (`inTab`). Never on a phone: iOS shows a banner over the app. */
   isInFront(): boolean
@@ -28,7 +31,7 @@ export interface NotificationHome {
 }
 
 export const pageHome: NotificationHome = {
-  listen({ front, leaving, said }) {
+  listen({ front, leaving, said, answered }) {
     if (typeof window === 'undefined') return () => {}
     const message = (event: MessageEvent) => said(event.data as WorkerMessage)
     document.addEventListener('visibilitychange', front)
@@ -36,9 +39,11 @@ export const pageHome: NotificationHome = {
     window.addEventListener('pagehide', leaving)
     navigator.serviceWorker?.addEventListener('message', message)
     // Usual Bot Desktop's notifications say they were clicked through the app, not a service worker.
-    const offDesktop = desktop?.onNotificationClick((data) => said({ type: 'usualbot:open', gateway: data.gateway as string | null, chat: data.chat as string | null }))
+    const offDesktop = desktop?.onNotificationClick((data) => said({ type: 'usualbot:open', ...(data as NotificationData) }))
+    const offAnswers = desktop?.onNotificationAnswer?.(({ data, action, text }) => answered(data as NotificationData, { action, text }))
     return () => {
       offDesktop?.()
+      offAnswers?.()
       document.removeEventListener('visibilitychange', front)
       window.removeEventListener('focus', front)
       window.removeEventListener('pagehide', leaving)

@@ -14,6 +14,8 @@ import { isAppleKeyboard } from '@/features/shell/keyboard'
 import { useIsPhone } from '@/features/shell/navigation'
 import { installPrompt } from '@/features/notifications/pwa'
 import { AboutSection } from '@/features/settings/About'
+import { DiagnosticsSettings } from '@/features/settings/DiagnosticsSettings'
+import { LabsSettings } from '@/features/settings/LabsSettings'
 import { MacSettings } from '@/features/settings/MacSettings'
 import { PushToTalkSettings } from '@/features/settings/PushToTalkSettings'
 import { ViewChoice } from '@/features/settings/ViewChoice'
@@ -39,6 +41,8 @@ export function GeneralSettings() {
       {isDesktop && <MacSettings />}
       {(isDesktop || !isPhone) && <PushToTalkSettings />}
       <InstallSection />
+      <LabsSettings />
+      <DiagnosticsSettings />
       {/* On a phone About is at the end of the Settings list, as on iPhone. */}
       {!isPhone && <AboutSection />}
     </div>

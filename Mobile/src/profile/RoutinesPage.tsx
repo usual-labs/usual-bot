@@ -1,6 +1,6 @@
 /** The Bot's routines: each one's schedule, switch and last result, and New Routine. */
 import { StyleSheet, Text } from 'react-native'
-import { routineStatus, scheduleWords } from '@/features/routines/routineWords'
+import { errorLine, scheduleLine, separator } from '@/features/routines/routineWords'
 import { useRoutineRefresh } from '@/features/routines/useRoutineRefresh'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
@@ -67,21 +67,25 @@ export function RoutinesPage({ gateway, id, list: shared }: { gateway: GatewayMo
   )
 }
 
-/** "Weekdays at 8:00 AM · next tomorrow", a last run that failed or didn't start in red with its reason. */
+/** "Weekdays at 8:00 AM · next tomorrow", that it runs now or how the last run went wrong, and why under it. */
 function Status({ routine, isRunning, now }: { routine: Routine; isRunning: boolean; now: number }) {
   const theme = useTheme()
-  const status = isRunning ? 'Running now…' : routineStatus(routine, true, now)
-  const isBad = !isRunning && (routine.lastRunFailed || routine.lastRunBlocked)
+  const { words, running, wentWrong } = scheduleLine(routine, isRunning, now)
+  const reason = isRunning ? null : errorLine(routine)
   return (
-    <Text style={[styles.status, { color: theme.secondary }]} numberOfLines={3}>
-      {scheduleWords(routine)}
-      {status !== '' && (
-        <>
-          {routine.schedule ? ' · ' : ''}
-          <Text style={{ color: isBad ? theme.danger : isRunning ? theme.ink : theme.secondary }}>{status}</Text>
-        </>
+    <>
+      <Text style={[styles.status, { color: theme.secondary }]}>
+        {words}
+        {(running ?? wentWrong) && words && separator}
+        {running && <Text style={{ color: theme.ink }}>{running}</Text>}
+        {wentWrong && <Text style={{ color: theme.danger }}>{wentWrong}</Text>}
+      </Text>
+      {reason && (
+        <Text style={[styles.status, { color: theme.danger }]} numberOfLines={3}>
+          {reason}
+        </Text>
       )}
-    </Text>
+    </>
   )
 }
 

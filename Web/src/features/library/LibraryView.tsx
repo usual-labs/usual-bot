@@ -1,38 +1,37 @@
 /**
  * Port of UsualUI/Library/LibraryView.swift, LibraryRow.swift and LibraryItem+Name.swift: every
  * file, image and link from your chats and rooms, newest first. Filter by kind and chat, search by
- * name, open or download each, and Show in Chat goes to its message. Built from what this browser
+ * name, open or save each, and Show in Chat goes to its message. Built from what this browser
  * holds (`library.ts`), and says so when that isn't everything.
  *
- * Where the Mac opens a file in its app or Quick Look, the page opens it in a new tab (the browser
- * shows what it can and downloads the rest), or downloads it. Pictures on the web show as an icon:
- * a thumbnail would fetch from a site the message names.
+ * The desktop app's list works as the Mac's: a click chooses, a double click opens in the file's app
+ * and Space shows it in Quick Look. A browser has neither, so there a click opens a new tab (which
+ * shows what it can and downloads the rest). Pictures on the web show as an icon: a thumbnail would
+ * fetch from a site the message names.
  */
-import { ArrowUpRight, Copy, Download, Ellipsis, File, FileAudio, FileVideo, Image as ImageIcon, LibraryBig, Link as LinkIcon, LoaderCircle, MessageSquareText, X } from 'lucide-react'
-import { type ReactNode, useDeferredValue, useEffect, useId, useMemo, useState } from 'react'
+import { ArrowUpRight, Copy, Download, Eye, LibraryBig, LoaderCircle, MessageSquareText, Share, X } from 'lucide-react'
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
 import { IconButton, type IconButtonLook } from '@/components/IconButton'
-import { ContextMenuEntries, DropdownMenuEntries, type MenuEntry } from '@/components/menu'
+import type { MenuEntry } from '@/components/menu'
 import { Button } from '@/components/ui/button'
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { canShareLink, hasQuickLook, openInApp, opensInApp, quickLook, saveAsLabel, saveFile, shareLink } from '@/features/files/fileActions'
 import { loadFile } from '@/features/files/fileSource'
+import { LibraryRow } from '@/features/library/LibraryRow'
 import { describeError } from '@/gateway/errors'
 import { copyText } from '@/features/shell/chatLinks'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { type ShellUI, useShell } from '@/features/shell/ShellContext'
 import { withShortcut } from '@/features/shell/keyboard'
-import { MediaContext, type MediaSource, useGatewayFile } from '@/features/thread/mediaSource'
-import { stamp } from '@/features/sidebar/speech'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { type LibraryContents, type LibraryItem, type LibraryKind, libraryContents, libraryHost, libraryMatches, libraryRevision } from '@/model/library/library'
+import { type LibraryContents, type LibraryItem, type LibraryKind, libraryContents, libraryMatches, libraryRevision } from '@/model/library/library'
 import { useModel } from '@/model/observable'
-import { isDesktop } from '@/lib/desktop'
+import { opensFiles, roomFileData } from '@/model/rooms/roomFiles'
 
 export function openLibrary(shell: ShellUI, gateway: GatewayModel) {
   shell.showDialog((close) => <LibraryView gateway={gateway} close={close} />)
@@ -66,6 +65,7 @@ function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => v
   const [query, setQuery] = useState('')
   const [opening, setOpening] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const turns = useRef(0)
   const held = useLibrary(gateway)
   const searched = useDeferredValue(query)
   const contacts = gateway.sidebarContacts
@@ -88,21 +88,29 @@ function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => v
     navigation.openContact(item.contactId, { messageId: item.itemId })
   }
   const fetchFile = async (item: LibraryItem): Promise<Blob> => {
+    if (item.roomFile) {
+      const room = gateway.room(item.contactId)
+      if (!room || !opensFiles(room)) throw new Error('This gateway can’t send files back.')
+      return roomFileData(room, item.roomFile)
+    }
     const contact = byId.get(item.contactId)
     return loadFile({ gatewayId: gateway.id, file: { name: item.title, path: item.address }, profile: item.profile, sessionId: contact?.chatId ?? null, isDemo: gateway.isDemo })
   }
   /** Brings the file down, then hands it on. One at a time: another replaces it. */
   const withFile = (item: LibraryItem, use: (blob: Blob) => void, failed?: () => void) => {
+    const turn = ++turns.current
     setProblem(null)
     setOpening(item.id)
     fetchFile(item).then(
       (blob) => {
-        setOpening((current) => (current === item.id ? null : current))
+        if (turn !== turns.current) return failed?.()
+        setOpening(null)
         use(blob)
       },
       (error: unknown) => {
-        setOpening((current) => (current === item.id ? null : current))
         failed?.()
+        if (turn !== turns.current) return
+        setOpening(null)
         setProblem(`Couldn’t open ${item.title}: ${describeError(error)}`)
       }
     )
@@ -112,6 +120,7 @@ function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => v
       window.open(item.address, '_blank', 'noopener,noreferrer')
       return
     }
+    if (opensInApp) return withFile(item, (blob) => void openInApp(blob, item.title))
     // Opened now, while the click still counts: a tab opened after the download would be blocked.
     const tab = window.open('', '_blank')
     withFile(
@@ -125,29 +134,21 @@ function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => v
       () => tab?.close()
     )
   }
-  const download = (item: LibraryItem) =>
-    withFile(item, (blob) => {
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = item.title
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
-    })
+  const look = (item: LibraryItem) => (item.isWeb ? open(item) : withFile(item, (blob) => void quickLook(blob, item.title)))
   const actions = (item: LibraryItem): MenuEntry[] => {
     const entries: MenuEntry[] =
       item.kind === 'link'
         ? [
             { kind: 'item', label: 'Open Link', icon: ArrowUpRight, onSelect: () => open(item) },
-            { kind: 'item', label: 'Copy Link', icon: Copy, onSelect: () => void copyText(item.address).then((copied) => copied && announce('Link copied')) }
+            { kind: 'item', label: 'Copy Link', icon: Copy, onSelect: () => void copyText(item.address).then((copied) => copied && announce('Link copied')) },
+            ...(canShareLink ? [{ kind: 'item', label: 'Share', icon: Share, onSelect: () => shareLink(item.address) } satisfies MenuEntry] : [])
           ]
         : item.isWeb
           ? [{ kind: 'item', label: 'Open', icon: ArrowUpRight, onSelect: () => open(item) }]
           : [
               { kind: 'item', label: 'Open', icon: ArrowUpRight, onSelect: () => open(item) },
-              { kind: 'item', label: 'Download', icon: Download, onSelect: () => download(item) }
+              ...(hasQuickLook ? [{ kind: 'item', label: 'Quick Look', icon: Eye, onSelect: () => look(item) } satisfies MenuEntry] : []),
+              { kind: 'item', label: saveAsLabel, icon: Download, onSelect: () => withFile(item, (blob) => saveFile(blob, item.title)) }
             ]
     entries.push({ kind: 'item', label: 'Show in Chat', icon: MessageSquareText, onSelect: () => showInChat(item) })
     return entries
@@ -204,7 +205,7 @@ function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => v
               {shown.map((item) => {
                 const contact = byId.get(item.contactId)
                 if (!contact) return null
-                return <Row key={item.id} gateway={gateway} item={item} chat={contact} opening={opening === item.id} actions={actions(item)} onOpen={() => open(item)} />
+                return <LibraryRow key={item.id} gateway={gateway} item={item} chat={contact} opening={opening === item.id} actions={actions(item)} onOpen={() => open(item)} onLook={hasQuickLook ? () => look(item) : null} />
               })}
             </ul>
           )}
@@ -257,20 +258,19 @@ function useLibrary(gateway: GatewayModel): LibraryContents | null {
 
 /** What isn't here: everything older while offline, or the chats not loaded in full. */
 function libraryNote(contents: LibraryContents, chat: string, names: Map<string, Contact>): string | null {
-  const here = isDesktop ? 'on this Mac' : 'in this browser'
-  if (contents.isOffline) return `Not connected, so this shows only what’s ${here}. Older files and links come back when you’re online.`
+  if (contents.isOffline) return 'Offline, so only what’s on this device shows.'
   const partial = contents.partial.filter((id) => chat === 'all' || id === chat).flatMap((id) => names.get(id)?.name ?? [])
   if (partial.length === 0) return null
   const list = new Intl.ListFormat(undefined, { type: 'conjunction' }).format(partial)
-  return `Older messages in ${list} aren’t loaded ${here} yet, so their older files and links aren’t here.`
+  return `Older files and links in ${list} aren’t loaded yet.`
 }
 
 function Empty({ listed, searching, query }: { listed: boolean; searching: boolean; query: string }) {
   const [title, text] = !listed
-    ? ['Nothing Here Yet', 'Files, images and links from your chats and rooms show here.']
+    ? ['Nothing Here Yet', 'Files, images and links from chats and rooms show here.']
     : searching
       ? [`No Results for “${query.trim()}”`, 'Check the spelling or try a new search.']
-      : ['No Matches', 'Nothing here matches. Choose All or All Chats to see more.']
+      : ['No Matches', 'Choose All or All Chats to see more.']
   return (
     <div role="status" className="flex flex-col items-center gap-1.5 px-8 py-14 text-center">
       <LibraryBig className="mb-1 size-7 text-secondary-ink" aria-hidden="true" />
@@ -278,90 +278,4 @@ function Empty({ listed, searching, query }: { listed: boolean; searching: boole
       <p className="text-[13px] text-secondary-ink">{text}</p>
     </div>
   )
-}
-
-/** One item: a picture or an icon, its name, and where and when it was sent. Click opens it; right-click or ⋯ has the rest. */
-function Row({ gateway, item, chat, opening, actions, onOpen }: { gateway: GatewayModel; item: LibraryItem; chat: Contact; opening: boolean; actions: MenuEntry[]; onOpen: () => void }) {
-  const detail = rowDetail(item, chat)
-  const kindWord = item.kind === 'image' ? 'Image' : item.kind === 'file' ? 'File' : 'Link'
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>
-        <li className="group flex items-center gap-1 px-2">
-          <button
-            type="button"
-            onClick={onOpen}
-            aria-label={`${kindWord}, ${item.title}, ${detail}`}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[10px] px-2 py-1.5 text-left outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            <Thumbnail gateway={gateway} item={item} />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-[14px] font-medium text-ink">{item.title}</span>
-              <span className="truncate text-[12.5px] text-secondary-ink">{detail}</span>
-            </span>
-            {opening && <LoaderCircle role="status" aria-label="Opening" className="size-4 shrink-0 animate-spin text-secondary-ink" />}
-          </button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label={`More for ${item.title}`}
-                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-ink outline-none hover:bg-selection hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              >
-                <Ellipsis className="size-4" aria-hidden="true" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-44 bg-floating shadow-float">
-              <DropdownMenuEntries entries={actions} />
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </li>
-      </ContextMenuTrigger>
-      <ContextMenuContent className="min-w-44 bg-floating shadow-float">
-        <ContextMenuEntries entries={actions} />
-      </ContextMenuContent>
-    </ContextMenu>
-  )
-}
-
-/** "docs.example.com · Atlas · Yesterday", or "Launch crew · Scribe · 10:42". */
-function rowDetail(item: LibraryItem, chat: Contact): string {
-  const parts: string[] = []
-  const host = libraryHost(item)
-  if (host && item.title !== item.address) parts.push(host)
-  parts.push(chat.name)
-  // Who sent it, where the chat's name doesn't say: you, or a room's member.
-  if (item.author.kind === 'you') parts.push('You')
-  else if (item.author.kind === 'member') parts.push(item.author.name)
-  if (item.date !== null) parts.push(stamp(item.date))
-  return parts.join(' · ')
-}
-
-/** A small picture of an image on the gateway, or an icon for what it is. */
-function Thumbnail({ gateway, item }: { gateway: GatewayModel; item: LibraryItem }) {
-  const source = useMemo<MediaSource>(
-    () => ({ gatewayId: gateway.id, profile: item.profile, sessionId: null, isDemo: gateway.isDemo, openFile: () => undefined, isOnline: gateway.linkState.isOnline }),
-    [gateway.id, gateway.isDemo, gateway.linkState.isOnline, item.profile]
-  )
-  return (
-    <span aria-hidden="true" className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-border bg-selection text-secondary-ink">
-      {item.kind === 'image' && !item.isWeb ? (
-        <MediaContext.Provider value={source}>
-          <Picture path={item.address} fallback={<KindIcon item={item} />} />
-        </MediaContext.Provider>
-      ) : (
-        <KindIcon item={item} />
-      )}
-    </span>
-  )
-}
-
-function Picture({ path, fallback }: { path: string; fallback: ReactNode }) {
-  const { phase } = useGatewayFile(path)
-  return phase.kind === 'ready' ? <img src={phase.url} alt="" className="size-full object-cover" /> : <>{fallback}</>
-}
-
-function KindIcon({ item }: { item: LibraryItem }) {
-  const Icon = item.kind === 'link' ? LinkIcon : item.kind === 'image' ? ImageIcon : /\.(mp3|m4a|wav|ogg|opus|flac|aac)$/i.test(item.title) ? FileAudio : /\.(mp4|mov|webm|mkv|m4v)$/i.test(item.title) ? FileVideo : File
-  return <Icon className="size-4" />
 }

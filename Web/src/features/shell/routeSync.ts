@@ -41,7 +41,6 @@ export function visibleContactOf(route: ShellRoute, isPhone: boolean): string | 
 
 export function useRouteSync({ app, gateway, route, isPhone }: { app: AppModel; gateway: GatewayModel | null; route: ShellRoute; isPhone: boolean }) {
   const navigate = useNavigate()
-  const location = useLocation()
   const lastActive = useRef<string | null>(null)
   const restored = useRef(new Set<string>())
   const activeId = app.active?.id ?? null
@@ -68,6 +67,30 @@ export function useRouteSync({ app, gateway, route, isPhone }: { app: AppModel; 
     navigate(contactPath(gateway.id, lastChat), { replace: true })
   }, [isPhone, gateway, route, lastChat, navigate])
 
+  useChatOnScreen({ gateway, route, isPhone })
+
+  // A notification (or another part of the app) asked for a chat.
+  const requested = gateway?.requestedContactId ?? null
+  useEffect(() => {
+    if (!gateway || requested === null) return
+    const id = gateway.takeRequest()
+    if (id) navigate(contactPath(gateway.id, id))
+  }, [gateway, requested, navigate])
+
+  // The tab's title: the chat on screen, for the history menu and the tab strip.
+  const contactId = routeContactId(route)
+  const title = contactId ? gateway?.contact(contactId)?.name : null
+  useEffect(() => {
+    // Through the notifications, which put the unread count in front (model/notifications/pageTitle.ts).
+    setPageTitle(route.kind === 'settings' ? 'Settings – Usual Bot' : route.kind === 'routines' ? 'Routines – Usual Bot' : title ? `${title} – Usual Bot` : 'Usual Bot')
+  }, [title, route.kind])
+}
+
+/** The part a chat's own window has too: which chat is on screen, and its address when the Bot is renamed. */
+export function useChatOnScreen({ gateway, route, isPhone }: { gateway: GatewayModel | null; route: ShellRoute; isPhone: boolean }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+
   // The chat on screen, for read marking and the gateway's `client.activity`.
   const visible = gateway && routeGatewayId(route) === gateway.id ? visibleContactOf(route, isPhone) : null
   const known = visible !== null && gateway?.contact(visible) !== null
@@ -84,19 +107,4 @@ export function useRouteSync({ app, gateway, route, isPhone }: { app: AppModel; 
     if (!gateway || !contactId || current === contactId || !current) return
     navigate(contactPath(gateway.id, current) + location.search, { replace: true })
   }, [gateway, contactId, current, navigate, location.search])
-
-  // A notification (or another part of the app) asked for a chat.
-  const requested = gateway?.requestedContactId ?? null
-  useEffect(() => {
-    if (!gateway || requested === null) return
-    const id = gateway.takeRequest()
-    if (id) navigate(contactPath(gateway.id, id))
-  }, [gateway, requested, navigate])
-
-  // The tab's title: the chat on screen, for the history menu and the tab strip.
-  const title = contactId ? gateway?.contact(contactId)?.name : null
-  useEffect(() => {
-    // Through the notifications, which put the unread count in front (model/notifications/pageTitle.ts).
-    setPageTitle(route.kind === 'settings' ? 'Settings – Usual Bot' : route.kind === 'routines' ? 'Routines – Usual Bot' : title ? `${title} – Usual Bot` : 'Usual Bot')
-  }, [title, route.kind])
 }

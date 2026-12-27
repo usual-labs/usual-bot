@@ -147,7 +147,7 @@ async function respond({ fields, until: limit }: Work) {
     picked.startsWith('choice.')
       ? { kind: 'pick', prompt, index: Number(picked.slice('choice.'.length)), shown }
       : picked === 'answer'
-        ? { kind: 'write', prompt, text }
+        ? { kind: 'answer', prompt, text }
         : { kind: 'approve', prompt, choice: picked === 'allow' ? 'once' : picked }
   )
   if (!response) throw new CantDo('Open the chat to answer it.')

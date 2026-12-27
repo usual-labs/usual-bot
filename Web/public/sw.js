@@ -14,6 +14,8 @@
 
 const STATE_CACHE = 'usualbot-state'
 const STATE_URL = '/__usualbot/state'
+// Each gateway's Bots as the page drew them, by contact ID (src/model/notifications/pictures.ts).
+const PICTURES_URL = '/__usualbot/pictures/'
 const APP_CACHE = 'usualbot-app-v1'
 // Hashed files from older builds pile up; the oldest go past this many.
 const APP_CACHE_LIMIT = 150
@@ -72,14 +74,14 @@ function choiceTitle(choice) {
 
 /**
  * The buttons a notification asking `ask` shows (`actionsFor` in answers.ts is the page's copy):
- * Allow once and Don't allow, or a question's choices. A question shows all its choices or none,
+ * Allow Once and Don't Allow, or a question's choices. A question shows all its choices or none,
  * so a button never hides that there were others. Browsers have no typed reply on a notification.
  */
 function actionsFor(ask, max) {
   if (!ask || !max) return []
   if (ask.kind === 'approval') {
-    const deny = { action: 'deny', title: 'Don’t allow' }
-    return (ask.allows_once ? [{ action: 'allow', title: 'Allow once' }, deny] : [deny]).slice(0, max)
+    const deny = { action: 'deny', title: 'Don’t Allow' }
+    return (ask.allows_once ? [{ action: 'allow', title: 'Allow Once' }, deny] : [deny]).slice(0, max)
   }
   const choices = ask.kind === 'question' && Array.isArray(ask.choices) ? ask.choices : []
   if (!choices.length || choices.length > Math.min(max, MAX_CHOICES)) return []
@@ -99,14 +101,30 @@ function responseFor(action, data) {
   return { kind: 'pick', prompt: data.prompt, index, shown }
 }
 
-/** What `showNotification` gets for a push. With two gateways the body starts with which one, as the Mac's subtitle does. */
-function notificationFor(payload, gateway, names, max = maxActions()) {
-  const title = payload.title || 'Usual Bot'
+/**
+ * Who a pushed message is from, of the `bots` this browser has pictures of: a chat's own Bot, or in a
+ * room the one whose name the body starts with, when only one has it.
+ */
+function speakerOf(payload, bots) {
+  if (payload.kind !== 'message' || !payload.chat || !bots) return null
+  if (!payload.chat.startsWith('room:')) return bots[payload.chat] ? { ...bots[payload.chat], words: payload.body || '' } : null
+  const said = Object.values(bots).filter((bot) => (payload.body || '').startsWith(bot.name + ': '))
+  return said.length === 1 ? { ...said[0], room: payload.title, words: payload.body.slice(said[0].name.length + 2) } : null
+}
+
+/**
+ * What `showNotification` gets for a push: a message is titled with the Bot that spoke, beside its
+ * picture, and a room's starts with the room. With two gateways the body starts with which one, as
+ * the Mac's subtitle does.
+ */
+function notificationFor(payload, gateway, names, max = maxActions(), bots = null) {
+  const speaker = speakerOf(payload, bots)
+  const title = (speaker && speaker.room ? speaker.name : payload.title) || 'Usual Bot'
   const named = gateway && names && Object.keys(names).length > 1 ? names[gateway] : null
-  const body = named ? named + ' · ' + (payload.body || '') : payload.body || ''
+  const body = [named, speaker && speaker.room, speaker ? speaker.words : payload.body].filter(Boolean).join(' · ')
   const options = {
     body,
-    icon: '/icon-192.png',
+    icon: (speaker && speaker.picture) || '/icon-192.png',
     badge: '/icon-192.png',
     silent: payload.sound === false,
     data: { gateway: gateway || null, chat: payload.chat || null, kind: payload.kind || null, prompt: payload.prompt || null, ask: (payload.prompt && payload.ask) || null }
@@ -129,6 +147,16 @@ async function readState() {
     return response ? await response.json() : { badge: 0, names: {} }
   } catch {
     return { badge: 0, names: {} }
+  }
+}
+
+async function readPictures(gateway) {
+  if (!gateway) return null
+  try {
+    const response = await (await caches.open(STATE_CACHE)).match(PICTURES_URL + encodeURIComponent(gateway))
+    return response ? await response.json() : null
+  } catch {
+    return null
   }
 }
 
@@ -161,7 +189,7 @@ async function onPush(event) {
       })
     : null
   const state = await readState()
-  const { title, options } = notificationFor(payload, gateway, state.names)
+  const { title, options } = notificationFor(payload, gateway, state.names, maxActions(), await readPictures(gateway))
   if (reading) {
     reading.postMessage({ type: 'usualbot:push', gateway, chat: payload.chat })
     // Safari ends a subscription after three pushes that show nothing: this one shows, silent, and goes at once.
@@ -176,19 +204,21 @@ async function onPush(event) {
   for (const client of windows) client.postMessage({ type: 'usualbot:pushed', gateway })
 }
 
-/** Opens the chat a notification is about: in a tab already open (the page navigates), or a new one. */
+/** Opens the chat a notification is about, or the Inbox for a routine's result: in a tab already open (the page navigates), or a new one. */
 async function openChat(data) {
   const gateway = (data && data.gateway) || null
   const chat = (data && data.chat) || null
+  const inbox = Boolean(gateway && data && data.inbox)
   const windows = await pages()
   const tab = windows.find((client) => client.focused) || windows.find((client) => client.visibilityState === 'visible') || windows[0]
   if (tab) {
     // Not `navigate`: a push registration doesn't control the page, and the page keeps its state.
     await Promise.resolve(tab.focus()).catch(() => undefined)
-    tab.postMessage({ type: 'usualbot:open', gateway, chat })
+    tab.postMessage({ type: 'usualbot:open', gateway, chat, ...(inbox ? { inbox } : {}) })
     return
   }
-  await self.clients.openWindow(chatPath(gateway, chat))
+  // `routinesPath` in src/features/shell/routes.ts.
+  await self.clients.openWindow(inbox ? chatPath(gateway, null) + '/routines?show=inbox' : chatPath(gateway, chat))
 }
 
 /**
