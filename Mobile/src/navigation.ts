@@ -25,7 +25,7 @@ export function openChat(id: string, name: string, item?: number) {
 
 /** The Bot or room is gone: so is its chat. */
 export function leaveChat(id: string) {
-  if (navigation.isReady() && navigation.getRootState()!.routes.some((route) => route.name === 'Chat' && (route.params as Chat).id === id)) navigation.navigate('Chats')
+  if (navigation.isReady() && navigation.getRootState()!.routes.some((route) => route.name === 'Chat' && (route.params as Chat).id === id)) navigation.navigate('Chats', undefined, { pop: true })
 }
 
 export function screensReady() {

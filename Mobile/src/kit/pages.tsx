@@ -2,7 +2,7 @@
  * Pages and sheets without a route of their own each: a page is words for its top and what's on it,
  * given where it's opened. One opened from a sheet goes on in that sheet.
  */
-import { useNavigation } from '@react-navigation/native'
+import { StackActions, useNavigation } from '@react-navigation/native'
 import { createNativeStackNavigator, type NativeStackNavigationOptions, type NativeStackNavigationProp, type NativeStackScreenProps } from '@react-navigation/native-stack'
 import { createContext, type ReactNode, useContext, useLayoutEffect, useMemo } from 'react'
 import { Pressable, Text } from 'react-native'
@@ -33,7 +33,8 @@ function keep(page: Page): number {
 /** What's on `page`, over the rest: a sheet you swipe away. `fits` makes it as tall as what's in it. */
 export function openSheet(page: Page, fits = false) {
   watch('sheet.opened', { name: page.name })
-  if (navigation.isReady()) navigation.navigate('Sheet', { id: keep(page), fits })
+  // `navigate` from a sheet would only rename the one that's open.
+  if (navigation.isReady()) navigation.dispatch(StackActions.push('Sheet', { id: keep(page), fits }))
 }
 
 export function usePages() {

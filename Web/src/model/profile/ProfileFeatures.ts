@@ -178,7 +178,8 @@ export function profileFeatures(model: GatewayModel): ProfileFeatures {
  */
 export function isUnencrypted(gatewayAddress: string): boolean {
   if (gatewayAddress.toLowerCase().startsWith('http:')) return true
-  if (typeof window === 'undefined') return false
+  // The phone's app has a `window` and no address of its own: it dials the gateway itself.
+  if (typeof window === 'undefined' || !window.location) return false
   const { protocol, hostname } = window.location
   return protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]', '::1'].includes(hostname) && !hostname.endsWith('.localhost')
 }
