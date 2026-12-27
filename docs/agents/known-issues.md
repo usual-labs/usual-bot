@@ -800,6 +800,13 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   hasn't been seen here. `--demo-crash-report` uses a made-up report for that reason. The run
   marker and the offered list live in files beside the reports, not `UserDefaults`, because a
   launch before the first unlock reads every preference as unset.
+- **The Go output file takes the whole app's standard error** (iPhone, Keep crash reports on), not
+  only Go's. A check once a minute empties it past 256 KB, so it can pass that by a minute's
+  writing, and a crash written in the same moment as an emptying could lose its start. A Go crash
+  before `CrashReports.start` (a launch before the first unlock) isn't caught: the capture starts
+  there.
+- **The Go crash's match to its MetricKit report is by time span and SIGABRT** (unverified on a
+  device: no tailnet crash reproduced). A Go crash whose report never comes waits 30 days.
 
 ## Phone access
 

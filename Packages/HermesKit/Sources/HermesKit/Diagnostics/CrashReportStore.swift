@@ -11,6 +11,14 @@ final class CrashReportStore: @unchecked Sendable {
     static let markerName = "run"
     static let offeredName = "offered"
     static let offeringName = "offering"
+    /// The Go runtime's standard error for this run (`CrashReports.captureGoOutput`).
+    static let goOutputName = "go-output"
+    /// The last run's Go crash, reduced, until its MetricKit report arrives.
+    static let goCrashName = "go-crash.pending"
+    /// A Go crash message ends the file; the rest is whatever the run wrote before it.
+    static let goOutputTail = 1 << 20
+
+    var goOutputURL: URL { folder.appending(path: Self.goOutputName) }
 
     let folder: URL
     private let clock: @Sendable () -> Date
@@ -46,6 +54,7 @@ final class CrashReportStore: @unchecked Sendable {
         createFolder()
         dropUnreadable()
         prune()
+        reduceGoOutput()
         let found = readMarker()
         let previous = CrashRunMarker.previousRun(from: found)
         lock.withLock { $0.previous = previous }
@@ -72,16 +81,28 @@ final class CrashReportStore: @unchecked Sendable {
         guard !reports.isEmpty else { return true }
         createFolder()
         var ok = true
-        for report in reports {
+        var goCrash = readGoCrash()
+        for var report in reports {
+            let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys]
             guard JSONSerialization.isValidJSONObject(report),
-                let data = try? JSONSerialization.data(
-                    withJSONObject: report, options: [.prettyPrinted, .sortedKeys])
+                let plain = try? JSONSerialization.data(withJSONObject: report, options: options)
             else { continue }
-            let id = Self.id(of: data)
+            // Named without the Go crash, so MetricKit delivering the payload again finds it.
+            let id = Self.id(of: plain)
             let url = folder.appending(path: "\(id).json")
             if FileManager.default.fileExists(atPath: url.path) { continue }
+            var data = plain
+            let attaching = goCrash.map { Self.isGoCrash(report, at: $0.at) } ?? false
+            if attaching, let goCrash {
+                report["goCrash"] = goCrash.crash.reportValue
+                data = (try? JSONSerialization.data(withJSONObject: report, options: options)) ?? plain
+            }
             do {
                 try data.write(to: url, options: .atomic)
+                if attaching {
+                    goCrash = nil
+                    try? FileManager.default.removeItem(at: folder.appending(path: Self.goCrashName))
+                }
             } catch {
                 ok = false
             }
@@ -141,6 +162,56 @@ final class CrashReportStore: @unchecked Sendable {
 
     static func id(of data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    // MARK: - Go crash
+
+    struct PendingGoCrash: Codable {
+        var crash: GoCrash
+        /// When the Go output was last written: the crash.
+        var at: Date
+    }
+
+    /// Reduces the last run's Go output, if it ended in a crash, and deletes it. Off, it only
+    /// deletes it. A reduced crash nothing claimed within `keptDays` goes too.
+    private func reduceGoOutput() {
+        let raw = goOutputURL
+        let pendingURL = folder.appending(path: Self.goCrashName)
+        defer { try? FileManager.default.removeItem(at: raw) }
+        if !keep {
+            try? FileManager.default.removeItem(at: pendingURL)
+            return
+        }
+        if let pending = readGoCrash(), clock().timeIntervalSince(pending.at) > Double(Self.keptDays) * 86_400 {
+            try? FileManager.default.removeItem(at: pendingURL)
+        }
+        guard let handle = try? FileHandle(forReadingFrom: raw) else { return }
+        defer { try? handle.close() }
+        let size = (try? handle.seekToEnd()) ?? 0
+        try? handle.seek(toOffset: size > UInt64(Self.goOutputTail) ? size - UInt64(Self.goOutputTail) : 0)
+        guard let data = try? handle.readToEnd(),
+            let crash = GoCrash.reduce(String(decoding: data, as: UTF8.self))
+        else { return }
+        let written = (try? raw.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        let pending = PendingGoCrash(crash: crash, at: written ?? clock())
+        try? JSONEncoder().encode(pending).write(to: pendingURL, options: .atomic)
+    }
+
+    private func readGoCrash() -> PendingGoCrash? {
+        guard let data = try? Data(contentsOf: folder.appending(path: Self.goCrashName)) else { return nil }
+        return try? JSONDecoder().decode(PendingGoCrash.self, from: data)
+    }
+
+    /// Whether a MetricKit crash can be the Go one: an abort (Go raises SIGABRT), in a payload
+    /// whose time span holds the Go output's last write, give or take ten minutes. MetricKit's
+    /// span isn't documented to be the crash's moment, so a span is all this asks.
+    static func isGoCrash(_ report: [String: Any], at: Date) -> Bool {
+        let meta = report["diagnosticMetaData"] as? [String: Any]
+        if let signal = meta?["signal"] as? Int, signal != 6 { return false }
+        let begin = (report["timeStampBegin"] as? String).flatMap { crashDate(["timeStampBegin": $0]) }
+        let end = (report["timeStampEnd"] as? String).flatMap { crashDate(["timeStampEnd": $0]) }
+        guard let first = begin ?? end, let last = end ?? begin else { return true }
+        return first.addingTimeInterval(-600) <= at && at <= last.addingTimeInterval(600)
     }
 
     // MARK: - Files
