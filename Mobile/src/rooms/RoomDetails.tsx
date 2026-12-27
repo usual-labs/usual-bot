@@ -18,7 +18,7 @@ import { type LeadChoice, resolvedLead, routingExplanation, whoAnswers } from '@
 import { watch } from '@/model/watch/watch'
 import { BotAvatar, ContactAvatar } from '../kit/Avatar'
 import { Form } from '../kit/Form'
-import { openSheet, usePages } from '../kit/pages'
+import { openPage, usePages } from '../kit/pages'
 import { Foot, Group, Note, PageScroll, Row, TextRow } from '../kit/rows'
 import { openChat } from '../navigation'
 import { AlertsSection } from '../profile/AlertsSection'
@@ -27,7 +27,7 @@ import { roomEntries } from './editRoom'
 import { WhoAnswers } from './WhoAnswers'
 
 export function openRoomDetails(gateway: GatewayModel, id: string) {
-  openSheet({ title: '', name: 'room', render: (close) => <RoomDetails gateway={gateway} id={id} close={close} /> })
+  openPage({ title: '', name: 'room', render: (close) => <RoomDetails gateway={gateway} id={id} close={close} /> })
 }
 
 function RoomDetails({ gateway, id, close }: { gateway: GatewayModel; id: string; close: () => void }) {
@@ -39,10 +39,10 @@ function RoomDetails({ gateway, id, close }: { gateway: GatewayModel; id: string
     if (isGone) close()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it goes
   }, [isGone])
-  return contact && room ? <Details gateway={gateway} contact={contact} room={room} close={close} /> : <PageScroll />
+  return contact && room ? <Details gateway={gateway} contact={contact} room={room} /> : <PageScroll />
 }
 
-function Details({ gateway, contact, room, close }: { gateway: GatewayModel; contact: Contact; room: RoomThread; close: () => void }) {
+function Details({ gateway, contact, room }: { gateway: GatewayModel; contact: Contact; room: RoomThread }) {
   const theme = useTheme()
   const { push } = usePages()
   const planLimits = useModel(profileFeatures(gateway).planLimits)
@@ -97,7 +97,7 @@ function Details({ gateway, contact, room, close }: { gateway: GatewayModel; con
             value={member.id === leadBot?.id ? 'Lead' : undefined}
             // A hidden Bot's chat has nowhere to open.
             opens={!hidden.has(member.id)}
-            onPress={hidden.has(member.id) ? undefined : () => (close(), openChat(member.id, member.name))}
+            onPress={hidden.has(member.id) ? undefined : () => openChat(member.id, member.name)}
             hint={`Opens ${member.name}’s chat`}
           />
         ))}

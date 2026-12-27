@@ -21,11 +21,13 @@ import { type Place, PlaceContext } from '../chat/place'
 import { Row } from '../chat/Row'
 import { type AuthorOf, type ChatRow, newLineOf, roomRows, roomSaid } from '../chat/rows'
 import { Loading, LoadFailed, Quiet } from '../chat/Start'
+import { replyCount } from '../chat/taps'
 import { useChatFinder, useTarget, useVisit } from '../chat/visit'
 import { type WidgetChat, Widgets } from '../chat/Widget'
 import { RoomBox } from '../composer/RoomBox'
 import { showChatPictures, showPile } from '../files/gallery'
 import { Files, type FileSource } from '../files/source'
+import { openRoomDetails } from './RoomDetails'
 
 const nothing: ChatRow[] = []
 
@@ -86,6 +88,8 @@ export function RoomChat({ gateway, contact, room, item, link, taken, onPlace }:
   const needsYou = approvals > 0 || room.retries.length > 0 || pausedIn(room) !== null
   const rows = isOpen ? roomRows(room, said, authorOf, needsYou) : nothing
   const received = useMemo(() => receivedCount(items), [items])
+  const replies = useMemo(() => replyCount(items), [items])
+  const showDetails = useCallback(() => openRoomDetails(gateway, id), [gateway, id])
 
   const actions = useRoomActions(gateway, contact, room, authorOf)
   const place = useMemo<Place>(() => ({ gateway, contact, thread: null, room, actions, finder, marks }), [gateway, contact, room, actions, finder, marks])
@@ -126,7 +130,7 @@ export function RoomChat({ gateway, contact, room, item, link, taken, onPlace }:
       <Files.Provider value={files}>
         <Widgets.Provider value={widgets}>
           <Bots.Provider value={contacts}>
-            <Frame chat={id} load={0} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} target={target} onJumped={onJumped} marks={marks} header={header} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <RoomBox onSent={sent} />} />
+            <Frame chat={id} load={0} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={room.working.size > 0} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <RoomBox onSent={sent} />} />
           </Bots.Provider>
         </Widgets.Provider>
       </Files.Provider>

@@ -1,7 +1,8 @@
 /** A chat's or a room's top: who it's with and how the connection is, and what else it has. */
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
-import { useMemo } from 'react'
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
+import { useMemo, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { type MenuEntry, separator } from '@/components/menu'
 import { alertMenuEntries } from '@/features/notifications/ChatAlertsControls'
@@ -45,30 +46,46 @@ export function ChatName({ gateway, contact, thread }: { gateway: GatewayModel; 
   const line = nameLineFor({ contact: now, members: members.length, thread, note, advanced: advancedView, phone: true })
   const isBot = now.kind === 'agent'
   const seconds = useSecondsSince(line?.kind === 'reply' || line?.kind === 'background' ? line.since : null)
-  // Back, and up to three buttons, have the rest.
-  const room = width - 220
+  const { computer, browser } = useBotScreens(gateway, isBot ? now : null)
+  const room = nameRoom(width, 1 + (computer ? 1 : 0) + (browser ? 1 : 0))
+  const [isPressed, setPressed] = useState(false)
   // The line beside it says a Bot is working.
   const face = isBot && now.activity === 'working' ? { ...now, activity: 'idle' as const } : now
   const spoken = line && (line.kind === 'link' ? linkNoteText[line.note] : spokenNameLine(line, seconds))
   return (
-    <Pressable onPress={() => openDetails(gateway, now)} accessibilityRole="button" accessibilityLabel={spoken ? `${now.name}. ${spoken}` : now.name} accessibilityHint={isBot ? 'Shows routines and details' : 'Shows who’s in the room'} style={({ pressed }) => [styles.name, { maxWidth: room, opacity: pressed ? 0.6 : 1 }]}>
-      <ContactAvatar contact={face} members={members} size={30} />
-      <View style={styles.words}>
-        <Text numberOfLines={1} style={{ color: theme.ink, fontSize: 17, fontWeight: '600' }}>
-          {now.name}
-        </Text>
-        {line && (
-          <View style={styles.note}>
-            <Mark kind={markOf(line, now.kind)} />
-            <Text numberOfLines={1} style={{ color: theme.secondary, fontSize: 12, fontVariant: ['tabular-nums'] }}>
-              {line.kind === 'link' ? linkNoteText[line.note] : lineThatFits(line, seconds, room - 53)}
+    // As wide as there's room for, with the name at its start: one as wide as its words was centred,
+    // and moved as they changed.
+    <View style={{ width: room, alignItems: 'flex-start' }}>
+      <Pressable onPress={() => openDetails(gateway, now)} onPressIn={() => setPressed(true)} onPressOut={() => setPressed(false)} accessibilityRole="button" accessibilityLabel={spoken ? `${now.name}. ${spoken}` : now.name} accessibilityHint={isBot ? 'Shows routines and details' : 'Shows who’s in the room'} style={styles.name}>
+        {/* Behind the words, not around them: glass recolours what it holds. */}
+        <GlassView style={[styles.glass, !isLiquidGlassAvailable() && { backgroundColor: theme.floating, borderColor: theme.border, borderWidth: 1 }]} pointerEvents="none" />
+        <View style={[styles.inside, isPressed && styles.pressed]}>
+          <ContactAvatar contact={face} members={members} size={32} />
+          <View style={styles.words}>
+            {/* Between two fixed buttons, so it grows only a little. */}
+            <Text numberOfLines={1} maxFontSizeMultiplier={mostLarge} style={{ color: theme.ink, fontSize: 17, fontWeight: '600' }}>
+              {now.name}
             </Text>
+            {line && room >= lineNeeds && (
+              <View style={styles.note}>
+                <Mark kind={markOf(line, now.kind)} />
+                <Text numberOfLines={1} maxFontSizeMultiplier={mostLarge} style={{ color: theme.secondary, fontSize: 12, fontVariant: ['tabular-nums'] }}>
+                  {line.kind === 'link' ? linkNoteText[line.note] : lineThatFits(line, seconds, room - 72)}
+                </Text>
+              </View>
+            )}
           </View>
-        )}
-      </View>
-    </Pressable>
+        </View>
+      </Pressable>
+    </View>
   )
 }
+
+/** The bar between Back and the buttons at the end, measured on iOS 27 by the SwiftUI app (`NamePillRoom`). */
+const nameRoom = (width: number, buttons: number) => Math.max(width - 16 - (51 + 56 * (buttons - 1)) - 6 - (60 + 6), 0)
+/** Under this there's only room for the name. */
+const lineNeeds = 90
+const mostLarge = 1.12
 
 /** About how wide a character of the line is, for choosing words that fit whole. */
 const characterWidth = 6.4
@@ -103,12 +120,11 @@ export function ChatButtons({ gateway, contact, place }: { gateway: GatewayModel
     const choice = (label: string, picture: string, onSelect: () => void): MenuEntry => ({ kind: 'item', label, icon: icon(picture), onSelect })
     return [
       choice(isBot ? 'View Profile' : 'Room Details', isBot ? 'person.crop.circle' : 'person.2', () => openDetails(gateway, contact)),
-      ...(canCall ? [choice(isOnCall ? 'End Call' : 'Voice Call', isOnCall ? 'phone.down' : 'phone', () => (isOnCall ? calls.hangUp() : calls.start(gateway, id)))] : []),
+      ...(canCall ? [choice(isOnCall ? 'End Call' : 'Voice Call', isOnCall ? 'phone.down' : 'waveform', () => (isOnCall ? calls.hangUp() : calls.start(gateway, id)))] : []),
       ...alerts,
-      ...(thread ? [choice('What You’ve Allowed', 'checkmark.shield', () => openAllowed(gateway, id))] : []),
-      separator,
       ...(gateway.isDemo ? [] : [choice('Copy Link', 'link', () => void copyLink(gateway, id))]),
       ...(isBot && offersExport(gateway, thread) ? [choice('Export Chat…', 'square.and.arrow.up', () => openExport(gateway, contact, thread))] : []),
+      ...(thread ? [choice('What You’ve Allowed', 'checkmark.shield', () => openAllowed(gateway, id))] : []),
       ...(finder ? [separator, choice(isBot ? 'Find in Chat' : 'Find in Room', 'magnifyingglass', () => finder.open()), choice('Go To…', 'list.bullet.indent', () => openGoTo(finder))] : [])
     ]
     // Made again with what it reads: the menu itself is iOS's, and is told when it changes.
@@ -127,7 +143,10 @@ export function ChatButtons({ gateway, contact, place }: { gateway: GatewayModel
 }
 
 const styles = StyleSheet.create({
-  name: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  name: { maxWidth: '100%', height: 44, justifyContent: 'center' },
+  glass: { ...StyleSheet.absoluteFill, borderRadius: 22 },
+  inside: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6, paddingRight: 16 },
+  pressed: { opacity: 0.6 },
   words: { flexShrink: 1 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   mark: { width: 10, height: 14, alignItems: 'center', justifyContent: 'center' },

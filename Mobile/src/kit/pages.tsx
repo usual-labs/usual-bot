@@ -39,6 +39,14 @@ export function openSheet(page: Page, fits = false) {
   if (navigation.isReady()) navigation.dispatch(StackActions.push('Sheet', { id: keep(page), fits, isFull: page.isFull }))
 }
 
+/** `page` as a step on from the screen you're on, to go back from with a swipe; over a sheet, in one of its own. */
+export function openPage(page: Page) {
+  if (!navigation.isReady()) return
+  if (navigation.getRootState()?.routes.at(-1)?.name === 'Sheet') return openSheet(page)
+  watch('page.opened', { name: page.name })
+  navigation.dispatch(StackActions.push('Page', { id: keep(page) }))
+}
+
 /** A sheet something outside the screens opens. `closed` says it went, however it did; what's given back closes it. */
 export function holdSheet({ render, ...page }: Page, closed: () => void): () => void {
   let close: (() => void) | null = null

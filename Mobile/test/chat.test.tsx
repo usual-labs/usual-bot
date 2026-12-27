@@ -99,9 +99,9 @@ describe('the phone’s chats', () => {
   })
 
   /** Swipes the chat's newest message to `x`, and lets go. */
-  const swipe = async (x: number) => {
+  const swipe = async (x: number, velocityX = 0) => {
     await act(async () => {
-      fireGestureHandler(getByGestureTestId('reply'), [{ state: State.BEGAN }, { state: State.ACTIVE, translationX: 0 }, { state: State.ACTIVE, translationX: x }, { state: State.END, translationX: x }])
+      fireGestureHandler(getByGestureTestId('reply'), [{ state: State.BEGAN }, { state: State.ACTIVE, translationX: 0 }, { state: State.ACTIVE, translationX: x }, { state: State.END, translationX: x, velocityX }])
       await Promise.resolve()
     })
   }
@@ -131,6 +131,14 @@ describe('the phone’s chats', () => {
     expect(screen.getByText('Good')).toBeTruthy()
     expect(screen.queryByText(/^> /)).toBeNull()
   }, 20_000)
+
+  it('opens the Bot’s page with a flick to the left, and only slides when pulled there', async () => {
+    await openChat('Tutor')
+    await swipe(-60, -200)
+    expect(screen.queryByText('This Chat')).toBeNull()
+    await swipe(-60, -900)
+    expect(await screen.findByText('This Chat')).toBeTruthy()
+  })
 
   it('drops a quote you don’t want', async () => {
     await openChat('Tutor')

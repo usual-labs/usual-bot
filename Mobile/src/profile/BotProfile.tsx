@@ -1,4 +1,5 @@
-/** A Bot's card: who it is, this chat's settings, a row for each of its pages and what it does next. A sheet from its chat's name. */
+/** A Bot's page: who it is, this chat's settings, a row for each of its pages and what it does next. From its chat's name, or a flick to the left. */
+import { useHeaderHeight } from '@react-navigation/elements'
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { separator } from '@/components/menu'
@@ -18,7 +19,7 @@ import { botEntries } from '../bots/editBot'
 import { BotAvatar } from '../kit/Avatar'
 import { Menu } from '../kit/Menu'
 import { SwitchRow, Tile, type TileColor } from '../kit/more'
-import { openSheet, type Page, useBar, usePages } from '../kit/pages'
+import { openPage, type Page, useBar, usePages } from '../kit/pages'
 import { Group, PageScroll, Row } from '../kit/rows'
 import { conjunction } from '../kit/words'
 import { navigation } from '../navigation'
@@ -39,7 +40,7 @@ import { isOnline, useBot, useNow } from './useBot'
 import { VaultPage } from './VaultPage'
 
 export function openProfile(gateway: GatewayModel, botId: string) {
-  openSheet({ title: '', name: 'profile', render: (close) => <BotProfile gateway={gateway} id={botId} close={close} /> })
+  openPage({ title: '', name: 'profile', render: (close) => <BotProfile gateway={gateway} id={botId} close={close} /> })
 }
 
 function BotProfile({ gateway, id, close }: { gateway: GatewayModel; id: string; close: () => void }) {
@@ -50,10 +51,13 @@ function BotProfile({ gateway, id, close }: { gateway: GatewayModel; id: string;
     if (isGone) close()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it goes
   }, [isGone])
-  return contact ? <Profile gateway={gateway} contact={contact} close={close} /> : <PageScroll />
+  return contact ? <Profile gateway={gateway} contact={contact} /> : <PageScroll />
 }
 
-function Profile({ gateway, contact, close }: { gateway: GatewayModel; contact: Contact; close: () => void }) {
+/** About where its name has gone under the bar, which says it from there. */
+const nameGone = 150
+
+function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
   const theme = useTheme()
   const thread = useThread(contact.id)
   const screens = useBotScreens(gateway, contact)
@@ -63,7 +67,10 @@ function Profile({ gateway, contact, close }: { gateway: GatewayModel; contact: 
   const entries = botEntries(gateway, contact)
   const last = entries.filter((entry) => entry.kind === 'item' && (entry.label === 'Hide Bot' || entry.label === 'Delete Bot…'))
   const locked = gateway.botEditingUnavailable
+  const bar = useHeaderHeight()
+  const [isAway, setAway] = useState(false)
   useBar({
+    title: isAway ? contact.name : '',
     headerRight: () => (
       <Menu entries={entries.filter((entry) => !last.includes(entry) && entry !== separator)} label={`Change ${contact.name}`}>
         <View style={styles.more}>
@@ -82,13 +89,10 @@ function Profile({ gateway, contact, close }: { gateway: GatewayModel; contact: 
     void gatewayAllowLists(gateway).list(contact).refresh()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when it opens and each time the gateway comes back
   }, [gateway, contact.id, online])
-  const show = (screen: 'Computer' | 'Browser') => {
-    close()
-    navigation.navigate(screen, { id: contact.id, name: contact.name })
-  }
+  const show = (screen: 'Computer' | 'Browser') => navigation.navigate(screen, { id: contact.id, name: contact.name })
   const openRoutines = () => pages.push(routinesPage(gateway, contact, routines))
   return (
-    <PageScroll>
+    <PageScroll onScroll={({ nativeEvent }) => setAway(nativeEvent.contentOffset.y + bar > nameGone)}>
       <View style={styles.top}>
         <BotAvatar contact={{ ...contact, activity: 'idle' }} size={96} />
         <Text style={[styles.name, { color: theme.ink }]} numberOfLines={2} accessibilityRole="header">

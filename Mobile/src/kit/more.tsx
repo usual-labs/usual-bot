@@ -32,6 +32,27 @@ export function unloaded({ phase, failure }: Loads, label: string, retry: () => 
   return []
 }
 
+const ring = 20
+/** How much of something is used, beside the number that says it. */
+export function Ring({ share, color }: { share: number; color?: string }) {
+  const theme = useTheme()
+  const fill = color ?? theme.secondary
+  const full = Math.min(Math.max(share, 0), 1)
+  // Two half circles, each turned as far out of its own side as it's full.
+  const half = (isLate: boolean) => (
+    <View style={[styles.half, isLate ? { left: 0 } : { right: 0 }]}>
+      <View style={[styles.arc, isLate ? { left: 0 } : { right: 0 }, { borderTopColor: fill, borderRightColor: fill, transform: [{ rotate: `${45 + (isLate ? Math.max(full - 0.5, 0) : Math.min(full, 0.5) - 0.5) * 360}deg` }] }]} />
+    </View>
+  )
+  return (
+    <View style={styles.ring} accessibilityElementsHidden>
+      <View style={[styles.arc, { borderColor: theme.line }]} />
+      {half(false)}
+      {half(true)}
+    </View>
+  )
+}
+
 /** Words that open a page, with a switch beside them that doesn't. */
 export function SwitchRow({ label, detail, symbol, isOn, onChange, onPress, disabled = false, hint }: { label: string; detail?: ReactNode; symbol?: string; isOn: boolean; onChange: (isOn: boolean) => void; onPress?: () => void; disabled?: boolean; hint?: string }) {
   const theme = useTheme()
@@ -164,6 +185,9 @@ export function UnencryptedConsent({ allowed, onChange }: { allowed: boolean; on
 }
 
 const styles = StyleSheet.create({
+  ring: { width: ring, height: ring },
+  arc: { position: 'absolute', width: ring, height: ring, borderRadius: ring / 2, borderWidth: 3, borderColor: 'transparent' },
+  half: { position: 'absolute', top: 0, width: ring / 2, height: ring, overflow: 'hidden' },
   row: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 16 },
   opens: { flex: 1, minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, paddingVertical: 11 },
   pressed: { opacity: 0.6 },

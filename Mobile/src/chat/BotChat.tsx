@@ -17,6 +17,7 @@ import { ChatBox } from '../composer/ChatBox'
 import { showChatPictures, showPile } from '../files/gallery'
 import { Files, type FileSource } from '../files/source'
 import { useChatActions } from './actions'
+import { openProfile } from '../profile/BotProfile'
 import { FindBars } from './FindBars'
 import { Frame } from './Frame'
 import { Bots, TheBot, WaitingAsks } from './Lines'
@@ -24,6 +25,7 @@ import { type Place, PlaceContext } from './place'
 import { Row } from './Row'
 import { type ChatRow, chatRows, chatSaid, newLineOf } from './rows'
 import { EmptyChat, Loading, LoadFailed, Quiet } from './Start'
+import { replyCount } from './taps'
 import { useCardsAfter, useChatFinder, useTarget, useVisit } from './visit'
 import { type WidgetChat, Widgets } from './Widget'
 
@@ -75,6 +77,8 @@ export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }
   const said = useMemo(() => chatSaid({ items, load, advanced: advancedView, newLine, cardsAt, failure, times: replyTimes, isForABot }), [items, load, advancedView, newLine, cardsAt, failure, replyTimes, isForABot])
   const rows = isOpen ? chatRows(thread, said, cardsAt, advancedView) : nothing
   const received = useMemo(() => receivedCount(items), [items])
+  const replies = useMemo(() => replyCount(items), [items])
+  const showDetails = useCallback(() => openProfile(gateway, id), [gateway, id])
 
   // MARK: What the rows share
 
@@ -108,7 +112,7 @@ export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }
           <Bots.Provider value={gateway.contacts}>
             <WaitingAsks.Provider value={asks}>
               <TheBot.Provider value={contact}>
-                <Frame chat={id} load={load} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} target={target} onJumped={onJumped} marks={marks} header={header} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <ChatBox onSent={sent} />} />
+                <Frame chat={id} load={load} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <ChatBox onSent={sent} />} />
               </TheBot.Provider>
             </WaitingAsks.Provider>
           </Bots.Provider>

@@ -49,7 +49,7 @@ export function segmentsOf(parts: readonly Part[]): Segment[] {
 
 const none: readonly DetectedItem[] = []
 /** The list's own sides, and a room member's picture beside its message. */
-const listSides = 24
+const listSides = 2 * 16
 const besidePicture = 38
 const widest = 560
 

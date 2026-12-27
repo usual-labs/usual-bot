@@ -132,10 +132,11 @@ export function MessageSheet({ actions, held, more, close }: { actions: MessageA
                 onPress={() => then(entry.onSelect)}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: entry.disabled }}
-                style={({ pressed }) => [styles.choice, place > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }, pressed && { backgroundColor: theme.selection }, entry.disabled && styles.off]}
+                style={({ pressed }) => [styles.choice, pressed && { backgroundColor: theme.selection }, entry.disabled && styles.off]}
               >
+                {place > 0 && <View style={[styles.between, { backgroundColor: theme.border }]} />}
+                <View style={styles.icon}>{entry.icon && <Symbol name={symbolOf(entry.icon)!} size={20} color={entry.destructive ? theme.danger : theme.ink} />}</View>
                 <Text style={{ flex: 1, fontSize: 17, color: entry.destructive ? theme.danger : theme.ink }}>{entry.label}</Text>
-                {entry.icon && <Symbol name={symbolOf(entry.icon)!} size={20} color={entry.destructive ? theme.danger : theme.ink} />}
               </Pressable>
             ) : null
           )}
@@ -166,7 +167,9 @@ const styles = StyleSheet.create({
   emoji: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginHorizontal: 2 },
   face: { fontSize: 26 },
   group: { borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden' },
-  choice: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18 },
+  choice: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16 },
+  icon: { width: 24, alignItems: 'center' },
+  between: { position: 'absolute', top: 0, left: 54, right: 0, height: StyleSheet.hairlineWidth },
   off: { opacity: 0.4 },
   note: { fontSize: 14, lineHeight: 19, paddingHorizontal: 18, paddingBottom: 14 }
 })

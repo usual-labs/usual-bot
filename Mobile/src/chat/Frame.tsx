@@ -22,7 +22,8 @@ import { noteShown } from '../watch/opening'
 import { useScrollWatch } from '../watch/useScrollWatch'
 import type { Marks } from './place'
 import { type ChatRow, holds } from './rows'
-import { TimesPull } from './Swipes'
+import { Details, TimesPull } from './Swipes'
+import { sentTap, useReplyTaps } from './taps'
 
 /** What a chat costs to draw while it changes: how often, and the longest. */
 const drawing = new Tally('chat.drawn')
@@ -30,6 +31,8 @@ const drawing = new Tally('chat.drawn')
 const farPoints = 500
 /** This near the end counts as at it. */
 const nearPoints = 60
+/** How far above the message box the floor behind it fades out. */
+const fade = 24
 
 export interface FrameProps {
   chat: string
@@ -39,6 +42,11 @@ export interface FrameProps {
   renderRow: (row: ChatRow) => ReactNode
   /** What the end grew by that others said, for the count on the way back down. */
   received: number
+  /** How many messages the Bots wrote here, and whether one is at work: what you feel arriving. */
+  replies: number
+  isRunning: boolean
+  /** The Bot's page or the room's details. */
+  showDetails: () => void
   /** A message to go to. */
   target: number | null
   onJumped: () => void
@@ -51,20 +59,24 @@ export interface FrameProps {
   bottom: (sent: (closesKeyboard: boolean) => void) => ReactNode
 }
 
-export function Frame({ chat, load, rows, renderRow, received, target, onJumped, marks, header, top, bottom }: FrameProps) {
+export function Frame({ chat, load, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, header, top, bottom }: FrameProps) {
   const drawMs = stopwatch()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
+  // Low, like other messengers', and clear of the keys while they're up.
+  const under = insets.bottom > 0 ? insets.bottom - 8 : 12
+  const lift = under - 10
   const bar = useHeaderHeight()
   const isCalm = useReducedMotion()
   const list = useRef<LegendListRef>(null)
   const box = useRef<ComponentRef<typeof View>>(null)
-  const { contentInsetEndAdjustment, onComposerLayout } = useKeyboardChatComposerInset(list, box, 64 + insets.bottom)
+  const { contentInsetEndAdjustment, onComposerLayout } = useKeyboardChatComposerInset(list, box, 64 + under)
   const { freeze, scrollMessageToEnd } = useKeyboardScrollToEnd({ listRef: list })
   const { expectMove, handlers } = useScrollWatch('chat', chat)
   const [isFar, setFar] = useState(false)
   const [atEnd, setAtEnd] = useState(true)
   const news = useNewBelow(received, load, atEnd)
+  useReplyTaps(load, replies, isRunning)
   const times = useSharedValue(0)
   useLayoutEffect(() => {
     drawing.add('times')
@@ -110,6 +122,7 @@ export function Frame({ chat, load, rows, renderRow, received, target, onJumped,
   }
   const sent = useCallback(
     (closesKeyboard: boolean) => {
+      sentTap()
       expectMove()
       void scrollMessageToEnd({ animated: true, closeKeyboard: closesKeyboard })
     },
@@ -118,74 +131,82 @@ export function Frame({ chat, load, rows, renderRow, received, target, onJumped,
 
   return (
     <TimesPull.Provider value={times}>
-      <View style={[styles.screen, { backgroundColor: theme.pane }]}>
-        <KeyboardAwareLegendList<ChatRow>
-          // A long chat's history comes a moment after the chat: a new list, at its end.
-          key={`${chat}:${load}:${rows.length > 0}`}
-          ref={list}
-          style={styles.screen}
-          contentContainerStyle={{ paddingTop: bar + 8, paddingBottom: 10, paddingHorizontal: 12 }}
-          contentInsetAdjustmentBehavior="never"
-          scrollIndicatorInsets={{ top: bar - insets.top, bottom: 0 }}
-          contentInsetEndAdjustment={contentInsetEndAdjustment}
-          keyboardOffset={insets.bottom}
-          freeze={freeze}
-          data={rows}
-          keyExtractor={(row) => row.key}
-          getItemType={(row) => (row.kind === 'item' ? row.item.content.kind : row.kind)}
-          renderItem={({ item }) => renderRow(item)}
-          ListHeaderComponent={header ? <>{header}</> : undefined}
-          estimatedItemSize={160}
-          drawDistance={500}
-          onLoad={({ elapsedTimeInMs }) => noteShown(chat, rows.length, elapsedTimeInMs)}
-          onScroll={scrolled}
-          onScrollBeginDrag={handlers.onScrollBeginDrag}
-          alignItemsAtEnd={rows.length > 0}
-          {...(opening ? { initialScrollIndex: opening } : { initialScrollAtEnd: true })}
-          maintainScrollAtEnd
-          maintainVisibleContentPosition
-          keyboardLiftBehavior="whenAtEnd"
-          keyboardDismissMode="interactive"
-          keyboardShouldPersistTaps="handled"
-        />
-        {top && (
-          <View style={[styles.top, { top: bar + 4 }]} pointerEvents="box-none">
-            {top}
-          </View>
-        )}
-        <KeyboardStickyView style={styles.box} offset={{ closed: 0, opened: insets.bottom }} pointerEvents="box-none">
-          {!atEnd && news.count > 0 ? (
-            <View style={[styles.pill, { backgroundColor: theme.newLine }]}>
-              <Pressable onPress={toNewest} accessibilityRole="button" hitSlop={8} style={styles.count}>
-                <Symbol name="arrow.down" size={14} color="#ffffff" />
-                <Text style={styles.news}>{news.count === 1 ? '1 new message' : `${news.count} new messages`}</Text>
-              </Pressable>
-              <Pressable onPress={news.dismiss} accessibilityRole="button" accessibilityLabel="Stay here" hitSlop={10}>
-                <Symbol name="xmark" size={12} color="#ffffff" />
-              </Pressable>
+      <Details.Provider value={showDetails}>
+        <View style={[styles.screen, { backgroundColor: theme.pane }]}>
+          <KeyboardAwareLegendList<ChatRow>
+            // A long chat's history comes a moment after the chat: a new list, at its end.
+            key={`${chat}:${load}:${rows.length > 0}`}
+            ref={list}
+            style={styles.screen}
+            contentContainerStyle={{ paddingTop: bar + 8, paddingBottom: fade, paddingHorizontal: 16 }}
+            contentInsetAdjustmentBehavior="never"
+            scrollIndicatorInsets={{ top: bar - insets.top, bottom: 0 }}
+            contentInsetEndAdjustment={contentInsetEndAdjustment}
+            keyboardOffset={lift}
+            freeze={freeze}
+            data={rows}
+            keyExtractor={(row) => row.key}
+            getItemType={(row) => (row.kind === 'item' ? row.item.content.kind : row.kind)}
+            renderItem={({ item }) => renderRow(item)}
+            ListHeaderComponent={header ? <>{header}</> : undefined}
+            estimatedItemSize={160}
+            drawDistance={500}
+            onLoad={({ elapsedTimeInMs }) => noteShown(chat, rows.length, elapsedTimeInMs)}
+            onScroll={scrolled}
+            onScrollBeginDrag={handlers.onScrollBeginDrag}
+            alignItemsAtEnd={rows.length > 0}
+            {...(opening ? { initialScrollIndex: opening } : { initialScrollAtEnd: true })}
+            maintainScrollAtEnd
+            maintainVisibleContentPosition
+            keyboardLiftBehavior="whenAtEnd"
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+          />
+          {/* The pane's own colour: text under the clock and the name stayed sharp behind glass alone. */}
+          <View pointerEvents="none" style={[styles.scrim, { height: bar, backgroundImage: `linear-gradient(${theme.pane}, ${theme.pane}d9 40%, ${theme.pane}00)` }]} />
+          {top && (
+            <View style={[styles.top, { top: bar + 4 }]} pointerEvents="box-none">
+              {top}
             </View>
-          ) : (
-            isFar && (
-              <Pressable onPress={toNewest} accessibilityRole="button" accessibilityLabel="Go to the newest message" hitSlop={8} style={[styles.newest, { backgroundColor: theme.floating, borderColor: theme.border }]}>
-                <Symbol name="arrow.down" size={18} color={theme.ink} />
-              </Pressable>
-            )
           )}
-          <View ref={box} onLayout={onComposerLayout} style={{ paddingBottom: insets.bottom + 6 }}>
-            {bottom(sent)}
-          </View>
-        </KeyboardStickyView>
-      </View>
+          <KeyboardStickyView style={styles.box} offset={{ closed: 0, opened: lift }} pointerEvents="box-none">
+            {!atEnd && news.count > 0 ? (
+              <View style={[styles.pill, { backgroundColor: theme.newLine }]}>
+                <Pressable onPress={toNewest} accessibilityRole="button" hitSlop={8} style={styles.count}>
+                  <Symbol name="arrow.down" size={14} color="#ffffff" />
+                  <Text style={styles.news}>{news.count === 1 ? '1 new message' : `${news.count} new messages`}</Text>
+                </Pressable>
+                <Pressable onPress={news.dismiss} accessibilityRole="button" accessibilityLabel="Stay here" hitSlop={10}>
+                  <Symbol name="xmark" size={12} color="#ffffff" />
+                </Pressable>
+              </View>
+            ) : (
+              isFar && (
+                <Pressable onPress={toNewest} accessibilityRole="button" accessibilityLabel="Go to the newest message" hitSlop={8} style={[styles.newest, { backgroundColor: theme.floating, borderColor: theme.border }]}>
+                  <Symbol name="arrow.down" size={18} color={theme.ink} />
+                </Pressable>
+              )
+            )}
+            <View ref={box} onLayout={onComposerLayout} style={{ paddingTop: 8, paddingBottom: under }}>
+              <View pointerEvents="none" style={[styles.fade, { backgroundImage: `linear-gradient(${theme.pane}00, ${theme.pane})` }]} />
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.pane }]} />
+              {bottom(sent)}
+            </View>
+          </KeyboardStickyView>
+        </View>
+      </Details.Provider>
     </TimesPull.Provider>
   )
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  scrim: { position: 'absolute', top: 0, left: 0, right: 0 },
+  fade: { position: 'absolute', top: -fade, left: 0, right: 0, height: fade },
   top: { position: 'absolute', left: 12, right: 12, gap: 6 },
   box: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  newest: { alignSelf: 'center', width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  pill: { alignSelf: 'center', height: 36, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 12, marginBottom: 8 },
+  newest: { alignSelf: 'center', width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 8, zIndex: 1 },
+  pill: { alignSelf: 'center', height: 36, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 12, marginBottom: 8, zIndex: 1 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   news: { color: '#ffffff', fontSize: 14, fontWeight: '600' }
 })
