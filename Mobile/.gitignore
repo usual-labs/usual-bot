@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+dist/
+.env*.local
+*.tsbuildinfo
+.DS_Store
+# Made by `npx expo prebuild` from app.json; nothing in it is edited by hand.
+/ios
+/android

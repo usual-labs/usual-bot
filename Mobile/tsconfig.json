@@ -1,0 +1,21 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitOverride": true,
+    "types": ["react-native", "jest"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "resolveJsonModule": true,
+    "paths": {
+      "@/*": ["../Web/src/*"],
+      "@shared/*": ["../Web/shared/*"],
+      "@vendor/hermes/*": ["../Web/vendor/hermes/*"],
+      "@artwork/*": ["../Packages/UsualUI/Sources/UsualUI/Resources/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"]
+    }
+  },
+  "include": ["index.ts", "App.tsx", "src", "test"]
+}

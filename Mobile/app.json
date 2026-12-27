@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Usual Bot Trial",
+    "slug": "usual-bot-trial",
+    "scheme": "usualbottrial",
+    "version": "0.0.1",
+    "orientation": "portrait",
+    "icon": "../Web/public/icon-512.png",
+    "userInterfaceStyle": "automatic",
+    "platforms": [
+      "ios"
+    ],
+    "ios": {
+      "bundleIdentifier": "labs.usual.UsualBot.trial",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        },
+        "NSLocalNetworkUsageDescription": "Usual Bot Trial loads its screens from your Mac while you develop it."
+      }
+    },
+    "plugins": [
+      "expo-status-bar",
+      "expo-image",
+      "expo-font"
+    ],
+    "experiments": {
+      "tsconfigPaths": false
+    }
+  }
+}

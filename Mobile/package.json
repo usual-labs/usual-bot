@@ -1,0 +1,50 @@
+{
+  "name": "usual-bot-mobile",
+  "description": "Usual Bot's iPhone trial in React Native: an experiment.",
+  "private": true,
+  "version": "0.0.0",
+  "main": "index.ts",
+  "packageManager": "pnpm@8.14.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "expo start --dev-client",
+    "ios": "expo run:ios",
+    "typecheck": "tsc --noEmit",
+    "test": "jest --forceExit",
+    "check": "pnpm typecheck && pnpm test"
+  },
+  "dependencies": {
+    "@legendapp/list": "3.10.0",
+    "@react-navigation/native": "7.5.1",
+    "@react-navigation/native-stack": "7.21.0",
+    "expo": "~58.1.5",
+    "expo-dev-client": "~58.0.23",
+    "expo-font": "~58.0.12",
+    "expo-glass-effect": "~58.0.6",
+    "expo-haptics": "~58.0.8",
+    "expo-image": "~58.0.19",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-enriched-markdown": "1.2.0",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-keyboard-controller": "1.22.7",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-worklets": "0.13.3"
+  },
+  "devDependencies": {
+    "@babel/plugin-transform-dynamic-import": "7",
+    "@babel/plugin-transform-typescript": "7.29.20",
+    "@testing-library/react-native": "14.1.1",
+    "@types/jest": "30.0.0",
+    "@types/react": "~19.3.0",
+    "jest": "30",
+    "jest-expo": "58.0.18",
+    "test-renderer": "1",
+    "typescript": "~6.0.3"
+  }
+}

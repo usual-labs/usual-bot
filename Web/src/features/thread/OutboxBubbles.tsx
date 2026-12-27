@@ -10,26 +10,11 @@ import { ArrowUp, CircleAlert, CirclePause, Clock, LoaderCircle, Pencil, RotateC
 import type { MenuEntry } from '@/components/menu'
 import { ChatContextMenu } from '@/features/sidebar/ChatMenu'
 import { PlainText } from '@/features/thread/MessageText'
+import { outboxWords } from '@/features/thread/outboxWords'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
 import { canChangeUnsent, type OutboxStatus } from '@/model/chat/threadOutbox'
 import { cn } from '@/lib/utils'
-
-/** What a message's status line says, and a screen reader with it. */
-export function outboxWords(status: OutboxStatus | null): string {
-  switch (status?.kind) {
-    case 'waitingForGateway':
-      return 'Waiting to send. It goes once you’re connected.'
-    case 'waitingBehind':
-      return 'Waiting for the message above to send'
-    case 'heldByStop':
-      return 'Held because you stopped the reply. It goes with your next message.'
-    case 'notSent':
-      return `Not sent. ${status.reason}`
-    default:
-      return 'Sending…'
-  }
-}
 
 export function OutboxBubbles({ thread, messages }: { thread: ChatThread; messages: readonly QueuedMessage[] }) {
   return (

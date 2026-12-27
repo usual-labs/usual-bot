@@ -53,11 +53,19 @@ const usage = (used: number, percent: number, input: number, output: number, cal
   compressions
 })
 
-type LongChat = 'forge' | 'ops' | 'scribe' | 'tutor'
+/** Each named in full: the phone's bundler (Mobile/) can't work an import's path out as it runs. */
+const longChats = {
+  forge: () => import('./chats/forge.json'),
+  ops: () => import('./chats/ops.json'),
+  scribe: () => import('./chats/scribe.json'),
+  tutor: () => import('./chats/tutor.json')
+}
+
+type LongChat = keyof typeof longChats
 
 /** A long chat's rows, moved in time so the last one lands at `end` (ms) and the gaps between them stay (`DemoChats.history`). */
 async function longHistory(name: LongChat, end: number): Promise<HistoryMessage[]> {
-  const loaded = await import(`./chats/${name}.json`)
+  const loaded = (await longChats[name]()) as { default?: unknown }
   const rows = (loaded.default ?? loaded) as Array<Record<string, unknown>>
   const last = [...rows].reverse().find((row) => typeof row.timestamp === 'number')?.timestamp as number | undefined
   if (last === undefined) return []

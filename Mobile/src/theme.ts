@@ -1,0 +1,43 @@
+import { useColorScheme } from 'react-native'
+
+/** The same colours as Web/src/styles.css and UsualUI's Theme.swift. */
+const light = {
+  window: '#f5f5f5',
+  pane: '#ffffff',
+  bubble: '#f0f0f0',
+  floating: '#ffffff',
+  ink: '#111111',
+  secondary: '#5c5c5c',
+  codeFill: '#fafafa',
+  userBubble: '#1c1c1c',
+  userInk: '#ffffff',
+  border: '#e6e6e6',
+  needsYouFill: '#fff1d6',
+  needsYouInk: '#8a5300',
+  accent: '#1f5fd6',
+  danger: '#b42318',
+  online: '#1fa971'
+}
+const dark: typeof light = {
+  window: '#101010',
+  pane: '#141414',
+  bubble: '#202020',
+  floating: '#2c2c2c',
+  ink: '#f0f0f0',
+  secondary: '#9e9e9e',
+  codeFill: '#1a1a1a',
+  userBubble: '#3a3a3a',
+  userInk: '#ffffff',
+  border: '#2e2e2e',
+  needsYouFill: '#3a2a0a',
+  needsYouInk: '#f5c36b',
+  accent: '#5b95f5',
+  danger: '#f97066',
+  online: '#1fa971'
+}
+
+export type Theme = typeof light
+
+export function useTheme(): Theme {
+  return useColorScheme() === 'dark' ? dark : light
+}
