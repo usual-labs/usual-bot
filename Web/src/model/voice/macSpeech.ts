@@ -2,7 +2,7 @@
 import type { DesktopSpeech, DesktopSpeechLists } from '@shared/desktopSpeech'
 import { desktop } from '@/lib/desktop'
 import { Observable } from '@/model/observable'
-import { voicePreferences } from '@/model/voice/callSettings'
+import { appleSpeed, voicePreferences } from '@/model/voice/callSettings'
 import type { Heard, OwnHearing, OwnSpeech, SpeechOff } from '@/model/voice/ownSpeech'
 
 export class MacSpeech extends Observable implements OwnSpeech {
@@ -69,7 +69,7 @@ export class MacSpeech extends Observable implements OwnSpeech {
     const token = ++this.count
     return new Promise((done) => {
       this.saying = { token, sound, done }
-      this.bridge.say(token, sentence)
+      this.bridge.say(token, { ...sentence, speed: appleSpeed(sentence.speed) })
     })
   }
 

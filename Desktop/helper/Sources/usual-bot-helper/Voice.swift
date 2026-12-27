@@ -9,6 +9,8 @@ final class MacVoice: NSObject, AVSpeechSynthesizerDelegate {
     private let send: (Reply) -> Void
     /// The sentence being said; `nil` once it's done or cut off, and what still comes isn't wanted.
     private var token: Int?
+    /// That sentence, so the end of one cut off isn't taken for the end of the next.
+    private var utterance: AVSpeechUtterance?
     /// The synthesizer gives a hundredth of a second at a time: joined, so a sentence is a few lines.
     private var waiting = Data()
     private var rate = 0
@@ -37,6 +39,7 @@ final class MacVoice: NSObject, AVSpeechSynthesizerDelegate {
             .flatMap { AVSpeechSynthesisVoice(identifier: $0.id) } ?? AVSpeechSynthesisVoice(language: language)
         utterance.rate = min(
             AVSpeechUtteranceDefaultSpeechRate * Float(request.speed ?? 1), AVSpeechUtteranceMaximumSpeechRate)
+        self.utterance = utterance
         synthesizer.write(utterance) { @Sendable [weak self] buffer in
             guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0 else {
                 self?.hop { $0.end(token) }
@@ -55,9 +58,11 @@ final class MacVoice: NSObject, AVSpeechSynthesizerDelegate {
 
     /// Before macOS 27 an empty buffer comes last; since, one of a single frame does, and only this
     /// says the sentence is done.
-    nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, didFinish _: AVSpeechUtterance) {
+    nonisolated func speechSynthesizer(_: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        let finished = ObjectIdentifier(utterance)
         hop { voice in
-            if let token = voice.token { voice.end(token) }
+            guard let token = voice.token, let saying = voice.utterance, ObjectIdentifier(saying) == finished else { return }
+            voice.end(token)
         }
     }
 
@@ -77,6 +82,7 @@ final class MacVoice: NSObject, AVSpeechSynthesizerDelegate {
         guard token == self.token else { return }
         flush(token, ended: true)
         self.token = nil
+        utterance = nil
     }
 
     private func flush(_ token: Int, ended: Bool) {

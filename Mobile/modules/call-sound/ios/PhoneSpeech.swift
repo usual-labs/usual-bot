@@ -4,13 +4,18 @@ import Speech
 /// The phone's own ears and voice, for a call that needs neither the gateway's speech nor anyone
 /// else's: Apple's speech recognition on the call's microphone, and its voices into the call's player,
 /// so the echo cancelling covers them.
-final class PhoneSpeech: @unchecked Sendable {
+final class PhoneSpeech: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   /// `ended` once this recognition is over: after silence, about a minute, or a failure.
   var onWords: ((_ token: Int, _ words: String, _ ended: Bool, _ error: NSError?) -> Void)?
   private var recognizer: SFSpeechRecognizer?
   private var recognition: SFSpeechRecognitionTask?
   private var request: SFSpeechAudioBufferRecognitionRequest?
   private let synthesizer = AVSpeechSynthesizer()
+
+  override init() {
+    super.init()
+    synthesizer.delegate = self
+  }
 
   static func ask() async -> Bool {
     await withCheckedContinuation { answer in
@@ -54,7 +59,7 @@ final class PhoneSpeech: @unchecked Sendable {
     let utterance = AVSpeechUtterance(string: text)
     utterance.voice = voice.flatMap(AVSpeechSynthesisVoice.init(identifier:)) ?? Self.voice(for: language)
     utterance.rate = min(AVSpeechUtteranceDefaultSpeechRate * Float(speed), AVSpeechUtteranceMaximumSpeechRate)
-    let ending = Once()
+    let ending = Once(utterance)
     return await withCheckedContinuation { done in
       ending.finish = { done.resume(returning: $0) }
       lastWord = ending
@@ -67,23 +72,36 @@ final class PhoneSpeech: @unchecked Sendable {
   }
   private var lastWord: Once?
 
+  /// Before iOS 27 an empty buffer comes last; since, one of a single frame does, and only this says
+  /// the sentence is done. It comes on the same thread as the sound, after all of it.
+  func speechSynthesizer(_: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+    if lastWord?.utterance === utterance { lastWord?.end(true) }
+  }
+
   func stopSaying() {
     synthesizer.stopSpeaking(at: .immediate)
     lastWord?.end(false)
     lastWord = nil
   }
 
-  /// The best one installed for the language.
+  /// The best one installed for the language: a natural one before a joke or robot voice, then one
+  /// with that country's accent.
   static func voice(for language: String) -> AVSpeechSynthesisVoice? {
     let code = Locale(identifier: language).language.languageCode?.identifier
     let voices = AVSpeechSynthesisVoice.speechVoices().filter { Locale(identifier: $0.language).language.languageCode?.identifier == code }
-    return voices.max { ($0.quality.rawValue, $1.name) < ($1.quality.rawValue, $0.name) } ?? AVSpeechSynthesisVoice(language: language)
+    let isNatural = { (voice: AVSpeechSynthesisVoice) in !["com.apple.speech.synthesis.", "com.apple.eloquence."].contains { voice.identifier.hasPrefix($0) } }
+    let score = { (voice: AVSpeechSynthesisVoice) in voice.quality.rawValue * 4 + (isNatural(voice) ? 2 : 0) + (voice.language == language ? 1 : 0) }
+    return voices.max { (score($0), $1.name) < (score($1), $0.name) } ?? AVSpeechSynthesisVoice(language: language)
   }
 
   /// The synthesizer's last callback and a stop can come together; only the first counts.
   private final class Once: @unchecked Sendable {
     var finish: ((Bool) -> Void)?
+    let utterance: AVSpeechUtterance
     private let lock = NSLock()
+
+    init(_ utterance: AVSpeechUtterance) { self.utterance = utterance }
+
     var isOver: Bool { lock.withLock { finish == nil } }
 
     func end(_ whole: Bool) {

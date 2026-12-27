@@ -27,15 +27,23 @@ public struct SpeechVoice: Codable, Equatable, Sendable {
         self.quality = quality
     }
 
-    /// Best quality first, then by name: the Mac app's order (`CallSettings.voices`).
-    public static func ordered(_ voices: [SpeechVoice]) -> [SpeechVoice] {
-        voices.sorted { ($0.quality, $1.name) > ($1.quality, $0.name) }
+    /// Not one of the Mac's joke and robot voices: Albert, Bells, Reed.
+    public var isNatural: Bool {
+        !["com.apple.speech.synthesis.", "com.apple.eloquence."].contains { id.hasPrefix($0) }
+    }
+
+    /// Best quality first, natural ones before the rest, then `language`'s own accent, then by name.
+    public static func ordered(_ voices: [SpeechVoice], for language: String? = nil) -> [SpeechVoice] {
+        func score(_ voice: SpeechVoice) -> Int {
+            voice.quality * 4 + (voice.isNatural ? 2 : 0) + (voice.lang == language ? 1 : 0)
+        }
+        return voices.sorted { (score($0), $1.name) > (score($1), $0.name) }
     }
 
     /// The chosen voice if it's installed for `language`, else the best one there is for it.
     public static func pick(_ chosen: String?, for language: String, from voices: [SpeechVoice]) -> SpeechVoice? {
         let code = languageCode(language)
-        let matching = ordered(voices.filter { languageCode($0.lang) == code })
+        let matching = ordered(voices.filter { languageCode($0.lang) == code }, for: language)
         return matching.first { $0.id == chosen } ?? matching.first
     }
 

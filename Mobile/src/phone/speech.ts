@@ -1,6 +1,6 @@
 /** `speechSynthesis`, as far as Read Aloud and Settings › Voice use a browser's, with iOS's own voices. Loaded by index.ts. */
 import { requireOptionalNativeModule } from 'expo'
-import { voicePreferences } from '@/model/voice/callSettings'
+import { appleSpeed, voicePreferences } from '@/model/voice/callSettings'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { deviceLanguage } from './device'
 
@@ -71,7 +71,7 @@ class PhoneSpeech {
   speak(utterance: PhoneUtterance) {
     this.speech.speak(utterance.text, {
       language: utterance.lang,
-      rate: utterance.rate,
+      rate: appleSpeed(utterance.rate),
       // Before the list has come, the one you chose is still known by its name.
       voice: utterance.voice?.voiceURI ?? (voicePreferences.voice || undefined),
       onDone: () => utterance.onend?.(),

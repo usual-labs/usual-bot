@@ -49,6 +49,12 @@ export function steppedSpeed(value: number, steps: number): number {
   return callSpeeds[Math.min(Math.max(index + steps, 0), callSpeeds.length - 1)]!
 }
 
+/**
+ * What to ask Apple's voices for so they speak at `speed`. They don't go by it themselves: asked for
+ * 2 they speak 4 times as fast, for 0.75 hardly slower (measured on macOS 27.3, four voices).
+ */
+export const appleSpeed = (speed: number) => (speed > 1 ? 1 + (speed - 1) / 3 : 2 * speed - 1)
+
 /** `1.25×`, as the call and Settings write a speed. */
 export const speedLabel = (value: number) => `${snappedSpeed(value)}×`
 

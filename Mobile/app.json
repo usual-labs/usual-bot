@@ -66,7 +66,6 @@
           "iosVersion": "26.0"
         }
       ],
-      "expo-status-bar",
       "expo-image",
       "expo-font",
       "expo-video",

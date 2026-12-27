@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MicWatch } from '@/model/voice/turnDetector'
 import { SpokenReply, splitSentences } from '@/model/voice/spokenReply'
 import { appendChunks, delegationText } from '@/model/voice/liveCall'
-import { resolveCallEngine, snappedSpeed, speedLabel, spokenSpeed, steppedSpeed } from '@/model/voice/callSettings'
+import { appleSpeed, resolveCallEngine, snappedSpeed, speedLabel, spokenSpeed, steppedSpeed } from '@/model/voice/callSettings'
 import { liveHistory } from '@/model/voice/voiceLive'
 
 describe('MicWatch', () => {
@@ -89,6 +89,13 @@ describe('call engine', () => {
     const engine = resolveCallEngine('gpt-live', { ...live, available: false, reason: 'no OpenAI key' })
     expect(engine.kind).toBe('unavailable')
     expect(engine.kind === 'unavailable' && engine.problem).toContain('no OpenAI key')
+  })
+
+  it('asks Apple’s voices for less than twice the speed to hear twice the speed', () => {
+    expect(appleSpeed(1)).toBe(1)
+    // The voice's own setting is half of this: 0.67 was heard as 1.96×, 0.25 as 0.77×.
+    expect(appleSpeed(2)).toBeCloseTo(1.33)
+    expect(appleSpeed(0.75)).toBe(0.5)
   })
 
   it('snaps and steps the speed', () => {

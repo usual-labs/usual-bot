@@ -7,6 +7,7 @@ import App from '../App'
 import { startDemo } from '../src/brain'
 import { callWhenFree } from '../src/call/asked'
 import { calls } from '../src/call/current'
+import { appleSpeed } from '@/model/voice/callSettings'
 import { OnDeviceCall } from '../src/call/onDeviceCall'
 import { PageCall } from '../src/call/pageCall'
 
@@ -96,7 +97,7 @@ describe('the phone’s own speech', () => {
     await jest.advanceTimersByTimeAsync(10)
     replies.draft = 'Es ist drei Uhr. '
     await jest.advanceTimersByTimeAsync(200)
-    expect(ears.say).toHaveBeenCalledWith('Es ist drei Uhr.', 'de-DE', 1.5, 'com.apple.anna')
+    expect(ears.say).toHaveBeenCalledWith('Es ist drei Uhr.', 'de-DE', appleSpeed(1.5), 'com.apple.anna')
     call.end()
     jest.useRealTimers()
   })

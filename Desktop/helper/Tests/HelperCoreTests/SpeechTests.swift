@@ -23,6 +23,19 @@ import Testing
         #expect(SpeechVoice.pick(nil, for: "fi-FI", from: voices) == nil)
     }
 
+    @Test func bestAvailableIsNeverAJokeVoice() {
+        let plain = [
+            SpeechVoice(id: "com.apple.speech.synthesis.voice.Albert", name: "Albert", lang: "en-US", quality: 1),
+            SpeechVoice(id: "com.apple.eloquence.en-US.Eddy", name: "Eddy", lang: "en-US", quality: 1),
+            SpeechVoice(id: "com.apple.voice.compact.en-GB.Daniel", name: "Daniel", lang: "en-GB", quality: 1),
+            SpeechVoice(id: "com.apple.voice.compact.en-US.Samantha", name: "Samantha", lang: "en-US", quality: 1),
+        ]
+        #expect(SpeechVoice.pick(nil, for: "en-US", from: plain)?.name == "Samantha")
+        #expect(SpeechVoice.pick(nil, for: "en-GB", from: plain)?.name == "Daniel")
+        #expect(SpeechVoice.ordered(plain).map(\.name) == ["Daniel", "Samantha", "Albert", "Eddy"])
+        #expect(SpeechVoice.pick(plain[0].id, for: "en-US", from: plain)?.name == "Albert")
+    }
+
     @Test func soundKeepsItsSamples() {
         let samples: [Float] = [0, 0.5, -0.5, 1, -1, 2]
         let back = PCM16.floats(PCM16.data(samples))

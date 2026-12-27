@@ -5,7 +5,7 @@
  */
 import { AppState } from 'react-native'
 import { Observable } from '@/model/observable'
-import { type VoicePreferences, voicePreferences } from '@/model/voice/callSettings'
+import { appleSpeed, type VoicePreferences, voicePreferences } from '@/model/voice/callSettings'
 import { callLevelCount, callLine, replyText, type CallEngine, type CallLine, type CallPhase, type CallThread } from '@/model/voice/callThread'
 import { SpokenReply } from '@/model/voice/spokenReply'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
@@ -232,7 +232,7 @@ export class OnDeviceCall extends Observable implements CallEngine {
     if (this.phase.kind === 'speaking' && last && !last.fromYou) this.transcript = [...this.transcript.slice(0, -1), { ...last, text: `${last.text} ${sentence}` }]
     else this.transcript = [...this.transcript, callLine(false, sentence)]
     this.setPhase({ kind: 'speaking' })
-    await this.ears.say(sentence, this.speaking.effectiveLanguage, this.speaking.speed, this.speaking.voice || null).catch((error: unknown) => watch('problem.voice', { words: safeWords(error) }))
+    await this.ears.say(sentence, this.speaking.effectiveLanguage, appleSpeed(this.speaking.speed), this.speaking.voice || null).catch((error: unknown) => watch('problem.voice', { words: safeWords(error) }))
     if (token !== this.speechToken) return
     this.isSaying = false
     void this.sayNext()
