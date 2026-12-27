@@ -8,15 +8,13 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
 import { composerState, useComposerState } from '@/features/composer/composerState'
-import { quoteOfMessage, quoteOfSelection } from '@/features/composer/quotes'
+import { quoted, quoteOfMessage, quoteOfSelection } from '@/features/composer/quotes'
 import type { ViewedFile } from '@/features/files/fileSource'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { allExchanges } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
-import { fromRoutine } from '@/model/chat/gatewayTurn'
 import { newLineItem } from '@/model/chat/readState'
-import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
@@ -45,15 +43,6 @@ import { copyChatLink, useLinkedMessage } from '@/features/shell/chatLinks'
 import { useShell } from '@/features/shell/ShellContext'
 import { useExportShortcut } from '@/features/thread/ExportChatSheet'
 import { cardsIndex, isToolActivity, joins, type Row, shownItem, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
-
-/** Who a message is from and its words, for Reply's quote; `null` for lines that aren't messages. */
-function quoted(item: TranscriptItem, agentName: string): { author: string; text: string } | null {
-  const content = item.content
-  if (content.kind === 'user') return { author: 'You', text: content.text }
-  if (content.kind === 'assistant') return { author: agentName, text: content.text }
-  if (content.kind === 'routine') return { author: fromRoutine(content.name), text: content.output }
-  return null
-}
 
 export function Conversation({ gateway, contact, thread, openFile }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; openFile: (file: ViewedFile) => void }) {
   const route = useShellRoute()
