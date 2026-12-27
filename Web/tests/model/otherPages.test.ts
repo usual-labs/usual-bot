@@ -45,6 +45,17 @@ describe('pages of one browser', () => {
     expect(main.isReading('gw', 'forge')).toBe(false)
   })
 
+  it('know whether it’s you who took over a Bot’s computer in another', () => {
+    const { main, own } = twoWindows()
+    own.watches('aaa', null)
+    expect([main.isYou('aaa'), own.isYou('aaa'), main.isYou('someone')]).toEqual([true, false, false])
+    // The picture connected again, as someone new.
+    own.watches('bbb', 'aaa')
+    expect([main.isYou('aaa'), main.isYou('bbb')]).toEqual([false, true])
+    own.stop()
+    expect(main.isYou('bbb')).toBe(false)
+  })
+
   it('stop counting one that went without a word', () => {
     vi.useFakeTimers()
     const { main, own } = twoWindows()

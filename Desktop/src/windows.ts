@@ -1,6 +1,6 @@
 import { BrowserWindow, nativeTheme, screen, shell, systemPreferences } from 'electron'
 import { defaultSize, minimumSize, restoredBounds } from './bounds.js'
-import { chatMinimum, chatOf, chatSize, savedChats } from './chatWindows.js'
+import { type OwnWindow, ownWindowOf, ownWindowSizes, placedBeside, savedChats } from './chatWindows.js'
 import { addContextMenu } from './contextMenu.js'
 import { destinationOf, navigationOf } from './policy.js'
 import type { SettingsFile } from './settings.js'
@@ -28,13 +28,13 @@ export interface WindowsOptions {
 
 /**
  * The main window, which closing only hides (the app keeps running, and alerts keep coming), and
- * the chats opened in windows of their own, which close for good.
+ * what opens in windows of its own, which close for good: a chat, a Bot's computer and its browser.
  */
 export class Windows {
   main: BrowserWindow | null = null
   quitting = false
-  /** Each with its chat's address. */
-  private readonly chats = new Map<BrowserWindow, string>()
+  /** Those with one chat, computer or browser each, and which. */
+  private readonly chats = new Map<BrowserWindow, OwnWindow>()
   private trials: BrowserWindow | null = null
   /** The ⌥Space panel and push to talk's pill, made elsewhere (mac/panel.ts). */
   private readonly panels = new Map<number, DesktopWindowKind>()
@@ -42,7 +42,7 @@ export class Windows {
   constructor(private readonly options: WindowsOptions) {}
 
   private make(bounds: Partial<Electron.Rectangle>, url: string, kind: DesktopWindowKind): BrowserWindow {
-    const minimum = kind === 'chat' ? chatMinimum : minimumSize
+    const minimum = kind in ownWindowSizes ? ownWindowSizes[kind as OwnWindow['kind']].minimum : minimumSize
     const window = new BrowserWindow({
       ...bounds,
       minWidth: minimum.width,
@@ -84,7 +84,7 @@ export class Windows {
     const { origin } = this.options
     contents.setWindowOpenHandler(({ url: target }) => {
       const destination = destinationOf(target, origin)
-      if (destination === 'appWindow') this.openChat(target, window)
+      if (destination === 'appWindow') this.openOwn(target, window)
       else if (destination === 'external') void shell.openExternal(target)
       return { action: 'deny' }
     })
@@ -109,7 +109,7 @@ export class Windows {
   kindOf(contents: Electron.WebContents): DesktopWindowKind | null {
     if (contents === this.main?.webContents) return 'main'
     if (contents === this.trials?.webContents) return 'trials'
-    return this.panels.get(contents.id) ?? ([...this.chats.keys()].some((window) => !window.isDestroyed() && window.webContents === contents) ? 'chat' : null)
+    return this.panels.get(contents.id) ?? [...this.chats].find(([window]) => !window.isDestroyed() && window.webContents === contents)?.[1].kind ?? null
   }
 
   addPanel(window: BrowserWindow, kind: DesktopWindowKind) {
@@ -151,26 +151,28 @@ export class Windows {
     return window
   }
 
-  /** Open in New Window: the chat in a window of its own, on the same server. One that has a window comes forward in it. */
-  openChat(url: string, from: BrowserWindow | null) {
-    const chat = chatOf(url)
-    if (chat === null) return
-    const shown = [...this.chats].find(([window, path]) => !window.isDestroyed() && path === chat)
+  /** Open in New Window, and a Bot's Computer and Browser: a window of its own, on the same server. What has one comes forward in it. */
+  openOwn(url: string, from: BrowserWindow | null) {
+    const wanted = ownWindowOf(url)
+    if (wanted === null) return
+    const shown = [...this.chats].find(([window, { path }]) => !window.isDestroyed() && path === wanted.path)
     if (shown) return void this.reveal(shown[0])
-    const [x, y] = from && !from.isDestroyed() ? from.getPosition() : [undefined, undefined]
-    this.makeChat(chat, x !== undefined && y !== undefined ? { x: x + 60, y: y + 60 } : {})
+    const { opens } = ownWindowSizes[wanted.kind]
+    if (!from || from.isDestroyed()) return this.makeOwn(wanted, opens)
+    const beside = from.getBounds()
+    this.makeOwn(wanted, placedBeside(beside, opens, screen.getDisplayMatching(beside).workArea))
   }
 
-  private makeChat(chat: string, place: Partial<Electron.Rectangle>) {
-    const window = this.make({ ...chatSize, ...place }, `${this.options.origin}${chat}`, 'chat')
-    this.chats.set(window, chat)
+  private makeOwn(own: OwnWindow, place: Partial<Electron.Rectangle>) {
+    const window = this.make(place, `${this.options.origin}${own.path}`, own.kind)
+    this.chats.set(window, own)
     const remember = () => this.rememberChats()
     window.on('resize', remember)
     window.on('move', remember)
     // A Bot renamed moves its chat's address.
     window.webContents.on('did-navigate-in-page', (_event, address, isMainFrame) => {
-      const now = isMainFrame ? chatOf(address) : null
-      if (now === null || now === this.chats.get(window)) return
+      const now = isMainFrame ? ownWindowOf(address) : null
+      if (now?.kind !== own.kind || now.path === this.chats.get(window)?.path) return
       this.chats.set(window, now)
       remember()
     })
@@ -184,16 +186,16 @@ export class Windows {
   /** Quitting closes them all, and they come back as they were. */
   private rememberChats() {
     if (this.quitting) return
-    const chats = [...this.chats].flatMap(([window, path]) => (window.isDestroyed() ? [] : [{ path, bounds: window.getNormalBounds() }]))
+    const chats = [...this.chats].flatMap(([window, { path }]) => (window.isDestroyed() ? [] : [{ path, bounds: window.getNormalBounds() }]))
     this.options.settings.set({ chats })
   }
 
-  /** The chats in windows of their own at the last Quit, unless macOS closes windows when an app quits (System Settings › Desktop & Dock). */
+  /** What was in windows of its own at the last Quit, unless macOS closes windows when an app quits (System Settings › Desktop & Dock). */
   reopenChats() {
     const { settings, hidden } = this.options
     if (hidden || !systemPreferences.getUserDefault('NSQuitAlwaysKeepsWindows', 'boolean')) return
     const screens = screen.getAllDisplays().map((display) => display.workArea)
-    for (const { path, bounds } of savedChats(settings.get().chats, screens)) this.makeChat(path, bounds ?? {})
+    for (const { kind, path, bounds } of savedChats(settings.get().chats, screens)) this.makeOwn({ kind, path }, bounds ?? ownWindowSizes[kind].opens)
   }
 
   /** View ▸ Trials: what to try, and what was measured (Web/src/features/trials). */

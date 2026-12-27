@@ -62,9 +62,9 @@ function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
   const finish = async () => {
     setIsFinishing(true)
     try {
-      if (screen?.control === 'you') {
+      if (screen?.isYours) {
         await screen.handBack()
-        if (screen.control === 'you') return
+        if (screen.isYours) return
       }
       thread.finishComputerAsk()
     } finally {

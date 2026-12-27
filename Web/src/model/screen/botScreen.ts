@@ -2,6 +2,7 @@
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describeError, errorWords } from '@/gateway/errors'
 import type { RPC } from '@/gateway/rpc'
+import { otherPages } from '@/model/gateway/otherPages'
 import { Observable } from '@/model/observable'
 import { demoDesktop, paintDemo } from '@/model/screen/demoDesktop'
 import { relayPath, RelayClose, type SocketFactory, type SocketLike } from '@/model/screen/socket'
@@ -145,6 +146,12 @@ export class BotScreen extends Observable {
     return this.lease.viewerHash !== null && this.lease.viewerHash === this.ownHash ? 'you' : 'someoneElse'
   }
 
+  /** You're in control, here or in another window of Usual Bot's: the Mac has one model for them all. */
+  get isYours(): boolean {
+    if (this.control !== 'someoneElse') return this.control === 'you'
+    return this.lease?.viewerHash != null && otherPages.isYou(this.lease.viewerHash)
+  }
+
   // MARK: - Status
 
   /** Reads `display.status`. A Hermes without `display.*` has no screen to show. */
@@ -256,6 +263,7 @@ export class BotScreen extends Observable {
     const path = typeof reply.path === 'string' && reply.path.startsWith('/api/') ? reply.path : '/api/display/ws'
     this.viewerId = id
     this.ownHash = await viewerHash(id)
+    otherPages.watches(this.ownHash, previousHash)
     const status = parseDisplayStatus(reply)
     if (status) this.applyStatus(status)
     // A new socket mints a new viewer: carry control over if the old one had it.
@@ -346,8 +354,8 @@ export class BotScreen extends Observable {
       try {
         this.takeFrom(await link.request('display.lease.release', params))
       } catch (error) {
-        // Our viewer is from an earlier socket; the lease is still ours by its hash.
-        if (this.control !== 'you') throw error
+        // Our viewer is from an earlier socket, or another window's; the lease is still ours by its hash.
+        if (!this.isYours) throw error
         this.takeFrom(await link.request('display.lease.release', { ...params, force: true }))
       }
     })

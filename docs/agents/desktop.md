@@ -75,11 +75,13 @@ nothing in `App/` or `Packages/` depends on it.
   worker. Settings › Notifications says what the app does instead of offering Web Push.
 - **The window:** hidden inset title bar. The traffic lights sit in the sidebar's empty top left;
   `.desktop-app` in `Web/src/styles.css` makes the top rows drag the window. Closing the main window
-  hides it, and the Dock icon brings it back; a chat opened in its own window closes for good.
-- **A chat's own window** is another page with its own connection ([web.md](web.md) › Several pages
-  at once). Each chat has at most one: opening it again brings it forward. They come back after Quit
-  only when macOS's "Close windows when quitting an application" is off, which Electron doesn't do
-  by itself.
+  hides it, and the Dock icon brings it back; a window of its own closes for good.
+- **A window of its own**, for a chat, a Bot's computer or a Bot's browser, is another page with its
+  own connection ([web.md](web.md) › Several pages at once). Each has at most one: opening it again
+  brings it forward. A browser tab shows the computer and the browser over the page instead, and so
+  does this app's main window at their address. ⌘Q and ⌘W stay with the app while you control a
+  computer: noVNC takes every other key. The windows come back after Quit only when macOS's "Close
+  windows when quitting an application" is off, which Electron doesn't do by itself.
 - **The lights follow the zoom.** The page zooms and the lights don't, so the app moves them onto
   the top row's centre at each step and tells the page how much of its top left they cover
   (`src/titleBar.ts`, `onTitleBar`). The sidebar's list then stays wide enough for its buttons to

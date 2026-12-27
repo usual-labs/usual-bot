@@ -1,9 +1,10 @@
 /**
  * The other pages of Usual Bot open in this browser or app: tabs, and chats in windows of their own
  * (UsualUI/ChatWindow.swift). The Mac app has one model for all its windows (`windowChats`,
- * `keyChatWindow`); here each page has its own, so they tell each other the three things that have
- * to agree: which one is in front, the chat each one shows, and when you last used one of them.
- * Without this a chat in its own window notified twice and counted as unread in the sidebar.
+ * `keyChatWindow`); here each page has its own, so they tell each other the four things that have
+ * to agree: which one is in front, the chat each one shows, when you last used one of them, and
+ * whether it's you who took over a Bot's computer in another. Without this a chat in its own window
+ * notified twice and counted as unread in the sidebar.
  *
  * `start` is the page's to call; the iPhone app has one page, and nothing here does anything.
  */
@@ -24,6 +25,8 @@ interface Said {
   reading: string | null
   /** When you last used it (ms). */
   usedAt: number
+  /** Who the page is to the Bots' computers it watches (`viewerHash`, which gives no control away). */
+  viewers?: string[]
 }
 
 type Message =
@@ -54,7 +57,8 @@ export class OtherPages extends Observable {
   isOwn = false
   private channel: PageChannel | null = null
   private readonly known = new Map<string, Said & { heardAt: number }>()
-  private now: Omit<Said, 'from' | 'is' | 'isOwn'> = { isFront: false, reading: null, usedAt: 0 }
+  private now: Omit<Said, 'from' | 'is' | 'isOwn' | 'viewers'> = { isFront: false, reading: null, usedAt: 0 }
+  private viewers: string[] = []
   private saidAt = 0
   private readonly openers = new Set<(path: string) => void>()
 
@@ -85,6 +89,18 @@ export class OtherPages extends Observable {
     this.now = { isFront, reading, usedAt }
     if (isSame && Date.now() - this.saidAt < (isFront || reading !== null ? readingEveryMs : quietEveryMs)) return
     this.sayHere()
+  }
+
+  /** This page watches a Bot's computer as `hash`, no longer as `before`. */
+  watches(hash: string, before: string | null) {
+    this.viewers = [...this.viewers.filter((viewer) => viewer !== before && viewer !== hash), hash]
+    this.sayHere()
+  }
+
+  /** Whoever has a Bot's computer as `hash` is you, in another page. */
+  isYou(hash: string): boolean {
+    // A tab from before an update says none.
+    return this.others.some((page) => page.viewers?.includes(hash) === true)
   }
 
   private get others(): Said[] {
@@ -138,7 +154,7 @@ export class OtherPages extends Observable {
 
   private sayHere() {
     this.saidAt = Date.now()
-    this.channel?.say({ from: this.id, is: 'here', isOwn: this.isOwn, ...this.now } satisfies Message)
+    this.channel?.say({ from: this.id, is: 'here', isOwn: this.isOwn, viewers: this.viewers, ...this.now } satisfies Message)
   }
 
   private heard(message: Message) {

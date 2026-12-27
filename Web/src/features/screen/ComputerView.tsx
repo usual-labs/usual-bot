@@ -3,8 +3,7 @@
  *
  * A Bot's computer, live: who's in control along the top, the screen below, scaled to fit. noVNC
  * draws it on the socket the model opened. While you're in control, the mouse and keyboard go to
- * it: ⌘ acts as Control there, since the Bot's desktop is Linux (the browser keeps ⌘Q, ⌘W and ⌘T
- * for itself). Watching, nothing you do reaches it. On a phone, tap to click and use the bar's
+ * it: ⌘ acts as Control there, since the Bot's desktop is Linux, but ⌘Q and ⌘W stay here. Watching, nothing you do reaches it. On a phone, tap to click and use the bar's
  * keyboard to type.
  */
 import RFB from '@novnc/novnc'
@@ -21,7 +20,7 @@ import type { CallThread } from '@/model/voice/callThread'
 /** Hermes's tool for the Bot's desktop (HermesKit's `ThreadState.isUsingComputer`). */
 const isComputerTool = (name: string) => name === 'computer_use'
 
-export function ComputerView({ contact, screen, thread, isOnline, onClose }: { contact: Contact; screen: BotScreen; thread: CallThread | null; isOnline: boolean; onClose: () => void }) {
+export function ComputerView({ contact, screen, thread, isOnline, onClose }: { contact: Contact; screen: BotScreen; thread: CallThread | null; isOnline: boolean; onClose?: () => void }) {
   const [showsKeyboard, setShowsKeyboard] = useState(false)
   const rfb = useRef<RFB | null>(null)
   const control = screen.control
@@ -51,13 +50,16 @@ export function ComputerView({ contact, screen, thread, isOnline, onClose }: { c
   }, [control])
 
   const pill: [string, PillTone] =
-    control === 'you'
-      ? ['You’re in control', 'danger']
-      : control === 'someoneElse'
-        ? ['Someone else is in control', 'needsYou']
-        : thread && isUsingTool(thread.items, thread.isRunning, isComputerTool)
-          ? [`${name} is using it`, 'online']
-          : [`${name} is in control`, 'secondary']
+    // Nobody's in control of a computer that's off; the page says how to turn it on.
+    status?.running === false
+      ? ['Computer off', 'secondary']
+      : control === 'you'
+        ? ['You’re in control', 'danger']
+        : control === 'someoneElse'
+          ? ['Someone else is in control', 'needsYou']
+          : thread && isUsingTool(thread.items, thread.isRunning, isComputerTool)
+            ? [`${name} is using it`, 'online']
+            : [`${name} is in control`, 'secondary']
 
   // What's worth knowing under the bar, most pressing first.
   const lines: string[] = []
@@ -72,7 +74,7 @@ export function ComputerView({ contact, screen, thread, isOnline, onClose }: { c
   const running = status?.running === true && screen.hasScreen
   return (
     <div className="flex h-full flex-col bg-window">
-      <ScreenBar onClose={onClose} closeLabel="Close Computer" lines={lines} problem={screen.problem}>
+      <ScreenBar title={`${name}’s Computer`} onClose={onClose} closeLabel="Close Computer" lines={lines} problem={screen.problem}>
         <StatusPill text={pill[0]} tone={pill[1]} />
         <span className="flex-1" />
         {running && control === 'you' && (
@@ -80,7 +82,7 @@ export function ComputerView({ contact, screen, thread, isOnline, onClose }: { c
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="sm:hidden"
+            className="wide:hidden"
             aria-label={showsKeyboard ? 'Hide Keyboard' : 'Keyboard'}
             aria-pressed={showsKeyboard}
             onClick={() => setShowsKeyboard((value) => !value)}
@@ -173,8 +175,20 @@ function Canvas({ screen, rfb, name }: { screen: BotScreen; rfb: React.RefObject
     }
   }, [screen, socket, rfb])
   useEffect(() => {
-    if (rfb.current) rfb.current.viewOnly = viewOnly
+    if (!rfb.current) return
+    rfb.current.viewOnly = viewOnly
+    // Taking over, the keys go to it at once, without a click on it first.
+    if (!viewOnly) rfb.current.focus({ preventScroll: true })
   }, [viewOnly, rfb, socket])
+  // noVNC takes every key it hears. ⌘Q and ⌘W quit and close here instead of reaching the Bot's computer.
+  useEffect(() => {
+    const element = host.current
+    const keep = (event: KeyboardEvent) => {
+      if (event.metaKey && ['q', 'w'].includes(event.key.toLowerCase())) event.stopPropagation()
+    }
+    element?.addEventListener('keydown', keep, true)
+    return () => element?.removeEventListener('keydown', keep, true)
+  }, [])
   return (
     <div
       ref={host}

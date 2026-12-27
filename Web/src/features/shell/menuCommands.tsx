@@ -25,13 +25,13 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { alertsOf } from '@/model/notifications/alertRules'
 import { markAllRead, unreadOnly, useUnreadOnly } from '@/model/sidebar/unread'
 
-/** The menu bar for a chat's own window: Settings opens in the main one, and what needs the sidebar is off, as on the Mac. */
-export function useOwnWindowCommands({ gateway, shell, contactId }: { gateway: GatewayModel; shell: ShellUI; contactId: string }) {
+/** The menu bar for a window of its own: Settings opens in the main one, and what needs the sidebar is off, as on the Mac. `showsChat` is false for a Bot's computer or browser. */
+export function useOwnWindowCommands({ gateway, shell, contactId, showsChat }: { gateway: GatewayModel; shell: ShellUI; contactId: string; showsChat: boolean }) {
   const navigation = useShellNavigation()
   const { advancedView } = useChatPreferences()
   useWindowCommands({ gateway, shell, openChat: contactId })
   useShortcut('settings', () => navigation.openSettings())
-  useShortcut('terminal', () => shell.setTerminalShown(!shell.terminalShown), advancedView && gateway.contact(contactId)?.kind === 'agent')
+  useShortcut('terminal', () => shell.setTerminalShown(!shell.terminalShown), showsChat && advancedView && gateway.contact(contactId)?.kind === 'agent')
   useMenuWords('findInChat', { label: 'Find in Chat' })
 }
 

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { app, BrowserWindow, ShareMenu, shell } from 'electron'
 import type { DesktopAbout, DesktopDiagnostics } from '../../../Web/shared/desktop.js'
+import { ownWindowSizes } from '../chatWindows.js'
 import type { PageIPC } from '../fromPage.js'
 import type { SettingsFile } from '../settings.js'
 import type { Windows } from '../windows.js'
@@ -68,7 +69,7 @@ export function startDiagnostics({ ipc, log, settings, windows }: { ipc: PageIPC
   app.on('render-process-gone', (_event, contents, { reason, exitCode }) => {
     // A panel's page comes back unseen: nothing you were using went.
     const kind = windows()?.kindOf(contents)
-    if (kind === 'main' || kind === 'chat') crashes.pageCrashed(reason, exitCode)
+    if (kind && (kind === 'main' || kind in ownWindowSizes)) crashes.pageCrashed(reason, exitCode)
   })
 
   ipc.handle('desktop:diagnostics', none, () => {

@@ -60,7 +60,7 @@ export class ScreenStill extends Observable {
     if (this.screen.status?.running === false) return 'Computer off'
     if (this.screen.lease?.holder === 'human') {
       // Hermes sends no still while a person is in control: it could show what they type.
-      return this.screen.control === 'you' ? 'You’re in control' : 'Someone else is in control'
+      return this.screen.isYours ? 'You’re in control' : 'Someone else is in control'
     }
     if (this.still === null) return 'No picture yet'
     return null

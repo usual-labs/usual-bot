@@ -8,7 +8,7 @@ export interface DesktopSettings {
   bounds?: Rect
   maximized?: boolean
   zoom?: number
-  /** The chats in windows of their own, for the next launch (`chatWindows.ts`). */
+  /** What was in windows of its own, for the next launch (`chatWindows.ts`). */
   chats?: SavedChat[]
   /** The front door's port, kept so the page's storage is still there next launch (`frontDoor.ts`). */
   port?: number

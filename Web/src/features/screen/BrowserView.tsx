@@ -15,13 +15,23 @@ import type { CallThread } from '@/model/voice/callThread'
 /** Settings › Browser changed the picture in this page (a `storage` event says so only to other pages). */
 export const browserPictureChanged = 'usualbot:browser-picture'
 
-export function BrowserView({ contact, browser, thread, isOnline, onClose }: { contact: Contact; browser: BotBrowser; thread: CallThread | null; isOnline: boolean; onClose: () => void }) {
+/** A window of its own opens before anything asked the gateway where its plugin answers: that comes first. */
+async function watch(browser: BotBrowser, isWanted = () => true) {
+  if (browser.hasPlugin === null) await browser.refresh()
+  if (isWanted()) browser.connect()
+}
+
+export function BrowserView({ contact, browser, thread, isOnline, onClose }: { contact: Contact; browser: BotBrowser; thread: CallThread | null; isOnline: boolean; onClose?: () => void }) {
   const name = contact.name
   const { connection, page, frame } = browser
 
   useEffect(() => {
-    if (browser.connection.kind === 'idle') browser.connect()
-    return () => browser.disconnect()
+    let isOpen = true
+    if (browser.connection.kind === 'idle') void watch(browser, () => isOpen)
+    return () => {
+      isOpen = false
+      browser.disconnect()
+    }
   }, [browser])
 
   // Each frame was decoded and drawn, in a page nobody could see.
@@ -34,7 +44,7 @@ export function BrowserView({ contact, browser, thread, isOnline, onClose }: { c
 
   // The gateway is back: pick the page up again.
   useEffect(() => {
-    if (isOnline && browser.connection.kind === 'failed') browser.connect()
+    if (isOnline && browser.connection.kind === 'failed') void watch(browser)
   }, [isOnline, browser])
 
   // A new picture quality or density in Settings: the feed takes it when it opens again.
@@ -60,7 +70,7 @@ export function BrowserView({ contact, browser, thread, isOnline, onClose }: { c
 
   return (
     <div className="flex h-full flex-col bg-window">
-      <ScreenBar onClose={onClose} closeLabel="Close Browser" lines={lines}>
+      <ScreenBar title={`${name}’s Browser`} onClose={onClose} closeLabel="Close Browser" lines={lines}>
         <StatusPill text={pill[0]} tone={pill[1]} />
         {page && connection.kind === 'live' && (
           <div className="flex min-w-0 flex-col" aria-label={`Open tab: ${[page.title, page.url].filter(Boolean).join(', ')}`} role="group">
@@ -98,7 +108,7 @@ function BrowserOverlay({ browser, name, isOnline }: { browser: BotBrowser; name
     case 'live':
       return browser.frame ? null : <Working text="Loading the page…" />
     case 'failed':
-      return <Failed message={connection.message} onRetry={() => browser.connect()} disabled={!isOnline} />
+      return <Failed message={connection.message} onRetry={() => void watch(browser)} disabled={!isOnline} />
     case 'idle':
       return (
         <Overlay round>

@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { contactPath, gatewayPath, routeContactId, routeGatewayId, type ShellRoute } from '@/features/shell/routes'
+import { chatPath, contactPath, gatewayPath, routeContactId, routeGatewayId, type ShellRoute } from '@/features/shell/routes'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { setPageTitle } from '@/model/notifications/pageTitle'
@@ -100,11 +100,12 @@ export function useChatOnScreen({ gateway, route, isPhone }: { gateway: GatewayM
   }, [gateway, visible, known])
   useEffect(() => () => gateway?.setVisibleContact(null), [gateway])
 
-  // A Bot renamed on the gateway since the address was made: its chat moved to the new name.
+  // A Bot renamed on the gateway since the address was made: its chat moved to the new name, and so did its computer.
   const contactId = routeContactId(route)
   const current = contactId && gateway ? gateway.currentId(contactId) : contactId
+  const screen = route.kind === 'chat' ? route.screen : null
   useEffect(() => {
     if (!gateway || !contactId || current === contactId || !current) return
-    navigate(contactPath(gateway.id, current) + location.search, { replace: true })
-  }, [gateway, contactId, current, navigate, location.search])
+    navigate(screen ? chatPath(gateway.id, current, { screen }) : contactPath(gateway.id, current) + location.search, { replace: true })
+  }, [gateway, contactId, current, screen, navigate, location.search])
 }

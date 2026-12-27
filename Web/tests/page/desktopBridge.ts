@@ -1,6 +1,6 @@
 /** Usual Bot Desktop's side of `window.usualBotDesktop`, for a page's test. Import it before anything of the page's: the page reads the bridge as it loads. */
 import type { DesktopDiagnostics, HermesHere } from '@shared/desktop'
-import type { DesktopLock, DesktopQuickKey, DesktopQuickKeyChange, DesktopTalkKey, DesktopTalkStatus } from '@shared/desktopTrials'
+import type { DesktopLock, DesktopQuickKey, DesktopQuickKeyChange, DesktopTalkKey, DesktopTalkStatus, DesktopWindowKind } from '@shared/desktopTrials'
 import { act } from 'react'
 
 type Handler = (value: never) => void
@@ -35,7 +35,7 @@ const did =
     void desk.did.push([name, value])
 
 const trials = {
-  window: 'main',
+  window: 'main' as DesktopWindowKind,
   ...Object.fromEntries(['log', 'showLog', 'writeRuns', 'setRunning', 'panelDrawn', 'closePanel', 'sizePanel', 'open', 'setTalking', 'setGlance', 'checkForUpdate', 'installUpdate', 'showLoginItems'].map((name) => [name, did(name)])),
   ...Object.fromEntries(['onLines', 'onMark', 'onPanel', 'onOpen', 'onTalk', 'onAnswer', 'onIncoming', 'onUpdate'].map((name) => [name, listen(name)])),
   readRuns: async () => null,
@@ -67,6 +67,9 @@ const trials = {
     unlock: async () => (did('unlock')(), true)
   }
 }
+
+/** Which of the app's windows the page is in. */
+export const inWindow = (kind: DesktopWindowKind) => void (trials.window = kind)
 
 Object.assign(window, {
   usualBotDesktop: {

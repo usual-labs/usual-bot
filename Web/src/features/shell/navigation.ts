@@ -22,7 +22,8 @@ import {
   type ShellRoute,
   settingsPath
 } from '@/features/shell/routes'
-import { openInMain, staysInOwnWindow } from '@/features/shell/ownWindows'
+import { openInMain, openInOwnWindow, staysInOwnWindow } from '@/features/shell/ownWindows'
+import { isDesktop } from '@/lib/desktop'
 import { isOwnWindow } from '@/lib/ownWindow'
 import { useApp } from '@/model/react'
 
@@ -87,6 +88,7 @@ export interface ShellNavigation {
   /** A page of the open chat's profile (`''` for its first), for the profile's own links. */
   openProfile(page?: string): void
   closeDetails(): void
+  /** A Bot's computer or browser: over the page, or in Usual Bot Desktop in a window beside it. */
   openScreen(kind: ScreenKind): void
   closeScreen(): void
   /** Settings, at `tab`. Switching tabs replaces the address, so Back leaves Settings. */
@@ -144,7 +146,10 @@ export function useShellNavigation(): ShellNavigation {
       closeDetails: () => leaveDetails(),
       openScreen: (kind) => {
         if (route.kind !== 'chat') return
-        go(chatPath(route.gatewayId, route.contactId, { screen: kind }), false, { from: here(location) })
+        const path = chatPath(route.gatewayId, route.contactId, { screen: kind })
+        // A window of its own, as the Mac's; one that's open comes forward.
+        if (isDesktop) return openInOwnWindow(path)
+        go(path, false, { from: here(location) })
       },
       closeScreen: () => {
         if (route.kind === 'chat' && route.screen) leave(navigate, location, chatPath(route.gatewayId, route.contactId))

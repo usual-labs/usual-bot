@@ -143,9 +143,11 @@ way:
 
 The Mac app has one model for all its windows; each tab, and each chat in a window of its own, has
 its own `AppModel`, connection and memory. What has to agree goes over a `BroadcastChannel`
-(`model/gateway/otherPages.ts`): which page is in front, the chat each one shows, and when you last
-used one. So a chat read in one page isn't unread in another, and a chat's own window never
-notifies while a main page is open. Two ordinary tabs can still both alert, as before.
+(`model/gateway/otherPages.ts`): which page is in front, the chat each one shows, when you last
+used one, and who each is to the Bots' computers, so the chat can hand back what you took over in
+another window (`BotScreen.isYours`; `control` stays this page's own). So a chat read in one page
+isn't unread in another, and a chat's own window never notifies while a main page is open. Two
+ordinary tabs can still both alert, as before.
 
 - **A chat's own window** (`isOwn`) is the wide layout at any width, without the sidebar: style it
   with the `phone:` and `wide:` variants, never a plain `md:`, which would give it the phone's.
