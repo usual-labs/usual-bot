@@ -40,6 +40,8 @@ itself, to try answering with the app closed.
 - **An answer typed on a notification is kept on the phone before anything is sent** (`answers.ts`), in
   the chat's outbox, because iOS may stop the app at any moment. One that doesn't go then goes the next
   time the app is open, under the same ID, so never twice.
+- **An answer goes to the gateway before the roster and the other Bots' chats** (`GatewayModel.answerFirst`):
+  the gateway takes one request at a time. With many Bots, the first real answer took 7.8 s, 7.3 of them after it had connected.
 - **The answers have a small native module of their own** (`modules/notification-answers`), because the
   app's code has to start with no window open. The phone notes when each step happened, without what
   was typed: the test's screen lists them, and `Documents/answers.json` has them for a Mac.

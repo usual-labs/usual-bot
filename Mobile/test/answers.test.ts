@@ -58,6 +58,28 @@ it('starts the app for an answer, sends it and says how long it took', async () 
   expect(network.dialled).toHaveLength(1)
 })
 
+it('sends the answer before it asks for anything else, as the gateway takes one thing at a time', async () => {
+  gateway.others = ['atlas', 'forge', 'ledger']
+  // The app has been here before, so it knows the Bots with no connection.
+  const app = await runningApp()
+  await until('the Bots', () => app.active!.contact('scout') !== undefined && app.active!.onlineLink !== null)
+  await until('the chat', () => app.active!.existingThread('scout')?.canSend === true)
+  app.active!.saveNow()
+  await stopApp()
+  gateway.calls = []
+
+  mockPhone.waiting = [typed('On my way')]
+  hearAnswers()
+  await until('the answer', () => mockPhone.told.length > 0)
+  const before = gateway.calls.slice(0, gateway.calls.findIndex((call) => call.method === 'prompt.submit'))
+  // The app says who it is, opens this chat and looks at its goal: nothing about other Bots.
+  expect(before.map((call) => call.method).sort()).toEqual(['client.capabilities', 'client.capabilities', 'session.control.read', 'session.resume'])
+  expect(before.flatMap((call) => call.params.profile ?? [])).toEqual(['scout', 'scout'])
+  // Then the rest, as ever.
+  await until('the other chats', () => gateway.called('session.resume').length > 1)
+  expect(gateway.called('profiles.list').length).toBeGreaterThan(0)
+})
+
 it('finds out that the connection died while the phone slept, and sends the answer once', async () => {
   const app = await runningApp()
   await until('the chat', () => app.active!.existingThread('scout')?.canSend === true)

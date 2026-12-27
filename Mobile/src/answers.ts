@@ -5,6 +5,7 @@
  * app is open, and never twice (`threadOutbox.ts`).
  */
 import type { ChatThread } from '@/model/chat/ChatThread'
+import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { notAnswerable } from '@/model/notifications/answers'
 import { type AnswerSteps, native, type TypedAnswer } from '../modules/notification-answers'
 import { runningApp } from './brain'
@@ -46,31 +47,35 @@ export async function sendAnswer(typed: TypedAnswer, steps: AnswerSteps): Promis
   const refusal = notAnswerable(app, typed.gateway)
   if (refusal) return { kind: 'failed', reason: refusal }
   const gateway = app.active!
-  await until(() => gateway.contact(typed.chat) !== undefined, Math.min(deadline, Date.now() + restoreMs))
   if (text.startsWith('/')) {
     const draft = gateway.drafts.text(typed.chat)
     gateway.drafts.setText(typed.chat, draft === '' ? text : `${draft}\n\n${text}`)
     gateway.drafts.save()
     return { kind: 'failed', reason: 'Commands go from the chat, so this one is in its message box.' }
   }
-  const thread = gateway.thread(typed.chat)
+  const outcome = await gateway.answerFirst(typed.chat, () => sendIn(gateway, typed.chat, text, deadline, steps))
+  gateway.saveNow()
+  return outcome
+}
+
+async function sendIn(gateway: GatewayModel, chat: string, text: string, deadline: number, steps: AnswerSteps): Promise<AnswerOutcome> {
+  await until(() => gateway.contact(chat) !== undefined, Math.min(deadline, Date.now() + restoreMs))
+  const thread = gateway.thread(chat)
   const id = thread.sendWhenAble(text)
   steps.kept = Date.now()
   // The connection from before the phone put the app to sleep may be dead. A first one is under way.
   if (gateway.link?.status !== 'connecting') gateway.link?.check?.()
   let outcome: AnswerOutcome | null = null
   await until(() => {
-    const contact = gateway.contact(typed.chat)
+    const contact = gateway.contact(chat)
     if (gateway.onlineLink) steps.connected ??= Date.now()
     if (gateway.onlineLink && thread.canSend) steps.ready ??= Date.now()
-    // Nobody has this chat on screen, so nothing else asks for it first.
     else if (gateway.onlineLink && contact && !thread.isOpening) gateway.openThread(contact)
     outcome = howItWent(thread, id)
     return outcome !== null
   }, deadline)
   if (outcome === null) return { kind: 'kept' }
   steps.taken = Date.now()
-  gateway.saveNow()
   return outcome
 }
 

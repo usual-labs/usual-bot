@@ -23,6 +23,8 @@ class FakeGateway {
   state = ''
   isUp = true
   isRevoked = false
+  /** Bots besides Scout, by profile. Opening one takes a request, and fails. */
+  others = []
 
   /** The answer to a request: `{ status, headers, body }`. */
   http(method, url, headers, body) {
@@ -66,10 +68,11 @@ class FakeGateway {
           return reply({})
         case 'profiles.list': {
           const chat = asked('session.resume').params.session_id
-          return reply({ profiles: [{ name: 'scout', display_name: 'Scout', description: '', previous_names: [], ui_meta: {}, ui_meta_revisions: {}, has_avatar: false, canonical_session: { id: chat, resolved_id: chat, preview: 'Ready when you are', last_active: 1_700_000_000 } }] })
+          const bot = (name, id) => ({ name, display_name: name[0].toUpperCase() + name.slice(1), description: '', previous_names: [], ui_meta: {}, ui_meta_revisions: {}, has_avatar: false, canonical_session: { id, resolved_id: id, preview: 'Ready when you are', last_active: 1_700_000_000 } })
+          return reply({ profiles: [...this.others.map((name) => bot(name, `chat-${name}`)), bot('scout', chat)] })
         }
         case 'session.resume':
-          return reply(answerTo(method))
+          return params.session_id.startsWith('chat-') ? tell({ jsonrpc: '2.0', id, error: { code: 4000, message: 'no such chat' } }) : reply(answerTo(method))
         case 'prompt.submit':
           reply(answerTo(method))
           return events.slice(1, asking + 1).forEach(tell)
