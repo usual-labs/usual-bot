@@ -27,5 +27,9 @@
 		<key>NSExtensionPrincipalClass</key>
 		<string>$(PRODUCT_MODULE_NAME).NotificationService</string>
 	</dict>
+	<key>UsualPushKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)labs.usual.UsualBot.trial.shared</string>
+	<key>UsualShareGroup</key>
+	<string>$(AppIdentifierPrefix)labs.usual.UsualBot.trial.shared</string>
 </dict>
 </plist>

@@ -3,9 +3,13 @@
  * without reading it, and the notification extension opens it. A port of HermesKit's `PushRelay.swift`
  * and the device half of `PushSettings.swift`.
  *
- * It needs two things the trial doesn't have yet, and says which: a copy signed for Apple's
- * notifications, and a relay of its own. The real one sends to the real app only: Apple refuses its
- * pushes for another bundle ID, and it then forgets the device.
+ * For one Bot at a time, so the trial and the real app never notify about the same message: the
+ * gateway keeps a list of quiet chats for each device, this phone's has every other chat, and the
+ * other devices' get this Bot until it's turned off. The real app's Mute wouldn't do: it's for every
+ * device, this one included.
+ *
+ * The relay is the trial's own (`push/wrangler.toml`), as the real one sends to the real app only:
+ * Apple refuses its pushes for another bundle ID, and it then forgets the device.
  */
 import { local } from '@/lib/storage'
 import type { AppModel } from '@/model/AppModel'
@@ -19,9 +23,17 @@ import { avatarFile } from '../avatars'
 import { gatewayFetch } from '../phone/api'
 import { base64Of } from '../phone/base64'
 
-/** The trial's own relay (`push/wrangler.toml`); empty until there is one. */
-const relay = ''
-const onKey = 'trial.push'
+const relay = 'https://push-trial.usual.dev'
+/** The Bot that notifies here, by gateway. */
+const onKey = 'trial.push.bots'
+/** The other devices this phone made quiet about it, by gateway, to undo. */
+const quietKey = 'trial.push.quiet'
+
+/** A device as the gateway's plugin lists it. */
+interface Device {
+  id: string
+  muted?: string[]
+}
 
 /** What the notification extension reads the key from, so its names are the app's. */
 interface Registration {
@@ -37,8 +49,10 @@ class Push extends Observable {
   phase: 'off' | 'working' | 'on' | 'failed' = 'off'
   problem: string | null = null
   /** What it waits for before it can be turned on. */
-  readonly missing: string[] = [...(realPush?.environment() ? [] : ['a copy signed for Apple’s notifications']), ...(relay ? [] : ['a relay for the trial'])]
+  readonly missing: string[] = realPush?.environment() ? [] : ['a copy signed for Apple’s notifications']
   private gateway: GatewayModel | null = null
+  /** The quiet chats the gateway last heard from this phone. */
+  private toldQuiet: string | null = null
 
   get isAvailable() {
     return realPush !== null && this.missing.length === 0
@@ -46,10 +60,23 @@ class Push extends Observable {
 
   listen(app: AppModel) {
     if (!this.isAvailable) return
+    let stops: Array<() => void> = []
     const follow = (gateway: GatewayModel | null) => {
+      for (const stop of stops) stop()
+      stops = []
       this.gateway = gateway?.isDemo ? null : gateway
-      gateway?.events.on('online', () => void this.keep())
-      void this.keep()
+      this.toldQuiet = null
+      this.show('off')
+      if (!this.gateway) return
+      const { gateway: followed } = this
+      stops = [
+        followed.events.on('online', () => {
+          this.toldQuiet = null
+          this.keep()
+        }),
+        followed.subscribe(() => this.keep())
+      ]
+      this.keep()
     }
     follow(app.active)
     app.events.on('activeChanged', follow)
@@ -58,20 +85,43 @@ class Push extends Observable {
     app.subscribe(names)
   }
 
+  /** The Bot that notifies here. */
+  get bot(): string | null {
+    return (this.gateway && this.chosen[this.gateway.id]) ?? null
+  }
+
   private get chosen() {
-    return local.getJSON<string[]>(onKey, [])
+    return local.getJSON<Record<string, string>>(onKey, {})
   }
 
-  /** Signed up again at each start, as Apple's name for the phone changes at times. */
-  private async keep() {
-    if (this.gateway?.onlineLink && this.chosen.includes(this.gateway.id)) await this.turnOn()
+  /** Every chat here but the Bot's. */
+  private quietChats(gateway: GatewayModel, bot: string) {
+    return [...gateway.contacts, ...gateway.hiddenBots].map(({ id }) => id).filter((id) => id !== bot)
   }
 
-  async turnOn() {
+  /**
+   * Signed up again at each connection, as Apple's name for the phone changes at times, and when a
+   * Bot or room is new, or it would notify here too. Not before the gateway has said which there are.
+   */
+  private keep() {
+    const { gateway, bot } = this
+    if (!gateway?.onlineLink || !bot || this.phase === 'working' || gateway.contacts.length === 0) return
+    if (!gateway.contacts.some(({ id }) => id === bot)) {
+      if (this.toldQuiet === 'gone') return
+      this.toldQuiet = 'gone'
+      watch('push.bot_gone')
+      return void this.turnOff()
+    }
+    if (this.quietChats(gateway, bot).join() !== this.toldQuiet) void this.turnOn(bot)
+  }
+
+  async turnOn(bot: string) {
     const { gateway } = this
     if (!this.isAvailable || !gateway || this.phase === 'working') return
     this.show('working')
     const ms = stopwatch()
+    const muted = this.quietChats(gateway, bot)
+    this.toldQuiet = muted.join()
     try {
       if (!(await answers!.allow())) throw new Error('Notifications are off for Usual Bot Trial. Turn them on in Settings.')
       const mine = await this.signUp()
@@ -85,11 +135,13 @@ class Push extends Observable {
         needs_you: true,
         previews: true,
         sound: true,
+        muted,
         gateway: gateway.id
       })
-      local.setJSON(onKey, [...new Set([...this.chosen, gateway.id])])
-      await this.keepPictures(gateway)
-      watch('push.on', { ms: ms() })
+      local.setJSON(onKey, { ...this.chosen, [gateway.id]: bot })
+      const quieted = await this.quietOthers(gateway.id, bot, mine.id)
+      const picture = await realPush!.keepPicture(gateway.id, bot, await avatarFile(bot))
+      watch('push.on', { ms: ms(), quiet_here: muted.length, quieted, picture })
       this.show('on')
     } catch (error) {
       watch('problem.push', { words: safeWords(error), ms: ms() })
@@ -98,16 +150,41 @@ class Push extends Observable {
   }
 
   async turnOff() {
-    const { gateway } = this
-    if (!gateway) return
-    local.setJSON(
-      onKey,
-      this.chosen.filter((id) => id !== gateway.id)
-    )
-    const mine = await kept()
-    if (mine) await toPlugin(gateway.id, `/devices/${mine.id}`, 'DELETE').catch(() => undefined)
-    watch('push.off')
-    this.show('off')
+    const { gateway, bot } = this
+    if (!gateway || !bot || this.phase === 'working') return
+    this.show('working')
+    try {
+      const mine = await kept()
+      if (mine) await toPlugin(gateway.id, `/devices/${mine.id}`, 'DELETE')
+      await this.wakeOthers(gateway.id, bot)
+      const { [gateway.id]: _, ...rest } = this.chosen
+      local.setJSON(onKey, rest)
+      watch('push.off')
+      this.show('off')
+    } catch (error) {
+      watch('problem.push_off', { words: safeWords(error) })
+      this.show('failed', error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  /** The other devices hear nothing about this Bot; the rest of what they hear stays theirs. */
+  private async quietOthers(gatewayId: string, bot: string, mine: string) {
+    const kept = local.getJSON<Record<string, string[]>>(quietKey, {})
+    const quieted = new Set(kept[gatewayId])
+    for (const { id, muted = [] } of await devices(gatewayId)) {
+      if (id === mine || muted.includes(bot)) continue
+      // Written down first: a quiet device that nobody remembers would stay quiet.
+      local.setJSON(quietKey, { ...kept, [gatewayId]: [...quieted.add(id)] })
+      await toPlugin(gatewayId, `/devices/${id}`, 'PUT', { muted: [...muted, bot] })
+    }
+    return quieted.size
+  }
+
+  private async wakeOthers(gatewayId: string, bot: string) {
+    const { [gatewayId]: quieted = [], ...rest } = local.getJSON<Record<string, string[]>>(quietKey, {})
+    for (const { id, muted = [] } of quieted.length > 0 ? await devices(gatewayId) : [])
+      if (quieted.includes(id) && muted.includes(bot)) await toPlugin(gatewayId, `/devices/${id}`, 'PUT', { muted: muted.filter((chat) => chat !== bot) })
+    local.setJSON(quietKey, rest)
   }
 
   /** The whole way: gateway, relay, Apple, this phone. */
@@ -136,12 +213,6 @@ class Push extends Observable {
     return keep({ id, secret, sendKey, sealKey: base64Of(crypto.getRandomValues(new Uint8Array(32))), token, environment })
   }
 
-  private async keepPictures(gateway: GatewayModel) {
-    let shown = 0
-    for (const contact of gateway.contacts) if (contact.kind === 'agent' && (await realPush!.keepPicture(gateway.id, contact.id, await avatarFile(contact.id)))) shown++
-    watch('push.pictures', { bots: gateway.contacts.length, kept: shown })
-  }
-
   private show(phase: Push['phase'], problem: string | null = null) {
     this.phase = phase
     this.problem = problem
@@ -161,9 +232,14 @@ async function keep(registration: Registration): Promise<Registration> {
   return registration
 }
 
+async function devices(gatewayId: string): Promise<Device[]> {
+  const { devices } = (await (await toPlugin(gatewayId, '/settings', 'GET')).json()) as { devices: Device[] }
+  return devices
+}
+
 async function toPlugin(gatewayId: string, place: string, method: string, body?: unknown) {
   const response = await gatewayFetch(gatewayId, UsualPlugin.path + place, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
-  if (response.ok) return
+  if (response.ok) return response
   const { detail } = (await response.json().catch(() => ({}))) as { detail?: unknown }
   throw new Error(typeof detail === 'string' ? detail : response.status === 404 ? 'This gateway doesn’t have the Usual Bot plugin.' : `The gateway answered HTTP ${response.status}.`)
 }

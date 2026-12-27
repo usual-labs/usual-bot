@@ -1,6 +1,6 @@
 # The trial's own push relay: the real one's code (Services/push-relay), sending to the trial's bundle
-# ID. Apart, so nothing about the real relay changes. Not deployed: it needs the APNs key as its
-# APNS_KEY secret, a database (`wrangler d1 create`, then schema.sql) and its address in src/push/push.ts.
+# ID. Apart, so nothing about the real relay changes. Apple's key is its APNS_KEY secret. Deploy with
+# `npx wrangler@4 deploy` from here, with CLOUDFLARE_ACCOUNT_ID set to the account that holds the domain.
 name = "usual-push-trial"
 main = "../../Services/push-relay/src/index.js"
 compatibility_date = "2026-11-01"
@@ -15,7 +15,7 @@ APNS_TOPIC = "labs.usual.UsualBot.trial"
 [[d1_databases]]
 binding = "DB"
 database_name = "usual-push-trial"
-database_id = ""
+database_id = "ddf9d7dc-d481-44a5-afcd-0ea0332cf75e"
 
 [[ratelimits]]
 name = "SIGNUPS"

@@ -28,9 +28,15 @@ export const phoneTrials: Trial[] = [
     id: 'real-push',
     number: 5,
     title: 'Real notifications, with the Bot’s picture',
-    steps: ['In Notification Test, turn on Real Notifications and send a test.', 'Close the app, ask a Bot for something from your Mac, and lock the iPhone.', 'Answer from the notification. Then allow something a Bot asks for, from the notification.'],
-    passes: 'Each one came within a few seconds with the Bot’s picture and words, and your answers arrived.',
-    waitsFor: 'your OK for two things in your accounts: notifications for the trial at Apple, and a push relay of its own'
+    steps: [
+      'In Notification Test, choose push-test, turn on Real Notifications and send a test.',
+      'Send push-test a message here, then close the app and lock the iPhone. Keep its chat closed on your Mac, or nothing notifies.',
+      'Answer from the notification.',
+      'Ask it for something that needs your OK, such as deleting a folder it made in /tmp, and allow that from the notification.',
+      'Check that Usual Bot said nothing about push-test, and still tells you about another Bot.'
+    ],
+    passes: 'Each one came once, within a few seconds, with the Bot’s picture and words, and your answers arrived.',
+    waitsFor: 'Apple’s push key, for the trial’s relay'
   },
   {
     id: 'phone-tools',

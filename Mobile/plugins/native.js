@@ -10,6 +10,7 @@ const extensions = [
     name: 'UsualBotTrialShare',
     id: 'Share',
     plist: 'native/share/Info.plist',
+    rights: 'native/share/Share.entitlements',
     // The app has the second as a module; the extension, which has none of Expo, as a file of its own.
     sources: ['native/share/ShareViewController.swift', 'modules/share-box/ios/SharedBox.swift']
   },
@@ -17,8 +18,9 @@ const extensions = [
     name: 'UsualBotTrialPush',
     id: 'Push',
     plist: 'native/push/Info.plist',
-    // The Usual Bot app's own, as it is.
-    sources: ['NotificationService', 'NotificationPictures', 'OnceDelivery'].map((name) => `../NotificationService/${name}.swift`)
+    rights: 'native/push/Push.entitlements',
+    // The Usual Bot app's own, as it is, and where the trial keeps the Bot's picture.
+    sources: [...['NotificationService', 'NotificationPictures', 'OnceDelivery'].map((name) => `../NotificationService/${name}.swift`), 'native/push/PictureFolder.swift']
   }
 ]
 const intents = 'native/app/ShortcutIntents.swift'
@@ -29,9 +31,9 @@ module.exports = (config, { iosVersion }) => {
     (mod) => {
       const { projectRoot, platformProjectRoot, projectName } = mod.modRequest
       cpSync(join(projectRoot, intents), join(platformProjectRoot, projectName, basename(intents)))
-      for (const { name, plist, sources } of extensions) {
+      for (const { name, plist, rights, sources } of extensions) {
         mkdirSync(join(platformProjectRoot, name), { recursive: true })
-        for (const file of [plist, ...sources]) cpSync(join(projectRoot, file), join(platformProjectRoot, name, basename(file)))
+        for (const file of [plist, rights, ...sources]) cpSync(join(projectRoot, file), join(platformProjectRoot, name, basename(file)))
       }
       return mod
     }
@@ -48,7 +50,7 @@ module.exports = (config, { iosVersion }) => {
     // Adding a target writes to these, and a project with one target has neither.
     project.hash.project.objects.PBXTargetDependency ??= {}
     project.hash.project.objects.PBXContainerItemProxy ??= {}
-    for (const { name, id, sources } of extensions) {
+    for (const { name, id, rights, sources } of extensions) {
       const files = sources.map((file) => basename(file))
       const target = project.addTarget(name, 'app_extension', name, `${config.ios.bundleIdentifier}.${id}`)
       project.addBuildPhase(files, 'PBXSourcesBuildPhase', 'Sources', target.uuid)
@@ -62,6 +64,7 @@ module.exports = (config, { iosVersion }) => {
         if (buildSettings?.PRODUCT_NAME !== `"${name}"`) continue
         Object.assign(buildSettings, {
           INFOPLIST_FILE: `${name}/Info.plist`,
+          CODE_SIGN_ENTITLEMENTS: `${name}/${basename(rights)}`,
           IPHONEOS_DEPLOYMENT_TARGET: iosVersion,
           TARGETED_DEVICE_FAMILY: '"1"',
           SWIFT_VERSION: '5.0',

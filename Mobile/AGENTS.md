@@ -60,9 +60,9 @@ sign-in or vault answers yet: a chat that waits for one of those says to open Us
   the whole notification extension.
 - **Siri's actions and the two extensions belong to the app's own Xcode project** (`plugins/native.js`),
   not to a module: iOS looks for actions in the app's target.
-- **The app and the share sheet meet in a Keychain group**, not an App Group: the profile the trial is
-  signed with allows the first and not the second. The team's prefix is read from the signature, never
-  written here. A picture in the Keychain is odd, but it's gone as soon as the app takes it.
+- **The app and the share sheet meet in a Keychain group**, not an App Group, so a build without rights of
+  its own at Apple can share too. The team's prefix is read from the signature, never written here. A
+  picture in the Keychain is odd, but it's gone as soon as the app takes it.
 - **Sharing opens the app to send.** The extension has no brain, and a second sender in Swift is what
   this trial is meant to avoid.
 - **A new version of the kept settings and drafts is written beside the old one** (`keptText.ts`).
@@ -74,9 +74,16 @@ sign-in or vault answers yet: a chat that waits for one of those says to open Us
   today's app keeps it, and lands beside the trial's own under other names. An app that takes the real
   one's bundle ID can read its sign-ins, so nobody signs in again; but a gateway changes the refresh token at each
   renewal, so after that, going back to the old app means signing in there.
-- **Real push waits for two things**, and the screen says so: a copy signed for Apple's notifications, and a
-  relay for the trial's bundle ID (`push/wrangler.toml`). The real relay can't serve it: Apple refuses its
-  pushes for another bundle ID, and the relay then forgets the device.
+- **Real push is for one Bot at a time** (`src/push/push.ts`), so no message notifies twice on a phone with
+  both apps. The gateway keeps each device's quiet chats: this phone's has every chat but that Bot's, and
+  the other devices' get that Bot until it's turned off or deleted. Muting it in Usual Bot would silence
+  it here too.
+- **The trial has a push relay of its own** (`push/wrangler.toml`), the real one's code with the trial's
+  bundle ID. The real one can't serve it: Apple refuses its pushes for another bundle ID, and it then
+  forgets the device. A build signed without push says so on the screen.
+- **The Bot's picture reaches the notification through the Keychain** (`native/push/PictureFolder.swift`).
+  The real app uses an App Group, which `xcodebuild` can't assign: it registers the App ID and push, then
+  fails on the empty group.
 
 ## Traps
 
@@ -118,5 +125,5 @@ The trials' parts have been built for a phone and tested without one: types, `te
 data. Nobody has seen them run. Unknown until the trials do: whether a call goes on with the phone
 locked; whether iOS lets the code start for Siri after a restart; whether the share sheet stays under
 its 120 MB with a large video; whether Tailscale comes back quickly after the app was away; how the
-computer's picture feels by touch; anything in light mode, with VoiceOver or with large text. Real push has never been
-turned on, and the notification extension has never run in this app.
+computer's picture feels by touch; anything in light mode, with VoiceOver or with large text. Real push has never
+reached a phone: the notification extension has never run in this app.

@@ -34,13 +34,17 @@
         "NSLocationWhenInUseUsageDescription": "A Bot you let use your location can ask where you are while Usual Bot Trial is open.",
         "NSUserActivityTypes": [
           "INSendMessageIntent"
-        ]
+        ],
+        "UsualPushKeychainGroup": "$(AppIdentifierPrefix)labs.usual.UsualBot.trial.shared"
       },
       "entitlements": {
         "keychain-access-groups": [
           "$(AppIdentifierPrefix)labs.usual.UsualBot.trial",
           "$(AppIdentifierPrefix)labs.usual.UsualBot.trial.shared"
-        ]
+        ],
+        "aps-environment": "development",
+        "com.apple.developer.usernotifications.time-sensitive": true,
+        "com.apple.developer.usernotifications.communication": true
       }
     },
     "plugins": [

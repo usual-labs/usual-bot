@@ -83,7 +83,7 @@ func watchNote(_ event: String, _ fields: [String: Any]) {
 }
 
 /// What the notification extension reads, under the names it knows: `device` (the keys), `gateways`
-/// (their names) and `badge`.
+/// (their names), `badge` and `picture`.
 enum PushKeychain {
   private static func query(_ account: String) -> [String: Any] {
     var query: [String: Any] = [
@@ -145,18 +145,16 @@ public final class RealPushModule: Module {
 
     AsyncFunction("keep") { (account: String, text: String?) -> Bool in PushKeychain.write(account, text) }
 
-    // A Bot's picture for its notifications, in the App Group the extension reads. `false` without one.
+    // The Bot's picture for its notifications, which the extension lays out in a folder (`PictureFolder.swift`).
     AsyncFunction("keepPicture") { (gateway: String, bot: String, picture: URL) throws -> Bool in
-      guard let group = Bundle.main.object(forInfoDictionaryKey: "UsualShareGroup") as? String, !group.isEmpty,
-        let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
-      else { return false }
-      let folder = container.appending(path: "Glance/Pictures", directoryHint: .isDirectory)
-      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-      try Data(gateway.utf8).write(to: folder.appending(path: "gateway"), options: .atomic)
-      let data = try Data(contentsOf: picture)
-      let name = bot.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "bot"
-      for look in ["light", "dark"] { try data.write(to: folder.appending(path: "\(name)-\(look).png"), options: .atomic) }
-      return true
+      let kept = try JSONEncoder().encode(KeptPicture(gateway: gateway, bot: bot, png: Data(contentsOf: picture)))
+      return PushKeychain.write("picture", String(decoding: kept, as: UTF8.self))
     }
   }
+}
+
+private struct KeptPicture: Encodable {
+  let gateway: String
+  let bot: String
+  let png: Data
 }

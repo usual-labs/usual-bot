@@ -60,7 +60,7 @@ export function NotificationTest() {
           {note}
         </Text>
       )}
-      <RealPush />
+      <RealPush chosen={bot ?? null} nameOf={(id) => bots.find((item) => item.id === id)?.name ?? id} />
       <Text style={[words, styles.heading]} accessibilityRole="header">
         Your Answers So Far
       </Text>
@@ -75,20 +75,23 @@ export function NotificationTest() {
   )
 }
 
-/** Trial 5: through Apple, once the trial can. */
-function RealPush() {
+/** Trial 5: through Apple, for the one Bot chosen above. */
+function RealPush({ chosen, nameOf }: { chosen: { id: string; name: string } | null; nameOf: (id: string) => string }) {
   const theme = useTheme()
-  const { phase, problem, missing, isAvailable } = useModel(push)
-  const words = { color: theme.ink, ...styles.words }
+  const { phase, problem, missing, isAvailable, bot } = useModel(push)
+  const small = { color: theme.secondary, ...styles.small }
+  const isWorking = phase === 'working'
   return (
     <View style={styles.real}>
-      <Text style={[words, styles.heading]} accessibilityRole="header">
+      <Text style={[styles.words, styles.heading, { color: theme.ink }]} accessibilityRole="header">
         Real Notifications
       </Text>
-      {!isAvailable && <Text style={{ color: theme.secondary, ...styles.small }}>Not yet. They wait for {missing.join(' and ')}.</Text>}
-      {isAvailable && phase !== 'on' && <Button title={phase === 'working' ? 'Turning On…' : 'Turn On for This Gateway'} disabled={phase === 'working'} onPress={() => void push.turnOn()} />}
-      {phase === 'on' && <Button title="Send a Test" onPress={() => void push.test()} />}
-      {phase === 'on' && <Button title="Turn Off" onPress={() => void push.turnOff()} />}
+      {!isAvailable && <Text style={small}>Not yet. They wait for {missing.join(' and ')}.</Text>}
+      {isAvailable && <Text style={small}>{bot ? `On for ${nameOf(bot)} only. Your other devices and Usual Bot stay quiet about it until you turn this off.` : 'For the Bot you chose above, and no other. Usual Bot stays quiet about that Bot, and keeps telling you about the rest.'}</Text>}
+      {isAvailable && !bot && chosen && <Button title={isWorking ? 'Turning On…' : `Turn On for ${chosen.name}`} disabled={isWorking} onPress={() => void push.turnOn(chosen.id)} />}
+      {bot && phase === 'failed' && <Button title="Try Again" onPress={() => void push.turnOn(bot)} />}
+      {bot && phase === 'on' && <Button title="Send a Test" onPress={() => void push.test()} />}
+      {bot && <Button title="Turn Off" disabled={isWorking} onPress={() => void push.turnOff()} />}
       {problem !== null && (
         <Text style={{ color: theme.danger, ...styles.small }} accessibilityRole="alert">
           {problem}
