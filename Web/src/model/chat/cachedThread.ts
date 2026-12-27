@@ -8,8 +8,8 @@
 import type { ReturnPoint } from '@/model/chat/readState'
 import type { SidebarSummary } from '@/model/chat/sidebarSummary'
 
-/** The chat's last messages kept, as on the Mac. */
-export const cachedItemLimit = 60
+/** The chat's last messages kept, as on the Mac: enough to scroll back through while the chat loads. */
+export const cachedItemLimit = 150
 
 export interface CachedThread {
   /** The transcript, trimmed to `cachedItemLimit` items, in whatever shape the chat port keeps it. */
@@ -50,6 +50,8 @@ export interface AgentAlert {
   kind: 'message' | 'needsYou' | 'taskFinished' | 'goalEnded'
   /** Who in a room spoke, or the task that finished. */
   subtitle?: string
+  /** The Bot that spoke, for a room's message. Absent in a Bot's own chat, where the contact is the Bot. */
+  sender?: string
   /** What was said or asked, in plain words. May be private: previews can be turned off. */
   preview: string
 }
