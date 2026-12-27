@@ -4,12 +4,15 @@ import type { Screens } from './screens'
 /** For what opens a chat from outside the screens: a link, the share sheet. */
 export const navigation = createNavigationContainerRef<Screens>()
 
+/** The app's own screens are there, not only the ones to sign in on (`Connect.tsx`). */
+export const areChatsUp = () => navigation.isReady() && navigation.getRootState()!.routeNames.includes('Chats')
+
 type Chat = Screens['Chat']
 let waiting: Chat | null = null
 
 /** A Bot's chat or a room, at `item` when there's one to go to. Now, or as soon as there are screens. */
 export function openChat(id: string, name: string, item?: number) {
-  if (!navigation.isReady()) {
+  if (!areChatsUp()) {
     waiting = { id, name, item }
     return
   }

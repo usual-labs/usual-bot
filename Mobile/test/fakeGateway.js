@@ -20,6 +20,7 @@ class FakeGateway {
   /** Every request, as `METHOD path`. */
   requests = []
   password = 'secret'
+  providers = [{ name: 'basic', supports_password: true }]
   state = ''
   isUp = true
   isRevoked = false
@@ -32,7 +33,7 @@ class FakeGateway {
     const json = (value, status = 200) => ({ status, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) })
     switch (url.pathname) {
       case '/api/auth/providers':
-        return json({ providers: [{ name: 'basic', supports_password: true }] })
+        return json({ providers: this.providers })
       case '/auth/native/authorize':
         this.state = url.searchParams.get('state')
         // Two cookies, as Hermes sends them; the first has a comma in it.

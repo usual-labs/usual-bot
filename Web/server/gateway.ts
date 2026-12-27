@@ -13,7 +13,7 @@ import type { SavedGateway, SavedState, Tokens } from './savedState.js'
  * The iPhone trial runs this file as it is, on the phone (Mobile/src/phone/api.ts): it, and what
  * it imports, use nothing of Node's.
  */
-const REDIRECT = 'http://127.0.0.1:53682/callback'
+export const REDIRECT = 'http://127.0.0.1:53682/callback'
 /** Renew a minute before the access token runs out (AuthSession.refreshMargin). */
 const REFRESH_MARGIN_SECONDS = 60
 /** A browser sign-in's code lives 120 s on the gateway; its pending flow 600 s. */

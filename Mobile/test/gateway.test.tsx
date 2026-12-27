@@ -1,6 +1,7 @@
 /** The phone against a gateway of its own: signing in, a real turn with an approval, and a sign-in that ends. */
 import '../src/phone/globals'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { local } from '@/lib/storage'
 import App from '../App'
 import { stopApp } from '../src/brain'
 import { api } from '../src/phone/api'
@@ -17,10 +18,13 @@ beforeEach(async () => {
   for (const { id } of (await api.app()).gateways) await api.removeGateway(id)
   gateway = new FakeGateway()
   network = installGateway(gateway)
+  // You're in has shown for it: `start.test.tsx` has that.
+  local.setJSON('youreInShown', ['http://100.101.102.103:9119'])
 })
 
 const open = () => render(<App />)
 const signIn = async (password = 'secret') => {
+  await fireEvent.press(await screen.findByText('I use Hermes'))
   await fireEvent.changeText(await screen.findByLabelText('Gateway address'), '100.101.102.103:9119')
   await fireEvent.press(screen.getByText('Continue'))
   await fireEvent.changeText(await screen.findByLabelText('Username'), 'me')

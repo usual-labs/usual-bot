@@ -4,7 +4,7 @@
  */
 import { StackActions, useNavigation } from '@react-navigation/native'
 import { createNativeStackNavigator, type NativeStackNavigationOptions, type NativeStackNavigationProp, type NativeStackScreenProps } from '@react-navigation/native-stack'
-import { createContext, type ReactNode, useContext, useLayoutEffect, useMemo } from 'react'
+import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo } from 'react'
 import { Pressable, Text } from 'react-native'
 import { watch } from '@/model/watch/watch'
 import { navigation } from '../navigation'
@@ -35,6 +35,29 @@ export function openSheet(page: Page, fits = false) {
   watch('sheet.opened', { name: page.name })
   // `navigate` from a sheet would only rename the one that's open.
   if (navigation.isReady()) navigation.dispatch(StackActions.push('Sheet', { id: keep(page), fits }))
+}
+
+/** A sheet something outside the screens opens. `closed` says it went, however it did; what's given back closes it. */
+export function holdSheet({ render, ...page }: Page, closed: () => void): () => void {
+  let close: (() => void) | null = null
+  openSheet({
+    ...page,
+    render: (shut) => (
+      <Held opened={() => (close = shut)} closed={closed}>
+        {render(shut)}
+      </Held>
+    )
+  })
+  return () => close?.()
+}
+
+function Held({ opened, closed, children }: { opened: () => void; closed: () => void; children: ReactNode }) {
+  useEffect(() => {
+    opened()
+    return closed
+    // Once: both are the sheet's own.
+  }, [])
+  return children
 }
 
 export function usePages() {
