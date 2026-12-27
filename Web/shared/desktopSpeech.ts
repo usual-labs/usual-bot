@@ -23,7 +23,8 @@ export interface DesktopSpeechLists {
   voices: DesktopVoice[]
 }
 
-export type DesktopSpeechPermission = 'undecided' | 'allowed' | 'denied'
+/** Both of macOS's: `undecided` while it has one still to ask about, else which one is off. */
+export type DesktopSpeechPermission = 'undecided' | 'allowed' | 'speechOff' | 'microphoneOff'
 
 /** Why a hearing couldn't start; `null` when it did. `unavailable`: no recognizer for the language now. */
 export type DesktopHearProblem = 'permission' | 'unavailable' | null
@@ -50,9 +51,9 @@ export interface DesktopSaid {
 
 export interface DesktopSpeech {
   lists(): Promise<DesktopSpeechLists | null>
-  /** Whether macOS lets the app use Speech Recognition, without asking. */
+  /** Whether macOS lets the app use Speech Recognition and the microphone, without asking. */
   permission(): Promise<DesktopSpeechPermission>
-  /** Has macOS ask the first time; answers once the person has. */
+  /** Has macOS ask the first time, for Speech Recognition and then the microphone; answers once the person has. */
   ask(): Promise<DesktopSpeechPermission>
   /** Hears what `sound` sends, under a number of the page's. `language` left out is the Mac's own. */
   hear(token: number, options: { language: string | null; onDevice: boolean }): Promise<DesktopHearProblem>

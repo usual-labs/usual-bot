@@ -10,6 +10,11 @@ const askMs = 5 * 60_000
 /** The parts of a page (`Electron.WebContents`) this needs; a fake in tests. */
 type Page = Pick<Electron.WebContents, 'id' | 'send' | 'isDestroyed' | 'once' | 'removeListener'>
 
+export interface Microphone {
+  status(): 'undecided' | 'allowed' | 'denied'
+  ask(): Promise<boolean>
+}
+
 interface Hearing {
   page: Page
   /** The page's own number for it. */
@@ -38,13 +43,15 @@ export class SpeechDesk {
   constructor(
     ipc: Pick<PageIPC, 'on' | 'handle' | 'answerNow'>,
     private readonly helper: Pick<Helper, 'ask' | 'tell' | 'isRunning'>,
+    /** The microphone's permission, which the app has and the helper never uses. */
+    private readonly microphone: Microphone,
     isOffered: boolean,
     openPane: (pane: string) => void
   ) {
     ipc.answerNow('desktop:speech-now', false, () => isOffered)
     ipc.handle<DesktopSpeechLists | null>('desktop:speech-lists', null, () => this.lists())
-    ipc.handle<DesktopSpeechPermission>('desktop:speech-permission', 'denied', () => this.permission('speechStatus'))
-    ipc.handle<DesktopSpeechPermission>('desktop:speech-ask', 'denied', () => this.permission('askSpeech', askMs))
+    ipc.handle<DesktopSpeechPermission>('desktop:speech-permission', 'speechOff', () => this.permission())
+    ipc.handle<DesktopSpeechPermission>('desktop:speech-ask', 'speechOff', () => this.ask())
     ipc.handle<DesktopHearProblem>('desktop:hear', 'unavailable', (raw, page) => this.hear(raw, page))
     ipc.on('desktop:sound', (raw, page) => {
       const { token, pcm } = (raw ?? {}) as { token?: unknown; pcm?: unknown }
@@ -72,9 +79,19 @@ export class SpeechDesk {
     return { language: reply.language ?? 'en-US', languages: reply.languages, voices: reply.voices }
   }
 
-  private async permission(what: 'speechStatus' | 'askSpeech', within?: number): Promise<DesktopSpeechPermission> {
-    const speech = (await this.helper.ask(what, {}, within))?.speech
-    return speech === 'allowed' || speech === 'undecided' ? speech : 'denied'
+  private async permission(): Promise<DesktopSpeechPermission> {
+    const speech = (await this.helper.ask('speechStatus'))?.speech
+    const microphone = this.microphone.status()
+    if (speech === 'undecided' || (speech === 'allowed' && microphone === 'undecided')) return 'undecided'
+    return speech !== 'allowed' ? 'speechOff' : microphone === 'allowed' ? 'allowed' : 'microphoneOff'
+  }
+
+  private async ask(): Promise<DesktopSpeechPermission> {
+    const ms = stopwatch()
+    const speech = (await this.helper.ask('askSpeech', {}, askMs))?.speech
+    const answer = speech !== 'allowed' ? 'speechOff' : (await this.microphone.ask()) ? 'allowed' : 'microphoneOff'
+    watch('speech.permission', { answer, ms: ms() })
+    return answer
   }
 
   // MARK: Hearing

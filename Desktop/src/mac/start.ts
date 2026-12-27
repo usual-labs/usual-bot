@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { app, globalShortcut, shell } from 'electron'
+import { app, globalShortcut, shell, systemPreferences } from 'electron'
 import type { DesktopGlance, DesktopQuickKey, DesktopQuickKeyChange } from '../../../Web/shared/desktopTrials.js'
 import { watch } from '../../../Web/src/model/watch/watch.js'
 import type { Bundled } from '../bundled.js'
@@ -61,7 +61,14 @@ export function startMac(options: MacOptions): MacParts {
   })
   // macOS stops a program that asks for Speech Recognition when the app it's part of doesn't say
   // what for, and in a checkout that app is Electron's own.
-  const speech = new SpeechDesk(ipc, helper, app.isPackaged && !options.quiet && existsSync(helperPath()), (pane) => void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${pane}`))
+  const microphone = {
+    status: () => {
+      const status = systemPreferences.getMediaAccessStatus('microphone')
+      return status === 'granted' ? 'allowed' : status === 'not-determined' ? 'undecided' : 'denied'
+    },
+    ask: () => systemPreferences.askForMediaAccess('microphone')
+  } as const
+  const speech = new SpeechDesk(ipc, helper, microphone, app.isPackaged && !options.quiet && existsSync(helperPath()), (pane) => void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${pane}`))
   const lock = startLock({ ipc, helper, ...options.lock, panelIsOpen: () => panel.isOpen, changed: () => refresh() })
   const panel: QuickPanel = new QuickPanel(windows, page, helper, ipc, () => lock, () => quickKey.label)
   const quickKey: QuickKey = new QuickKey(

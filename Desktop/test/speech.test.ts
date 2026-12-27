@@ -33,7 +33,7 @@ class FakePage {
   }
 }
 
-function made(answers: Record<string, HelperReply> = {}) {
+function made(answers: Record<string, HelperReply> = {}, microphone: 'undecided' | 'allowed' | 'denied' = 'allowed') {
   const handlers = new Map<string, Handler>()
   const told: Array<[string, HelperDetails]> = []
   const panes: string[] = []
@@ -47,7 +47,7 @@ function made(answers: Record<string, HelperReply> = {}) {
   }
   const take = (channel: string, handler: unknown) => void handlers.set(channel, handler as Handler)
   const ipc = { on: take, handle: (channel: string, _: unknown, handler: unknown) => take(channel, handler), answerNow: (channel: string, _: unknown, answer: unknown) => take(channel, answer) }
-  const desk = new SpeechDesk(ipc as never, helper, true, (pane) => panes.push(pane))
+  const desk = new SpeechDesk(ipc as never, helper, { status: () => microphone, ask: async () => microphone !== 'denied' }, true, (pane) => panes.push(pane))
   return { desk, helper, told, panes, from: (page: FakePage, channel: string, value?: unknown) => handlers.get(channel)!(value, page) }
 }
 
@@ -80,8 +80,18 @@ describe('Speech on this Mac', () => {
     assert.equal(await none.from(page, 'desktop:hear', { token: 1 }), 'unavailable')
     none.helper.isRunning = false
     assert.equal(await none.from(page, 'desktop:hear', { token: 2 }), 'unavailable')
-    assert.equal(await made({ askSpeech: { ok: true, speech: 'allowed' } }).from(page, 'desktop:speech-ask'), 'allowed')
-    assert.equal(await made({ askSpeech: { ok: false, why: 'refused' } }).from(page, 'desktop:speech-ask'), 'denied')
+  })
+
+  it('needs Speech Recognition and the microphone, and says which is off', async () => {
+    const asked = (speech: string, microphone: 'undecided' | 'allowed' | 'denied') => made({ askSpeech: { ok: true, speech } }, microphone).from(new FakePage(7), 'desktop:speech-ask')
+    assert.equal(await asked('allowed', 'undecided'), 'allowed')
+    assert.equal(await asked('allowed', 'denied'), 'microphoneOff')
+    assert.equal(await asked('denied', 'allowed'), 'speechOff')
+    const now = (speech: string, microphone: 'undecided' | 'allowed' | 'denied') => made({ speechStatus: { ok: true, speech } }, microphone).from(new FakePage(7), 'desktop:speech-permission')
+    assert.equal(await now('undecided', 'denied'), 'undecided')
+    assert.equal(await now('allowed', 'undecided'), 'undecided')
+    assert.equal(await now('denied', 'undecided'), 'speechOff')
+    assert.equal(await now('allowed', 'allowed'), 'allowed')
   })
 
   it('brings a voice back to the page that asked, until it’s cut off', () => {
