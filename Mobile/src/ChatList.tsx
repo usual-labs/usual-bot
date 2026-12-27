@@ -7,6 +7,7 @@ import { displayAddress } from '@/gateway/errors'
 import { emptyListText } from '@/gateway/linkStatus'
 import { type Contact, hasUnread } from '@/model/contact'
 import { useActiveGateway, useApp } from '@/model/react'
+import { native } from '../modules/notification-answers'
 import { avatarPicture } from './avatars'
 import { ConnectionNote } from './ConnectionNote'
 import { Button } from './Controls'
@@ -27,7 +28,7 @@ export function ChatList({ navigation, onDemo }: NativeStackScreenProps<Screens,
   useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <Pressable onPress={() => showMenu(app, onDemo)} accessibilityRole="button" accessibilityLabel="Gateway and more" hitSlop={8} style={styles.more}>
+        <Pressable onPress={() => showMenu(app, onDemo, () => navigation.navigate('NotificationTest'))} accessibilityRole="button" accessibilityLabel="Gateway and more" hitSlop={8} style={styles.more}>
           <Text style={{ color: theme.ink, fontSize: 20, fontWeight: '700' }}>•••</Text>
         </Pressable>
       )
@@ -52,14 +53,15 @@ export function ChatList({ navigation, onDemo }: NativeStackScreenProps<Screens,
   )
 }
 
-/** Switching gateway, adding one, signing out, and the demo. */
-function showMenu(app: ReturnType<typeof useApp>, onDemo: (shows: boolean) => void) {
+/** Switching gateway, adding one, signing out, the notification test and the demo. */
+function showMenu(app: ReturnType<typeof useApp>, onDemo: (shows: boolean) => void, onTest: () => void) {
   const active = app.activeGateway
   const items: Array<{ title: string; run: () => void; removes?: boolean }> = []
   if (app.isDemo) items.push({ title: 'Leave the Demo', run: () => onDemo(false) })
   else {
     for (const gateway of app.signedIn) if (gateway.id !== active?.id) items.push({ title: `Switch to ${gateway.name}`, run: () => app.switchTo(gateway.id) })
     if (app.canAddGateway) items.push({ title: 'Add a Gateway', run: () => app.addGateway() })
+    if (active && native) items.push({ title: 'Test a Notification', run: onTest })
     items.push({ title: 'Look at the Demo', run: () => onDemo(true) })
     if (active) {
       const signOut = () =>

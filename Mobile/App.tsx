@@ -8,11 +8,12 @@ import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import type { AppModel } from '@/model/AppModel'
 import { AppProvider, useApp } from '@/model/react'
-import { startApp, startDemo } from './src/brain'
+import { runningApp, startDemo, stopApp } from './src/brain'
 import { ChatList } from './src/ChatList'
 import { ChatScreen } from './src/ChatScreen'
 import { Connect } from './src/Connect'
 import { Button } from './src/Controls'
+import { NotificationTest } from './src/NotificationTest'
 import { noteTouch } from './src/phone/idle'
 import type { Screens } from './src/screens'
 import { useTheme } from './src/theme'
@@ -27,13 +28,14 @@ export default function App({ app: given }: { app?: AppModel }) {
 
   const start = useCallback(() => {
     setProblem(null)
-    startApp().then(setApp, (error: unknown) => setProblem(error instanceof Error ? error.message : String(error)))
+    runningApp().then(setApp, (error: unknown) => setProblem(error instanceof Error ? error.message : String(error)))
   }, [])
   useEffect(() => {
     if (!given) start()
   }, [given, start])
-  const showDemo = (shows: boolean) => {
-    app?.stop()
+  const showDemo = async (shows: boolean) => {
+    if (shows) await stopApp()
+    else app?.stop()
     setApp(shows ? startDemo() : null)
     if (!shows) start()
   }
@@ -52,7 +54,7 @@ export default function App({ app: given }: { app?: AppModel }) {
           >
             {app ? (
               <AppProvider app={app}>
-                <Main onDemo={showDemo} />
+                <Main onDemo={(shows) => void showDemo(shows)} />
               </AppProvider>
             ) : (
               problem !== null && (
@@ -83,6 +85,7 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
         </Stack.Screen>
         {/* Going back is a swipe from the edge: anywhere else, it replies to a message. */}
         <Stack.Screen name="Chat" component={ChatScreen} options={({ route }) => ({ title: route.params.name, headerBackButtonDisplayMode: 'minimal', fullScreenGestureEnabled: false })} />
+        <Stack.Screen name="NotificationTest" component={NotificationTest} options={{ title: 'Notification Test', headerBackButtonDisplayMode: 'minimal' }} />
       </Stack.Navigator>
     </NavigationContainer>
   )

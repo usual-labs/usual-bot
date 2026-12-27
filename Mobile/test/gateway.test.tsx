@@ -2,6 +2,7 @@
 import '../src/phone/globals'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import App from '../App'
+import { stopApp } from '../src/brain'
 import { api } from '../src/phone/api'
 import { FakeGateway, recorded } from './fakeGateway'
 import { installGateway } from './network'
@@ -12,6 +13,7 @@ let gateway: FakeGateway
 let network: ReturnType<typeof installGateway>
 
 beforeEach(async () => {
+  await stopApp()
   for (const { id } of (await api.app()).gateways) await api.removeGateway(id)
   gateway = new FakeGateway()
   network = installGateway(gateway)
@@ -57,6 +59,7 @@ it('is still signed in the next time, and asks again once the gateway ends the s
   await signIn()
   await screen.findByText('Scout')
   await screen.unmount()
+  await stopApp()
 
   await open()
   await screen.findByText('Scout')

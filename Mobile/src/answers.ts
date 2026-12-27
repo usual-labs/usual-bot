@@ -1,0 +1,97 @@
+/**
+ * Answers typed on a Bot's notification, sent with no screen open: iOS starts the app in the
+ * background for one and gives it about 30 seconds. An answer is kept on the phone before anything
+ * goes, as iOS may stop the app at any moment, so one that doesn't go now goes the next time the
+ * app is open, and never twice (`threadOutbox.ts`).
+ */
+import type { ChatThread } from '@/model/chat/ChatThread'
+import { notAnswerable } from '@/model/notifications/answers'
+import { type AnswerSteps, native, type TypedAnswer } from '../modules/notification-answers'
+import { runningApp } from './brain'
+
+/** When this code began to run, near enough. */
+const codeAt = Date.now()
+/** From when it was typed; the native side gives up at 26 s. */
+const limitMs = 22_000
+/** An app that just started is still reading its saved chats. */
+const restoreMs = 3_000
+const pollMs = 25
+
+export type AnswerOutcome = { kind: 'sent' } | { kind: 'kept' } | { kind: 'failed'; reason: string }
+
+/** Takes the answers that wait now, and those to come. */
+export function hearAnswers() {
+  if (!native) return
+  native.addListener('onAnswer', () => void takeAnswers())
+  void takeAnswers()
+}
+
+async function takeAnswers() {
+  for (let typed = await native!.take(); typed; typed = await native!.take()) void answer(typed)
+}
+
+async function answer(typed: TypedAnswer) {
+  const steps: AnswerSteps = { code: Math.max(codeAt, typed.at) }
+  const outcome = await sendAnswer(typed, steps).catch((error: unknown): AnswerOutcome => ({ kind: 'failed', reason: error instanceof Error ? error.message : String(error) }))
+  const { title, body } = outcomeWords(outcome, typed.name, (steps.taken ?? Date.now()) - typed.since)
+  await native!.finish(typed.id, title, body, steps)
+}
+
+/** Sends it as a message in the Bot's chat, and notes when each thing had happened in `steps`. */
+export async function sendAnswer(typed: TypedAnswer, steps: AnswerSteps): Promise<AnswerOutcome> {
+  const deadline = typed.at + limitMs
+  const text = typed.text.trim()
+  if (text === '') return { kind: 'failed', reason: 'It was empty.' }
+  const app = await runningApp()
+  const refusal = notAnswerable(app, typed.gateway)
+  if (refusal) return { kind: 'failed', reason: refusal }
+  const gateway = app.active!
+  await until(() => gateway.contact(typed.chat) !== undefined, Math.min(deadline, Date.now() + restoreMs))
+  if (text.startsWith('/')) {
+    const draft = gateway.drafts.text(typed.chat)
+    gateway.drafts.setText(typed.chat, draft === '' ? text : `${draft}\n\n${text}`)
+    gateway.drafts.save()
+    return { kind: 'failed', reason: 'Commands go from the chat, so this one is in its message box.' }
+  }
+  const thread = gateway.thread(typed.chat)
+  const id = thread.sendWhenAble(text)
+  steps.kept = Date.now()
+  // The connection from before the phone put the app to sleep may be dead. A first one is under way.
+  if (gateway.link?.status !== 'connecting') gateway.link?.check?.()
+  let outcome: AnswerOutcome | null = null
+  await until(() => {
+    const contact = gateway.contact(typed.chat)
+    if (gateway.onlineLink) steps.connected ??= Date.now()
+    if (gateway.onlineLink && thread.canSend) steps.ready ??= Date.now()
+    // Nobody has this chat on screen, so nothing else asks for it first.
+    else if (gateway.onlineLink && contact && !thread.isOpening) gateway.openThread(contact)
+    outcome = howItWent(thread, id)
+    return outcome !== null
+  }, deadline)
+  if (outcome === null) return { kind: 'kept' }
+  steps.taken = Date.now()
+  gateway.saveNow()
+  return outcome
+}
+
+/** `null` while it still waits or is on its way. */
+function howItWent(thread: ChatThread, id: string): AnswerOutcome | null {
+  const message = thread.outbox.find((item) => item.id === id)
+  if (!message) return { kind: 'sent' }
+  const status = thread.outboxStatus(message)
+  if (status?.kind === 'notSent') return { kind: 'failed', reason: status.reason }
+  if (status?.kind === 'waitingBehind') return { kind: 'failed', reason: 'An earlier message in the chat didn’t go, and this one waits behind it.' }
+  return null
+}
+
+export function outcomeWords(outcome: AnswerOutcome, name: string, tookMs: number): { title: string; body: string } {
+  if (outcome.kind === 'sent') return { title: `${name} got your answer`, body: `It took ${seconds(tookMs)}.` }
+  if (outcome.kind === 'kept') return { title: `Your answer to ${name} is waiting`, body: 'Usual Bot couldn’t reach your gateway in time. It goes when you next open the app.' }
+  return { title: `Your answer to ${name} didn’t send`, body: outcome.reason }
+}
+
+export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
+
+async function until(done: () => boolean, deadline: number) {
+  while (!done() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, pollMs))
+}

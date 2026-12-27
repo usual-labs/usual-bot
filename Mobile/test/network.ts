@@ -31,8 +31,11 @@ export function installGateway(gateway: FakeGateway) {
     }
 
     send(text: string) {
-      this.hear?.(JSON.parse(text))
+      if (!this.isDead) this.hear?.(JSON.parse(text))
     }
+
+    /** Its other end is gone and nothing says so, as after a long sleep. */
+    isDead = false
 
     close(code = 1000, reason = '') {
       if (this.readyState === 3) return
@@ -65,5 +68,5 @@ export function installGateway(gateway: FakeGateway) {
   }) as typeof fetch
   globalThis.WebSocket = Socket as unknown as typeof WebSocket
 
-  return { dialled, drop: () => current?.drop() }
+  return { dialled, drop: () => current?.drop(), dieUnheard: () => current && (current.isDead = true) }
 }

@@ -5,8 +5,9 @@ whether a chat scrolls and types as well as the SwiftUI app's. It signs in to re
 chats with their Bots; "Look at the Demo" doesn't. The SwiftUI apps stay the product, and nothing in
 `App/` or `Packages/` depends on this.
 
-It has no rooms, attachments, calls, notifications, browser sign-in or vault answers yet. A chat that
-waits for one of those says to open Usual Bot.
+It has no rooms, attachments, calls, push notifications, browser sign-in or vault answers yet. A chat
+that waits for one of those says to open Usual Bot. "Test a Notification" (•••) posts one from the phone
+itself, to try answering with the app closed.
 
 ## Working here
 
@@ -36,12 +37,22 @@ waits for one of those says to open Usual Bot.
   user, and only the key's owner can change the app.
 - **It has its own bundle ID** (`labs.usual.UsualBot.trial`), so it installs beside Usual Bot.
 - **`ios/` isn't committed.** `expo prebuild` makes it from `app.json`.
-
+- **An answer typed on a notification is kept on the phone before anything is sent** (`answers.ts`), in
+  the chat's outbox, because iOS may stop the app at any moment. One that doesn't go then goes the next
+  time the app is open, under the same ID, so never twice.
+- **The answers have a small native module of their own** (`modules/notification-answers`), because the
+  app's code has to start with no window open. The phone notes when each step happened, without what
+  was typed: the test's screen lists them, and `Documents/answers.json` has them for a Mac.
+- **Screens and answers share one running app** (`runningApp` in `brain.ts`). A second one would be a second
+  connection, writing the same files.
 - **A swipe to the right replies to a message, so going back is a swipe from the edge** in a chat
   (`fullScreenGestureEnabled`): iOS 26's swipe back from anywhere would take the same movement.
 
 ## Traps
 
+- **Expo starts the code as a window opens**, and iOS can start the app with none, for an answer. Started
+  the usual way then, `expo-updates` stops the app ("Cannot find the current window"). `CodeWithoutWindow.swift` starts
+  the updates and the code itself, and passes the updates' callback on if a window opened meanwhile.
 - **iOS sends an `Origin` with a socket**, the gateway's own address, which the gateway may not accept.
   `GatewaySocket` sends an app's instead.
 - **iOS gives several cookies as one header**, and React Native can't part them (`globals.ts`).
@@ -68,3 +79,8 @@ against the tests' fake gateway, the demo's chats on screen, and a published upd
 running at the next launch. Not checked by us: a real gateway,
 how scrolling and the keyboard feel, pictures from a gateway, light mode, VoiceOver (it has no way to
 reply to a Bot's message yet, only to yours). The swipe to reply has been driven by the tests, not by a finger.
+
+Answering a notification with the app closed was driven on that iPhone in the background, by a build that
+pretended the answer had arrived: with a window first, a window late and none, each sent in 0.5 to 2 s
+to the fake gateway. Not checked by us: a real notification, with the phone locked, after a restart, or
+after the app was asleep for a long time.

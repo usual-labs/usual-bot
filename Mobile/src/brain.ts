@@ -12,7 +12,7 @@ import { offlineCache } from '@/model/offline/OfflineCache'
 import { api, session, socketURL } from './phone/api'
 import { GatewaySocket } from './phone/GatewaySocket'
 
-export async function startApp(): Promise<AppModel> {
+async function startApp(): Promise<AppModel> {
   const app = new AppModel(await api.app(), {
     makeGateway: (summary) =>
       new GatewayModel({
@@ -24,6 +24,24 @@ export async function startApp(): Promise<AppModel> {
   })
   app.start()
   return app
+}
+
+let running: Promise<AppModel> | null = null
+
+/** The one app this process runs: its screens and an answer from a notification share it, whichever comes first. */
+export function runningApp(): Promise<AppModel> {
+  running ??= startApp().catch((error: unknown) => {
+    running = null
+    throw error
+  })
+  return running
+}
+
+/** Leaves the gateway, for the demo; `runningApp` comes back to it. */
+export async function stopApp() {
+  const app = await running?.catch(() => null)
+  running = null
+  app?.stop()
 }
 
 const demoInfo: AppInfo = { build: { version: 'trial', build: 0, commit: '' }, demo: true, gateways: [], allowedGateways: [] }
