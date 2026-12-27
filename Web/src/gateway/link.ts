@@ -48,6 +48,8 @@ export interface Link extends RPC {
   start(): void
   stop(): void
   reconnect(): void
+  /** Makes sure the link works now: one that's down tries at once, one that's up is probed. Absent on fakes. */
+  check?(): void
   subscribe(listener: () => void): () => void
   /** Every event the gateway sends on this link. Returns the way to stop listening. */
   onEvent(handler: (event: GatewayEvent) => void): () => void
@@ -409,15 +411,17 @@ export class GatewayLink extends Observable implements Link {
     const had = this.hasNetwork
     this.hasNetwork = page.hasNetwork
     if (had !== this.hasNetwork) this.changed()
-    // A socket still opening (`waitsForHello`) is left to finish: its wait is bounded.
-    if (!this.hasNetwork || this.stopped || this.status === 'signedOut' || this.handshake) return
-    if (this.isOnline) void this.probe()
-    else this.reconnect()
+    if (this.hasNetwork) this.check()
   }
 
+  /** Back in the tab. */
   private onVisibility = () => {
-    if (!page.isVisible || this.stopped || this.status === 'signedOut' || this.handshake) return
-    // Back in the tab: a link that's down tries now, one that's up is checked.
+    if (page.isVisible) this.check()
+  }
+
+  check() {
+    // A socket still opening (`waitsForHello`) is left to finish: its wait is bounded.
+    if (this.stopped || this.status === 'signedOut' || this.handshake) return
     if (this.isOnline) void this.probe()
     else this.reconnect()
   }

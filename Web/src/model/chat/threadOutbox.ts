@@ -104,13 +104,23 @@ export class ThreadOutbox {
       this.notice('Commands need the gateway, so this one is back in the box. Send it once you’re connected.')
       return true
     }
-    this.queue = [...this.queue, queuedMessage(uuid(), text, { outbox: 'waiting' })]
+    this.sendWhenAble(text)
+    this.comeBackInDemo()
+    return true
+  }
+
+  /**
+   * Keeps `text` here first, then sends it once the chat can, behind what already waits: the ID it
+   * goes under. For an answer typed on a notification, too: the phone may stop the app at any moment.
+   */
+  sendWhenAble(this: ChatThread, text: string): string {
+    const message = queuedMessage(uuid(), text, { outbox: 'waiting' })
+    this.queue = [...this.queue, message]
     // Something new from you: what Stop held back goes again, before it.
     this.outboxPaused = false
     this.update()
     this.flushOutbox()
-    this.comeBackInDemo()
-    return true
+    return message.id
   }
 
   /** Tries a message that wasn't sent again, in its place: the ones behind it wait for it. For one Stop held back, sends what waits. */
