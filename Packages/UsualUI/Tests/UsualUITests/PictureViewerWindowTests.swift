@@ -22,7 +22,10 @@
             defer { defaults.removePersistentDomain(forName: suite) }
             let window = show(
                 RootView(model: AppModel.demo(), presenter: NoSignIn()).defaultAppStorage(defaults),
-                width: 1100, height: 720)
+                width: 1024, height: 622)
+            // CI's screen is 1024 × 768, and its window comes out this size whatever is asked for:
+            // the same here, so the chat shows as much of itself in both.
+            window.setFrame(NSRect(x: 0, y: 63, width: 1024, height: 674), display: true)
             defer { close(window) }
             let chart = try await scrollUpToChart(in: window)
             click(chart, in: window)
@@ -35,24 +38,32 @@
         }
 
         /// The chart sits above the newest messages. Turns a wheel up, a few steps each and a pause
-        /// after, as a hand does (`FarJumpTests`), until it's well inside the window, for at most
+        /// after, as a hand does (`FarJumpTests`), until its middle shows in the chat, for at most
         /// `turns` turns: a miss fails then, saying what was on screen. A move of the clip view
         /// isn't by hand, so a chat that opened following its end puts it straight back, and the
         /// wait for the chart ran into the suite's time limit (known issues).
+        ///
+        /// "Shows" is between the bars over the chat's top and bottom (its insets), not the window's
+        /// edges: on CI's 768 pt screen the bottom bars take 359 pt and the chat shows 203, and a
+        /// click on the chart's middle, 80 pt above the window's bottom, went to the bars.
         private func scrollUpToChart(in window: NSWindow, turns: Int = 60) async throws -> NSView {
             func placed() -> NSView? {
                 window.contentView?.layoutSubtreeIfNeeded()
-                guard let chart = chartButton(in: window) else { return nil }
+                guard let chart = chartButton(in: window), let scroll = transcript(in: window) else { return nil }
                 let middle = chart.convert(CGPoint(x: chart.bounds.midX, y: chart.bounds.midY), to: nil)
-                let height = window.contentView?.bounds.height ?? window.frame.height
-                let inside = middle.x > 0 && middle.x < window.frame.width && middle.y > 80 && middle.y < height - 80
-                return inside ? chart : nil
+                let clip = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
+                let insets = scroll.contentInsets
+                let shown = CGRect(
+                    x: clip.minX, y: clip.minY + insets.bottom, width: clip.width,
+                    height: clip.height - insets.top - insets.bottom)
+                return shown.insetBy(dx: 0, dy: 20).contains(middle) ? chart : nil
             }
             for _ in 0..<turns {
                 if let chart = placed() { return chart }
                 if let scroll = transcript(in: window) {
+                    // A step at a time, each checked: a turn moves 240 pt, more than the chat shows.
                     scroll.startLiveScroll()
-                    for _ in 0..<4 {
+                    for _ in 0..<4 where placed() == nil {
                         scroll.scroll(toOffset: max(0, scroll.viewport.offset - 60))
                         await pass(0.016, in: window)
                     }
@@ -139,12 +150,17 @@
             }
             try #require(opened, "the backups result didn't open")
             var chart: NSView?
+            var last: CGRect?
+            // In, and still: clicked as soon as it came in, the picture didn't open in 2 of 14 runs
+            // here (27 December 2026). Why a click mid-slide misses wasn't looked into.
             try await poll("the chart to slide in") {
                 window.contentView?.layoutSubtreeIfNeeded()
                 chart = chartButton(in: window)
                 guard let chart else { return false }
-                let middle = chart.convert(CGPoint(x: chart.bounds.midX, y: chart.bounds.midY), to: nil)
-                return middle.x > 0 && middle.x < window.frame.width
+                let frame = chart.convert(chart.bounds, to: nil)
+                defer { last = frame }
+                let bounds = window.contentView?.bounds ?? .zero
+                return frame == last && bounds.contains(CGPoint(x: frame.midX, y: frame.midY))
             }
             click(try #require(chart), in: window)
             try await poll("the picture to open") { labelled("Close", in: window) != nil }
