@@ -30,6 +30,7 @@ import { contactMatches, neighbour } from '@/features/sidebar/chatOrder'
 import { ContactRow, type RowLayout } from '@/features/sidebar/ContactRow'
 import { drop, dropTarget, type DropTarget, type Over, sameTarget } from '@/features/sidebar/dropRules'
 import { PinnedTiles } from '@/features/sidebar/PinnedTiles'
+import { useRailHover } from '@/features/sidebar/RailHoverCard'
 import { rowMenuEntries } from '@/features/sidebar/rowMenu'
 import { SectionHeader, SectionNameField } from '@/features/sidebar/SectionHeader'
 import { NoUnreadChats, UnreadFilterBar, UnreadPill } from '@/features/sidebar/SidebarFilter'
@@ -95,6 +96,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
   const contacts = gateway.sidebarContacts
   const byId = new Map([...gateway.hiddenBots, ...contacts].map((contact) => [contact.id, contact]))
   const membersOf = (contact: Contact) => contact.memberIds.flatMap((id) => byId.get(id) ?? [])
+  const rail = useRailHover(layout === 'rail', (id) => byId.get(id), membersOf)
   const searching = query.trim() !== ''
   const isGrouped = sections.sections.length > 0 && !searching
   const showsHeadings = isGrouped && layout !== 'rail'
@@ -276,7 +278,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
   )
 
   const list = (
-    <div ref={setListElement} onKeyDown={moveSelection} className={cn('flex flex-col', layout === 'phone' ? 'pb-2' : layout === 'rail' ? 'gap-1 px-1.5 py-1.5' : 'gap-1 px-2.5 py-1.5')}>
+    <div ref={setListElement} onKeyDown={moveSelection} {...rail.handlers} className={cn('flex flex-col', layout === 'phone' ? 'pb-2' : layout === 'rail' ? 'gap-1 px-1.5 py-1.5' : 'gap-1 px-2.5 py-1.5')}>
       {jump && !jump.isBelow && pill}
       {layout !== 'rail' && <CrashReportCard />}
       {waiting && <div className={layout === 'phone' ? undefined : 'pb-1'}>{waiting}</div>}
@@ -328,6 +330,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
         </div>
       )}
       {jump?.isBelow && pill}
+      {rail.card}
     </div>
   )
 
