@@ -341,10 +341,6 @@ public final class AppModel {
     @ObservationIgnored public internal(set) lazy var usage = UsageOverview(
         auth: { [weak self] in self?.auth },
         agents: { [weak self] in self?.contacts.filter { $0.kind == .agent } ?? [] })
-    /// The messaging apps Hermes runs, and who asks to message the Bots there (`AppModel+Messaging`).
-    @ObservationIgnored public internal(set) lazy var messaging = MessagingApps(
-        auth: { [weak self] in self?.auth }, defaults: defaults,
-        gatewayKey: { [weak self] in self?.auth.map { $0.gateway.baseURL.absoluteString } })
     /// Each Bot's subscription limits, for Settings › Usage and rooms.
     @ObservationIgnored public internal(set) lazy var planLimits = PlanLimitOverview(
         channel: { [weak self] in self?.channel },
@@ -451,7 +447,9 @@ public final class AppModel {
         snoozes = ChatSnoozes(defaults: defaults)
         // An older build kept which routines a Bot pause held, under `botPauses-<gateway>`.
         // Pausing a Bot is gone: drop those keys so a store from that build still loads.
-        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("botPauses-") {
+        // Messaging apps are gone too: Deny hid requests under `messaging.denied.<gateway>`.
+        for key in defaults.dictionaryRepresentation().keys
+        where key.hasPrefix("botPauses-") || key.hasPrefix("messaging.denied.") {
             defaults.removeObject(forKey: key)
         }
         bringingOver = BringingOver.load(from: defaults)
@@ -767,7 +765,6 @@ public final class AppModel {
                     await checkup.refresh()
                     await loadGatewayDetails()
                 }
-                readMessaging()
                 attachVisibleChat()
                 defer {
                     pushRefresh.cancel()
@@ -1154,10 +1151,6 @@ public final class AppModel {
             for list in routineLists.values where list.phase == .ready { Task { await list.refresh() } }
             runningRoutines.read()
             refreshInboxSoon()
-            return
-        }
-        if event.type == "pairing.changed" || event.type == "platforms.changed" {
-            messagingChanged(event.type)
             return
         }
         if event.type == "groups.changed" {

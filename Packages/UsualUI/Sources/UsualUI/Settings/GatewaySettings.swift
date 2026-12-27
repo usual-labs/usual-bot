@@ -18,8 +18,6 @@ struct GatewaySettings: View {
         @State private var showsSetupCode = false
         /// The Model page, in place of this one: the Mac's settings pane has no navigation stack.
         @State private var showsModel = false
-        /// Messaging apps, in place of this page too.
-        @State private var showsMessaging = false
     #endif
 
     var body: some View {
@@ -30,8 +28,6 @@ struct GatewaySettings: View {
                         .buttonStyle(.clickable(.borderless))
                 }
                 ModelSections(setup: model.modelSetup, isOnline: model.isOnline)
-            } else if showsMessaging, model.isSignedIn {
-                MessagingAppsSections(model: model) { showsMessaging = false }
             } else {
                 page
             }
@@ -47,12 +43,6 @@ struct GatewaySettings: View {
             ModelSettingsEntry(setup: model.modelSetup, isOnline: model.isOnline) {
                 #if os(macOS)
                     showsModel = true
-                #endif
-            }
-            // Telegram, WhatsApp and the rest, and who asks to message the Bots there.
-            MessagingAppsEntry(model: model) {
-                #if os(macOS)
-                    showsMessaging = true
                 #endif
             }
             AskHermesSection(model: model)

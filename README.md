@@ -29,8 +29,8 @@ Usual Bot connects to the Hermes gateway you already run and works with Hermes
 [Bot Mode](https://hermes-agent.nousresearch.com/docs/user-guide/bot-mode): each Bot is a contact
 with its one ongoing Bot Chat, group chats are rooms, and routines sit in each Bot's profile.
 These are the same conversations you see in the Hermes desktop app. The sidebar shows which
-Bots are working and which need you. It also gets Hermes working: connecting, models and keys, messaging
-apps, updates, routines, MCP servers and Bots. For anything else, it asks your main Bot to do it in
+Bots are working and which need you. It also gets Hermes working: connecting, models and keys, updates,
+routines, MCP servers and Bots. For anything else, it asks your main Bot to do it in
 its chat, and you see the message before it goes.
 
 > [!NOTE]

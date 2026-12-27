@@ -38,8 +38,6 @@ public struct SettingsView: View {
     #else
         @State private var phonePath: [Page] = []
     #endif
-    /// Messaging apps' sheet and questions: the Mac shows its sections in this form.
-    @State private var messagingDialogs = MessagingDialogs()
     @Environment(\.dismiss) private var dismiss
 
     public init(model: AppModel, desktopControls: AnyView? = nil, connectionControls: AnyView? = nil) {
@@ -293,7 +291,6 @@ public struct SettingsView: View {
         }
         .formStyle(.grouped)
         .thinScroller()
-        .messagingDialogs(messagingDialogs, model: model)
     }
 
     private var connectionStatus: String { GatewaySettings.status(of: model) }
