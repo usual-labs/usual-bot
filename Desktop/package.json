@@ -19,7 +19,9 @@
     "test": "tsc -p tsconfig.json && node --test \"out/Desktop/test/**/*.test.js\"",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "smoke": "node scripts/smoke.mjs",
-    "package": "node scripts/package.mjs"
+    "helper:test": "taskpolicy -c utility swift test --package-path helper",
+    "package": "node scripts/package.mjs",
+    "rehearse:update": "node scripts/rehearse-update.mjs"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",

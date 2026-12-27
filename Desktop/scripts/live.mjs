@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { buildAll, desktopDir, webDir } from './build.mjs'
+import { buildHelper } from './native.mjs'
 
 const isFree = (port) =>
   new Promise((resolve) => {
@@ -18,6 +19,7 @@ while (!(await isFree(port))) port += 1
 
 // The app's own server and its page, for `/api` and for View ▸ Load Screens From ▸ This App.
 buildAll()
+buildHelper()
 const page = spawn('pnpm', ['exec', 'vite', '--host', '127.0.0.1'], { cwd: webDir, env: { ...process.env, USUALBOT_PAGE_PORT: String(port) }, stdio: 'inherit' })
 const electron = createRequire(import.meta.url)('electron')
 const child = spawn(electron, ['.'], { cwd: desktopDir, env: { ...process.env, USUALBOT_DESKTOP_PAGE: `http://127.0.0.1:${port}` }, stdio: 'inherit' })

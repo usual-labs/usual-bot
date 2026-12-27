@@ -3,8 +3,10 @@
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { buildAll, desktopDir } from './build.mjs'
+import { buildHelper } from './native.mjs'
 
 buildAll()
+buildHelper()
 const electron = createRequire(import.meta.url)('electron')
 const child = spawn(electron, ['.'], { cwd: desktopDir, stdio: 'inherit' })
 child.on('exit', (code) => process.exit(code ?? 0))
