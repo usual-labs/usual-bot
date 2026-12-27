@@ -1,5 +1,10 @@
-import { desktopCapturer, shell, systemPreferences } from 'electron'
-import type { DesktopGrab, DesktopPermission } from '../../../Web/shared/desktopTrials.js'
+import { execFile } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { app, desktopCapturer, type NativeImage, nativeImage, shell, systemPreferences } from 'electron'
+import type { DesktopGrab, DesktopGrabKind, DesktopPermission } from '../../../Web/shared/desktopTrials.js'
 import { stopwatch, watch } from '../../../Web/src/model/watch/watch.js'
 import type { PageIPC } from '../fromPage.js'
 import type { SettingsFile } from '../settings.js'
@@ -13,10 +18,24 @@ const panes: Record<DesktopPermission, string> = { accessibility: 'Privacy_Acces
 
 const isPermission = (value: unknown): value is DesktopPermission => typeof value === 'string' && value in panes
 
+const isKind = (value: unknown): value is DesktopGrabKind => value === 'window' || value === 'area' || value === 'text'
+
+/** Drag out an area, or Esc. No sound, and never a window: that's the other choice. */
+const pickArea = (file: string) => promisify(execFile)('/usr/sbin/screencapture', ['-i', '-s', '-x', '-t', 'png', file])
+
+/** Small enough to send, whatever the screen's size. */
+function png(image: NativeImage): Buffer {
+  const { width, height } = image.getSize()
+  const longest = Math.max(width, height)
+  if (longest <= maxPixels) return image.toPNG()
+  return image.resize(width >= height ? { width: maxPixels, quality: 'best' } : { height: maxPixels, quality: 'best' }).toPNG()
+}
+
 /**
  * What the panel can add from the screen, only when you ask: the text selected in the app you were
- * in, and a picture of its window. The helper reads the text; the picture is Electron's, which
- * pictures every window to give one, so its time is in the log.
+ * in, a picture of its window, or an area you drag out. The helper reads the text; the window's
+ * picture is Electron's, which pictures every window to give one, so its time is in the log; macOS's
+ * own `screencapture` picks the area, as Electron can't draw over other apps' screens as well.
  */
 export class Grabs {
   constructor(
@@ -29,9 +48,10 @@ export class Grabs {
   ) {
     ipc.handle<DesktopGrab>('desktop:grab', { kind: 'failed', why: 'failed' }, async (what) => {
       const ms = stopwatch()
-      const grab = what === 'text' ? await this.text() : what === 'picture' ? await this.picture() : ({ kind: 'failed', why: 'failed' } as const)
+      if (!isKind(what)) return { kind: 'failed', why: 'failed' }
+      const grab = await { text: () => this.text(), window: () => this.picture(), area: () => this.area() }[what]()
       watch('grab.done', {
-        what: what === 'text' ? 'text' : 'picture',
+        what,
         result: grab.kind,
         why: grab.kind === 'failed' ? grab.why : null,
         permission: grab.kind === 'needs' ? grab.permission : null,
@@ -53,7 +73,7 @@ export class Grabs {
     const reply = await this.helper.ask('selectedText')
     if (!reply) return { kind: 'failed', why: 'noHelper' }
     if (reply.why === 'permission') return this.needs('accessibility')
-    if (!reply.ok || !reply.text) return { kind: 'failed', why: 'nothing' }
+    if (!reply.ok || !reply.text) return { kind: 'failed', why: 'nothing', app: reply.app ?? null }
     return { kind: 'text', text: reply.text, app: reply.app ?? null }
   }
 
@@ -66,10 +86,26 @@ export class Grabs {
       watch('grab.windows', { count: sources.length })
       // `window:<the window server's number>:<n>`.
       const source = sources.find((candidate) => candidate.id.split(':')[1] === String(front.window))
-      if (!source || source.thumbnail.isEmpty()) return { kind: 'failed', why: 'gone' }
+      if (!source || source.thumbnail.isEmpty()) return { kind: 'failed', why: 'gone', app: front.app }
       return { kind: 'picture', png: source.thumbnail.toPNG(), app: front.app }
     } catch {
       return { kind: 'failed', why: 'failed' }
+    }
+  }
+
+  /** The panel steps aside while you drag. The picture is a file only for as long as it takes to read it. */
+  private async area(): Promise<DesktopGrab> {
+    if (systemPreferences.getMediaAccessStatus('screen') !== 'granted') return this.needs('screenRecording')
+    const file = join(app.getPath('temp'), `usual-bot-area-${randomUUID()}.png`)
+    try {
+      await this.panel.aside(() => pickArea(file))
+      const image = nativeImage.createFromPath(file)
+      // Esc leaves no file.
+      return image.isEmpty() ? { kind: 'cancelled' } : { kind: 'picture', png: png(image), app: null }
+    } catch {
+      return { kind: 'failed', why: 'failed' }
+    } finally {
+      await rm(file, { force: true })
     }
   }
 

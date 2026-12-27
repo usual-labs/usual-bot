@@ -9,19 +9,22 @@ import type { DesktopGlance, DesktopWaitingAnswer, DesktopWaitingRow } from '@sh
 
 export function panelState(app: AppModel): PanelState {
   const gateway = app.active
-  if (!gateway) return { signedIn: false, online: false, gateway: null, bots: [], waiting: [], working: [] }
+  if (!gateway) return { signedIn: false, online: false, gateway: null, isDemo: false, bots: [], waiting: [], working: [] }
   const contacts = gateway.orderedContacts
   const path = (id: string) => contactPath(gateway.id, id)
   return {
     signedIn: true,
     online: gateway.isDemo || gateway.onlineLink !== null,
     gateway: gateway.id,
+    isDemo: gateway.isDemo,
     bots: contacts.map((contact) => ({
       id: contact.id,
+      path: path(contact.id),
       name: contact.name,
       isRoom: contact.kind === 'room',
       isMain: isMainBot(contact),
       ...(contact.tint ? { tint: contact.tint } : {}),
+      ...(contact.details?.description ? { about: contact.details.description } : {}),
       picture: gateway.pictures.url(contact.id)
     })),
     waiting: sidebarWaitingRows(gateway, chatPreferences.advancedView).map((row) => handedRow(row, path(row.contact.id))),

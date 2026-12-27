@@ -3,15 +3,13 @@
  * and push to talk hand it, and tells the menu bar item what the Bots are doing. The main window is
  * hidden rather than closed, so this goes on while no window shows.
  */
-import { attachmentsFrom } from '@/features/composer/attachments'
 import { chatPreferences } from '@/features/settings/chatPreferences'
-import { contactPath } from '@/features/shell/routes'
-import { type FromMain, openDesk, type ToMain } from '@/features/trials/desk'
+import { openDesk } from '@/features/trials/desk'
 import { answerWaiting, glanceOf, panelState } from '@/features/trials/glance'
-import { quickSend } from '@/features/trials/quickSend'
+import { deliver, QuickChat } from '@/features/trials/quickChat'
 import { matchTalkKeys, talkKey } from '@/features/trials/talkKeys'
 import type { AppModel } from '@/model/AppModel'
-import type { Contact } from '@/model/contact'
+import type { Observable } from '@/model/observable'
 import type { SharedItem } from '@/model/share/shared'
 import { PushToTalk } from '@/model/voice/pushToTalk'
 import { pushToTalkChoices } from '@/model/voice/pushToTalkKey'
@@ -70,6 +68,7 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
   const tellPanel = (always = false) => {
     if (telling) clearTimeout(telling)
     telling = null
+    followWaiting()
     const panel = panelState(app)
     const glance = JSON.stringify(glanceOf(panel))
     if (glance !== glanceBefore) {
@@ -83,6 +82,18 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
     desk.say({ to: 'others', is: 'panel', panel })
   }
   const tellSoon = () => (telling ??= setTimeout(tellPanel, 300))
+  // A chat that asked twice says when one is answered; the gateway only when it stops needing you.
+  const asking = new Map<Observable, () => void>()
+  const followWaiting = () => {
+    const { active } = app
+    const chats = new Set((active?.orderedContacts ?? []).filter((contact) => contact.activity === 'needsYou').map(({ id }) => active?.existingThread(id) ?? active?.rooms.get(id)))
+    for (const [chat, stop] of asking) {
+      if (chats.has(chat as never)) continue
+      stop()
+      asking.delete(chat)
+    }
+    for (const chat of chats) if (chat && !asking.has(chat)) asking.set(chat, chat.subscribe(tellSoon))
+  }
   let followed: Array<() => void> = []
   let active = app.active
   const follow = () => {
@@ -97,7 +108,8 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
       tellSoon()
     }),
     chatPreferences.subscribe(tellSoon),
-    () => followed.forEach((stop) => stop())
+    () => followed.forEach((stop) => stop()),
+    () => asking.forEach((stop) => stop())
   )
 
   // Push to talk
@@ -121,27 +133,17 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
   )
 
   // Sending
-  let stopReply: (() => void) | null = null
-  const send = async (contact: Contact, text: string, files: File[], heard: (path: string, reply: Extract<FromMain, { is: 'reply' }>['reply']) => void) => {
-    const gateway = app.active
-    if (!gateway) return
-    const path = contactPath(gateway.id, contact.id)
-    const pictures = await attachmentsFrom(files)
-    stopReply?.()
-    stopReply = quickSend(gateway, contact, text, pictures, (reply) => heard(path, reply))
-  }
-  const fromPanel = (message: Extract<ToMain, { do: 'send' }>) => {
-    const contact = app.active?.orderedContacts.find((candidate) => candidate.id === message.bot)
-    const tell = (path: string, reply: Extract<FromMain, { is: 'reply' }>['reply']) => desk.say({ to: 'others', is: 'reply', id: message.id, path, reply })
-    if (!contact) return tell('/', { state: 'failed', words: 'That Bot isn’t here any more. Pick another.' })
-    void send(contact, message.text, message.pictures.map(({ name, data }) => new File([data], name, { type: data.type })), tell)
-  }
+  const chat = new QuickChat(
+    () => app.active,
+    (message) => desk.say(message)
+  )
   const incoming = ({ text, files, bot }: DesktopIncoming) => {
     const wanted = bot?.trim().toLocaleLowerCase()
     const contact = wanted ? app.active?.orderedContacts.find((candidate) => candidate.id === bot || candidate.name.toLocaleLowerCase() === wanted) : undefined
     const all = files.map(({ name, data }) => new File([data as BlobPart], name))
     watch('incoming.goes', { to: contact ? 'bot' : 'choose' })
-    if (contact) return void send(contact, text, all, () => undefined)
+    // Sending still works while the app is locked, as it shows nothing.
+    if (contact && app.active) return void deliver(app.active, contact, text, all, () => undefined)
     choose({ text, files: all })
     bridge.open(location.pathname + location.search)
   }
@@ -165,7 +167,17 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
         tellTrials()
         return tellPill()
       case 'send':
-        return fromPanel(message)
+        return void chat.send(message)
+      case 'takeBack':
+        return chat.takeBack(message.id)
+      case 'newMessage':
+        return chat.newMessage()
+      case 'answerRow':
+        return void answerWaiting(app, message.answer)
+      case 'answerApproval':
+        return chat.answerApproval(message.id, message.choice)
+      case 'answerQuestion':
+        return chat.answerQuestion(message.id, message.answers)
       case 'startTrial':
         return trials?.start(message.trial)
       case 'mark':
@@ -187,7 +199,7 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
   return () => {
     over = true
     if (telling) clearTimeout(telling)
-    stopReply?.()
+    chat.newMessage()
     stops.forEach((stop) => stop())
     desk.close()
   }

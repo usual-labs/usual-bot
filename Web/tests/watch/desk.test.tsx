@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
+import '../page/browser'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoApp } from '@/demo'
 import { withClips } from '@/features/trials/clips'
 import { type FromMain, openDesk } from '@/features/trials/desk'
 import { runMainDesk, savedRuns } from '@/features/trials/mainDesk'
-import { QuickPanel, replyStatus } from '@/features/trials/QuickPanel'
+import { cycled, QuickPanel } from '@/features/trials/QuickPanel'
 import { resultsText } from '@/features/trials/results'
 import { TrialsWindow } from '@/features/trials/TrialsWindow'
 import type { AppModel } from '@/model/AppModel'
@@ -16,7 +18,7 @@ import { sidebarWaitingRows } from '@/model/sidebar/waiting'
 import { macTrials } from '@/model/watch/macTrials'
 import { noMeasures } from '@/model/watch/trials'
 import type { AppInfo } from '@shared/api'
-import type { DesktopGlance, DesktopIncoming, DesktopTrials } from '@shared/desktopTrials'
+import type { DesktopGlance, DesktopGrab, DesktopIncoming, DesktopTrials } from '@shared/desktopTrials'
 import { until } from '../chat/gateway'
 
 class NoApp extends Observable {
@@ -51,12 +53,6 @@ function fakeBridge(window: DesktopTrials['window'] = 'main') {
   return { bridge, did, last: (name: string) => did.findLast(([what]) => what === name)?.[1], fire: (name: string, value?: unknown) => handlers[name]?.(value as never) }
 }
 
-beforeAll(() => {
-  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
-  window.matchMedia ??= (() => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined })) as never
-})
-
 const cleanups: Array<() => void> = []
 afterEach(() => {
   cleanups.splice(0).forEach((clean) => clean())
@@ -80,6 +76,12 @@ function startDesk(choose: (item: unknown) => void = () => undefined) {
   return { app, ...fake, desk, heard, paths }
 }
 
+/** Lets the page draw between looks: inside one `act` it would draw only at the end. */
+async function drawn(condition: () => boolean, what: string) {
+  for (let look = 0; look < 400 && !condition(); look++) await act(() => new Promise((resolve) => setTimeout(resolve, 5)))
+  if (!condition()) throw new Error(`Timed out waiting for ${what}`)
+}
+
 const said = <Is extends FromMain['is']>(heard: FromMain[], is: Is) => heard.findLast((message) => message.is === is) as Extract<FromMain, { is: Is }> | undefined
 
 describe('the main window’s side', () => {
@@ -101,17 +103,11 @@ describe('the main window’s side', () => {
     const thread = app.active!.thread(bot)
     const words = () => [...thread.state.items.map((item) => ('text' in item.content ? item.content.text : '')), ...thread.queue.map((item) => item.text)]
     expect(words()).not.toContain('Hello from the panel')
-    desk.say({ to: 'main', do: 'send', id: 'm1', bot: bot.id, text: 'Hello from the panel', pictures: [] })
-    await until(() => said(heard, 'reply')?.reply.state === 'done', 'it to be sent')
-    expect(said(heard, 'reply')).toMatchObject({ id: 'm1', path: `/g/${app.active!.id}/c/${encodeURIComponent(bot.id)}` })
+    desk.say({ to: 'main', do: 'send', id: 'm1', bot: bot.id, text: 'Hello from the panel', files: [] })
+    await until(() => said(heard, 'answer') !== undefined, 'it to be sent')
+    expect(said(heard, 'sending')).toMatchObject({ id: 'm1', sending: { state: 'sent' } })
+    expect(said(heard, 'answer')!.answer).toMatchObject({ bot: bot.id, path: `/g/${app.active!.id}/c/${encodeURIComponent(bot.id)}` })
     expect(words()).toContain('Hello from the panel')
-  })
-
-  it('says so when the Bot is gone', async () => {
-    const { desk, heard } = startDesk()
-    desk.say({ to: 'main', do: 'send', id: 'm2', bot: 'nobody', text: 'Hello', pictures: [] })
-    await until(() => said(heard, 'reply') !== undefined)
-    expect(said(heard, 'reply')!.reply).toEqual({ state: 'failed', words: 'That Bot isn’t here any more. Pick another.' })
   })
 
   it('has you choose who a share is for, and brings the window forward', () => {
@@ -159,26 +155,99 @@ describe('the Trials window', () => {
 })
 
 describe('the ⌥Space panel', () => {
-  it('shows the Bots, sends on Return and closes on Esc', async () => {
-    startDesk()
+  async function openPanel(more: Partial<DesktopTrials> = {}) {
+    const main = startDesk()
     const { bridge, did, fire } = fakeBridge('quick')
+    Object.assign(bridge, more)
     const host = document.body.appendChild(document.createElement('div'))
     const root = createRoot(host)
     cleanups.push(() => act(() => root.unmount()))
-    await act(async () => root.render(<AppProvider app={new NoApp() as unknown as AppModel}><QuickPanel bridge={bridge} /></AppProvider>))
-    await act(() => until(() => host.querySelectorAll('input[type=radio]').length > 1, 'the Bots'))
+    await act(async () =>
+      root.render(
+        <TooltipProvider>
+          <AppProvider app={new NoApp() as unknown as AppModel}>
+            <QuickPanel bridge={bridge} />
+          </AppProvider>
+        </TooltipProvider>
+      )
+    )
+    await drawn(() => host.querySelectorAll('input[type=radio]').length > 1, 'the Bots')
     await act(async () => fire('panel', { front: 'Safari', key: '⌥Space' }))
-    expect(host.textContent).toContain('Add what’s selected in Safari')
     const box = host.querySelector('textarea')!
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, 'What’s next?')
-      box.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    await act(async () => void box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })))
+    const type = (text: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, text)
+        box.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    const press = (key: string, with_: KeyboardEventInit = {}) => act(async () => void box.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...with_ })))
+    const click = (label: string) => act(async () => [...host.querySelectorAll('button')].find((button) => (button.getAttribute('aria-label') ?? button.textContent ?? '').startsWith(label))!.click())
+    const shows = (words: string) => drawn(() => host.textContent!.includes(words), words)
+    return { ...main, host, box, type, press, click, shows, asked: did, open: () => act(async () => fire('panel', { front: 'Safari', key: '⌥Space' })) }
+  }
+
+  it('picks a Bot with Tab, sends on Return, goes on in the conversation, and closes on Esc', async () => {
+    const { app, host, box, type, press, asked, open } = await openPanel()
+    const contacts = app.active!.orderedContacts
+    const free = contacts.findIndex((contact) => contact.id === 'tutor')
+    const first = contacts[free]
+    expect(box.placeholder).toBe(`Message ${contacts[0].name}`)
+    await press('Tab', { shiftKey: true })
+    expect(box.placeholder).toBe(`Message ${contacts.at(-1)!.name}`)
+    for (let step = 0; step <= free; step++) await press('Tab')
+    expect(box.placeholder).toBe(`Message ${first.name}`)
+    await type('What’s next?')
+    await press('Enter')
+    await drawn(() => host.querySelector(`section[aria-label="${first.name}’s reply"]`)?.textContent?.includes('What’s next?') ?? false, 'the conversation')
     expect(box.value).toBe('')
-    await act(() => until(() => host.querySelector('section[aria-label$="reply"]') !== null, 'the reply'))
-    await act(async () => void box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
-    expect(did.some(([what]) => what === 'closePanel')).toBe(true)
+    expect(host.querySelector('input[type=radio]')).toBeNull()
+    await press('Enter', { metaKey: true })
+    expect(asked.findLast(([what]) => what === 'open')?.[1]).toBe(`/g/${app.active!.id}/c/${encodeURIComponent(first.id)}`)
+    await press('Escape')
+    expect(asked.some(([what]) => what === 'closePanel')).toBe(true)
+    // Opened while it answers, it goes on; after that it's a new message, to whoever you wrote to last.
+    await open()
+    expect(host.querySelector('input[type=radio]')).toBeNull()
+    await act(async () => app.active!.thread(first).stop())
+    await drawn(() => !app.active!.thread(first).state.isRunning, 'the reply to end')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    await open()
+    expect(host.querySelectorAll('input[type=radio]').length).toBeGreaterThan(1)
+    expect(host.querySelector<HTMLInputElement>('input:checked')!.value).toBe(first.id)
+  })
+
+  it('answers what waits on you there', async () => {
+    const { app, host, click } = await openPanel()
+    const { length } = sidebarWaitingRows(app.active!, false)
+    expect(host.querySelectorAll('section[aria-label="Waiting on you"] li')).toHaveLength(length)
+    await click('Allow Once')
+    await drawn(() => host.querySelectorAll('section[aria-label="Waiting on you"] li').length === length - 1, 'the row to go')
+    expect(sidebarWaitingRows(app.active!, false)).toHaveLength(length - 1)
+  })
+
+  it('adds an area of the screen, shows it, and says why macOS is about to ask', async () => {
+    const grabs: DesktopGrab[] = [{ kind: 'needs', permission: 'screenRecording', asked: false }, { kind: 'picture', png: new Uint8Array([1]), app: null }, { kind: 'cancelled' }, { kind: 'failed', why: 'nothing', app: 'Safari' }]
+    const kinds: string[] = []
+    const { host, press, click, shows } = await openPanel({ grab: async (what) => (kinds.push(what), grabs.shift()!), allow: async () => true })
+    const grab = (code: string) => press('', { code, altKey: true, metaKey: true })
+    await grab('Digit2')
+    await shows('macOS will ask to let Usual Bot record the screen.')
+    await click('Continue')
+    await shows('Screen area')
+    await click('Picture of a screen area')
+    await shows('Sent only with your message, to your gateway.')
+    await click('Remove')
+    expect(host.textContent).not.toContain('Screen area')
+    await grab('Digit2')
+    expect(host.querySelector('[role=status]')).toBeNull()
+    await grab('Digit3')
+    await shows('Couldn’t read a selection in Safari.')
+    expect(kinds).toEqual(['area', 'area', 'area', 'text'])
+  })
+
+  it('goes round the Bots both ways', () => {
+    expect(cycled(['a', 'b', 'c'], 'c', 1)).toBe('a')
+    expect(cycled(['a', 'b', 'c'], 'a', -1)).toBe('c')
+    expect(cycled([], undefined, 1)).toBeNull()
   })
 
   it('quotes selected text above the message and names pictures by their app', () => {
@@ -186,15 +255,11 @@ describe('the ⌥Space panel', () => {
     const { text, pictures } = withClips(' What does this mean? ', [
       { id: '1', app: 'Safari', kind: 'text', text: 'First\n\nThird\n' },
       { id: '2', app: 'A/B', kind: 'picture', data },
-      { id: '3', app: 'A/B', kind: 'picture', data }
+      { id: '3', app: 'A/B', kind: 'picture', data },
+      { id: '4', app: null, kind: 'picture', data }
     ])
     expect(text).toBe('Selected in Safari:\n> First\n>\n> Third\n\nWhat does this mean?')
-    expect(pictures.map(({ name }) => name)).toEqual(['A-B window.png', 'A-B window 2.png'])
-  })
-
-  it('has words for each step', () => {
-    expect(replyStatus('Juno', { state: 'waiting' })).toBe('Sent. Juno is working…')
-    expect(replyStatus('Juno', { state: 'needsYou' })).toBe('Juno needs an answer from you. Open the chat to give it.')
+    expect(pictures.map(({ name }) => name)).toEqual(['A-B window.png', 'A-B window 2.png', 'Screen area.png'])
   })
 })
 

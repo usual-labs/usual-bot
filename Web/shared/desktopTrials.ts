@@ -23,13 +23,18 @@ export type DesktopTalkStatus = 'off' | 'watching' | 'needsPermission' | 'noHelp
 /** What macOS has to allow, asked for only when you first use the part that needs it. */
 export type DesktopPermission = 'accessibility' | 'inputMonitoring' | 'screenRecording'
 
+/** What the ⌥Space panel can add: the window that was in front, an area you drag out, or the text selected there. */
+export type DesktopGrabKind = 'window' | 'area' | 'text'
+
 export type DesktopGrab =
-  /** The text selected in the app that was in front, or a PNG of its window. `app` is that app's name. */
+  /** The text selected in the app that was in front, or a PNG of its window; for an area, no app. */
   | { kind: 'text'; text: string; app: string | null }
   | { kind: 'picture'; png: Uint8Array; app: string | null }
   | { kind: 'needs'; permission: DesktopPermission; asked: boolean }
+  /** You let go of it: Esc while picking an area. */
+  | { kind: 'cancelled' }
   /** `nothing`: no app was in front, or nothing was selected. */
-  | { kind: 'failed'; why: 'nothing' | 'gone' | 'noHelper' | 'failed' }
+  | { kind: 'failed'; why: 'nothing' | 'gone' | 'noHelper' | 'failed'; app?: string | null }
 
 /** For the menu bar item and the widget. Bots' names stay in the app and in its own folder: never in the log. */
 export interface DesktopGlance {
@@ -143,7 +148,7 @@ export interface DesktopTrials {
   panelDrawn(): void
   closePanel(): void
   sizePanel(height: number): void
-  grab(what: 'text' | 'picture'): Promise<DesktopGrab>
+  grab(what: DesktopGrabKind): Promise<DesktopGrab>
   /** Has macOS ask, or opens its settings when it already did. */
   allow(permission: DesktopPermission): Promise<boolean>
   /** Shows the main window at an address of the page's. */

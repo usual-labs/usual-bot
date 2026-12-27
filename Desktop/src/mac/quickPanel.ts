@@ -27,6 +27,8 @@ export class QuickPanel {
   /** Over zero while macOS asks for something: losing the keyboard then isn't a click elsewhere. */
   holds = 0
   private window: BrowserWindow | null = null
+  /** Out of sight while you pick an area; its key does nothing then. */
+  private isAside = false
   private opened: (() => number) | null = null
 
   constructor(
@@ -68,6 +70,7 @@ export class QuickPanel {
   }
 
   toggle() {
+    if (this.isAside) return
     if (this.isOpen) this.close('key')
     else this.show()
   }
@@ -110,6 +113,18 @@ export class QuickPanel {
     watch('panel.closed', { why })
     // You were using the app: time away starts now.
     if (!app.isActive()) this.lock().restartAway()
+  }
+
+  /** Out of the way while `work` runs, then back as it was, with the keyboard. */
+  async aside<T>(work: () => Promise<T>): Promise<T> {
+    this.isAside = true
+    this.window?.hide()
+    try {
+      return await work()
+    } finally {
+      this.isAside = false
+      if (this.window && !this.window.isDestroyed()) this.window.show()
+    }
   }
 
   /** Keeps it open while `work` has macOS ask something, then takes the keyboard again. */
