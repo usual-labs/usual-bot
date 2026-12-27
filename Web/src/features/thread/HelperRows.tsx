@@ -12,33 +12,15 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Helper } from '@/model/chat/liveActivity'
 import { type HelperOutput } from '@/model/chat/threadHelpers'
 import { useModel } from '@/model/observable'
-import { doing, duration } from '@/features/thread/activitySummary'
+import { duration } from '@/features/thread/activitySummary'
 import { FoldedRow, LiveRow, ReportPeek } from '@/features/thread/FoldedLines'
-
-const helperState: Record<Helper['status'], string> = { running: 'Working', done: 'Finished', failed: 'Failed', stopped: 'Stopped' }
-
-/** What it's doing now, from the tool it used last. */
-function step(helper: Helper): string | null {
-  return helper.tool ? [doing(helper.tool), helper.detail].filter(Boolean).join(' · ') : null
-}
-
-function summary(helpers: readonly Helper[]): string {
-  const running = helpers.filter((helper) => helper.status === 'running')
-  const failed = helpers.filter((helper) => helper.status === 'failed').length
-  const ended = helpers.length - running.length - failed
-  let line = running.length === 0 ? (helpers.length === 1 ? '1 helper finished' : `${helpers.length} helpers finished`) : running.length === 1 ? '1 helper working' : `${running.length} helpers working`
-  if (running.length > 0 && ended > 0) line += ` · ${ended} finished`
-  if (failed > 0) line += ` · ${failed} failed`
-  const tool = running[running.length - 1]?.tool
-  if (tool) line += ` · ${doing(tool)}`
-  return line
-}
+import { helpersLine, helperState, helperStep } from '@/features/thread/lineWords'
 
 /** `thread`: the chat whose live helpers these are, for Stop, a message and their output; absent for a finished turn's or a room's. */
 export function HelperLine({ helpers, thread = null }: { helpers: readonly Helper[]; thread?: ChatThread | null }) {
   const failed = helpers.some((helper) => helper.status === 'failed')
   return (
-    <FoldedRow icon={failed ? CircleX : GitBranch} danger={failed} label={summary(helpers)}>
+    <FoldedRow icon={failed ? CircleX : GitBranch} danger={failed} label={helpersLine(helpers)}>
       {helpers.map((helper) => (
         <HelperRow key={helper.id} helper={helper} thread={thread} />
       ))}
@@ -83,7 +65,7 @@ function RunningHelperLabel({ helper }: { helper: Helper }) {
         {/* Whole or not at all: on a phone a long goal left it a letter or two. */}
         {helper.model && <span className="shrink-0 max-[699.98px]:hidden">{helper.model}</span>}
       </span>
-      <span className="truncate">{step(helper) ?? 'Getting started'}</span>
+      <span className="truncate">{helperStep(helper) ?? 'Getting started'}</span>
     </span>
   )
 }

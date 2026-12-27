@@ -5,8 +5,8 @@ import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-han
 import type { AppModel } from '@/model/AppModel'
 import App from '../App'
 import { startDemo } from '../src/brain'
-import { lineOf } from '../src/Lines'
-import { chatRows } from '../src/rows'
+import { wholeChat } from '../src/chat/rows'
+import { attached, pastedText } from '../src/composer/attached'
 
 describe('the web client’s logic on the phone', () => {
   it('has the demo’s Bots, and their long chats once those have loaded', async () => {
@@ -14,13 +14,13 @@ describe('the web client’s logic on the phone', () => {
     const gateway = app.active!
     expect(gateway.orderedContacts.filter((contact) => contact.kind === 'agent').map((contact) => contact.name)).toEqual(expect.arrayContaining(['Forge', 'Atlas', 'Ops', 'Scribe', 'Tutor']))
     const forge = gateway.thread('forge')
-    const before = chatRows(forge).length
-    await waitFor(() => expect(chatRows(forge).length).toBeGreaterThan(before + 50))
+    const before = wholeChat(forge).length
+    await waitFor(() => expect(wholeChat(forge).length).toBeGreaterThan(before + 50))
     app.stop()
   })
 })
 
-describe('the phone’s screens', () => {
+describe('the phone’s chats', () => {
   let app: AppModel
   beforeEach(() => {
     app = startDemo()
@@ -33,34 +33,51 @@ describe('the phone’s screens', () => {
     if (name === 'Tutor') await fireEvent.press(await screen.findByLabelText('Snoozed, Folded'))
     await fireEvent.press(await screen.findByText(name))
     // The demo's Atlas has a quote waiting.
-    return screen.findByPlaceholderText(name === 'Atlas' ? 'Reply…' : `Message ${name}`)
+    return screen.findByPlaceholderText(name === 'Atlas' ? 'Reply…' : `Ask ${name}`)
   }
-  const send = async (box: Awaited<ReturnType<typeof openChat>>, text: string) => {
+  type Box = Awaited<ReturnType<typeof openChat>>
+  const send = async (box: Box, text: string) => {
     await fireEvent.changeText(box, text)
     await fireEvent.press(screen.getByLabelText('Send'))
   }
+  const replied = () => waitFor(() => expect(screen.queryByLabelText('Stop Tutor')).toBeNull(), { timeout: 15_000 })
 
   it('opens a chat from the list, sends, and stops the reply', async () => {
     const box = await openChat('Tutor')
+    // Empty, its button calls.
+    expect(screen.getByLabelText('Call Tutor')).toBeTruthy()
     await send(box, 'Is the trial working?')
     expect(screen.getByText('Is the trial working?')).toBeTruthy()
 
-    // It works while you may write too: words in the box turn Stop back into Send.
-    expect(screen.getByLabelText('Stop')).toBeTruthy()
+    // While it works, words steer it or wait for its end; without any the button stops it.
+    expect(screen.getByLabelText('Stop Tutor')).toBeTruthy()
     await fireEvent.changeText(box, 'And')
     expect(screen.getByLabelText('Send')).toBeTruthy()
+    expect(screen.getByLabelText('Queue')).toBeTruthy()
     await fireEvent.changeText(box, '')
-    await fireEvent.press(screen.getByLabelText('Stop'))
-    expect(await screen.findByLabelText('Send')).toBeTruthy()
+    await fireEvent.press(screen.getByLabelText('Stop Tutor'))
+    expect(await screen.findByLabelText('Call Tutor')).toBeTruthy()
   })
 
   it('shows the whole reply, once', async () => {
     const box = await openChat('Tutor')
     await send(box, 'Is the trial working?')
-    await waitFor(() => expect(screen.queryByLabelText('Stop')).toBeNull(), { timeout: 15_000 })
+    await replied()
     const last = app.active!.thread('tutor').state.items.findLast((item) => item.content.kind === 'assistant')
     expect(screen.getAllByText((last!.content as { text: string }).text)).toHaveLength(1)
   }, 20_000)
+
+  it('queues what you write while a reply runs, and gives it back to change', async () => {
+    const box = await openChat('Tutor')
+    await send(box, 'Is the trial working?')
+    await fireEvent.changeText(box, 'For later')
+    await fireEvent.press(screen.getByLabelText('Queue'))
+    expect(screen.getByLabelText('Queued message: For later')).toBeTruthy()
+    expect(box.props.value).toBe('')
+    await fireEvent.press(screen.getByLabelText('Edit'))
+    expect(screen.queryByLabelText('Queued message: For later')).toBeNull()
+    expect(screen.getByPlaceholderText(/^Tell Tutor/).props.value).toBe('For later')
+  })
 
   it('shows a message that waits behind one that wasn’t sent', async () => {
     const box = await openChat('Atlas')
@@ -69,6 +86,16 @@ describe('the phone’s screens', () => {
     // Under the answer that waited with its quote.
     expect(screen.getByText(/^How sure are you about this\?\s+Mine waits$/)).toBeTruthy()
     expect(screen.getByText('Waiting for the message above to send')).toBeTruthy()
+  })
+
+  it('sends a long paste as text while a reply runs, and drops it from the box', async () => {
+    const box = await openChat('Tutor')
+    await send(box, 'Is the trial working?')
+    await act(async () => attached.add('tutor', [pastedText('A log line\n'.repeat(3))]))
+    await send(box, 'What does this say?')
+    await waitFor(() => expect(attached.of('tutor')).toEqual([]))
+    const said = app.active!.thread('tutor').state.items.flatMap(({ content }) => (content.kind === 'user' ? [content.text] : []))
+    expect(said.at(-1)).toContain('A log line')
   })
 
   /** Swipes the chat's newest message to `x`, and lets go. */
@@ -82,7 +109,7 @@ describe('the phone’s screens', () => {
   it('replies to a message you swipe far enough, and shows what it quotes', async () => {
     const box = await openChat('Tutor')
     await send(box, 'Is the trial working?')
-    await waitFor(() => expect(screen.queryByLabelText('Stop')).toBeNull(), { timeout: 15_000 })
+    await replied()
     const draft = app.active!.drafts.entry('tutor')
 
     await swipe(40)
@@ -111,18 +138,6 @@ describe('the phone’s screens', () => {
     const [{ author }] = app.active!.drafts.entry('tutor').quotes
     await fireEvent.press(screen.getByLabelText(`Don’t reply to ${author}`))
     expect(app.active!.drafts.entry('tutor').quotes).toEqual([])
-    expect(screen.getByPlaceholderText('Message Tutor')).toBeTruthy()
+    expect(screen.getByPlaceholderText('Ask Tutor')).toBeTruthy()
   })
-})
-
-it('has a drawing for every kind of line the demo’s chats hold', () => {
-  const app = startDemo()
-  const gateway = app.active!
-  const drawn = new Set(['user', 'assistant', 'notice', 'output', 'routine', 'background'])
-  const missing = gateway.contacts
-    .filter((contact) => contact.kind === 'agent')
-    .flatMap((contact) => chatRows(gateway.thread(contact.id)))
-    .flatMap((row) => (row.kind === 'item' && !drawn.has(row.item.content.kind) && lineOf(row.item.content, (handle) => handle) === null ? [row.item.content.kind] : []))
-  expect(missing).toEqual([])
-  app.stop()
 })

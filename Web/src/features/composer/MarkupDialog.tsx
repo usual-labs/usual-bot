@@ -13,7 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { decodePicture, drawMarkup, markupInk, renderMarkup } from '@/features/composer/markupDrawing'
 import { isAppleKeyboard } from '@/features/shell/keyboard'
 import type { Attachment } from '@/model/chat/attachment'
-import { Markup, type MarkPoint } from '@/model/chat/markup'
+import { Markup, type MarkPoint, spokenPicture } from '@/model/chat/markup'
 
 type Tool = 'draw' | 'pin'
 
@@ -22,13 +22,6 @@ function fitted(pixels: { width: number; height: number }, space: { width: numbe
   if (pixels.width <= 0 || pixels.height <= 0) return space
   const scale = Math.min(space.width / pixels.width, space.height / pixels.height)
   return { width: Math.floor(pixels.width * scale), height: Math.floor(pixels.height * scale) }
-}
-
-/** "Picture with 2 pins: 1, the button is cut off. 2, no note yet." */
-function spokenPicture(markup: Markup): string {
-  if (markup.pins.length === 0) return markup.strokes.length === 0 ? 'Picture, not marked yet' : 'Picture with drawing'
-  const pins = markup.pins.map((pin, index) => `${index + 1}, ${pin.note === '' ? 'no note yet' : pin.note}`)
-  return `Picture with ${markup.pins.length === 1 ? '1 pin' : `${markup.pins.length} pins`}: ${pins.join('. ')}`
 }
 
 export function MarkupDialog({

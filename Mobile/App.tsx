@@ -17,7 +17,8 @@ import { PageScreen, SheetScreen } from './src/kit/pages'
 import { ChatScreen } from './src/ChatScreen'
 import { Connect } from './src/Connect'
 import { Button } from './src/Controls'
-import { FileScreen } from './src/FileScreen'
+import { FileScreen, fileTitle } from './src/FileScreen'
+import { PictureScreen } from './src/files/PictureScreen'
 import { NotificationTest } from './src/NotificationTest'
 import { hearLinks } from './src/links'
 import { MovingScreen } from './src/moving/MovingScreen'
@@ -112,11 +113,12 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
         {/* Going back is a swipe from the edge: anywhere else, it replies to a message. */}
         <Stack.Screen name="Chat" component={ChatScreen} options={({ route }) => ({ title: route.params.name, headerBackButtonDisplayMode: 'minimal', fullScreenGestureEnabled: false })} />
         <Stack.Screen name="Call" component={CallScreen} options={{ title: '', presentation: 'modal' }} />
-        <Stack.Screen name="File" component={FileScreen} options={({ route }) => ({ title: route.params.path.split('/').at(-1) ?? '', headerBackButtonDisplayMode: 'minimal' })} />
+        <Stack.Screen name="File" component={FileScreen} options={({ route }) => ({ title: fileTitle(route.params), headerBackButtonDisplayMode: 'minimal' })} />
+        <Stack.Screen name="Pictures" component={PictureScreen} options={{ title: '', presentation: 'fullScreenModal' }} />
         <Stack.Screen name="Computer" component={ComputerScreen} options={({ route }) => ({ title: `${route.params.name}’s Computer`, headerBackButtonDisplayMode: 'minimal', gestureEnabled: false })} />
         <Stack.Screen name="Browser" component={BrowserScreen} options={({ route }) => ({ title: `${route.params.name}’s Browser`, headerBackButtonDisplayMode: 'minimal' })} />
         <Stack.Screen name="Page" component={PageScreen as never} options={{ title: '', headerBackButtonDisplayMode: 'minimal' }} />
-        <Stack.Screen name="Sheet" component={SheetScreen as never} options={({ route }) => ({ headerShown: false, presentation: 'formSheet', sheetAllowedDetents: route.params.fits ? 'fitToContents' : [1], sheetGrabberVisible: route.params.fits, contentStyle: { backgroundColor: theme.window } })} />
+        <Stack.Screen name="Sheet" component={SheetScreen as never} options={({ route }) => ({ headerShown: false, presentation: route.params.isFull ? 'fullScreenModal' : 'formSheet', sheetAllowedDetents: route.params.fits ? 'fitToContents' : [1], sheetGrabberVisible: route.params.fits, contentStyle: { backgroundColor: theme.window } })} />
         <Stack.Screen name="Trials" component={TrialsScreen} options={{ title: 'Trials', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="Tailscale" component={TailscaleScreen} options={{ title: 'Tailscale', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="PhoneAccess" component={PhoneAccessScreen} options={{ title: 'What Bots Can Use', headerBackButtonDisplayMode: 'minimal' }} />

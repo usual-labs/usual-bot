@@ -12,21 +12,12 @@ import { describeError } from '@/gateway/errors'
 import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
 import type { ShellUI } from '@/features/shell/ShellContext'
 import { useShortcut } from '@/features/shell/useShortcuts'
-import { local } from '@/lib/storage'
+import { formatNotes, formatTitles, keepFormat, keptFormat, secretsNote } from '@/features/thread/exportWords'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { type ChatExportFormat, chatExportFormats, exportChat, exportFileName, exportMimeTypes, exportUnavailable, offersExport } from '@/model/chat/chatExport'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
-
-const formatKey = 'exportFormat'
-
-const formatTitles: Record<ChatExportFormat, string> = { markdown: 'Markdown', html: 'Web Page (HTML)', json: 'JSON' }
-const formatNotes: Record<ChatExportFormat, string> = {
-  markdown: 'Plain text with headings, for notes apps and editors.',
-  html: 'A page any browser opens.',
-  json: 'Every message and tool call, for other apps to read.'
-}
 
 export function askExportChat(shell: ShellUI, gateway: GatewayModel, contact: Contact, thread: ChatThread) {
   shell.showDialog((close) => <ExportChatSheet gateway={gateway} contact={contact} thread={thread} close={close} />)
@@ -42,10 +33,7 @@ export function useExportShortcut(shell: ShellUI, gateway: GatewayModel, contact
 
 function ExportChatSheet({ gateway, contact, thread, close }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; close: () => void }) {
   useModel(thread)
-  const [format, setFormat] = useState<ChatExportFormat>(() => {
-    const kept = local.get(formatKey)
-    return chatExportFormats.includes(kept as ChatExportFormat) ? (kept as ChatExportFormat) : 'markdown'
-  })
+  const [format, setFormat] = useState(keptFormat)
   // On for every export, unless you turn it off for this one: a chat can hold keys pasted into it.
   const [hidesSecrets, setHidesSecrets] = useState(true)
   const [exporting, setExporting] = useState(false)
@@ -79,7 +67,7 @@ function ExportChatSheet({ gateway, contact, thread, close }: { gateway: Gateway
           value={format}
           onValueChange={(value) => {
             setFormat(value as ChatExportFormat)
-            local.set(formatKey, value)
+            keepFormat(value as ChatExportFormat)
             setProblem(null)
           }}
         >
@@ -89,11 +77,7 @@ function ExportChatSheet({ gateway, contact, thread, close }: { gateway: Gateway
         </RadioGroup>
       </SheetSection>
       <SheetSection
-        footer={
-          hidesSecrets
-            ? 'Hermes masks the keys, tokens and passwords it recognises. Read the file before you share it: it may miss some.'
-            : 'The file has everything in the chat, keys and passwords included.'
-        }
+        footer={secretsNote(hidesSecrets)}
       >
         <div className="flex items-center justify-between gap-3">
           <Label htmlFor={secretsId} className="font-normal">

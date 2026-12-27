@@ -35,7 +35,7 @@ it('signs in, and answers what a Bot asks before it runs a command', async () =>
   // An app, not a web page: the gateway checks a page's Origin against its own address.
   expect(network.dialled[0]).toEqual({ url: 'ws://100.101.102.103:9119/api/ws?ticket=ticket', origin: 'usualbot://app' })
 
-  const box = await screen.findByPlaceholderText('Message Scout')
+  const box = await screen.findByPlaceholderText('Ask Scout')
   await waitFor(() => expect(gateway.called('session.resume')).toHaveLength(1))
   await fireEvent.changeText(box, 'Clean up')
   await fireEvent.press(await screen.findByLabelText('Send'))

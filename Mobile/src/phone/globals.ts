@@ -19,3 +19,8 @@ const headers = Headers.prototype as unknown as { getSetCookie?: () => string[] 
 headers.getSetCookie ??= function (this: Headers) {
   return this.get('set-cookie')?.split(/,\s*(?=[^;,\s=]+=)/) ?? []
 }
+
+
+// The language you read in, which the web's voice settings ask the browser for.
+const { navigator } = globalThis as { navigator?: { language?: string } }
+if (navigator && !navigator.language) Object.defineProperty(navigator, 'language', { value: Intl.DateTimeFormat().resolvedOptions().locale, configurable: true })

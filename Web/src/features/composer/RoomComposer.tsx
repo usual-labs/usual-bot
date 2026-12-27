@@ -5,12 +5,12 @@
  * have no queue or call.
  */
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
-import { approvalPlaceholder } from '@/features/composer/approvalKeys'
 import { ChatDropZone } from '@/features/composer/ChatDropZone'
 import { useComposerState } from '@/features/composer/composerState'
 import { BarSlot } from '@/features/composer/ComposerBars'
 import { ConnectionNotice } from '@/features/composer/ConnectionNotice'
 import { MessageBox } from '@/features/composer/MessageBox'
+import { roomCantSend, roomPlaceholder } from '@/features/composer/placeholder'
 import { pageSelection, selectionQuote } from '@/features/composer/selectionReply'
 import { roomSkillCommands, type Mention } from '@/features/composer/slash'
 import { useShell } from '@/features/shell/ShellContext'
@@ -86,17 +86,8 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
   })
 
   const approval = room.approvals[0]
-  const placeholder = approval ? approvalPlaceholder : (room.settings?.routing ?? 'everyone') === 'everyone' ? 'Ask everyone, or @ one Bot' : 'Ask the room, or @ one Bot'
-  const online = gateway.linkState.kind === 'online'
-  const cantSend = room.canSend
-    ? null
-    : gateway.isDemo
-      ? 'Rooms in the demo don’t take messages. Connect your own gateway to talk to a room.'
-      : !online
-        ? `${contact.name} is reconnecting. What you wrote stays here; send it once it’s back.`
-        : room.driverRunning
-          ? 'The room is still loading. What you wrote stays here.'
-          : 'The gateway’s room service isn’t running, so Bots won’t answer. What you wrote stays here.'
+  const placeholder = roomPlaceholder(room)
+  const cantSend = roomCantSend(room, contact.name, gateway)
 
   const attaches = takesFiles(room)
   return (

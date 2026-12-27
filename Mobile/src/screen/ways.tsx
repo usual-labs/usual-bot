@@ -1,11 +1,12 @@
 /** The ways in to a Bot's computer and its browser, shown only for a Bot that has them. */
 import { useEffect } from 'react'
-import { Pressable, StyleSheet } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import type { AppModel } from '@/model/AppModel'
+import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
-import { useApp } from '@/model/react'
+import { useApp, useThread } from '@/model/react'
 import { MediaHub } from '@/model/screen/mediaHub'
 import { Tally } from '@/model/watch/watch'
 import { base64Of } from '../phone/base64'
@@ -33,7 +34,13 @@ export function phoneHub(app: AppModel): MediaHub {
   return hub
 }
 
-/** Asks whether this Bot has either, once per opened chat and again when the gateway is back. */
+/** The reply that's running uses such a tool right now. */
+function isUsing(thread: ChatThread | null, test: (tool: string) => boolean): boolean {
+  const last = thread?.state.isRunning ? thread.state.items.at(-1)?.content : undefined
+  return last?.kind === 'activity' && last.steps.some((step) => step.state === 'running' && test(step.name))
+}
+
+/** Whether this Bot has a computer or a browser to watch, and is using it. Asked as its chat opens, and again when the gateway is back. */
 export function useBotScreens(gateway: GatewayModel | null, contact: Contact | null | undefined) {
   const app = useApp()
   const canHave = gateway !== null && contact != null && !gateway.isDemo
@@ -45,16 +52,24 @@ export function useBotScreens(gateway: GatewayModel | null, contact: Contact | n
     void screen?.refresh()
     void browser?.refresh()
   }, [screen, browser, isOnline])
-  return { hasComputer: screen?.hasScreen === true, hasBrowser: browser?.isAvailable === true }
+  const thread = useThread(contact?.id)
+  return {
+    computer: screen?.hasScreen ? { isWorking: isUsing(thread, (tool) => tool === 'computer_use') } : null,
+    browser: browser?.isAvailable ? { isWorking: isUsing(thread, (tool) => tool.startsWith('browser')) } : null
+  }
 }
 
-export function HeaderButton({ symbol, label, onPress }: { symbol: string; label: string; onPress: () => void }) {
+export function HeaderButton({ symbol, label, isInUse = false, onPress }: { symbol: string; label: string; /** The Bot is using it now. */ isInUse?: boolean; onPress: () => void }) {
   const theme = useTheme()
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} style={styles.button}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={isInUse ? { text: 'In use' } : undefined} hitSlop={6} style={styles.button}>
       <Symbol name={symbol} size={22} color={theme.ink} />
+      {isInUse && <View style={[styles.dot, { backgroundColor: theme.online }]} />}
     </Pressable>
   )
 }
 
-const styles = StyleSheet.create({ button: { minWidth: 38, minHeight: 36, alignItems: 'center', justifyContent: 'center' } })
+const styles = StyleSheet.create({
+  button: { minWidth: 38, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', right: 4, bottom: 3, width: 9, height: 9, borderRadius: 5 }
+})

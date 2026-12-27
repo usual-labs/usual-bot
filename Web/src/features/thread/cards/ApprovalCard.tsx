@@ -14,7 +14,7 @@ import { useShell } from '@/features/shell/ShellContext'
 import { approvalHeading, type ApprovalKind, plainDescription } from '@/model/chat/approvalWords'
 import type { ApprovalChoice } from '@/model/chat/prompts'
 import { CardButton, CardCode, CardNote, CardSurface, CardTitle } from '@/features/thread/cards/Card'
-import { approvalExplanation, approvalTitles, isWider } from '@/features/thread/cards/cardWords'
+import { approvalExplanation, approvalScope, approvalTitles, isWider } from '@/features/thread/cards/cardWords'
 
 /** What the card shows of an approval: a chat's `ApprovalPrompt`, or a room member's. */
 export interface ApprovalShown {
@@ -27,21 +27,6 @@ export interface ApprovalShown {
 
 /** The key that picks a choice while its card waits and the message box is empty: only the two safe answers, so a stray digit never allows more than this once. */
 export const approvalKeys: Partial<Record<string, ApprovalChoice>> = { Enter: 'once', '1': 'once', '2': 'deny' }
-
-/** The line under the buttons for a choice that covers more than this once. */
-function scope(choice: ApprovalChoice, kind: ApprovalKind, agentName: string): string | null {
-  const command = kind === 'command'
-  switch (choice) {
-    case 'session':
-      return command ? '“Allow in this chat” covers commands like this one until the chat ends.' : '“Allow in this chat” covers it until the chat ends.'
-    case 'always':
-      return command ? `“Always allow” covers commands like this one in every chat with ${agentName}.` : `“Always allow” saves it as a rule for ${agentName}.`
-    case 'once':
-      return command ? null : '“Allow once” lasts until the sandbox is switched off.'
-    default:
-      return null
-  }
-}
 
 const icons = { command: SquareTerminal, folder: Folder, site: Globe }
 
@@ -107,7 +92,7 @@ export function ApprovalCard({
       {/* What each wider allow covers, on every layout. Each button's description says the same. */}
       <div aria-hidden="true" className="flex flex-col gap-0.5">
         {[...order].reverse().flatMap((choice) => {
-          const line = scope(choice, kind, agentName)
+          const line = approvalScope(choice, kind, agentName)
           return line ? [<p key={choice} className="text-[12.5px] text-secondary-ink">{line}</p>] : []
         })}
       </div>

@@ -4,18 +4,19 @@
  * `WorkingRow`, ReplyTimeLine.swift's `ReplyElapsed` and ResultLine.swift's `ReportPeek`: the quiet lines between messages.
  */
 import { ChevronRight, Circle, CircleCheck, CircleDashed, ListChecks, LoaderCircle, type LucideIcon } from 'lucide-react'
-import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
+import { createContext, type ReactNode, useContext, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import type { Contact } from '@/model/contact'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Helper, Todo } from '@/model/chat/liveActivity'
-import { shownSeconds, spokenSeconds } from '@/model/chat/replyTime'
 import type { ToolStep } from '@/model/chat/transcriptItem'
 import { cn } from '@/lib/utils'
 import { current, duration, activityLine, symbol as stepsSymbol, verb } from '@/features/thread/activitySummary'
 import type { WorkingWords } from '@/features/thread/transcriptRows'
 import { HelperLine } from '@/features/thread/HelperRows'
+import { peekOf } from '@/features/thread/lineWords'
 import { MessageMarkdown } from '@/features/thread/MessageText'
+import { useReplyElapsed } from '@/features/thread/replyElapsed'
 
 /** The Bot this conversation is with, for its working avatar; `null` in a room. */
 export const ChatContactContext = createContext<Contact | null>(null)
@@ -86,30 +87,6 @@ export function CommandOutput({ text }: { text: string }) {
   )
 }
 
-const peekLines = 8
-/** Helpers write paragraphs on one line each, so lines alone don't keep the peek short. */
-const peekCharacters = 700
-
-/** The start of `text` the peek shows, or `text` itself when it's short enough to show whole. Cut at a line, or at a word when the first line alone runs long. */
-export function peekOf(text: string): string {
-  const lines = text.split('\n')
-  if (!(lines.length > peekLines + 2 || [...text].length > peekCharacters + 200)) return text
-  const kept: string[] = []
-  let characters = 0
-  for (const line of lines.slice(0, peekLines)) {
-    if (kept.length > 0 && characters + line.length > peekCharacters) break
-    kept.push(line)
-    characters += line.length + 1
-  }
-  let peek = kept.join('\n')
-  if (peek.length > peekCharacters) {
-    const cut = peek.slice(0, peekCharacters)
-    const space = cut.lastIndexOf(' ')
-    peek = (space > 0 ? cut.slice(0, space) : cut) + '…'
-  }
-  return peek
-}
-
 /** A report's first lines, fading out, with Show All under them, so a long one doesn't scroll in a box of its own inside the chat. */
 export function ReportPeek({ text, style }: { text: string; style: 'code' | 'markdown' }) {
   const [all, setAll] = useState(false)
@@ -149,26 +126,6 @@ export function WorkingRow({ words }: { words: WorkingWords }) {
       )}
     </span>
   )
-}
-
-/** Seconds between updates of the running reply's time. */
-const pace = 5000
-
-/**
- * How long the running reply has gone, after the working words: "· 25s". It moves on every few
- * seconds, not every second. The first few go unsaid: a time starting at 0 reads as a stalled clock.
- */
-export function useReplyElapsed(since: number | null): { text: string; spoken: string } | null {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (since === null) return
-    setNow(Date.now())
-    const timer = setInterval(() => setNow(Date.now()), pace)
-    return () => clearInterval(timer)
-  }, [since])
-  if (since === null) return null
-  const seconds = (now - since) / 1000
-  return seconds >= pace / 1000 ? { text: `· ${shownSeconds(seconds)}`, spoken: spokenSeconds(seconds) } : null
 }
 
 /** While it runs, only the newest steps, so the line grows by a few rows at most. */

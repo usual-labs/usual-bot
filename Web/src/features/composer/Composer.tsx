@@ -11,12 +11,12 @@
 import { useEffect, useRef } from 'react'
 import { botAccent } from '@/features/composer/accent'
 import { composerAccessories } from '@/features/composer/accessories'
-import { approvalPlaceholder } from '@/features/composer/approvalKeys'
 import { ChatDropZone } from '@/features/composer/ChatDropZone'
 import { type ComposerBar, ComposerBars, ComposerFloor, composerFrameRoom } from '@/features/composer/ComposerBars'
 import { composerShown, type ComposerState, useComposerState } from '@/features/composer/composerState'
 import { ConnectionNotice, useConnectionNoticed } from '@/features/composer/ConnectionNotice'
 import { MessageBox } from '@/features/composer/MessageBox'
+import { composerPlaceholder } from '@/features/composer/placeholder'
 import { QueuedMessages } from '@/features/composer/QueuedMessages'
 import { RewindConfirmation } from '@/features/composer/RewindConfirmation'
 import { editingLabel } from '@/features/composer/rewind'
@@ -27,7 +27,8 @@ import '@/features/composer/ChatModelSection'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShell } from '@/features/shell/ShellContext'
 import { useShortcut } from '@/features/shell/useShortcuts'
-import { PlanLimitNotice, usePlanLimitShown } from '@/features/usage/PlanLimits'
+import { usePlanLimitShown } from '@/features/usage/dismissedLimits'
+import { PlanLimitNotice } from '@/features/usage/PlanLimits'
 import { cn } from '@/lib/utils'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { isPasted } from '@/model/chat/pastedText'
@@ -78,16 +79,6 @@ function ChatComposer({ gatewayId, contactId }: { gatewayId: string; contactId: 
 function editLabel(thread: ChatThread, item: TranscriptItem): string {
   const isLast = item.id === thread.lastSent?.id
   return (isLast ? null : thread.rewindUnavailable) ?? editingLabel(thread.rewindCost(item))
-}
-
-/** What the empty box says: what a message would do now. Short, as a Bot's name can be long and a phone's box narrow. */
-export function composerPlaceholder(thread: ChatThread, agentName: string): string {
-  // The word the gateway's capsule, the chat's header and the profile use meanwhile.
-  if (!thread.isAttached) return thread.canHold ? 'Connecting… Messages wait to send' : 'Connecting…'
-  if (thread.approvals.length > 0) return approvalPlaceholder
-  if (thread.questionTheBoxAnswers) return `Answer ${agentName}`
-  if (thread.state.isRunning) return `Tell ${agentName} more`
-  return `Ask ${agentName}`
 }
 
 function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; thread: ChatThread; draft: DraftEntry; contact: Contact }) {

@@ -76,5 +76,5 @@ export function TalkButton({ isListening, onStart, onStop, onSend, onCancel, onH
 }
 
 const styles = StyleSheet.create({
-  button: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginVertical: 7 }
+  button: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }
 })

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { orderedBars } from '@/features/composer/ComposerBars'
-import { composerPlaceholder } from '@/features/composer/Composer'
+import { composerPlaceholder } from '@/features/composer/placeholder'
 import type { ChatThread } from '@/model/chat/ChatThread'
 
 const kinds = (list: string[], phone: boolean) => orderedBars(list.map((kind) => ({ kind })), phone).map((bar) => bar.kind)

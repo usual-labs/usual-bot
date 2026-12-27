@@ -25,7 +25,13 @@ const light = {
   /** The NEW line, the unread pill and a swipe to Read. */
   newLine: '#1f5fd6',
   snooze: '#5856d6',
-  pin: '#c93400'
+  pin: '#c93400',
+  /** What a jump went to, and what Find matched. */
+  foundFill: '#fff3bf',
+  foundBorder: '#f2c94c',
+  /** A merged pull request or a done issue, and one in progress. */
+  merged: '#8250df',
+  inProgress: '#e09b00'
 }
 export const darkTheme: typeof light = {
   window: '#101010',
@@ -48,7 +54,11 @@ export const darkTheme: typeof light = {
   selection: '#2a2a2a',
   newLine: '#5b95f5',
   snooze: '#7d7aff',
-  pin: '#ff9230'
+  pin: '#ff9230',
+  foundFill: '#3d3410',
+  foundBorder: '#8a7320',
+  merged: '#a371f7',
+  inProgress: '#f5c36b'
 }
 
 export type Theme = typeof light

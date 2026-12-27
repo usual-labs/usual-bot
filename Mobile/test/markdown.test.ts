@@ -1,6 +1,6 @@
 /** The view that draws replies has colours of its own for a light page: one we don't set is unreadable in the dark. */
 import '../src/phone/globals'
-import { markdownStyle } from '../src/Message'
+import { markdownStyle } from '../src/chat/markdownStyle'
 import { darkTheme } from '../src/theme'
 
 type Sections = Record<string, Record<string, unknown>>

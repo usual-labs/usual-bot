@@ -9,25 +9,27 @@ import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { useHeaderHeight } from '@react-navigation/elements'
 import { PageView } from './PageView'
 import { download } from './phone/api'
-import type { Screens } from './screens'
+import type { GatewayFile, Screens } from './screens'
 import { Symbol } from './Symbol'
 import { useTheme } from './theme'
 
 /** A file a message names: got from the gateway, then shown, or shared if the phone can't show it. */
 export function FileScreen({ route, navigation }: NativeStackScreenProps<Screens, 'File'>) {
-  const { path, gatewayId, profile, sessionId } = route.params
-  const name = path.split('/').at(-1) ?? path
+  const { params } = route
+  const here = 'uri' in params ? params.uri : null
+  const name = fileTitle(params)
   const theme = useTheme()
   const header = useHeaderHeight()
   const insets = useSafeAreaInsets()
-  const [uri, setURI] = useState<string | null>(null)
+  const [uri, setURI] = useState<string | null>(here)
   const [problem, setProblem] = useState<string | null>(null)
 
   useEffect(() => {
+    if ('uri' in params) return
     let left = false
     const ms = stopwatch()
     const kind = extensionOf(name)
-    getFile(gatewayId, path, name, profile, sessionId).then(
+    getFile(params, name).then(
       (file) => {
         watch('file.got', { kind, kb: Math.round(file.size / 1024), ms: ms() })
         if (!left) setURI(file.uri)
@@ -40,7 +42,7 @@ export function FileScreen({ route, navigation }: NativeStackScreenProps<Screens
     return () => {
       left = true
     }
-  }, [gatewayId, path, name, profile, sessionId])
+  }, [params, name])
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -61,7 +63,10 @@ export function FileScreen({ route, navigation }: NativeStackScreenProps<Screens
   )
 }
 
-async function getFile(gatewayId: string, path: string, name: string, profile: string, sessionId: string | null): Promise<File> {
+export const fileTitle = (params: Screens['File']) => ('uri' in params ? params.name : (params.path.split('/').at(-1) ?? params.path))
+
+/** Always from the gateway: a Bot writes over its own files. */
+async function getFile({ gatewayId, path, profile, sessionId }: GatewayFile, name: string): Promise<File> {
   const folder = new Directory(Paths.cache, 'opened')
   if (!folder.exists) folder.create()
   return download(gatewayId, path, profile, sessionId, new File(folder, name))

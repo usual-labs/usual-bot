@@ -3,8 +3,9 @@
  * iPhone trial (`Mobile/`) says the same.
  */
 import type { BotAnswer, BotAsk } from '@/model/chat/botTalk'
+import type { Helper } from '@/model/chat/liveActivity'
 import type { HelperReport, ProcessReport } from '@/model/chat/resultReports'
-import { duration } from '@/features/thread/activitySummary'
+import { doing, duration } from '@/features/thread/activitySummary'
 
 const listFormat = new Intl.ListFormat(undefined, { type: 'conjunction' })
 
@@ -64,4 +65,48 @@ export function answerTitle(answer: BotAnswer, name: string): string {
 export function answersTitle(answers: readonly BotAnswer[]): string {
   const failed = answers.filter((answer) => answer.outcome.kind !== 'answered').length
   return failed === 0 ? `${answers.length} Bots answered` : `${answers.length - failed} of ${answers.length} Bots answered`
+}
+
+export const helperState: Record<Helper['status'], string> = { running: 'Working', done: 'Finished', failed: 'Failed', stopped: 'Stopped' }
+
+/** What it's doing now, from the tool it used last. */
+export function helperStep(helper: Helper): string | null {
+  return helper.tool ? [doing(helper.tool), helper.detail].filter(Boolean).join(' · ') : null
+}
+
+/** A turn's helpers in one line. */
+export function helpersLine(helpers: readonly Helper[]): string {
+  const running = helpers.filter((helper) => helper.status === 'running')
+  const failed = helpers.filter((helper) => helper.status === 'failed').length
+  const ended = helpers.length - running.length - failed
+  let line = running.length === 0 ? (helpers.length === 1 ? '1 helper finished' : `${helpers.length} helpers finished`) : running.length === 1 ? '1 helper working' : `${running.length} helpers working`
+  if (running.length > 0 && ended > 0) line += ` · ${ended} finished`
+  if (failed > 0) line += ` · ${failed} failed`
+  const tool = running[running.length - 1]?.tool
+  if (tool) line += ` · ${doing(tool)}`
+  return line
+}
+
+const peekLines = 8
+/** Helpers write paragraphs on one line each, so lines alone don't keep the peek short. */
+const peekCharacters = 700
+
+/** The start of `text` the peek shows, or `text` itself when it's short enough to show whole. Cut at a line, or at a word when the first line alone runs long. */
+export function peekOf(text: string): string {
+  const lines = text.split('\n')
+  if (!(lines.length > peekLines + 2 || [...text].length > peekCharacters + 200)) return text
+  const kept: string[] = []
+  let characters = 0
+  for (const line of lines.slice(0, peekLines)) {
+    if (kept.length > 0 && characters + line.length > peekCharacters) break
+    kept.push(line)
+    characters += line.length + 1
+  }
+  let peek = kept.join('\n')
+  if (peek.length > peekCharacters) {
+    const cut = peek.slice(0, peekCharacters)
+    const space = cut.lastIndexOf(' ')
+    peek = (space > 0 ? cut.slice(0, space) : cut) + '…'
+  }
+  return peek
 }

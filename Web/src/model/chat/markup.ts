@@ -74,6 +74,13 @@ export class Markup {
   }
 }
 
+/** "Picture with 2 pins: 1, the button is cut off. 2, no note yet." */
+export function spokenPicture(markup: Markup): string {
+  if (markup.pins.length === 0) return markup.strokes.length === 0 ? 'Picture, not marked yet' : 'Picture with drawing'
+  const pins = markup.pins.map((pin, index) => `${index + 1}, ${pin.note === '' ? 'no note yet' : pin.note}`)
+  return `Picture with ${markup.pins.length === 1 ? '1 pin' : `${markup.pins.length} pins`}: ${pins.join('. ')}`
+}
+
 /** A marked-up picture's name: its own, as PNG when it was one and JPEG otherwise. */
 export function markedName(name: string): { name: string; png: boolean } {
   const dot = name.lastIndexOf('.')

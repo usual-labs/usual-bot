@@ -23,6 +23,7 @@ jest.mock('react-native-reanimated', () => {
     useHandler: () => ({ context: {}, doDependenciesDiffer: false }),
     useComposedEventHandler: () => () => {},
     setGestureState: () => {},
+    makeMutable: (value) => ({ value }),
     useSharedValue: (value) => useRef({ value }).current,
     useAnimatedStyle: (style) => style(),
     useReducedMotion: () => false,
@@ -114,6 +115,8 @@ jest.mock('react-native-webview', () => ({ WebView: () => null }))
 jest.mock('expo-image-picker', () => ({ UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' } }))
 jest.mock('expo-document-picker', () => ({}))
 jest.mock('expo-clipboard', () => ({}))
+jest.mock('expo-audio', () => ({ setAudioModeAsync: async () => {}, useAudioPlayer: () => ({ play() {}, pause() {}, seekTo: async () => {} }), useAudioPlayerStatus: () => ({ playing: false, currentTime: 0, duration: 0 }) }))
+jest.mock('@react-native-community/slider', () => () => null)
 jest.mock('expo-video', () => ({ useVideoPlayer: () => null, VideoView: () => null }))
 jest.mock('expo-web-browser', () => ({}))
 jest.mock('expo-image-manipulator', () => ({}))

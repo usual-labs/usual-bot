@@ -138,18 +138,9 @@ async function upload(room: RoomThread, file: Attachment, link: Link, cache: Fil
 
 /** A file's bytes: from this browser when it has them, else from the gateway. Files of 4 MB or less are kept while the page is open. */
 export async function roomFileData(room: RoomThread, file: RoomFile): Promise<Blob> {
-  const cache = cacheOf(room)
-  const known = cache.downloaded.get(file.attachmentId)
-  if (known) return await known
-  const link = room.context.link()
-  if (!link) throw new Disconnected()
-  const result = await link.request(
-    'groups.attachment.download',
-    { room_id: room.roomId, event_id: file.eventId, attachment_id: file.attachmentId },
-    transferTimeout(file.size)
-  )
-  const encoded = str(field(result, 'data_base64'))
-  if (encoded === undefined) throw new InvalidResponse()
+  const known = await keptRoomFile(room, file)
+  if (known) return known
+  const encoded = await readRoomFile(room, file)
   let binary: string
   try {
     binary = atob(encoded)
@@ -159,11 +150,30 @@ export async function roomFileData(room: RoomThread, file: RoomFile): Promise<Bl
   const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0))
   const data = new Blob([bytes], { type: file.mime })
   // Images are what's shown again; the cache holds the small ones a scroll comes back to.
-  if (bytes.length <= 4_000_000) cache.downloaded.set(file.attachmentId, data)
+  if (bytes.length <= 4_000_000) keepRoomFile(room, file.attachmentId, data)
   return data
 }
 
-/** The demo: a file the room already has, by attachment ID. */
+/** What you sent from here, or read before. */
+export async function keptRoomFile(room: RoomThread, file: RoomFile): Promise<Blob | undefined> {
+  return cacheOf(room).downloaded.get(file.attachmentId)
+}
+
+/** A file from the gateway, in base64. */
+export async function readRoomFile(room: RoomThread, file: RoomFile): Promise<string> {
+  const link = room.context.link()
+  if (!link) throw new Disconnected()
+  const result = await link.request(
+    'groups.attachment.download',
+    { room_id: room.roomId, event_id: file.eventId, attachment_id: file.attachmentId },
+    transferTimeout(file.size)
+  )
+  const encoded = str(field(result, 'data_base64'))
+  if (encoded === undefined) throw new InvalidResponse()
+  return encoded
+}
+
+/** A file the room has here already, by attachment ID: the demo's, or one that was read. */
 export function keepRoomFile(room: RoomThread, attachmentId: string, data: Blob | Promise<Blob>) {
   cacheOf(room).downloaded.set(attachmentId, data)
 }

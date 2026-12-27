@@ -1,0 +1,138 @@
+/** A chat with a Bot: what's been said, the reply being written, and the message box. */
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { announce } from '@/components/announce'
+import { composerShown } from '@/features/composer/composerState'
+import { useChatPreferences } from '@/features/settings/chatPreferences'
+import type { MessageRef } from '@/features/shell/messageRef'
+import { appearedAnnouncement, type WaitingCards } from '@/features/thread/announcements'
+import { receivedCount } from '@/features/thread/NewMessagesPill'
+import { cardsIndex, widgetSuccession } from '@/features/thread/transcriptRows'
+import type { ChatThread } from '@/model/chat/ChatThread'
+import { type Contact, profileOf } from '@/model/contact'
+import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useModel } from '@/model/observable'
+import { readAloudModel } from '@/model/voice/readAloud'
+import { Cards, Failure } from '../cards/Cards'
+import { ChatBox } from '../composer/ChatBox'
+import { showChatPictures } from '../files/gallery'
+import { Files, type FileSource } from '../files/source'
+import { useChatActions } from './actions'
+import { FindBars } from './FindBars'
+import { Frame } from './Frame'
+import { Bots, TheBot, WaitingAsks } from './Lines'
+import { type Place, PlaceContext } from './place'
+import { Row } from './Row'
+import { type ChatRow, chatRows, chatSaid, newLineOf } from './rows'
+import { EmptyChat, Loading, LoadFailed, Quiet } from './Start'
+import { useCardsAfter, useChatFinder, useTarget, useVisit } from './visit'
+import { type WidgetChat, Widgets } from './Widget'
+
+const nothing: ChatRow[] = []
+
+export interface ChatProps {
+  gateway: GatewayModel
+  contact: Contact
+  /** A message to go to. */
+  item: number | undefined
+  link: MessageRef | undefined
+  taken: () => void
+  /** What the buttons at the top need of the chat. */
+  onPlace: (place: Place) => void
+}
+
+export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }: ChatProps & { thread: ChatThread }) {
+  // A reply's words come apart from the rest of the chat (`StreamSignal`).
+  useModel(thread.streaming)
+  const { advancedView } = useChatPreferences()
+  const { id, name } = contact
+  const { items, failure, replyTimes, isRunning } = thread.state
+  const load = thread.transcriptLoad
+  const isReady = thread.phase === 'ready' || items.length > 0
+
+  const { isOpen, returnTo } = useVisit(gateway, id, isReady, () => thread.opened())
+  const hasAll = () => thread.hasFullHistory
+  const { finder, marks } = useChatFinder(items, hasAll)
+  const { target, onJumped } = useTarget({ finder, items, item, link, returnTo, isWhole: thread.phase === 'ready' && thread.hasFullHistory, taken })
+  useEffect(() => composerShown(gateway.id, id), [gateway, id])
+  useEffect(() => () => readAloudModel.stopIn(`${gateway.id}\u0000${id}`), [gateway, id])
+
+  // MARK: What waits on you
+
+  const waiting: WaitingCards = { approvals: thread.approvals.length, questions: thread.questions.length, secrets: thread.secrets.length, vault: thread.vaultPrompts.length, connections: thread.connection ? 1 : 0 }
+  const cardsAt = cardsIndex(items, useCardsAfter(thread.needsYou, items, load))
+  const waitingBefore = useRef(waiting)
+  useEffect(() => {
+    // It may be out of sight, or VoiceOver elsewhere in the chat.
+    const words = appearedAnnouncement(waitingBefore.current, waiting, name)
+    if (words) announce(words)
+    waitingBefore.current = waiting
+  })
+
+  // MARK: The rows
+
+  const newLine = newLineOf(thread, thread.readableItems())
+  const isForABot = isRunning && thread.turnIsForABot
+  const said = useMemo(() => chatSaid({ items, load, advanced: advancedView, newLine, cardsAt, failure, times: replyTimes, isForABot }), [items, load, advancedView, newLine, cardsAt, failure, replyTimes, isForABot])
+  const rows = isOpen ? chatRows(thread, said, cardsAt, advancedView) : nothing
+  const received = useMemo(() => receivedCount(items), [items])
+
+  // MARK: What the rows share
+
+  const actions = useChatActions(gateway, contact, thread)
+  const place = useMemo<Place>(() => ({ gateway, contact, thread, room: null, actions, finder, marks }), [gateway, contact, thread, actions, finder, marks])
+  useEffect(() => onPlace(place), [onPlace, place])
+  const files = useFiles(place, thread.sessionId ?? contact.chatId ?? null)
+  const { turnsEnded } = thread
+  const widgets = useMemo<WidgetChat>(() => ({ send: (words) => thread.sendFromWidget(words), turnsEnded, succession: widgetSuccession(items) }), [thread, turnsEnded, items])
+  const { waitingAsks } = thread
+  const asksKey = [...waitingAsks].join('\n')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const asks = useMemo(() => waitingAsks, [asksKey])
+  const special = useCallback((row: Extract<ChatRow, { kind: 'cards' | 'failure' }>) => (row.kind === 'cards' ? <Cards /> : <Failure failure={row.failure} />), [])
+
+  const header =
+    rows.length > 0 ? (
+      thread.banner && <Quiet>{thread.banner}</Quiet>
+    ) : thread.phase === 'failed' ? (
+      <LoadFailed words={thread.failure ?? `${name}’s chat didn’t load.`} retry={() => void thread.open()} />
+    ) : thread.phase === 'loading' ? (
+      <Loading name={name} since={thread.loadingSince} />
+    ) : (
+      isOpen && !isRunning && <EmptyChat contact={contact} send={(words) => thread.send(words)} />
+    )
+
+  return (
+    <PlaceContext.Provider value={place}>
+      <Files.Provider value={files}>
+        <Widgets.Provider value={widgets}>
+          <Bots.Provider value={gateway.contacts}>
+            <WaitingAsks.Provider value={asks}>
+              <TheBot.Provider value={contact}>
+                <Frame chat={id} load={load} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} target={target} onJumped={onJumped} marks={marks} header={header} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <ChatBox onSent={sent} />} />
+              </TheBot.Provider>
+            </WaitingAsks.Provider>
+          </Bots.Provider>
+        </Widgets.Provider>
+      </Files.Provider>
+    </PlaceContext.Provider>
+  )
+}
+
+/** Where a chat's files come from: its Bot's own on the gateway, or pictures you sent from here. */
+function useFiles({ gateway, contact, thread, finder }: Place, sessionId: string | null): FileSource {
+  const isOnline = gateway.linkState.isOnline
+  const profile = profileOf(contact)
+  const { name } = contact
+  return useMemo(() => {
+    const source: FileSource = {
+      gatewayId: gateway.id,
+      isDemo: gateway.isDemo,
+      isOnline,
+      profile,
+      sessionId,
+      sentImages: thread?.sentImages,
+      openPicture: (path, whose) => showChatPictures({ source, items: finder.items(), name, path, profile: whose, go: (item) => finder.go(item) })
+    }
+    return source
+  }, [gateway, isOnline, profile, name, sessionId, thread, finder])
+}

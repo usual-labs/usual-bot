@@ -6,7 +6,7 @@ import { chatWarningText, limitName, parseModelOptions, planLimitWarning, type M
 import { newer, PlanLimitOverview, planFrom, sameLogin } from '@/model/usage/PlanLimitOverview'
 import { UsageOverview } from '@/model/usage/UsageOverview'
 import { combineReports, dailyUsage, emptyReport, parseUsageReport, reportTotal, startOfDay, type UsageReport } from '@/model/usage/usageReport'
-import { addingDismissed } from '@/features/usage/PlanLimits'
+import { addingDismissed } from '@/features/usage/dismissedLimits'
 import { demoUsageReport, noise } from '@/demo/profileUsage'
 import { FakeLink } from '../model/fakes'
 

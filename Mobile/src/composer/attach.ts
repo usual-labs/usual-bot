@@ -1,6 +1,6 @@
 /**
- * Where a message's files come from: the photo library, the camera, Files, or what was copied. Each
- * stays a file on the phone, read only as it's sent.
+ * Where a message's files come from: the photo library, the camera, a scan, Files, or what was
+ * copied. Each stays a file on the phone, read only as it's sent.
  */
 import * as Clipboard from 'expo-clipboard'
 import * as DocumentPicker from 'expo-document-picker'
@@ -9,9 +9,10 @@ import * as ImagePicker from 'expo-image-picker'
 import { uuid } from '@/gateway/json'
 import { extensionOf } from '@/features/files/fileKind'
 import { stopwatch, watch } from '@/model/watch/watch'
-import type { PhoneAttachment } from './attached'
+import { native } from '../../modules/phone-parts'
+import { attachment, type PhoneAttachment } from './attached'
 
-export type Source = 'photos' | 'camera' | 'files' | 'paste'
+export type Source = 'photos' | 'camera' | 'scan' | 'files' | 'paste'
 
 const inWords: Record<Source, () => Promise<Array<{ uri: string; name: string }>>> = {
   photos: () => picked(ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos', 'livePhotos'], allowsMultipleSelection: true, selectionLimit: 10, quality: 0.85, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible })),
@@ -19,6 +20,9 @@ const inWords: Record<Source, () => Promise<Array<{ uri: string; name: string }>
     const { granted } = await ImagePicker.requestCameraPermissionsAsync()
     if (!granted) throw new Error('The camera is off for Usual Bot Trial. Turn it on in Settings › Apps › Usual Bot Trial, then try again.')
     return picked(ImagePicker.launchCameraAsync({ mediaTypes: ['images', 'videos'], quality: 0.85, videoMaxDuration: 60 }))
+  },
+  async scan() {
+    return (await native?.scanDocument()) ?? []
   },
   async files() {
     const { assets } = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true })
@@ -43,11 +47,6 @@ function nameFor(uri: string, name: string | null | undefined, otherwise: string
   const ending = extensionOf(uri)
   const base = name?.replace(/\.[^.]+$/, '') || otherwise
   return `${base}.${ending === 'jpeg' ? 'jpg' : ending}`
-}
-
-export function attachment(uri: string, name: string): PhoneAttachment {
-  // Expo's file is a `Blob` in all that sending one asks of it.
-  return { id: uuid(), name, uri, data: new File(uri) as unknown as Blob }
 }
 
 /** Asks for files. None when you changed your mind; throws with what to do when the phone said no. */

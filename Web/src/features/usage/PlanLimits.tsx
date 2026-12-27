@@ -10,8 +10,7 @@
  * numbers can be minutes old, and a fallback model may still answer.
  */
 import { OctagonX, TriangleAlert, X } from 'lucide-react'
-import { useEffect, useSyncExternalStore } from 'react'
-import { local } from '@/lib/storage'
+import { useEffect } from 'react'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
@@ -19,6 +18,7 @@ import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { isUsedUp, type PlanLimit, type PlanLimitWarning, roomWarningText } from '@/model/usage/planLimit'
 import type { PlanLimitOverview } from '@/model/usage/PlanLimitOverview'
 import { ProfileSection } from '@/features/profile/ProfileParts'
+import { dismissLimit, usePlanLimitShown } from '@/features/usage/dismissedLimits'
 
 const list = new Intl.ListFormat(undefined, { type: 'conjunction' })
 
@@ -77,37 +77,6 @@ function resetIn(ms: number): [number, Intl.RelativeTimeFormatUnit] {
 
 // MARK: - The notice above the message box
 
-const dismissedKey = 'dismissedPlanLimits'
-const listeners = new Set<() => void>()
-
-function dismissed(): string[] {
-  const value = local.get(dismissedKey)
-  return typeof value === 'string' ? value.split('\n').filter(Boolean) : []
-}
-
-/** The newest keys only: a key stops mattering once its limit resets. */
-export function addingDismissed(key: string, keys: string[]): string[] {
-  return [...keys.slice(-19), key]
-}
-
-function dismiss(key: string) {
-  local.set(dismissedKey, addingDismissed(key, dismissed()).join('\n'))
-  for (const listener of listeners) listener()
-}
-
-/** Whether `warning`'s strip shows: there is one, and ✕ hasn't hidden it. */
-export function usePlanLimitShown(warning: PlanLimitWarning | null): boolean {
-  const keys = useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    () => local.get(dismissedKey) ?? ''
-  )
-  if (!warning) return false
-  return isUsedUp(warning.limit) || !String(keys).split('\n').includes(warning.dismissKey)
-}
-
 /** The strip itself, for a chat (`chatWarningText`) or a room (`roomWarningText`). */
 export function PlanLimitNotice({ warning, text }: { warning: PlanLimitWarning; text: string }) {
   const shown = usePlanLimitShown(warning)
@@ -123,7 +92,7 @@ export function PlanLimitNotice({ warning, text }: { warning: PlanLimitWarning; 
           type="button"
           aria-label="Hide this warning"
           className="grid size-[22px] shrink-0 cursor-pointer place-items-center rounded-full text-secondary-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          onClick={() => dismiss(warning.dismissKey)}
+          onClick={() => dismissLimit(warning.dismissKey)}
         >
           <X className="size-3" aria-hidden="true" />
         </button>

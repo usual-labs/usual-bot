@@ -18,6 +18,16 @@ export function Button({ title, onPress, prominent = false, disabled = false, fi
   )
 }
 
+/** A button's look, for what opens a menu: iOS's menu takes the tap itself. */
+export function ButtonFace({ title }: { title: string }) {
+  const theme = useTheme()
+  return (
+    <View style={[styles.button, { backgroundColor: theme.pane, borderColor: theme.border }]}>
+      <Text style={[styles.title, { color: theme.ink }]}>{title}</Text>
+    </View>
+  )
+}
+
 export function Field(props: TextInputProps & { label: string }) {
   const theme = useTheme()
   const { label, ...input } = props

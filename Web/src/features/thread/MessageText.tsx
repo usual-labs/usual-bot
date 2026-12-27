@@ -21,24 +21,13 @@ import { MediaView } from '@/features/thread/Media'
 import { messageBlocks, namedFiles } from '@/features/thread/markdownBlocks'
 import { withMath } from '@/features/thread/mathText'
 import { ReplyTable } from '@/features/thread/ReplyTable'
+import { decodedPath, linkParts, safeLink } from '@/features/thread/textLinks'
 import { cn } from '@/lib/utils'
 import { type DetectedItem, detected, detectedParts } from '@/model/chat/detectedText'
 
 // Single dollars stay money: "$5 to $10" is a price far more often than maths in a chat. The
 // Mac's own rules for `$…$`, `\(…\)` and `\[…\]` rewrite those into `$$` first (`withMath`).
 const math = createMathPlugin({ singleDollarTextMath: false })
-
-/** Only these open, in a new tab; anything else stays words. */
-export function safeLink(href: string | undefined): string | null {
-  if (!href) return null
-  try {
-    const url = new URL(href, 'https://invalid.example/')
-    if (url.origin === 'https://invalid.example') return null
-    return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? url.href : null
-  } catch {
-    return null
-  }
-}
 
 function Link({ href, children }: ComponentProps<'a'>) {
   const safe = safeLink(href)
@@ -55,15 +44,6 @@ function Link({ href, children }: ComponentProps<'a'>) {
  * as a link to open, as the page doesn't load other sites' pictures (its Content-Security-Policy
  * keeps a reply from telling a website you read it).
  */
-/** A picture's path as written, decoded where it can be: `50%off.png` isn't an escape, and mustn't throw. */
-export function decodedPath(source: string): string {
-  try {
-    return decodeURI(source)
-  } catch {
-    return source
-  }
-}
-
 function Picture({ src, alt }: ComponentProps<'img'>) {
   const source = typeof src === 'string' ? src : ''
   if (source.startsWith('/')) return <MediaView path={decodedPath(source)} />
@@ -142,30 +122,6 @@ export const MessageBody = memo(function MessageBody({ text, place, spokenTexts,
   })
   return <div className="flex min-w-0 flex-col gap-2">{parts.length > 0 ? parts : <Fragment />}</div>
 })
-
-/**
- * Port of Links.swift's `detect`: only what reads as an address, `https://…`, `www.…` or
- * `name@host`. A file name such as `README.md` isn't a web site (`.md` is a country's domain).
- */
-const linkPattern = /\b(?:https?:\/\/|www\.)[^\s<>"'`]+[^\s<>"'`.,;:!?)\]}]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/gi
-
-export type TextPart = { kind: 'text'; text: string } | { kind: 'link'; text: string; href: string }
-
-/** `text` split into words and the addresses in them, each with where it opens. */
-export function linkParts(text: string): TextPart[] {
-  const parts: TextPart[] = []
-  let last = 0
-  for (const match of text.matchAll(linkPattern)) {
-    const at = match.index ?? 0
-    if (at > last) parts.push({ kind: 'text', text: text.slice(last, at) })
-    const words = match[0]
-    const href = words.includes('@') && !words.includes('/') ? `mailto:${words}` : words.startsWith('www.') ? `https://${words}` : words
-    parts.push({ kind: 'link', text: words, href })
-    last = at + words.length
-  }
-  if (last < text.length) parts.push({ kind: 'text', text: text.slice(last) })
-  return parts
-}
 
 /** Your own words: plain, with the addresses in them as links, and with what `items` finds in them to click. */
 export function PlainText({ text, items = noItems }: { text: string; items?: readonly DetectedItem[] }) {

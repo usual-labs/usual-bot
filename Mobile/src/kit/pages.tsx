@@ -4,8 +4,8 @@
  */
 import { useNavigation } from '@react-navigation/native'
 import { createNativeStackNavigator, type NativeStackNavigationOptions, type NativeStackNavigationProp, type NativeStackScreenProps } from '@react-navigation/native-stack'
-import { createContext, type ReactNode, useContext, useLayoutEffect, useMemo } from 'react'
-import { Pressable, Text } from 'react-native'
+import { createContext, type ReactNode, useContext, useLayoutEffect, useMemo, useState } from 'react'
+import { Pressable, ScrollView, Text, useWindowDimensions } from 'react-native'
 import { watch } from '@/model/watch/watch'
 import { navigation } from '../navigation'
 import { Symbol } from '../Symbol'
@@ -16,10 +16,12 @@ export interface Page {
   /** For the log: which page, without a Bot's name in it. */
   name: string
   render: (close: () => void) => ReactNode
+  /** A sheet over the whole screen, with no swiping it away: a finger draws on this one. */
+  isFull?: boolean
   options?: NativeStackNavigationOptions
 }
 
-export type PageScreens = { Page: { id: number }; Sheet: { id: number; fits: boolean } }
+export type PageScreens = { Page: { id: number }; Sheet: { id: number; fits: boolean; isFull?: boolean } }
 
 const pages = new Map<number, Page>()
 let next = 1
@@ -33,7 +35,7 @@ function keep(page: Page): number {
 /** What's on `page`, over the rest: a sheet you swipe away. `fits` makes it as tall as what's in it. */
 export function openSheet(page: Page, fits = false) {
   watch('sheet.opened', { name: page.name })
-  if (navigation.isReady()) navigation.navigate('Sheet', { id: keep(page), fits })
+  if (navigation.isReady()) navigation.navigate('Sheet', { id: keep(page), fits, isFull: page.isFull })
 }
 
 export function usePages() {
@@ -57,7 +59,23 @@ const Inside = createNativeStackNavigator<PageScreens>()
 /** The sheet a page is in: its first page, and closing it. */
 const InSheet = createContext<{ first: number; close: () => void } | null>(null)
 
-export function SheetScreen({ route, navigation: here }: NativeStackScreenProps<PageScreens, 'Sheet'>) {
+export function SheetScreen(props: NativeStackScreenProps<PageScreens, 'Sheet'>) {
+  return props.route.params.fits ? <FittedSheet {...props} /> : <PagedSheet {...props} />
+}
+
+/** As tall as its page, up to most of the screen; past that the page scrolls. It has no bar of its own: a stack inside has no height to fit to. */
+function FittedSheet({ route, navigation: here }: NativeStackScreenProps<PageScreens, 'Sheet'>) {
+  const window = useWindowDimensions()
+  const [height, setHeight] = useState(320)
+  const most = window.height * 0.85
+  return (
+    <ScrollView style={{ height: Math.min(height, most) }} scrollEnabled={height > most} onContentSizeChange={(_, tall) => setHeight(tall)} keyboardShouldPersistTaps="handled">
+      {pages.get(route.params.id)?.render(() => here.goBack())}
+    </ScrollView>
+  )
+}
+
+function PagedSheet({ route, navigation: here }: NativeStackScreenProps<PageScreens, 'Sheet'>) {
   const theme = useTheme()
   const sheet = useMemo(() => ({ first: route.params.id, close: () => here.goBack() }), [route.params.id, here])
   return (

@@ -1,0 +1,58 @@
+/** Pictures full size, over everything: which ones, and which to start at. A chat's pictures are the web's own list of them. */
+import type { File } from 'expo-file-system'
+import { type ChatPicture, type MemberOf, pictureCaption, pictureIndex, picturesIn, spokenPicture } from '@/features/pictures/chatPictures'
+import { fileName } from '@/features/thread/mediaSource'
+import type { TranscriptItem } from '@/model/chat/transcriptItem'
+import { watch } from '@/model/watch/watch'
+import { navigation } from '../navigation'
+import { type PictureSource, pictureOf } from './pictureOf'
+import { type FileSource, getFile } from './source'
+
+export interface ShownPicture {
+  id: string
+  name: string
+  load: () => Promise<PictureSource>
+  /** On this phone, to share or keep. */
+  file: () => Promise<File>
+  caption: string
+  spoken: string
+  /** Goes to the message it's in. */
+  show: (() => void) | null
+}
+
+const galleries = new Map<number, { pictures: ShownPicture[]; start: number }>()
+let next = 1
+
+export const galleryOf = (id: number) => galleries.get(id)
+
+export function showPictures(pictures: ShownPicture[], start: number) {
+  if (!navigation.isReady()) return
+  // The one before has gone.
+  galleries.clear()
+  const id = next++
+  galleries.set(id, { pictures, start })
+  watch('pictures.opened', { count: pictures.length })
+  navigation.navigate('Pictures', { id })
+}
+
+/** The picture at `path` among `items`' others, or alone when it isn't one of them. */
+export function showChatPictures({ source, items, name, memberOf, path, profile, go }: { source: FileSource; items: readonly TranscriptItem[]; name: string; memberOf?: MemberOf; path: string; profile: string | null; go: (item: number) => void }) {
+  const found = picturesIn(items, memberOf)
+  const start = pictureIndex(found, path, profile)
+  const pictures: ChatPicture[] = start === null ? [{ id: 'opened', path, name: fileName(path), profile, author: null, date: null, itemId: null }] : found
+  showPictures(
+    pictures.map((picture, index) => {
+      const own = { ...source, profile: picture.profile ?? source.profile }
+      return {
+        id: picture.id,
+        name: picture.name,
+        load: () => pictureOf(own, picture.path),
+        file: () => getFile(own, picture.path),
+        caption: pictureCaption(picture, index, pictures.length, name),
+        spoken: spokenPicture(picture, index, pictures.length, name),
+        show: picture.itemId === null ? null : () => go(picture.itemId!)
+      }
+    }),
+    start ?? 0
+  )
+}
