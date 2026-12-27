@@ -1,5 +1,5 @@
 /**
- * New Bot, as the shell opens it (+ › New Bot…, ⌘K, ⌃⌘N); `onCreated` opens the new Bot's chat.
+ * New Bot, as the shell opens it (+ › New Bot, ⌘K, ⌃⌘N); `onCreated` opens the new Bot's chat.
  * The sheet itself is NewBot.tsx's.
  */
 import { NewBotSheet } from '@/features/profile/NewBot'

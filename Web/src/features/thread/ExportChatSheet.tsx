@@ -32,7 +32,7 @@ export function askExportChat(shell: ShellUI, gateway: GatewayModel, contact: Co
   shell.showDialog((close) => <ExportChatSheet gateway={gateway} contact={contact} thread={thread} close={close} />)
 }
 
-/** ⌃⇧⌘E (Ctrl+Alt+Shift+E elsewhere), File ▸ Export Chat… on the Mac, while a Bot Chat is on screen. */
+/** ⌃⇧⌘E (Ctrl+Alt+Shift+E elsewhere), File ▸ Export Chat on the Mac, while a Bot Chat is on screen. */
 export function useExportShortcut(shell: ShellUI, gateway: GatewayModel, contact: Contact, thread: ChatThread) {
   useShortcut('exportChat', () => {
     if (!offersExport(gateway, thread)) return false

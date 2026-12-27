@@ -104,14 +104,14 @@ function GatewayList({ app }: { app: AppModel }) {
             </Button>
           ) : (
             <Button type="button" variant="outline" size="sm" disabled={!app.canAddGateway} onClick={() => changeGateway(() => app.addGateway())}>
-              Sign In…
+              Sign In
             </Button>
           )}
         </SettingsRow>
       ))}
       <SettingsActions>
         <Button type="button" variant="outline" size="sm" disabled={!app.canAddGateway} onClick={() => changeGateway(() => app.addGateway())}>
-          Add Gateway…
+          Add Gateway
         </Button>
         {app.isDemo && <span className="text-[13px] text-secondary-ink">The demo’s gateways are made up.</span>}
       </SettingsActions>
@@ -155,7 +155,7 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
         {/* The address (and name) as a code, so the iPhone needn't type it. */}
         <SettingsActions>
           <Button type="button" variant="outline" size="sm" onClick={() => setAddsPhone(true)}>
-            Add iPhone…
+            Add iPhone
           </Button>
         </SettingsActions>
         <AddPhoneDialog gateway={summary} open={addsPhone} onOpenChange={setAddsPhone} />
@@ -168,7 +168,7 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
       <SettingsSection title="Sign Out" footer={signOutNote}>
         <SettingsActions>
           <Button type="button" variant="destructive" size="sm" onClick={() => setSigningOut(true)}>
-            Sign Out…
+            Sign Out
           </Button>
         </SettingsActions>
         <SignOutDialog app={app} gatewayId={gateway.id} name={gatewayName(summary)} open={signingOut} onOpenChange={setSigningOut} />

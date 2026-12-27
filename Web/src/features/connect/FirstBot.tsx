@@ -220,7 +220,7 @@ export function FirstBotView({ gateway, created }: { gateway: GatewayModel; crea
             <>
               <div className="flex items-center gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={choosePicture}>
-                  Choose Picture…
+                  Choose Picture
                 </Button>
                 <Button type="button" variant="outline" size="sm" className="ml-auto" disabled={nameProblem !== null} onClick={() => setIsEditing(false)}>
                   Done

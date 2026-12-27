@@ -10,6 +10,7 @@ import { ContextMenuEntries, separator } from '@/components/menu'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { clickCloses } from '@/features/pictures/chatPictures'
+import { usePageZoom } from '@/features/shell/menuBar'
 import type { ShownTable } from '@/features/thread/ReplyTable'
 import { tableZoomHome, tableZooms } from '@/features/thread/tableTools'
 
@@ -25,6 +26,7 @@ export function TableViewer({ table, close }: { table: ShownTable; close: () => 
   }, [])
   const zoomIn = () => setLevel((current) => Math.min(current + 1, tableZooms.length - 1))
   const zoomOut = () => setLevel((current) => Math.max(current - 1, 0))
+  usePageZoom({ in: zoomIn, out: zoomOut, reset: () => setLevel(tableZoomHome) })
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     if (!event.metaKey && !event.ctrlKey) return

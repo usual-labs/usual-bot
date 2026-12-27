@@ -46,7 +46,7 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
       <SettingsSection title="Hermes Cloud">
         <SettingsRow label="Sign in to Nous to see your Cloud machines.">
           <Button type="button" variant="outline" size="sm" disabled={!isOnline} onClick={() => askHermes({ message: 'Sign in to Nous Portal so you can list my Hermes Cloud machines.' })}>
-            Ask Hermes…
+            Ask Hermes
           </Button>
         </SettingsRow>
       </SettingsSection>
@@ -100,7 +100,7 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
               disabled={cloud.adding !== null || !cloud.canAdd || !isOnline}
               onClick={() => (machine.state === 'asleep' ? setConfirming(machine) : add(machine))}
             >
-              {machine.state === 'asleep' ? 'Add…' : 'Add'}
+              Add
             </Button>
           )
         }

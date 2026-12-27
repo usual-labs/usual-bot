@@ -47,7 +47,7 @@ export function presetTitle(preset: SchedulePreset): string {
     case 'interval':
       return 'Interval'
     case 'once':
-      return 'Once, in…'
+      return 'Once'
     case 'custom':
       return 'Custom'
   }

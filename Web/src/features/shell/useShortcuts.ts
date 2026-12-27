@@ -5,6 +5,7 @@
  * (the thread its Stop, the composer its Dictate) the same way.
  */
 import { useEffect, useRef, useState } from 'react'
+import { pageMenu } from '@/features/shell/menuBar'
 import { chatNumber, combosOf, holdsNumberKey, isAppleKeyboard, isPlain, matches, numberKey, type ShortcutId, shortcuts } from '@/features/shell/keyboard'
 import { desktop } from '@/lib/desktop'
 import { pushToTalkChoices } from '@/model/voice/pushToTalkKey'
@@ -29,10 +30,12 @@ export function useShortcut(id: ShortcutId, handler: ShortcutHandler, enabled = 
     const list = registry.get(id) ?? []
     list.push(entry)
     registry.set(id, list)
+    pageMenu.setListening(id, true)
     return () => {
       const left = (registry.get(id) ?? []).filter((item) => item !== entry)
       if (left.length) registry.set(id, left)
       else registry.delete(id)
+      pageMenu.setListening(id, left.length > 0)
     }
   }, [id, enabled])
 }
@@ -92,8 +95,11 @@ export function useDesktopCommands() {
   useEffect(() => {
     if (!desktop) return
     return desktop.onCommand((command) => {
-      if (!(command in shortcuts) || isModalOpen()) return
-      run(command as ShortcutId, new KeyboardEvent('keydown'))
+      if (pageMenu.picked(command) || isModalOpen()) return
+      const [id, number] = command.split(':')
+      if (!(id in shortcuts)) return
+      // A chat by its place reads as ⌘ and that digit.
+      run(id as ShortcutId, new KeyboardEvent('keydown', number ? { key: number, code: `Digit${number}`, metaKey: true } : undefined))
     })
   }, [])
 }

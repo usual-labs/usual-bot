@@ -55,6 +55,7 @@ const trials: DesktopTrials = {
 const bridge: DesktopBridge = {
   version: 1,
   onCommand: (handler) => listen('desktop:command', handler),
+  setMenu: (state) => ipcRenderer.send('desktop:menu', state),
   setBadge: (count) => ipcRenderer.send('desktop:badge', count),
   setAppearance: (choice) => ipcRenderer.send('desktop:appearance', choice),
   notify: (notification) => ipcRenderer.send('desktop:notify', notification),

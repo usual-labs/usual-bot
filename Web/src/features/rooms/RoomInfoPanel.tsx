@@ -1,6 +1,6 @@
 /**
  * Port of UsualUI/Room/RoomInfo.swift (`RoomPanel`): who's in the room and which model each answers
- * with, who answers a message that names nobody, the room's purpose and notes, and Room Settings…,
+ * with, who answers a message that names nobody, the room's purpose and notes, and Room Settings,
  * Change Members…, Rename Room… and Delete Room…. Members answer with their Bot's default model; it
  * changes from the Bot's own chat (Make Default), which a member's row opens.
  *

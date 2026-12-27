@@ -122,7 +122,7 @@ function PushSection({ gateway, device, choices }: { gateway: GatewayModel; devi
       body = (
         <>
           <SettingsNote tone="ink">Your gateway doesn’t have the Usual Bot plugin yet. It’s what sends notifications to this browser while Usual Bot is closed.</SettingsNote>
-          {pluginButton('Install the Plugin…')}
+          {pluginButton('Install the Plugin')}
         </>
       )
       break
@@ -130,7 +130,7 @@ function PushSection({ gateway, device, choices }: { gateway: GatewayModel; devi
       body = (
         <>
           <SettingsNote tone="ink">{`Your gateway’s Usual Bot plugin is older than ${webPushSince}, the first to send notifications to browsers. Update it to get them here while Usual Bot is closed.`}</SettingsNote>
-          {pluginButton('Update the Plugin…')}
+          {pluginButton('Update the Plugin')}
         </>
       )
       break

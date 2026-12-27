@@ -11,6 +11,7 @@ import { type ChatFinder, useChatFinder } from '@/features/thread/chatFinder'
 import { chatKeeps } from '@/model/chat/chatKeeps'
 import type { PinnedMessage } from '@/model/chat/pinnedMessage'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useShortcut } from '@/features/shell/useShortcuts'
 import { useModel } from '@/model/observable'
 import { isDesktop } from '@/lib/desktop'
 
@@ -70,6 +71,9 @@ export function ChatFindingBars({ gateway, contactId, isRoom }: { gateway: Gatew
 
 /** Find in the open chat: the words, how many messages hold them, and the way through them. Return goes further back, ⇧Return forward; Escape or Done closes it. */
 function FindBar({ finder, isRoom, partial }: { finder: ChatFinder; isRoom: boolean; partial: boolean }) {
+  // Only while finding: otherwise ⌘G is the browser's own.
+  useShortcut('findNext', () => finder.step(1))
+  useShortcut('findPrevious', () => finder.step(-1))
   const field = useRef<HTMLInputElement>(null)
   const title = isRoom ? 'Find in this room' : 'Find in this chat'
   const requests = finder.focusRequests

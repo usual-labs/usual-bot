@@ -139,7 +139,8 @@ export function MessageBox(props: MessageBoxProps) {
       box.setSelectionRange(at, at)
     })
   }
-  useShortcut('openEditor', () => (document.activeElement === field.current ? openEditor() : false), editorAt === null)
+  // The key is this box's while you type in it; File › Open in Editor is for the chat's box anyway.
+  useShortcut('openEditor', (event) => (document.activeElement === field.current || !event.isTrusted ? openEditor() : false), editorAt === null)
 
   const pick = (item: Suggestion) => {
     replaceText(complete(text, item))

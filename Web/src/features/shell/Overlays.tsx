@@ -7,6 +7,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui'
 import { X } from 'lucide-react'
 import { type ReactNode, useRef } from 'react'
 import { IconButton } from '@/components/IconButton'
+import { useCountsAsSheet } from '@/components/sheets'
 import { useShellNavigation } from '@/features/shell/navigation'
 import type { ShellRoute } from '@/features/shell/routes'
 import { useShell } from '@/features/shell/ShellContext'
@@ -33,6 +34,7 @@ function Overlay({
   children: ReactNode
 }) {
   const content = useRef<HTMLDivElement>(null)
+  useCountsAsSheet()
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>

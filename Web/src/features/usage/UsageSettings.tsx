@@ -109,8 +109,7 @@ function GatewayUsage({ gateway }: { gateway: GatewayModel }) {
     body = (
       <ProfileSection footer={<Notes usage={usage} gateway={gateway} />}>
         <div className="relative flex flex-col gap-1 px-3.5 py-3 pr-10">
-          <p className="text-[15px] font-semibold text-ink">No usage yet</p>
-          <p className="text-[13.5px] text-secondary-ink">No Bot used any tokens in the last {usage.period} days.</p>
+          <p className="text-[15px] font-semibold text-ink">No usage in the last {usage.period} days</p>
           <RefreshMark shown={usage.isRefreshing} />
         </div>
       </ProfileSection>

@@ -48,7 +48,7 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
       extra={
         !plugin && (
           <Button type="button" variant="ghost" size="sm" className="text-danger" onClick={() => setRemoving(true)}>
-            Remove…
+            Remove
           </Button>
         )
       }

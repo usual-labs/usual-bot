@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useCountsAsSheet } from "@/components/sheets"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
@@ -33,6 +34,7 @@ function DialogOverlay({
   className,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+  useCountsAsSheet()
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"

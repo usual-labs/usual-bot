@@ -169,7 +169,7 @@ function ScannerDialog({ open, onOpenChange, found, picture }: { open: boolean; 
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => choosePicture(picture)}>
-            Read Code from Picture…
+            Read Code from Picture
           </Button>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel

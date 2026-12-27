@@ -1,7 +1,7 @@
 /**
  * Port of UsualUI/Room/NewRoomSheet.swift: starts a room, with the Bots in it and a name, which
  * defaults to theirs. The gateway seats two to six Bots. The shell keeps it mounted and opens it
- * from + › New Room…, ⌘K and its key; `onCreated` opens the new room (its contact ID, `room:<id>`).
+ * from + › New Room, ⌘K and its key; `onCreated` opens the new room (its contact ID, `room:<id>`).
  */
 import { Check, Circle } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'

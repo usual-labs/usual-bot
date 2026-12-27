@@ -44,6 +44,7 @@ import {
   saveFile,
   shareFile,
 } from "@/features/files/fileActions";
+import { usePageZoom } from "@/features/shell/menuBar";
 import { useShellNavigation } from "@/features/shell/navigation";
 import { useShell } from "@/features/shell/ShellContext";
 import {
@@ -217,6 +218,12 @@ export function PictureViewer({
     setZoom((current) => zoomedTo(current, current.scale * zoomStep));
   const zoomOut = () =>
     setZoom((current) => zoomedTo(current, current.scale / zoomStep));
+
+  usePageZoom({
+    in: zoomIn,
+    out: zoomOut,
+    reset: () => setZoom(fullSize),
+  });
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     const command = event.metaKey || event.ctrlKey;

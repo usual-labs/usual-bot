@@ -22,6 +22,7 @@ import { parseRoute, routeContactId, routeGatewayId, routeHasPanel, type ShellRo
 import { ShellProvider, useShellState } from '@/features/shell/ShellContext'
 import { ShortcutsSheet } from '@/features/shell/ShortcutsSheet'
 import { usePanelWidths } from '@/features/shell/SidePanel'
+import { useMenuCommands } from '@/features/shell/menuCommands'
 import { UpdateWatch } from '@/features/shell/updates'
 import { useDesktopCommands, useOptionHeld, useShortcut, useShortcutListener, useTypingFocus } from '@/features/shell/useShortcuts'
 import { BotEditorHost } from '@/features/profile/BotEditing'
@@ -115,16 +116,18 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   useTypingFocus()
   useShortcut('search', () => shell.setPalette(!shell.palette))
   useShortcut('newBot', () => shell.newBot())
-  useShortcut('newRoom', () => (bots >= 2 ? shell.newRoom() : false))
+  useShortcut('newRoom', () => shell.newRoom(), bots >= 2)
   useShortcut('settings', () => navigation.openSettings())
   useShortcut('library', () => openLibrary(shell, gateway))
   useShortcut('keyboardShortcuts', () => shell.setShortcutsSheet(true))
-  useShortcut('details', () => (openChat ? navigation.toggleDetails() : false))
-  useShortcut('terminal', () => (openIsBot && !isPhone && advancedView ? shell.setTerminalShown(!shell.terminalShown) : false))
-  useShortcut('toggleSidebar', () => (isPhone ? false : shell.toggleSidebar()))
+  useShortcut('details', () => navigation.toggleDetails(), openChat !== null)
+  useShortcut('terminal', () => shell.setTerminalShown(!shell.terminalShown), openIsBot && !isPhone && advancedView)
+  useShortcut('toggleSidebar', () => shell.toggleSidebar(), !isPhone)
   useShortcut('routines', () => navigation.openRoutines())
   // File ▸ Open in New Window: a key in Usual Bot Desktop only (keyboard.ts).
-  useShortcut('openInNewWindow', () => (openChat && !isPhone ? openChatWindow(gateway.id, openChat) : false))
+  useShortcut('openInNewWindow', () => openChat !== null && openChatWindow(gateway.id, openChat), openChat !== null && !isPhone)
+  // With no chat open, Find is Search (⌘K).
+  useShortcut('findInChat', () => shell.setPalette(true), openChat === null)
   useShortcut('previousChat', () => step(-1))
   useShortcut('nextChat', () => step(1))
   useShortcut('goToChat', (event) => {
@@ -133,6 +136,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
     if (!id) return false
     navigation.openContact(id)
   })
+  useMenuCommands({ app, gateway, shell, openChat, order, isPhone })
   function step(by: number): void | false {
     // From the address as it is now: a key pressed again before the page caught up steps on from there.
     const current = routeContactId(parseRoute(window.location.pathname))

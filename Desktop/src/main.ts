@@ -16,7 +16,7 @@ import { PageIPC } from './fromPage.js'
 import { startHandOff } from './handOff.js'
 import { Keychain } from './keychain.js'
 import { startMac } from './mac/start.js'
-import { buildMenu } from './menu.js'
+import { MenuBar } from './menu.js'
 import { recentPages } from './pageAddress.js'
 import { askForPage } from './pagePrompt.js'
 import { grantPagePermissions } from './permissions.js'
@@ -121,10 +121,21 @@ async function run(log: LogFile) {
   )
   startHandOff(ipc)
   startBridge({ origin: door.origin, hidden: launch.hidden, keychain, reveal: (window) => all.reveal(window) })
-  const showMenu = () =>
-    buildMenu(all, {
-      current: door.page,
-      recent: settings.get().pages ?? [],
+  const loadScreensFrom = (page: string | null) => {
+    door.page = page
+    settings.set({ page, ...(page === null ? {} : { pages: recentPages(page, settings.get().pages ?? []) }) })
+    menuBar.build()
+    all.reload()
+  }
+  const menuBar = new MenuBar(
+    all,
+    {
+      get current() {
+        return door.page
+      },
+      get recent() {
+        return settings.get().pages ?? []
+      },
       choose: loadScreensFrom,
       showTrials: () => all.openTrials(),
       showPanel: () => mac.panel.show(),
@@ -133,14 +144,9 @@ async function run(log: LogFile) {
         all.openTrials()
       },
       ask: () => void askForPage(all.front(), door.page ?? settings.get().pages?.[0] ?? '').then((address) => address !== null && loadScreensFrom(address))
-    })
-  const loadScreensFrom = (page: string | null) => {
-    door.page = page
-    settings.set({ page, ...(page === null ? {} : { pages: recentPages(page, settings.get().pages ?? []) }) })
-    showMenu()
-    all.reload()
-  }
-  showMenu()
+    },
+    ipc
+  )
   all.createMain()
   startSamples()
 
