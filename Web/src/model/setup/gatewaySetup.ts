@@ -27,7 +27,8 @@ export class SetupProblem extends Error {}
 export const setupWords = {
   notSetupCode: 'That isn’t a Usual Bot setup code.',
   invalid: 'That doesn’t look like a gateway address.',
-  noCode: 'No code in that picture. Try one showing the whole code.'
+  noCode: 'No code in that picture. Try one showing the whole code.',
+  demo: 'The demo doesn’t connect to Hermes.'
 }
 
 /**
@@ -177,7 +178,7 @@ export class GatewaySetups extends Observable {
     const setup = this.offer
     if (!setup) return
     this.offer = null
-    if (this.app.isDemo) return this.showProblem('The demo doesn’t connect to Hermes.')
+    if (this.app.isDemo) return this.showProblem(setupWords.demo)
     const choice = setupChoice(this.app, setup)
     if (choice.kind === 'switchTo') this.app.switchTo(choice.id)
     if (choice.kind === 'add') {

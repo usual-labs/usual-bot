@@ -1,3 +1,5 @@
+import type { DesktopVoice } from '../../../Web/shared/desktopSpeech.js'
+
 /** The helper's lines (Desktop/helper/Sources/HelperCore/Lines.swift), as they arrive on its standard output. */
 export interface HelperReply {
   id?: number
@@ -16,6 +18,21 @@ export interface HelperReply {
   canAsk?: boolean
   touchID?: boolean
   ms?: number
+  token?: number
+  hears?: boolean
+  speech?: string
+  words?: string
+  endsUtterance?: boolean
+  ended?: boolean
+  domain?: string
+  code?: number
+  reason?: string
+  /** Base64. */
+  pcm?: string
+  rate?: number
+  language?: string
+  languages?: Array<{ tag: string; name: string }>
+  voices?: DesktopVoice[]
 }
 
 /** Cuts what was read into whole lines and reads each; what isn't JSON is left out. */

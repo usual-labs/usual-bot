@@ -5,7 +5,7 @@ import { barCount, contrast, readableOn, syllable, trayBarHeight, trayClock, tra
 import { CallClock } from '@/model/voice/callClock'
 import type { CallSession } from '@/model/voice/callSession'
 
-const session = (more: Record<string, unknown> = {}) => ({ call: null, engine: null, problem: null, wantsSettings: false, clock: new CallClock(), ...more }) as unknown as CallSession
+const session = (more: Record<string, unknown> = {}) => ({ call: null, engine: null, problem: null, wantsSettings: false, hasOwn: false, cameFromGateway: false, clock: new CallClock(), ...more }) as unknown as CallSession
 const on = (kind: string, more: Record<string, unknown> = {}) => ({ phase: { kind }, muted: false, notice: null, ...more })
 
 describe('the call tray', () => {
@@ -30,9 +30,22 @@ describe('the call tray', () => {
   it('says what’s wrong, a failure first, and offers only what can help', () => {
     expect(trayLine(session())).toBeNull()
     // GPT-Live can't run: another engine, not another try.
-    expect(trayLine(session({ problem: 'No sign-in', wantsSettings: true }))).toEqual({ text: 'No sign-in', tryAgain: false, useGateway: true })
-    expect(trayLine(session({ problem: 'Lost', engine: 'gateway' }))).toEqual({ text: 'Lost', tryAgain: true, useGateway: false })
+    expect(trayLine(session({ problem: 'No sign-in', wantsSettings: true }))).toEqual({ text: 'No sign-in', tryAgain: false, useGateway: true, useOnDevice: false })
+    expect(trayLine(session({ problem: 'Lost', engine: 'gateway' }))).toEqual({ text: 'Lost', tryAgain: true, useGateway: false, useOnDevice: false })
     expect(trayLine(session({ engine: 'gateway', call: on('listening', { notice: 'notHeard' }) }))).toMatchObject({ tryAgain: false, useGateway: false })
+  })
+
+  it('offers this device’s speech and the gateway’s as ways on, where the device has its own', () => {
+    const own = (more: Record<string, unknown>) => trayLine(session({ hasOwn: true, ...more }))
+    expect(own({ problem: 'Lost', engine: 'gateway' })).toMatchObject({ useOnDevice: true, useGateway: false })
+    expect(own({ problem: 'Off', engine: 'onDevice' })).toMatchObject({ useOnDevice: false, useGateway: false })
+    expect(own({ problem: 'Off', engine: 'onDevice', cameFromGateway: true })).toMatchObject({ useGateway: true })
+    expect(own({ engine: 'onDevice', call: on('listening', { notice: 'notHeard', hearingLanguage: 'Swedish (Sweden)' }) })).toEqual({
+      text: 'No words heard in Swedish (Sweden). Check the language in call settings, or move closer to the microphone.',
+      tryAgain: false,
+      useGateway: true,
+      useOnDevice: false
+    })
   })
 
   it('draws bars from the right, dots when quiet, and never past the row', () => {

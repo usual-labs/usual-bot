@@ -8,21 +8,23 @@
  * - I'm new to this: a browser can't install Hermes, so Get Hermes says where it runs and how to
  *   get it, with Hermes Cloud and a server of your own leading back to the address.
  *
- * Not on the web: the Mac's "Hermes is on this Mac" card (the page can't look for one; our server
- * dials the address you give) and the tailnet picker.
+ * In Usual Bot Desktop a Hermes running on this Mac shows on top, to connect to in one click, and
+ * Get Hermes keeps looking for one (`ThisMac.tsx`). Not here: the tailnet picker.
  */
 import type { AppInfo } from '@shared/api'
-import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { ChevronLeft, ChevronRight, ExternalLink, Loader2 } from 'lucide-react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { announce } from '@/components/announce'
 import { Button } from '@/components/ui/button'
 import { ConnectView } from '@/features/connect/ConnectView'
 import { SetupScanButton } from '@/features/connect/SetupScan'
+import { HermesHereCard, useHermesHere } from '@/features/connect/ThisMac'
 import { independenceLine } from '@/features/settings/About'
 import { cn } from '@/lib/utils'
 import type { AppModel } from '@/model/AppModel'
 import { firstRun, type FirstRunPath } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
-import { gatewaySetups } from '@/model/setup/gatewaySetup'
+import { gatewaySetups, setupWords } from '@/model/setup/gatewaySetup'
 import hermesMark from '@artwork/hermes-mark.png'
 import { isDesktop, newTab } from '@/lib/desktop'
 
@@ -36,7 +38,7 @@ export const firstRunLinks = {
 
 /** Why the address screen shows, which picks its line. */
 type AddressReason = 'hermes' | 'moving' | 'cloud' | 'server'
-type Step = { kind: 'address'; reason: AddressReason } | { kind: 'getHermes' }
+type Step = { kind: 'address'; reason: AddressReason; here?: string } | { kind: 'getHermes' }
 
 function note(reason: AddressReason) {
   switch (reason) {
@@ -73,6 +75,12 @@ export function FirstRunFlow({ app, info, onChange }: { app: AppModel; info: App
     if (path === 'new') push({ kind: 'getHermes' })
     else push({ kind: 'address', reason: path === 'moving' ? 'moving' : 'hermes' })
   }
+  /** The Hermes on this Mac: straight to its sign-in, as typing its address would. */
+  const connectHere = (here: string) => {
+    if (app.isDemo) return setups.showProblem(setupWords.demo)
+    if (run.path === null) run.choose('hermes')
+    push({ kind: 'address', reason: 'hermes', here })
+  }
 
   // A code said yes to on the Welcome: its address screen, which adds it.
   useEffect(() => {
@@ -87,14 +95,14 @@ export function FirstRunFlow({ app, info, onChange }: { app: AppModel; info: App
         onChange={onChange}
         note={note(step.reason)}
         onBack={back}
-        setup={accepted}
+        setup={accepted ?? (step.here ? { address: step.here, name: null } : null)}
         onSetupUsed={() => setups.used()}
         footer={<SetupScanButton app={app} />}
       />
     )
   }
-  if (step?.kind === 'getHermes') return <GetHermesView back={back} enterAddress={(reason) => push({ kind: 'address', reason })} />
-  return <WelcomeView app={app} choose={choose} />
+  if (step?.kind === 'getHermes') return <GetHermesView back={back} connectHere={connectHere} enterAddress={(reason) => push({ kind: 'address', reason })} />
+  return <WelcomeView app={app} choose={choose} connectHere={connectHere} />
 }
 
 function Screen({ children }: { children: ReactNode }) {
@@ -164,12 +172,15 @@ function Independent() {
   return <p className="text-center text-[12px] text-secondary-ink">{independenceLine}</p>
 }
 
-function WelcomeView({ app, choose }: { app: AppModel; choose: (path: FirstRunPath) => void }) {
+function WelcomeView({ app, choose, connectHere }: { app: AppModel; choose: (path: FirstRunPath) => void; connectHere: (address: string) => void }) {
+  // Asks again now and then, so turning on Web Access shows here without a click.
+  const here = useHermesHere(4_000)
   return (
     <Screen>
       <Heading title="Usual Bot" line={isDesktop ? 'Your AI Bots, on this Mac and on iPhone.' : 'Your AI Bots, in your browser, on Mac and on iPhone.'} mark />
-      <Group title="How are you starting?">
-        <RowButton title="I use Hermes" line="Connect to it" onClick={() => choose('hermes')} />
+      {here && <HermesHereCard here={here} onConnect={() => connectHere(here.address)} />}
+      <Group title={here ? 'Or' : 'How are you starting?'}>
+        <RowButton title={here ? 'I use Hermes somewhere else' : 'I use Hermes'} line="Connect to it" onClick={() => choose('hermes')} />
         <RowButton title="I’m moving from another bot" line="OpenClaw, Grok Bot, OpenBot…" onClick={() => choose('moving')} />
         <RowButton title="I’m new to this" line="Start from scratch" onClick={() => choose('new')} />
       </Group>
@@ -183,7 +194,7 @@ function WelcomeView({ app, choose }: { app: AppModel; choose: (path: FirstRunPa
  * "I'm new to this" in a browser: Hermes can't run in one, so the Mac's Get Hermes steps for a
  * computer, and Hermes Cloud or a server of your own, which lead back to the address.
  */
-function GetHermesView({ back, enterAddress }: { back: () => void; enterAddress: (reason: AddressReason) => void }) {
+function GetHermesView({ back, connectHere, enterAddress }: { back: () => void; connectHere: (address: string) => void; enterAddress: (reason: AddressReason) => void }) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return
@@ -231,6 +242,7 @@ function GetHermesView({ back, enterAddress }: { back: () => void; enterAddress:
           </span>
         </button>
       </Group>
+      {isDesktop && <LookingHere connect={connectHere} />}
       <Button type="button" size="lg" onClick={() => enterAddress('hermes')}>
         Connect to It
       </Button>
@@ -253,6 +265,41 @@ function GetHermesView({ back, enterAddress }: { back: () => void; enterAddress:
       </p>
       <Independent />
     </Screen>
+  )
+}
+
+/**
+ * Under Get Hermes's steps in Usual Bot Desktop: what it found on this Mac so far. A Hermes that
+ * becomes ready while it waits is connected to at once; one that was ready already waits for
+ * Connect, so coming Back from a sign-in you stopped doesn't start another.
+ */
+function LookingHere({ connect }: { connect: (address: string) => void }) {
+  const here = useHermesHere(3_000, true)
+  const waited = useRef(false)
+  const text = here?.canSignIn
+    ? 'Hermes is ready on this Mac.'
+    : here
+      ? 'Hermes is running. Turn on Web Access to connect.'
+      : 'Looking for Hermes on this Mac. Connects once it’s ready.'
+  useEffect(() => {
+    if (here === undefined) return
+    if (waited.current) {
+      announce(text)
+      if (here?.canSignIn) connect(here.address)
+    }
+    waited.current = true
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- each change of what's here, not of the parent's function
+  }, [here])
+  return (
+    <p className="-mt-3 flex items-center gap-2 px-1 text-[13px] text-secondary-ink">
+      {!here?.canSignIn && <Loader2 aria-hidden="true" className="size-3.5 shrink-0 motion-safe:animate-spin" />}
+      {text}
+      {here?.canSignIn && (
+        <Button type="button" variant="link" size="sm" className="h-auto p-0 text-ink" onClick={() => connect(here.address)}>
+          Connect
+        </Button>
+      )}
+    </p>
   )
 }
 

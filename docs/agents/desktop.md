@@ -119,6 +119,21 @@ nothing in `App/` or `Packages/` depends on it.
 - **Files are handed to the Mac as copies** in a temporary folder gone at Quit (`handOff.ts`): the
   Share menu, Quick Look, Preview and the app that opens a file all need one on disk. A file opened
   in its app is marked as downloaded (`com.apple.quarantine`), so macOS checks a program a Bot sent.
+- **Speech on this Mac: the page has the sound, the helper has Apple's part.** The microphone and the
+  speakers stay the page's, as in a Gateway call, and only 16 kHz sound and words cross the bridge
+  (`src/mac/speech.ts`, `Web/shared/desktopSpeech.ts`). So Chromium's echo cancelling hears both
+  sides of a call and you can talk over the Bot, one microphone permission serves everything, and the
+  calls' code is the web's. The helper turns sound into words (`SFSpeechRecognizer`) and sentences
+  into sound (`AVSpeechSynthesizer`), and never opens either device. Read Aloud uses the same voice.
+- **On this Mac is offered only in a packaged app.** macOS asks for Speech Recognition in the name of
+  the app that started the helper and ends a program whose app doesn't say why it wants it. In a
+  checkout that app is Electron's own, which doesn't, so there the page behaves as in a browser.
+- **What On this Mac does is the Mac app's:** the default for dictation, in the Mac's own language;
+  calls in the language set in Settings › Voice. A call whose language has no model on the Mac goes
+  on with Apple's servers until it ends or its language changes, as there.
+- **This Mac on the connect screen** is asked for by the main process (`src/thisMac.ts`), not the page
+  or our server: it reads the public `GET /api/status` on `127.0.0.1` at the Webapp's default port and
+  then the older dashboard's, follows no redirect and sends no sign-in.
 - **`plugins: true`** is on for Chromium's PDF viewer only. Nothing else uses plugins there.
 - **Diagnostics and crashes stay on the Mac.** A crash report has the log's newest lines, never
   Chromium's dump, which holds the memory and so the messages. A page that crashed opens again, up to
@@ -164,10 +179,13 @@ nothing in `App/` or `Packages/` depends on it.
 - **Push to talk has two listeners for one key**: the page while a window of the app is in front, the
   helper otherwise, and always for Fn, which a page never sees.
 - **One Swift helper, only for what Electron can't do** (`helper/`): a modifier key held on its own,
-  the front app's window number and selected text, the app lock's prompt, and telling WidgetKit to
-  draw again. Pictures of windows are Electron's `desktopCapturer`, which pictures all of them to give
-  one. The helper stops when its standard input closes, so it can't outlive the app. It sits in
-  `Contents/MacOS`, so macOS asks in the app's name.
+  the front app's window number and selected text, the app lock's prompt, Apple's speech recognition
+  and voices, and telling WidgetKit to draw again. Pictures of windows are Electron's
+  `desktopCapturer`, which pictures all of them to give one. The helper stops when its standard input
+  closes, so it can't outlive the app. It sits in `Contents/MacOS`, so macOS asks in the app's name.
+- **`AVSpeechSynthesizer.write` doesn't say when it's done** with an empty buffer on macOS 27.3, as it
+  did, and several `write` calls waiting on one synthesizer cut each other short. The helper makes one
+  sentence at a time and goes by `didFinish`.
 - **Permissions are asked for when you first use the part**, after words that say why. macOS doesn't
   say whether it asked before, so `desktop.json` remembers; the second time System Settings opens.
 - **A notification** can answer an approval, a choice of up to a few buttons, or take a typed reply.
@@ -242,6 +260,11 @@ until someone uses it:
   no App Intents of its own, whether an extension may start the app in the background, how a cold
   launch fits in its 25 s, and whether WidgetKit takes a reload from the helper (the widget also looks
   every 15 minutes).
+- **Speech on this Mac:** the helper's lists, voices and sound were checked by running it alone.
+  Whether macOS names the app in its Speech Recognition question and keeps the answer for the next
+  launch, real recognition, how well Chromium's echo cancelling keeps the Bot's voice out of it, and
+  what the helper costs while it listens.
+- **The This Mac card** with a real Hermes: it has met only made-up servers.
 - **Files:** Quick Look, opening one in its app and macOS's question about it, PDFs in the window, and
   where the Share menu opens.
 - **Crashes:** a report from a real dump, and the page coming back.

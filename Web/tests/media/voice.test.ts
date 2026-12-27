@@ -60,6 +60,9 @@ describe('transcription stream', () => {
     const old = new GatewayHTTPFailure(404, 'Not found', { detail: 'Not Found' })
     expect(transcriptionProblem(old, 'call')).toBe('Update Hermes on your gateway to use voice calls.')
     expect(transcriptionProblem(new Error('x'))).not.toMatch(/on-device/i)
+    // Where the device can hear by itself, a call says so; the message box has no such button.
+    expect(transcriptionProblem(old, 'call', true)).toBe('Update Hermes to use Gateway calls, or use On-device.')
+    expect(transcriptionProblem(disabled, 'dictation', true)).not.toMatch(/on-device/i)
   })
 })
 

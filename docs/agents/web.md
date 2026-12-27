@@ -131,7 +131,8 @@ way:
 - **Find's marks** use the CSS Custom Highlight API over the drawn text. A browser without it shows
   only the bar beside a match. The count is made from the messages' Markdown, without drawing them.
 - **Voices:** Settings › Voice offers the shared provider's voices only, as the page can't ask each
-  Bot's. There's no on-device speech engine, so Automatic means GPT-Live, then the gateway's.
+  Bot's. A browser has no on-device speech engine, so Automatic means GPT-Live, then the gateway's.
+  Usual Bot Desktop has one (`model/voice/macSpeech.ts`, `null` anywhere else).
 - **Swipes on a trackpad** are wheel events, and a page isn't told when fingers lift: a swipe ends a
   moment after the last event (`sidewaysSwipe.ts`). They assume natural scrolling.
 - **The phone layout keeps its own dictation row**, and the computer and browser buttons in its bar.
@@ -210,15 +211,15 @@ notifies while a main page is open. Two ordinary tabs can still both alert, as b
 
 These need the Mac: Usual Bot Desktop has them, and a browser doesn't. The ⌥Space panel, the menu
 bar item, the app lock, Shortcuts, the widget, opening a file in its app or in Quick Look, a picture
-of a window without being asked, push to talk from another app or tab, launch at login, and zoom of
-the app's own (a browser has its own). [desktop.md](desktop.md) says how.
+of a window without being asked, push to talk from another app or tab, launch at login, dictation
+and calls with the Mac's own speech, the connect screen's This Mac card, and zoom of the app's own
+(a browser has its own). [desktop.md](desktop.md) says how.
 
-Neither has built-in Tailscale, on-device dictation, or the connect screen's This Mac card and
-tailnet picker (our server dials, not the browser). Dictation is the gateway's; Read Aloud uses the
-browser's voices. Sharing from other apps needs a browser with Web Share Target. The iPhone's
-document scanner has no web form. Shortcuts the browser keeps for itself (⌘N, ⌘W, ⌘T, ⌘L, ⌘F, ⇧⌘R…)
-get other keys; the shortcut sheet lists the web's. A `usualbot://` link outside the page opens the
-Mac or iPhone app, never the page.
+Neither has built-in Tailscale or the connect screen's tailnet picker (our server dials, not the
+browser). In a browser, dictation is the gateway's and Read Aloud uses the browser's voices. Sharing
+from other apps needs a browser with Web Share Target. The iPhone's document scanner has no web form.
+Shortcuts the browser keeps for itself (⌘N, ⌘W, ⌘T, ⌘L, ⌘F, ⇧⌘R…) get other keys; the shortcut sheet
+lists the web's. A `usualbot://` link outside the page opens the Mac or iPhone app, never the page.
 
 ## Not verified
 

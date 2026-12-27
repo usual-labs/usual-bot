@@ -11,11 +11,15 @@ final class Helper {
     /// The app that started it, whose windows never count as "in front".
     private let app = getppid()
     private var tap: KeyTap?
+    private lazy var speech = MacSpeech { [weak self] in self?.say($0) }
+    /// One for each page that speaks.
+    private var voices: [Int: MacVoice] = [:]
 
     func start() {
         var ready = Reply(event: "ready")
         ready.accessibility = AXIsProcessTrusted()
         ready.inputMonitoring = CGPreflightListenEventAccess()
+        ready.hears = MacSpeech.hears
         say(ready)
         let input = FileHandle.standardInput
         Thread.detachNewThread {
@@ -32,11 +36,14 @@ final class Helper {
     }
 
     private func take(_ request: Request) {
+        if takeSpeech(request) { return }
         let start = ContinuousClock.now
-        // The one that waits for a person: answered when they have.
-        if request.action == "unlock" {
+        // The ones that wait for a person: answered when they have.
+        if request.action == "unlock" || request.action == "askSpeech" {
             Task {
-                var reply = Reply(ok: await Owner.isHere(request.reason ?? ""))
+                var reply =
+                    request.action == "unlock"
+                    ? Reply(ok: await Owner.isHere(request.reason ?? "")) : await MacSpeech.ask()
                 reply.id = request.id
                 say(reply)
             }
@@ -49,8 +56,37 @@ final class Helper {
         say(reply)
     }
 
+    /// What's told, not asked: sound comes many times a second, and answers with words or a voice.
+    private func takeSpeech(_ request: Request) -> Bool {
+        switch request.action {
+        case "sound":
+            if let token = request.token, let pcm = request.pcm { speech.sound(token, pcm) }
+        case "finishHearing":
+            if let token = request.token { speech.finishHearing(token) }
+        case "stopHearing":
+            if let token = request.token { speech.stopHearing(token) }
+        case "say":
+            guard let token = request.token, let speaker = request.speaker else { break }
+            let voice = voices[speaker] ?? MacVoice { [weak self] in self?.say($0) }
+            voices[speaker] = voice
+            voice.say(request, token: token)
+        case "hush":
+            if let speaker = request.speaker { voices.removeValue(forKey: speaker)?.stop() }
+        default:
+            return false
+        }
+        return true
+    }
+
     private func answer(_ request: Request) -> Reply {
         switch request.action {
+        case "speechLists":
+            return MacSpeech.lists()
+        case "speechStatus":
+            return MacSpeech.status()
+        case "hear":
+            guard let token = request.token else { return Reply(ok: false, why: "unknown") }
+            return speech.hear(token, language: request.language, onDevice: request.onDevice ?? true)
         case "status":
             return status()
         case "ask":

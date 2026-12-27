@@ -26,6 +26,11 @@ export class CallPlayer {
     return this.sources.size > 0
   }
 
+  /** Seconds queued and not played yet. */
+  get queued(): number {
+    return this.sources.size ? Math.max(0, this.next - this.context.currentTime) : 0
+  }
+
   /** Queues the gateway's voice: 16-bit little-endian mono PCM at `sampleRate`. */
   playPCM16(pcm: Uint8Array, sampleRate: number) {
     const samples = this.stretched(pcm16ToFloat(pcm), sampleRate)

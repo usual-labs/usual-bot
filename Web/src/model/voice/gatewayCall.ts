@@ -12,6 +12,7 @@ import { CallPlayer } from '@/model/voice/callAudio'
 import { voicePreferences } from '@/model/voice/callSettings'
 import { callLevelCount, callLine, replyText, type CallEngine, type CallLine, type CallPhase, type CallThread } from '@/model/voice/callThread'
 import { CallWatch, wordCount, type CallEar, type CallNotice } from '@/model/voice/callWatch'
+import { macSpeech } from '@/model/voice/macSpeech'
 import { Microphone, microphoneProblem, microphoneStopped, type MicrophoneOptions } from '@/model/voice/microphone'
 import { judgePCM16, speechRate, wav } from '@/model/voice/pcm16'
 import { speechProblem, type GatewaySpeaker, type SpeechStream } from '@/model/voice/speech'
@@ -411,7 +412,7 @@ export class GatewayCall extends Observable implements CallEngine {
     const verdict = judgePCM16(pcm)
     if (verdict === 'speech') return true
     if (verdict === 'quiet') return false
-    this.fail('The gateway’s voice came back as noise. Try again, or choose another voice in Settings.', 'voice_noise')
+    this.fail(`The gateway’s voice came back as noise. Try again, or ${macSpeech ? 'use On-device' : 'choose another voice in Settings'}.`, 'voice_noise')
     return null
   }
 

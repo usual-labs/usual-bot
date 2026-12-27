@@ -14,7 +14,9 @@ import { DemoCall } from '@/model/voice/demoCall'
 import { GatewayCall } from '@/model/voice/gatewayCall'
 import { LiveCall } from '@/model/voice/liveCall'
 import { microphoneUnavailable } from '@/model/voice/microphone'
-import { BrowserVoice, readAloudModel } from '@/model/voice/readAloud'
+import { macSpeech } from '@/model/voice/macSpeech'
+import { OnDeviceCall } from '@/model/voice/onDeviceCall'
+import { deviceVoice, readAloudModel } from '@/model/voice/readAloud'
 import { voiceServices } from '@/model/voice/services'
 import { claimSound } from '@/model/voice/sounds'
 
@@ -79,10 +81,14 @@ function sessionFor(gateway: GatewayModel, contact: Contact): CallSession {
   const services = voiceServices(gateway)
   return new CallSession({
     thread,
-    fixed: gateway.isDemo ? new DemoCall(BrowserVoice.isAvailable ? new BrowserVoice() : null) : undefined,
+    fixed: gateway.isDemo ? new DemoCall(deviceVoice()) : undefined,
     unavailable: () => microphoneUnavailable() ?? (gateway.onlineLink ? null : 'Usual Bot isn’t connected to the gateway, so the call can’t start. Try again once it’s back.'),
     liveStatus: () => services.live.status(profile),
-    engine: (choice) => (choice === 'gptLive' ? new LiveCall(thread, profile, services.live) : new GatewayCall({ thread, profile, transcriber: services.transcriber, speaker: services.speaker })),
+    hasOwn: macSpeech !== null,
+    engine: (choice) => {
+      if (choice === 'onDevice' && macSpeech) return new OnDeviceCall({ thread, speech: macSpeech })
+      return choice === 'gptLive' ? new LiveCall(thread, profile, services.live) : new GatewayCall({ thread, profile, transcriber: services.transcriber, speaker: services.speaker })
+    },
     // The call has the microphone: nothing is read aloud or played until it ends.
     began: () => {
       readAloudModel.callStarted()

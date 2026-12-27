@@ -1,7 +1,7 @@
 /**
  * Port of UsualUI/QuickMessage/PushToTalk.swift, for a page.
  *
- * Push to talk: while the key is held the microphone listens, as gateway dictation does, and
+ * Push to talk: while the key is held the microphone listens, as dictation does, and
  * letting go sends what it heard to one Bot or room. The reply comes as any other, in the chat, and
  * read aloud if Settings asks. The Mac hears the key in any app; a page hears it only while it has
  * the keyboard (`usePushToTalkKey`). The shell owns the key and the pill; this owns the listening
@@ -12,6 +12,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { Observable } from '@/model/observable'
 import { roomIdOf } from '@/model/rooms/room'
 import { Dictation } from '@/model/voice/dictation'
+import { dictationEars } from '@/model/voice/macSpeech'
 import { readAloudModel } from '@/model/voice/readAloud'
 import { voiceServices } from '@/model/voice/services'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
@@ -64,10 +65,14 @@ export class PushToTalk extends Observable {
     super()
     this.dictation =
       dictation ??
-      new Dictation(() => {
-        const model = this.gateway()
-        return model ? voiceServices(model).transcriber : null
-      })
+      new Dictation(
+        () => {
+          const model = this.gateway()
+          return model ? voiceServices(model).transcriber : null
+        },
+        undefined,
+        dictationEars
+      )
     this.dictation.subscribe(() => this.changed())
   }
 
@@ -105,6 +110,12 @@ export class PushToTalk extends Observable {
     const chosen = model ? this.chosenRecipient(model) : ({ kind: 'noBots' } as const)
     if (chosen.kind === 'missing') return this.show({ kind: 'problem', message: 'The Bot for Push to Talk is gone. Choose another in Settings › General.' })
     if (chosen.kind === 'noBots' || !model) return this.show({ kind: 'problem', message: 'No Bot to talk to yet. Add one first.' })
+    const ears = this.dictation.ears
+    if (ears?.isUndecided) {
+      // The Mac's questions come up while the key is held; this hold sends nothing.
+      void ears.allow()
+      return this.show({ kind: 'problem', message: 'Allow the microphone, then hold the key again.' })
+    }
     const contact = chosen.contact
     this.recipient = contact
     this.recipientName = contact.name
@@ -142,7 +153,7 @@ export class PushToTalk extends Observable {
     this.phase = { kind: 'sending' }
     this.changed()
     const press = this.press
-    this.dictation.stop()
+    this.dictation.stop(true)
     void this.wordsIn(press).then(() => {
       if (this.press === press && this.phase.kind === 'sending') this.finish()
     })
