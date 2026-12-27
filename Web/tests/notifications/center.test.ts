@@ -11,13 +11,15 @@ import { NotificationCenter } from '@/model/notifications/center'
 import { alertsOf } from '@/model/notifications/alertRules'
 import type { PushPlatform } from '@/model/notifications/platform'
 import type { NotificationShelf, ShownNotification } from '@/model/notifications/shelf'
+import { announceResult, refreshInbox, routineInbox } from '@/model/routines/inbox'
+import type { DemoInbox } from '@/demo/inbox'
 
 const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [], allowedGateways: [] }
 
 function setUp() {
   const app = createDemoApp(info, new URLSearchParams())
   app.start()
-  const posted: Array<{ title: string; body: string; tag: string; silent: boolean; data: ShownNotification['data'] }> = []
+  const posted: Array<{ title: string; subtitle?: string; body: string; icon?: string; tag: string; silent: boolean; data: ShownNotification['data'] }> = []
   const showing: ShownNotification[] = []
   const shelf: NotificationShelf = {
     show: async (title, options) => {
@@ -67,7 +69,54 @@ describe('NotificationCenter', () => {
     choices.set('sound', false)
     say('scribe', { id: '2', kind: 'message', preview: 'Draft ready.' })
     await settle()
-    expect(posted).toEqual([{ title: 'Scribe', body: 'Work · Draft ready.', tag: 'demo-work/scribe', silent: true, data: { gateway: 'demo-work', chat: 'scribe', kind: 'message', alertId: '2' } }])
+    expect(posted).toEqual([{ title: 'Scribe', subtitle: 'Work', body: 'Draft ready.', tag: 'demo-work/scribe', silent: true, typed: 'reply', data: { gateway: 'demo-work', chat: 'scribe', kind: 'message', alertId: '2' } }])
+  })
+
+  it('shows a message with the picture of the Bot that spoke, in a room too, but not with previews off', async () => {
+    vi.stubGlobal('document', { visibilityState: 'hidden' })
+    const { center, choices, posted, say } = setUp()
+    center.pictures.draw = async (bot) => `data:image/png;base64,${bot.id}`
+    say('room:launch', { id: '7', kind: 'message', subtitle: 'Scribe', sender: 'scribe', preview: 'Draft ready.' })
+    await settle()
+    expect(posted[0]).toMatchObject({ title: 'Scribe', subtitle: 'Work · Launch crew', icon: 'data:image/png;base64,scribe', data: { chat: 'room:launch' } })
+    choices.set('previews', false)
+    say('scribe', { id: '8', kind: 'message', preview: 'Draft ready.' })
+    await settle()
+    expect(posted[1].icon).toBeUndefined()
+  })
+
+  it('says nothing of a reply in the chat in front of you, even once you’ve stepped away', async () => {
+    const { inTab, model, say } = setUp()
+    model.setVisibleContact('forge')
+    Object.assign(model, { isPageVisible: true, isFocused: true, isUserAway: true })
+    say('forge', { id: '9', kind: 'message', preview: 'Done.' })
+    say('ops', { id: '10', kind: 'message', preview: 'Done.' })
+    say('forge', { id: '11', kind: 'needsYou', preview: 'May I?' })
+    await settle()
+    expect(inTab).toEqual(['Ops', 'Forge needs you'])
+  })
+
+  it('tells of a routine’s result as it lands, apart from the Bot’s chat, and opens the Inbox', async () => {
+    vi.stubGlobal('document', { visibilityState: 'hidden' })
+    const { center, model, posted } = setUp()
+    const inbox = routineInbox(model)
+    // What a gateway's Inbox does; the demo's stays as it was made.
+    inbox.announce = (result) => announceResult(model, result)
+    await refreshInbox(model)
+    expect(posted).toEqual([])
+    const backend = inbox.backend as DemoInbox
+    backend.results = [{ ...backend.results[2], unread: true, sessionId: 'backups-2', preview: '## One paper\n\nIt covers **filtered search**.' }, ...backend.results]
+    await refreshInbox(model)
+    await settle()
+    expect(posted).toHaveLength(1)
+    expect(posted[0]).toMatchObject({ title: 'Ops filed a result', subtitle: 'Work · Verify last night’s backups', body: 'One paper', tag: 'demo-work/ops/inbox-ops/backups-2', data: { chat: 'ops', inbox: true } })
+    // Read again: it's not news twice.
+    await refreshInbox(model)
+    expect(posted).toHaveLength(1)
+    const opened: unknown[] = []
+    center.events.on('open', (event) => opened.push(event))
+    ;(center as unknown as { workerSaid(message: unknown): void }).workerSaid({ type: 'usualbot:open', gateway: 'demo-work', chat: 'atlas', inbox: true })
+    expect(opened).toEqual([{ gatewayId: 'demo-work', chat: 'atlas', inbox: true }])
   })
 
   it('stays quiet about a muted chat and a kind turned off', async () => {

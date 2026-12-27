@@ -15,7 +15,8 @@ import {
   notAnswerable,
   type NotificationResponse,
   parsePendingAnswer,
-  parseResponse
+  parseResponse,
+  responseOn
 } from '@/model/notifications/answers'
 import type { PushPlatform } from '@/model/notifications/platform'
 import type { NotificationShelf } from '@/model/notifications/shelf'
@@ -119,6 +120,38 @@ describe('answering in the chat', () => {
     expect(notAnswerable(app, 'demo-work')).toBeNull()
   })
 
+  it('sends a typed answer to the question, and a reply as a message of yours', async () => {
+    const { model } = setUp()
+    expect(await answerWhenLoaded(model, 'scribe', { kind: 'answer', prompt: 'demo-question', text: 'Search, faster' }, quick)).toEqual({ kind: 'done' })
+    expect(model.thread('scribe').questions).toEqual([])
+    expect(await answerWhenLoaded(model, 'tutor', { kind: 'reply', text: 'Tomorrow at six' }, quick)).toEqual({ kind: 'done' })
+    expect(model.thread('tutor').state.items.some(({ content }) => content.kind === 'user' && content.text === 'Tomorrow at six')).toBe(true)
+    expect(await answerWhenLoaded(model, 'room:launch', { kind: 'reply', text: 'Go ahead' }, quick)).toEqual({ kind: 'done' })
+  })
+
+  it('keeps a reply in the message box when it would answer a question you haven’t seen, or can’t go', async () => {
+    const { model } = setUp()
+    const asked = await answerWhenLoaded(model, 'scribe', { kind: 'reply', text: 'Thanks' }, quick)
+    expect(asked).toEqual({ kind: 'failed', reason: 'Scribe is waiting on a question. Your message is in its message box.' })
+    expect(model.drafts.text('scribe')).toContain('Thanks')
+    expect(model.thread('scribe').questions).toHaveLength(1)
+    const lost = await answerWhenLoaded(model, 'nobody', { kind: 'reply', text: 'Hello' }, quick)
+    expect(lost).toMatchObject({ kind: 'failed', reason: expect.stringContaining('message box') })
+    expect(model.drafts.text('nobody')).toBe('Hello')
+  })
+
+  it('reads what was pressed or typed on the desktop app’s notification', () => {
+    const approval = { prompt: 'p1', ask: { kind: 'approval' as const, allows_once: true } }
+    const question = { prompt: 'p2', ask: { kind: 'question' as const, choices: ['A', 'B'] } }
+    expect(responseOn(approval, { action: 'allow' })).toEqual({ kind: 'approve', prompt: 'p1', choice: 'once' })
+    expect(responseOn(approval, { action: 'deny' })).toEqual({ kind: 'approve', prompt: 'p1', choice: 'deny' })
+    expect(responseOn(question, { action: 'choice.1' })).toEqual({ kind: 'pick', prompt: 'p2', index: 1, shown: 'B' })
+    expect(responseOn(question, { text: ' Neither ' })).toEqual({ kind: 'answer', prompt: 'p2', text: 'Neither' })
+    expect(responseOn({}, { text: 'On it' })).toEqual({ kind: 'reply', text: 'On it' })
+    expect(responseOn({}, { text: '  ' })).toBeNull()
+    expect(responseOn(question, { action: 'allow' })).toBeNull()
+  })
+
   it('takes only what a worker could have sent', () => {
     expect(parseResponse({ kind: 'approve', prompt: 'p', choice: 'always' })).toBeNull()
     expect(parseResponse({ kind: 'pick', prompt: 'p', index: -1 })).toBeNull()
@@ -150,7 +183,7 @@ describe('the tab', () => {
     const { center } = setUp()
     const opened: unknown[] = []
     center.events.on('open', (event) => opened.push(event))
-    await center.answer('demo-work', 'forge', { kind: 'reply', text: 'hi' })
+    await center.answer('demo-work', 'forge', { kind: 'reply', text: ' ' })
     expect(opened).toEqual([{ gatewayId: 'demo-work', chat: 'forge' }])
   })
 

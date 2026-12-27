@@ -1,5 +1,5 @@
-import { app, BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, nativeTheme, Notification } from 'electron'
-import type { ShownDesktopNotification } from '../../Web/shared/desktop.js'
+import { app, BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, nativeImage, nativeTheme, Notification } from 'electron'
+import type { DesktopNotificationAnswer, ShownDesktopNotification } from '../../Web/shared/desktop.js'
 import { stopwatch, watch } from '../../Web/src/model/watch/watch.js'
 import type { Keychain } from './keychain.js'
 import { notificationFrom } from './notificationData.js'
@@ -17,6 +17,8 @@ export interface BridgeOptions {
   keychain: Keychain | null
   /** Brings a window to the front: the one that showed a notification, or the main one. */
   reveal: (window: BrowserWindow | null) => BrowserWindow | null
+  /** The main window, hidden or not. */
+  main: () => BrowserWindow | null
 }
 
 interface Shown {
@@ -47,7 +49,15 @@ export function startBridge(options: BridgeOptions) {
     shown.delete(note.tag)
     if (options.hidden || !Notification.isSupported()) return
     const window = BrowserWindow.fromWebContents(event.sender)
-    const notification = new Notification({ title: note.title, body: note.body, silent: note.silent })
+    const notification = new Notification({
+      title: note.title,
+      body: note.body,
+      silent: note.silent,
+      ...(note.subtitle ? { subtitle: note.subtitle } : {}),
+      ...(note.icon ? { icon: nativeImage.createFromDataURL(note.icon) } : {}),
+      ...(note.actions ? { actions: note.actions.map(({ title }) => ({ type: 'button' as const, text: title })) } : {}),
+      ...(note.reply ? { hasReply: true, replyPlaceholder: note.reply } : {})
+    })
     const entry: Shown = { notification, data: note.data, window }
     const ms = stopwatch()
     notification.on('show', () => watch('alert.shown', { ms: ms(), windows: BrowserWindow.getAllWindows().filter((other) => other.isVisible()).length }))
@@ -58,6 +68,18 @@ export function startBridge(options: BridgeOptions) {
       const target = options.reveal(entry.window && !entry.window.isDestroyed() ? entry.window : null)
       target?.webContents.send('desktop:notification-click', entry.data)
     })
+    // Answered where it is: the page hears it, and no window comes forward.
+    const answered = (answer: Omit<DesktopNotificationAnswer, 'data'>) => {
+      watch('alert.answered', { after_ms: ms(), typed: answer.text !== undefined })
+      if (shown.get(note.tag) === entry) shown.delete(note.tag)
+      const page = window && !window.isDestroyed() ? window : options.main()
+      page?.webContents.send('desktop:notification-answer', { data: entry.data, ...answer } satisfies DesktopNotificationAnswer)
+    }
+    notification.on('action', ({ actionIndex }) => {
+      const action = note.actions?.[actionIndex]?.action
+      if (action) answered({ action })
+    })
+    notification.on('reply', ({ reply }) => answered({ text: reply }))
     notification.on('close', () => {
       if (shown.get(note.tag) === entry) shown.delete(note.tag)
     })

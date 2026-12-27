@@ -27,11 +27,13 @@ import { type PresenceInputs, type PresenceSender, PresenceReporter, presenceOf 
 import { browserPush, type PushPlatform } from '@/model/notifications/platform'
 import { forgetBrowser, PushDevice } from '@/model/notifications/PushDevice'
 import { desktopPush, desktopShelf } from '@/model/notifications/desktop'
-import { aboutChat, browserShelf, gatewaysShown, type NotificationShelf } from '@/model/notifications/shelf'
+import { NotificationPictures } from '@/model/notifications/pictures'
+import { aboutChat, browserShelf, gatewaysShown, type NotificationData, type NotificationShelf } from '@/model/notifications/shelf'
 import { alertsOf } from '@/model/notifications/alertRules'
-import { actionsFor, answerWhenLoaded, askFor, maxActions, notAnswerable, type NotificationOutcome, outcomeWords, parsePendingAnswer, parseResponse } from '@/model/notifications/answers'
+import { actionsFor, answerWhenLoaded, askFor, maxActions, notAnswerable, type NotificationOutcome, outcomeWords, parsePendingAnswer, parseResponse, responseOn, typedAnswer } from '@/model/notifications/answers'
 import { Observable } from '@/model/observable'
 import { waitingCount, waitingLead } from '@/model/sidebar/waiting'
+import { watch } from '@/model/watch/watch'
 
 export interface NotificationCenterEvents {
   /** Say it in the tab: a toast with a way to the chat. */
@@ -41,7 +43,7 @@ export interface NotificationCenterEvents {
   /** A chat was read, or a gateway left (`contactId: null`): its alerts go. */
   cleared: { gatewayId: string; contactId: string | null }
   /** A notification was clicked: open this chat on this gateway (`null`: just show the app). */
-  open: { gatewayId: string | null; chat: string | null }
+  open: { gatewayId: string | null; chat: string | null; inbox?: boolean }
 }
 
 export interface NotificationCenterOptions {
@@ -57,6 +59,8 @@ export interface WorkerMessage {
   type: 'usualbot:open' | 'usualbot:pushed' | 'usualbot:push' | 'usualbot:answer'
   gateway?: string | null
   chat?: string | null
+  /** The Inbox rather than the chat, for `usualbot:open`. */
+  inbox?: boolean
   /** What was picked on a notification, for `usualbot:answer` (answers.ts `NotificationResponse`). */
   response?: unknown
 }
@@ -66,6 +70,7 @@ export class NotificationCenter extends Observable {
   /** This browser with the gateway in use's plugin; `null` while none is in use. */
   device: PushDevice | null = null
   readonly choices: NotificationChoices
+  readonly pictures = new NotificationPictures()
   private readonly platform: PushPlatform
   private readonly shelf: NotificationShelf
   private readonly presenceSender: (model: GatewayModel) => PresenceSender
@@ -108,9 +113,14 @@ export class NotificationCenter extends Observable {
       window.addEventListener('pagehide', leaving)
       navigator.serviceWorker?.addEventListener('message', message)
       // Usual Bot Desktop's notifications say they were clicked through the app, not a service worker.
-      const offDesktop = desktop?.onNotificationClick((data) => this.workerSaid({ type: 'usualbot:open', gateway: data.gateway as string | null, chat: data.chat as string | null }))
+      const offDesktop = desktop?.onNotificationClick((data) => this.workerSaid({ type: 'usualbot:open', ...(data as NotificationData) }))
+      const offAnswers = desktop?.onNotificationAnswer?.(({ data, action, text }) => {
+        const { gateway = null, chat = null, prompt, ask } = data as NotificationData
+        void this.answer(gateway, chat, responseOn({ prompt, ask }, { action, text }))
+      })
       this.offs.push(() => {
         offDesktop?.()
+        offAnswers?.()
         document.removeEventListener('visibilitychange', front)
         window.removeEventListener('focus', front)
         window.removeEventListener('pagehide', leaving)
@@ -232,11 +242,16 @@ export class NotificationCenter extends Observable {
   // MARK: - Alerts (`heard`, `clear`)
 
   private async heard(gatewayId: string, contact: Contact, alert: AgentAlert) {
+    const model = this.model?.id === gatewayId ? this.model : null
+    // A reply in the chat in front of you, even once you've stepped away: no alert or sound.
+    if (alert.kind === 'message' && model?.isPageVisible && model.isFocused && model.visibleContactId === contact.id) return
+    const allows = (needsYou: boolean) => !model || alertsOf(model).allows(contact.id, needsYou)
     const way = alertWay({
       kind: alert.kind,
       wanted: this.choices.isWanted(alert.kind),
       notifies: this.choices.notifies(gatewayId),
-      muted: this.model?.id === gatewayId && !alertsOf(this.model).allows(contact.id, alert.kind === 'needsYou'),
+      muted: !allows(alert.kind === 'needsYou'),
+      heldBack: alert.isComputerAsk === true && !allows(false),
       pushActive:
         this.device?.gatewayId === gatewayId &&
         !this.device.isDemo &&
@@ -252,16 +267,23 @@ export class NotificationCenter extends Observable {
     const gateway = this.app.gateways.length > 1 ? this.app.gateways.find((item) => item.id === gatewayId) : undefined
     const named = gateway ? gateway.name || displayAddress(gateway.address) : null
     // A request this tab shows can be answered from its notification, as a pushed one can.
-    const thread = alert.kind === 'needsYou' && this.model?.id === gatewayId ? this.model.existingThread(contact.id) : null
+    const thread = alert.kind === 'needsYou' ? model?.existingThread(contact.id) : null
     let ask = thread ? askFor(thread, alert.id) : null
     // With previews off, a question's buttons would say what was asked.
     if (ask?.kind === 'question' && !this.choices.get('previews')) ask = { kind: 'question', choices: [] }
+    const typed = typedAnswer(alert.kind, ask)
+    // Previews off leave a message without its picture too, as the Mac does.
+    const icon = alert.kind === 'message' && this.choices.get('previews') && model ? await this.pictures.of(model, contact, alert.sender) : null
     await this.shelf.show(words.title, {
-      body: named ? `${named} · ${words.body}` : words.body,
-      tag: chatTag(gatewayId, contact.id),
+      ...(named || words.subtitle ? { subtitle: [named, words.subtitle].filter(Boolean).join(' · ') } : {}),
+      body: words.body,
+      // A result doesn't take the place of what the Bot's chat said, nor of another result.
+      tag: alert.inboxResult === undefined ? chatTag(gatewayId, contact.id) : `${chatTag(gatewayId, contact.id)}/${alert.id}`,
       silent: !this.choices.get('sound'),
-      data: { gateway: gatewayId, chat: contact.id, kind: alert.kind, alertId: alert.id, ...(ask ? { prompt: alert.id, ask } : {}) },
-      ...(ask ? { actions: actionsFor(ask, maxActions()) } : {})
+      data: { gateway: gatewayId, chat: contact.id, kind: alert.kind, alertId: alert.id, ...(ask ? { prompt: alert.id, ask } : {}), ...(alert.inboxResult === undefined ? {} : { inbox: true }) },
+      ...(icon ? { icon } : {}),
+      ...(ask ? { actions: actionsFor(ask, this.shelf.maxActions ?? maxActions()) } : {}),
+      ...(typed ? { typed } : {})
     })
   }
 
@@ -291,7 +313,8 @@ export class NotificationCenter extends Observable {
     const why = notAnswerable(this.app, gatewayId)
     const model = this.app.active
     const outcome: NotificationOutcome = why !== null || !model ? { kind: 'failed', reason: why ?? '' } : await answerWhenLoaded(model, chat, response)
-    const words = outcomeWords(outcome, model?.contact(chat)?.name ?? null)
+    watch('notification.answered', { kind: response.kind, how: outcome.kind })
+    const words = outcomeWords(outcome, model?.contact(chat)?.name ?? null, response.kind === 'reply')
     if (!words) return
     await this.shelf.show(words.title, { body: words.body, tag: `answer/${gatewayId ?? ''}/${chat}`, silent: !this.choices.get('sound'), data: { gateway: gatewayId, chat } })
   }
@@ -326,7 +349,7 @@ export class NotificationCenter extends Observable {
 
   private workerSaid(message: WorkerMessage | null) {
     if (!message || typeof message !== 'object') return
-    if (message.type === 'usualbot:open') this.events.emit('open', { gatewayId: message.gateway ?? null, chat: message.chat ?? null })
+    if (message.type === 'usualbot:open') this.events.emit('open', { gatewayId: message.gateway ?? null, chat: message.chat ?? null, ...(message.inbox ? { inbox: true } : {}) })
     else if (message.type === 'usualbot:pushed') void this.lookForNews()
     else if (message.type === 'usualbot:answer') void this.answer(message.gateway ?? null, message.chat ?? null, message.response)
   }
@@ -385,6 +408,7 @@ export function notificationCenter(app: AppModel): NotificationCenter {
 /** Signing out takes this browser off the gateway's push list first (`PushSettings.forget`). */
 export function forgetOnWipe(makeHTTP: (gatewayId: string) => GatewayHTTP = gatewayHTTP) {
   GatewayStore.onWipe((gatewayId) => forgetBrowser(gatewayId, makeHTTP(gatewayId)))
+  GatewayStore.onWipe((gatewayId) => NotificationPictures.forget(gatewayId))
 }
 
 forgetOnWipe()

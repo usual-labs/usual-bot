@@ -23,11 +23,24 @@ export type DesktopServerMessage =
 /** What the page shows as a notification of its own (`NotificationShelf.show`). */
 export interface DesktopNotification {
   title: string
+  subtitle?: string
   body: string
+  /** A PNG data URL: who spoke. */
+  icon?: string
+  actions?: Array<{ action: string; title: string }>
+  /** A field to type in, with this in it while it's empty. */
+  reply?: string
   tag: string
   silent: boolean
   /** `NotificationData`: the chat it opens, and what takes it down once read. */
   data: Record<string, unknown>
+}
+
+/** What was pressed or typed on a notification, with its `data`. */
+export interface DesktopNotificationAnswer {
+  data: Record<string, unknown>
+  action?: string
+  text?: string
 }
 
 export interface ShownDesktopNotification {
@@ -122,6 +135,8 @@ export interface DesktopBridge {
   closeNotification(tag: string): void
   /** A notification was clicked: its `data`. */
   onNotificationClick(handler: (data: Record<string, unknown>) => void): () => void
+  /** A notification was answered where it is, without the window. */
+  onNotificationAnswer?(handler: (answer: DesktopNotificationAnswer) => void): () => void
   /** The traffic lights' room, after each load and zoom change. */
   onTitleBar(handler: (room: DesktopTitleBar) => void): () => void
   /** View's zoom, for Settings. An app from before it was in Settings has none. */

@@ -39,7 +39,7 @@ interface WorkerAPI {
   scopeParts(scope: string): { gateway?: string; device?: string }
   chatPath(gateway: string | null, chat: string | null): string
   chatOf(url: string): { gateway: string; chat: string } | null
-  notificationFor(payload: Record<string, unknown>, gateway: string | null, names: Record<string, string>, max?: number): { title: string; options: Record<string, unknown> }
+  notificationFor(payload: Record<string, unknown>, gateway: string | null, names: Record<string, string>, max?: number, bots?: Record<string, { name: string; picture: string }> | null): { title: string; options: Record<string, unknown> }
   choiceTitle(choice: string): string
   responseFor(action: string, data: unknown): unknown
   onNotificationClick(event: { action: string; notification: { data: unknown; close(): void } }): Promise<void>
@@ -144,6 +144,20 @@ describe('notificationFor', () => {
     const { api } = worker()
     expect(api.notificationFor({ title: 'Forge', body: 'Done.' }, 'gw', { gw: 'Work', other: 'Home' }).options.body).toBe('Work · Done.')
     expect(api.notificationFor({}, null, {}).title).toBe('Usual Bot')
+  })
+
+  it('shows a message with the picture and name of the Bot that spoke', () => {
+    const { api } = worker()
+    const bots = { forge: { name: 'Forge', picture: 'data:image/png;base64,Zg==' }, scribe: { name: 'Scribe', picture: 'data:image/png;base64,cw==' }, two: { name: 'Scribe', picture: 'data:image/png;base64,dA==' } }
+    const shown = (payload: Record<string, unknown>) => {
+      const { title, options } = api.notificationFor(payload, 'gw', { gw: 'Work' }, 0, bots)
+      return [title, options.body, options.icon]
+    }
+    expect(shown({ kind: 'message', chat: 'forge', title: 'Forge', body: 'Done.' })).toEqual(['Forge', 'Done.', bots.forge.picture])
+    expect(shown({ kind: 'message', chat: 'room:launch', title: 'Launch', body: 'Forge: Done.' })).toEqual(['Forge', 'Launch · Done.', bots.forge.picture])
+    // Two Bots of one name can't be told apart, and a request keeps the app's icon.
+    expect(shown({ kind: 'message', chat: 'room:launch', title: 'Launch', body: 'Scribe: Done.' })).toEqual(['Launch', 'Scribe: Done.', '/icon-192.png'])
+    expect(shown({ kind: 'needs_you', chat: 'forge', title: 'Forge needs you', body: 'May I?' })).toEqual(['Forge needs you', 'May I?', '/icon-192.png'])
   })
 })
 
@@ -273,8 +287,8 @@ describe('answering from a notification', () => {
   }
 
   it('offers Allow once and Don’t allow, or Don’t allow alone', () => {
-    expect(actions(approval)).toEqual(['allow:Allow once', 'deny:Don’t allow'])
-    expect(actions({ ...approval, ask: { kind: 'approval', allows_once: false } })).toEqual(['deny:Don’t allow'])
+    expect(actions(approval)).toEqual(['allow:Allow Once', 'deny:Don’t Allow'])
+    expect(actions({ ...approval, ask: { kind: 'approval', allows_once: false } })).toEqual(['deny:Don’t Allow'])
   })
 
   it('offers a question’s choices only when they all fit, and nothing where the browser has no buttons', () => {

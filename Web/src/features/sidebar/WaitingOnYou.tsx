@@ -134,7 +134,7 @@ function WaitingRowView({ row, online, open }: { row: WaitingRow; online: boolea
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="outline" size="sm" className="rounded-full" disabled={!online} onClick={() => action.answer('deny')}>
-                Don’t allow
+                Don’t Allow
               </Button>
             </TooltipTrigger>
             <TooltipContent>Skips it. {row.contact.name} is told and carries on.</TooltipContent>
@@ -142,7 +142,7 @@ function WaitingRowView({ row, online, open }: { row: WaitingRow; online: boolea
           <Tooltip>
             <TooltipTrigger asChild>
               <Button size="sm" className="rounded-full" disabled={!online} onClick={() => action.answer('once')}>
-                Allow once
+                Allow Once
               </Button>
             </TooltipTrigger>
             <TooltipContent>This time only.</TooltipContent>

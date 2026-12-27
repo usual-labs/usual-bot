@@ -75,6 +75,7 @@ const bridge: DesktopBridge = {
   shownNotifications: () => ipcRenderer.invoke('desktop:shown-notifications'),
   closeNotification: (tag) => ipcRenderer.send('desktop:close-notification', tag),
   onNotificationClick: (handler) => listen('desktop:notification-click', handler),
+  onNotificationAnswer: (handler) => listen('desktop:notification-answer', handler),
   onTitleBar: (handler) => listen('desktop:title-bar', handler),
   zoom: {
     // Desktop/src/zoom.ts's: a sandboxed preload can't load another file.

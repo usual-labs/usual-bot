@@ -124,7 +124,7 @@ async function run(log: LogFile, settings: SettingsFile) {
   startHandOff(ipc)
   ipc.handle('desktop:zoom', 1, () => all.zoom)
   ipc.on('desktop:zoom-choose', (step) => typeof step === 'number' && all.setZoom(step))
-  startBridge({ origin: door.origin, hidden: launch.hidden, keychain, reveal: (window) => all.reveal(window) })
+  startBridge({ origin: door.origin, hidden: launch.hidden, keychain, reveal: (window) => all.reveal(window), main: () => all.main })
   const loadScreensFrom = (page: string | null) => {
     door.page = page
     settings.set({ page, ...(page === null ? {} : { pages: recentPages(page, settings.get().pages ?? []) }) })

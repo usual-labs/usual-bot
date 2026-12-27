@@ -108,8 +108,9 @@ export function contactPath(gatewayId: string, contactId: string, options: { pan
   return options.messageId === undefined ? path : `${path}?m=${encodeURIComponent(String(options.messageId))}`
 }
 
-export function routinesPath(gatewayId: string): string {
-  return `${gatewayPath(gatewayId)}/routines`
+/** Every Bot's routines; `show` opens the Inbox rather than what was last chosen. */
+export function routinesPath(gatewayId: string, show?: 'inbox'): string {
+  return `${gatewayPath(gatewayId)}/routines${show ? `?show=${show}` : ''}`
 }
 
 export function settingsPath(tab?: string | null): string {

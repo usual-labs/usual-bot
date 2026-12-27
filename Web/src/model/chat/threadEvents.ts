@@ -7,6 +7,7 @@ import type { ServerRequest } from '@vendor/hermes/json-rpc-channel'
 import { field, str, uuid } from '@/gateway/json'
 import { plainMarkdown } from '@/model/chat/agentAlert'
 import { bannerText } from '@/model/chat/notificationBanner'
+import { computerAskIn } from '@/model/screen/computerAsk'
 import { lastExchange } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { parseChatModel, parseChatUsage } from '@/model/chat/chatModel'
@@ -206,7 +207,10 @@ export class ThreadEvents {
 
   announce(this: ChatThread, reply: TranscriptItem) {
     if (reply.content.kind !== 'assistant') return
-    this.context.alert({ id: uuid(), kind: 'message', preview: bannerText(reply.content.text) })
+    const { text } = reply.content
+    // One that asks you to the Bot's computer needs you.
+    if (computerAskIn(this.state.items, false)) this.context.alert({ id: uuid(), kind: 'needsYou', preview: plainMarkdown(text), isComputerAsk: true })
+    else this.context.alert({ id: uuid(), kind: 'message', preview: bannerText(text) })
   }
 
   /** Alerts about the newest reply in `history`, which came in while the page wasn't connected. */

@@ -7,6 +7,7 @@
  */
 import { ChevronLeft, Plus, TriangleAlert, WifiOff } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { IconButton } from '@/components/IconButton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -65,6 +66,16 @@ export function AllRoutinesPage({ gateway: shared, isPhone }: { gateway: Gateway
     setChosen(next)
     local.set(modeKey, next)
   }
+  // A notification about a result opens the Inbox, here already or not.
+  const { search, pathname } = useLocation()
+  const navigate = useNavigate()
+  const asksForInbox = new URLSearchParams(search).get('show') === 'inbox'
+  useEffect(() => {
+    if (!asksForInbox) return
+    local.set(modeKey, 'inbox')
+    setChosen('inbox')
+    void navigate(pathname, { replace: true })
+  }, [asksForInbox, navigate, pathname])
   // The Inbox chosen on a gateway without one shows the list.
   const mode = chosen === 'inbox' && !inbox.isAvailable ? 'list' : chosen
   const [sheet, setSheet] = useState<Sheet | null>(null)

@@ -9,7 +9,8 @@
  * `data.gateway` and `data.chat`, so the page can find a chat's and close them once it's read.
  */
 
-import type { NotificationAction, NotificationAsk } from '@/model/notifications/answers'
+import { bodyLine } from '@/model/notifications/alerts'
+import type { NotificationAction, NotificationAsk, TypedAnswer } from '@/model/notifications/answers'
 
 /** What a shown notification carries in `data` (sw.js sets it from the push, the page for its own). */
 export interface NotificationData {
@@ -21,6 +22,8 @@ export interface NotificationData {
   /** The request it can answer, and how (answers.ts). */
   prompt?: string | null
   ask?: NotificationAsk | null
+  /** A routine's result: it opens the Inbox. */
+  inbox?: boolean
 }
 
 export interface ShownNotification {
@@ -29,9 +32,24 @@ export interface ShownNotification {
   close(): void
 }
 
+export interface NotificationOptionsShown {
+  subtitle?: string
+  body: string
+  tag: string
+  silent: boolean
+  data: NotificationData
+  /** The Bot's picture, a PNG data URL. */
+  icon?: string
+  actions?: NotificationAction[]
+  /** A field to type in, where notifications have one. */
+  typed?: TypedAnswer
+}
+
 export interface NotificationShelf {
+  /** How many buttons a notification here shows. */
+  readonly maxActions?: number
   /** Shows the page's own notification; nothing when the browser won't. */
-  show(title: string, options: { body: string; tag: string; silent: boolean; data: NotificationData; actions?: NotificationAction[] }): Promise<void>
+  show(title: string, options: NotificationOptionsShown): Promise<void>
   /** Everything this site shows now, from every registration. */
   shown(): Promise<ShownNotification[]>
   /** Tells the service worker the badge and the gateways' names, for while no page is open. */
@@ -67,7 +85,8 @@ export const browserShelf: NotificationShelf = {
   async show(title, options) {
     const registration = await mainRegistration()
     if (!registration || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
-    await registration.showNotification(title, { ...options, icon: '/icon-192.png', badge: '/icon-192.png', renotify: true } as NotificationOptions).catch(() => undefined)
+    const { subtitle, body, icon = '/icon-192.png', tag, silent, data, actions } = options
+    await registration.showNotification(title, { body: bodyLine({ subtitle, body }), tag, silent, data, actions, icon, badge: '/icon-192.png', renotify: true } as NotificationOptions).catch(() => undefined)
   },
 
   async shown() {
