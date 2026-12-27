@@ -4,6 +4,7 @@
  * the page `window.usualBotDesktop`; in a browser there's none and nothing here is used.
  */
 
+import type { DesktopSpeech } from './desktopSpeech.js'
 import type { DesktopTrials } from './desktopTrials.js'
 
 /** The cookie the app's window sends with every request; the server refuses anything without it. */
@@ -170,6 +171,8 @@ export interface DesktopBridge {
   }
   /** The Hermes running on this Mac; `null` when none answers. An app from before it has none. */
   hermesHere?(): Promise<HermesHere | null>
+  /** Dictation and calls "On this Mac" (`desktopSpeech.ts`). Not in an app run from a checkout. */
+  readonly speech?: DesktopSpeech
   /** Hands a file on the page to the Mac. An app from before this has none. */
   readonly files?: {
     /** The Mac's Share menu, at the pointer. */

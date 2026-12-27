@@ -5,6 +5,7 @@
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { DesktopBridge } from '../../Web/shared/desktop.js'
+import type { DesktopSpeech } from '../../Web/shared/desktopSpeech.js'
 import type { DesktopLock, DesktopTrials, DesktopWindowKind } from '../../Web/shared/desktopTrials.js'
 
 function listen<T>(channel: string, handler: (value: T) => void): () => void {
@@ -70,6 +71,21 @@ const trials: DesktopTrials = {
   onUpdate: (handler) => listen('desktop:update', handler)
 }
 
+const speech: DesktopSpeech = {
+  lists: () => ipcRenderer.invoke('desktop:speech-lists'),
+  permission: () => ipcRenderer.invoke('desktop:speech-permission'),
+  ask: () => ipcRenderer.invoke('desktop:speech-ask'),
+  hear: (token, options) => ipcRenderer.invoke('desktop:hear', { token, ...options }),
+  sound: (token, pcm) => ipcRenderer.send('desktop:sound', { token, pcm }),
+  finish: (token) => ipcRenderer.send('desktop:hear-finish', token),
+  stop: (token) => ipcRenderer.send('desktop:hear-stop', token),
+  onWords: (handler) => listen('desktop:words', handler),
+  say: (token, sentence) => ipcRenderer.send('desktop:say', { token, ...sentence }),
+  hush: () => ipcRenderer.send('desktop:hush'),
+  onSaid: (handler) => listen('desktop:said', handler),
+  openSettings: (pane) => ipcRenderer.send('desktop:speech-settings', pane)
+}
+
 const bridge: DesktopBridge = {
   version: 1,
   onCommand: (handler) => listen('desktop:command', handler),
@@ -97,6 +113,7 @@ const bridge: DesktopBridge = {
     openSettings: () => ipcRenderer.send('desktop:hermes-settings')
   },
   hermesHere: () => ipcRenderer.invoke('desktop:hermes-here'),
+  ...(ipcRenderer.sendSync('desktop:speech-now') === true ? { speech } : {}),
   files: {
     share: (name, data) => ipcRenderer.send('desktop:share-file', { name, data }),
     openInPreview: (name, data) => ipcRenderer.send('desktop:open-in-preview', { name, data }),

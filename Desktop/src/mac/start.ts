@@ -1,4 +1,5 @@
-import { app, globalShortcut } from 'electron'
+import { existsSync } from 'node:fs'
+import { app, globalShortcut, shell } from 'electron'
 import type { DesktopGlance, DesktopQuickKey, DesktopQuickKeyChange } from '../../../Web/shared/desktopTrials.js'
 import { watch } from '../../../Web/src/model/watch/watch.js'
 import type { Bundled } from '../bundled.js'
@@ -9,7 +10,7 @@ import type { Windows } from '../windows.js'
 import { Extras } from './extras.js'
 import { glanceFrom, noGlance, widgetGlance } from './glance.js'
 import { Grabs } from './grabs.js'
-import { Helper } from './helper.js'
+import { Helper, helperPath } from './helper.js'
 import type { LinkQueue } from './incoming.js'
 import { talkKeyLabels } from './holdTimer.js'
 import { readLockOwner, startLock } from './lockDesk.js'
@@ -17,6 +18,7 @@ import type { Sealer } from './lockFile.js'
 import { MenuBarItem } from './menuBarItem.js'
 import { QuickKey } from './quickKey.js'
 import { QuickPanel } from './quickPanel.js'
+import { SpeechDesk } from './speech.js'
 import { Talk } from './talk.js'
 
 export interface MacParts {
@@ -47,14 +49,19 @@ export function startMac(options: MacOptions): MacParts {
   const page = { origin, preload }
   let glance: DesktopGlance = noGlance
 
-  const helper: Helper = new Helper(
-    (reply) => talk.heard(reply),
-    () => {
+  const helper: Helper = new Helper({
+    ready: () => {
       void readLockOwner(lock, helper)
       void quickKey.take()
       void talk.watchKey()
-    }
-  )
+    },
+    key: (reply) => talk.heard(reply),
+    speech: (reply) => speech.heard(reply),
+    stopped: () => speech.helperStopped()
+  })
+  // macOS stops a program that asks for Speech Recognition when the app it's part of doesn't say
+  // what for, and in a checkout that app is Electron's own.
+  const speech = new SpeechDesk(ipc, helper, app.isPackaged && !options.quiet && existsSync(helperPath()), (pane) => void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${pane}`))
   const lock = startLock({ ipc, helper, ...options.lock, panelIsOpen: () => panel.isOpen, changed: () => refresh() })
   const panel: QuickPanel = new QuickPanel(windows, page, helper, ipc, () => lock, () => quickKey.label)
   const quickKey: QuickKey = new QuickKey(

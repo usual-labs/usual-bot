@@ -64,6 +64,8 @@ export async function assemble({ name, id, version, out = release, helper, exten
     protocols: extensions.length > 0 ? [{ name: 'Usual Bot Desktop', schemes: ['usualbotdesktop'] }] : [],
     extendInfo: {
       NSMicrophoneUsageDescription: 'Usual Bot Desktop listens for voice notes, dictation and calls with your Bots.',
+      // The helper asks, and macOS stops a program that asks without this.
+      NSSpeechRecognitionUsageDescription: 'Turn what you say into message text, on this device when it can.',
       NSCameraUsageDescription: 'Usual Bot Desktop uses the camera when you scan something for a Bot.'
     }
   })

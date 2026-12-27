@@ -13,6 +13,34 @@ export function helperPath(): string {
 
 const answerMs = 5_000
 
+/** What goes with a line to it (Desktop/helper/Sources/HelperCore/Lines.swift's `Request`). */
+export interface HelperDetails {
+  key?: string
+  permission?: string
+  reason?: string
+  token?: number
+  speaker?: number
+  language?: string
+  onDevice?: boolean
+  /** Base64. */
+  pcm?: string
+  text?: string
+  voice?: string
+  speed?: number
+}
+
+/** What the helper says by itself, and to whom. */
+export interface HelperEvents {
+  /** Started, or started again; or there's none to start. */
+  ready: () => void
+  /** The key push to talk is held with. */
+  key: (reply: HelperReply) => void
+  /** Words heard, or a sentence said. */
+  speech: (reply: HelperReply) => void
+  /** Gone, with what it was hearing and saying. */
+  stopped: () => void
+}
+
 /**
  * The Swift helper for what Electron can't do (Desktop/helper): one process, asked in lines. It
  * ends when its standard input closes, so it can't outlive the app. If it stops by itself it's
@@ -25,10 +53,7 @@ export class Helper {
   private restarts = 0
   private stopping = false
 
-  constructor(
-    private readonly onKey: (reply: HelperReply) => void,
-    private readonly onReady: () => void
-  ) {}
+  constructor(private readonly on: HelperEvents) {}
 
   get isRunning() {
     return this.child !== null
@@ -38,7 +63,7 @@ export class Helper {
     const path = helperPath()
     if (!existsSync(path)) {
       watch('helper.missing')
-      return this.onReady()
+      return this.on.ready()
     }
     const ms = stopwatch()
     const child = spawn(path, [], { stdio: 'pipe' })
@@ -57,6 +82,7 @@ export class Helper {
       this.child = null
       for (const answer of this.waiting.values()) answer(null)
       this.waiting.clear()
+      this.on.stopped()
       if (this.stopping) return
       watch('problem.helper_stopped', { code, signal, restarts: this.restarts })
       if (this.restarts++ < 3) setTimeout(() => this.start(), 1_000)
@@ -65,17 +91,18 @@ export class Helper {
 
   private heard(reply: HelperReply, sinceStart: () => number) {
     if (reply.event === 'ready') {
-      watch('helper.ready', { ms: sinceStart(), accessibility: reply.accessibility, input_monitoring: reply.inputMonitoring })
-      return this.onReady()
+      watch('helper.ready', { ms: sinceStart(), accessibility: reply.accessibility, input_monitoring: reply.inputMonitoring, hears: reply.hears })
+      return this.on.ready()
     }
-    if (reply.event === 'key') return this.onKey(reply)
+    if (reply.event === 'key') return this.on.key(reply)
+    if (reply.event === 'words' || reply.event === 'said') return this.on.speech(reply)
     if (reply.id === undefined) return
     this.waiting.get(reply.id)?.(reply)
     this.waiting.delete(reply.id)
   }
 
   /** Asks for one thing; `null` when there's no helper, or it didn't answer in time. */
-  ask(what: string, details: { key?: string; permission?: string; reason?: string } = {}, within = answerMs): Promise<HelperReply | null> {
+  ask(what: string, details: HelperDetails = {}, within = answerMs): Promise<HelperReply | null> {
     const child = this.child
     if (!child) return Promise.resolve(null)
     const id = ++this.asked
@@ -94,6 +121,11 @@ export class Helper {
       })
       child.stdin.write(JSON.stringify({ id, do: what, ...details }) + '\n')
     })
+  }
+
+  /** Tells it something that has no answer: sound, many times a second, so it isn't logged either. */
+  tell(what: string, details: HelperDetails = {}) {
+    this.child?.stdin.write(JSON.stringify({ do: what, ...details }) + '\n')
   }
 
   stop() {
