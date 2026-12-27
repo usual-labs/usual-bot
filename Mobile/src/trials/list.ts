@@ -35,8 +35,7 @@ export const phoneTrials: Trial[] = [
       'Ask it for something that needs your OK, such as deleting a folder it made in /tmp, and allow that from the notification.',
       'Check that Usual Bot said nothing about push-test, and still tells you about another Bot.'
     ],
-    passes: 'Each one came once, within a few seconds, with the Bot’s picture and words, and your answers arrived.',
-    waitsFor: 'Apple’s push key, for the trial’s relay'
+    passes: 'Each one came once, within a few seconds, with the Bot’s picture and words, and your answers arrived.'
   },
   {
     id: 'phone-tools',
