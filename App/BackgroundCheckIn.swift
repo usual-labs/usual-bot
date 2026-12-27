@@ -67,8 +67,9 @@
                     "shown=\(model.visibleContactID.map(Trace.tag) ?? "none")"))
             grace = UIApplication.shared.beginBackgroundTask { [weak self] in
                 MainActor.assumeIsolated {
-                    self?.endHold(why: "expired")
+                    // Let go first: Tailscale's stop begins its own hold while this one still runs.
                     self?.letGo()
+                    self?.endHold(why: "expired")
                 }
             }
             hold = Task { [weak self, model] in

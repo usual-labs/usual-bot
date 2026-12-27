@@ -90,21 +90,31 @@
         }
 
         /// Stops the node until the next `session()`, which starts it again with the keys it has.
-        public func stop() {
-            guard let node else { return }
-            ready = nil
-            self.node = nil
-            publish(.stopped)
-            closing = Task { try? await node.close() }
+        /// Returns once it has closed, or one stopped before has, so the app can keep iOS from
+        /// suspending it halfway: Tailscale's lock watchdog aborts the app when a shutdown it
+        /// watches holds a lock for 30 s, which a close frozen and resumed with cut sockets may do.
+        /// A `session()` meanwhile waits for the close, then starts a new node.
+        public func stop() async {
+            if let node {
+                ready = nil
+                self.node = nil
+                publish(.stopped)
+                closing = Task { try? await node.close() }
+            }
+            await closing?.value
         }
 
-        /// Stops a running node for the background. iOS cuts a suspended app's sockets and the node
-        /// doesn't recover from that (its UDP receivers and link monitor stay dead). A node waiting
-        /// for its first sign-in keeps waiting: people often finish that in another app.
-        public func suspend() {
-            guard case .running = state else { return }
+        /// Stops a running node for the background, returning once it has closed. iOS cuts a
+        /// suspended app's sockets and the node doesn't recover from that (its UDP receivers and
+        /// link monitor stay dead). A node waiting for its first sign-in keeps waiting: people
+        /// often finish that in another app.
+        public func suspend() async {
+            guard case .running = state else {
+                await closing?.value
+                return
+            }
             log("Stopping for the background")
-            stop()
+            await stop()
         }
 
         /// Signs this device out of its tailnet, which removes it there, and stops it. The next
@@ -124,7 +134,7 @@
                 throw URLError(.badServerResponse)
             }
             log("Signed out of Tailscale")
-            stop()
+            await stop()
         }
 
         private func bringUp() async throws -> URLSession {
