@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { Menu, type MenuEntry } from './Menu'
-import { Busy, Note, Row, type RowProps, Toggle } from './rows'
+import { Busy, middle, Note, Row, type RowProps, Toggle } from './rows'
 
 export interface Loads {
   phase: string
@@ -67,7 +67,7 @@ export function SwitchRow({ label, detail, symbol, isOn, onChange, onPress, disa
           {typeof detail === 'string' ? detail !== '' && <Text style={[styles.detail, { color: theme.secondary }]}>{detail}</Text> : detail}
         </View>
       </Pressable>
-      <Switch value={isOn} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} />
+      <Switch style={middle} value={isOn} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} />
     </View>
   )
 }

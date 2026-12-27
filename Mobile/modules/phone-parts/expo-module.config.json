@@ -1,7 +1,7 @@
 {
   "platforms": ["apple"],
   "apple": {
-    "modules": ["PhonePartsModule", "MarkupModule"],
+    "modules": ["PhonePartsModule", "MarkupModule", "ScrollEdgesModule"],
     "appDelegateSubscribers": ["QuickActionsSubscriber"]
   }
 }

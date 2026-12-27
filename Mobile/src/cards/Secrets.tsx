@@ -10,6 +10,7 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import type { SecretPrompt, VaultPrompt } from '@/model/chat/prompts'
 import { watch } from '@/model/watch/watch'
 import { Button, Field } from '../Controls'
+import { middle } from '../kit/rows'
 import { useTheme } from '../theme'
 import { Card, CodeBox, Reconnecting, Side, Words } from './Card'
 
@@ -88,7 +89,7 @@ export function Vault({ prompt, thread, name }: { prompt: VaultPrompt; thread: C
           <Words tone="needsYou">This gateway uses plain http, so this could be read on the network. It’s safe only inside a tunnel such as Tailscale.</Words>
           <View style={styles.allow}>
             <Text style={{ flex: 1, color: theme.ink, fontSize: 16 }}>Send it anyway</Text>
-            <Switch value={allows} onValueChange={setAllows} accessibilityLabel="Send it anyway" />
+            <Switch style={middle} value={allows} onValueChange={setAllows} accessibilityLabel="Send it anyway" />
           </View>
         </View>
       )}

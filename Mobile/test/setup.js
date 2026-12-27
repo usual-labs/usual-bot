@@ -6,6 +6,13 @@ Object.assign(global, { Headers, Response })
 // Not brought: a shared file that starts to use it should fail here.
 delete Array.prototype.toSorted
 for (const name of ['ListFormat', 'PluralRules', 'RelativeTimeFormat', 'Segmenter', 'DisplayNames']) delete Intl[name]
+// A match's named groups: on the phone `groups` is never there, and reading it ended the app.
+const { exec } = RegExp.prototype
+RegExp.prototype.exec = function (text) {
+  const match = exec.call(this, text)
+  if (match) match.groups = undefined
+  return match
+}
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default)
 jest.mock('react-native-keyboard-controller', () => require('react-native-keyboard-controller/jest'))

@@ -12,6 +12,7 @@ import { watch } from '@/model/watch/watch'
 import { runningApp, startDemo, stopApp } from './src/brain'
 import { CallHost } from './src/call/CallHost'
 import { ChatList } from './src/list/ChatList'
+import { Boundary } from './src/kit/Boundary'
 import { PageScreen, SheetScreen, softEdges } from './src/kit/pages'
 import { ChatScreen } from './src/ChatScreen'
 import { Connect } from './src/Connect'
@@ -118,7 +119,7 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
       }}
       theme={{ ...base, colors: { ...base.colors, background: theme.pane, text: theme.ink, primary: theme.ink } }}
     >
-      <Stack.Navigator screenOptions={{ headerTransparent: true, headerShadowVisible: false, scrollEdgeEffects: softEdges }}>
+      <Stack.Navigator screenOptions={{ headerTransparent: true, headerShadowVisible: false, scrollEdgeEffects: softEdges }} screenLayout={({ children }) => <Boundary what="page">{children}</Boundary>}>
         <Stack.Screen name="Chats" options={{ title: 'Chats' }}>
           {(props) => <ChatList {...props} onDemo={onDemo} />}
         </Stack.Screen>
@@ -139,8 +140,8 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
   )
   return (
     <>
-      {screens}
-      {call}
+      <Boundary what="page">{screens}</Boundary>
+      <Boundary what="call">{call}</Boundary>
     </>
   )
 }

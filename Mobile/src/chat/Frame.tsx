@@ -16,7 +16,8 @@ import { foundAnnouncement } from '@/features/thread/announcements'
 import { useNewBelow } from '@/features/thread/NewMessagesPill'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { stopwatch, Tally, watch } from '@/model/watch/watch'
-import { useSoftEdges } from '../kit/pages'
+import { ScrollEdges } from '../../modules/phone-parts'
+import { Boundary } from '../kit/Boundary'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { noteShown } from '../watch/opening'
@@ -95,7 +96,6 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
 
   // A long chat's history comes a moment after the chat: a new list, at its end.
   const made = `${chat}:${load}:${rows.length > 0}`
-  useSoftEdges(made)
 
   const latest = useRef(rows)
   latest.current = rows
@@ -151,7 +151,11 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
             data={rows}
             keyExtractor={(row) => row.key}
             getItemType={(row) => (row.kind === 'item' ? row.item.content.kind : row.kind)}
-            renderItem={({ item }) => renderRow(item)}
+            renderItem={({ item }) => (
+              <Boundary key={item.key} what="message">
+                {renderRow(item)}
+              </Boundary>
+            )}
             ListHeaderComponent={header ? <>{header}</> : undefined}
             estimatedItemSize={160}
             drawDistance={500}
@@ -166,6 +170,7 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
           />
+          {ScrollEdges && <ScrollEdges list={made} style={styles.edges} />}
           {/* The pane's own colour: text under the clock and the name stayed sharp behind glass alone. */}
           <View pointerEvents="none" style={[styles.scrim, { height: bar, backgroundImage: `linear-gradient(${theme.pane}, ${theme.pane}d9 40%, ${theme.pane}00)` }]} />
           {top && (
@@ -205,6 +210,7 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  edges: { position: 'absolute', width: 0, height: 0 },
   scrim: { position: 'absolute', top: 0, left: 0, right: 0 },
   fade: { position: 'absolute', top: -fade, left: 0, right: 0, height: fade },
   top: { position: 'absolute', left: 12, right: 12, gap: 6 },

@@ -117,3 +117,6 @@ export interface MarkupViewProps extends ViewProps {
 }
 
 export const MarkupView: ComponentType<MarkupViewProps> | null = markup ? requireNativeView<MarkupViewProps>('PictureMarkup') : null
+
+/** Beside a list, it fades what scrolls under the bars. `list` changes when the list is made again. */
+export const ScrollEdges: ComponentType<ViewProps & { list: string }> | null = requireOptionalNativeModule('ScrollEdges') ? requireNativeView('ScrollEdges') : null

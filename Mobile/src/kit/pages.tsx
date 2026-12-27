@@ -4,7 +4,7 @@
  */
 import { StackActions, useNavigation } from '@react-navigation/native'
 import { createNativeStackNavigator, type NativeStackNavigationOptions, type NativeStackNavigationProp, type NativeStackScreenProps } from '@react-navigation/native-stack'
-import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, useWindowDimensions } from 'react-native'
 import { watch } from '@/model/watch/watch'
 import { navigation } from '../navigation'
@@ -89,17 +89,6 @@ export function useBar(options: NativeStackNavigationOptions) {
 
 /** What scrolls under a bar fades there: iOS's own choice drew a line across. */
 export const softEdges = { top: 'soft', bottom: 'soft' } as const
-
-/** The same for a list that's made after its screen is up, or made again: the screen gives its edges only to the one it opens with. */
-export function useSoftEdges(list: string) {
-  const here = useNavigation<NativeStackNavigationProp<PageScreens>>()
-  const turn = useRef(false)
-  useEffect(() => {
-    turn.current = !turn.current
-    // Only a change is taken up. Nothing scrolls sideways under a bar, so that edge can be the change.
-    here.setOptions({ scrollEdgeEffects: { ...softEdges, left: turn.current ? 'soft' : 'automatic' } })
-  }, [here, list])
-}
 
 const Inside = createNativeStackNavigator<PageScreens>()
 /** The sheet a page is in: its first page, and closing it. */

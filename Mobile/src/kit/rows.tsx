@@ -98,8 +98,11 @@ export function Row({ label, detail, value, icon, symbol = symbolOf(icon), leadi
   )
 }
 
+/** React Native puts a switch at the top of its row. */
+export const middle = { alignSelf: 'center' } as const
+
 export function Toggle({ label, detail, isOn, onChange, disabled = false }: { label: string; detail?: ReactNode; isOn: boolean; onChange: (isOn: boolean) => void; disabled?: boolean }) {
-  return <Row label={label} detail={detail} disabled={disabled} trailing={<Switch value={isOn} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} />} />
+  return <Row label={label} detail={detail} disabled={disabled} trailing={<Switch style={middle} value={isOn} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} />} />
 }
 
 export interface Option<T extends string> {

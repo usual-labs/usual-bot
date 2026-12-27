@@ -21,20 +21,21 @@ export interface Piece {
 /** Stands for a picture or a formula, which has no words. */
 export const thing = '\uFFFC'
 
+// Groups by number, in the order `read` takes them: Hermes leaves a match's `groups` out.
 const pattern = new RegExp(
   [
     String.raw`\\([\\${'`'}*_~[\](){}#+\-.!|$<>=])`,
-    String.raw`(?<ticks>${'`'}+)(?<code>[\s\S]*?[^${'`'}])\k<ticks>(?!${'`'})`,
-    String.raw`(?<line><br\s*/?>)`,
-    String.raw`(?<picture>!\[[^\]]*\]\([^)]*\))`,
-    String.raw`(?<math>\$[^$\n]*[^\\$\n]\$)`,
-    String.raw`\[(?<words>(?:[^[\]]|\[[^\]]*\])*)\]\(\s*<?(?<to>[^)\s>]+)>?(?:\s+["'][^)]*["'])?\s*\)`,
-    String.raw`<(?<address>(?:https?://|mailto:)[^>\s]+)>`,
-    String.raw`\*\*(?=\S)(?<strong>[\s\S]*?\S)\*\*(?!\*)`,
-    String.raw`(?<![\p{L}\p{N}_])__(?=\S)(?<strong2>[\s\S]*?\S)__(?![\p{L}\p{N}_])`,
-    String.raw`~~(?=\S)(?<struck>[\s\S]*?\S)~~`,
-    String.raw`\*(?=[^\s*])(?<em>[\s\S]*?[^\s*])\*(?!\*)`,
-    String.raw`(?<![\p{L}\p{N}_])_(?=[^\s_])(?<em2>[\s\S]*?[^\s_])_(?![\p{L}\p{N}_])`
+    String.raw`(${'`'}+)([\s\S]*?[^${'`'}])\2(?!${'`'})`,
+    String.raw`(<br\s*/?>)`,
+    String.raw`(!\[[^\]]*\]\([^)]*\))`,
+    String.raw`(\$[^$\n]*[^\\$\n]\$)`,
+    String.raw`\[((?:[^[\]]|\[[^\]]*\])*)\]\(\s*<?([^)\s>]+)>?(?:\s+["'][^)]*["'])?\s*\)`,
+    String.raw`<((?:https?://|mailto:)[^>\s]+)>`,
+    String.raw`\*\*(?=\S)([\s\S]*?\S)\*\*(?!\*)`,
+    String.raw`(?<![\p{L}\p{N}_])__(?=\S)([\s\S]*?\S)__(?![\p{L}\p{N}_])`,
+    String.raw`~~(?=\S)([\s\S]*?\S)~~`,
+    String.raw`\*(?=[^\s*])([\s\S]*?[^\s*])\*(?!\*)`,
+    String.raw`(?<![\p{L}\p{N}_])_(?=[^\s_])([\s\S]*?[^\s_])_(?![\p{L}\p{N}_])`
   ].join('|'),
   'gu'
 )
@@ -74,8 +75,8 @@ function read(markdown: string, start: number, look: Look, whole: Piece['whole']
     const at = start + match.index
     from = match.index + match[0].length
     const all: Piece['whole'] = [at, start + from]
-    const { ticks, code, line, picture, math, words: label, to, address, strong, strong2, struck, em, em2 } = match.groups!
-    if (match[1] !== undefined) add(match[1], at, {}, all)
+    const [, escaped, ticks, code, line, picture, math, label, to, address, strong, strong2, struck, em, em2] = match
+    if (escaped !== undefined) add(escaped, at, {}, all)
     else if (code !== undefined) {
       const isSpaced = /^ .* $/.test(code) && code.trim() !== ''
       add(isSpaced ? code.slice(1, -1) : code, at + ticks!.length + (isSpaced ? 1 : 0), { isCode: true }, all)
