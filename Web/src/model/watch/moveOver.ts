@@ -13,7 +13,6 @@ import type { DraftQuote } from '@/model/drafts'
 import type { AttachmentRef } from '@/model/chat/attachment'
 import type { PinnedMessage } from '@/model/chat/pinnedMessage'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
-import type { Tokens } from '@server/savedState'
 
 /** The Mac app's files as text, and its defaults as a property list reads them. */
 export interface MacFiles {
@@ -25,12 +24,21 @@ export interface MacFiles {
   signIns?: Record<string, string>
 }
 
+/** A sign-in as this client's server keeps it (`Tokens` in server/savedState.ts, which a page can't import). */
+export interface MovedSignIn {
+  accessToken: string
+  refreshToken: string
+  expiresAt: number
+  provider: string
+  userId: string
+}
+
 export interface MovedGateway {
   id: string
   name: string
   address: string
   cloud?: { home: string; machine: string; account: string }
-  tokens?: Tokens
+  tokens?: MovedSignIn
 }
 
 export interface Moved {
@@ -103,7 +111,7 @@ function pin(entry: Fields): PinnedMessage | null {
   return { rowId: typeof entry.rowID === 'number' ? entry.rowID : null, date: typeof entry.date === 'number' ? Math.round((entry.date + from2001) * 1000) : null, key, author: text(entry.author) ?? '', excerpt: text(entry.excerpt) ?? '' }
 }
 
-function signIn(json: unknown): Tokens | null {
+function signIn(json: unknown): MovedSignIn | null {
   const saved = fields(parsed(json))
   const [accessToken, refreshToken] = [text(saved.accessToken), text(saved.refreshToken)]
   if (accessToken === null || refreshToken === null || typeof saved.expiresAt !== 'number') return null

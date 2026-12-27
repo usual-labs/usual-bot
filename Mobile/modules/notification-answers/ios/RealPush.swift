@@ -13,7 +13,7 @@ final class RealPush {
   private var asking: [CheckedContinuation<String, any Error>] = []
 
   /// Which of Apple's services this copy may use, by the profile it was signed with. `nil` when it may use neither.
-  static let environment: String? = {
+  nonisolated static let environment: String? = {
     guard let profile = try? Data(contentsOf: Bundle.main.bundleURL.appending(path: "embedded.mobileprovision")) else {
       return nil
     }

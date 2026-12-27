@@ -19,7 +19,7 @@ import { avatarFile } from '../avatars'
 import { gatewayFetch } from '../phone/api'
 import { base64Of } from '../phone/base64'
 
-/** The trial's own relay (`Mobile/push`); empty until there is one. */
+/** The trial's own relay (`push/wrangler.toml`); empty until there is one. */
 const relay = ''
 const onKey = 'trial.push'
 

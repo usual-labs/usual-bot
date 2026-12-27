@@ -1,0 +1,33 @@
+# The trial's own push relay: the real one's code (Services/push-relay), sending to the trial's bundle
+# ID. Apart, so nothing about the real relay changes. Not deployed: it needs the APNs key as its
+# APNS_KEY secret, a database (`wrangler d1 create`, then schema.sql) and its address in src/push/push.ts.
+name = "usual-push-trial"
+main = "../../Services/push-relay/src/index.js"
+compatibility_date = "2026-11-01"
+routes = [{ pattern = "push-trial.usual.dev", custom_domain = true }]
+workers_dev = false
+
+[vars]
+APNS_KEY_ID = "LB7KSXF7CR"
+APNS_TEAM_ID = "G6WL4CPNV3"
+APNS_TOPIC = "labs.usual.UsualBot.trial"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "usual-push-trial"
+database_id = ""
+
+[[ratelimits]]
+name = "SIGNUPS"
+namespace_id = "1101"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "DEVICE_CHANGES"
+namespace_id = "1102"
+simple = { limit = 20, period = 60 }
+
+[[ratelimits]]
+name = "PUSHES"
+namespace_id = "1103"
+simple = { limit = 60, period = 60 }

@@ -1,13 +1,13 @@
 # Usual Bot Mobile (an experiment)
 
-An iPhone app in React Native, to try two things: how fast a change shows on the phone, and
-whether a chat scrolls and types as well as the SwiftUI app's. It signs in to real gateways and
-chats with their Bots; "Look at the Demo" doesn't. The SwiftUI apps stay the product, and nothing in
-`App/` or `Packages/` depends on this.
+An iPhone app in React Native, to find out whether it could take the SwiftUI app's place. It signs in
+to real gateways and chats with their Bots; "Look at the Demo" doesn't. The SwiftUI apps stay the
+product, and nothing in `App/` or `Packages/` depends on this.
 
-It has no rooms, attachments, calls, push notifications, browser sign-in or vault answers yet. A chat
-that waits for one of those says to open Usual Bot. "Test a Notification" (•••) posts one from the phone
-itself, to try answering with the app closed.
+It has the risky parts first, each as a trial (••• › Trials, `src/trials/list.ts`): calls with the phone
+locked, the message box and dictation, files, a Bot's computer and browser, built-in Tailscale, Siri,
+the share sheet, a Bot using the calendar, and moving over from today's app. It has no rooms, browser
+sign-in or vault answers yet: a chat that waits for one of those says to open Usual Bot.
 
 ## Working here
 
@@ -15,6 +15,8 @@ itself, to try answering with the app closed.
   native code changes), then `pnpm start`: a saved file shows on the phone without a build.
 - `pnpm check` runs types and the tests, which draw the screens without a phone. CI doesn't run it
   yet, so run it after changing `Web/src/model`, `Web/src/demo` or `Web/src/features/thread`.
+- `pnpm install` also makes what isn't committed: the pages shown in a web view (`scripts/pages.mjs`)
+  and the Swift taken from the real apps (`scripts/swift.mjs`).
 - `pnpm ios` opens the app. Don't run it unless the developer asks.
 - `pnpm publish-update` sends the screens as they are to phones that have the app
   ([Services/app-updates](../Services/app-updates/README.md)). A new package with native code, or a
@@ -51,6 +53,31 @@ itself, to try answering with the app closed.
 - **A swipe to the right replies to a message, so going back is a swipe from the edge** in a chat
   (`fullScreenGestureEnabled`): iOS 26's swipe back from anywhere would take the same movement.
 
+- **Swift only where React Native has nothing**, as thin as it goes, in `modules/`: a call's sound,
+  dictation on the phone, pasting a picture, the phone's log, Tailscale, the calendar and the rest, and
+  starting the code with no window. Where the real app has the Swift already, that file is copied at
+  install (`scripts/swift.mjs`) or by the plugin, never edited here: Tailscale, the phone's data, and
+  the whole notification extension.
+- **Siri's actions and the two extensions belong to the app's own Xcode project** (`plugins/native.js`),
+  not to a module: iOS looks for actions in the app's target.
+- **The app and the share sheet meet in a Keychain group**, not an App Group: the profile the trial is
+  signed with allows the first and not the second. The team's prefix is read from the signature, never
+  written here. A picture in the Keychain is odd, but it's gone as soon as the app takes it.
+- **Sharing opens the app to send.** The extension has no brain, and a second sender in Swift is what
+  this trial is meant to avoid.
+- **A new version of the kept settings and drafts is written beside the old one** (`keptText.ts`).
+  `File.write` empties the file first, and it holds the only copy of a message waiting to send.
+- **Everything is logged** (`Web/src/model/watch`, `modules/trial-watch`): names of events, times,
+  counts and codes, in `Documents/Log`, never what was said, a name or an address. Swift notes by posting
+  `UsualWatch`. A trial (`Documents/trials.json`) sums up what was measured while it ran.
+- **The move is rehearsed with data today's own code wrote** (`src/moving/madeUp.json`), in the places
+  today's app keeps it, and lands beside the trial's own under other names. An app that takes the real
+  one's bundle ID can read its sign-ins, so nobody signs in again; but a gateway changes the refresh token at each
+  renewal, so after that, going back to the old app means signing in there.
+- **Real push waits for two things**, and the screen says so: a copy signed for Apple's notifications, and a
+  relay for the trial's bundle ID (`push/wrangler.toml`). The real relay can't serve it: Apple refuses its
+  pushes for another bundle ID, and the relay then forgets the device.
+
 ## Traps
 
 - **Expo starts the code as a window opens**, and iOS can start the app with none, for an answer. Started
@@ -69,6 +96,11 @@ itself, to try answering with the app closed.
   because it sent `react` to its types.
 - **A package asked for from `Web/` comes from `Mobile/node_modules`**, or the app would hold two
   Reacts. A new package in the shared files has to be added here too, or stubbed (`src/stubs`).
+- **A second file of the same name breaks the Xcode project** the plugin writes ("a member of more than
+  one group"), and the error is only that the scheme is missing: the extensions' `Info.plist`s aren't in a group.
+- **Swift in the app's target imports modules as `internal import`**, or it won't compile beside Expo's.
+- **Built-in Tailscale only carries what asks it to**: `fetch` (`network.ts`), the gateway's socket and downloads.
+  A picture view or a web view has the phone's own network, so pictures arrive as files and the computer's page through a proxy.
 - **Metro needs a plain name in `import()`.** Vite takes a computed one; the phone's bundle fails.
 - **A wide table keeps every sideways swipe**, also at its start, where the SwiftUI app replies: the
   gesture library can't ask a native scroll view where it is. The words around it swipe.
@@ -77,14 +109,14 @@ itself, to try answering with the app closed.
 
 ## Not verified
 
-It has run on an iPhone 16 Pro (iOS 27.3, December 2026): signing in, a message, an approval and its reply
-against the tests' fake gateway, the demo's chats on screen, and a published update arriving and
-running at the next launch. Not checked by us: a real gateway,
-how scrolling and the keyboard feel, pictures from a gateway, light mode, VoiceOver (it has no way to
-reply to a Bot's message yet, only to yours). The swipe to reply has been driven by the tests, not by a finger.
+On an iPhone 16 Pro (iOS 27.3, December 2026), before the trials' parts went in: signing in, messages, an
+approval and pictures on a real gateway, a published update, replying with a swipe, and answering two
+real notifications with the app closed (7.8 s, then 1.6 s once an answer went first; not after a
+restart or a long sleep).
 
-Answering a notification with the app closed was driven on that iPhone in the background, by a build that
-pretended the answer had arrived: with a window first, a window late and none, each sent in 0.5 to 2 s
-to the fake gateway. Two real notifications have been answered with the app closed, on a real gateway, and
-both arrived. Not checked: after a restart, or after the app was asleep for a long time. Whether
-the phone was locked isn't recorded.
+The trials' parts have been built for a phone and tested without one: types, `test/`, and the move on made-up
+data. Nobody has seen them run. Unknown until the trials do: whether a call goes on with the phone
+locked; whether iOS lets the code start for Siri after a restart; whether the share sheet stays under
+its 120 MB with a large video; whether Tailscale comes back quickly after the app was away; how the
+computer's picture feels by touch; anything in light mode, with VoiceOver or with large text. Real push has never been
+turned on, and the notification extension has never run in this app.

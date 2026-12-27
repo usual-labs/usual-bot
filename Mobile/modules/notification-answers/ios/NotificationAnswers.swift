@@ -1,5 +1,5 @@
 import ExpoModulesCore
-import UserNotifications
+@preconcurrency import UserNotifications
 
 /// Sets up before the app has launched, as iOS asks: it hands an answer that woke the app to
 /// whoever is the delegate by then.
@@ -20,7 +20,7 @@ public final class NotificationAnswersSubscriber: ExpoAppDelegateSubscriber {
 final class NotificationAnswers: NSObject {
   static let shared = NotificationAnswers()
   nonisolated static let category = "message"
-  private static let reply = "reply"
+  nonisolated private static let reply = "reply"
   private static let limit: TimeInterval = 26
   private static let recordsKept = 20
 
