@@ -1,6 +1,5 @@
 import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
-import { StatusBar } from 'expo-status-bar'
 import { useCallback, useEffect, useState } from 'react'
 import { StyleSheet, Text, useColorScheme, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -67,7 +66,6 @@ export default function App({ app: given }: { app?: AppModel }) {
     <GestureHandlerRootView style={styles.app}>
       <SafeAreaProvider>
         <KeyboardProvider>
-          <StatusBar style="auto" />
           <View
             style={[styles.app, { backgroundColor: theme.pane }]}
             onStartShouldSetResponderCapture={() => {
@@ -97,7 +95,8 @@ export default function App({ app: given }: { app?: AppModel }) {
 function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
   const app = useApp()
   const theme = useTheme()
-  const base = useColorScheme() === 'dark' ? DarkTheme : DefaultTheme
+  const isDark = useColorScheme() === 'dark'
+  const base = isDark ? DarkTheme : DefaultTheme
   const [onScreen, setOnScreen] = useState<{ name: string; chat: string | null }>({ name: 'Chats', chat: null })
   useEffect(() => crashReports.opened(), [])
   useEffect(() => followChatRequests(app), [app])
@@ -119,14 +118,15 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
       }}
       theme={{ ...base, colors: { ...base.colors, background: theme.pane, text: theme.ink, primary: theme.ink } }}
     >
-      <Stack.Navigator screenOptions={{ headerTransparent: true, headerShadowVisible: false, scrollEdgeEffects: softEdges }} screenLayout={({ children }) => <Boundary what="page">{children}</Boundary>}>
+      {/* iOS goes by the phone's own look for the clock, not by the one chosen in Settings. */}
+      <Stack.Navigator screenOptions={{ headerTransparent: true, headerShadowVisible: false, scrollEdgeEffects: softEdges, statusBarStyle: isDark ? 'light' : 'dark' }} screenLayout={({ children }) => <Boundary what="page">{children}</Boundary>}>
         <Stack.Screen name="Chats" options={{ title: 'Chats' }}>
           {(props) => <ChatList {...props} onDemo={onDemo} />}
         </Stack.Screen>
         {/* Going back is a swipe from the edge: anywhere else, it replies to a message. */}
         <Stack.Screen name="Chat" component={ChatScreen} options={({ route }) => ({ title: route.params.name, headerBackButtonDisplayMode: 'minimal', fullScreenGestureEnabled: false })} />
         <Stack.Screen name="File" component={FileScreen} options={({ route }) => ({ title: fileTitle(route.params), headerBackButtonDisplayMode: 'minimal' })} />
-        <Stack.Screen name="Pictures" component={PictureScreen} options={{ title: '', presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="Pictures" component={PictureScreen} options={{ title: '', presentation: 'fullScreenModal', statusBarStyle: 'light' }} />
         <Stack.Screen name="Computer" component={ComputerScreen} options={({ route }) => ({ title: `${route.params.name}’s Computer`, headerBackButtonDisplayMode: 'minimal', gestureEnabled: false })} />
         <Stack.Screen name="Browser" component={BrowserScreen} options={({ route }) => ({ title: `${route.params.name}’s Browser`, headerBackButtonDisplayMode: 'minimal' })} />
         <Stack.Screen name="Page" component={PageScreen as never} options={{ title: '', headerBackButtonDisplayMode: 'minimal' }} />
