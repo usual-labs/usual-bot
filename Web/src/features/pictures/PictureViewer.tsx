@@ -54,6 +54,7 @@ import {
 } from "@/features/thread/mediaSource";
 import { cn } from "@/lib/utils";
 import type { TranscriptItem } from "@/model/chat/transcriptItem";
+import type { RoomFile } from "@/model/rooms/roomMessages";
 import { watch } from "@/model/watch/watch";
 import { PictureStage } from "@/features/pictures/PictureStage";
 import {
@@ -93,15 +94,16 @@ export function usePictureViewer(
   chatName: string,
   contactId: string,
   memberOf?: MemberOf,
+  sent?: ReadonlyMap<number, readonly RoomFile[]>,
 ) {
   const [showing, setShowing] = useState<PictureShowing | null>(null);
-  const latest = useRef({ items, chatName, contactId, memberOf });
+  const latest = useRef({ items, chatName, contactId, memberOf, sent });
   useEffect(() => {
-    latest.current = { items, chatName, contactId, memberOf };
+    latest.current = { items, chatName, contactId, memberOf, sent };
   });
   const open = useCallback((path: string, profile: string | null) => {
-    const { items, chatName, contactId, memberOf } = latest.current;
-    const pictures = picturesIn(items, memberOf);
+    const { items, chatName, contactId, memberOf, sent } = latest.current;
+    const pictures = picturesIn(items, memberOf, sent);
     const start = pictureIndex(pictures, path, profile);
     const alone: ChatPicture = {
       id: "opened",
@@ -120,9 +122,13 @@ export function usePictureViewer(
   }, []);
   const openPile = useCallback(
     (paths: readonly string[], profile: string | null) => {
-      const { items, chatName, contactId, memberOf } = latest.current;
+      const { items, chatName, contactId, memberOf, sent } = latest.current;
       setShowing({
-        pictures: pilePictures(picturesIn(items, memberOf), paths, profile),
+        pictures: pilePictures(
+          picturesIn(items, memberOf, sent),
+          paths,
+          profile,
+        ),
         start: 0,
         chatName,
         contactId,

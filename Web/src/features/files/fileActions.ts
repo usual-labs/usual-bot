@@ -35,6 +35,26 @@ export async function openInPreview(blob: Blob, name: string): Promise<void> {
   desktop?.files?.openInPreview(name, new Uint8Array(await blob.arrayBuffer()))
 }
 
+/** Desktop has the Mac open a file in its own app, or show it in Quick Look. */
+export const opensInApp = desktop?.files?.open !== undefined
+export const hasQuickLook = desktop?.files?.quickLook !== undefined
+
+export async function openInApp(blob: Blob, name: string): Promise<void> {
+  desktop?.files?.open?.(name, new Uint8Array(await blob.arrayBuffer()))
+}
+
+export async function quickLook(blob: Blob, name: string): Promise<void> {
+  desktop?.files?.quickLook?.(name, new Uint8Array(await blob.arrayBuffer()))
+}
+
+export const canShareLink = desktop ? desktop.files?.shareLink !== undefined : typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+
+export function shareLink(address: string) {
+  if (desktop) return desktop.files?.shareLink?.(address)
+  // Closing the sheet without picking anything rejects; that's an answer, not a failure.
+  void navigator.share({ url: address }).catch(() => undefined)
+}
+
 /**
  * Puts a picture on the clipboard as itself, so it pastes as a picture. Browsers take PNG, so
  * another kind is drawn into one first; handed over as a promise, which Safari needs to keep the click.

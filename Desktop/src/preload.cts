@@ -90,6 +90,9 @@ const bridge: DesktopBridge = {
   files: {
     share: (name, data) => ipcRenderer.send('desktop:share-file', { name, data }),
     openInPreview: (name, data) => ipcRenderer.send('desktop:open-in-preview', { name, data }),
+    open: (name, data) => ipcRenderer.send('desktop:open-file', { name, data }),
+    quickLook: (name, data) => ipcRenderer.send('desktop:quick-look', { name, data }),
+    shareLink: (address) => ipcRenderer.send('desktop:share-link', address),
     shareAll: (files) => ipcRenderer.send('desktop:share-files', files)
   },
   diagnostics: {

@@ -2,16 +2,18 @@
  * Port of UsualUI/Files/FileViewer.swift.
  *
  * A file from a chat beside the conversation (the whole page on a phone): an image, a PDF, a
- * Markdown document, plain text or code, audio or video, with Download. The file comes down whole
+ * Markdown document, plain text or code, audio or video, with Share and Save As (Download in a browser). The file comes down whole
  * first, as the Mac's does, and is shown from this browser's copy: the gateway's download is
  * typed `application/octet-stream`, which a browser would only offer to save. Anything else is a
  * file to download.
  */
-import { Download, FileText, FileImage, FileAudio, FileVideo, File as FileIcon, LoaderCircle, RotateCw, X } from 'lucide-react'
+import { Download, FileText, FileImage, FileAudio, FileVideo, File as FileIcon, LoaderCircle, RotateCw, Share, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Streamdown } from 'streamdown'
+import { IconButton } from '@/components/IconButton'
 import { Button } from '@/components/ui/button'
 import { CodeView } from '@/features/files/CodeView'
+import { canShareFile, saveAsLabel, saveFile, shareFile } from '@/features/files/fileActions'
 import { fileKind, type FileKind } from '@/features/files/fileKind'
 import { loadFile, type ViewedFile } from '@/features/files/fileSource'
 import { describeError } from '@/gateway/errors'
@@ -22,7 +24,7 @@ import { isDesktop } from '@/lib/desktop'
 /** Text past this shows its start, with a note: a browser can't lay out a gigabyte log. */
 const textLimit = 2 * 1024 * 1024
 
-type Phase = { kind: 'loading' } | { kind: 'ready'; url: string; text: string | null; cut: boolean } | { kind: 'failed'; message: string }
+type Phase = { kind: 'loading' } | { kind: 'ready'; url: string; blob: Blob; text: string | null; cut: boolean } | { kind: 'failed'; message: string }
 
 const icons: Record<FileKind, typeof FileIcon> = { image: FileImage, pdf: FileText, markdown: FileText, text: FileText, audio: FileAudio, video: FileVideo, other: FileIcon }
 
@@ -54,7 +56,7 @@ export function FileViewer(props: { gatewayId: string; file: ViewedFile; onClose
         }
         if (controller.signal.aborted) return
         url = URL.createObjectURL(blob)
-        setPhase({ kind: 'ready', url, text, cut })
+        setPhase({ kind: 'ready', url, blob, text, cut })
       },
       (error: unknown) => {
         if (!controller.signal.aborted) setPhase({ kind: 'failed', message: describeError(error) })
@@ -71,21 +73,18 @@ export function FileViewer(props: { gatewayId: string; file: ViewedFile; onClose
   const Icon = icons[kind]
   return (
     <section aria-label={file.name} className="flex h-full min-h-0 flex-col bg-pane" data-slot="file-viewer">
-      <header className="flex min-h-12 items-center gap-2 border-b border-border py-1.5 pr-2 pl-4">
+      <header className="flex min-h-12 items-center gap-1 border-b border-border py-1.5 pr-2 pl-4">
         <Icon className="size-4 shrink-0 text-secondary-ink" aria-hidden="true" />
-        <h2 className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink" title={file.name}>
+        <h2 className="ml-1 min-w-0 flex-1 truncate text-[14px] font-semibold text-ink" title={file.name}>
           {file.name}
         </h2>
         {phase.kind === 'ready' && (
-          <Button asChild variant="ghost" size="icon-sm">
-            <a href={phase.url} download={file.name} aria-label={`Download ${file.name}`} title={`Download ${file.name}`}>
-              <Download aria-hidden="true" />
-            </a>
-          </Button>
+          <>
+            {canShareFile(phase.blob, file.name) && <IconButton look="plain" size={32} icon={Share} label={`Share ${file.name}`} tip="Share" onClick={() => void shareFile(phase.blob, file.name)} />}
+            <IconButton look="plain" size={32} icon={Download} label={`${saveAsLabel} ${file.name}`} tip={saveAsLabel} onClick={() => saveFile(phase.blob, file.name)} />
+          </>
         )}
-        <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" title="Close" onClick={onClose}>
-          <X aria-hidden="true" />
-        </Button>
+        <IconButton look="plain" size={32} icon={X} label="Close" onClick={onClose} />
       </header>
       <div className="relative min-h-0 flex-1 overflow-auto">
         {phase.kind === 'loading' && (
@@ -109,8 +108,8 @@ export function FileViewer(props: { gatewayId: string; file: ViewedFile; onClose
 }
 
 function brokenWords(kind: FileKind): string {
-  if (isDesktop) return kind === 'image' ? 'This isn’t an image Usual Bot can show. You can still download it.' : 'Usual Bot can’t play this file. You can still download it.'
-  return kind === 'image' ? 'This isn’t an image this browser can show. You can still download it.' : 'This browser can’t play this file. You can still download it.'
+  const who = isDesktop ? 'Usual Bot' : 'This browser'
+  return `${who} can’t ${kind === 'image' ? 'show this image' : 'play this file'}. You can still ${isDesktop ? 'save' : 'download'} it.`
 }
 
 function Shown({ kind, name, phase }: { kind: FileKind; name: string; phase: Extract<Phase, { kind: 'ready' }> }) {
@@ -155,12 +154,12 @@ function Shown({ kind, name, phase }: { kind: FileKind; name: string; phase: Ext
         </>
       )
     case 'other':
-      return <Note text="Usual Bot can’t show this kind of file. Download it to open it in another app." />
+      return <Note text={`Usual Bot can’t show this kind of file. ${isDesktop ? 'Save' : 'Download'} it to open it in another app.`} />
   }
 }
 
 function CutNote() {
-  return <p className="border-b border-border bg-bubble px-4 py-2 text-[12px] text-secondary-ink">Showing the first 2 MB. Download the file to see the rest.</p>
+  return <p className="border-b border-border bg-bubble px-4 py-2 text-[12px] text-secondary-ink">Showing the first 2 MB. {isDesktop ? 'Save' : 'Download'} the file to see the rest.</p>
 }
 
 function Note({ text }: { text: string }) {

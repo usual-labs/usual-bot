@@ -72,7 +72,7 @@ Object.assign(window, {
     ...Object.fromEntries(['onCommand', 'onNotificationClick', 'onTitleBar', 'onKeychainWaiting'].map((name) => [name, listen(name)])),
     shownNotifications: async () => [],
     keychainWaiting: async () => false,
-    files: { share: did('share'), openInPreview: did('preview'), shareAll: did('shareAll') },
+    files: { share: did('share'), openInPreview: did('preview'), open: did('open'), quickLook: did('quickLook'), shareLink: did('shareLink'), shareAll: did('shareAll') },
     diagnostics: {
       read: async () => desk.diagnostics,
       change: async (change: Partial<DesktopDiagnostics>) => (desk.diagnostics = { ...desk.diagnostics, ...change }),

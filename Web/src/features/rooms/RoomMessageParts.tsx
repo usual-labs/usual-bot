@@ -1,7 +1,8 @@
 /**
  * Port of UsualUI/Room/RoomMessageParts.swift: what a member's reply answers, as a quote over it,
- * and the files that came with a room message, as tiles. Images show a small copy; any file opens
- * in the file viewer once it's read from the gateway (`groups.attachment.download`).
+ * and the files that came with a room message, as tiles. Images show a small copy and open in the
+ * picture viewer; any other file opens in the file viewer once it's read from the gateway
+ * (`groups.attachment.download`).
  */
 import { FileText, ImageIcon, LoaderCircle, Reply } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -11,7 +12,8 @@ import type { ViewedFile } from '@/features/files/fileSource'
 import { memberColorClass, memberColorStyle, type MemberColor } from '@/features/rooms/memberColor'
 import { describeError } from '@/gateway/errors'
 import { cn } from '@/lib/utils'
-import { opensFiles, roomFileData } from '@/model/rooms/roomFiles'
+import { useMediaSource } from '@/features/thread/mediaSource'
+import { opensFiles, roomFileAddress, roomFileData } from '@/model/rooms/roomFiles'
 import type { RoomFile } from '@/model/rooms/roomMessages'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 
@@ -71,6 +73,7 @@ export function RoomFilesRow({ files, room, isMine, openFile }: { files: RoomFil
 /** One file from a room message: an image as a small picture once read, anything else by name. */
 function RoomFileTile({ file, room, openFile }: { file: RoomFile; room: RoomThread; openFile: (file: ViewedFile) => void }) {
   const opens = opensFiles(room)
+  const source = useMediaSource()
   const [thumbnail, setThumbnail] = useState<string | null>(() => addresses.get(file.attachmentId) ?? null)
   const [loading, setLoading] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -95,6 +98,8 @@ function RoomFileTile({ file, room, openFile }: { file: RoomFile; room: RoomThre
   }, [file, room, opens, thumbnail])
 
   const open = () => {
+    // Among the room's other pictures, and the viewer reads it itself.
+    if (file.kind === 'image' && source?.openPicture) return source.openPicture(roomFileAddress(file), null)
     setLoading(true)
     addressOf(room, file)
       .then(({ url }) => openFile({ name: file.name, url, mime: file.mime, size: file.size }))
@@ -109,7 +114,7 @@ function RoomFileTile({ file, room, openFile }: { file: RoomFile; room: RoomThre
         type="button"
         onClick={open}
         disabled={!opens || loading}
-        title={opens ? `Open ${file.name}` : 'This gateway can’t send files back'}
+        title={opens ? undefined : 'This gateway can’t send files back'}
         aria-label={label}
         className="cursor-pointer rounded-[12px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default"
       >

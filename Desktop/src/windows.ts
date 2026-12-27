@@ -58,6 +58,8 @@ export class Windows {
         sandbox: true,
         nodeIntegration: false,
         spellcheck: true,
+        // Chromium's PDF viewer counts as one, and it's the only one left: a PDF beside the chat needs it.
+        plugins: true,
         additionalArguments: [`--usual-window=${kind}`],
         // Throttled while hidden, minimised or covered: the page reads as hidden and stops drawing.
         // Replies and alerts arrive on the socket, which throttling doesn't hold up.

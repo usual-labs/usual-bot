@@ -157,6 +157,11 @@ export interface DesktopBridge {
     /** The Mac's Share menu, at the pointer. */
     share(name: string, data: Uint8Array): void
     openInPreview(name: string, data: Uint8Array): void
+    /** In the app the Mac opens it with. An app from before the three below has none of them. */
+    open?(name: string, data: Uint8Array): void
+    quickLook?(name: string, data: Uint8Array): void
+    /** The Mac's Share menu for a web address. */
+    shareLink?(address: string): void
     /** Several at once, as a report with its screenshot. */
     shareAll?(files: Array<{ name: string; data: Uint8Array }>): void
   }

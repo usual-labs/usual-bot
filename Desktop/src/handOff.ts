@@ -2,14 +2,15 @@ import { execFile } from 'node:child_process'
 import { rmSync } from 'node:fs'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { app, BrowserWindow, ShareMenu } from 'electron'
+import { app, BrowserWindow, ShareMenu, shell } from 'electron'
 import { watch } from '../../Web/src/model/watch/watch.js'
-import { bytesFrom, fileNameFrom } from './fileName.js'
+import { bytesFrom, fileNameFrom, quarantineMark, webAddressFrom } from './fileName.js'
 import type { PageIPC } from './fromPage.js'
 
 /**
- * A file you're looking at, handed to the Mac: its Share menu, or Preview. Both need a file on disk,
- * so it's a copy in a temporary folder only you can read, gone when the app quits.
+ * A file you're looking at, handed to the Mac: its Share menu, Quick Look, Preview, or the app that
+ * opens it. All need a file on disk, so it's a copy in a temporary folder only you can read, gone
+ * when the app quits.
  */
 export function startHandOff(ipc: PageIPC) {
   const folders: string[] = []
@@ -52,6 +53,31 @@ export function startHandOff(ipc: PageIPC) {
       },
       () => watch('problem.open_in_preview', {})
     )
+  })
+  ipc.on('desktop:quick-look', (raw, sender) => {
+    void copyOf(raw).then(
+      (path) => {
+        if (path) BrowserWindow.fromWebContents(sender)?.previewFile(path)
+      },
+      () => watch('problem.quick_look', {})
+    )
+  })
+  ipc.on('desktop:open-file', (raw) => {
+    void copyOf(raw)
+      .then(async (path) => {
+        if (!path) return
+        // A Bot can make a script as well as a picture: marked as downloaded, the Mac asks before it runs one.
+        await new Promise<void>((resolve, reject) => {
+          execFile('/usr/bin/xattr', ['-w', 'com.apple.quarantine', quarantineMark(Date.now()), path], (error) => (error ? reject(error) : resolve()))
+        })
+        const problem = await shell.openPath(path)
+        if (problem !== '') throw new Error('Not opened')
+      })
+      .catch(() => watch('problem.open_file', {}))
+  })
+  ipc.on('desktop:share-link', (raw, sender) => {
+    const address = webAddressFrom(raw)
+    if (address) new ShareMenu({ urls: [address] }).popup({ window: BrowserWindow.fromWebContents(sender) ?? undefined })
   })
   app.on('will-quit', () => {
     for (const folder of folders) rmSync(folder, { recursive: true, force: true })
