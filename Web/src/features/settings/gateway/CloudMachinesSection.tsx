@@ -15,7 +15,7 @@ import type { AppModel } from '@/model/AppModel'
 import { type CloudMachine, cloudMachines } from '@/model/cloud/CloudMachines'
 import { useModel } from '@/model/observable'
 
-function stateLine(cloud: ReturnType<typeof cloudMachines>, machine: CloudMachine): string {
+export function machineState(cloud: ReturnType<typeof cloudMachines>, machine: CloudMachine): string {
   if (cloud.adding?.id === machine.id) return cloud.adding.step === 'starting' ? 'Starting…' : 'Connecting…'
   if (machine.state === 'running') return machine.address ? 'Running' : 'Setting up'
   return machine.state === 'asleep' ? 'Asleep' : 'Starting…'
@@ -90,7 +90,7 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
               </Button>
             )
         } else if (cloud.adding?.id === machine.id) {
-          action = <Spinner label={stateLine(cloud, machine)} />
+          action = <Spinner label={machineState(cloud, machine)} />
         } else {
           action = (
             <Button
@@ -110,7 +110,7 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
             label={
               <span className="flex flex-col gap-0.5">
                 <span className="truncate">{machine.name}</span>
-                <span className="text-[13px] text-secondary-ink">{stateLine(cloud, machine)}</span>
+                <span className="text-[13px] text-secondary-ink">{machineState(cloud, machine)}</span>
               </span>
             }
           >

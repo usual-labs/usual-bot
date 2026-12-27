@@ -2,6 +2,8 @@ export class FakeGateway {
   calls: Array<{ method: string; params: Record<string, unknown> }>
   requests: string[]
   password: string
+  /** As `GET /api/auth/providers` lists them. */
+  providers: Array<Record<string, unknown>>
   isUp: boolean
   /** The sign-in no longer works, and can't be renewed. */
   isRevoked: boolean

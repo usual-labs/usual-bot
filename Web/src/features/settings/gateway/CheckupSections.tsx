@@ -35,7 +35,7 @@ export function routeName(address: string): string | null {
 }
 
 /** "Hermes 0.23.6 · 5 Bots · Tailscale": what's known of it. */
-function summaryLine(gateway: GatewayModel, summary: GatewaySummary): string | null {
+export function summaryLine(gateway: GatewayModel, summary: GatewaySummary): string | null {
   const bots = gateway.contacts.filter((contact) => contact.kind === 'agent').length
   const parts = [
     gateway.details?.version ? `Hermes ${gateway.details.version}` : null,

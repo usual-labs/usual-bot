@@ -17,6 +17,7 @@ import { phoneAccess } from './phone/access'
 import { api, session, socketURL } from './phone/api'
 import { GatewaySocket } from './phone/GatewaySocket'
 import { push } from './push/push'
+import { followSignIns } from './start/afterSignIn'
 
 async function startApp(): Promise<AppModel> {
   const ms = stopwatch()
@@ -36,6 +37,7 @@ async function startApp(): Promise<AppModel> {
   shareKnownBots(app)
   phoneAccess.listen(app)
   push.listen(app)
+  followSignIns(app)
   app.start()
   watch('app.brain', { ms: ms() })
   return app
@@ -65,6 +67,7 @@ export function startDemo(): AppModel {
   // The page reads its demo's switches from its address; the phone has none.
   const app = createDemoApp(demoInfo, new URLSearchParams(''))
   watchApp(app)
+  followSignIns(app)
   app.start()
   return app
 }

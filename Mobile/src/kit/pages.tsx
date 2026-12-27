@@ -2,9 +2,9 @@
  * Pages and sheets without a route of their own each: a page is words for its top and what's on it,
  * given where it's opened. One opened from a sheet goes on in that sheet.
  */
-import { useNavigation } from '@react-navigation/native'
+import { StackActions, useNavigation } from '@react-navigation/native'
 import { createNativeStackNavigator, type NativeStackNavigationOptions, type NativeStackNavigationProp, type NativeStackScreenProps } from '@react-navigation/native-stack'
-import { createContext, type ReactNode, useContext, useLayoutEffect, useMemo, useState } from 'react'
+import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, useWindowDimensions } from 'react-native'
 import { watch } from '@/model/watch/watch'
 import { navigation } from '../navigation'
@@ -35,7 +35,31 @@ function keep(page: Page): number {
 /** What's on `page`, over the rest: a sheet you swipe away. `fits` makes it as tall as what's in it. */
 export function openSheet(page: Page, fits = false) {
   watch('sheet.opened', { name: page.name })
-  if (navigation.isReady()) navigation.navigate('Sheet', { id: keep(page), fits, isFull: page.isFull })
+  // `navigate` from a sheet would only rename the one that's open.
+  if (navigation.isReady()) navigation.dispatch(StackActions.push('Sheet', { id: keep(page), fits, isFull: page.isFull }))
+}
+
+/** A sheet something outside the screens opens. `closed` says it went, however it did; what's given back closes it. */
+export function holdSheet({ render, ...page }: Page, closed: () => void): () => void {
+  let close: (() => void) | null = null
+  openSheet({
+    ...page,
+    render: (shut) => (
+      <Held opened={() => (close = shut)} closed={closed}>
+        {render(shut)}
+      </Held>
+    )
+  })
+  return () => close?.()
+}
+
+function Held({ opened, closed, children }: { opened: () => void; closed: () => void; children: ReactNode }) {
+  useEffect(() => {
+    opened()
+    return closed
+    // Once: both are the sheet's own.
+  }, [])
+  return children
 }
 
 export function usePages() {
