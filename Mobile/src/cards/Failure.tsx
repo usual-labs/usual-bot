@@ -13,7 +13,7 @@ import { Button } from '../Controls'
 import { Quiet } from '../chat/Start'
 import { usePlace } from '../chat/place'
 import { openSheet } from '../kit/pages'
-import { ModelPage } from '../profile/ModelPage'
+import { openModels } from '../profile/ModelPage'
 import { modelsPage } from '../settings/ModelsPage'
 import { useTheme } from '../theme'
 import { Card, Side, Words } from './Card'
@@ -88,7 +88,7 @@ function Action({ action, thread, contact, gateway, page, opensModels }: { actio
     if (opensModels) return <Button title={setUpTitles[action.kind]!} prominent hint="Opens what powers Hermes" onPress={() => openSheet(modelsPage(gateway))} />
     switch (action.kind) {
       case 'switchModel':
-        return <Button title="Switch Model" prominent disabled={disabled} hint="Shows the models this chat can use" onPress={() => openSheet({ title: 'Model', name: 'model', render: (close) => <ModelPage gateway={gateway} id={contact.id} thread={thread} close={close} /> })} />
+        return <Button title="Switch Model" prominent disabled={disabled} hint="Shows the models this chat can use" onPress={() => openModels(gateway, contact.id, thread)} />
       case 'signInAgain':
       case 'updateKey':
         return page === null ? tryAgain : <Button title={setUpTitles[action.kind]!} prominent disabled={disabled} hint="Opens Hermes’s settings on your gateway in Safari" onPress={() => void Linking.openURL(page)} />

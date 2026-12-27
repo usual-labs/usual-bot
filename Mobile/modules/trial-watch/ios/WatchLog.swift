@@ -8,11 +8,13 @@ final class WatchLog: @unchecked Sendable {
   static let shared = WatchLog()
   static let said = Notification.Name("UsualWatch")
   static let folder = URL.documentsDirectory.appending(path: "Log", directoryHint: .isDirectory)
-  private static let filesKept = 40
+  private static let keptDays = 7.0
+  private static let keptBytes = 200_000_000
+  private static let offKey = "trialWatch.off"
 
   /// Hears each line this side wrote, for the trials' own summary in JavaScript.
   var heard: ((_ event: String, _ fields: [String: Any], _ at: Double) -> Void)?
-  let file: URL
+  private(set) var file: URL
   private let queue = DispatchQueue(label: "usualbot.watch.log", qos: .utility)
   private var descriptor: Int32 = -1
   private let stamp: DateFormatter
@@ -23,17 +25,66 @@ final class WatchLog: @unchecked Sendable {
     stamp.dateFormat = "yyyy-MM-dd-HHmmss"
     file = Self.folder.appending(path: "\(stamp.string(from: Date())).log")
     stamp.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS"
-    let manager = FileManager.default
-    try? manager.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-    // Readable while the phone is locked, which is when a call's log is written.
-    manager.createFile(
-      atPath: file.path, contents: nil, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
-    descriptor = open(file.path, O_WRONLY | O_APPEND)
+    if records { start() }
     queue.async { Self.dropOld() }
     NotificationCenter.default.addObserver(forName: Self.said, object: nil, queue: nil) { [weak self] note in
       guard let event = note.userInfo?["event"] as? String else { return }
       self?.note(event, note.userInfo?["fields"] as? [String: Any] ?? [:])
     }
+  }
+
+  /// Settings › Diagnostics. On until you turn it off, as this app is a trial.
+  var records: Bool {
+    get { !UserDefaults.standard.bool(forKey: Self.offKey) }
+    set {
+      UserDefaults.standard.set(!newValue, forKey: Self.offKey)
+      queue.sync { newValue ? start() : stop() }
+    }
+  }
+
+  private func start() {
+    guard descriptor < 0 else { return }
+    let manager = FileManager.default
+    try? manager.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+    // Readable while the phone is locked, which is when a call's log is written.
+    if !manager.fileExists(atPath: file.path) {
+      manager.createFile(
+        atPath: file.path, contents: nil, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+    }
+    descriptor = open(file.path, O_WRONLY | O_APPEND)
+  }
+
+  private func stop() {
+    if descriptor >= 0 { close(descriptor) }
+    descriptor = -1
+  }
+
+  /// Deletes what was written, and goes on in a new file if it records.
+  func forget() {
+    queue.sync {
+      let records = descriptor >= 0
+      stop()
+      for file in Self.files() where file.pathExtension == "log" { try? FileManager.default.removeItem(at: file) }
+      if records { start() }
+    }
+  }
+
+  /// Everything in the folder as one zip, to share. The newest is kept.
+  func zip() throws -> URL {
+    settle()
+    let folder = URL.temporaryDirectory.appending(path: "Diagnostics Exports", directoryHint: .isDirectory)
+    try? FileManager.default.removeItem(at: folder)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let day = Date().formatted(.iso8601.year().month().day())
+    let made = folder.appending(path: "Usual Bot diagnostics \(day).zip")
+    var failure: (any Error)?
+    var refused: NSError?
+    // Reading a folder "for uploading" is iOS's own way to zip it.
+    NSFileCoordinator().coordinate(readingItemAt: Self.folder, options: .forUploading, error: &refused) { zipped in
+      do { try FileManager.default.copyItem(at: zipped, to: made) } catch { failure = error }
+    }
+    if let failure = failure ?? refused { throw failure }
+    return made
   }
 
   /// A line from Swift.
@@ -78,6 +129,12 @@ final class WatchLog: @unchecked Sendable {
   }
 
   private static func dropOld() {
-    for old in files().dropFirst(filesKept) { try? FileManager.default.removeItem(at: old) }
+    let oldest = Date(timeIntervalSinceNow: -keptDays * 86_400)
+    var bytes = 0
+    for file in files().dropFirst() {
+      let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+      bytes += values?.fileSize ?? 0
+      if bytes > keptBytes || values?.contentModificationDate ?? .now < oldest { try? FileManager.default.removeItem(at: file) }
+    }
   }
 }

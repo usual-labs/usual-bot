@@ -87,6 +87,9 @@ export const darkTheme: typeof lightTheme = {
 
 export type Theme = typeof lightTheme
 
+/** The one of a colour's two shades that reads on this theme. */
+export const inkOf = (color: { light: string; dark: string }, theme: Theme): string => (theme === darkTheme ? color.dark : color.light)
+
 export const colors = (dark: boolean): Theme => (dark ? darkTheme : lightTheme)
 
 export function useTheme(): Theme {

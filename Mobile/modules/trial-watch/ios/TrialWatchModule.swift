@@ -36,6 +36,14 @@ public final class TrialWatchModule: Module {
       }
     }
 
+    Function("records") { WatchLog.shared.records }
+
+    Function("record") { (on: Bool) in WatchLog.shared.records = on }
+
+    AsyncFunction("forget") { WatchLog.shared.forget() }
+
+    AsyncFunction("zip") { try WatchLog.shared.zip().absoluteString }
+
     // Asks iOS for time to finish something after the app is left: about 30 seconds.
     AsyncFunction("stay") { (reason: String) -> Int in
       MainActor.assumeIsolated { self.stays.begin(reason) }

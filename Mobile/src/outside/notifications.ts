@@ -11,6 +11,8 @@ import { notificationChoices } from '@/model/notifications/choices'
 import type { NotificationHome } from '@/model/notifications/home'
 import type { PushPlatform } from '@/model/notifications/platform'
 import type { NotificationData, NotificationShelf } from '@/model/notifications/shelf'
+// Reads the Inbox, for a notification of each result that lands in it.
+import '@/model/routines/inbox'
 import { safeWords, watch } from '@/model/watch/watch'
 import { native, type OwnNote, type ShownNote } from '../../modules/notification-answers'
 import { realPush } from '../../modules/notification-answers/push'
@@ -45,7 +47,7 @@ function answering({ kind, ask }: NotificationData): Pick<OwnNote, 'category' | 
 
 function shelfOf(app: AppModel): NotificationShelf {
   return {
-    async show(title, { body, tag, silent, data }) {
+    async show(title, { subtitle, body, tag, silent, data }) {
       const { gateway: gatewayId, chat } = data
       if (!native || !gatewayId || !chat) return
       const gateway = app.gateway(gatewayId)
@@ -58,7 +60,9 @@ function shelfOf(app: AppModel): NotificationShelf {
           // One for each message, as Messages has it; iOS groups a chat's.
           tag: data.alertId ?? tag,
           title,
-          body,
+          ...(subtitle ? { subtitle } : {}),
+          // The Inbox isn't on iPhone: a result opens its Bot's chat.
+          body: data.inbox && !notificationChoices.get('previews') ? 'Open Usual Bot to see the Bot.' : body,
           isSilent: silent,
           gateway: gatewayId,
           chat,

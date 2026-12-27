@@ -1,6 +1,7 @@
 /** A room's details, from its name: who's in it and the model each answers with, who answers what names nobody, and its settings. */
 import { useEffect, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
+import { memberColor } from '@/features/rooms/memberColor'
 import { modelLine } from '@/features/rooms/memberModel'
 import { seats } from '@/features/rooms/NewRoomDialog'
 import { membersNote } from '@/features/rooms/RoomMembersSheet'
@@ -22,7 +23,7 @@ import { openPage, usePages } from '../kit/pages'
 import { Foot, Group, Note, PageScroll, Row, TextRow } from '../kit/rows'
 import { openChat } from '../navigation'
 import { AlertsSection } from '../profile/AlertsSection'
-import { useTheme } from '../theme'
+import { inkOf, useTheme } from '../theme'
 import { roomEntries } from './editRoom'
 import { WhoAnswers } from './WhoAnswers'
 
@@ -92,6 +93,7 @@ function Details({ gateway, contact, room }: { gateway: GatewayModel; contact: C
           <Row
             key={member.id}
             label={member.name}
+            labelColor={inkOf(memberColor(member), theme)}
             detail={modelLine(member, planLimits.plans.get(profileOf(member)))}
             leading={<BotAvatar contact={{ ...member, activity: 'idle' }} size={36} />}
             value={member.id === leadBot?.id ? 'Lead' : undefined}

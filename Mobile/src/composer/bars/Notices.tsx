@@ -21,10 +21,11 @@ export function ConnectionBar({ gateway, subject, asOf }: { gateway: GatewayMode
 }
 
 /** Near a limit it can be hidden until the next band; past one it stays, as no reply comes until then. */
-export function PlanLimitBar({ warning, words }: { warning: PlanLimitWarning; words: string }) {
+export function PlanLimitBar({ warning, words, switchModel }: { warning: PlanLimitWarning; words: string; /** In a chat with a model to switch. */ switchModel?: () => void }) {
   const isUp = isUsedUp(warning.limit)
   return (
     <Bar lead={{ symbol: isUp ? 'exclamationmark.octagon' : 'exclamationmark.triangle', tone: isUp ? 'danger' : 'needsYou' }} words={words}>
+      {switchModel && <BarAction title="Switch Model" hint="Shows the models you can switch this chat to" onPress={switchModel} />}
       {!isUp && <BarIcon symbol="xmark" label="Hide this warning" onPress={() => dismissLimit(warning.dismissKey)} />}
     </Bar>
   )

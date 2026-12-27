@@ -14,7 +14,7 @@ import { Menu, type MenuEntry } from '../kit/Menu'
 import { icon } from '../kit/symbols'
 import { RoomFiles } from '../rooms/RoomFiles'
 import { Symbol } from '../Symbol'
-import { darkTheme, useTheme } from '../theme'
+import { inkOf, useTheme } from '../theme'
 import { Bubble, IsMember, sideRoom } from './Bubble'
 import { Said, Titled, wordsOf, Yours } from './Bubbles'
 import { Code, Exchange, Fold, Line, Progress, Report, TheBot, Took, Working } from './Lines'
@@ -175,7 +175,7 @@ function Routine({ row: { item }, name, output }: { row: ItemRow; name: string; 
 /** The colour a room gives someone's name: their picture's. */
 export function useMemberInk(author: Pick<Author, 'color'> | null): string {
   const theme = useTheme()
-  return author ? (theme === darkTheme ? author.color.dark : author.color.light) : theme.secondary
+  return author ? inkOf(author.color, theme) : theme.secondary
 }
 
 /** A room member's message: its picture, its name in its colour, and what it answers when something came between. */

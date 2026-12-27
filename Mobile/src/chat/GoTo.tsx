@@ -1,15 +1,15 @@
 /** Go To: the days of a long chat, and your messages in them. A tap shows that place. */
 import type { ChatFinder } from '@/features/thread/chatFinder'
+import { outlineMarks, outlineSections } from '@/model/chat/chatOutline'
 import { openSheet } from '../kit/pages'
 import { Group, Note, PageScroll, Row } from '../kit/rows'
-import { outlineOf } from './outline'
 
 export function openGoTo(finder: ChatFinder) {
   openSheet({ title: 'Go To', name: 'go_to', render: (close) => <GoTo finder={finder} close={close} /> })
 }
 
 export function GoTo({ finder, close }: { finder: ChatFinder; close: () => void }) {
-  const days = outlineOf(finder.items())
+  const days = outlineSections(outlineMarks(finder.items()))
   const go = (item: number) => {
     close()
     finder.go(item)

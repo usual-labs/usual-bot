@@ -1,5 +1,5 @@
 import '../src/phone/globals'
-import { act, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { chatPreferences } from '@/features/settings/chatPreferences'
 import App from '../App'
 import { startDemo } from '../src/brain'
@@ -17,5 +17,15 @@ it.each([false, true])('draws every chat and room of the demo (Advanced: %s)', a
     // And going to its newest message.
     await act(async () => openChat(id, name, (gateway.existingThread(id) ?? gateway.room(id))?.state.items.at(-1)?.id))
   }
+  // A message the gateway lost in a restart shows until you let it go.
+  const thread = gateway.existingThread('scribe')!
+  await act(async () => openChat('scribe', 'Scribe'))
+  await act(async () => {
+    thread.lostTurns = [{ id: 'lost', text: 'Tidy the launch notes.', generation: null }]
+    thread.update()
+  })
+  expect(await screen.findByText('Lost in a gateway restart')).toBeTruthy()
+  await fireEvent.press(screen.getByText('Discard'))
+  expect(screen.queryByText('Lost in a gateway restart')).toBeNull()
   app.stop()
 }, 60_000)

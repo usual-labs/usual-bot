@@ -30,6 +30,13 @@ declare class TrialWatch extends NativeModule<{ onLine: (line: NativeLine) => vo
   framesStop(): Promise<Frames>
   /** This launch's log and the ones before it, newest first. */
   files(): Promise<LogFile[]>
+  /** Whether the log is written: Settings › Diagnostics. */
+  records(): boolean
+  record(on: boolean): void
+  /** Deletes the logs, and starts a new one if it records. */
+  forget(): Promise<void>
+  /** Everything in the log's folder as one zip, its address. */
+  zip(): Promise<string>
   /** Asks iOS for time to finish something with the app off screen; `leave` gives it back. */
   stay(reason: string): Promise<number>
   leave(id: number): Promise<void>

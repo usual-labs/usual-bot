@@ -60,6 +60,8 @@ export interface RowProps {
   opens?: boolean
   isOn?: boolean
   tone?: 'ink' | 'danger' | 'accent' | 'needsYou'
+  /** The label's own colour: a Bot's name in a room. */
+  labelColor?: string
   disabled?: boolean
   isBusy?: boolean
   detailLines?: number
@@ -68,7 +70,7 @@ export interface RowProps {
   hint?: string
 }
 
-export function Row({ label, detail, value, icon, symbol = symbolOf(icon), leading, trailing, onPress, opens = false, isOn, tone = 'ink', disabled = false, isBusy = false, detailLines, speech, hint }: RowProps) {
+export function Row({ label, detail, value, icon, symbol = symbolOf(icon), leading, trailing, onPress, opens = false, isOn, tone = 'ink', labelColor, disabled = false, isBusy = false, detailLines, speech, hint }: RowProps) {
   const theme = useTheme()
   const color = tone === 'danger' ? theme.danger : tone === 'accent' ? theme.accent : tone === 'needsYou' ? theme.needsYouInk : theme.ink
   return (
@@ -84,7 +86,7 @@ export function Row({ label, detail, value, icon, symbol = symbolOf(icon), leadi
     >
       {leading ?? (symbol ? <Symbol name={symbol} size={21} color={tone === 'ink' ? theme.secondary : color} /> : null)}
       <View style={styles.words}>
-        <Text style={[styles.label, { color }]}>{label}</Text>
+        <Text style={[styles.label, { color: labelColor ?? color }]}>{label}</Text>
         {detail !== undefined && detail !== null && detail !== '' && (typeof detail === 'string' ? <Text numberOfLines={detailLines} style={[styles.detail, { color: theme.secondary }]}>{detail}</Text> : detail)}
       </View>
       {value !== undefined && value !== null && (typeof value === 'string' || typeof value === 'number' ? <Text selectable={!onPress} style={[styles.value, { color: theme.secondary }]}>{value}</Text> : value)}

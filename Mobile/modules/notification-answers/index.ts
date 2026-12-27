@@ -59,6 +59,8 @@ export interface Work {
 export interface OwnNote {
   tag: string
   title: string
+  /** A line of its own under the title: the gateway's name, the room's, the task's. */
+  subtitle?: string
   body: string
   isSilent: boolean
   /** What can be answered on it. */

@@ -7,6 +7,7 @@ struct OwnNote: Record {
   /// Which notification it is: another one of the same `tag` takes its place.
   @Field var tag: String = ""
   @Field var title: String = ""
+  @Field var subtitle: String = ""
   @Field var body: String = ""
   @Field var isSilent: Bool = false
   /// `usualbot.message`, `usualbot.approval`, `usualbot.approval.deny` or `usualbot.question`: what can be answered on it.
@@ -33,6 +34,7 @@ struct OwnNote: Record {
   static func show(_ note: OwnNote) async throws {
     let content = UNMutableNotificationContent()
     content.title = note.title
+    content.subtitle = note.subtitle
     content.body = note.body
     content.sound = note.isSilent ? nil : .default
     content.threadIdentifier = "\(note.gateway)/\(note.chat)"
@@ -51,14 +53,9 @@ struct OwnNote: Record {
       UNNotificationRequest(identifier: note.tag, content: withPicture(note, content), trigger: nil))
   }
 
-  /// As a message from the Bot, which is what puts its picture there. In a room too, whose name goes under the Bot's.
+  /// As a message from the Bot, which is what puts its picture there.
   private static func withPicture(_ note: OwnNote, _ content: UNMutableNotificationContent) -> UNNotificationContent {
     guard let name = note.sender, let data = note.picture.flatMap({ try? Data(contentsOf: $0) }) else { return content }
-    if name != note.title {
-      content.subtitle = note.title
-      content.title = name
-      if content.body.hasPrefix("\(name): ") { content.body.removeFirst(name.count + 2) }
-    }
     let sender = INPerson(
       personHandle: INPersonHandle(value: content.threadIdentifier, type: .unknown), nameComponents: nil, displayName: name,
       image: INImage(imageData: data), contactIdentifier: nil, customIdentifier: nil)

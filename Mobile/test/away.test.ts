@@ -3,6 +3,7 @@ import '../src/phone/globals'
 import type { AgentAlert } from '@/model/chat/cachedThread'
 import type { AppModel } from '@/model/AppModel'
 import { notificationChoices } from '@/model/notifications/choices'
+import { announceResult, routineInbox } from '@/model/routines/inbox'
 import type { OwnNote } from '../modules/notification-answers'
 import type { QuickAction } from '../modules/phone-parts'
 import { startDemo } from '../src/brain'
@@ -78,6 +79,27 @@ describe('notifications', () => {
     notificationChoices.set('previews', true)
     expect(mockShown[0]!.body).not.toContain('Draft ready.')
     expect(mockShown[0]!.picture).toBeUndefined()
+  })
+
+  it('says which room a Bot spoke in, under its name', async () => {
+    jest.spyOn(push, 'hears').mockReturnValue(true)
+    const room = app.active!.contacts.find(({ kind }) => kind === 'room')!
+    await say(room.id, { ...message('1'), sender: 'scribe', subtitle: 'Scribe' })
+    expect(mockShown[0]).toMatchObject({ title: 'Scribe', subtitle: `Work · ${room.name}`, body: 'Draft ready.', sender: 'Scribe' })
+  })
+
+  it('tells of a result in the Inbox, which opens its Bot’s chat', async () => {
+    jest.spyOn(push, 'hears').mockReturnValue(true)
+    const result = { ...routineInbox(app.active!).results.find(({ profile }) => profile === 'ops')!, unread: true, running: false, preview: 'Three things to know.' }
+    announceResult(app.active!, result)
+    await settle()
+    expect(mockShown[0]).toMatchObject({ title: expect.stringMatching(/ filed a result$/), subtitle: `Work · ${result.routineName}`, body: 'Three things to know.' })
+    expect(mockShown[0]!.category).toBeUndefined()
+    notificationChoices.set('previews', false)
+    announceResult(app.active!, { ...result, sessionId: 'another' })
+    await settle()
+    notificationChoices.set('previews', true)
+    expect(mockShown.at(-1)!.body).toBe('Open Usual Bot to see the Bot.')
   })
 
   it('leaves what the gateway pushes to the push', async () => {

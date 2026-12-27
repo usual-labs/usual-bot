@@ -6,6 +6,9 @@
  */
 import { field, int, str } from '@/gateway/json'
 
+export const lostTurnTitle = 'Lost in a gateway restart'
+export const lostTurnNote = 'The gateway restarted mid-reply, so this may not have finished. Discard it to send what’s waiting.'
+
 export interface LostTurn {
   /** The gateway's admission ID. */
   id: string

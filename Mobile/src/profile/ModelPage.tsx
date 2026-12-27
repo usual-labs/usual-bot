@@ -6,6 +6,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { stopwatch, watch } from '@/model/watch/watch'
 import { confirm, sayProblem } from '../kit/dialogs'
+import { openSheet } from '../kit/pages'
 import { Foot, Group, PageScroll, Row, TextRow } from '../kit/rows'
 import { useBot } from './useBot'
 
@@ -23,6 +24,11 @@ async function makeDefault(thread: ChatThread, isConfirmed = false) {
   watch('model.default', { how: result.kind })
   if (result.kind === 'failed') return sayProblem('Couldn’t change the model', result.message)
   if (result.kind === 'needsConfirmation' && (await confirm({ title: `Make ${shortModel(thread.model?.name ?? '')} the default?`, message: result.message, action: 'Make Default' }))) await makeDefault(thread, true)
+}
+
+/** The chat's models, as a sheet over it. */
+export function openModels(gateway: GatewayModel, id: string, thread: ChatThread) {
+  openSheet({ title: 'Model', name: 'model', render: (close) => <ModelPage gateway={gateway} id={id} thread={thread} close={close} /> })
 }
 
 export function ModelPage({ gateway, id, thread: shared, close }: { gateway: GatewayModel; id: string; thread: ChatThread; close: () => void }) {

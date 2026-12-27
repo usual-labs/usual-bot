@@ -1,13 +1,10 @@
 import '../src/phone/globals'
-import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { phoneMath } from '../src/chat/math'
-import { dayTitle, outlineOf } from '../src/chat/outline'
 import { partsOf, segmentsOf } from '../src/chat/Reply'
 import { type ChatRow, sameRow } from '../src/chat/rows'
 import { piecesOf } from '../src/chat/tables'
 import { longPasteIn } from '../src/composer/longPaste'
-
-const item = (id: number, content: TranscriptItem['content'], date: number | null = null): TranscriptItem => ({ id, content, date }) as TranscriptItem
+import { savedWords } from '../src/settings/DiagnosticsPage'
 
 describe('tables', () => {
   it('stand apart from the words around them', () => {
@@ -45,14 +42,10 @@ describe('a reply', () => {
   })
 })
 
-it('lists the days of a chat, with your messages in them', () => {
-  const now = new Date(2026, 11, 27, 12)
-  const at = (day: number) => new Date(2026, 11, day, 9).getTime()
-  const days = outlineOf([item(1, { kind: 'user', text: 'First' }, at(25)), item(2, { kind: 'assistant', text: 'Yes' }, at(25)), item(3, { kind: 'assistant', text: 'Morning' }, at(27)), item(4, { kind: 'user', text: 'x'.repeat(90) }, at(27))], now)
-  expect(days.map(({ day }) => day?.title)).toEqual([new Date(at(25)).toLocaleDateString(undefined, { weekday: 'long' }), 'Today'])
-  expect(days[0]!.yours).toEqual([{ item: 1, title: 'First' }])
-  expect(days[1]!.yours[0]!.title).toHaveLength(81)
-  expect(dayTitle(new Date(2026, 11, 26, 23), now)).toBe('Yesterday')
+it('says how much the app has written down, and since when', () => {
+  const now = new Date(2026, 11, 27, 12).getTime()
+  expect(savedWords([{ name: '2026-12-27-081500.log', bytes: 1200 }, { name: 'report-1.json', bytes: 800 }], now)).toBe('2 KB from today')
+  expect(savedWords([{ name: '2026-12-27-081500.log', bytes: 2_400_000 }, { name: '2026-12-25-180000.log', bytes: 1_000_000 }], now)).toBe('3.4 MB from the last 2 days')
 })
 
 it('takes a row for the same when only its making is new', () => {
