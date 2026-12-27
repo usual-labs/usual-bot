@@ -3,11 +3,13 @@
  * (the Mac's banners while you're in the app), and opening the chat a notification names, switching
  * gateway when it's the other one's. Mounted once by the shell; `notificationCenter` does the rest.
  */
-import { useEffect } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { drawBotPicture, pictureLook } from '@/components/avatar/botPicture'
+import { openInMain, staysInOwnWindow } from '@/features/shell/ownWindows'
 import { contactPath, gatewayPath, routinesPath } from '@/features/shell/routes'
+import { isOwnWindow } from '@/lib/ownWindow'
 import { bodyLine } from '@/model/notifications/alerts'
 import { notificationCenter } from '@/model/notifications/center'
 import { useModel } from '@/model/observable'
@@ -21,7 +23,9 @@ const alertMs = 6_000
 
 export function NotificationHost() {
   const app = useApp()
-  const navigate = useNavigate()
+  const go = useNavigate()
+  // A chat's own window shows only its chat.
+  const navigate = useCallback((path: string) => (isOwnWindow() && !staysInOwnWindow(path, window.location.pathname) ? openInMain(path) : void go(path)), [go])
   const center = useModel(notificationCenter(app))
   const model = app.active
   const isPushed = center.device?.isActive === true && !center.device.isDemo

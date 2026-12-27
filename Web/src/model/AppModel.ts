@@ -76,6 +76,8 @@ export class AppModel extends Observable {
   gatewaysWithNews = new Set<string>()
   /** Why the last reload, rename or sign-out failed, in words. Clear it once shown. */
   problem: string | null = null
+  /** Whether the gateway in use here is the one this browser opens on next: not in a chat's own window. */
+  keepsChoice = true
   readonly events = new Emitter<AppModelEvents>()
 
   private readonly api: AppApi
@@ -241,7 +243,7 @@ export class AppModel extends Observable {
     if (this.demoGateways && !this.signedIn.length) this.gateways = this.demoGateways
     const next = this.signedIn[0]
     if (next) this.activate(next)
-    else if (!this.isDemo) local.set(activeKey, null)
+    else if (!this.isDemo && this.keepsChoice) local.set(activeKey, null)
     this.changed()
   }
 
@@ -266,7 +268,7 @@ export class AppModel extends Observable {
     this.returnGatewayId = null
     if (this.active?.id === summary.id) return this.changed()
     this.leave()
-    if (!this.isDemo) local.set(activeKey, summary.id)
+    if (!this.isDemo && this.keepsChoice) local.set(activeKey, summary.id)
     const model = this.makeGateway(summary, this)
     this.active = model
     if (this.gatewaysWithNews.delete(summary.id)) this.gatewaysWithNews = new Set(this.gatewaysWithNews)

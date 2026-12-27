@@ -103,7 +103,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
       )
     case 'assistant':
       return (
-        <div className={cn('w-full', joinsAbove && 'max-[699.98px]:-mt-2')}>
+        <div className={cn('w-full', joinsAbove && 'phone:-mt-2')}>
           <MessageRow item={item} text={content.text} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
             {/* Each at its own width, as the Mac's leading VStack, and never wider than the row. */}
             <div className="flex w-full min-w-0 flex-col items-start gap-2">
@@ -232,7 +232,7 @@ export function UserBubbleContent({ text, itemId = null, detects = false, said =
         </div>
       )}
       {parts.length > 0 && (
-        <div className="message-text flex min-w-0 flex-col gap-1.5 rounded-[18px] bg-user-bubble px-3 py-[9px] text-user-bubble-ink select-text max-[699.98px]:px-3.5" style={{ overflowWrap: 'anywhere' }}>
+        <div className="message-text flex min-w-0 flex-col gap-1.5 rounded-[18px] bg-user-bubble px-3 py-[9px] text-user-bubble-ink select-text phone:px-3.5" style={{ overflowWrap: 'anywhere' }}>
           {parts.map((part, index) =>
             part.kind === 'quote' ? (
               // In a chat or room it shows the message it came from, with a way back.

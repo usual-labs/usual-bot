@@ -19,6 +19,7 @@ import type { AgentAlert } from '@/model/chat/cachedThread'
 import type { Contact } from '@/model/contact'
 import { Emitter } from '@/model/emitter'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { otherPages, type OtherPages } from '@/model/gateway/otherPages'
 import { GatewayStore } from '@/model/gateway/store'
 import { type AlertWords, alertWay, alertWords, badgeCount, chatTag } from '@/model/notifications/alerts'
 import { type NotificationChoices, notificationChoices } from '@/model/notifications/choices'
@@ -52,6 +53,7 @@ export interface NotificationCenterOptions {
   shelf?: NotificationShelf
   presenceSender?: (model: GatewayModel) => PresenceSender
   presenceIntervalMs?: number
+  pages?: OtherPages
 }
 
 /** What a page says to the service worker, and back (sw.js). */
@@ -71,6 +73,7 @@ export class NotificationCenter extends Observable {
   device: PushDevice | null = null
   readonly choices: NotificationChoices
   readonly pictures = new NotificationPictures()
+  private readonly pages: OtherPages
   private readonly platform: PushPlatform
   private readonly shelf: NotificationShelf
   private readonly presenceSender: (model: GatewayModel) => PresenceSender
@@ -89,6 +92,7 @@ export class NotificationCenter extends Observable {
   ) {
     super()
     this.choices = options.choices ?? notificationChoices
+    this.pages = options.pages ?? otherPages
     this.platform = options.platform ?? browserPush
     this.shelf = options.shelf ?? browserShelf
     this.presenceSender = options.presenceSender ?? pluginPresence
@@ -175,7 +179,8 @@ export class NotificationCenter extends Observable {
       } else {
         void device.refresh()
         this.presence = new PresenceReporter(
-          () => (model.plugin.isInstalled ? device.deviceId : null),
+          // The page in front says which chat you're reading: they're all this browser to the plugin.
+          () => (model.plugin.isInstalled && !this.pages.anotherIsFront ? device.deviceId : null),
           () => presenceInputs(model),
           this.presenceSender(model),
           this.options.presenceIntervalMs
@@ -185,6 +190,11 @@ export class NotificationCenter extends Observable {
     }
     this.schedule()
     this.changed()
+  }
+
+  /** A chat's own window leaves alerts and the counts to the main one while that's open. */
+  private get leavesToMain(): boolean {
+    return this.pages.isOwn && this.pages.hasMain
   }
 
   /** The model changed: what the plugin hears and the badge may have too. Once per turn of the loop. */
@@ -219,6 +229,8 @@ export class NotificationCenter extends Observable {
   }
 
   private followBadge(model: GatewayModel) {
+    // Its title is the chat's name alone, as the Mac's.
+    if (this.pages.isOwn) return
     const count = this.badge(model)
     if (count === null) return
     const rules = alertsOf(model)
@@ -245,6 +257,8 @@ export class NotificationCenter extends Observable {
     const model = this.model?.id === gatewayId ? this.model : null
     // A reply in the chat in front of you, even once you've stepped away: no alert or sound.
     if (alert.kind === 'message' && model?.isPageVisible && model.isFocused && model.visibleContactId === contact.id) return
+    // The main window says it, once, and not of a chat you're reading in a window of its own.
+    if (this.leavesToMain || (alert.kind === 'message' && this.pages.isReading(gatewayId, contact.id))) return
     const allows = (needsYou: boolean) => !model || alertsOf(model).allows(contact.id, needsYou)
     const way = alertWay({
       kind: alert.kind,

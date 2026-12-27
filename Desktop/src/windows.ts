@@ -1,5 +1,6 @@
-import { BrowserWindow, nativeTheme, screen, shell } from 'electron'
+import { BrowserWindow, nativeTheme, screen, shell, systemPreferences } from 'electron'
 import { defaultSize, minimumSize, restoredBounds } from './bounds.js'
+import { chatMinimum, chatOf, chatSize, savedChats } from './chatWindows.js'
 import { addContextMenu } from './contextMenu.js'
 import { destinationOf, navigationOf } from './policy.js'
 import type { SettingsFile } from './settings.js'
@@ -12,8 +13,6 @@ import { nearestStep, zoomedIn, zoomedOut } from './zoom.js'
 /** The window's colour before the page draws: `--window` in Web/src/styles.css, so nothing flashes white. */
 const background = { light: '#f5f5f5', dark: '#101010' }
 
-/** The Mac app's chat windows open at 620 by 760 (Web/src/features/shell/chatLinks.ts). */
-const chatSize = { width: 620, height: 760 }
 const trialsSize = { width: 640, height: 780 }
 
 export interface WindowsOptions {
@@ -33,7 +32,8 @@ export interface WindowsOptions {
 export class Windows {
   main: BrowserWindow | null = null
   quitting = false
-  private readonly chats = new Set<BrowserWindow>()
+  /** Each with its chat's address. */
+  private readonly chats = new Map<BrowserWindow, string>()
   private trials: BrowserWindow | null = null
   /** The ⌥Space panel and push to talk's pill, made elsewhere (mac/panel.ts). */
   private readonly panels = new Map<number, DesktopWindowKind>()
@@ -41,10 +41,11 @@ export class Windows {
   constructor(private readonly options: WindowsOptions) {}
 
   private make(bounds: Partial<Electron.Rectangle>, url: string, kind: DesktopWindowKind): BrowserWindow {
+    const minimum = kind === 'chat' ? chatMinimum : minimumSize
     const window = new BrowserWindow({
       ...bounds,
-      minWidth: minimumSize.width,
-      minHeight: minimumSize.height,
+      minWidth: minimum.width,
+      minHeight: minimum.height,
       show: false,
       // The smoke test's window is never shown: then the page must also know it's hidden, as after ⌘W.
       paintWhenInitiallyHidden: !this.options.hidden || this.options.painting,
@@ -107,7 +108,7 @@ export class Windows {
   kindOf(contents: Electron.WebContents): DesktopWindowKind | null {
     if (contents === this.main?.webContents) return 'main'
     if (contents === this.trials?.webContents) return 'trials'
-    return this.panels.get(contents.id) ?? ([...this.chats].some((window) => !window.isDestroyed() && window.webContents === contents) ? 'chat' : null)
+    return this.panels.get(contents.id) ?? ([...this.chats.keys()].some((window) => !window.isDestroyed() && window.webContents === contents) ? 'chat' : null)
   }
 
   addPanel(window: BrowserWindow, kind: DesktopWindowKind) {
@@ -149,12 +150,49 @@ export class Windows {
     return window
   }
 
-  /** Open in New Window: the chat in a window of its own, on the same server. */
+  /** Open in New Window: the chat in a window of its own, on the same server. One that has a window comes forward in it. */
   openChat(url: string, from: BrowserWindow | null) {
+    const chat = chatOf(url)
+    if (chat === null) return
+    const shown = [...this.chats].find(([window, path]) => !window.isDestroyed() && path === chat)
+    if (shown) return void this.reveal(shown[0])
     const [x, y] = from && !from.isDestroyed() ? from.getPosition() : [undefined, undefined]
-    const window = this.make({ ...chatSize, ...(x !== undefined && y !== undefined ? { x: x + 60, y: y + 60 } : {}) }, url, 'chat')
-    this.chats.add(window)
-    window.on('closed', () => this.chats.delete(window))
+    this.makeChat(chat, x !== undefined && y !== undefined ? { x: x + 60, y: y + 60 } : {})
+  }
+
+  private makeChat(chat: string, place: Partial<Electron.Rectangle>) {
+    const window = this.make({ ...chatSize, ...place }, `${this.options.origin}${chat}`, 'chat')
+    this.chats.set(window, chat)
+    const remember = () => this.rememberChats()
+    window.on('resize', remember)
+    window.on('move', remember)
+    // A Bot renamed moves its chat's address.
+    window.webContents.on('did-navigate-in-page', (_event, address, isMainFrame) => {
+      const now = isMainFrame ? chatOf(address) : null
+      if (now === null || now === this.chats.get(window)) return
+      this.chats.set(window, now)
+      remember()
+    })
+    window.on('closed', () => {
+      this.chats.delete(window)
+      remember()
+    })
+    remember()
+  }
+
+  /** Quitting closes them all, and they come back as they were. */
+  private rememberChats() {
+    if (this.quitting) return
+    const chats = [...this.chats].flatMap(([window, path]) => (window.isDestroyed() ? [] : [{ path, bounds: window.getNormalBounds() }]))
+    this.options.settings.set({ chats })
+  }
+
+  /** The chats in windows of their own at the last Quit, unless macOS closes windows when an app quits (System Settings › Desktop & Dock). */
+  reopenChats() {
+    const { settings, hidden } = this.options
+    if (hidden || !systemPreferences.getUserDefault('NSQuitAlwaysKeepsWindows', 'boolean')) return
+    const screens = screen.getAllDisplays().map((display) => display.workArea)
+    for (const { path, bounds } of savedChats(settings.get().chats, screens)) this.makeChat(path, bounds ?? {})
   }
 
   /** View ▸ Trials: what to try, and what was measured (Web/src/features/trials). */
@@ -185,7 +223,7 @@ export class Windows {
 
   /** Every window's page again, as when the screens come from another server. */
   reload() {
-    for (const window of [this.main, this.trials, ...this.chats]) if (window && !window.isDestroyed()) window.webContents.reloadIgnoringCache()
+    for (const window of [this.main, this.trials, ...this.chats.keys()]) if (window && !window.isDestroyed()) window.webContents.reloadIgnoringCache()
   }
 
   sendCommand(command: string) {
@@ -199,7 +237,7 @@ export class Windows {
   setZoom(change: 'in' | 'out' | 'reset' | number) {
     const zoom = change === 'in' ? zoomedIn(this.zoom) : change === 'out' ? zoomedOut(this.zoom) : change === 'reset' ? 1 : nearestStep(change)
     this.options.settings.set({ zoom })
-    for (const window of [this.main, this.trials, ...this.chats]) if (window && !window.isDestroyed()) this.applyZoom(window)
+    for (const window of [this.main, this.trials, ...this.chats.keys()]) if (window && !window.isDestroyed()) this.applyZoom(window)
   }
 
   /** The page's zoom, and the traffic lights moved to match it (titleBar.ts). */

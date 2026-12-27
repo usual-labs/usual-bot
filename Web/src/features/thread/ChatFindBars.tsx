@@ -23,7 +23,7 @@ export function FindMarkBar({ item }: { item: number }) {
   return (
     <span
       aria-hidden="true"
-      className={mark === 'current' ? 'pointer-events-none absolute top-1 bottom-1 -left-2.5 w-1 rounded-full bg-found-border max-[699.98px]:-left-2' : 'pointer-events-none absolute top-1 bottom-1 -left-2.5 w-[3px] rounded-full bg-found-border/45 max-[699.98px]:-left-2'}
+      className={mark === 'current' ? 'pointer-events-none absolute top-1 bottom-1 -left-2.5 w-1 rounded-full bg-found-border phone:-left-2' : 'pointer-events-none absolute top-1 bottom-1 -left-2.5 w-[3px] rounded-full bg-found-border/45 phone:-left-2'}
     />
   )
 }
@@ -42,7 +42,7 @@ export function ChatFindingBars({ gateway, contactId, isRoom }: { gateway: Gatew
   const shown = finder.isFinding || finder.back !== null || finder.notice !== null || pins.length > 0
   if (!shown) return null
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-1.5 z-10 flex justify-center px-5 max-[699.98px]:px-3">
+    <div className="pointer-events-none absolute inset-x-0 top-1.5 z-10 flex justify-center px-5 phone:px-3">
       <div className="flex w-full max-w-[560px] flex-col items-center gap-1.5">
         {finder.isFinding && <FindBar finder={finder} isRoom={isRoom} partial={!finder.hasAll()} />}
         {finder.back !== null && <BackFromQuote finder={finder} />}

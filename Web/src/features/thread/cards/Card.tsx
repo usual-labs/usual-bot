@@ -12,7 +12,7 @@ export function CardSurface({ label, className, children }: { label?: string; cl
     // On a wide page an outline the column's width, as the Bot's words have no bubble there. On a phone the bubbles' grey, short of the right edge as the Bot's messages are.
     <section
       aria-label={label}
-      className={cn('card-settle bot-side flex w-full flex-col gap-2.5 rounded-card p-4 max-[699.98px]:max-w-(--bubble-max) max-[699.98px]:bg-bubble min-[700px]:border min-[700px]:border-border', className)}
+      className={cn('card-settle bot-side flex w-full flex-col gap-2.5 rounded-card p-4 phone:max-w-(--bubble-max) phone:bg-bubble wide:border wide:border-border', className)}
     >
       {children}
     </section>

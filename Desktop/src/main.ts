@@ -152,6 +152,7 @@ async function run(log: LogFile, settings: SettingsFile) {
     ipc
   )
   all.createMain()
+  all.reopenChats()
   startSamples()
 
   app.on('second-instance', () => all.reveal())

@@ -157,6 +157,7 @@ export class GatewayModel extends Observable {
     if (this.isDemo || !this.link) return
     watchIdle()
     this.cleanups.push(watchPage(this, (visible, focused) => this.pageChanged(visible, focused)))
+    this.cleanups.push(this.drafts.follow())
     this.store.start()
     await this.store.restore()
     if (!this.started) return

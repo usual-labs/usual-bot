@@ -1,12 +1,15 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Rect } from './bounds.js'
+import type { SavedChat } from './chatWindows.js'
 
 /** What the app itself remembers, beside the page's own storage: the window's place, the zoom and where the screens come from. */
 export interface DesktopSettings {
   bounds?: Rect
   maximized?: boolean
   zoom?: number
+  /** The chats in windows of their own, for the next launch (`chatWindows.ts`). */
+  chats?: SavedChat[]
   /** The front door's port, kept so the page's storage is still there next launch (`frontDoor.ts`). */
   port?: number
   /** The server the screens come from, while it isn't the app itself, and those chosen before. */

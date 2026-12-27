@@ -234,7 +234,7 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
         tabIndex={-1}
         className="group/conversation thin-scroll h-full overflow-x-hidden overflow-y-auto overscroll-x-contain outline-none [overflow-anchor:none]"
       >
-        <div ref={scroll.setContent} className="relative mx-auto flex w-full max-w-(--column-max) flex-col gap-3 px-4 pt-4 pb-6 max-[699.98px]:gap-4 max-[699.98px]:px-3">
+        <div ref={scroll.setContent} className="relative mx-auto flex w-full max-w-(--column-max) flex-col gap-3 px-4 pt-4 pb-6 phone:gap-4 phone:px-3">
           <div ref={arrow} hidden aria-hidden="true" className="group/arrow absolute z-0 flex size-8 items-center justify-center text-secondary-ink data-armed:text-ink [&[hidden]]:hidden">
             <Reply className="size-[15px]" strokeWidth={2.5} />
           </div>

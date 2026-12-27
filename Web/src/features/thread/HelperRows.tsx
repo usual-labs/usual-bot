@@ -81,7 +81,7 @@ function RunningHelperLabel({ helper }: { helper: Helper }) {
         <span className="min-w-0 truncate text-ink">{helper.goal}</span>
         {seconds !== null && <span className="shrink-0 tabular-nums">{duration(seconds)}</span>}
         {/* Whole or not at all: on a phone a long goal left it a letter or two. */}
-        {helper.model && <span className="shrink-0 max-[699.98px]:hidden">{helper.model}</span>}
+        {helper.model && <span className="shrink-0 phone:hidden">{helper.model}</span>}
       </span>
       <span className="truncate">{step(helper) ?? 'Getting started'}</span>
     </span>

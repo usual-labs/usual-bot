@@ -424,7 +424,7 @@ export function PictureViewer({
           )}
         </div>
         {/* On a phone you swipe; elsewhere the arrows are beside the picture. */}
-        <div className="pointer-events-none absolute inset-y-0 left-4 flex items-center max-[699.98px]:hidden">
+        <div className="pointer-events-none absolute inset-y-0 left-4 flex items-center phone:hidden">
           {index > 0 && (
             <button
               type="button"
@@ -437,7 +437,7 @@ export function PictureViewer({
             </button>
           )}
         </div>
-        <div className="pointer-events-none absolute inset-y-0 right-4 flex items-center max-[699.98px]:hidden">
+        <div className="pointer-events-none absolute inset-y-0 right-4 flex items-center phone:hidden">
           {index < pictures.length - 1 && (
             <button
               type="button"
@@ -450,7 +450,7 @@ export function PictureViewer({
             </button>
           )}
         </div>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 pt-5 pb-[max(12px,env(safe-area-inset-bottom))] max-[699.98px]:bg-gradient-to-t max-[699.98px]:from-black/55 max-[699.98px]:to-transparent">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 pt-5 pb-[max(12px,env(safe-area-inset-bottom))] phone:bg-gradient-to-t phone:from-black/55 phone:to-transparent">
           {note && (
             <span className="rounded-full bg-black/60 px-3.5 py-2 text-[13px] font-medium text-white ring-1 ring-white/20 backdrop-blur-md">
               {note}

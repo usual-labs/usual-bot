@@ -45,7 +45,7 @@ export function ReplyChip({ text, note = '', cancelLabel, escapes = true, edit, 
     </span>
   )
   return (
-    <div className={`flex min-h-[34px] items-center gap-2 rounded-[12px] border border-border bg-surface pr-1 pl-3 max-[699.98px]:border-ink/12 max-[699.98px]:bg-ink/8 ${note === '' ? '' : 'py-1.5'}`}>
+    <div className={`flex min-h-[34px] items-center gap-2 rounded-[12px] border border-border bg-surface pr-1 pl-3 phone:border-ink/12 phone:bg-ink/8 ${note === '' ? '' : 'py-1.5'}`}>
       {edit ? (
         <Tooltip>
           <TooltipTrigger asChild>

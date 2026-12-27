@@ -22,6 +22,8 @@ import {
   type ShellRoute,
   settingsPath
 } from '@/features/shell/routes'
+import { openInMain, staysInOwnWindow } from '@/features/shell/ownWindows'
+import { isOwnWindow } from '@/lib/ownWindow'
 import { useApp } from '@/model/react'
 
 /** Narrower than this the page is laid out as the iPhone app: the list, then the chat on its own. */
@@ -39,8 +41,9 @@ export function useMediaQuery(query: string): boolean {
   )
 }
 
+/** A chat's own window is as narrow as a phone's page, and laid out as the wide one (styles.css's `phone:` leaves it out too). */
 export function useIsPhone(): boolean {
-  return useMediaQuery(`(max-width: ${phoneBreakpoint - 0.02}px)`)
+  return useMediaQuery(`(max-width: ${phoneBreakpoint - 0.02}px)`) && !isOwnWindow()
 }
 
 export function useReducedMotion(): boolean {
@@ -105,6 +108,7 @@ export function useShellNavigation(): ShellNavigation {
     const route = parseRoute(location.pathname)
     const go = (path: string, replace = false, state?: OverlayState) => {
       if (path === here(location)) return
+      if (isOwnWindow() && !staysInOwnWindow(path, here(location))) return openInMain(path)
       navigate(path, { replace, state })
     }
     const openChat = route.kind === 'chat' || route.kind === 'room' ? route : null
