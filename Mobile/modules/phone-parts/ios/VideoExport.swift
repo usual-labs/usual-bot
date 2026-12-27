@@ -99,7 +99,7 @@ final class VideoExport: @unchecked Sendable {
   private var idle = 0.0
   /// When the next frame is due, so a faster clip comes out at 30 frames a second.
   private var nextFrame = -Double.infinity
-  private let stopped = Mutex(false)
+  private let stopped = Synchronization.Mutex(false)
 
   init(asset: AVURLAsset, output: URL, step: VideoStepRecord, progress: @escaping @Sendable (Double) -> Void) {
     self.asset = asset

@@ -26,9 +26,10 @@ const files = {
  * What the web's own screens are drawn with. A web file can have a menu's choices or a card's words
  * beside the page that shows them: the phone takes the words and draws them itself, so these are
  * never drawn, only loaded. BotEditing and RoomEditing add to a row's menu: the phone's own do here
- * (`bots/editBot.tsx`, `rooms/editRoom.tsx`).
+ * (`bots/editBot.tsx`, `rooms/editRoom.tsx`). ShellContext is what the page's window holds, its call
+ * among them.
  */
-const webParts = '^@/(components/(ui/.*|avatar/(AgentAvatar|Badges)|IconButton|CopyButton|QRCode|ComingSoon|RowBoundary)|features/(profile/BotEditing|rooms/RoomEditing))$'
+const webParts = '^@/(components/(ui/.*|avatar/(AgentAvatar|Badges)|IconButton|CopyButton|QRCode|ComingSoon|RowBoundary)|features/(profile/BotEditing|rooms/RoomEditing|shell/ShellContext))$'
 const webOnly = new RegExp(`${webParts}|^(sonner|react-router|radix-ui|streamdown|cmdk|use-stick-to-bottom|class-variance-authority|clsx|tailwind-merge|react-dom)($|/)|^@(streamdown|dnd-kit|radix-ui|xterm|novnc)/|\\.css$|\\?raw$`)
 exports.webParts = webParts
 
