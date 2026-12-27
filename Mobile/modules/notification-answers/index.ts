@@ -55,7 +55,7 @@ export interface Work {
   fields: Record<string, string>
 }
 
-declare class NotificationAnswers extends NativeModule<{ onAnswer: () => void; onWork: () => void }> {
+declare class NotificationAnswers extends NativeModule<{ onAnswer: () => void; onWork: () => void; onTap: () => void }> {
   /** Asks to show notifications, the first time. `false` when you've said no. */
   allow(): Promise<boolean>
   /** Posts a notification with Reply on it, `seconds` from now, also when the app is closed by then. */
@@ -64,6 +64,8 @@ declare class NotificationAnswers extends NativeModule<{ onAnswer: () => void; o
   take(): Promise<TypedAnswer | null>
   /** Says how an answer went, in a notification, and lets iOS put the app back to sleep. */
   finish(id: string, title: string, body: string, steps: AnswerSteps): Promise<void>
+  /** The chat of the notification you tapped, once. */
+  takeTapped(): Promise<{ gateway: string; chat: string; name: string } | null>
   /** The next thing nobody has taken yet. */
   takeWork(): Promise<Work | null>
   finishWork(id: string, answer: Record<string, string>, problem: string | null): Promise<void>

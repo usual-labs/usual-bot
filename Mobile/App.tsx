@@ -19,6 +19,7 @@ import { Button } from './src/Controls'
 import { FileScreen } from './src/FileScreen'
 import { NotificationTest } from './src/NotificationTest'
 import { hearLinks } from './src/links'
+import { MovingScreen } from './src/moving/MovingScreen'
 import { navigation, screensReady } from './src/navigation'
 import { noteTouch } from './src/phone/idle'
 import { PhoneAccessScreen } from './src/PhoneAccessScreen'
@@ -116,6 +117,7 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
         <Stack.Screen name="Trials" component={TrialsScreen} options={{ title: 'Trials', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="Tailscale" component={TailscaleScreen} options={{ title: 'Tailscale', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="PhoneAccess" component={PhoneAccessScreen} options={{ title: 'What Bots Can Use', headerBackButtonDisplayMode: 'minimal' }} />
+        <Stack.Screen name="Moving" component={MovingScreen} options={{ title: 'Moving Over', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="NotificationTest" component={NotificationTest} options={{ title: 'Notification Test', headerBackButtonDisplayMode: 'minimal' }} />
       </Stack.Navigator>
       {screen !== 'Trials' && screen !== 'Call' && <TrialBar onOpen={() => navigation.navigate('Trials')} />}

@@ -13,13 +13,15 @@ struct TestNote: Record {
 public final class NotificationAnswersModule: Module {
   public func definition() -> ModuleDefinition {
     Name("NotificationAnswers")
-    Events("onAnswer", "onWork")
+    Events("onAnswer", "onWork", "onTap")
 
     OnCreate { [weak self] in
       let tell = { () -> Void in self?.sendEvent("onAnswer") }
       let work = { () -> Void in self?.sendEvent("onWork") }
+      let tap = { () -> Void in self?.sendEvent("onTap") }
       DispatchQueue.main.async {
         NotificationAnswers.shared.tellCode = tell
+        NotificationAnswers.shared.tellTapped = tap
         AppCode.shared.tellCode = work
       }
     }
@@ -46,6 +48,10 @@ public final class NotificationAnswersModule: Module {
 
     AsyncFunction("finish") { (id: String, title: String, body: String, steps: [String: Double]) in
       MainActor.assumeIsolated { NotificationAnswers.shared.finish(id, title: title, body: body, steps: steps) }
+    }.runOnQueue(.main)
+
+    AsyncFunction("takeTapped") { () -> [String: String]? in
+      MainActor.assumeIsolated { NotificationAnswers.shared.takeTapped() }
     }.runOnQueue(.main)
 
     AsyncFunction("takeWork") { () -> [String: Any]? in

@@ -26,6 +26,9 @@ final class NotificationAnswers: NSObject {
 
   /// Tells the app's code there's an answer, once it's running.
   var tellCode: (() -> Void)?
+  /// Tells it a notification was tapped, which opens its chat.
+  var tellTapped: (() -> Void)?
+  fileprivate(set) var tapped: [String: String]?
   private(set) var records: [[String: Any]] = []
   private var launchedAt = 0.0
   private var waiting: [Answer] = []
@@ -62,9 +65,17 @@ final class NotificationAnswers: NSObject {
     let action = UNTextInputNotificationAction(
       identifier: Self.reply, title: "Reply", options: [.authenticationRequired], textInputButtonTitle: "Send",
       textInputPlaceholder: "Message")
-    center.setNotificationCategories([
-      UNNotificationCategory(identifier: Self.category, actions: [action], intentIdentifiers: [])
-    ])
+    let allow = UNNotificationAction(identifier: "allow", title: "Allow Once", options: [.authenticationRequired])
+    let deny = UNNotificationAction(identifier: "deny", title: "Deny", options: [.authenticationRequired, .destructive])
+    // The trial's own, then those the notification extension gives real ones. It adds a question's own choices itself.
+    center.getNotificationCategories { known in
+      let ours: [(String, [UNNotificationAction])] = [
+        (Self.category, [action]), ("usualbot.message", [action]), ("usualbot.approval", [allow, deny]), ("usualbot.approval.deny", [deny]),
+      ]
+      let questions = known.filter { $0.identifier.hasPrefix("usualbot.question.") }
+      center.setNotificationCategories(
+        questions.union(ours.map { UNNotificationCategory(identifier: $0, actions: $1, intentIdentifiers: []) }))
+    }
   }
 
   fileprivate func typed(_ answer: Answer, done: @escaping () -> Void) {
@@ -83,6 +94,11 @@ final class NotificationAnswers: NSObject {
       self?.finish(answer.id, title: Self.notSent(answer.name), body: "Usual Bot took too long. Open it to see whether it went.")
     }
     if startsCode { CodeWithoutWindow.shared.start() } else { tellCode?() }
+  }
+
+  func takeTapped() -> [String: String]? {
+    defer { tapped = nil }
+    return tapped
   }
 
   func take() -> [String: Any]? {
@@ -145,10 +161,41 @@ extension NotificationAnswers: UNUserNotificationCenterDelegate {
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
-    let info = response.notification.request.content.userInfo
-    guard let typed = response as? UNTextInputNotificationResponse, let gateway = info["gateway"] as? String,
-      let chat = info["chat"] as? String, let name = info["name"] as? String
-    else { return completionHandler() }
+    let content = response.notification.request.content
+    let info = content.userInfo
+    // A real one names its chat as Usual Bot's do.
+    guard let gateway = info["gateway"] as? String, let chat = (info["chat"] ?? info["contact"]) as? String else {
+      return completionHandler()
+    }
+    let name = info["name"] as? String ?? content.title
+    let picked = response.actionIdentifier
+    guard let typed = response as? UNTextInputNotificationResponse, typed.actionIdentifier == Self.reply else {
+      let prompt = info["prompt"] as? String
+      let choices = info["choices"] as? [String]
+      DispatchQueue.main.async {
+        if picked == UNNotificationDefaultActionIdentifier {
+          self.tapped = ["gateway": gateway, "chat": chat, "name": name]
+          self.tellTapped?()
+          return completionHandler()
+        }
+        guard let prompt, picked != UNNotificationDismissActionIdentifier else { return completionHandler() }
+        var fields = ["gateway": gateway, "chat": chat, "name": name, "prompt": prompt, "picked": picked]
+        if let index = Int(picked.replacingOccurrences(of: "choice.", with: "")), let choice = choices?[index] { fields["shown"] = choice }
+        Task {
+          do {
+            _ = try await AppCode.shared.run("respond", fields, within: 25)
+          } catch {
+            let note = UNMutableNotificationContent()
+            note.title = Self.notSent(name)
+            note.body = (error as? AppCode.Failure)?.words ?? "Open the chat to answer it."
+            note.userInfo = info
+            try? await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: note, trigger: nil))
+          }
+          completionHandler()
+        }
+      }
+      return
+    }
     let text = typed.userText
     DispatchQueue.main.async {
       let now = Self.now

@@ -1,7 +1,6 @@
 import * as SecureStore from 'expo-secure-store'
 import type { SavedState, State } from '@server/savedState'
 
-const key = 'gateways'
 /** Readable while the phone is locked, once it's been unlocked since starting; never leaves this phone. */
 const options: SecureStore.SecureStoreOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }
 
@@ -10,9 +9,11 @@ export class KeychainState implements SavedState {
   private state: State | null = null
   private changes: Promise<unknown> = Promise.resolve()
 
+  constructor(private readonly key = 'gateways') {}
+
   async read(): Promise<State> {
     if (this.state) return this.state
-    const text = await SecureStore.getItemAsync(key, options)
+    const text = await SecureStore.getItemAsync(this.key, options)
     this.state ??= text ? (JSON.parse(text) as State) : { version: 1, gateways: [] }
     return this.state
   }
@@ -21,7 +22,7 @@ export class KeychainState implements SavedState {
     const run = this.changes.then(async () => {
       const state = await this.read()
       const result = await change(state)
-      await SecureStore.setItemAsync(key, JSON.stringify(state), options)
+      await SecureStore.setItemAsync(this.key, JSON.stringify(state), options)
       return result
     })
     this.changes = run.catch(() => undefined)

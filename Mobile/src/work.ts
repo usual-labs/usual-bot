@@ -1,10 +1,12 @@
-/** What Siri and Shortcuts ask for (`native/app`), done with no screen open. */
+/** What Siri, Shortcuts (`native/app`), a notification's buttons and a push that woke the app ask for, done with no screen open. */
 import { itemText } from '@/model/chat/transcriptItem'
+import { answerTiming, answerWhenLoaded, notAnswerable, outcomeWords, parseResponse } from '@/model/notifications/answers'
 import { lastReply } from '@/model/voice/pushToTalk'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { native, type Work } from '../modules/notification-answers'
 import { sendAnswer } from './answers'
 import { runningApp } from './brain'
+import { phoneAccess } from './phone/access'
 import { trials } from './trials/trials'
 
 /** Kept back from what iOS gives, for saying how it went. */
@@ -40,12 +42,34 @@ export async function doWork(work: Work): Promise<Record<string, string>> {
     trials.mark()
     return {}
   }
+  if (work.kind === 'phone') {
+    await phoneAccess.answerWoken(work.until - spareMs)
+    return {}
+  }
   const { gateway = '', chat = '', name = '', text = '' } = work.fields
+  if (work.kind === 'respond') {
+    await respond(work)
+    return {}
+  }
   const outcome = await sendAnswer({ id: work.id, gateway, chat, name, text, at: work.at, since: work.at }, {})
   if (outcome.kind === 'failed') throw new CantDo(outcome.reason)
   if (outcome.kind === 'kept') throw new CantDo('Usual Bot couldn’t reach your gateway in time. Your message goes when you next open the app.')
   if (work.kind === 'message') return {}
   return { answer: (await reply(chat, text.trim(), work.until - spareMs)) ?? `${name} is still working on it. The answer will be in the chat.` }
+}
+
+/** Allow Once, Deny or a question's choice, picked on a notification. */
+async function respond({ fields, until }: Work) {
+  const app = await runningApp()
+  const { gateway = '', chat = '', name = '', prompt = '', picked = '', shown } = fields
+  const refusal = notAnswerable(app, gateway)
+  if (refusal) throw new CantDo(refusal)
+  const response = parseResponse(picked.startsWith('choice.') ? { kind: 'pick', prompt, index: Number(picked.slice('choice.'.length)), shown } : { kind: 'approve', prompt, choice: picked === 'allow' ? 'once' : picked })
+  if (!response) throw new CantDo('Open the chat to answer it.')
+  const outcome = await app.active!.answerFirst(chat, () => answerWhenLoaded(app.active!, chat, response, { ...answerTiming, limitMs: until - Date.now() - spareMs }))
+  watch('notification.answered', { kind: response.kind, how: outcome.kind })
+  const words = outcomeWords(outcome, name)
+  if (words) throw new CantDo(words.body)
 }
 
 /** The Bot's words after yours, once it's done. */

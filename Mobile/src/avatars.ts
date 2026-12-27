@@ -1,3 +1,5 @@
+import { Image } from 'react-native'
+import { Directory, File, Paths } from 'expo-file-system'
 import { avatarStyle } from '@/components/avatar/avatarStyle'
 
 /** The characters' pictures, from the Apple apps' resources. Metro needs each named in full. */
@@ -57,4 +59,13 @@ const pictures: Record<string, number> = {
 /** The picture a Bot gets from its ID, the same one on every device. */
 export function avatarPicture(id: string): number {
   return pictures[avatarStyle(id).character]!
+}
+
+/** The same picture as a file, for what isn't drawn by the app: its notifications. */
+export async function avatarFile(id: string): Promise<string> {
+  const { uri } = Image.resolveAssetSource(avatarPicture(id))!
+  if (uri.startsWith('file:')) return uri
+  const folder = new Directory(Paths.cache, 'avatars')
+  folder.create({ idempotent: true, intermediates: true })
+  return (await File.downloadFileAsync(uri, new File(folder, `${encodeURIComponent(id)}.png`), { idempotent: true })).uri
 }

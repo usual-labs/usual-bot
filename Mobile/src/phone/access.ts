@@ -190,6 +190,12 @@ class PhoneAccess extends Observable {
     await Promise.all(this.profiles.map((profile) => this.answer(profile)))
   }
 
+  /** A push said a Bot asked for something: the app has just started, so the gateway may not be connected yet. */
+  async answerWoken(deadline: number) {
+    while (!this.gateway?.onlineLink && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100))
+    await this.answerAll()
+  }
+
   private async answer(profile: string) {
     // Asked again while answering: something may have come in after the last claim.
     if (this.answering.has(profile)) return this.answering.set(profile, true)

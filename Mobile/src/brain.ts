@@ -16,6 +16,7 @@ import { shareKnownBots } from './knownBots'
 import { phoneAccess } from './phone/access'
 import { api, session, socketURL } from './phone/api'
 import { GatewaySocket } from './phone/GatewaySocket'
+import { push } from './push/push'
 
 async function startApp(): Promise<AppModel> {
   const ms = stopwatch()
@@ -34,6 +35,7 @@ async function startApp(): Promise<AppModel> {
   traceApp(app)
   shareKnownBots(app)
   phoneAccess.listen(app)
+  push.listen(app)
   app.start()
   watch('app.brain', { ms: ms() })
   return app

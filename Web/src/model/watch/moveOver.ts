@@ -4,13 +4,16 @@
  * page's). It only works on what it's given: nothing here opens the Mac app's files, and the app
  * has only made-up ones to give it (`moveOverSample.ts`).
  *
- * Sign-ins don't move. The Mac app's are in the Keychain under its own bundle ID, and another app
- * can't read them: each gateway comes over signed out, and asks you to sign in once.
+ * On the Mac, sign-ins don't move. They're in the Keychain under the Mac app's own bundle ID, and
+ * another app can't read them: each gateway comes over signed out, and asks you to sign in once. An
+ * iPhone app that takes today's one's place has its bundle ID, so it can give them here (`signIns`).
  */
+import { uuid } from '@/gateway/json'
 import type { DraftQuote } from '@/model/drafts'
 import type { AttachmentRef } from '@/model/chat/attachment'
 import type { PinnedMessage } from '@/model/chat/pinnedMessage'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
+import type { Tokens } from '@server/savedState'
 
 /** The Mac app's files as text, and its defaults as a property list reads them. */
 export interface MacFiles {
@@ -18,6 +21,8 @@ export interface MacFiles {
   drafts: Record<string, string>
   /** The `gateways` default is data, JSON inside; the rest are plain values. */
   defaults: Record<string, unknown>
+  /** Each gateway's `TokenSet` as JSON, by its address, where they can be read. */
+  signIns?: Record<string, string>
 }
 
 export interface MovedGateway {
@@ -25,14 +30,15 @@ export interface MovedGateway {
   name: string
   address: string
   cloud?: { home: string; machine: string; account: string }
+  tokens?: Tokens
 }
 
 export interface Moved {
-  /** For `state.json`, signed out. */
+  /** For `state.json`: signed out, but where `signIns` had them. */
   gateways: MovedGateway[]
   /** For localStorage, without the page's prefix. */
   kept: Record<string, string>
-  counts: { gateways: number; drafts: number; quotes: number; unsent: number; pins: number; settings: number }
+  counts: { gateways: number; drafts: number; quotes: number; unsent: number; pins: number; snoozes: number; signIns: number; settings: number }
   /** What has no place here, in the app's own words: never what was in it. */
   left: string[]
 }
@@ -97,6 +103,15 @@ function pin(entry: Fields): PinnedMessage | null {
   return { rowId: typeof entry.rowID === 'number' ? entry.rowID : null, date: typeof entry.date === 'number' ? Math.round((entry.date + from2001) * 1000) : null, key, author: text(entry.author) ?? '', excerpt: text(entry.excerpt) ?? '' }
 }
 
+function signIn(json: unknown): Tokens | null {
+  const saved = fields(parsed(json))
+  const [accessToken, refreshToken] = [text(saved.accessToken), text(saved.refreshToken)]
+  if (accessToken === null || refreshToken === null || typeof saved.expiresAt !== 'number') return null
+  return { accessToken, refreshToken, expiresAt: Math.round(saved.expiresAt + from2001), provider: text(saved.provider) ?? '', userId: text(saved.userID) ?? '' }
+}
+
+const times = (value: unknown) => Object.fromEntries(Object.entries(fields(value)).flatMap(([id, at]) => (typeof at === 'number' ? [[id, Math.round((at + from2001) * 1000)]] : [])))
+
 /** Defaults both keep under one name, on or off. */
 const switches = ['advancedView', 'showRoutineResults', 'commandReturnToSend', 'messageNotifications', 'needsYouNotifications', 'taskNotifications', 'notificationSound', 'notificationPreviews', 'sidebarUnreadOnly', 'pushToTalkReadsReply', 'showsTerminal']
 /** …and in words or numbers. */
@@ -126,11 +141,13 @@ function moveSettings(defaults: Record<string, unknown>, kept: Record<string, st
   return moved
 }
 
-export async function moveOver({ drafts, defaults }: MacFiles): Promise<Moved> {
+export async function moveOver({ drafts, defaults, signIns = {} }: MacFiles): Promise<Moved> {
   const kept: Record<string, string> = {}
   const left: string[] = []
-  const counts = { gateways: 0, drafts: 0, quotes: 0, unsent: 0, pins: 0, settings: moveSettings(defaults, kept) }
-  const saved = parsed(defaults.gateways)
+  const counts = { gateways: 0, drafts: 0, quotes: 0, unsent: 0, pins: 0, snoozes: 0, signIns: 0, settings: moveSettings(defaults, kept) }
+  // From before there could be two: the one address is all there is, and gets its ID here.
+  const only = text(defaults.gatewayAddress)
+  const saved = parsed(defaults.gateways) ?? (only === null ? null : [{ id: uuid(), address: { baseURL: only } }])
   const gateways: MovedGateway[] = []
   for (const raw of (Array.isArray(saved) ? saved : []).map(fields)) {
     const id = text(raw.id)
@@ -144,13 +161,17 @@ export async function moveOver({ drafts, defaults }: MacFiles): Promise<Moved> {
       left.push('A gateway with a path in its address: this client takes only a host and port')
       continue
     }
+    const tokens = signIn(signIns[address])
+    if (tokens) counts.signIns++
+    else if (signIns[address] !== undefined) left.push('A sign-in that couldn’t be read: sign in to that gateway once')
     const cloud = fields(raw.cloud)
     const { home, machine, account } = cloud
     gateways.push({
       id,
       name: text(raw.name) ?? url.host,
       address: url.origin,
-      ...(typeof home === 'string' && typeof machine === 'string' && typeof account === 'string' && { cloud: { home, machine, account } })
+      ...(typeof home === 'string' && typeof machine === 'string' && typeof account === 'string' && { cloud: { home, machine, account } }),
+      ...(tokens && { tokens })
     })
     if (raw.notifies === false) kept[`notifies.${id}`] = '0'
     const inUse = defaults.gatewayAddress === address
@@ -161,9 +182,19 @@ export async function moveOver({ drafts, defaults }: MacFiles): Promise<Moved> {
       if (value !== null) kept[place(id)] = value
     }
 
+    const snoozes = fields(parsed(defaults[`chatSnoozes-${address}`]))
+    const until = times(snoozes.until)
+    counts.snoozes += Object.keys(until).length
+    if (Object.keys(until).length > 0) kept[`chatSnoozes.${id}`] = JSON.stringify({ until, returned: times(snoozes.returned) })
+
     const file = drafts[await draftsFile(address)]
     if (file === undefined) continue
-    const whole = fields(parsed(file))
+    const read = parsed(file)
+    if (read === null) {
+      left.push('A gateway’s drafts and unsent messages, whose file couldn’t be read')
+      continue
+    }
+    const whole = fields(read)
     // Files from before quotes were kept hold the texts alone.
     const older = !('texts' in whole)
     const texts = Object.fromEntries(Object.entries(fields(older ? whole : whole.texts)).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim() !== ''))

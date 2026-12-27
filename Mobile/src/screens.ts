@@ -5,6 +5,7 @@ export type Screens = {
   Trials: undefined
   Tailscale: undefined
   PhoneAccess: undefined
+  Moving: undefined
   Call: { id: string; name: string }
   /** A file a message names, on the gateway. */
   File: { path: string; gatewayId: string; profile: string; sessionId: string | null }

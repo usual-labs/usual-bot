@@ -50,7 +50,8 @@ global.phoneKeeps = { keychain: new Map(), files: new Map() }
 jest.mock('expo-secure-store', () => ({
   AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 'afterFirstUnlockThisDeviceOnly',
   getItemAsync: async (key) => global.phoneKeeps.keychain.get(key) ?? null,
-  setItemAsync: async (key, value) => void global.phoneKeeps.keychain.set(key, value)
+  setItemAsync: async (key, value) => void global.phoneKeeps.keychain.set(key, value),
+  deleteItemAsync: async (key) => void global.phoneKeeps.keychain.delete(key)
 }))
 jest.mock('expo-file-system', () => {
   const at = (parts) => parts.map((part) => part.path ?? part).join('/')
@@ -61,6 +62,13 @@ jest.mock('expo-file-system', () => {
     }
     get exists() {
       return global.phoneKeeps.files.has(this.path)
+    }
+    get uri() {
+      return this.path
+    }
+    async move(to) {
+      global.phoneKeeps.files.set(to.path, this.textSync())
+      this.delete()
     }
     textSync() {
       return global.phoneKeeps.files.get(this.path)

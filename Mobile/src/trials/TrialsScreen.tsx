@@ -8,6 +8,7 @@ import { Button, Card } from '../Controls'
 import type { Screens } from '../screens'
 import { useTheme } from '../theme'
 import { minutes } from './TrialBar'
+import { trialScreens } from './list'
 import { trials } from './trials'
 
 const when = (at: number) => new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -23,17 +24,20 @@ export function TrialsScreen({ navigation }: NativeStackScreenProps<Screens, 'Tr
       <Text style={words}>Start a trial, do its steps, then come back and tap Done. The app writes down what it measured, never what you or a Bot wrote. Nothing leaves this iPhone unless you share it.</Text>
       {running && <Running run={running} key={running.key} />}
       {list.map((trial) => (
-        <Item key={trial.id} trial={trial} isOpen={open === trial.id} onOpen={() => setOpen(open === trial.id ? null : trial.id)} onStart={() => navigation.popToTop()} />
+        <Item key={trial.id} trial={trial} isOpen={open === trial.id} onOpen={() => setOpen(open === trial.id ? null : trial.id)} onStart={() => navigation.popToTop()} onScreen={(screen) => navigation.navigate(screen)} />
       ))}
       <Logs />
     </ScrollView>
   )
 }
 
-function Item({ trial, isOpen, onOpen, onStart }: { trial: Trial; isOpen: boolean; onOpen: () => void; onStart: () => void }) {
+type OwnScreen = NonNullable<(typeof trialScreens)[string]>['screen']
+
+function Item({ trial, isOpen, onOpen, onStart, onScreen }: { trial: Trial; isOpen: boolean; onOpen: () => void; onStart: () => void; onScreen: (screen: OwnScreen) => void }) {
   const theme = useTheme()
   const { running } = useModel(trials)
   const last = trials.last(trial.id)
+  const own = trialScreens[trial.id]
   const state = running?.trial === trial.id ? 'Running' : trial.waitsFor ? 'Waiting' : last === null ? 'Not tried' : last.verdict === 'right' ? 'Felt right' : last.verdict === 'wrong' ? 'Felt wrong' : 'Stopped'
   return (
     <View style={[styles.item, { borderColor: theme.border }]}>
@@ -54,12 +58,15 @@ function Item({ trial, isOpen, onOpen, onStart }: { trial: Trial; isOpen: boolea
           <Button
             title={last ? 'Start Again' : 'Start'}
             prominent
-            disabled={running !== null}
+            disabled={running !== null || trial.waitsFor !== undefined}
             onPress={() => {
               trials.start(trial.id)
-              onStart()
+              // One with a screen of its own starts there.
+              if (own) onScreen(own.screen)
+              else onStart()
             }}
           />
+          {own && <Button title={own.title} onPress={() => onScreen(own.screen)} />}
         </>
       )}
     </View>

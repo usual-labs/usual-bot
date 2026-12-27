@@ -36,7 +36,7 @@ describe('moving over from the Mac app', () => {
     })
     // Fn can't be heard by a page, so the page's own key stays off.
     expect(kept.pushToTalkKey).toBeUndefined()
-    expect(counts).toEqual({ gateways: 2, drafts: 4, quotes: 6, unsent: 3, pins: 3, settings: 5 })
+    expect(counts).toEqual({ gateways: 2, drafts: 4, quotes: 6, unsent: 3, pins: 3, snoozes: 0, signIns: 0, settings: 5 })
     expect(left).toEqual([])
   })
 

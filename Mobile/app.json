@@ -19,7 +19,8 @@
         },
         "NSLocalNetworkUsageDescription": "Usual Bot Trial connects to your Hermes gateway, which may be on your network.",
         "UIBackgroundModes": [
-          "audio"
+          "audio",
+          "remote-notification"
         ],
         "NSMicrophoneUsageDescription": "Usual Bot Trial listens when you call a Bot, dictate a message or hold to talk.",
         "NSSpeechRecognitionUsageDescription": "Usual Bot Trial turns what you say into words for the Bot.",
@@ -30,7 +31,10 @@
         "NSCalendarsFullAccessUsageDescription": "A Bot you let use your calendar can see your events and add new ones.",
         "NSRemindersFullAccessUsageDescription": "A Bot you let use your reminders can see them, add new ones and tick them off.",
         "NSContactsUsageDescription": "A Bot you let use your contacts can look up a person’s details.",
-        "NSLocationWhenInUseUsageDescription": "A Bot you let use your location can ask where you are while Usual Bot Trial is open."
+        "NSLocationWhenInUseUsageDescription": "A Bot you let use your location can ask where you are while Usual Bot Trial is open.",
+        "NSUserActivityTypes": [
+          "INSendMessageIntent"
+        ]
       },
       "entitlements": {
         "keychain-access-groups": [

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { type AnswerRecord, native } from '../modules/notification-answers'
+import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
 import { seconds } from './answers'
 import { Button } from './Controls'
+import { push } from './push/push'
 import { useTheme } from './theme'
 
 const delays = [
@@ -58,6 +60,7 @@ export function NotificationTest() {
           {note}
         </Text>
       )}
+      <RealPush />
       <Text style={[words, styles.heading]} accessibilityRole="header">
         Your Answers So Far
       </Text>
@@ -69,6 +72,29 @@ export function NotificationTest() {
         </View>
       ))}
     </ScrollView>
+  )
+}
+
+/** Trial 5: through Apple, once the trial can. */
+function RealPush() {
+  const theme = useTheme()
+  const { phase, problem, missing, isAvailable } = useModel(push)
+  const words = { color: theme.ink, ...styles.words }
+  return (
+    <View style={styles.real}>
+      <Text style={[words, styles.heading]} accessibilityRole="header">
+        Real Notifications
+      </Text>
+      {!isAvailable && <Text style={{ color: theme.secondary, ...styles.small }}>Not yet. They wait for {missing.join(' and ')}.</Text>}
+      {isAvailable && phase !== 'on' && <Button title={phase === 'working' ? 'Turning On…' : 'Turn On for This Gateway'} disabled={phase === 'working'} onPress={() => void push.turnOn()} />}
+      {phase === 'on' && <Button title="Send a Test" onPress={() => void push.test()} />}
+      {phase === 'on' && <Button title="Turn Off" onPress={() => void push.turnOff()} />}
+      {problem !== null && (
+        <Text style={{ color: theme.danger, ...styles.small }} accessibilityRole="alert">
+          {problem}
+        </Text>
+      )}
+    </View>
   )
 }
 
@@ -88,6 +114,7 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 12 },
   words: { fontSize: 16, lineHeight: 22 },
   small: { fontSize: 14, lineHeight: 19 },
+  real: { gap: 10 },
   heading: { fontWeight: '700', marginTop: 12 },
   bot: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   record: { gap: 2 }
