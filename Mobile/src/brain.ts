@@ -9,11 +9,17 @@ import { GatewayLink } from '@/gateway/link'
 import { AppModel } from '@/model/AppModel'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { offlineCache } from '@/model/offline/OfflineCache'
+import { traceApp } from '@/model/report/trace'
+import { watchApp } from '@/model/watch/gatewayWatch'
+import { stopwatch, watch } from '@/model/watch/watch'
 import { api, session, socketURL } from './phone/api'
 import { GatewaySocket } from './phone/GatewaySocket'
 
 async function startApp(): Promise<AppModel> {
-  const app = new AppModel(await api.app(), {
+  const ms = stopwatch()
+  const info = await api.app()
+  watch('app.sign_ins', { ms: ms(), gateways: info.gateways.length })
+  const app = new AppModel(info, {
     makeGateway: (summary) =>
       new GatewayModel({
         summary,
@@ -22,7 +28,10 @@ async function startApp(): Promise<AppModel> {
           new GatewayLink(id, gateway, { url: socketURL('/api/ws'), socketFactory: () => new GatewaySocket(session(id)) as unknown as WebSocket })
       })
   })
+  watchApp(app)
+  traceApp(app)
   app.start()
+  watch('app.brain', { ms: ms() })
   return app
 }
 
@@ -49,6 +58,7 @@ const demoInfo: AppInfo = { build: { version: 'trial', build: 0, commit: '' }, d
 export function startDemo(): AppModel {
   // The page reads its demo's switches from its address; the phone has none.
   const app = createDemoApp(demoInfo, new URLSearchParams(''))
+  watchApp(app)
   app.start()
   return app
 }

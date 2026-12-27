@@ -1,4 +1,6 @@
-import { memo, useMemo } from 'react'
+import { useNavigation } from '@react-navigation/native'
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
+import { memo, useContext, useMemo } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { EnrichedMarkdownText, type MarkdownStyle } from 'react-native-enriched-markdown'
 import { splitAttachments } from '@/model/chat/attachment'
@@ -8,16 +10,22 @@ import { messageBlocks } from '@/features/thread/markdownBlocks'
 import { fromRoutine } from '@/model/chat/gatewayTurn'
 import { fileKind } from '@/features/files/fileKind'
 import type { ChatThread } from '@/model/chat/ChatThread'
+import { Tally } from '@/model/watch/watch'
 import { Cards, Failure } from './Cards'
 import { Line } from './Lines'
-import { Picture } from './Picture'
+import { ChatFiles, Picture } from './Picture'
 import type { ChatRow } from './rows'
+import type { Screens } from './screens'
 import { SwipeToReply } from './SwipeToReply'
 import { type Theme, useTheme } from './theme'
+
+/** Rows drawn, by kind: while a reply is written only the live one should be. */
+const drawn = new Tally('rows.drawn')
 
 /** One line of a chat: a date, a message, or what the Bot is doing. `reply` has to stay the same one: a new one doesn't redraw a row (`sameRow`). */
 export const Message = memo(function Message({ row, thread, name, reply }: { row: ChatRow; thread: ChatThread; name: string; reply: (item: TranscriptItem) => void }) {
   const theme = useTheme()
+  drawn.add(row.kind === 'item' ? row.item.content.kind : row.kind)
   if (row.kind === 'cards') return <Cards thread={thread} name={name} />
   if (row.kind === 'failure') return <Failure failure={row.failure} thread={thread} name={name} />
   if (row.kind === 'live') {
@@ -136,15 +144,23 @@ function Reply({ text, theme, joinsAbove = false, joinsBelow = false, isWriting 
   )
 }
 
-/** A picture, or a file's name: opening other files isn't part of the trial. */
+/** A picture, or a file's name: a tap opens it. */
 function File({ path, theme }: { path: string; theme: Theme }) {
+  const navigation = useNavigation<NativeStackNavigationProp<Screens>>()
+  const files = useContext(ChatFiles)
   if (fileKind(path) === 'image') return <Picture path={path} />
+  const canOpen = files !== null && !files.isDemo && /\.\w+$/.test(path)
   return (
-    <View style={[styles.file, { borderColor: theme.border, backgroundColor: theme.floating }]}>
-      <Text style={{ color: theme.ink, fontSize: 15 }} numberOfLines={1}>
+    <Pressable
+      disabled={!canOpen}
+      onPress={() => files && navigation.navigate('File', { path, gatewayId: files.gatewayId, profile: files.profile, sessionId: files.sessionId })}
+      accessibilityRole={canOpen ? 'button' : 'text'}
+      style={({ pressed }) => [styles.file, { borderColor: theme.border, backgroundColor: theme.floating, opacity: pressed ? 0.7 : 1 }]}
+    >
+      <Text style={{ color: canOpen ? theme.accent : theme.ink, fontSize: 15 }} numberOfLines={1}>
         {path.split('/').at(-1)}
       </Text>
-    </View>
+    </Pressable>
   )
 }
 

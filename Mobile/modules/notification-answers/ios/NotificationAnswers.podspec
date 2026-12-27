@@ -5,7 +5,7 @@ Pod::Spec.new do |s|
   s.author         = 'Usual'
   s.homepage       = 'https://github.com/usual-labs/usual-bot'
   s.license        = { type: 'Apache-2.0' }
-  s.platforms      = { ios: '16.4' }
+  s.platforms      = { ios: '26.0' }
   s.swift_version  = '5.9'
   s.source         = { git: '' }
   s.static_framework = true

@@ -19,8 +19,19 @@ export interface TraceLine {
 const limit = 400
 const lines: TraceLine[] = []
 
+/** Who else hears each line: the trials' log on the device (`model/watch`). Nobody in a browser. */
+const listeners = new Set<(text: string, at: number) => void>()
+
+export function onTrace(listener: (text: string, at: number) => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
 export function trace(text: string, at = Date.now()) {
   lines.push({ at, text })
+  for (const listener of listeners) listener(text, at)
   if (lines.length > limit) lines.splice(0, lines.length - limit)
 }
 

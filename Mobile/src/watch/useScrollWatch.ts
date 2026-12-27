@@ -1,0 +1,67 @@
+import { useCallback, useEffect, useMemo, useRef } from 'react'
+import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native'
+import { stopwatch, watch } from '@/model/watch/watch'
+import { native } from '../../modules/trial-watch'
+
+/** Still for this long, a scroll is over. */
+const restMs = 180
+/** A move this big that no finger and no jump of ours asked for is one you'd notice. */
+const jumpPoints = 12
+
+/**
+ * Measures a list: how many frames came late in each scroll, and whether what you were reading
+ * moved by itself. Only while something scrolls, so it costs nothing at rest.
+ */
+export function useScrollWatch(name: string, chat: string | null) {
+  const state = useRef({ y: 0, height: 0, isScrolling: false, byFinger: false, expected: 0, timer: null as ReturnType<typeof setTimeout> | null, ms: stopwatch(), from: 0 })
+
+  const end = useCallback(async () => {
+    const now = state.current
+    if (!now.isScrolling) return
+    now.isScrolling = false
+    now.byFinger = false
+    const frames = await native?.framesStop()
+    watch('scroll.done', { list: name, chat, points: Math.round(Math.abs(now.y - now.from)), ...frames, ms: now.ms() })
+  }, [name, chat])
+
+  useEffect(
+    () => () => {
+      if (state.current.timer) clearTimeout(state.current.timer)
+      void end()
+    },
+    [end]
+  )
+
+  return useMemo(() => {
+    const begin = (byFinger: boolean) => {
+      const now = state.current
+      now.byFinger ||= byFinger
+      if (now.isScrolling) return
+      Object.assign(now, { isScrolling: true, ms: stopwatch(), from: now.y })
+      void native?.framesStart()
+    }
+    return {
+      /** Call before the app itself moves the list. */
+      expectMove: () => {
+        state.current.expected = Date.now()
+      },
+      handlers: {
+        onScrollBeginDrag: () => begin(true),
+        onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+          const { contentOffset, contentSize } = event.nativeEvent
+          const now = state.current
+          const moved = contentOffset.y - now.y
+          const grew = Math.round(contentSize.height - now.height)
+          const isOurs = Date.now() - now.expected < 1_000
+          if (!now.byFinger && !isOurs && now.height > 0 && Math.abs(moved) > jumpPoints) watch('chat.jumped', { list: name, chat, points: Math.round(moved), grew })
+          now.y = contentOffset.y
+          now.height = contentSize.height
+          if (!now.byFinger && !isOurs) return
+          begin(false)
+          if (now.timer) clearTimeout(now.timer)
+          now.timer = setTimeout(() => void end(), restMs)
+        }
+      }
+    }
+  }, [name, chat, end])
+}

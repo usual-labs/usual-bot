@@ -1,4 +1,4 @@
-import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native'
+import { createNavigationContainerRef, NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { StatusBar } from 'expo-status-bar'
 import { useCallback, useEffect, useState } from 'react'
@@ -8,17 +8,26 @@ import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import type { AppModel } from '@/model/AppModel'
 import { AppProvider, useApp } from '@/model/react'
+import { watch } from '@/model/watch/watch'
 import { runningApp, startDemo, stopApp } from './src/brain'
+import { CallHost } from './src/call/CallHost'
+import { CallScreen } from './src/call/CallScreen'
 import { ChatList } from './src/ChatList'
 import { ChatScreen } from './src/ChatScreen'
 import { Connect } from './src/Connect'
 import { Button } from './src/Controls'
+import { FileScreen } from './src/FileScreen'
 import { NotificationTest } from './src/NotificationTest'
 import { noteTouch } from './src/phone/idle'
+import { BrowserScreen } from './src/screen/BrowserScreen'
+import { ComputerScreen } from './src/screen/ComputerScreen'
 import type { Screens } from './src/screens'
 import { useTheme } from './src/theme'
+import { TrialBar } from './src/trials/TrialBar'
+import { TrialsScreen } from './src/trials/TrialsScreen'
 
 const Stack = createNativeStackNavigator<Screens>()
+const navigation = createNavigationContainerRef<Screens>()
 
 /** `app` is for tests, which look inside it. */
 export default function App({ app: given }: { app?: AppModel }) {
@@ -75,18 +84,35 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
   const app = useApp()
   const theme = useTheme()
   const base = useColorScheme() === 'dark' ? DarkTheme : DefaultTheme
+  const [screen, setScreen] = useState<string>('Chats')
   if (app.showsConnect) return <Connect key={app.connect?.gatewayId ?? 'new'} onDemo={() => onDemo(true)} />
   return (
     // Another gateway is other chats: start at its list.
-    <NavigationContainer key={app.active?.id} theme={{ ...base, colors: { ...base.colors, background: theme.pane, text: theme.ink, primary: theme.ink } }}>
+    <NavigationContainer
+      key={app.active?.id}
+      ref={navigation}
+      onStateChange={() => {
+        const name = navigation.getCurrentRoute()?.name ?? 'none'
+        watch('screen.shown', { name })
+        setScreen(name)
+      }}
+      theme={{ ...base, colors: { ...base.colors, background: theme.pane, text: theme.ink, primary: theme.ink } }}
+    >
       <Stack.Navigator screenOptions={{ headerTransparent: true, headerShadowVisible: false }}>
         <Stack.Screen name="Chats" options={{ title: 'Chats' }}>
           {(props) => <ChatList {...props} onDemo={onDemo} />}
         </Stack.Screen>
         {/* Going back is a swipe from the edge: anywhere else, it replies to a message. */}
         <Stack.Screen name="Chat" component={ChatScreen} options={({ route }) => ({ title: route.params.name, headerBackButtonDisplayMode: 'minimal', fullScreenGestureEnabled: false })} />
+        <Stack.Screen name="Call" component={CallScreen} options={{ title: '', presentation: 'modal' }} />
+        <Stack.Screen name="File" component={FileScreen} options={({ route }) => ({ title: route.params.path.split('/').at(-1) ?? '', headerBackButtonDisplayMode: 'minimal' })} />
+        <Stack.Screen name="Computer" component={ComputerScreen} options={({ route }) => ({ title: `${route.params.name}’s Computer`, headerBackButtonDisplayMode: 'minimal', gestureEnabled: false })} />
+        <Stack.Screen name="Browser" component={BrowserScreen} options={({ route }) => ({ title: `${route.params.name}’s Browser`, headerBackButtonDisplayMode: 'minimal' })} />
+        <Stack.Screen name="Trials" component={TrialsScreen} options={{ title: 'Trials', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="NotificationTest" component={NotificationTest} options={{ title: 'Notification Test', headerBackButtonDisplayMode: 'minimal' }} />
       </Stack.Navigator>
+      {screen !== 'Trials' && screen !== 'Call' && <TrialBar onOpen={() => navigation.navigate('Trials')} />}
+      <CallHost isShown={screen === 'Call'} onOpen={({ chat, bot }) => navigation.navigate('Call', { id: chat, name: bot })} />
     </NavigationContainer>
   )
 }

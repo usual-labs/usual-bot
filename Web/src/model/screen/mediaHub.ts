@@ -15,6 +15,8 @@ import { BotTerminal } from '@/model/terminal/botTerminal'
 
 export interface MediaHubOptions {
   makeSocket?: SocketFactory
+  /** A browser picture's address from its bytes, where the page's own way isn't there. */
+  makeImage?: (bytes: Uint8Array) => string
 }
 
 export class MediaHub {
@@ -25,7 +27,10 @@ export class MediaHub {
   private unsubscribe: Array<() => void> = []
   private readonly makeSocket: SocketFactory
 
-  constructor(app: AppModel, options: MediaHubOptions = {}) {
+  constructor(
+    app: AppModel,
+    private readonly options: MediaHubOptions = {}
+  ) {
     this.makeSocket = options.makeSocket ?? openBrowserSocket
     app.events.on('activeChanged', (model) => this.follow(model))
     this.follow(app.active)
@@ -55,7 +60,7 @@ export class MediaHub {
   /** `contact`'s browser. Call `refresh()` to learn whether it has one to watch. */
   browser(gateway: GatewayModel, contact: Contact): BotBrowser {
     this.follow(gateway)
-    return this.made(this.browsers, contact, () => new BotBrowser(profileOf(contact), { gatewayId: gateway.id, http: () => (gateway.onlineLink ? gateway.http : null), makeSocket: this.makeSocket, isDemo: gateway.isDemo }))
+    return this.made(this.browsers, contact, () => new BotBrowser(profileOf(contact), { gatewayId: gateway.id, http: () => (gateway.onlineLink ? gateway.http : null), makeSocket: this.makeSocket, makeImage: this.options.makeImage, isDemo: gateway.isDemo }))
   }
 
   private made<T>(map: Map<string, T>, contact: Contact, make: () => T): T {

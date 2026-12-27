@@ -6,17 +6,23 @@
 import * as Updates from 'expo-updates'
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
+import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 
 /** Off in a build that loads its screens from your Mac. */
 const isOn = Updates.isEnabled && !__DEV__
 
 async function look() {
   if (!isOn) return
+  const ms = stopwatch()
   try {
-    if ((await Updates.checkForUpdateAsync()).isAvailable) await Updates.fetchUpdateAsync()
+    const { isAvailable } = await Updates.checkForUpdateAsync()
+    watch('update.looked', { ms: ms(), found: isAvailable })
+    if (!isAvailable) return
+    await Updates.fetchUpdateAsync()
+    watch('update.got', { ms: ms() })
   } catch (error) {
     // No network, or our server is out of reach: the next time you open the app tries again.
-    console.info('[usual-bot] Couldn’t look for an update', error)
+    watch('update.failed', { ms: ms(), words: safeWords(error) })
   }
 }
 
@@ -25,10 +31,10 @@ export function useNewScreens(): { isReady: boolean; use: () => void } {
   const { isUpdatePending } = Updates.useUpdates()
   useEffect(() => {
     void look()
-    const watch = AppState.addEventListener('change', (state) => state === 'active' && void look())
-    return () => watch.remove()
+    const listener = AppState.addEventListener('change', (state) => state === 'active' && void look())
+    return () => listener.remove()
   }, [])
-  return { isReady: isOn && isUpdatePending, use: () => void Updates.reloadAsync() }
+  return { isReady: isOn && isUpdatePending, use: () => void (watch('update.use'), Updates.reloadAsync()) }
 }
 
 /** Which screens these are, for telling whether a change has arrived. */

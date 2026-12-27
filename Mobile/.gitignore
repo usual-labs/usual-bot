@@ -7,3 +7,5 @@ dist/
 # Made by `npx expo prebuild` from app.json; nothing in it is edited by hand.
 /ios
 /android
+# Made by scripts/pages.mjs from the web pages the app shows inside itself.
+/src/pages/made

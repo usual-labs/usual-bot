@@ -17,13 +17,30 @@
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },
-        "NSLocalNetworkUsageDescription": "Usual Bot Trial connects to your Hermes gateway, which may be on your network."
+        "NSLocalNetworkUsageDescription": "Usual Bot Trial connects to your Hermes gateway, which may be on your network.",
+        "UIBackgroundModes": [
+          "audio"
+        ],
+        "NSMicrophoneUsageDescription": "Usual Bot Trial listens when you call a Bot, dictate a message or hold to talk.",
+        "NSSpeechRecognitionUsageDescription": "Usual Bot Trial turns what you say into words for the Bot.",
+        "NSCameraUsageDescription": "Usual Bot Trial takes a photo when you want to send one to a Bot.",
+        "NSPhotoLibraryUsageDescription": "Usual Bot Trial sends the photos you pick to a Bot.",
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
       }
     },
     "plugins": [
+      [
+        "./plugins/iosVersion",
+        {
+          "version": "26.0"
+        }
+      ],
       "expo-status-bar",
       "expo-image",
-      "expo-font"
+      "expo-font",
+      "expo-video",
+      "expo-web-browser"
     ],
     "experiments": {
       "tsconfigPaths": false

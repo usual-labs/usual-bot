@@ -14,6 +14,7 @@ import { Button } from './Controls'
 import type { Screens } from './screens'
 import { type Theme, useTheme } from './theme'
 import { screensFrom, useNewScreens } from './updates'
+import { noteOpening } from './watch/opening'
 
 /** The Bots of the gateway in use, in the order the web's sidebar has them. Rooms come later. */
 export function ChatList({ navigation, onDemo }: NativeStackScreenProps<Screens, 'Chats'> & { onDemo: (shows: boolean) => void }) {
@@ -28,7 +29,7 @@ export function ChatList({ navigation, onDemo }: NativeStackScreenProps<Screens,
   useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <Pressable onPress={() => showMenu(app, onDemo, () => navigation.navigate('NotificationTest'))} accessibilityRole="button" accessibilityLabel="Gateway and more" hitSlop={8} style={styles.more}>
+        <Pressable onPress={() => showMenu(app, onDemo, () => navigation.navigate('NotificationTest'), () => navigation.navigate('Trials'))} accessibilityRole="button" accessibilityLabel="Gateway and more" hitSlop={8} style={styles.more}>
           <Text style={{ color: theme.ink, fontSize: 20, fontWeight: '700' }}>•••</Text>
         </Pressable>
       )
@@ -43,7 +44,17 @@ export function ChatList({ navigation, onDemo }: NativeStackScreenProps<Screens,
         data={bots}
         keyExtractor={(contact) => contact.id}
         ListEmptyComponent={gateway ? <Text style={[styles.empty, { color: theme.secondary }]}>{gateway.rosterProblem ?? (isLoading ? 'Loading your Bots…' : emptyListText(gateway.linkState))}</Text> : undefined}
-        renderItem={({ item }) => <Row contact={item} picture={gateway?.pictures.url(item.id) ?? null} theme={theme} onPress={() => navigation.navigate('Chat', { id: item.id, name: item.name })} />}
+        renderItem={({ item }) => (
+          <Row
+            contact={item}
+            picture={gateway?.pictures.url(item.id) ?? null}
+            theme={theme}
+            onPress={() => {
+              noteOpening(item.id)
+              navigation.navigate('Chat', { id: item.id, name: item.name })
+            }}
+          />
+        )}
       />
       <View style={[styles.foot, { bottom: insets.bottom + 8 }]} pointerEvents="box-none">
         {gateway && <ConnectionNote gateway={gateway} subject="your chat list" />}
@@ -54,9 +65,9 @@ export function ChatList({ navigation, onDemo }: NativeStackScreenProps<Screens,
 }
 
 /** Switching gateway, adding one, signing out, the notification test and the demo. */
-function showMenu(app: ReturnType<typeof useApp>, onDemo: (shows: boolean) => void, onTest: () => void) {
+function showMenu(app: ReturnType<typeof useApp>, onDemo: (shows: boolean) => void, onTest: () => void, onTrials: () => void) {
   const active = app.activeGateway
-  const items: Array<{ title: string; run: () => void; removes?: boolean }> = []
+  const items: Array<{ title: string; run: () => void; removes?: boolean }> = [{ title: 'Trials', run: onTrials }]
   if (app.isDemo) items.push({ title: 'Leave the Demo', run: () => onDemo(false) })
   else {
     for (const gateway of app.signedIn) if (gateway.id !== active?.id) items.push({ title: `Switch to ${gateway.name}`, run: () => app.switchTo(gateway.id) })

@@ -68,7 +68,7 @@ jest.mock('expo-file-system', () => {
     async text() {
       return this.textSync()
     }
-    async write(text) {
+    write(text) {
       global.phoneKeeps.files.set(this.path, text)
     }
     delete() {
@@ -92,3 +92,9 @@ jest.mock('expo-crypto', () => {
 })
 jest.mock('expo-network', () => ({ getNetworkStateAsync: async () => ({ isConnected: true }), addNetworkStateListener: () => ({ remove: () => {} }) }))
 jest.mock('expo-updates', () => ({ isEnabled: false, createdAt: null, useUpdates: () => ({ isUpdatePending: false }), checkForUpdateAsync: async () => ({ isAvailable: false }), fetchUpdateAsync: async () => ({}), reloadAsync: async () => {} }))
+// Pickers and a web view are the phone's; the tests don't open them.
+jest.mock('react-native-webview', () => ({ WebView: () => null }))
+jest.mock('expo-image-picker', () => ({ UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' } }))
+jest.mock('expo-document-picker', () => ({}))
+jest.mock('expo-clipboard', () => ({}))
+jest.mock('expo-video', () => ({ useVideoPlayer: () => null, VideoView: () => null }))

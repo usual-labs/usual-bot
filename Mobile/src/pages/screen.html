@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=8, user-scalable=yes" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #101010; overflow: hidden; -webkit-user-select: none; user-select: none; }
+      #screen { position: absolute; inset: 0; }
+      /* Watching, a pinch looks closer; in control, touches go to the computer. */
+      body.watching #screen { pointer-events: none; }
+    </style>
+  </head>
+  <body class="watching">
+    <div id="screen"></div>
+    <script type="module">
+      /* screen.js */
+    </script>
+  </body>
+</html>
