@@ -185,7 +185,8 @@ nothing in `App/` or `Packages/` depends on it.
   closes, so it can't outlive the app. It sits in `Contents/MacOS`, so macOS asks in the app's name.
 - **`AVSpeechSynthesizer.write` doesn't say when it's done** with an empty buffer on macOS 27.3, as it
   did, and several `write` calls waiting on one synthesizer cut each other short. The helper makes one
-  sentence at a time and goes by `didFinish`.
+  sentence at a time and goes by `didFinish`, and so does the phone. Nor does a voice's `rate` scale: twice
+  the default is four times as fast, so the shared code asks for less (`appleSpeed`).
 - **Permissions are asked for when you first use the part**, after words that say why. macOS doesn't
   say whether it asked before, so `desktop.json` remembers; the second time System Settings opens.
 - **A notification** can answer an approval, a choice of up to a few buttons, or take a typed reply.
