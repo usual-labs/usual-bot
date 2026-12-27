@@ -3,16 +3,60 @@ import { join } from 'node:path'
 import type { DesktopIncoming } from '../../../Web/shared/desktopTrials.js'
 
 /** The trial's own link type, apart from the Mac app's (scripts/app.mjs has macOS send them here). */
-const scheme = 'usualbotdesktop:'
+const ownScheme = 'usualbotdesktop:'
+/** The Mac app's, for when this app takes its place: macOS doesn't send them here yet. */
+const schemes = [ownScheme, 'usualbot:']
 
-/** The chat a link asks to show, as the page's address: `usualbotdesktop://open/g/<gateway>/c/<Bot>`. `/` is wherever you were. */
-export function chatIn(link: string): string | null {
+export type OpenedLink =
+  /** `usualbotdesktop://look`: an extension left something in the shared folder. */
+  | { kind: 'look' }
+  /** `usualbotdesktop://open/g/<gateway>/c/<Bot>`, as the widget's rows have: the page's address. `/` is wherever you were. */
+  | { kind: 'open'; path: string }
+  /** `usualbot://new`: the Mac's way to write to anyone is the ⌥Space panel. */
+  | { kind: 'new' }
+  /** What the page opens: a chat, a copied link, Waiting on you, a setup code. */
+  | { kind: 'page'; link: string }
+
+/** What a link macOS handed the app asks for. What was shared is never in one, and none sends anything. */
+export function openedLink(link: string): OpenedLink | null {
+  let url: URL
   try {
-    const url = new URL(link)
-    if (url.protocol !== scheme || url.host !== 'open') return null
-    return /^\/g\/[^/]+\/[cr]\/[^/]+$/.test(url.pathname) ? url.pathname : '/'
+    url = new URL(link)
   } catch {
     return null
+  }
+  if (!schemes.includes(url.protocol)) return null
+  switch (url.host.toLowerCase()) {
+    case 'look':
+      return url.protocol === ownScheme ? { kind: 'look' } : null
+    case 'open':
+      if (url.protocol !== ownScheme) return null
+      return { kind: 'open', path: /^\/g\/[^/]+\/[cr]\/[^/]+$/.test(url.pathname) ? url.pathname : '/' }
+    case 'new':
+      return { kind: 'new' }
+    case 'chat':
+    case 'waiting':
+    case 'setup':
+      return { kind: 'page', link }
+    default:
+      return null
+  }
+}
+
+/** Links that came before anything could open them: macOS hands the one that started the app over at once. */
+export class LinkQueue {
+  private waiting: string[] = []
+  private open: ((link: string) => void) | null = null
+
+  came(link: string) {
+    if (this.open) this.open(link)
+    else this.waiting = [...this.waiting, link].slice(-10)
+  }
+
+  /** Someone can open them now: those that waited first. */
+  hand(open: (link: string) => void) {
+    this.open = open
+    for (const link of this.waiting.splice(0)) open(link)
   }
 }
 

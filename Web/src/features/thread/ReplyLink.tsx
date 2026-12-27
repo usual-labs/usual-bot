@@ -7,6 +7,7 @@ import { type ReactNode, useRef } from 'react'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'
 import { useShell } from '@/features/shell/ShellContext'
 import { LinkIcon, useLinkState } from '@/features/thread/LinkState'
+import { OutLink } from '@/features/thread/OutLink'
 import { breakableLabel, hidesAddress, type InlineLink, inlineLink, linkCardPlace, linkCardState, linkCardTitle, linkSpoken } from '@/model/chat/inlineLink'
 import type { TrackedLinkStatus } from '@/model/chat/trackedLink'
 
@@ -22,9 +23,7 @@ export function ReplyLink({ href, children }: { href: string; children?: ReactNo
   const link = inlineLink(href, words ?? '…')
   if (!link)
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer">
-        {children}
-      </a>
+      <OutLink href={href}>{children}</OutLink>
     )
   return <LabelledLink href={href} link={link} words={words} written={children} />
 }
@@ -36,11 +35,9 @@ function LabelledLink({ href, link, words, written }: { href: string; link: Inli
   const label = words === null ? written : link.label === words ? words : breakableLabel(link.label)
   const spoken = linkSpoken(link, status)
   const anchor = (
-    <a
+    <OutLink
       ref={element}
       href={href}
-      target="_blank"
-      rel="noopener noreferrer"
       // Copy and Find read what the reply wrote (findMarks.ts, selectionText).
       data-written={words !== null && link.label !== words ? words : undefined}
       className="reply-link"
@@ -52,7 +49,7 @@ function LabelledLink({ href, link, words, written }: { href: string; link: Inli
       </span>
       {spoken && <span className="sr-only">{spoken} </span>}
       <span>{label}</span>
-    </a>
+    </OutLink>
   )
   // Touch has no pointer to rest: a tap opens it, and touch and hold has Open Link and Copy Link.
   if (isPhone || words === null || !hidesAddress(link, href)) return anchor
@@ -71,13 +68,13 @@ function LinkCard({ href, link, status }: { href: string; link: InlineLink; stat
   const title = linkCardTitle(link, status, href)
   const place = linkCardPlace(link, href)
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-col gap-[3px] rounded-[10px] px-[13px] py-[11px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <OutLink href={href} className="flex min-w-0 flex-col gap-[3px] rounded-[10px] px-[13px] py-[11px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <span className="flex min-w-0 items-center gap-[5px] text-[12px] text-secondary-ink">
         <LinkIcon link={link} state={status?.state ?? null} className="size-3" />
         <span className="truncate">{linkCardState(link, status, href)}</span>
       </span>
       {title && <span className={link.kind === 'page' ? 'line-clamp-2 text-[13px] font-semibold text-ink [overflow-wrap:anywhere]' : 'truncate text-[13px] font-semibold text-ink'}>{title}</span>}
       {place && <span className="truncate text-[12px] text-secondary-ink">{place}</span>}
-    </a>
+    </OutLink>
   )
 }

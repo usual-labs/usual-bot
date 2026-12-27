@@ -8,7 +8,7 @@ import type { Bundled } from '../bundled.js'
 import type { PageIPC } from '../fromPage.js'
 import type { widgetGlance } from './glance.js'
 import type { Helper } from './helper.js'
-import { chatIn, takeIncoming } from './incoming.js'
+import { type LinkQueue, openedLink, takeIncoming } from './incoming.js'
 
 /**
  * What macOS puts around an app: opening at login, and the Share, widget and Shortcuts extensions
@@ -25,8 +25,14 @@ export class Extras {
     bundled: Bundled,
     private readonly helper: Helper,
     private readonly main: () => Electron.WebContents | null,
-    /** Shows the main window at an address of the page's. */
-    openPath: (path: string) => void
+    /** The links macOS hands the app (main.ts). */
+    private readonly links: LinkQueue,
+    private readonly show: {
+      /** The main window at an address of the page's. */
+      openPath: (path: string) => void
+      /** The ⌥Space panel. */
+      panel: () => void
+    }
   ) {
     this.folder = bundled.group ? join(homedir(), 'Library', 'Group Containers', bundled.group) : null
     ipc.handle('desktop:extras', null as DesktopExtras | null, () => this.state())
@@ -41,16 +47,24 @@ export class Extras {
       if (!this.ready) this.watchIncoming()
       this.ready = true
       this.look('ready')
+      this.links.hand((link) => this.opened(link))
     })
-    app.on('open-url', (event, url) => {
-      event.preventDefault()
-      // What was shared is never in a link, so a web page can't send anything: it says "look", or
-      // names a chat to show, as the widget's rows do.
-      const chat = chatIn(url)
-      watch('link.opened', { kind: chat === null ? 'look' : 'chat' })
-      if (chat !== null) openPath(chat)
-      else this.look('link')
-    })
+  }
+
+  private opened(url: string) {
+    const link = openedLink(url)
+    watch('link.came', { kind: link?.kind ?? 'unknown' })
+    switch (link?.kind) {
+      case 'look':
+        return this.look('link')
+      case 'open':
+        return this.show.openPath(link.path)
+      case 'new':
+        return this.show.panel()
+      case 'page':
+        this.show.openPath('/')
+        return this.main()?.send('desktop:link', link.link)
+    }
   }
 
   state(): DesktopExtras {

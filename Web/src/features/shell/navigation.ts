@@ -78,6 +78,8 @@ export interface ShellNavigation {
   openGateway(gatewayId: string): void
   /** A Bot's chat or a room. On a wide page the side panel stays open from chat to chat, as on the Mac. */
   openContact(contactId: string, options?: { gatewayId?: string; panel?: boolean; messageId?: string | number; replace?: boolean }): void
+  /** An address of this page's: a chat a link names. */
+  openPath(path: string): void
   /** The phone's back button: the chat list. */
   closeChat(): void
   /** The open chat's profile, or the open room's details: ⌃⌘I and the name at the top. */
@@ -122,6 +124,7 @@ export function useShellNavigation(): ShellNavigation {
         const panel = options.panel ?? (!isPhone && routeHasPanel(parseRoute(window.location.pathname)))
         go(contactPath(gatewayId, contactId, { panel, messageId: options.messageId }), options.replace)
       },
+      openPath: (path) => go(path),
       closeChat: () => {
         const gatewayId = openChat?.gatewayId ?? activeId
         if (gatewayId) go(gatewayPath(gatewayId))

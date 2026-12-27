@@ -4,6 +4,7 @@
  * hidden rather than closed, so this goes on while no window shows.
  */
 import { chatPreferences } from '@/features/settings/chatPreferences'
+import { openOwnLink } from '@/features/shell/appLinks'
 import { openDesk } from '@/features/trials/desk'
 import { answerWaiting, glanceOf, panelState } from '@/features/trials/glance'
 import { deliver, QuickChat } from '@/features/trials/quickChat'
@@ -193,7 +194,10 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
     tellTrials()
   })
   if (bridge.onAnswer) stops.push(bridge.onAnswer((answer) => watch('waiting.answered', { from: 'menubar', choice: answer.choice, found: answerWaiting(app, answer) })))
-  stops.push(bridge.onMark(() => trials?.mark()), bridge.onOpen(navigate), bridge.onIncoming(incoming))
+  stops.push(bridge.onMark(() => trials?.mark()), bridge.onOpen(navigate))
+  if (bridge.onLink) stops.push(bridge.onLink((link) => void openOwnLink(link, 'system')))
+  // Last: it says the page is ready, and the app hands over what waited.
+  stops.push(bridge.onIncoming(incoming))
   tellPanel()
 
   return () => {

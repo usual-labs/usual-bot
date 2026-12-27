@@ -10,6 +10,7 @@ import { FirstBotHost } from '@/features/connect/FirstBot'
 import { SetupConfirmationHost } from '@/features/connect/SetupConfirmation'
 import { YoureInHost } from '@/features/connect/YoureInDialog'
 import { ReportProblemHost } from '@/features/report/ReportProblemDialog'
+import { useSetupLinks } from '@/features/shell/appLinks'
 import { desktopTrials } from '@/lib/desktop'
 import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
@@ -21,6 +22,7 @@ const DesktopHosts = desktopTrials ? lazy(() => import('@/features/trials/Deskto
 
 export function PageStartHosts() {
   const app = useApp()
+  useSetupLinks()
   useEffect(() => traceApp(app), [app])
   // Made now, so a sign-in on the connect screen finds it listening.
   firstRun(app)

@@ -7,7 +7,7 @@ import { bundledFrom } from '../src/bundled.js'
 import { glanceFrom, waitingItems, widgetGlance } from '../src/mac/glance.js'
 import { HelperLines } from '../src/mac/helperLines.js'
 import { HoldTimer } from '../src/mac/holdTimer.js'
-import { chatIn, takeIncoming } from '../src/mac/incoming.js'
+import { LinkQueue, openedLink, takeIncoming } from '../src/mac/incoming.js'
 import { RunsFile } from '../src/trials/runsFile.js'
 
 describe('the helper’s lines', () => {
@@ -171,12 +171,22 @@ describe('the trials’ file', () => {
 })
 
 describe('a link to the app', () => {
-  it('shows a chat or has it look, and nothing else', () => {
-    assert.equal(chatIn('usualbotdesktop://open/g/home/c/juno'), '/g/home/c/juno')
-    assert.equal(chatIn('usualbotdesktop://open/g/home/r/planning'), '/g/home/r/planning')
-    assert.equal(chatIn('usualbotdesktop://open/settings/connection'), '/')
-    assert.equal(chatIn('usualbotdesktop://look'), null)
-    assert.equal(chatIn('https://hermes.example.com/g/home/c/juno'), null)
-    assert.equal(chatIn('nonsense'), null)
+  it('shows a chat, has it look, or goes to the page, and nothing else', () => {
+    assert.deepEqual(openedLink('usualbotdesktop://open/g/home/c/juno'), { kind: 'open', path: '/g/home/c/juno' })
+    assert.deepEqual(openedLink('usualbotdesktop://open/g/home/r/planning'), { kind: 'open', path: '/g/home/r/planning' })
+    assert.deepEqual(openedLink('usualbotdesktop://open/settings/connection'), { kind: 'open', path: '/' })
+    assert.deepEqual(openedLink('usualbotdesktop://look'), { kind: 'look' })
+    assert.deepEqual(openedLink('usualbot://new'), { kind: 'new' })
+    for (const link of ['usualbot://chat/juno?text=Hello', 'usualbotdesktop://waiting', 'usualbot://setup?address=https%3A%2F%2Fhermes.example.com']) assert.deepEqual(openedLink(link), { kind: 'page', link })
+    for (const link of ['usualbot://look', 'usualbot://open/g/home/c/juno', 'usualbotdesktop://elsewhere', 'https://hermes.example.com/g/home/c/juno', 'nonsense']) assert.equal(openedLink(link), null)
+  })
+
+  it('waits for the page when it started the app', () => {
+    const links = new LinkQueue()
+    const opened: string[] = []
+    links.came('usualbot://waiting')
+    links.hand((link) => opened.push(link))
+    links.came('usualbot://new')
+    assert.deepEqual(opened, ['usualbot://waiting', 'usualbot://new'])
   })
 })

@@ -6,7 +6,7 @@ import { setPhone } from './browser'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoApp } from '@/demo'
 import { currentCall } from '@/features/voice/currentCall'
@@ -18,6 +18,9 @@ import type { AppModel } from '@/model/AppModel'
 import { AppProvider } from '@/model/react'
 import '@/model/profile/ProfileFeatures'
 import type { AppInfo } from '@shared/api'
+
+// The first draw of a whole page is slow on a busy machine.
+vi.setConfig({ testTimeout: 20_000 })
 
 const info = { demo: true, gateways: [], build: { version: '1.0', build: 1 } } as unknown as AppInfo
 

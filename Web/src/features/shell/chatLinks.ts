@@ -1,14 +1,12 @@
 /**
- * Port of HermesKit/Stores/ChatLink.swift, AppModel+ChatLinks.swift and UsualUI/Contacts/ChatLinking.swift,
- * for a page: Copy Link on a chat, a room or a message gives the page's own address for it
- * (`/g/<gateway>/c/<chat>?row=<row>`, or `?at=<seconds>` for a message the gateway hasn't numbered
- * here yet), and opening that address goes there, to the message. Like the apps' links it holds IDs
- * and never words, so it can't leak a conversation, and it opens only where this deployment is
- * signed in to that gateway.
+ * Port of UsualUI/Contacts/ChatLinking.swift: Copy Link on a chat, a room or a message.
  *
- * The apps' `usualbot://chat/…` links can't open the web: a page can register only `web+` link
- * types (`registerProtocolHandler`), so `usualbot:` stays the apps'. A link copied here is an
- * ordinary web address, which the apps don't open either.
+ * Usual Bot Desktop copies the apps' `usualbot://chat/…` link (`model/links/appLink.ts`): its page's
+ * own address opens nowhere else. A browser copies the page's address for it
+ * (`/g/<gateway>/c/<chat>?row=<row>`, or `?at=<seconds>` for a message the gateway hasn't numbered
+ * here yet), as it can't open the apps' links from outside: a page can register only `web+` link
+ * types (`registerProtocolHandler`). Either holds IDs and never words, and a click on either in a
+ * message opens it here (appLinks.ts).
  */
 import { AppWindow, Link } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
@@ -20,56 +18,12 @@ import { phoneBreakpoint } from '@/features/shell/navigation'
 import { contactPath } from '@/features/shell/routes'
 import { registerRowMenu } from '@/features/sidebar/rowMenu'
 import { isOwnWindow } from '@/lib/ownWindow'
+import { isDesktop } from '@/lib/desktop'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
+import { copiedLink } from '@/model/links/appLink'
+import { linkedMessage, messageQuery, messageRefItemId, messageRefOf } from '@/model/links/messageRef'
 
-/** Which message a link names: the gateway's row for it, or, for one that arrived live and has no row here yet, when it was said (ms). Item IDs start again each time a chat loads, so neither is one. */
-export type MessageRef = { kind: 'row'; row: number } | { kind: 'time'; at: number }
-
-/** How far apart this browser's time for a live message and the gateway's time for it after a reload can be, and still be the same message. */
-export const timeSlackMs = 90_000
-
-/** A message a link can name: what you, a Bot, a room member, a routine or a background task said; not tool lines or notices. */
-export function isLinkable(item: TranscriptItem): boolean {
-  return ['user', 'assistant', 'member', 'routine', 'background'].includes(item.content.kind)
-}
-
-/** `item`'s reference; `null` for what isn't a message, or has neither row nor time. */
-export function messageRefOf(item: TranscriptItem): MessageRef | null {
-  if (!isLinkable(item)) return null
-  if (item.rowId !== null) return { kind: 'row', row: item.rowId }
-  if (item.date !== null) return { kind: 'time', at: item.date }
-  return null
-}
-
-/** The item `ref` names among `items`; `null` when that message isn't loaded here. */
-export function messageRefItemId(ref: MessageRef, items: readonly TranscriptItem[]): number | null {
-  if (ref.kind === 'row') {
-    for (let index = items.length - 1; index >= 0; index--) if (items[index].rowId === ref.row) return items[index].id
-    return null
-  }
-  let best: { id: number; gap: number } | null = null
-  for (const item of items) {
-    if (!isLinkable(item) || item.date === null) continue
-    const gap = Math.abs(item.date - ref.at)
-    if (gap <= timeSlackMs && (best === null || gap < best.gap)) best = { id: item.id, gap }
-  }
-  return best?.id ?? null
-}
-
-/** The query a link adds for its message. */
-export function messageQuery(ref: MessageRef): string {
-  return ref.kind === 'row' ? `row=${ref.row}` : `at=${(ref.at / 1000).toFixed(3)}`
-}
-
-/** The message a link's query names, if any. */
-export function linkedMessage(search: string): MessageRef | null {
-  const query = new URLSearchParams(search)
-  const row = query.get('row')
-  if (row !== null && /^\d+$/.test(row.trim())) return { kind: 'row', row: Number(row) }
-  const at = Number(query.get('at'))
-  if (query.get('at') !== null && Number.isFinite(at) && at > 0) return { kind: 'time', at: Math.round(at * 1000) }
-  return null
-}
+export { isLinkable, linkedMessage, messageRefItemId, messageRefOf, type MessageRef } from '@/model/links/messageRef'
 
 /** The page's address for a chat or room, or a message in it; `null` for an item a link can't name. */
 export function chatLink(gatewayId: string, contactId: string, item?: TranscriptItem | null, origin = window.location.origin): string | null {
@@ -108,9 +62,22 @@ export async function copyText(text: string): Promise<boolean> {
   return copied
 }
 
-/** Copy Link: the chat's or the message's address, said to screen readers. */
-export function copyChatLink(gatewayId: string, contactId: string, item?: TranscriptItem | null) {
-  const link = chatLink(gatewayId, contactId, item)
+/** The gateway a link is on: its ID on this server, and its address, which the apps' links go by. */
+export interface LinkGateway {
+  id: string
+  summary: { address: string }
+}
+
+/** What Copy Link copies here. */
+export function linkToCopy(gateway: LinkGateway, contactId: string, item?: TranscriptItem | null): string | null {
+  if (!isDesktop) return chatLink(gateway.id, contactId, item)
+  const message = item ? messageRefOf(item) : null
+  return item && !message ? null : copiedLink(contactId, gateway.summary.address, message)
+}
+
+/** Copy Link, said to screen readers. */
+export function copyChatLink(gateway: LinkGateway, contactId: string, item?: TranscriptItem | null) {
+  const link = linkToCopy(gateway, contactId, item)
   if (!link) return
   void copyText(link).then((copied) => announce(copied ? 'Link copied' : 'Couldn’t copy the link. This browser didn’t allow it.'))
 }
@@ -126,15 +93,15 @@ function opensWindows(): boolean {
 }
 
 /** ChatLinkItems: Open in New Window (wide only) and Copy Link, for a chat's or room's menus: its sidebar row, the name at its top, and the phone's ⋯. */
-export function chatLinkEntries(gatewayId: string, contactId: string): MenuEntry[] {
+export function chatLinkEntries(gateway: LinkGateway, contactId: string): MenuEntry[] {
   const entries: MenuEntry[] = []
-  if (opensWindows()) entries.push({ kind: 'item', label: 'Open in New Window', icon: AppWindow, onSelect: () => openChatWindow(gatewayId, contactId) })
-  entries.push({ kind: 'item', label: 'Copy Link', icon: Link, onSelect: () => copyChatLink(gatewayId, contactId) })
+  if (opensWindows()) entries.push({ kind: 'item', label: 'Open in New Window', icon: AppWindow, onSelect: () => openChatWindow(gateway.id, contactId) })
+  entries.push({ kind: 'item', label: 'Copy Link', icon: Link, onSelect: () => copyChatLink(gateway, contactId) })
   return entries
 }
 
 // First in a chat's sidebar menu, as on the Mac.
-registerRowMenu(({ gateway, contact }) => chatLinkEntries(gateway.id, contact.id), { first: true })
+registerRowMenu(({ gateway, contact }) => chatLinkEntries(gateway, contact.id), { first: true })
 
 /**
  * A message the address links to, once its chat or room holds it: the target for the conversation

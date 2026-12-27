@@ -154,6 +154,8 @@ export interface DesktopTrials {
   /** Shows the main window at an address of the page's. */
   open(path: string): void
   onOpen(handler: (path: string) => void): Stop
+  /** A `usualbot://` link opened on this Mac, as it was written (`model/links/appLink.ts`). An app from before these has none. */
+  onLink?(handler: (link: string) => void): Stop
 
   /** Quick Message's key. An app from before it could be chosen has none. */
   readonly quickKey?: {

@@ -21,6 +21,8 @@ import { fileKind } from '@/features/files/fileKind'
 import { MediaView } from '@/features/thread/Media'
 import { PicturePile } from '@/features/thread/PicturePile'
 import { messageBlocks, namedFiles } from '@/features/thread/markdownBlocks'
+import { rehypeAppLinks } from '@/features/thread/appLinkMarks'
+import { OutLink } from '@/features/thread/OutLink'
 import { withMath } from '@/features/thread/mathText'
 import { LookedUpLinks } from '@/features/thread/LinkState'
 import { ReplyLink } from '@/features/thread/ReplyLink'
@@ -31,14 +33,16 @@ import { type DetectedItem, detected, detectedParts } from '@/model/chat/detecte
 import { gatherPictures } from '@/model/chat/picturePile'
 import type { WidgetDirective } from '@/model/chat/widgetDirective'
 import { trackedKey } from '@/model/chat/trackedLink'
+import { appLinkParts, parseAppLink } from '@/model/links/appLink'
 
 // Single dollars stay money: "$5 to $10" is a price far more often than maths in a chat. The
 // Mac's own rules for `$…$`, `\(…\)` and `\[…\]` rewrite those into `$$` first (`withMath`).
 const math = createMathPlugin({ singleDollarTextMath: false })
 
-/** Only these open, in a new tab; anything else stays words. */
+/** Only these open, in a new tab, or here when it's a link to the app itself; anything else stays words. */
 export function safeLink(href: string | undefined): string | null {
   if (!href) return null
+  if (parseAppLink(href)) return href
   try {
     const url = new URL(href, 'https://invalid.example/')
     if (url.origin === 'https://invalid.example') return null
@@ -100,11 +104,20 @@ const components = {
 }
 
 const noItems: readonly DetectedItem[] = []
-const plainPlugins = Object.values(defaultRehypePlugins)
+
+type Step = (typeof defaultRehypePlugins)[string]
+
+/** Streamdown's own steps, letting links to the app itself through, and making links of those written out. */
+const [sanitize, schema] = defaultRehypePlugins.sanitize as [Step, { protocols: Record<string, string[]> }]
+const plainPlugins = Object.entries({
+  ...defaultRehypePlugins,
+  sanitize: [sanitize, { ...schema, protocols: { ...schema.protocols, href: [...schema.protocols.href, 'usualbot', 'usualbotdesktop'] } }] as Step,
+  appLinks: rehypeAppLinks as Step
+}).map(([, step]) => step)
 
 /** Markdown alone, as a side answer or a reply's text shows it. */
 export const MessageMarkdown = memo(function MessageMarkdown({ text, className, items = noItems }: { text: string; className?: string; items?: readonly DetectedItem[] }) {
-  const rehypePlugins = useMemo(() => (items.length > 0 ? [...plainPlugins, [rehypeDetected, { items }] as [typeof rehypeDetected, { items: readonly DetectedItem[] }]] : undefined), [items])
+  const rehypePlugins = useMemo(() => (items.length > 0 ? [...plainPlugins, [rehypeDetected, { items }] as [typeof rehypeDetected, { items: readonly DetectedItem[] }]] : plainPlugins), [items])
   return (
     <DetectedItemsContext.Provider value={items}>
       <Streamdown mode="static" controls={false} plugins={{ math }} rehypePlugins={rehypePlugins} components={components} className={cn('message-markdown message-text text-ink', className)} parseIncompleteMarkdown={false}>
@@ -177,6 +190,10 @@ export type TextPart = { kind: 'text'; text: string } | { kind: 'link'; text: st
 
 /** `text` split into words and the addresses in them, each with where it opens. */
 export function linkParts(text: string): TextPart[] {
+  return appLinkParts(text).flatMap((part) => (part.isLink ? [{ kind: 'link' as const, text: part.text, href: part.text }] : webLinkParts(part.text)))
+}
+
+function webLinkParts(text: string): TextPart[] {
   const parts: TextPart[] = []
   let last = 0
   for (const match of text.matchAll(linkPattern)) {
@@ -203,9 +220,9 @@ export function PlainText({ text, items = noItems }: { text: string; items?: rea
             <Fragment key={index}>{detectedParts(part.text, items).map((piece, at) => (piece.item === null ? piece.text : <DetectedWords key={at} item={items[piece.item]}>{piece.text}</DetectedWords>))}</Fragment>
           )
         ) : (
-          <a key={index} href={part.href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+          <OutLink key={index} href={part.href} className="underline underline-offset-2">
             {part.text}
-          </a>
+          </OutLink>
         )
       )}
     </span>

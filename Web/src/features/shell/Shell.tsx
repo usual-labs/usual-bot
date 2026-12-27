@@ -14,6 +14,7 @@ import { AskHermesHost } from '@/features/askHermes/AskHermesSheet'
 import { BringOverHost } from '@/features/bringOver/BringOverHost'
 import { ChatArea, NoChat, panelSpecOf } from '@/features/shell/ChatArea'
 import { numberKeyLabel } from '@/features/shell/keyboard'
+import { AppLinksHost } from '@/features/shell/appLinks'
 import { openChatWindow } from '@/features/shell/chatLinks'
 import { useIsPhone, useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { ShellOverlays } from '@/features/shell/Overlays'
@@ -209,6 +210,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
       <NotificationHost />
       {/* The installed app's shortcuts and shares, and a tap as a reply lands on a phone. */}
       <AppEntries gateway={gateway} />
+      <AppLinksHost gateway={gateway} />
       {/* The key Settings › General chose for push to talk, and its pill. */}
       <PushToTalkHost />
       <NewRoomDialog open={shellState.newRoomOpen} onOpenChange={shellState.setNewRoomOpen} onCreated={(id) => navigation.openContact(id)} />

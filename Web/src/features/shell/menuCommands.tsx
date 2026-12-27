@@ -66,7 +66,7 @@ function useWindowCommands({ gateway, shell, openChat }: { gateway: GatewayModel
   useShortcut('reportProblem', () => reportProblem(), isDesktop)
   const { state: diagnostics } = useModel(desktopDiagnostics)
   useShortcut('markSlowMoment', () => desktopDiagnostics.markSlowMoment() && void toast('Slow moment marked', { duration: 2_000 }), diagnostics?.records === true)
-  useShortcut('copyChatLink', () => openChat !== null && copyChatLink(gateway.id, openChat), isDesktop && openChat !== null)
+  useShortcut('copyChatLink', () => openChat !== null && copyChatLink(gateway, openChat), isDesktop && openChat !== null)
   useShortcut('allowed', () => navigation.openProfile('allowed'), isDesktop && contact?.kind === 'agent')
   useMenuWords('terminal', { label: shell.terminalShown ? 'Hide Terminal' : 'Show Terminal' })
 
