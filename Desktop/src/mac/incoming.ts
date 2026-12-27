@@ -2,6 +2,20 @@ import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { DesktopIncoming } from '../../../Web/shared/desktopTrials.js'
 
+/** The trial's own link type, apart from the Mac app's (scripts/app.mjs has macOS send them here). */
+const scheme = 'usualbotdesktop:'
+
+/** The chat a link asks to show, as the page's address: `usualbotdesktop://open/g/<gateway>/c/<Bot>`. `/` is wherever you were. */
+export function chatIn(link: string): string | null {
+  try {
+    const url = new URL(link)
+    if (url.protocol !== scheme || url.host !== 'open') return null
+    return /^\/g\/[^/]+\/[cr]\/[^/]+$/.test(url.pathname) ? url.pathname : '/'
+  } catch {
+    return null
+  }
+}
+
 /** Older than this it was meant for another time. */
 const forMs = 10 * 60_000
 const mostBytes = 50 * 1024 * 1024

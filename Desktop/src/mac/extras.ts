@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, renameSync, watch as watchFolder, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app } from 'electron'
@@ -7,10 +7,7 @@ import { stopwatch, watch } from '../../../Web/src/model/watch/watch.js'
 import type { Bundled } from '../bundled.js'
 import type { PageIPC } from '../fromPage.js'
 import type { Helper } from './helper.js'
-import { takeIncoming } from './incoming.js'
-
-/** The trial's own link type, apart from the Mac app's: an extension opens it to say something is waiting. */
-export const scheme = 'usualbotdesktop'
+import { chatIn, takeIncoming } from './incoming.js'
 
 /**
  * What macOS puts around an app: opening at login, and the Share, widget and Shortcuts extensions
@@ -26,7 +23,9 @@ export class Extras {
     ipc: PageIPC,
     bundled: Bundled,
     private readonly helper: Helper,
-    private readonly main: () => Electron.WebContents | null
+    private readonly main: () => Electron.WebContents | null,
+    /** Shows the main window at an address of the page's. */
+    openPath: (path: string) => void
   ) {
     this.folder = bundled.group ? join(homedir(), 'Library', 'Group Containers', bundled.group) : null
     ipc.handle('desktop:extras', null as DesktopExtras | null, () => this.state())
@@ -37,13 +36,18 @@ export class Extras {
       return state
     })
     ipc.on('desktop:incoming-ready', () => {
+      if (!this.ready) this.watchIncoming()
       this.ready = true
       this.look('ready')
     })
     app.on('open-url', (event, url) => {
       event.preventDefault()
-      // The link only says "look": what was shared is never in it, so a web page can't send anything.
-      if (url.startsWith(`${scheme}:`)) this.look('link')
+      // What was shared is never in a link, so a web page can't send anything: it says "look", or
+      // names a chat to show, as the widget's rows do.
+      const chat = chatIn(url)
+      watch('link.opened', { kind: chat === null ? 'look' : 'chat' })
+      if (chat !== null) openPath(chat)
+      else this.look('link')
     })
   }
 
@@ -63,11 +67,29 @@ export class Extras {
     })
   }
 
+  /** So a share comes in even if macOS doesn't pass the extension's link on. */
+  private watchIncoming() {
+    if (!this.folder) return
+    const incoming = join(this.folder, 'Incoming')
+    try {
+      mkdirSync(incoming, { recursive: true })
+      let soon: ReturnType<typeof setTimeout> | null = null
+      watchFolder(incoming, { persistent: false, recursive: true }, () => {
+        soon ??= setTimeout(() => {
+          soon = null
+          this.look('folder')
+        }, 200)
+      }).on('error', () => watch('incoming.not_watched'))
+    } catch {
+      watch('incoming.not_watched')
+    }
+  }
+
   private look(why: string) {
     if (!this.folder || !this.ready) return
     const ms = stopwatch()
     const items: DesktopIncoming[] = takeIncoming(join(this.folder, 'Incoming'))
-    watch('incoming.looked', { why, count: items.length, ms: ms() })
+    if (items.length > 0 || why !== 'folder') watch('incoming.looked', { why, count: items.length, ms: ms() })
     for (const item of items) {
       watch('incoming.taken', { from: item.from, chars: item.text.length, files: item.files.length, bytes: item.files.reduce((sum, file) => sum + file.data.length, 0) })
       this.main()?.send('desktop:incoming', item)

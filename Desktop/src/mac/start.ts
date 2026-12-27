@@ -42,14 +42,15 @@ export function startMac(options: { windows: Windows; settings: SettingsFile; ip
   new Grabs(ipc, helper, panel, settings, (permission) => {
     if (permission === 'inputMonitoring') talk.checkAgain()
   })
-  const extras = new Extras(ipc, options.bundled, helper, () => windows.mainContents)
-
   const openPath = (path: string) => {
     if (!/^\/(?!\/)/.test(path)) return
     panel.close('open')
     windows.reveal()
-    windows.mainContents?.send('desktop:open', path)
+    // `/` is wherever you were.
+    if (path !== '/') windows.mainContents?.send('desktop:open', path)
   }
+  const extras = new Extras(ipc, options.bundled, helper, () => windows.mainContents, openPath)
+
   ipc.on('desktop:open', (path) => typeof path === 'string' && openPath(path))
 
   // The smoke test shares the Mac with whoever uses it: no keys, no menu bar item, no helper.

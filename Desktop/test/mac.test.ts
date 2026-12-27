@@ -7,7 +7,7 @@ import { bundledFrom } from '../src/bundled.js'
 import { glanceFrom, glanceItems } from '../src/mac/glance.js'
 import { HelperLines } from '../src/mac/helperLines.js'
 import { HoldTimer } from '../src/mac/holdTimer.js'
-import { takeIncoming } from '../src/mac/incoming.js'
+import { chatIn, takeIncoming } from '../src/mac/incoming.js'
 import { RunsFile } from '../src/trials/runsFile.js'
 
 describe('the helper’s lines', () => {
@@ -164,5 +164,16 @@ describe('the trials’ file', () => {
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  })
+})
+
+describe('a link to the app', () => {
+  it('shows a chat or has it look, and nothing else', () => {
+    assert.equal(chatIn('usualbotdesktop://open/g/home/c/juno'), '/g/home/c/juno')
+    assert.equal(chatIn('usualbotdesktop://open/g/home/r/planning'), '/g/home/r/planning')
+    assert.equal(chatIn('usualbotdesktop://open/settings/connection'), '/')
+    assert.equal(chatIn('usualbotdesktop://look'), null)
+    assert.equal(chatIn('https://hermes.example.com/g/home/c/juno'), null)
+    assert.equal(chatIn('nonsense'), null)
   })
 })

@@ -1,0 +1,239 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXFileReference section */
+		A00000000000000000000400 /* Share.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Share.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000401 /* Widget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Widget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000402 /* Shortcuts.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = Shortcuts.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A00000000000000000000300 /* Share */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Share; sourceTree = "<group>"; };
+		A00000000000000000000301 /* Widget */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Widget; sourceTree = "<group>"; };
+		A00000000000000000000302 /* Shortcuts */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shortcuts; sourceTree = "<group>"; };
+		A00000000000000000000309 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXGroup section */
+		A00000000000000000000200 = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000300 /* Share */,
+				A00000000000000000000301 /* Widget */,
+				A00000000000000000000302 /* Shortcuts */,
+				A00000000000000000000309 /* Shared */,
+				A00000000000000000000201 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A00000000000000000000201 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000400 /* Share.appex */,
+				A00000000000000000000401 /* Widget.appex */,
+				A00000000000000000000402 /* Shortcuts.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A00000000000000000000500 /* Share */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000901;
+			buildPhases = (
+				A00000000000000000000600 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000300 /* Share */,
+				A00000000000000000000309 /* Shared */,
+			);
+			name = Share;
+			productName = Share;
+			productReference = A00000000000000000000400 /* Share.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A00000000000000000000501 /* Widget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000902;
+			buildPhases = (
+				A00000000000000000000601 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000301 /* Widget */,
+				A00000000000000000000309 /* Shared */,
+			);
+			name = Widget;
+			productName = Widget;
+			productReference = A00000000000000000000401 /* Widget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A00000000000000000000502 /* Shortcuts */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000903;
+			buildPhases = (
+				A00000000000000000000602 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000302 /* Shortcuts */,
+				A00000000000000000000309 /* Shared */,
+			);
+			name = Shortcuts;
+			productName = Shortcuts;
+			productReference = A00000000000000000000402 /* Shortcuts.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A00000000000000000000100 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+			};
+			buildConfigurationList = A00000000000000000000900;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A00000000000000000000200;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A00000000000000000000201 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A00000000000000000000500 /* Share */,
+				A00000000000000000000501 /* Widget */,
+				A00000000000000000000502 /* Shortcuts */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A00000000000000000000600 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		A00000000000000000000601 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		A00000000000000000000602 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A00000000000000000000800 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				GENERATE_INFOPLIST_FILE = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 0.0.0;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				USUALBOT_DESKTOP_ID = labs.usual.UsualBot.desktop;
+			};
+			name = Release;
+		};
+		A00000000000000000000801 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = Info/Share.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(USUALBOT_DESKTOP_ID).share";
+				PRODUCT_MODULE_NAME = UsualBotDesktopShare;
+				PRODUCT_NAME = Share;
+			};
+			name = Release;
+		};
+		A00000000000000000000802 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = Info/Widget.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(USUALBOT_DESKTOP_ID).widget";
+				PRODUCT_MODULE_NAME = UsualBotDesktopWidget;
+				PRODUCT_NAME = Widget;
+			};
+			name = Release;
+		};
+		A00000000000000000000803 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = Info/Shortcuts.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(USUALBOT_DESKTOP_ID).shortcuts";
+				PRODUCT_MODULE_NAME = UsualBotDesktopShortcuts;
+				PRODUCT_NAME = Shortcuts;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A00000000000000000000900 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000800 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000901 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000801 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000902 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000802 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000903 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000803 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A00000000000000000000100 /* Project object */;
+}
