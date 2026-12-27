@@ -38,11 +38,11 @@ public enum Theme {
         static let replyBarHeight: CGFloat = 20
         /// From a reply's words to its hover bar, so the bar's icons start 12 pt under the last
         /// line's descenders (December 2026, the developer's call: at 3.5 they sat on the words).
-        /// The Copy glyph reaches 1 pt above React's in the 20 pt bar, so it's 9.5, not 8.5.
-        static let replyBarGap: CGFloat = 9.5
-        /// Under the bar, so its icons clear the next message's words by at least 8 pt, also in a
-        /// run of replies.
-        static let replyBarClearance: CGFloat = 4
+        /// 7.5 rounds to 8 at actual size and one step up: 11.5 and 12 pt to the icons' ink.
+        static let replyBarGap: CGFloat = 7.5
+        /// Under the bar, so its icons clear the next message's words by at least 16 pt in a run of
+        /// replies: nearer their own reply than the next one.
+        static let replyBarClearance: CGFloat = 10
         /// What a reply adds to the rows' own spacing for its hover bar to fit under it, whatever
         /// comes next: the least room there is under one.
         static func replyBarRoom(for zoom: DynamicTypeSize) -> CGFloat {

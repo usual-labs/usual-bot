@@ -159,7 +159,9 @@
             #expect(frames.each["reply"] == reply)
             #expect(frames.each["next"] == next)
             #expect(abs(bar.minY - words.maxY - Theme.zoomed(Theme.replyBarGap, for: zoom)) < 0.5)
-            #expect(bar.maxY <= next.minY + 0.5, "\(bar) reaches \(next)")
+            // Clear of the next message by more than its gap to its own words.
+            #expect(
+                bar.maxY + Theme.zoomed(Theme.replyBarClearance, for: zoom) <= next.minY + 0.5, "\(bar) near \(next)")
 
             var placed: [(MessageBarItems.Icon, CGRect)] = frames.each.compactMap { name, frame in
                 guard name.hasPrefix("messageBar.") else { return nil }

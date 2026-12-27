@@ -470,7 +470,7 @@ struct MessageRow<Content: View>: View {
                 barButton("arrowshape.turn.up.left", String(localized: "Reply")) { actions.reply(item) }
             case .copy:
                 barButton(
-                    copied ? "checkmark" : "doc.on.doc",
+                    copied ? "checkmark" : Self.copySymbol,
                     copied ? String(localized: "Copied") : String(localized: "Copy"), action: copyFromBar)
             case .readAloud:
                 barButton(isReading ? "stop.circle" : "speaker.wave.2", readLabel, action: readAloud)
@@ -518,13 +518,19 @@ struct MessageRow<Content: View>: View {
 
         private func barButton(_ systemImage: String, _ label: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {
-                Image(systemName: systemImage).zoomedFrame(width: 28, height: defaultBarHeight)
+                Image(systemName: systemImage)
+                    // At 13 pt the two pages stand 17 pt tall and read heavier than the rest; at
+                    // 9.5 they're the Reply arrow's 12.
+                    .scaledFont(size: systemImage == Self.copySymbol ? 9.5 : 13, weight: .medium)
+                    .zoomedFrame(width: 28, height: defaultBarHeight)
             }
             .buttonStyle(.bare)
             .tip(label)
             .accessibilityLabel(Text(label))
             .testFrame("messageBar.\(systemImage)")
         }
+
+        private static var copySymbol: String { "doc.on.doc" }
 
         private func copyFromBar() {
             copy()
