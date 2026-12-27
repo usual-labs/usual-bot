@@ -8,7 +8,7 @@ import Testing
 struct GoCrashTests {
     /// Names, `100.x` and endpoint addresses, keys, a sign-in URL, a MagicDNS name and paths.
     static let leaks = [
-        "omid-iphone", "mac-mini", "tail1234", "example.ts.net", "100.101.102.103", "203.0.113.7",
+        "omid", "omid-iphone", "mac-mini", "tail1234", "example.ts.net", "100.101.102.103", "203.0.113.7",
         "nodekey:3f2a", "privkey:abcd", "tskey-auth-k123", "login.tailscale.com", "a1b2c3d4e5",
         "/Users/someone", "hermes.example.com", "fd7a:115c:a1e0::1", "someone@example.com",
         "KeyMadeOnlyOfLettersLongerThanAnyWord",
@@ -28,6 +28,10 @@ struct GoCrashTests {
         \t/Users/someone/go/pkg/mod/tailscale.com@v1.104.1/ipn/ipnlocal/local.go:1326 +0x1c
         mac-mini.local@100.101.102.103.handler(0x1)
         \t/Users/someone/hermes.example.com/weird file.go:9 +0x1
+        omid-iphone.tail1234.ts.net
+        \t/Users/someone/go/pkg/mod/tailscale.com@v1.104.1/net/netmon/netmon.go:88 +0x1
+        tailscale.com/net/netmon.(*Monitor).secret(omid-iphone)
+        \t/Users/someone/go/pkg/mod/tailscale.com@v1.104.1/net/netmon/netmon.go:90 +0x1
         time.goFunc({0x1053a6e20?, 0x14000248008?})
         \t/usr/local/go/src/time/sleep.go:215 +0x38
         ...additional frames elided...
@@ -39,16 +43,16 @@ struct GoCrashTests {
         \t/Users/someone/go/pkg/mod/tailscale.com@v1.104.1/control/controlclient/auto.go:1 +0x1
         """
 
-    @Test func keepsTheKindTheWordsAndTheCrashingGoroutine() throws {
+    @Test func keepsTheKindTheListedMessageAndTheCrashingGoroutine() throws {
         let crash = try #require(GoCrash.reduce(Self.dump))
         #expect(crash.kind == "panic")
-        #expect(
-            crash.message == "ipnlocal: watchdog timeout for [removed] at [removed] [recovered]")
+        // Only the listed text: the names and addresses after it go.
+        #expect(crash.message == "ipnlocal: watchdog timeout")
+        // The stray host line, and lines whose name or arguments aren't Go's, are left out.
         #expect(
             crash.goroutine == [
                 "tailscale.com/ipn/ipnlocal.(*LocalBackend).reportDeadlock (watchdog.go:146)",
                 "tailscale.com/ipn/ipnlocal.(*LocalBackend).fn[...] (local.go:1326)",
-                "[removed] (?)",
                 "time.goFunc (sleep.go:215)",
                 "created by time.goFunc (sleep.go:212)",
             ])
@@ -63,6 +67,25 @@ struct GoCrashTests {
         }
         #expect(!kept.contains("100."))
         #expect(!kept.contains("auto.go"), "only the crashing goroutine")
+    }
+
+    @Test func aMessageThatIsntListedKeepsTheKindOnly() throws {
+        for line in ["panic: dial tcp: lookup omid: no such host", "panic: bad name \"Pixel\""] {
+            let crash = try #require(GoCrash.reduce(line + "\n\ngoroutine 1 [running]:\n"))
+            #expect(crash.kind == "panic")
+            #expect(crash.message == nil)
+            let kept = try #require(
+                String(data: JSONSerialization.data(withJSONObject: crash.reportValue), encoding: .utf8))
+            #expect(!kept.contains("omid") && !kept.contains("Pixel"), "\(kept)")
+        }
+    }
+
+    @Test func aListedMessageKeepsNothingAfterIt() throws {
+        let crash = try #require(
+            GoCrash.reduce("panic: runtime error: index out of range [5] with length 3 omid\n"))
+        #expect(crash.message == "runtime error: index out of range")
+        #expect(GoCrash.known("faultless omid") == nil)
+        #expect(GoCrash.known("concurrent map writes") == "concurrent map writes")
     }
 
     @Test func aFatalError() throws {
@@ -172,6 +195,23 @@ struct GoCrashTests {
                 (try? JSONSerialization.jsonObject(with: report.contents) as? [String: Any])?["goCrash"] == nil
             })
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: CrashReportStore.goCrashName).path))
+    }
+
+    @Test func theFileIsEmptiedPastItsCapAndGoesOnFromThere() throws {
+        let folder = Self.folder()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let path = folder.appending(path: CrashReportStore.goOutputName).path
+        let file = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0o600)
+        try #require(file >= 0)
+        defer { close(file) }
+        func write(_ text: String) { _ = text.withCString { Darwin.write(file, $0, strlen($0)) } }
+        write("small\n")
+        CrashReports.trimGoOutput(file)
+        #expect(try FileManager.default.attributesOfItem(atPath: path)[.size] as? Int == 6)
+        write(String(repeating: "x", count: Int(CrashReports.goOutputCap)))
+        CrashReports.trimGoOutput(file)
+        write("panic: stack overflow\n")
+        #expect(try String(contentsOfFile: path, encoding: .utf8) == "panic: stack overflow\n")
     }
 
     @Test func keepingOffDeletesTheDumpUnread() throws {

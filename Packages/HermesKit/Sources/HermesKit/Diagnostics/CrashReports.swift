@@ -30,6 +30,10 @@ public enum CrashReports {
     nonisolated(unsafe) private static var wantsGoOutput = false
     /// The standard error before it went to the file, to put back when keeping is turned off.
     nonisolated(unsafe) private static var savedStandardError: Int32?
+    /// Empties the file when it passes `goOutputCap` (`trimGoOutput`).
+    nonisolated(unsafe) private static var goOutputTrim: DispatchSourceTimer?
+    /// The file takes the whole app's standard error for the whole run; a Go crash is its end.
+    static let goOutputCap: off_t = 256 << 10
 
     public static var keeps: Bool {
         if defaults.object(forKey: keepKey) == nil { return true }
@@ -73,10 +77,26 @@ public enum CrashReports {
         let saved = dup(2)
         if saved >= 0, dup2(file, 2) >= 0 { savedStandardError = saved } else if saved >= 0 { close(saved) }
         close(file)
+        guard savedStandardError != nil else { return }
+        let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+        timer.schedule(deadline: .now() + 60, repeating: 60, leeway: .seconds(10))
+        timer.setEventHandler { trimGoOutput() }
+        timer.resume()
+        goOutputTrim = timer
+    }
+
+    /// Empties the file past the cap. It's opened to append, so what Go writes next starts it
+    /// again, and a crash written after that is whole.
+    static func trimGoOutput(_ descriptor: Int32 = 2) {
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_size > goOutputCap else { return }
+        ftruncate(descriptor, 0)
     }
 
     private static func endGoOutput() {
         guard let saved = savedStandardError else { return }
+        goOutputTrim?.cancel()
+        goOutputTrim = nil
         dup2(saved, 2)
         close(saved)
         savedStandardError = nil
