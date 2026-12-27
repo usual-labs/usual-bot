@@ -258,7 +258,7 @@ export function AttachmentChips({
                     <Pencil className="size-2.5" strokeWidth={3} aria-hidden="true" />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent side="top">Mark up {attachment.name}</TooltipContent>
+                <TooltipContent side="top">Mark Up</TooltipContent>
               </Tooltip>
             )}
             <button

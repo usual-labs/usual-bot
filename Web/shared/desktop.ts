@@ -152,6 +152,11 @@ export interface DesktopBridge {
   onKeychainWaiting(handler: (waiting: boolean) => void): () => void
   /** Quits and opens the app again: the Keychain is asked again only in a new launch. */
   relaunch(): void
+  /** The official Hermes app on this Mac, whose own settings have what Usual Bot has no screen for. */
+  readonly hermesApp?: {
+    isInstalled(): Promise<boolean>
+    openSettings(): void
+  }
   /** Hands a file on the page to the Mac. An app from before this has none. */
   readonly files?: {
     /** The Mac's Share menu, at the pointer. */

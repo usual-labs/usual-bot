@@ -40,7 +40,7 @@ export function LocalBotPage({ gateway, progress, connect, getHermes, opened, cl
       }}
       busy={progress.sending ? 'Sending…' : null}
     >
-      <BringOverSteps title={`Hermes reads ${name}’s files, so both need to be on the same computer.`}>
+      <BringOverSteps>
         <HermesStep gateway={gateway} connect={connect} getHermes={getHermes} />
         <BringOverStep number={2} title={`${name} on the same computer as Hermes`} />
         <BringOverStep
@@ -77,7 +77,7 @@ export function WrittenDownPage({ gateway, progress, connect, getHermes, opened,
       action={{ title: `Send to ${botName}`, enabled: hasAnswer && mainBotIsReady(gateway), isDefault: false, perform: send }}
       busy={progress.sending ? 'Sending…' : null}
     >
-      <BringOverSteps title="Your old bot writes down what it knows.">
+      <BringOverSteps>
         <HermesStep gateway={gateway} connect={connect} getHermes={getHermes} />
         <BringOverStep
           number={2}

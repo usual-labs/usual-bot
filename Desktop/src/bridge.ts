@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, nativeImage, nativeTheme, Notification } from 'electron'
+import { app, BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, nativeImage, nativeTheme, Notification, shell } from 'electron'
 import type { DesktopNotificationAnswer, ShownDesktopNotification } from '../../Web/shared/desktop.js'
 import { stopwatch, watch } from '../../Web/src/model/watch/watch.js'
 import type { Keychain } from './keychain.js'
@@ -20,6 +20,8 @@ export interface BridgeOptions {
   /** The main window, hidden or not. */
   main: () => BrowserWindow | null
 }
+
+const hermesSettings = 'hermes://open/settings'
 
 interface Shown {
   notification: Notification
@@ -93,6 +95,11 @@ export function startBridge(options: BridgeOptions) {
   })
 
   ipcMain.handle('desktop:keychain-waiting', (event) => fromPage(event) && (options.keychain?.waiting ?? false))
+
+  ipcMain.handle('desktop:hermes-app', (event) => fromPage(event) && app.getApplicationNameForProtocol(hermesSettings) !== '')
+  ipcMain.on('desktop:hermes-settings', (event) => {
+    if (fromPage(event)) void shell.openExternal(hermesSettings).catch(() => undefined)
+  })
 
   // The Keychain is asked once per launch (keychain.ts): asking again is opening the app again.
   ipcMain.on('desktop:relaunch', (event) => {

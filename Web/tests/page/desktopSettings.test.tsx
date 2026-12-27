@@ -92,3 +92,16 @@ describe('Settings › Privacy', () => {
     expect([...document.querySelectorAll('button')].map(nameOf)).not.toContain('After 1 minute')
   })
 })
+
+describe('the official Hermes app', () => {
+  it('opens for more settings, only where it’s installed', async () => {
+    await openPage('/settings/gateway')
+    expect(document.body.textContent).not.toContain('Open Hermes for More Settings')
+    desk.hermesApp = true
+    const page = await openPage('/settings/gateway')
+    await page.settle(10)
+    await page.press('Open Hermes for More Settings')
+    expect(desk.did).toContainEqual(['hermesSettings', undefined])
+    desk.hermesApp = false
+  })
+})

@@ -20,6 +20,7 @@ export const desk = {
   talk: { key: null as DesktopTalkKey | null, status: 'off' as DesktopTalkStatus },
   diagnostics: { records: true, bytes: 3_400_000, oldest: Date.now() - 86_400_000 * 1.5, keepsCrashes: true, crashes: [], offer: null } as DesktopDiagnostics,
   snapshot: null as Uint8Array | null,
+  hermesApp: false,
   extras: { packaged: true, opensAtLogin: false, loginNeedsApproval: false, extensions: [], shared: true },
   async fire(name: string, value?: unknown) {
     await act(async () => handlers.get(name)?.forEach((handler) => handler(value as never)))
@@ -72,6 +73,7 @@ Object.assign(window, {
     ...Object.fromEntries(['onCommand', 'onNotificationClick', 'onTitleBar', 'onKeychainWaiting'].map((name) => [name, listen(name)])),
     shownNotifications: async () => [],
     keychainWaiting: async () => false,
+    hermesApp: { isInstalled: async () => desk.hermesApp, openSettings: did('hermesSettings') },
     files: { share: did('share'), openInPreview: did('preview'), open: did('open'), quickLook: did('quickLook'), shareLink: did('shareLink'), shareAll: did('shareAll') },
     diagnostics: {
       read: async () => desk.diagnostics,

@@ -59,7 +59,7 @@ function GatewayPlugins({ gateway }: { gateway: GatewayModel }) {
   return (
     <div className="flex flex-col gap-6">
       <SettingsSection title="Plugins">
-        <PluginRow gateway={gateway} online={online} />
+        <PluginRow gateway={gateway} bots={bots} online={online} />
         <BrowserRow gateway={gateway} bots={bots} />
         <ComputerRow gateway={gateway} bots={bots} online={online} />
       </SettingsSection>
@@ -98,8 +98,12 @@ function Checking() {
 }
 
 /** The `usual-bot` plugin: Installed, Update available, Not installed, or Hermes's error. */
-function PluginRow({ gateway, online }: { gateway: GatewayModel; online: boolean }) {
-  const state = usePluginInstall(gateway)
+function PluginRow({ gateway, bots, online }: { gateway: GatewayModel; bots: Contact[]; online: boolean }) {
+  const hub = useBotMedia(gateway, bots, 'browser')
+  const state = usePluginInstall(
+    gateway,
+    bots.some((bot) => hub.browser(gateway, bot).usesOldPlugin)
+  )
   return (
     <CardRow
       icon={Puzzle}

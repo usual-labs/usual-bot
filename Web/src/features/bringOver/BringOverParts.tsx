@@ -36,10 +36,9 @@ export function BringOverStep({ number, done = false, title, detail, trailing, c
 }
 
 /** The steps, numbered for a screen reader too. */
-export function BringOverSteps({ title, children }: { title: string; children: ReactNode }) {
+export function BringOverSteps({ children }: { children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-[13px] text-secondary-ink">{title}</h3>
       <ol className="flex flex-col gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5">{children}</ol>
     </section>
   )

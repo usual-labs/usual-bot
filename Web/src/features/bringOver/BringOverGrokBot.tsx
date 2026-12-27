@@ -61,7 +61,7 @@ export function GrokBotSteps({ gateway, progress, connect, getHermes, close }: B
         }}
         className={cn('flex flex-col gap-2 rounded-xl', dropping && 'outline-2 outline-offset-4 outline-ink/40 outline-dashed')}
       >
-        <BringOverSteps title="Nothing changes in Grok Bot.">
+        <BringOverSteps>
           <HermesStep gateway={gateway} connect={connect} getHermes={getHermes} />
           <BringOverStep
             number={2}

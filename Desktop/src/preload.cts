@@ -87,6 +87,10 @@ const bridge: DesktopBridge = {
   keychainWaiting: () => ipcRenderer.invoke('desktop:keychain-waiting'),
   onKeychainWaiting: (handler) => listen('desktop:keychain-waiting', handler),
   relaunch: () => ipcRenderer.send('desktop:relaunch'),
+  hermesApp: {
+    isInstalled: () => ipcRenderer.invoke('desktop:hermes-app'),
+    openSettings: () => ipcRenderer.send('desktop:hermes-settings')
+  },
   files: {
     share: (name, data) => ipcRenderer.send('desktop:share-file', { name, data }),
     openInPreview: (name, data) => ipcRenderer.send('desktop:open-in-preview', { name, data }),
