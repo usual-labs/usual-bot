@@ -8,7 +8,7 @@ import { createContext } from 'react'
 import { announce } from '@/components/announce'
 import { type MenuEntry, separator, tidy } from '@/components/menu'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
-import { isLinkable } from '@/features/shell/chatLinks'
+import { isLinkable } from '@/features/shell/messageRef'
 
 /** The quick reactions, as in Messages and Grok, and the rest behind More Reactions. */
 export const quickReactions = ['👍', '👎', '❤️', '😂', '🎉']

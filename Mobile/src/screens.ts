@@ -1,6 +1,7 @@
 export type Screens = {
   Chats: undefined
-  Chat: { id: string; name: string }
+  /** A Bot's chat or a room; `item` is a message to go to. */
+  Chat: { id: string; name: string; item?: number }
   NotificationTest: undefined
   Trials: undefined
   Tailscale: undefined
@@ -12,4 +13,7 @@ export type Screens = {
   /** A Bot's computer or its browser. */
   Computer: { id: string; name: string }
   Browser: { id: string; name: string }
+  /** What's on it is kept beside it (`kit/pages.tsx`). */
+  Page: { id: number }
+  Sheet: { id: number; fits: boolean }
 }

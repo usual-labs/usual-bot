@@ -1,2 +1,11 @@
-// Every icon is the same nothing: the phone's screens draw their own.
-module.exports = new Proxy({ __esModule: true }, { get: (target, name) => (name in target ? target[name] : () => null) })
+// The web's icons, by name: each is an empty component that says which one it is (`kit/symbols.ts`).
+const icons = {}
+module.exports = new Proxy(
+  { __esModule: true },
+  {
+    get(target, name) {
+      if (name in target || typeof name !== 'string') return target[name]
+      return (icons[name] ??= Object.assign(() => null, { lucide: name }))
+    }
+  }
+)

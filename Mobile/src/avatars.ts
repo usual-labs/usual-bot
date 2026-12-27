@@ -56,6 +56,9 @@ const pictures: Record<string, number> = {
   zippy: require('@artwork/Avatars/avatar-zippy.png')
 }
 
+/** The main Bot's, on white. */
+export const mainPicture: number = require('@artwork/hermes-mark.png')
+
 /** The picture a Bot gets from its ID, the same one on every device. */
 export function avatarPicture(id: string): number {
   return pictures[avatarStyle(id).character]!

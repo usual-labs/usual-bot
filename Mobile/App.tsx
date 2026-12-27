@@ -12,7 +12,8 @@ import { watch } from '@/model/watch/watch'
 import { runningApp, startDemo, stopApp } from './src/brain'
 import { CallHost } from './src/call/CallHost'
 import { CallScreen } from './src/call/CallScreen'
-import { ChatList } from './src/ChatList'
+import { ChatList } from './src/list/ChatList'
+import { PageScreen, SheetScreen } from './src/kit/pages'
 import { ChatScreen } from './src/ChatScreen'
 import { Connect } from './src/Connect'
 import { Button } from './src/Controls'
@@ -114,6 +115,8 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
         <Stack.Screen name="File" component={FileScreen} options={({ route }) => ({ title: route.params.path.split('/').at(-1) ?? '', headerBackButtonDisplayMode: 'minimal' })} />
         <Stack.Screen name="Computer" component={ComputerScreen} options={({ route }) => ({ title: `${route.params.name}’s Computer`, headerBackButtonDisplayMode: 'minimal', gestureEnabled: false })} />
         <Stack.Screen name="Browser" component={BrowserScreen} options={({ route }) => ({ title: `${route.params.name}’s Browser`, headerBackButtonDisplayMode: 'minimal' })} />
+        <Stack.Screen name="Page" component={PageScreen as never} options={{ title: '', headerBackButtonDisplayMode: 'minimal' }} />
+        <Stack.Screen name="Sheet" component={SheetScreen as never} options={({ route }) => ({ headerShown: false, presentation: 'formSheet', sheetAllowedDetents: route.params.fits ? 'fitToContents' : [1], sheetGrabberVisible: route.params.fits, contentStyle: { backgroundColor: theme.window } })} />
         <Stack.Screen name="Trials" component={TrialsScreen} options={{ title: 'Trials', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="Tailscale" component={TailscaleScreen} options={{ title: 'Tailscale', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="PhoneAccess" component={PhoneAccessScreen} options={{ title: 'What Bots Can Use', headerBackButtonDisplayMode: 'minimal' }} />

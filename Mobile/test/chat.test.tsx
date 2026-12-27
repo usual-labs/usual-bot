@@ -29,6 +29,8 @@ describe('the phone’s screens', () => {
 
   const openChat = async (name: string) => {
     await render(<App app={app} />)
+    // The demo's Tutor is snoozed.
+    if (name === 'Tutor') await fireEvent.press(await screen.findByLabelText('Snoozed, Folded'))
     await fireEvent.press(await screen.findByText(name))
     // The demo's Atlas has a quote waiting.
     return screen.findByPlaceholderText(name === 'Atlas' ? 'Reply…' : `Message ${name}`)

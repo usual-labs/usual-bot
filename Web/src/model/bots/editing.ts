@@ -124,6 +124,24 @@ function setPicture(model: GatewayModel, id: string, picture: Contact['picture']
   model.sidebarChanged()
 }
 
+/** Comparing what was typed with the Bot's name, ignoring case and accents, as Foundation's compare does. */
+export function sameName(typed: string, name: string): boolean {
+  const fold = (text: string) =>
+    text
+      .trim()
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLocaleLowerCase()
+  return fold(typed) === fold(name)
+}
+
+/** What deleting it now would cut short, if anything. */
+export function activityNote(contact: Contact): string | null {
+  if (contact.activity === 'working') return `${contact.name} is working on something. Deleting it stops that.`
+  if (contact.activity === 'needsYou') return `${contact.name} is waiting on you. Deleting it drops that request.`
+  return null
+}
+
 /** Deletes a Bot for good, with its chats, routines, skills, memory and keys, and forgets everything this page kept about it. */
 export async function deleteBot(model: GatewayModel, contact: Contact) {
   if (!model.canDeleteBot(contact)) return

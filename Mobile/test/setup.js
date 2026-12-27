@@ -27,8 +27,17 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedStyle: (style) => style(),
     useReducedMotion: () => false,
     withSpring: (value) => value,
-    withTiming: (value) => value
+    withTiming: (value) => value,
+    withRepeat: (value) => value,
+    cancelAnimation: () => {},
+    Easing: { out: (curve) => curve, quad: (value) => value }
   }
+})
+// A row's swipes: here it's the row.
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
+  const React = require('react')
+  const { View } = require('react-native')
+  return { __esModule: true, default: ({ children }) => React.createElement(View, null, children), SwipeDirection: { LEFT: 'left', RIGHT: 'right' } }
 })
 // The list and the Markdown view are native; here they're what they'd be given.
 jest.mock('@legendapp/list/keyboard', () => {
@@ -107,3 +116,4 @@ jest.mock('expo-document-picker', () => ({}))
 jest.mock('expo-clipboard', () => ({}))
 jest.mock('expo-video', () => ({ useVideoPlayer: () => null, VideoView: () => null }))
 jest.mock('expo-web-browser', () => ({}))
+jest.mock('expo-image-manipulator', () => ({}))

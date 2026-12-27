@@ -18,7 +18,14 @@ const light = {
   needsYouInk: '#8a5300',
   accent: '#1f5fd6',
   danger: '#b42318',
-  online: '#1fa971'
+  online: '#1fa971',
+  /** A group of rows on a settings page, which is `window`. */
+  group: '#ffffff',
+  selection: '#ebebeb',
+  /** The NEW line, the unread pill and a swipe to Read. */
+  newLine: '#1f5fd6',
+  snooze: '#5856d6',
+  pin: '#c93400'
 }
 export const darkTheme: typeof light = {
   window: '#101010',
@@ -36,7 +43,12 @@ export const darkTheme: typeof light = {
   needsYouInk: '#f5c36b',
   accent: '#5b95f5',
   danger: '#f97066',
-  online: '#1fa971'
+  online: '#1fa971',
+  group: '#1c1c1c',
+  selection: '#2a2a2a',
+  newLine: '#5b95f5',
+  snooze: '#7d7aff',
+  pin: '#ff9230'
 }
 
 export type Theme = typeof light

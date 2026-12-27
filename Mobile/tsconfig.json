@@ -2,6 +2,9 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
+    "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "./node_modules/.cache/tsconfig.tsbuildinfo",
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noImplicitOverride": true,
@@ -13,6 +16,7 @@
       "@/lib/desktop": ["./src/phone/device.ts"],
       "@/lib/page": ["./src/phone/page.ts"],
       "@/lib/idle": ["./src/phone/idle.ts"],
+      "@/components/announce": ["./src/phone/announce.ts"],
       "@/*": ["../Web/src/*"],
       "@server/*": ["../Web/server/*"],
       "@shared/*": ["../Web/shared/*"],

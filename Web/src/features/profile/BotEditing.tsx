@@ -23,7 +23,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { describeError } from '@/gateway/errors'
 import { preparePicture } from '@/model/bots/botPictureFile'
-import { deleteBot, hideBot, longestBotName, removeBotPicture, renameBot, setBotPicture } from '@/model/bots/editing'
+import { activityNote, deleteBot, hideBot, longestBotName, removeBotPicture, renameBot, sameName, setBotPicture } from '@/model/bots/editing'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { registerRowMenu } from '@/features/sidebar/rowMenu'
@@ -208,24 +208,6 @@ function RenameDialog({ edit, close }: { edit: BotEdit; close: () => void }) {
       </SheetSection>
     </SheetForm>
   )
-}
-
-/** Comparing what was typed with the Bot's name, ignoring case and accents, as Foundation's compare does. */
-export function sameName(typed: string, name: string): boolean {
-  const fold = (text: string) =>
-    text
-      .trim()
-      .normalize('NFD')
-      .replace(/\p{M}/gu, '')
-      .toLocaleLowerCase()
-  return fold(typed) === fold(name)
-}
-
-/** What deleting it now would cut short, if anything. */
-export function activityNote(contact: Contact): string | null {
-  if (contact.activity === 'working') return `${contact.name} is working on something. Deleting it stops that.`
-  if (contact.activity === 'needsYou') return `${contact.name} is waiting on you. Deleting it drops that request.`
-  return null
 }
 
 /**

@@ -1,3 +1,5 @@
+const { webParts } = require('./standIns')
+
 const web = '<rootDir>/../Web'
 
 // Draws the phone's own screens, on the web client's real logic, without a phone (test/).
@@ -13,7 +15,8 @@ module.exports = {
     '^@shared/(.*)$': `${web}/shared/$1`,
     '^@server/(.*)$': `${web}/server/$1`,
     '^@artwork/(.*)$': '<rootDir>/../Packages/UsualUI/Sources/UsualUI/Resources/$1',
-    '^@/(?!api$|lib/desktop$|lib/page$|lib/idle$)(.*)$': `${web}/src/$1`,
+    [webParts]: '<rootDir>/src/stubs/web.js',
+    '^@/(?!api$|lib/desktop$|lib/page$|lib/idle$|components/announce$)(.*)$': `${web}/src/$1`,
     '^react$': '<rootDir>/node_modules/react',
     '^react/(.*)$': '<rootDir>/node_modules/react/$1',
     '^@babel/runtime/(.*)$': '<rootDir>/node_modules/@babel/runtime/$1'
