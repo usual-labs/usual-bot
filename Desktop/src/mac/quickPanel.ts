@@ -1,14 +1,11 @@
-import { app, type BrowserWindow } from 'electron'
+import { app, type BrowserWindow, screen } from 'electron'
 import { stopwatch, watch } from '../../../Web/src/model/watch/watch.js'
 import type { PageIPC } from '../fromPage.js'
 import type { Windows } from '../windows.js'
 import type { AppLock } from './appLock.js'
 import type { Helper } from './helper.js'
 import { makePanel, pointerArea } from './panel.js'
-
-/** Wider than its card, for the card's shadow. */
-const width = 720
-const heights = { first: 180, most: 680 }
+import { panelBounds, panelSize } from './panelBounds.js'
 
 export interface Front {
   app: string | null
@@ -30,6 +27,8 @@ export class QuickPanel {
   /** Out of sight while you pick an area; its key does nothing then. */
   private isAside = false
   private opened: (() => number) | null = null
+  /** How tall the page says its card is, in the page's own pixels. */
+  private card = 180
 
   constructor(
     private readonly windows: Windows,
@@ -41,22 +40,34 @@ export class QuickPanel {
     private readonly key: () => string | null
   ) {
     ipc.on('desktop:panel-close', () => this.close('page'))
-    ipc.on('desktop:panel-drawn', () => {
-      if (this.opened) watch('panel.drawn', { ms: this.opened() })
+    ipc.on('desktop:panel-drawn', (room) => {
+      // `room` is what the page has to draw in: less than `card`, and its end is cut off.
+      if (this.opened) watch('panel.drawn', { ms: this.opened(), card: this.card, room: typeof room === 'number' ? room : null, zoom: this.windows.zoom })
       this.opened = null
     })
     ipc.on('desktop:panel-size', (height) => {
-      const window = this.window
-      if (!window || window.isDestroyed() || typeof height !== 'number' || !Number.isFinite(height)) return
-      const [x = 0, y = 0] = window.getPosition()
-      window.setBounds({ x, y, width, height: Math.round(Math.min(heights.most, Math.max(80, height))) })
+      if (typeof height !== 'number' || !Number.isFinite(height)) return
+      this.card = height
+      this.fit()
     })
+  }
+
+  /** As tall as its card, from the corner it's at. */
+  private fit() {
+    const { window } = this
+    if (!window || window.isDestroyed()) return
+    const now = window.getBounds()
+    const { y, height } = screen.getDisplayMatching(now).workArea
+    const size = panelSize(this.card, this.windows.zoom, Math.max(1, y + height - now.y))
+    window.setBounds({ x: now.x, y: now.y, ...size })
+    const got = window.getBounds()
+    if (got.height !== size.height || got.width !== size.width) watch('problem.panel_size', { asked: size.height, got: got.height, shown: window.isVisible() })
   }
 
   /** Before it's asked for, so opening it is only showing it. */
   prepare(): BrowserWindow {
     if (this.window && !this.window.isDestroyed()) return this.window
-    const window = makePanel(this.windows, this.options, 'quick', { width, height: heights.first }, true)
+    const window = makePanel(this.windows, this.options, 'quick', panelSize(this.card, this.windows.zoom, Infinity), true)
     window.on('blur', () => {
       if (this.holds === 0) this.close('blur')
     })
@@ -95,9 +106,8 @@ export class QuickPanel {
       if (reply?.ok && reply.pid !== undefined && reply.window !== undefined) this.front = { app: reply.app ?? null, pid: reply.pid, window: reply.window }
       this.tell()
     })
-    const area = pointerArea()
-    // Centred, a little above the middle, like Spotlight.
-    window.setPosition(Math.round(area.x + (area.width - width) / 2), Math.round(area.y + area.height * 0.16))
+    // The zoom may have changed since its card was measured.
+    window.setBounds(panelBounds(this.card, this.windows.zoom, pointerArea()))
     window.show()
     watch('panel.shown', { ms: ms() })
     this.tell()

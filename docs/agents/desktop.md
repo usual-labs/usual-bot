@@ -172,6 +172,10 @@ nothing in `App/` or `Packages/` depends on it.
 - **Quick Message answers what it has room for**: approvals and one-line questions. Secrets, sign-ins
   and apps to connect open their chat. **Pick an Area** runs macOS's `screencapture`, which writes a
   file: it's read and deleted at once.
+- **The panel and the pill get the main window's zoom**, as Chromium keeps one for each address. The
+  page's pixels then outgrow the window's and the card is cut off, so the panel's window is its card
+  times the zoom (`panelBounds.ts`). The pill opts out (`setZoomMode('isolated')`), as the Mac app's
+  doesn't zoom.
 - **⌥Space may be the Mac app's, and Electron can't tell.** The Mac app takes the key for itself
   alone; Electron's `globalShortcut.register` then still answers yes and never hears a press. The
   helper asks macOS for the key alone, which is refused while anyone has it, and the panel takes
@@ -281,11 +285,21 @@ Share sheet or the widget drawn. Unknown until someone uses it:
   and alerts.
 - **The hardened runtime** in Chromium, and Squirrel's restart.
 
-**Memory is over its limit.** The trial allows 700 MB, and an hour's use on a 5K screen took about
-1 GB: about half of it graphics, and under 300 MB the main window's page. The log's `memory_mb` is
-Activity Monitor's Memory, which the helper reads, because Electron's own `workingSetSize` leaves
-graphics out. Not tried yet: a lower limit for Chromium's graphics memory, and a lighter page for the
-hidden panel, which loads the whole client's code though it shows little of it (split `main.tsx`).
+**Memory is over its limit while in front.** The trial allows 700 MB. With a nearly full-screen window
+on a 5K screen the app takes 750 MB to 1 GB in use, and 520 to 600 MB a minute after you turn to
+another app. The log's `memory_mb` is Activity Monitor's Memory, which the helper reads, because
+Electron's own `workingSetSize` leaves graphics out. Where it goes:
+
+- **Graphics, 320 to 580 MB in use and 150 behind.** The window's own two buffers are about 110 MB at
+  that size. The rest is parts of the page drawn ahead of scrolling, for which Chromium's allowance
+  grows with the screen: about 1.5 GB on a 5K one (`GetGpuMemoryPolicy` in its
+  `layer_tree_settings.cc`). `--force-gpu-mem-available-mb` lowers it. Too low, and fast scrolling
+  shows blanks.
+- **The panel's page, 64 MB, and the pill's, 41 MB**, always there: each loads the whole client's code
+  though it shows little of it (split `main.tsx`, or give both one light page).
+- **The main window's page, about 150 MB, and about 130 MB of processes around it.**
+
+None of these has been tried.
 
 `pnpm smoke` runs the app in demo mode with its window hidden: it lists the demo's Bots, opens a
 chat, reaches its server and sockets with the secret, its server refuses requests, sockets and the

@@ -5,6 +5,7 @@ import { addContextMenu } from './contextMenu.js'
 import { destinationOf, navigationOf } from './policy.js'
 import type { SettingsFile } from './settings.js'
 import { lightsPosition, titleBarRoom } from './titleBar.js'
+import { watch } from '../../Web/src/model/watch/watch.js'
 import type { DesktopWindowKind } from '../../Web/shared/desktopTrials.js'
 import { comesBack } from './watch/crashReports.js'
 import { watchWindow } from './watch/watchApp.js'
@@ -237,6 +238,7 @@ export class Windows {
   setZoom(change: 'in' | 'out' | 'reset' | number) {
     const zoom = change === 'in' ? zoomedIn(this.zoom) : change === 'out' ? zoomedOut(this.zoom) : change === 'reset' ? 1 : nearestStep(change)
     this.options.settings.set({ zoom })
+    watch('zoom.chosen', { zoom })
     for (const window of [this.main, this.trials, ...this.chats.keys()]) if (window && !window.isDestroyed()) this.applyZoom(window)
   }
 

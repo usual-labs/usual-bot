@@ -273,6 +273,24 @@ describe('the ⌥Space panel', () => {
     expect(host.querySelector<HTMLInputElement>('input:checked')!.value).toBe(first.id)
   })
 
+  it('asks for its height again when its window is left shorter than the card', async () => {
+    const { host, asked: did } = await openPanel()
+    const card = host.querySelector('main')!.parentElement!
+    card.getBoundingClientRect = () => ({ height: 275.4 }) as DOMRect
+    const heights = () => did.filter(([what]) => what === 'sizePanel').map(([, height]) => height)
+    const resize = (height: number) => {
+      window.innerHeight = height
+      window.dispatchEvent(new Event('resize'))
+    }
+    const before = heights().length
+    const height = window.innerHeight
+    cleanups.push(() => void (window.innerHeight = height))
+    resize(276)
+    expect(heights()).toHaveLength(before)
+    resize(234)
+    expect(heights().slice(before)).toEqual([276])
+  })
+
   it('answers what waits on you there', async () => {
     const { app, host, click } = await openPanel()
     const { length } = sidebarWaitingRows(app.active!, false)

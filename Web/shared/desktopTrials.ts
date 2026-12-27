@@ -175,9 +175,10 @@ export interface DesktopTrials {
   // The ⌥Space panel
   /** The panel opened. `front` is the app you were in, when the helper could tell. */
   onPanel(handler: (opened: { front: string | null; key: string | null }) => void): Stop
-  /** The panel drew what it opened with: the end of "how long did it take". */
-  panelDrawn(): void
+  /** The panel drew what it opened with: the end of "how long did it take". `room` is its page's height. */
+  panelDrawn(room: number): void
   closePanel(): void
+  /** How tall the card is, in the page's own pixels, which the app's zoom makes bigger than a window's. */
   sizePanel(height: number): void
   grab(what: DesktopGrabKind): Promise<DesktopGrab>
   /** Has macOS ask, or opens its settings when it already did. */

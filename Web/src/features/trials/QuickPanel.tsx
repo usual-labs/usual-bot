@@ -86,7 +86,7 @@ export function QuickPanel({ bridge }: { bridge: DesktopTrials }) {
           say({ to: 'main', do: 'newMessage' })
         }
         box.current?.focus()
-        requestAnimationFrame(() => requestAnimationFrame(() => bridge.panelDrawn()))
+        requestAnimationFrame(() => requestAnimationFrame(() => bridge.panelDrawn(window.innerHeight)))
       }),
     [bridge, say]
   )
@@ -120,9 +120,16 @@ export function QuickPanel({ bridge }: { bridge: DesktopTrials }) {
   useLayoutEffect(() => {
     const whole = card.current
     if (!whole) return
-    const sizes = new ResizeObserver(() => bridge.sizePanel(Math.ceil(whole.getBoundingClientRect().height)))
+    const height = () => Math.ceil(whole.getBoundingClientRect().height)
+    const sizes = new ResizeObserver(() => bridge.sizePanel(height()))
     sizes.observe(whole)
-    return () => sizes.disconnect()
+    // Left shorter than the card, it asks again: its end would be cut off, with no bar to say so.
+    const resized = () => window.innerHeight < height() && bridge.sizePanel(height())
+    window.addEventListener('resize', resized)
+    return () => {
+      sizes.disconnect()
+      window.removeEventListener('resize', resized)
+    }
   }, [bridge])
 
   useLayoutEffect(() => {

@@ -109,8 +109,15 @@ export class Talk {
 
   private prepare(): BrowserWindow {
     if (this.window && !this.window.isDestroyed()) return this.window
-    this.window = makePanel(this.windows, this.options, 'talk', pill, false)
-    return this.window
+    const window = makePanel(this.windows, this.options, 'talk', pill, false)
+    // The pill keeps its size at every zoom, as the Mac app's does. Pages of one address share their
+    // zoom unless told otherwise.
+    window.webContents.on('did-finish-load', () => {
+      window.webContents.setZoomMode('isolated')
+      window.webContents.setZoomFactor(1)
+    })
+    this.window = window
+    return window
   }
 
   private show(on: boolean) {
