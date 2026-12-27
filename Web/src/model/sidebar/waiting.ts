@@ -3,9 +3,7 @@
  * makes a sidebar dot. Approvals are answered in place, a room reply that stopped partway is tried
  * again in place, and the rest open their chat. The sidebar's "Waiting on you" lists them.
  *
- * Not on the web: people asking to message the Bots on a messaging app (the Mac's pairing rows),
- * since the web has no messaging apps settings to follow them; and a Bot needing you at its
- * computer, which the web's chat doesn't show.
+ * Not on the web: a Bot needing you at its computer, which the web's chat doesn't show.
  */
 import { approvalHeading, waitingDetail } from '@/model/chat/approvalWords'
 import type { ApprovalChoice, SecretPrompt } from '@/model/chat/prompts'
