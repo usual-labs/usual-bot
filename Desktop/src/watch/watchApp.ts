@@ -13,11 +13,11 @@ const sampleMs = 10_000
 /** Milliseconds since the app's process started, not since this file loaded. */
 export const sinceLaunch = () => Math.round(performance.now())
 
-/** Starts the log, before anything else can fail. `folder` is this kind of run's. */
-export function startLog(folder: string): LogFile {
+/** Starts the log, before anything else can fail. `folder` is this kind of run's; `records` whether it goes to disk. */
+export function startLog(folder: string, records: boolean): LogFile {
   // Dumps stay on this Mac: nothing is uploaded.
   crashReporter.start({ uploadToServer: false, compress: true })
-  const log = new LogFile(folder)
+  const log = new LogFile(folder, Date.now(), records)
   onWatch((line) => log.add(line))
   watch('app.launch', {
     version: app.getVersion(),

@@ -5,6 +5,7 @@ import { destinationOf, navigationOf } from './policy.js'
 import type { SettingsFile } from './settings.js'
 import { lightsPosition, titleBarRoom } from './titleBar.js'
 import type { DesktopWindowKind } from '../../Web/shared/desktopTrials.js'
+import { comesBack } from './watch/crashReports.js'
 import { watchWindow } from './watch/watchApp.js'
 import { nearestStep, zoomedIn, zoomedOut } from './zoom.js'
 
@@ -73,7 +74,7 @@ export class Windows {
     return window
   }
 
-  /** Where a window of the app's may go (policy.ts): nowhere but the app's own page. */
+  /** Where a window of the app's may go (policy.ts): nowhere but the app's own page, which opens again if it crashes. */
   guard(window: BrowserWindow) {
     const contents = window.webContents
     const { origin } = this.options
@@ -91,6 +92,12 @@ export class Windows {
     }
     contents.on('will-navigate', (event) => guard(event, event.url))
     contents.on('will-redirect', (event) => guard(event, event.url))
+    const crashes: number[] = []
+    contents.on('render-process-gone', (_event, { reason }) => {
+      if (reason === 'clean-exit' || this.quitting) return
+      crashes.push(Date.now())
+      if (comesBack(crashes, Date.now())) setTimeout(() => !window.isDestroyed() && contents.reload(), 500)
+    })
     contents.on('preload-error', (_event, path, error) => console.error(`[usual-bot-desktop] The bridge (${path}) failed:`, error.message))
   }
 

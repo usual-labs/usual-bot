@@ -88,8 +88,20 @@ const bridge: DesktopBridge = {
   relaunch: () => ipcRenderer.send('desktop:relaunch'),
   files: {
     share: (name, data) => ipcRenderer.send('desktop:share-file', { name, data }),
-    openInPreview: (name, data) => ipcRenderer.send('desktop:open-in-preview', { name, data })
+    openInPreview: (name, data) => ipcRenderer.send('desktop:open-in-preview', { name, data }),
+    shareAll: (files) => ipcRenderer.send('desktop:share-files', files)
   },
+  diagnostics: {
+    read: () => ipcRenderer.invoke('desktop:diagnostics'),
+    change: (change) => ipcRenderer.invoke('desktop:diagnostics-change', change),
+    export: () => ipcRenderer.invoke('desktop:diagnostics-export'),
+    deleteAll: () => ipcRenderer.invoke('desktop:diagnostics-delete'),
+    shareCrash: (id) => ipcRenderer.send('desktop:crash-share', id),
+    offered: () => ipcRenderer.send('desktop:crash-offered'),
+    onChange: (handler) => listen('desktop:diagnostics-changed', handler)
+  },
+  snapshot: () => ipcRenderer.invoke('desktop:snapshot'),
+  about: () => ipcRenderer.invoke('desktop:about'),
   trials
 }
 

@@ -34,6 +34,7 @@ import { rowMenuEntries } from '@/features/sidebar/rowMenu'
 import { SectionHeader, SectionNameField } from '@/features/sidebar/SectionHeader'
 import { NoUnreadChats, UnreadFilterBar, UnreadPill } from '@/features/sidebar/SidebarFilter'
 import { rowSwipes } from '@/features/sidebar/SwipeRow'
+import { CrashReportCard } from '@/features/sidebar/CrashReportCard'
 import { WaitingEntryRow } from '@/features/sidebar/WaitingOnYou'
 import { hideBot } from '@/features/sidebar/botActions'
 import { useShell } from '@/features/shell/ShellContext'
@@ -277,6 +278,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
   const list = (
     <div ref={setListElement} onKeyDown={moveSelection} className={cn('flex flex-col', layout === 'phone' ? 'pb-2' : layout === 'rail' ? 'gap-1 px-1.5 py-1.5' : 'gap-1 px-2.5 py-1.5')}>
       {jump && !jump.isBelow && pill}
+      {layout !== 'rail' && <CrashReportCard />}
       {waiting && <div className={layout === 'phone' ? undefined : 'pb-1'}>{waiting}</div>}
       {filtering && layout !== 'rail' && <UnreadFilterBar phone={layout === 'phone'} />}
       {visible.map((block, index) => (

@@ -66,6 +66,38 @@ export interface DesktopMenuState {
   zoomsPage: boolean
 }
 
+/** How long Usual Bot Desktop keeps what Settings › General › Diagnostics saves, as the Mac app does. */
+export const diagnosticsKept = { days: 7, bytes: 200_000_000, crashDays: 30, crashes: 5 } as const
+
+export interface DesktopCrash {
+  id: string
+  at: number
+  /** The whole app, or one window's page, which opens again by itself. */
+  what: 'app' | 'page'
+}
+
+export interface DesktopDiagnostics {
+  records: boolean
+  bytes: number
+  /** When the oldest file kept was started. */
+  oldest: number | null
+  keepsCrashes: boolean
+  /** Newest first. */
+  crashes: DesktopCrash[]
+  /** The newest crash the sidebar hasn't offered yet. */
+  offer: DesktopCrash | null
+}
+
+/** The app and the Mac it runs on, for a problem report: kinds, never this one's name. */
+export interface DesktopAbout {
+  version: string
+  electron: string
+  /** "macOS 27.3". */
+  system: string
+  /** "Mac15,6". */
+  device: string
+}
+
 /** What the traffic lights cover of the page's top left, in the page's pixels at its zoom. */
 export interface DesktopTitleBar {
   /** Keep the sidebar's buttons right of this. */
@@ -110,7 +142,25 @@ export interface DesktopBridge {
     /** The Mac's Share menu, at the pointer. */
     share(name: string, data: Uint8Array): void
     openInPreview(name: string, data: Uint8Array): void
+    /** Several at once, as a report with its screenshot. */
+    shareAll?(files: Array<{ name: string; data: Uint8Array }>): void
   }
+  /** Settings › General › Diagnostics. An app from before it has none. */
+  readonly diagnostics?: {
+    read(): Promise<DesktopDiagnostics>
+    change(change: { records?: boolean; keepsCrashes?: boolean }): Promise<DesktopDiagnostics>
+    /** Makes a zip and shows it in the Finder. `false` when it couldn't. */
+    export(): Promise<boolean>
+    deleteAll(): Promise<DesktopDiagnostics>
+    /** The Mac's Share menu for a crash's report, at the pointer. */
+    shareCrash(id: string): void
+    /** The sidebar's offer was answered: it isn't made again. */
+    offered(): void
+    onChange(handler: (state: DesktopDiagnostics) => void): () => void
+  }
+  /** This window as a PNG, for a problem report. `null` while there's nothing to picture. */
+  snapshot?(): Promise<Uint8Array | null>
+  about?(): Promise<DesktopAbout>
   /** What the trials need (`desktopTrials.ts`). An app from before them has none. */
   readonly trials?: DesktopTrials
 }

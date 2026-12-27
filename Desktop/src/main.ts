@@ -25,6 +25,7 @@ import { SettingsFile } from './settings.js'
 import { TrialsDesk } from './trials/desk.js'
 import { RunsFile } from './trials/runsFile.js'
 import { Updates } from './updates.js'
+import { recordsNow, startDiagnostics } from './watch/diagnosticsDesk.js'
 import { type LogFile } from './watch/logFile.js'
 import { startPageLog } from './watch/pageLog.js'
 import { sinceLaunch, startLog, startSamples, watchPower } from './watch/watchApp.js'
@@ -45,10 +46,11 @@ if (!app.requestSingleInstanceLock()) {
   // Each kind of run has its own logs too: a demo's never mix with a real day's, and the smoke test
   // leaves none in ~/Library.
   const logs = launch.dataDir ? join(launch.dataDir, 'Logs') : join(homedir(), 'Library', 'Logs', 'Usual Bot Desktop', ...(launch.demo ? ['Demo'] : []))
-  void run(startLog(logs))
+  const settings = new SettingsFile(join(app.getPath('userData'), 'desktop.json'))
+  void run(startLog(logs, recordsNow(settings)), settings)
 }
 
-async function run(log: LogFile) {
+async function run(log: LogFile, settings: SettingsFile) {
   // Out of the Dock and never in front: the smoke test runs while you work.
   if (launch.hidden) app.dock?.hide()
   await app.whenReady()
@@ -94,7 +96,6 @@ async function run(log: LogFile) {
   watch('start.server', { ms: serverMs(), at_ms: sinceLaunch() })
 
   // The windows load the front door, which passes the API to the server and may take the screens from another.
-  const settings = new SettingsFile(join(app.getPath('userData'), 'desktop.json'))
   const door = await openFrontDoor({ api: server.origin, page: launch.page ?? settings.get().page ?? null, port: settings.get().port })
   if (door.port !== settings.get().port) settings.set({ port: door.port })
 
@@ -108,6 +109,7 @@ async function run(log: LogFile) {
   windows.current = all
   const ipc = new PageIPC(door.origin)
   startPageLog(ipc, log, (contents) => all.kindOf(contents), () => all.mainContents)
+  startDiagnostics({ ipc, log, settings, windows: () => windows.current })
   let trials: TrialsDesk | null = null
   const mac = startMac({ windows: all, settings, ipc, bundled, origin: door.origin, preload, lock: { path: join(app.getPath('userData'), 'lock.json'), keychain }, trials: () => trials, quiet: launch.hidden })
   trials = new TrialsDesk(ipc, new RunsFile(join(app.getPath('userData'), 'trials.json')), () => all.mainContents, mac.refresh, !launch.hidden)

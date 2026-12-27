@@ -20,6 +20,7 @@ export function Confirm({
   title,
   message,
   verb,
+  destructive = false,
   onConfirm
 }: {
   open: boolean
@@ -27,6 +28,7 @@ export function Confirm({
   title: string
   message: ReactNode
   verb: string
+  destructive?: boolean
   onConfirm: () => void
 }) {
   return (
@@ -38,7 +40,7 @@ export function Confirm({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>{verb}</AlertDialogAction>
+          <AlertDialogAction variant={destructive ? 'destructive' : 'default'} onClick={onConfirm}>{verb}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

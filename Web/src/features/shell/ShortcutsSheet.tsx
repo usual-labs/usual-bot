@@ -34,7 +34,7 @@ export function ShortcutsSheet() {
           <DialogDescription className="text-[12.5px]">{isDesktop ? 'In Usual Bot Desktop, as in the Mac app.' : apple ? 'On a Mac keyboard.' : 'Ctrl stands for ⌘ on this keyboard.'}</DialogDescription>
         </DialogHeader>
         <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-6 pb-2">
-          {shortcutSections.map((section) => (
+          {shortcutSections.filter((section) => specs.some((spec) => spec.section === section)).map((section) => (
             <section key={section} aria-label={section} className="pb-4">
               <h3 className="pb-1.5 text-[12px] font-semibold text-secondary-ink">{section}</h3>
               <dl className="divide-y divide-border rounded-[12px] bg-window px-3">

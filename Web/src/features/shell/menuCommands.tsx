@@ -3,10 +3,12 @@
  * the words of the ones that change. In a browser nothing asks for them: each is in the page too.
  */
 import { useEffect } from 'react'
+import { toast } from 'sonner'
 import { askHermes } from '@/features/askHermes/askHermes'
 import { openBringOver } from '@/features/bringOver/BringOverFlow'
 import { alertMenuEntries } from '@/features/notifications/ChatAlertsControls'
 import { reportProblem } from '@/features/report/reportRequests'
+import { desktopDiagnostics } from '@/features/settings/desktopDiagnostics'
 import { AddPhoneDialog } from '@/features/settings/gateway/AddPhoneDialog'
 import { copyChatLink } from '@/features/shell/chatLinks'
 import { pageMenu, useMenuWords } from '@/features/shell/menuBar'
@@ -17,6 +19,7 @@ import { useShortcut } from '@/features/shell/useShortcuts'
 import { isDesktop } from '@/lib/desktop'
 import type { AppModel } from '@/model/AppModel'
 import { hasUnread } from '@/model/contact'
+import { useModel } from '@/model/observable'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { alertsOf } from '@/model/notifications/alertRules'
 import { markAllRead, unreadOnly, useUnreadOnly } from '@/model/sidebar/unread'
@@ -33,6 +36,8 @@ export function useMenuCommands({ app, gateway, shell, openChat, order, isPhone 
   useShortcut('askHermes', () => askHermes(), isDesktop)
   useShortcut('bringOver', () => openBringOver(), isDesktop)
   useShortcut('reportProblem', () => reportProblem(), isDesktop)
+  const { state: diagnostics } = useModel(desktopDiagnostics)
+  useShortcut('markSlowMoment', () => desktopDiagnostics.markSlowMoment() && void toast('Slow moment marked', { duration: 2_000 }), diagnostics?.records === true)
   useShortcut('copyChatLink', () => openChat !== null && copyChatLink(gateway.id, openChat), isDesktop && openChat !== null)
   useShortcut('allowed', () => navigation.openProfile('allowed'), isDesktop && isBot)
   useShortcut('unreadOnly', () => unreadOnly.toggle(), isDesktop && !isPhone)

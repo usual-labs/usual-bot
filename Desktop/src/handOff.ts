@@ -31,6 +31,16 @@ export function startHandOff(ipc: PageIPC) {
       () => watch('problem.share_file', {})
     )
   })
+  ipc.on('desktop:share-files', (raw, sender) => {
+    if (!Array.isArray(raw)) return
+    void Promise.all(raw.slice(0, 4).map(copyOf)).then(
+      (paths) => {
+        const filePaths = paths.filter((path) => path !== null)
+        if (filePaths.length > 0) new ShareMenu({ filePaths }).popup({ window: BrowserWindow.fromWebContents(sender) ?? undefined })
+      },
+      () => watch('problem.share_file', {})
+    )
+  })
   ipc.on('desktop:open-in-preview', (raw) => {
     void copyOf(raw).then(
       (path) => {

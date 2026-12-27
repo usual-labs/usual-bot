@@ -18,6 +18,9 @@ export interface DesktopSettings {
   /** Push to talk's key in other apps, and the permissions macOS was already asked for (mac/). */
   talkKey?: string | null
   asked?: string[]
+  /** Settings › General › Diagnostics. Unset is on for both: while the app is an experiment, a day's log is what tells what went wrong. */
+  records?: boolean
+  keepsCrashes?: boolean
 }
 
 export class SettingsFile {
