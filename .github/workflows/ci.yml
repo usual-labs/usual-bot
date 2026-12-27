@@ -97,6 +97,8 @@ jobs:
           # The macOS job runs on pushes to main only, when the app changed.
           mac=$app
           [ "$EVENT" = push ] || mac=false
+          # Temporary, removed before #433's final head: its diagnostic needs the macOS job.
+          [ "$EVENT" = pull_request ] && mac=$app
           echo "The app changed: $app. Run the macOS job: $mac. Run the web job: $web."
           echo "app=$app" >> "$GITHUB_OUTPUT"
           echo "mac=$mac" >> "$GITHUB_OUTPUT"
