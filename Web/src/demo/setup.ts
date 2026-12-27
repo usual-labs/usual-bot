@@ -1,7 +1,7 @@
 /**
  * Port of HermesKit/Stores/Demo+AskHermes.swift and Demo.swift's `modelSetup.showDemo`: the demo's
- * Models and keys (`showModelSetupDemo`), its messaging apps (`messagingApps` answers from
- * `DemoMessaging` on a demo gateway), and the Home main Bot's answer to Ask Hermes's "Connect email".
+ * Models and keys (`showModelSetupDemo`) and the Home main Bot's answer to Ask Hermes's "Connect
+ * email".
  *
  * Query switches: `?demo-no-model` (Hermes can't reply: Models and keys says why), and
  * `?demo-sandbox` (the main Bot runs commands in Docker, so Ask Hermes shows the command to run).

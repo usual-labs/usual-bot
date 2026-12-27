@@ -553,7 +553,8 @@ sending also puts the keyboard away; tap the message box to write again.
 - **React, reply, copy.** Hover or right-click a message on the Mac, or long-press it on iPhone,
   which opens a sheet with reactions above the message's actions and when it was sent. **+** (or
   **More Reactions** on the Mac) has the full set. Reply quotes the message above the box; on iPhone you can
-  also swipe a message to the right to reply to it. On the Mac, a two-finger
+  also swipe a message to the right to reply to it, from anywhere across its row; on a wide table
+  or code block, once it's scrolled back to its start. On the Mac, a two-finger
   swipe to the right on a message does the same. To copy part of a
   message, drag across its text on the Mac, across paragraphs, headings and list items alike; on
   iPhone, long-press it, choose **Select Text**, and select what you want in the sheet that opens.
@@ -1769,8 +1770,6 @@ Mac, **Check Hermes** in the Usual Bot menu opens this page.
   Keys and sign-ins are the main Bot's. Bots made in Usual Bot share its sign-ins but got a copy
   of its keys when they were made. Offline, the page shows what it last read and changes wait. On
   a Hermes without these settings the row doesn't show.
-- **Messaging apps** says what's connected, or how many people wait for your OK. Its page (in
-  place on the Mac, with **Gateway** to go back) is described in [Messaging apps](#messaging-apps).
 - Install and Update each ask first, in one sentence. Offline, the page says it checks again when
   you're back. Parts an older Hermes can't do don't show.
 - Below the checkup: on the Mac, the gateways to switch between and **Add Gateway**; then the
@@ -1791,46 +1790,6 @@ Hermes at `localhost` or `127.0.0.1` answers only the Mac it runs on. To use it 
 reach it over Tailscale (turn on Web Access in Hermes, or serve it with `tailscale serve`) and sign
 in on the iPhone with that address. On the Mac, **Usual Bot › Add iPhone** (or **Add iPhone** in Settings › Gateway)
 gives the iPhone the address to scan.
-
-### Messaging apps
-
-Your Bots can also be reached from Telegram, WhatsApp, Discord, Slack, Signal and other apps,
-through Hermes. Settings › Gateway › **Messaging apps** lists the ones set up on your gateway,
-each **Connected**, **Off**, or not working with Hermes's reason in one line. It keeps up as
-they change.
-
-- **Test** asks Hermes whether the app works and whether anyone can reach your Bots there. It
-  sends no message.
-- **Telegram › Connect** gives a link, and a code to scan with your phone. Open it and tap
-  Start in Telegram: Telegram makes a new bot for Hermes, and Hermes receives its token itself.
-  Then enter the Telegram user IDs that may message it (yours is filled in) and **Connect**.
-  Hermes restarts to start it, so the app asks first. If you already have a bot from
-  @BotFather, choose **Bot token** instead: the token goes to Hermes in a hidden field and isn't
-  kept in Usual Bot. On a gateway without encryption (plain `http://` and not Tailscale), the app
-  asks before sending it. A Hermes that starts the bot without a restart (Hermes 1.0, and 0.23.6)
-  shows **Connecting…** until it's up, or says why it didn't connect, with **Try Again**. An older
-  Hermes saves it, and it starts the next time Hermes restarts.
-- **WhatsApp › Connect** asks which number answers: a separate one, or your own (you then message
-  yourself). Scan the code in WhatsApp › Settings › Linked Devices › Link a Device, then
-  **Connect**; Hermes restarts. The first time, Hermes may take a few minutes to fetch what it
-  needs.
-- **Other apps** (under **More apps**) need details only you have, so **Set Up with Hermes**
-  opens [Ask Hermes](#ask-hermes) on a message asking your main Bot to walk you through
-  it. You can change it before **Send**.
-- **Apps from Hermes's catalog**, such as Feishu / Lark, show under **More apps** on Hermes 1.0.
-  **Install** asks first, then Hermes adds the app from its plugin catalog and turns it on. It
-  moves to **Your apps** as "Setup isn't finished", with **Set Up with Hermes** to have your main
-  Bot finish it. When Hermes has catalog installs turned off, **Set Up with Hermes** asks your
-  main Bot instead.
-- **Waiting for your OK:** when someone messages one of your Bots on an app and isn't allowed
-  yet, Hermes gives them a code and the request shows here, and in **Waiting on you** (sidebar,
-  iPhone list, ⌥Space panel and menu bar) under your main Bot. **Approve** lets them message
-  your Bots on that app. Hermes has no way to turn one person down, so **Deny** hides the request
-  on this device; Hermes drops it after an hour. Requests don't send notifications.
-- **Allowed people** lists who you let in. **Remove** takes their access away.
-
-Offline, the page shows what it last knew and its buttons wait for the gateway. A gateway whose
-Hermes predates these routes doesn't show Messaging apps.
 
 ### Updates
 

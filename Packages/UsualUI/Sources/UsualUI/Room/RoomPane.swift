@@ -36,6 +36,8 @@ struct RoomPane: View {
     @State private var attachmentNotice: AttachmentNotice?
     /// Mac: the room each room's conversation leaves for its message box, as in a chat.
     @State private var composerRooms = ComposerRooms()
+    /// A reply asked for: the box takes the keyboard and shows which chip it went to.
+    @State private var quoteAsk = QuoteAsk()
     @Environment(\.drafts) private var drafts
     @Environment(\.roomEditing) var roomEditing
     #if os(macOS)
@@ -94,6 +96,7 @@ struct RoomPane: View {
                             )
                             // Its chips leave Escape to the find bar while it's open.
                             .environment(\.chatFinder, finder)
+                            .environment(\.quoteAsk, quoteAsk)
                         }
                     }
                     // The box's tooltips go over the notice above it too, as a chat's go over its bars.
@@ -486,14 +489,15 @@ struct RoomPane: View {
         MessageActions(
             reply: { item in
                 switch item.content {
-                case .user(let text):
-                    quotes.add(QuotedMessage(author: String(localized: "You"), text: text))
                 case .member(let id, let text):
                     let handle = room.state.member(id)?.handle
-                    quotes.add(
-                        QuotedMessage(author: author(id)?.name ?? handle ?? id, text: text, mention: handle))
+                    quoteAsk.asked(
+                        quotes.add(
+                            QuotedMessage(author: author(id)?.name ?? handle ?? id, text: text, mention: handle)))
                 default:
-                    break
+                    if let quote = QuotedMessage.reply(to: item, agentName: contact.name) {
+                        quoteAsk.asked(quotes.add(quote))
+                    }
                 }
             },
             // As a reply: words from a member's message address that member.
@@ -501,12 +505,14 @@ struct RoomPane: View {
                 switch item.content {
                 case .member(let id, _):
                     let handle = room.state.member(id)?.handle
-                    quotes.add(
-                        QuotedMessage(
-                            author: author(id)?.name ?? handle ?? id, selection: selection, mention: handle,
-                            note: reply))
+                    quoteAsk.asked(
+                        quotes.add(
+                            QuotedMessage(
+                                author: author(id)?.name ?? handle ?? id, selection: selection, mention: handle,
+                                note: reply)))
                 default:
-                    quotes.add(QuotedMessage(author: String(localized: "You"), selection: selection, note: reply))
+                    quoteAsk.asked(
+                        quotes.add(QuotedMessage(author: String(localized: "You"), selection: selection, note: reply)))
                 }
             },
             pins: MessagePins.kept(in: drafts, chat: contact.id) { item in

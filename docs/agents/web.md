@@ -144,7 +144,7 @@ way:
   changes a thread without changing the sidebar `GatewayModel` memoizes, so a Bot asking twice
   would keep its first ask on screen (`useWaitingRows`).
 
-- **Settings' sub-pages** (`?page=models`, `?page=messaging`) replace the address, as its tabs do:
+- **Settings' sub-pages** (`?page=models`) replace the address, as its tabs do:
   closing Settings goes back one entry. A tab switch drops the query.
 
 - **`SheetForm` wraps a `<form>`**: a sheet opened inside one can't hold another.
@@ -173,8 +173,7 @@ or app, the iPhone's document scanner has no web form, and a picture of a window
 without the browser asking. Shortcuts the browser keeps for itself (⌘N, ⌘W, ⌘T, ⌘L, ⌘F, ⇧⌘R…) get
 other keys; the shortcut sheet lists the web's. `usualbot://` links can't open the page.
 
-Left out for now: a post on X's card (it shows as a page card), a chat's outline rail and Go To, following a quote in a room reply, messaging
-pairing requests in Waiting on you, the Inbox's notification, a room's "working since" and failure
+Left out for now: a post on X's card (it shows as a page card), a chat's outline rail and Go To, following a quote in a room reply, the Inbox's notification, a room's "working since" and failure
 reasons, chat alerts in the room panel, stopping a routine run under way, and the profile's Pause
 and Notifications sections.
 
@@ -209,7 +208,7 @@ and Notifications sections.
   (`setAppBadge`), which only an installed app shows. Nor its shortcuts and Share Target.
 - What the December 2026 port brought from the apps ran live in headless Chromium through the dev
   server, against throwaway gateways. On Hermes 0.23.1: the Welcome and You're In, the checkup's
-  plugin row, Models and keys, Messaging, the Plugins card, a reply's diagram and date, Find, pins,
+  plugin row, Models and keys, the Plugins card, a reply's diagram and date, Find, pins,
   Export Chat, the profile with its Allowed page and thinking levels, Back Up hidden and Restore
   offered by their probes, Routines without an Inbox, the outbox across a cut socket, a voice note
   on a gateway without speech-to-text, and the phone layout. On Hermes 1.0.3 in Docker, added as a

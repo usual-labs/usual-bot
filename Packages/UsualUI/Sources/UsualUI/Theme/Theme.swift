@@ -34,12 +34,20 @@ public enum Theme {
         /// Between your message and the reply, and a reply and your next message. The stack
         /// already leaves 12 pt between rows, so a turn adds this much more.
         static let turnSpacing: CGFloat = 12
-        /// The hover bar under a reply (`MessageRow`), and so the least room there is under one.
+        /// The hover bar under a reply (`MessageRow`).
         static let replyBarHeight: CGFloat = 20
+        /// From a reply's words to its hover bar, so the bar's icons start 12 pt under the last
+        /// line's descenders (December 2026, the developer's call: at 3.5 they sat on the words).
+        /// 7.5 rounds to 8 at actual size and one step up: 11.5 and 12 pt to the icons' ink.
+        static let replyBarGap: CGFloat = 7.5
+        /// Under the bar, so its icons clear the next message's words by at least 16 pt in a run of
+        /// replies: nearer their own reply than the next one.
+        static let replyBarClearance: CGFloat = 10
         /// What a reply adds to the rows' own spacing for its hover bar to fit under it, whatever
-        /// comes next.
+        /// comes next: the least room there is under one.
         static func replyBarRoom(for zoom: DynamicTypeSize) -> CGFloat {
-            max(0, zoomed(replyBarHeight, for: zoom) - rowSpacing)
+            let room = [replyBarGap, replyBarHeight, replyBarClearance].map { zoomed($0, for: zoom) }
+            return max(0, room.reduce(0, +) - rowSpacing)
         }
         /// Between the lines of what you type: 15 pt lines 21 pt apart, roomier than a text field's
         /// own 17.5 pt and closer than a reply's 23 pt, as you read it while you write it.

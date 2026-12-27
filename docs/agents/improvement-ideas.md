@@ -149,6 +149,11 @@ Child-local ideas stay in their package KBs.
   (`decisions.md`, Reply times). Hermes sending a turn's start and end, and each call's duration, in
   history would give every device the line, and a reply joined halfway its time. A room reply's
   line would need the room log to pair it with its task's start.
-- **One way back from the web's phone Gateway pages.** Models and keys and Messaging apps show
-  "‹ Settings" in the header and "‹ Gateway" above the page; the header's could go back to the
-  Gateway page and the second go.
+- **One way back from the web's phone Models and keys page.** It shows "‹ Settings" in the header
+  and "‹ Gateway" above the page; the header's could go back to the Gateway page and the second go.
+- **The Mac's swipe to reply on a Bot's reports.** On iPhone a routine's report and a background
+  task's result swipe to reply (`swipesToReplyOnPhone`); the Mac's two-finger swipe still skips them
+  (`swipesToReply`), though Reply in their menu works on both.
+- **Quotes left waiting.** Quotes stay with the chat's draft, so a swipe days later lands under old
+  ones and all of them are sent. iPhone outlines the chip the swipe went to; whether old quotes
+  should go after a while, or on leaving the chat, is the owner's call.

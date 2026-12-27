@@ -55,6 +55,8 @@ struct ThreadPane: View {
     @State private var editing: TranscriptItem.ID?
     /// An edit or Try Again that removes enough to ask first.
     @State private var rewindRequest: RewindRequest?
+    /// A reply asked for: the box takes the keyboard and shows which chip it went to.
+    @State private var quoteAsk = QuoteAsk()
     /// The running call. The tray only draws it: locking can hide the tray, and the call goes on.
     /// The chat or the Bot going away ends it here, so the microphone does not depend on the view.
     @State private var callSession: CallSession?
@@ -164,6 +166,7 @@ struct ThreadPane: View {
                             computerAsk: ComposerBar.onPhone ? computerAskCard : nil
                         )
                         .environment(\.chatContact, contact)
+                        .environment(\.quoteAsk, quoteAsk)
                         // Its chips leave Escape to the find bar while it's open.
                         .environment(\.chatFinder, finder)
                         // On the Mac, the context meter's row and gaps below the box add up to this margin too.
@@ -372,11 +375,12 @@ struct ThreadPane: View {
         Binding(get: { quotes }, set: { quotes = $0 })
     }
 
-    /// Adds to what the next message in `chatID` quotes.
+    /// Adds to what the next message in `chatID` quotes, and has the box take the keyboard.
     private func addQuote(_ quote: QuotedMessage, to chatID: Contact.ID) {
         var quotes = drafts?[quotes: chatID].map(QuotedMessage.init) ?? []
-        quotes.add(quote)
+        let index = quotes.add(quote)
         drafts?[quotes: chatID] = quotes.map(\.saved)
+        quoteAsk.asked(index)
     }
 
     /// React, reply, edit, try again and undo, for a chat's messages. Kept chats get their own,
@@ -387,14 +391,8 @@ struct ThreadPane: View {
             canReact: thread.canReact(to:), react: { thread.react($0, to: $1) },
             reply: { item in
                 editing = nil
-                switch item.content {
-                case .user(let text):
-                    addQuote(QuotedMessage(author: String(localized: "You"), text: text), to: contact.id)
-                case .assistant(let text): addQuote(QuotedMessage(author: contact.name, text: text), to: contact.id)
-                case .routine(let name, let output):
-                    addQuote(
-                        QuotedMessage(author: TranscriptItem.Content.routineLabel(name), text: output), to: contact.id)
-                default: break
+                if let quote = QuotedMessage.reply(to: item, agentName: contact.name) {
+                    addQuote(quote, to: contact.id)
                 }
             },
             quote: { item, selection, reply in

@@ -2,7 +2,7 @@
 
 ## What Usual Bot won't compromise on
 
-- **Easy to start.** A messenger for your Hermes Bots that also gets Hermes working: connecting, models and keys, messaging apps, the plugin and updates. What it has no screen for, it asks the main Bot to do in its chat, and you see the message before it goes.
+- **Easy to start.** A messenger for your Hermes Bots that also gets Hermes working: connecting, models and keys, the plugin and updates. What it has no screen for, it asks the main Bot to do in its chat, and you see the message before it goes.
 - **Native and dependency-free on Apple platforms.** SwiftUI on Mac and iPhone, with no third-party
   packages. The web client (`Web/`) reuses what it can instead: Hermes's own TypeScript client and
   the libraries its web app uses ([Web/AGENTS.md](Web/AGENTS.md)).

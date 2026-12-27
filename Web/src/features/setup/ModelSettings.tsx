@@ -33,7 +33,7 @@ export function ModelSettingsEntry({ setup, online, open }: { setup: ModelSetup;
 }
 
 /** A row that opens a page in place of this one: its label, what's there, and a chevron. */
-export function EntryButton({ label, hint, onClick, children }: { label: string; hint: string; onClick: () => void; children?: React.ReactNode }) {
+function EntryButton({ label, hint, onClick, children }: { label: string; hint: string; onClick: () => void; children?: React.ReactNode }) {
   return (
     <button
       type="button"

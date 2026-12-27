@@ -129,6 +129,8 @@ struct MessageRow<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var leaving: Task<Void, Never>?
     @State private var picking = false
+    /// The bar's Copy says Copied for a moment, as a table card's does.
+    @State private var copied = false
     /// What detection found in `text`, once it has run.
     @State private var detected: DetectedTextFound?
     #if os(macOS)
@@ -177,7 +179,7 @@ struct MessageRow<Content: View>: View {
                 .background {
                     Color.clear
                         .padding(isMine ? .trailing : .leading, -Self.nearMargin)
-                        .padding(.bottom, isMine ? 0 : -barHeight)
+                        .padding(.bottom, isMine ? 0 : -(barGap + barHeight))
                         .onPointer(hoverMessage)
                 }
                 .padding(.bottom, actions == nil || isMine ? 0 : Theme.replyBarRoom(for: zoom))
@@ -192,7 +194,6 @@ struct MessageRow<Content: View>: View {
                 }
         #else
             message
-                .modifier(SwipeToReplyIfAble(item: item, actions: actions))
                 // Your bubbles leave the agent's side clear, as in any messenger.
                 .padding(.leading, isMine ? 48 : 0)
                 .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
@@ -224,6 +225,8 @@ struct MessageRow<Content: View>: View {
                             .presentationDragIndicator(.visible)
                     }
                 }
+                // Outside the hold, so the row's whole width swipes but only the message holds.
+                .modifier(SwipeToReplyIfAble(item: item, actions: actions))
         #endif
     }
 
@@ -374,8 +377,13 @@ struct MessageRow<Content: View>: View {
     // MARK: Mac: the hover bar
 
     #if os(macOS)
+        /// Beside your bubble: its slot's width.
         private static var defaultBarWidth: CGFloat { 164 }
+        /// Under a reply, where the room isn't taken from the message: five buttons and the time.
+        private static var replyBarWidth: CGFloat { 220 }
         @Zoomed private var barWidth: CGFloat = Self.defaultBarWidth
+        /// Under a reply, from its words to the bar (`Theme.replyBarGap`).
+        private var barGap: CGFloat { isMine ? 0 : Theme.zoomed(Theme.replyBarGap, for: zoom) }
         /// Under a reply, the gap's height; beside your bubble there's room for more.
         private var defaultBarHeight: CGFloat { isMine ? 28 : Theme.replyBarHeight }
         private var barHeight: CGFloat { Theme.zoomed(defaultBarHeight, for: zoom) }
@@ -389,6 +397,7 @@ struct MessageRow<Content: View>: View {
         /// A reply's starts where the message ends, its first icon on the words' edge.
         private var placedBar: some View {
             barSlot
+                .padding(.top, barGap)
                 .padding(.leading, isMine ? 0 : bubbleInset - barIconInset)
                 .alignmentGuide(.bottom) { $0[isMine ? .bottom : .top] }
         }
@@ -419,7 +428,9 @@ struct MessageRow<Content: View>: View {
                 .animation(.easeOut(duration: 0.12), value: hovered)
                 // Room for all three buttons and the time. A fixed size, so the bar coming and
                 // going as the pointer passes doesn't lay the conversation out again.
-                .zoomedFrame(width: Self.defaultBarWidth, height: defaultBarHeight, alignment: .leading)
+                .zoomedFrame(
+                    width: isMine ? Self.defaultBarWidth : Self.replyBarWidth, height: defaultBarHeight,
+                    alignment: .leading)
             }
         }
 
@@ -442,17 +453,33 @@ struct MessageRow<Content: View>: View {
             HStack(spacing: 2) {
                 // Grok shows when a message was sent only while you point at it.
                 if isMine, let date = item.date { sentTime(date) }
-                if canReact(actions) {
-                    barButton(reactSymbol, String(localized: "React")) { picking = true }
-                        .popover(isPresented: $picking, arrowEdge: .bottom) { picker(actions) }
+                ForEach(MessageBarItems.icons(item, actions, isMine: isMine, canRead: canRead), id: \.self) {
+                    barIcon($0, actions)
                 }
+                if !isMine, let date = item.date { sentTime(date) }
+            }
+            .scaledFont(size: 13, weight: .medium)
+            .foregroundStyle(Theme.secondaryInk)
+        }
+
+        @ViewBuilder private func barIcon(_ icon: MessageBarItems.Icon, _ actions: MessageActions) -> some View {
+            switch icon {
+            case .react:
+                barButton(reactSymbol, String(localized: "React")) { picking = true }
+                    .popover(isPresented: $picking, arrowEdge: .bottom) { picker(actions) }
+            case .reply:
                 barButton("arrowshape.turn.up.left", String(localized: "Reply")) { actions.reply(item) }
+            case .copy:
+                barButton(
+                    copied ? "checkmark" : Self.copySymbol,
+                    copied ? String(localized: "Copied") : String(localized: "Copy"), action: copyFromBar)
+            case .readAloud:
+                barButton(isReading ? "stop.circle" : "speaker.wave.2", readLabel, action: readAloud)
+            case .more:
                 Menu {
-                    Button("Copy", systemImage: "doc.on.doc", action: copy)
-                    copyLinkButton(actions)
-                    readButton
-                    markUnreadButton(actions)
-                    pinButton(actions)
+                    ForEach(MessageBarItems.menu(item, actions, isMine: isMine, canRead: canRead), id: \.self) {
+                        menuItem($0, actions)
+                    }
                     rewindButtons(actions)
                 } label: {
                     Image(systemName: "ellipsis").zoomedFrame(width: 28, height: defaultBarHeight)
@@ -462,10 +489,22 @@ struct MessageRow<Content: View>: View {
                 .clickable()
                 .menuIndicator(.hidden)
                 .tip("More")
-                if !isMine, let date = item.date { sentTime(date) }
+                .testFrame("messageBar.more")
             }
-            .scaledFont(size: 13, weight: .medium)
-            .foregroundStyle(Theme.secondaryInk)
+        }
+
+        /// Edit, Try Again and Undo come after, together with why they're greyed out (`rewindButtons`).
+        @ViewBuilder private func menuItem(_ menuItem: MessageBarItems.MenuItem, _ actions: MessageActions)
+            -> some View
+        {
+            switch menuItem {
+            case .copy: Button("Copy", systemImage: "doc.on.doc", action: copy)
+            case .copyLink: copyLinkButton(actions)
+            case .readAloud: readButton
+            case .markUnread: markUnreadButton(actions)
+            case .pin, .unpin: pinButton(actions)
+            case .edit, .tryAgain, .undo: EmptyView()
+            }
         }
 
         private func sentTime(_ date: Date) -> some View {
@@ -480,11 +519,28 @@ struct MessageRow<Content: View>: View {
 
         private func barButton(_ systemImage: String, _ label: String, action: @escaping () -> Void) -> some View {
             Button(action: action) {
-                Image(systemName: systemImage).zoomedFrame(width: 28, height: defaultBarHeight)
+                Image(systemName: systemImage)
+                    // At 13 pt the two pages stand 17 pt tall and read heavier than the rest; at
+                    // 9.5 they're the Reply arrow's 12.
+                    .scaledFont(size: systemImage == Self.copySymbol ? 9.5 : 13, weight: .medium)
+                    .zoomedFrame(width: 28, height: defaultBarHeight)
             }
             .buttonStyle(.bare)
             .tip(label)
             .accessibilityLabel(Text(label))
+            .testFrame("messageBar.\(systemImage)")
+        }
+
+        private static var copySymbol: String { "doc.on.doc" }
+
+        private func copyFromBar() {
+            copy()
+            copied = true
+            AccessibilityNotification.Announcement(String(localized: "Copied")).post()
+            Task {
+                try? await Task.sleep(for: .seconds(1.5))
+                copied = false
+            }
         }
 
     #endif

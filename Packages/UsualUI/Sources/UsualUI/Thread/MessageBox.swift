@@ -83,6 +83,7 @@ struct MessageBox: View {
     @Environment(\.conversationTaps) private var conversationTaps
     /// Whether this box's window is the one you're at (`takePrefill`).
     @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.quoteAsk) private var quoteAsk
     @State private var dictation = Dictation()
     /// A voice note being recorded, and the transcripts of those waiting in the box.
     @State private var voiceNotes = VoiceNoteRecorder()
@@ -581,10 +582,12 @@ struct MessageBox: View {
                 self.unsent?.wrappedValue = nil
                 focused = true
             }
-            // Replying, or adding words you selected, is for typing on.
+            // Replying, or adding words you selected, is for typing on: also a message already
+            // quoted, which adds no chip (`QuoteAsk`).
             .onChange(of: quotes?.wrappedValue.count ?? 0) { old, new in
                 if new > old { focused = true }
             }
+            .onChange(of: quoteAsk.count) { focused = true }
             // Initial too: the box can be filled before the chat opens.
             .onChange(of: commands?.prefill, initial: true) { takePrefill() }
             // Left for the window you're at, which may come to the front after it was set.
