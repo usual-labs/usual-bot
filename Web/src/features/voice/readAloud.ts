@@ -15,7 +15,8 @@ export function stopReadAloud(): void {
   readAloudModel.stop()
 }
 
-/** The message being read, as the `id` given to `readAloud`; re-renders as it changes. */
-export function useReadAloud(): { readingId: string | null } {
-  return { readingId: useModel(readAloudModel).key }
+/** The message being read, as the `id` given to `readAloud`, and whether a call has the voice; re-renders as they change. */
+export function useReadAloud(): { readingId: string | null; inCall: boolean } {
+  const { key, inCall } = useModel(readAloudModel)
+  return { readingId: key, inCall }
 }

@@ -142,22 +142,9 @@ describe('the window of built messages', () => {
 })
 
 describe('workingWords', () => {
-  const state = (overrides: Partial<{ draft: string; status: string | null; thought: string | null; mood: { face: string; verb: string } | null; items: TranscriptItem[] }>) =>
-    ({
-      draft: overrides.draft ?? '',
-      items: overrides.items ?? [],
-      live: { status: overrides.status ?? null, thought: overrides.thought ?? null, mood: overrides.mood ?? null }
-    }) as unknown as Parameters<typeof workingWords>[0]
-
-  it('says a reply is being typed once its words come in', () => {
-    expect(workingWords(state({}))).toEqual({ text: 'Thinking…' })
-    expect(workingWords(state({ draft: 'Hel' }))).toEqual({ text: 'Typing…' })
-  })
-
-  it('says what kind of tool runs, and Hermes’s mood between tools without its face to screen readers', () => {
-    expect(workingWords(state({ mood: { face: '(¬‿¬)', verb: 'pondering' } }))).toEqual({ text: '(¬‿¬) pondering…', spoken: 'pondering…' })
-    const reading = item(0, { kind: 'activity', steps: [{ id: '1', name: 'read_file', context: 'notes.md', state: 'running' }] })
-    expect(workingWords(state({ items: [reading] }))).toEqual({ text: 'Reading…' })
-    expect(workingWords(state({ thought: 'Check the logs next.' }))).toEqual({ text: 'Check the logs next.' })
+  it('says Typing once the words come in, and Working for anything before', () => {
+    const clock = { began: 40, steps: [], thinkingSince: null, missedEvents: false }
+    expect(workingWords({ draft: '', replyClock: clock })).toEqual({ text: 'Working', since: 40 })
+    expect(workingWords({ draft: 'Hel', replyClock: clock })).toEqual({ text: 'Typing' })
   })
 })

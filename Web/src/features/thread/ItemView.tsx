@@ -21,6 +21,7 @@ import { type Contact, profileOf } from '@/model/contact'
 import { detected } from '@/model/chat/detectedText'
 import { cn } from '@/lib/utils'
 import { AnsweredApprovalsLine, PluginCardLine } from '@/features/thread/ChatCardLines'
+import { useShell } from '@/features/shell/ShellContext'
 import { ActivityLine, Caption, CommandOutput, FoldedRow, NoticeLine, ProgressLines, ReportPeek, WorkingRow } from '@/features/thread/FoldedLines'
 import { MediaView } from '@/features/thread/Media'
 import { fileName, MediaContext, openMedia, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
@@ -58,13 +59,21 @@ export interface ItemViewProps {
   author?: MemberAuthor | null
 }
 
-/** A Bot's message: as wide as its text, up to a message's width. Messages in a row share a corner where they meet. */
+/** A Bot's message. On a wide page its words sit on the pane, the column's width; on a phone it's a bubble as wide as its text, and messages in a row share a corner where they meet. */
 export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = false, children }: { joinsAbove?: boolean; joinsBelow?: boolean; found?: boolean; children: ReactNode }) {
+  const { isPhone } = useShell()
+  if (!isPhone) {
+    return (
+      <div data-found-bubble={found || undefined} className="w-full min-w-0 rounded-lg text-ink">
+        {children}
+      </div>
+    )
+  }
   return (
     <div
       // What a jump to this message outlines (`.found-row` in thread.css).
       data-found-bubble={found || undefined}
-      className="bot-side max-w-[min(var(--bubble-max),100%)] min-w-0 bg-bubble px-3 py-[9px] text-ink max-[699.98px]:px-3.5"
+      className="bot-side max-w-[min(var(--bubble-max),100%)] min-w-0 bg-bubble px-3.5 py-[9px] text-ink"
       style={{ borderRadius: `${joinsAbove ? 6 : 18}px 18px 18px ${joinsBelow ? 6 : 18}px` }}
     >
       {children}
@@ -72,7 +81,17 @@ export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = fa
   )
 }
 
-export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, writing = false, working = null, author = null }: ItemViewProps) {
+/** An item of the conversation. On a wide page a turn starts further down: the rows' own spacing, and as much again unless it joins the reply above. */
+export const ItemView = memo(function ItemView(props: ItemViewProps) {
+  const { isPhone } = useShell()
+  return (
+    <div className={cn('flex w-full min-w-0 flex-col', !isPhone && !props.joinsAbove && 'pt-3')}>
+      <ItemContent {...props} />
+    </div>
+  )
+})
+
+function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, writing = false, working = null, author = null }: ItemViewProps) {
   const content = item.content
   const readingKey = `${scope}:${item.id}`
   switch (content.kind) {
@@ -84,10 +103,10 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
       )
     case 'assistant':
       return (
-        <div className={cn(joinsAbove && '-mt-2')}>
+        <div className={cn('w-full', joinsAbove && 'max-[699.98px]:-mt-2')}>
           <MessageRow item={item} text={content.text} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
             {/* Each at its own width, as the Mac's leading VStack, and never wider than the row. */}
-            <div className="flex max-w-full min-w-0 flex-col items-start gap-2">
+            <div className="flex w-full min-w-0 flex-col items-start gap-2">
               <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow} found>
                 <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} detects={!writing} said={item.date} />
               </AgentBubble>
@@ -100,9 +119,9 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
       const name = author?.name ?? content.id
       return (
         <MessageRow item={item} text={content.text} author={name} mention={author?.handle ?? null} isMine={false} readsAloud readingKey={readingKey} bubbleInset={author?.contact ? 38 : 0}>
-          <div className="flex min-w-0 items-start gap-2.5">
+          <div className="flex w-full min-w-0 items-start gap-2.5">
             {author?.contact && <AgentAvatar contact={author.contact} size={28} showsStatus={false} />}
-            <div className="flex min-w-0 flex-col items-start gap-1">
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
               <span className={cn('text-[12.5px] font-semibold', author?.color ? memberColorClass : 'text-secondary-ink')} style={author?.color ? memberColorStyle(author.color) : undefined}>
                 {name}
               </span>
@@ -150,7 +169,7 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
     case 'background':
       return (
         <MessageRow item={item} text={content.result} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
-          <div className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex w-full min-w-0 flex-col gap-1.5">
             <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-secondary-ink">
               <GitBranch className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="line-clamp-2">Background task: {content.task}</span>
@@ -162,7 +181,7 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
         </MessageRow>
       )
   }
-})
+}
 
 /** A notice with a plain form for the Simple view: switching views redraws it in the other. */
 function ViewNoticeLine({ simple, advanced }: { simple: string; advanced: string }) {
@@ -289,7 +308,7 @@ function RoutineLine({ item, name, output, readingKey }: { item: TranscriptItem;
     )
   return (
     <MessageRow item={item} text={output} author={label} isMine={false} readsAloud readingKey={readingKey}>
-      <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex w-full min-w-0 flex-col gap-1.5">
         <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-secondary-ink">
           <Clock className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="line-clamp-2">{label}</span>

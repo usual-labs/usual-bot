@@ -55,6 +55,15 @@
 .message-markdown > * + * {
   margin-top: 0.6em;
 }
+/* On a wide page a reply is plain words on the pane (Theme.messageBlockSpacing, messageItemSpacing, messageTracking): looser, so a long one reads less dense. */
+@media (min-width: 700px) {
+  .message-markdown {
+    letter-spacing: 0.2px;
+  }
+  .message-markdown > * + * {
+    margin-top: 14px;
+  }
+}
 .message-markdown p {
   white-space: pre-wrap;
 }

@@ -6,6 +6,7 @@
  * it. Narrower than 700 px it's the iPhone app: the list, then a chat on its own with Back. The
  * address says which chat is open (`routes.ts`); this file draws it and owns the keys.
  */
+import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router'
 import { toast } from 'sonner'
@@ -102,6 +103,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   )
   const order = useMemo(() => sidebarOrder(listed, (id) => sections.isFolded(id), size.isRail).map((contact) => contact.id), [listed, sections, size.isRail])
   const optionHeld = useOptionHeld()
+  const { advancedView } = useChatPreferences()
   const chatNumbers = useMemo(() => numberedChats(order), [order])
   const numbers = optionHeld && !isPhone ? chatNumbers : noNumbers
   const numberKey = numberKeyLabel()
@@ -118,7 +120,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   useShortcut('library', () => openLibrary(shell, gateway))
   useShortcut('keyboardShortcuts', () => shell.setShortcutsSheet(true))
   useShortcut('details', () => (openChat ? navigation.toggleDetails() : false))
-  useShortcut('terminal', () => (openIsBot && !isPhone ? shell.setTerminalShown(!shell.terminalShown) : false))
+  useShortcut('terminal', () => (openIsBot && !isPhone && advancedView ? shell.setTerminalShown(!shell.terminalShown) : false))
   useShortcut('toggleSidebar', () => (isPhone ? false : shell.toggleSidebar()))
   useShortcut('routines', () => navigation.openRoutines())
   // File ▸ Open in New Window: a key in Usual Bot Desktop only (keyboard.ts).

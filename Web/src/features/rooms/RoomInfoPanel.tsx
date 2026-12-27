@@ -10,6 +10,7 @@
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AgentAvatar, RoomAvatar } from '@/components/avatar/AgentAvatar'
+import { ChatAlertsSection } from '@/features/notifications/ChatAlertsControls'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
 import { memberColor, memberColorClass, memberColorStyle } from '@/features/rooms/memberColor'
@@ -129,6 +130,8 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
       <p className="text-[12px] leading-snug text-secondary-ink">
         Each Bot answers here with its default model. To change one, open its chat from this list and choose Make Default in its model menu.
       </p>
+
+      <ChatAlertsSection gateway={gateway} contact={contact} />
 
       {settings && room.routingModes.length > 0 ? (
         <section aria-label="Who answers" className="flex flex-col gap-1 rounded-[14px] bg-pane p-3">

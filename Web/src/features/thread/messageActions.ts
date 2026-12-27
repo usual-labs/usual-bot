@@ -3,7 +3,7 @@
  * message. Set by the chat or room; reactions exist only in chats with one Bot (rooms have no
  * reaction call). One menu, two ways in: right-click (or touch and hold) and the ⋯ on the bar.
  */
-import { Copy, EyeOff, Link, MessageSquareQuote, Pencil, Pin, PinOff, Reply, RotateCw, Smile, Square, Undo2, Volume2 } from 'lucide-react'
+import { Copy, EyeOff, Link, MessageSquareQuote, Pencil, Pin, PinOff, Reply, RotateCw, Square, Undo2, Volume2 } from 'lucide-react'
 import { createContext } from 'react'
 import { announce } from '@/components/announce'
 import { type MenuEntry, separator, tidy } from '@/components/menu'
@@ -61,61 +61,89 @@ export interface MenuState {
   selection: string
   copy: () => void
   readAloud: () => void
-  /** More Reactions…: the whole palette. */
+  /** More Reactions: every emoji. */
   pickReaction: () => void
 }
 
-/** The message's menu: reactions, then Reply, Mark as Unread and Pin, as Grok groups them; Copy, Copy Link and Read Aloud; then Edit, Try Again and Undo, greyed out with the reason when they can't run. */
-export function messageMenu(actions: MessageActions, state: MenuState): MenuEntry[] {
+/**
+ * The message's whole menu, on right-click and on touch and hold: a row of reactions, then Reply,
+ * Copy, Copy Link, Read Aloud, Mark as Unread and Pin; then Edit, Try Again and Undo. A phone groups
+ * them as the iPhone app's sheet does: what you do in the chat first, then what you do with the words.
+ */
+export function messageMenu(actions: MessageActions, state: MenuState, phone: boolean): MenuEntry[] {
   const { item } = state
   const entries: MenuEntry[] = []
   if (actions.canReact(item)) {
-    entries.push({
-      kind: 'sub',
-      label: 'React',
-      icon: Smile,
-      entries: [
-        ...quickReactions.map((emoji): MenuEntry => ({ kind: 'item', label: emoji, onSelect: () => actions.react(emoji, item), checked: item.reactions.some((reaction) => !reaction.byAgent && reaction.emoji === emoji) })),
-        separator,
-        { kind: 'item', label: 'More Reactions', onSelect: state.pickReaction }
-      ]
-    })
+    const mine = item.reactions.find((reaction) => !reaction.byAgent)?.emoji
+    entries.push(
+      {
+        kind: 'palette',
+        items: [
+          ...quickReactions.map((emoji) => ({ glyph: emoji, label: `React ${emoji}`, checked: emoji === mine, onSelect: () => actions.react(emoji, item) })),
+          { glyph: '+', label: 'More Reactions', onSelect: state.pickReaction }
+        ]
+      },
+      separator
+    )
   }
   if (state.selection.trim() !== '') entries.push({ kind: 'item', label: 'Reply to Selection', icon: MessageSquareQuote, onSelect: () => actions.quote(item, state.selection) })
   entries.push({ kind: 'item', label: 'Reply', icon: Reply, onSelect: () => actions.reply(item) })
-  if (actions.markUnread) {
-    const mark = actions.markUnread
-    entries.push({
+  const keeping = [...unreadEntry(actions, item), ...pinEntry(actions, item)]
+  if (phone) entries.push(...keeping, separator)
+  entries.push(copyEntry(state), ...linkEntry(actions, item), ...readEntry(state))
+  if (!phone) entries.push(...keeping)
+  else entries.push(separator)
+  return tidy([...entries, ...rewindEntries(actions, item)])
+}
+
+/** What ⋯ on the hover bar holds: under a reply, Copy and Read Aloud are icons of their own and leave it. */
+export function barMenu(actions: MessageActions, state: MenuState, isMine: boolean): MenuEntry[] {
+  const { item } = state
+  return tidy([...(isMine ? [copyEntry(state)] : []), ...linkEntry(actions, item), ...unreadEntry(actions, item), ...pinEntry(actions, item), ...rewindEntries(actions, item)])
+}
+
+const copyEntry = (state: MenuState): MenuEntry => ({ kind: 'item', label: 'Copy', icon: Copy, onSelect: state.copy })
+
+function linkEntry(actions: MessageActions, item: TranscriptItem): MenuEntry[] {
+  const { copyLink } = actions
+  return copyLink && isLinkable(item) ? [{ kind: 'item', label: 'Copy Link', icon: Link, onSelect: () => copyLink(item) }] : []
+}
+
+function readEntry(state: MenuState): MenuEntry[] {
+  return state.readsAloud ? [{ kind: 'item', label: state.isReading ? 'Stop Reading' : 'Read Aloud', icon: state.isReading ? Square : Volume2, onSelect: state.readAloud }] : []
+}
+
+function unreadEntry(actions: MessageActions, item: TranscriptItem): MenuEntry[] {
+  const { markUnread } = actions
+  if (!markUnread) return []
+  return [
+    {
       kind: 'item',
       label: 'Mark as Unread',
       icon: EyeOff,
       onSelect: () => {
-        mark(item)
+        markUnread(item)
         announce('Marked as unread')
       }
-    })
-  }
-  if (actions.pins?.canPin(item)) {
-    const pins = actions.pins
-    const pinned = pins.isPinned(item)
-    entries.push({ kind: 'item', label: pinned ? 'Unpin' : 'Pin', icon: pinned ? PinOff : Pin, onSelect: () => pins.toggle(item) })
-  }
-  entries.push(separator, { kind: 'item', label: 'Copy', icon: Copy, onSelect: state.copy })
-  if (actions.copyLink && isLinkable(item)) {
-    const copyLink = actions.copyLink
-    entries.push({ kind: 'item', label: 'Copy Link', icon: Link, onSelect: () => copyLink(item) })
-  }
-  if (state.readsAloud) entries.push({ kind: 'item', label: state.isReading ? 'Stop Reading' : 'Read Aloud', icon: state.isReading ? Square : Volume2, onSelect: state.readAloud })
-  const canEdit = actions.canEdit(item)
-  const canRetry = actions.canRetry(item)
-  const canUndo = actions.canRewind(item)
-  if (canEdit || canRetry || canUndo) {
-    const reason = actions.rewindUnavailable(item)
-    entries.push(separator)
-    if (canEdit) entries.push({ kind: 'item', label: 'Edit', icon: Pencil, disabled: reason !== null, onSelect: () => actions.edit(item) })
-    if (canRetry) entries.push({ kind: 'item', label: 'Try Again', icon: RotateCw, disabled: reason !== null, onSelect: () => actions.retry(item) })
-    if (canUndo) entries.push({ kind: 'item', label: 'Undo', icon: Undo2, destructive: true, disabled: reason !== null, onSelect: () => actions.undo(item) })
-    if (reason) entries.push({ kind: 'note', label: reason })
-  }
-  return tidy(entries)
+    }
+  ]
+}
+
+function pinEntry(actions: MessageActions, item: TranscriptItem): MenuEntry[] {
+  const { pins } = actions
+  if (!pins?.canPin(item)) return []
+  const pinned = pins.isPinned(item)
+  return [{ kind: 'item', label: pinned ? 'Unpin' : 'Pin', icon: pinned ? PinOff : Pin, onSelect: () => pins.toggle(item) }]
+}
+
+/** Edit, Try Again and Undo, greyed out with the reason when they can't run. */
+function rewindEntries(actions: MessageActions, item: TranscriptItem): MenuEntry[] {
+  const reason = actions.rewindUnavailable(item)
+  const disabled = reason !== null
+  const entries: MenuEntry[] = []
+  if (actions.canEdit(item)) entries.push({ kind: 'item', label: 'Edit', icon: Pencil, disabled, onSelect: () => actions.edit(item) })
+  if (actions.canRetry(item)) entries.push({ kind: 'item', label: 'Try Again', icon: RotateCw, disabled, onSelect: () => actions.retry(item) })
+  if (actions.canRewind(item)) entries.push({ kind: 'item', label: 'Undo', icon: Undo2, destructive: true, disabled, onSelect: () => actions.undo(item) })
+  if (entries.length > 0 && reason) entries.push({ kind: 'note', label: reason })
+  return entries
 }

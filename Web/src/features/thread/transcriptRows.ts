@@ -4,12 +4,11 @@
  * WidgetSuccession.swift: what a conversation shows, in order, without the views.
  */
 import type { BotExchange } from '@/model/chat/botTalk'
+import { replyWords } from '@/model/chat/nameLine'
 import { parseHelperReport, parseProcessReport } from '@/model/chat/resultReports'
 import { deliveredSpeech, speechTranscripts } from '@/model/chat/spokenAudio'
-import type { ThreadState } from '@/model/chat/threadState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { widgetOpening } from '@/model/chat/widgetDirective'
-import { doing } from '@/features/thread/activitySummary'
 import { audioPaths, messageBlocks } from '@/features/thread/markdownBlocks'
 import { fileKind } from '@/features/files/fileKind'
 
@@ -138,7 +137,7 @@ export function spokenTexts(shown: TranscriptItem, items: readonly TranscriptIte
 /** One empty set for every message without voice memos, so a row that didn't change isn't built again. */
 const noTranscripts: Record<string, string> = Object.freeze({}) as Record<string, string>
 
-/** The words, and what screen readers say when that differs: they leave Hermes's faces out. */
+/** The words, and what screen readers say when that differs. */
 export interface WorkingWords {
   text: string
   spoken?: string
@@ -146,34 +145,9 @@ export interface WorkingWords {
   since?: number | null
 }
 
-export const typingWords = 'Typing…'
-
-/**
- * What the turn is doing, for a chat that shows no reply being written: a wait or the Bot's
- * reasoning first, then the kind of tool running, then the face and verb Hermes picked for this
- * model call.
- */
-export function workingWords(state: Pick<ThreadState, 'draft' | 'live' | 'items'> & { replyClock?: ThreadState['replyClock'] }): WorkingWords {
-  const words = workingActivity(state)
-  const since = state.replyClock?.began
-  return since === undefined ? words : { ...words, since }
-}
-
-function workingActivity(state: Pick<ThreadState, 'draft' | 'live' | 'items'>): WorkingWords {
-  if (state.draft !== '') return { text: typingWords }
-  const said = state.live.status ?? state.live.thought
-  if (said) return { text: said }
-  const last = state.items[state.items.length - 1]
-  if (last?.content.kind === 'activity') {
-    const step = last.content.steps.findLast((item) => item.state === 'running')
-    if (step) return { text: `${doing(step.name)}…` }
-  }
-  const mood = state.live.mood
-  if (mood) {
-    const verb = `${mood.verb}…`
-    return { text: [mood.face, verb].filter(Boolean).join(' '), spoken: verb }
-  }
-  return { text: 'Thinking…' }
+/** What a running reply shows: "Typing" or "Working" (`replyWords`). */
+export function workingWords(state: Parameters<typeof replyWords>[0]): WorkingWords {
+  return replyWords(state)
 }
 
 /**

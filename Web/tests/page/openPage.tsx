@@ -26,6 +26,8 @@ export interface Page {
   has(name: string | RegExp): boolean
   text(): string
   press(name: string | RegExp): Promise<void>
+  /** Right-clicks `target`. */
+  menu(target: Element): Promise<void>
   type(words: string): Promise<void>
   box(): HTMLTextAreaElement
   key(target: Element | Window, key: string, more?: KeyboardEventInit): Promise<void>
@@ -78,6 +80,12 @@ export async function openPage(path: string, options: { phone?: boolean; flags?:
       return found
     },
     text: () => document.body.textContent ?? '',
+    async menu(target) {
+      await act(async () => {
+        target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }))
+      })
+      await page.settle()
+    },
     async press(name) {
       const element = page.button(name)
       await act(async () => {

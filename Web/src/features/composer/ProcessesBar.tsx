@@ -3,16 +3,17 @@
  *
  * Background commands the Bot left running in this chat, above the message box: one line saying
  * what runs and for how long, and on a click each command with its latest output and a Stop. When
- * the last one ends the bar goes, and the chat's line for it says how it ended. The Simple view
- * says only that the Bot works in the background, for how long, and Stop: a command reads as code,
- * and Hermes doesn't say what one is for.
+ * the last one ends the bar goes, and the chat's line for it says how it ended. The Advanced view's:
+ * a command reads as code, and Hermes doesn't say what one is for. The Simple view says it under the
+ * chat's name (`NameLine`), with Stop on the Bot's profile (`RunningSection`).
  */
 import { ChevronUp, LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { PulsingDot } from '@/components/PulsingDot'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { registerAboveComposer } from '@/features/composer/accessories'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
-import { type BackgroundProcess, processesPlainSummary, processesSummary, processRunTime, processTail, processTitle } from '@/model/chat/backgroundProcess'
+import { chatPreferences, useChatPreferences } from '@/features/settings/chatPreferences'
+import { type BackgroundProcess, processesSummary, processRunTime, processTail, processTitle } from '@/model/chat/backgroundProcess'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { useModel } from '@/model/observable'
 import { cn } from '@/lib/utils'
@@ -25,42 +26,8 @@ export function ProcessesBar({ thread }: { thread: ChatThread }) {
   useModel(thread)
   const { advancedView } = useChatPreferences()
   const processes = thread.runningProcesses
-  if (processes.length === 0) return null
-  return advancedView ? <DetailedBar thread={thread} processes={processes} /> : <PlainBar thread={thread} processes={processes} />
-}
-
-function PlainBar({ thread, processes }: { thread: ChatThread; processes: readonly BackgroundProcess[] }) {
-  const since = Math.min(...processes.map((process) => process.startedAt))
-  const stopping = processes.every((process) => thread.stoppingProcesses.has(process.id))
-  return (
-    <section aria-label="Running in background" className={cn('flex min-h-[34px] items-center gap-2 rounded-[17px] pr-3 pl-3.5', glass)}>
-      <PulsingDot />
-      <span className="min-w-0 truncate text-[12.5px] text-ink">{processesPlainSummary}</span>
-      <RunTime since={since} />
-      <span className="flex-1" />
-      {!thread.isAttached && <span className="shrink-0 text-[12px] text-secondary-ink">Offline</span>}
-      {stopping ? (
-        <LoaderCircle className="size-3.5 shrink-0 animate-spin text-secondary-ink" aria-label="Stopping" />
-      ) : (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              className={textButton}
-              disabled={!thread.isAttached}
-              aria-label="Stop what’s running in the background"
-              onClick={() => {
-                for (const process of processes) thread.stopProcess(process.id)
-              }}
-            >
-              Stop
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>Stops what’s running in the background. The Bot is told it was stopped.</TooltipContent>
-        </Tooltip>
-      )}
-    </section>
-  )
+  if (processes.length === 0 || !advancedView) return null
+  return <DetailedBar thread={thread} processes={processes} />
 }
 
 function DetailedBar({ thread, processes }: { thread: ChatThread; processes: readonly BackgroundProcess[] }) {
@@ -152,22 +119,10 @@ function RunTime({ since }: { since: number }) {
   return <span className="shrink-0 text-[12px] whitespace-nowrap text-secondary-ink tabular-nums">· {processRunTime(Math.max(0, now - since) / 1000)}</span>
 }
 
-/** The sidebar's working dot and its ring, so the bar reads as the same thing still going on. */
-function PulsingDot() {
-  return (
-    <span aria-hidden="true" className="flex w-4 shrink-0 justify-center">
-      <span className="relative inline-block size-2">
-        <span className="working-pulse bg-online" />
-        <span className="absolute inset-0 rounded-full bg-online" />
-      </span>
-    </span>
-  )
-}
-
 // After background tasks and before side questions, as Composer.swift orders them.
 registerAboveComposer({
   id: 'processes',
   order: 35,
-  shows: ({ thread }) => thread.runningProcesses.length > 0,
+  shows: ({ thread }) => thread.runningProcesses.length > 0 && chatPreferences.advancedView,
   render: ({ thread }) => <ProcessesBar thread={thread} />
 })

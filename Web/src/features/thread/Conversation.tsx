@@ -2,8 +2,8 @@
  * Port of UsualUI/Thread/TranscriptView.swift's body and `WhenShown`, and the `MessageActions`
  * ThreadPane.swift hands a chat's messages: the scrolling conversation with a Bot. Bubbles for you
  * and the Bot, tool calls folded into one line each, exchanges with other Bots folded into one
- * line, the cards waiting on you where they came in, and what the running turn is doing after the
- * newest message.
+ * line, the cards waiting on you where they came in, and the running turn's to-dos and helpers after
+ * the newest message.
  */
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
@@ -25,7 +25,7 @@ import { ReplyTimeLine } from '@/features/thread/ChatCardLines'
 import { ConnectCard } from '@/features/thread/cards/ConnectCard'
 import { QuestionCard } from '@/features/thread/cards/QuestionCard'
 import { SecretCard, VaultCard } from '@/features/thread/cards/SecretCards'
-import { ChatContactContext, NoticeLine, ProgressLines, WorkingRow } from '@/features/thread/FoldedLines'
+import { ChatContactContext, NoticeLine, ProgressLines } from '@/features/thread/FoldedLines'
 import { EmptyChatStart } from '@/features/thread/EmptyChatStart'
 import { WidgetContext, type WidgetChat } from '@/features/thread/InlineWidget'
 import { BotExchangeLine, ItemView } from '@/features/thread/ItemView'
@@ -114,7 +114,6 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   // A card with nothing after it is what the Bot waits for, so it isn't thinking. Once you write
   // after the card, the Bot is working on that.
   const working = running && (!hasCards || cardsAt < items.length) ? workingWords(thread.state) : null
-  const lastIsActivity = items[items.length - 1]?.content.kind === 'activity'
 
   // MARK: What the rows share.
 
@@ -136,13 +135,8 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const waitingAsks = useMemo(() => asks, [asksKey])
 
-  const live = runsForABot ? null : (
-    <>
-      {showsTools && <ProgressLines todos={thread.state.live.countedTodos} helpers={thread.state.live.helpers} thread={thread} />}
-      {/* With tools hidden, the activity line that would say what's happening isn't shown. */}
-      {working && (!lastIsActivity || !showsTools) && <WorkingRow words={working} />}
-    </>
-  )
+  // No working row: the line under the Bot's name says Working or Typing.
+  const live = runsForABot || !showsTools ? null : <ProgressLines todos={thread.state.live.countedTodos} helpers={thread.state.live.helpers} thread={thread} />
 
   const cards = (
     <>
