@@ -109,7 +109,10 @@
         /// link monitor stay dead). A node waiting for its first sign-in keeps waiting: people
         /// often finish that in another app.
         public func suspend() async {
-            guard case .running = state else { return await closing?.value }
+            guard case .running = state else {
+                await closing?.value
+                return
+            }
             log("Stopping for the background")
             await stop()
         }
