@@ -4,7 +4,7 @@ const web = '<rootDir>/../Web'
 module.exports = {
   preset: 'jest-expo/ios',
   roots: ['<rootDir>/test'],
-  setupFiles: ['<rootDir>/test/setup.js'],
+  setupFiles: ['<rootDir>/node_modules/react-native-gesture-handler/jestSetup.js', '<rootDir>/test/setup.js'],
   resolver: '<rootDir>/test/resolver.js',
   // The same places metro.config.js says. The phone's own files are the resolver's to give.
   moduleNameMapper: {

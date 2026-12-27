@@ -37,6 +37,9 @@ waits for one of those says to open Usual Bot.
 - **It has its own bundle ID** (`labs.usual.UsualBot.trial`), so it installs beside Usual Bot.
 - **`ios/` isn't committed.** `expo prebuild` makes it from `app.json`.
 
+- **A swipe to the right replies to a message, so going back is a swipe from the edge** in a chat
+  (`fullScreenGestureEnabled`): iOS 26's swipe back from anywhere would take the same movement.
+
 ## Traps
 
 - **iOS sends an `Origin` with a socket**, the gateway's own address, which the gateway may not accept.
@@ -53,6 +56,8 @@ waits for one of those says to open Usual Bot.
 - **A package asked for from `Web/` comes from `Mobile/node_modules`**, or the app would hold two
   Reacts. A new package in the shared files has to be added here too, or stubbed (`src/stubs`).
 - **Metro needs a plain name in `import()`.** Vite takes a computed one; the phone's bundle fails.
+- **A wide table keeps every sideways swipe**, also at its start, where the SwiftUI app replies: the
+  gesture library can't ask a native scroll view where it is. The words around it swipe.
 - **A list row redraws only when `sameRow` says so** (`Message.tsx`): a new field on a row that
   changes what's drawn has to be compared there.
 
@@ -61,4 +66,5 @@ waits for one of those says to open Usual Bot.
 It has run on an iPhone 16 Pro (iOS 27.3, December 2026): signing in, a message, an approval and its reply
 against the tests' fake gateway, the demo's chats on screen, and a published update arriving and
 running at the next launch. Not checked by us: a real gateway,
-how scrolling and the keyboard feel, pictures from a gateway, light mode, VoiceOver.
+how scrolling and the keyboard feel, pictures from a gateway, light mode, VoiceOver (it has no way to
+reply to a Bot's message yet, only to yours). The swipe to reply has been driven by the tests, not by a finger.

@@ -2,10 +2,12 @@ import { useHeaderHeight } from '@react-navigation/elements'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { KeyboardAwareLegendList, useKeyboardChatComposerInset, useKeyboardScrollToEnd } from '@legendapp/list/keyboard'
 import type { LegendListRef } from '@legendapp/list/react-native'
-import { type ComponentRef, useEffect, useMemo, useRef } from 'react'
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import { KeyboardStickyView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { addingQuote, isSameQuote, quoted, quoteOfMessage } from '@/features/composer/quotes'
+import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { profileOf } from '@/model/contact'
 import { useActiveGateway, useThread } from '@/model/react'
 import { useModel } from '@/model/observable'
@@ -15,6 +17,7 @@ import { Bots } from './Lines'
 import { MessageBox } from './MessageBox'
 import { Message } from './Message'
 import { ChatFiles } from './Picture'
+import type { Asked } from './QuoteChips'
 import { type ChatRow, chatRows } from './rows'
 import type { Screens } from './screens'
 import { useTheme } from './theme'
@@ -39,6 +42,20 @@ export function ChatScreen({ route }: NativeStackScreenProps<Screens, 'Chat'>) {
     return () => gateway?.setVisibleContact(null)
   }, [gateway, id])
 
+  const [asked, setAsked] = useState<Asked>({ count: 0, index: 0 })
+  const reply = useCallback(
+    (item: TranscriptItem) => {
+      const said = quoted(item, gateway?.contact(id)?.name ?? '')
+      if (!gateway || !said) return
+      const draft = gateway.drafts.entry(id)
+      const quote = quoteOfMessage(said.author, said.text)
+      const quotes = addingQuote(draft.quotes, quote)
+      draft.setQuotes(quotes)
+      setAsked(({ count }) => ({ count: count + 1, index: quotes.findIndex((other) => isSameQuote(other, quote)) }))
+    },
+    [gateway, id]
+  )
+
   const contact = gateway?.contact(id)
   const files = useMemo(() => (gateway && contact ? { gatewayId: gateway.id, isDemo: gateway.isDemo, profile: profileOf(contact), sessionId: thread?.sessionId ?? null } : null), [gateway, contact, thread?.sessionId])
   if (!gateway || !contact || !thread) return <View style={[styles.screen, { backgroundColor: theme.pane }]} />
@@ -61,7 +78,7 @@ export function ChatScreen({ route }: NativeStackScreenProps<Screens, 'Chat'>) {
             data={rows}
             keyExtractor={(row) => row.key}
             getItemType={(row) => (row.kind === 'item' ? row.item.content.kind : row.kind)}
-            renderItem={({ item }) => <Message row={item} thread={thread} name={contact.name} />}
+            renderItem={({ item }) => <Message row={item} thread={thread} name={contact.name} reply={reply} />}
             estimatedItemSize={160}
             drawDistance={500}
             alignItemsAtEnd
@@ -89,7 +106,7 @@ export function ChatScreen({ route }: NativeStackScreenProps<Screens, 'Chat'>) {
           <KeyboardStickyView style={styles.box} offset={{ closed: 0, opened: insets.bottom }}>
             <View ref={box} onLayout={onComposerLayout} style={{ paddingBottom: insets.bottom + 6 }}>
               <ConnectionNote gateway={gateway} subject={`${contact.name}’s chat`} thread={thread} />
-              <MessageBox name={contact.name} thread={thread} draft={gateway.drafts.entry(id)} onSent={() => void scrollMessageToEnd({ animated: true, closeKeyboard: false })} />
+              <MessageBox name={contact.name} thread={thread} draft={gateway.drafts.entry(id)} asked={asked} onSent={() => void scrollMessageToEnd({ animated: true, closeKeyboard: false })} />
             </View>
           </KeyboardStickyView>
         </View>

@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { StatusBar } from 'expo-status-bar'
 import { useCallback, useEffect, useState } from 'react'
 import { StyleSheet, Text, useColorScheme, View } from 'react-native'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { KeyboardProvider } from 'react-native-keyboard-controller'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import type { AppModel } from '@/model/AppModel'
@@ -38,31 +39,33 @@ export default function App({ app: given }: { app?: AppModel }) {
   }
 
   return (
-    <SafeAreaProvider>
-      <KeyboardProvider>
-        <StatusBar style="auto" />
-        <View
-          style={[styles.app, { backgroundColor: theme.pane }]}
-          onStartShouldSetResponderCapture={() => {
-            noteTouch()
-            return false
-          }}
-        >
-          {app ? (
-            <AppProvider app={app}>
-              <Main onDemo={showDemo} />
-            </AppProvider>
-          ) : (
-            problem !== null && (
-              <View style={styles.problem}>
-                <Text style={{ color: theme.ink, fontSize: 16, textAlign: 'center' }}>{problem}</Text>
-                <Button title="Try Again" onPress={start} />
-              </View>
-            )
-          )}
-        </View>
-      </KeyboardProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={styles.app}>
+      <SafeAreaProvider>
+        <KeyboardProvider>
+          <StatusBar style="auto" />
+          <View
+            style={[styles.app, { backgroundColor: theme.pane }]}
+            onStartShouldSetResponderCapture={() => {
+              noteTouch()
+              return false
+            }}
+          >
+            {app ? (
+              <AppProvider app={app}>
+                <Main onDemo={showDemo} />
+              </AppProvider>
+            ) : (
+              problem !== null && (
+                <View style={styles.problem}>
+                  <Text style={{ color: theme.ink, fontSize: 16, textAlign: 'center' }}>{problem}</Text>
+                  <Button title="Try Again" onPress={start} />
+                </View>
+              )
+            )}
+          </View>
+        </KeyboardProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   )
 }
 
@@ -78,7 +81,8 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
         <Stack.Screen name="Chats" options={{ title: 'Chats' }}>
           {(props) => <ChatList {...props} onDemo={onDemo} />}
         </Stack.Screen>
-        <Stack.Screen name="Chat" component={ChatScreen} options={({ route }) => ({ title: route.params.name, headerBackButtonDisplayMode: 'minimal' })} />
+        {/* Going back is a swipe from the edge: anywhere else, it replies to a message. */}
+        <Stack.Screen name="Chat" component={ChatScreen} options={({ route }) => ({ title: route.params.name, headerBackButtonDisplayMode: 'minimal', fullScreenGestureEnabled: false })} />
       </Stack.Navigator>
     </NavigationContainer>
   )

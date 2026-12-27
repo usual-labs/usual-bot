@@ -9,7 +9,27 @@ for (const name of ['ListFormat', 'PluralRules', 'RelativeTimeFormat', 'Segmente
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default)
 jest.mock('react-native-keyboard-controller', () => require('react-native-keyboard-controller/jest'))
-jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'))
+// What the swipe (SwipeToReply.tsx) asks of these two: their own stand-ins look for a phone as they load.
+jest.mock('react-native-worklets', () => ({ scheduleOnRN: (call, ...given) => call(...given), isWorkletFunction: () => false }))
+jest.mock('react-native-reanimated', () => {
+  const { useRef } = require('react')
+  const { View } = require('react-native')
+  return {
+    __esModule: true,
+    default: { View, createAnimatedComponent: (component) => component },
+    // The gesture library's: its events reach the swipe the plain way here.
+    isSharedValue: () => false,
+    useEvent: () => () => {},
+    useHandler: () => ({ context: {}, doDependenciesDiffer: false }),
+    useComposedEventHandler: () => () => {},
+    setGestureState: () => {},
+    useSharedValue: (value) => useRef({ value }).current,
+    useAnimatedStyle: (style) => style(),
+    useReducedMotion: () => false,
+    withSpring: (value) => value,
+    withTiming: (value) => value
+  }
+})
 // The list and the Markdown view are native; here they're what they'd be given.
 jest.mock('@legendapp/list/keyboard', () => {
   const React = require('react')

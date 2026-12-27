@@ -2,7 +2,8 @@ import { memo, useMemo } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { EnrichedMarkdownText, type MarkdownStyle } from 'react-native-enriched-markdown'
 import { splitAttachments } from '@/model/chat/attachment'
-import { itemText } from '@/model/chat/transcriptItem'
+import { itemText, type TranscriptItem } from '@/model/chat/transcriptItem'
+import { messageParts, quoted } from '@/features/composer/quotes'
 import { messageBlocks } from '@/features/thread/markdownBlocks'
 import { fromRoutine } from '@/model/chat/gatewayTurn'
 import { fileKind } from '@/features/files/fileKind'
@@ -11,10 +12,11 @@ import { Cards, Failure } from './Cards'
 import { Line } from './Lines'
 import { Picture } from './Picture'
 import type { ChatRow } from './rows'
+import { SwipeToReply } from './SwipeToReply'
 import { type Theme, useTheme } from './theme'
 
-/** One line of a chat: a date, a message, or what the Bot is doing. */
-export const Message = memo(function Message({ row, thread, name }: { row: ChatRow; thread: ChatThread; name: string }) {
+/** One line of a chat: a date, a message, or what the Bot is doing. `reply` has to stay the same one: a new one doesn't redraw a row (`sameRow`). */
+export const Message = memo(function Message({ row, thread, name, reply }: { row: ChatRow; thread: ChatThread; name: string; reply: (item: TranscriptItem) => void }) {
   const theme = useTheme()
   if (row.kind === 'cards') return <Cards thread={thread} name={name} />
   if (row.kind === 'failure') return <Failure failure={row.failure} thread={thread} name={name} />
@@ -43,11 +45,10 @@ export const Message = memo(function Message({ row, thread, name }: { row: ChatR
     )
   }
   const { item, date, joinsAbove, joinsBelow } = row
-  return (
-    <View style={{ paddingTop: joinsAbove ? 2 : 10 }}>
-      {date !== undefined && <Text style={[styles.date, { color: theme.secondary }]}>{date}</Text>}
+  const words = (
+    <>
       {item.content.kind === 'user' ? (
-        <Yours text={item.content.text} theme={theme} />
+        <Yours text={item.content.text} theme={theme} onReply={() => reply(item)} />
       ) : item.content.kind === 'assistant' ? (
         <Reply text={item.content.text} theme={theme} joinsAbove={joinsAbove} joinsBelow={joinsBelow} />
       ) : item.content.kind === 'routine' || item.content.kind === 'background' ? (
@@ -61,6 +62,12 @@ export const Message = memo(function Message({ row, thread, name }: { row: ChatR
       ) : (
         <Line content={item.content} />
       )}
+    </>
+  )
+  return (
+    <View style={{ paddingTop: joinsAbove ? 2 : 10 }}>
+      {date !== undefined && <Text style={[styles.date, { color: theme.secondary }]}>{date}</Text>}
+      {quoted(item, name) === null ? words : <SwipeToReply onReply={() => reply(item)}>{words}</SwipeToReply>}
     </View>
   )
 }, sameRow)
@@ -83,7 +90,8 @@ function sameRow({ row: a }: { row: ChatRow }, { row: b }: { row: ChatRow }): bo
   return a.item === b.item && a.date === b.date && a.joinsAbove === b.joinsAbove && a.joinsBelow === b.joinsBelow
 }
 
-function Yours({ text: raw, theme }: { text: string; theme: Theme }) {
+/** Your message: its files, then what it quotes, each quote with what you said to it. `onReply` is for VoiceOver, which can't swipe a row. */
+function Yours({ text: raw, theme, onReply }: { text: string; theme: Theme; onReply?: () => void }) {
   const { text, attachments } = splitAttachments(raw)
   return (
     <View style={styles.yours}>
@@ -92,14 +100,26 @@ function Yours({ text: raw, theme }: { text: string; theme: Theme }) {
       ))}
       {text.trim() !== '' && (
         <View style={[styles.bubble, { backgroundColor: theme.userBubble }]}>
-          <Text style={[styles.text, { color: theme.userInk }]} selectable>
-            {text.trim()}
-          </Text>
+          {messageParts(text.trim()).map((part, index) =>
+            part.kind === 'quote' ? (
+              <View key={index} style={[styles.quote, { borderColor: `${theme.userInk}59` }]}>
+                <Text style={{ fontSize: 13, lineHeight: 18, color: `${theme.userInk}b3` }} numberOfLines={2}>
+                  {part.text}
+                </Text>
+              </View>
+            ) : (
+              <Text key={index} style={[styles.text, { color: theme.userInk }]} selectable accessibilityActions={onReply && replyAction} onAccessibilityAction={onReply}>
+                {part.text}
+              </Text>
+            )
+          )}
         </View>
       )}
     </View>
   )
 }
+
+const replyAction = [{ name: 'reply', label: 'Reply' }]
 
 function Reply({ text, theme, joinsAbove = false, joinsBelow = false, isWriting = false }: { text: string; theme: Theme; joinsAbove?: boolean; joinsBelow?: boolean; isWriting?: boolean }) {
   const style = useMemo(() => markdownStyle(theme), [theme])
@@ -169,7 +189,8 @@ const styles = StyleSheet.create({
   working: { textAlign: 'left', paddingTop: 12 },
   yours: { alignItems: 'flex-end', gap: 6, paddingLeft: 56 },
   unsent: { paddingTop: 10, gap: 4 },
-  bubble: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
+  bubble: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9, gap: 6 },
+  quote: { borderLeftWidth: 2, paddingLeft: 8 },
   text: { fontSize: 17, lineHeight: 23 },
   reply: { alignSelf: 'flex-start', maxWidth: '100%', borderTopRightRadius: 18, borderBottomRightRadius: 18, paddingHorizontal: 14, paddingVertical: 9, gap: 8 },
   file: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, maxWidth: 260 },

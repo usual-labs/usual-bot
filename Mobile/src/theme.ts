@@ -9,6 +9,8 @@ const light = {
   ink: '#111111',
   secondary: '#5c5c5c',
   codeFill: '#fafafa',
+  /** A quote on the message box, whose glass takes the colour behind it (`Theme.cardOnGlass`). */
+  chip: 'rgba(17, 17, 17, 0.07)',
   userBubble: '#1c1c1c',
   userInk: '#ffffff',
   border: '#e6e6e6',
@@ -26,6 +28,7 @@ export const darkTheme: typeof light = {
   ink: '#f0f0f0',
   secondary: '#9e9e9e',
   codeFill: '#1a1a1a',
+  chip: 'rgba(240, 240, 240, 0.1)',
   userBubble: '#3a3a3a',
   userInk: '#ffffff',
   border: '#2e2e2e',
