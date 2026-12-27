@@ -13,8 +13,18 @@ import { type DemoPluginState, gatewayCheckup } from '@/model/checkup/GatewayChe
 import { demoMainBotSends } from '@/model/mainBot'
 import { modelSetup } from '@/model/setup/modelSetup'
 import { showModelSetupDemo } from '@/model/setup/modelSetupDemo'
+import { allBotsVoice, voiceBots } from '@/model/voice/allBotsVoice'
 
 type Step = [pause: number, type: string, payload: Record<string, unknown>]
+
+registerDemo((model) => {
+  // Atlas and Ops speak with Sonia; the others keep Hermes's Edge Aria.
+  const voice = allBotsVoice(model)
+  for (const { profile } of voiceBots(model).bots) {
+    const sonia = profile === 'atlas' || profile === 'ops'
+    voice.demoConfigs[profile] = { provider: 'edge', voices: { edge: sonia ? 'en-GB-SoniaNeural' : 'en-US-AriaNeural' }, stt: null }
+  }
+})
 
 registerDemo((model, context) => {
   showModelSetupDemo(modelSetup(model), demoProviders(context.now), context.flags.has('demo-no-model'))

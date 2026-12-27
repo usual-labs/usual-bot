@@ -6,6 +6,7 @@
 import { errorWords } from '@/gateway/errors'
 import type { Link } from '@/gateway/link'
 import { installUsualPluginInto } from '@/model/checkup/usualPluginInstall'
+import { allBotsVoice } from '@/model/voice/allBotsVoice'
 import { type Contact, makeContact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { BotMetaWrite } from '@/model/roster/botMetaWrite'
@@ -62,13 +63,14 @@ export async function createBot(model: GatewayModel, name: BotName, about: strin
     }
     canReply = (await BotProfiles.canReply(rpc, profile)) ?? true
     // In the background: Hermes clones the plugin for it, which can take a while.
-    void installPluginInto(model, profile, rpc)
+    void installPluginInto(model, profile, rpc).then(() => giveSharedVoice(model, contact))
   }
   if (picture && !pictureFailed) {
     contact = { ...contact, picture: { revision: -1, isPhoto: true } }
     model.pictures.show(picture, contact.id)
   }
   listNewBot(model, contact)
+  if (model.isDemo) void giveSharedVoice(model, contact)
   return { id: contact.id, canReply, pictureFailed }
 }
 
@@ -91,6 +93,13 @@ export function listNewBot(model: GatewayModel, contact: Contact) {
 export async function installPluginInto(model: GatewayModel, profile: string, rpc: Link) {
   if (model.plugin.phase !== 'ready' || model.plugin.needsUpdate) return
   if (model.http) await installUsualPluginInto(rpc, model.http, [profile]).catch(() => undefined)
+}
+
+/** A new Bot speaks and hears as the others do (Settings › Voice). A failed write leaves it listed there as different. */
+async function giveSharedVoice(model: GatewayModel, contact: Contact) {
+  const voice = allBotsVoice(model)
+  if (!voice.isLoaded) await voice.refresh()
+  await voice.applyShared({ profile: profileOf(contact), name: contact.name })
 }
 
 /** Renames a Bot everywhere it shows, in every app. Only its name changes: its profile, and so its chats, routines and settings, stay as they are. */

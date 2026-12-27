@@ -15,6 +15,12 @@ import type { VoiceLiveStatus } from '@/model/voice/voiceLive'
 /** `''` is Automatic, `gateway` the Bot's own speech-to-text and text-to-speech on Hermes, `gpt-live` OpenAI's full-duplex voice. */
 export type CallEngineChoice = '' | 'gateway' | 'gpt-live'
 
+export const callEngines: Array<{ value: CallEngineChoice; label: string }> = [
+  { value: '', label: 'Automatic' },
+  { value: 'gateway', label: 'Gateway' },
+  { value: 'gpt-live', label: 'GPT-Live' }
+]
+
 /** Which engine a call runs on; `unavailable` says why the chosen one can't run, rather than using another. */
 export type CallEngine = { kind: 'gateway' } | { kind: 'gptLive' } | { kind: 'unavailable'; problem: string }
 
