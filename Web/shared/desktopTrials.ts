@@ -36,9 +36,39 @@ export interface DesktopGlance {
   signedIn: boolean
   online: boolean
   /** What waits on you, and which Bots are working: a chat's address in the page and a line for it. */
-  waiting: Array<{ path: string; name: string; title: string }>
+  waiting: DesktopWaitingRow[]
   working: Array<{ path: string; name: string; title: string }>
 }
+
+/** One thing that waits on you, for the menu bar item to answer in place. */
+export interface DesktopWaitingRow {
+  id: string
+  path: string
+  name: string
+  title: string
+  /** The command an approval is for, or what to know before acting. Only in the menu, never in the widget's file. */
+  detail?: string
+  action: 'approve' | 'retry' | 'open'
+}
+
+export interface DesktopWaitingAnswer {
+  id: string
+  choice: 'once' | 'deny' | 'retry'
+}
+
+/** Quick Message's key in any app (Desktop/src/mac/quickKey.ts), for Settings › General. */
+export interface DesktopQuickKey {
+  /** The key macOS gave the app, "⌥Space"; `null` while it's off or taken. */
+  label: string | null
+  isOn: boolean
+  problem: string | null
+}
+
+export type DesktopQuickKeyChange =
+  /** The recorder has the keyboard: the key is given up meanwhile. `keep` ends it with no new key. */
+  | { to: 'recording' | 'keep' | 'off' | 'default' }
+  /** Electron's spelling, such as `Control+Alt+B`, and the menu's. */
+  | { to: 'combo'; accelerator: string; label: string }
 
 /** What another part of macOS handed the app: the Share menu, or a Shortcut. */
 export interface DesktopIncoming {
@@ -58,6 +88,27 @@ export interface DesktopExtras {
   extensions: string[]
   /** The folder the app and its extensions share, which only an app signed with a certificate has. */
   shared: boolean
+}
+
+/** Settings › Privacy's lock (Desktop/src/mac/appLock.ts), the app's own: a page only covers itself and asks. */
+export interface DesktopLock {
+  isOn: boolean
+  delay: DesktopLockDelay
+  isLocked: boolean
+  /** macOS is asking for Touch ID or the password now. */
+  isAsking: boolean
+  method: 'touchID' | 'password'
+  /** This Mac has a login password; without one, Unlock opens without asking. */
+  canAsk: boolean
+}
+
+/** Seconds away before it locks. */
+export type DesktopLockDelay = 0 | 60 | 900 | 3600
+
+export interface DesktopLockChange {
+  /** Turning it off asks first. */
+  isOn?: boolean
+  delay?: DesktopLockDelay
 }
 
 export type DesktopUpdate =
@@ -99,18 +150,39 @@ export interface DesktopTrials {
   open(path: string): void
   onOpen(handler: (path: string) => void): Stop
 
+  /** Quick Message's key. An app from before it could be chosen has none. */
+  readonly quickKey?: {
+    read(): Promise<DesktopQuickKey | null>
+    change(change: DesktopQuickKeyChange): Promise<DesktopQuickKey | null>
+  }
+
   // Push to talk in other apps
+  /** The key the app hears, and whether macOS lets it. */
+  talkKey?(): Promise<{ key: DesktopTalkKey | null; status: DesktopTalkStatus }>
   chooseTalkKey(key: DesktopTalkKey | null): Promise<DesktopTalkStatus>
   onTalk(handler: (step: 'begin' | 'release' | 'cancel') => void): Stop
   /** The pill shows while there's something to say; the page isn't slowed down meanwhile. */
   setTalking(on: boolean): void
 
+  // Settings › Privacy's lock. An app from before it has none.
+  readonly lock?: {
+    /** As the page started, so a locked window never draws a chat. */
+    readonly atStart: DesktopLock | null
+    onChange(handler: (lock: DesktopLock) => void): Stop
+    change(change: DesktopLockChange): Promise<DesktopLock | null>
+    unlock(): Promise<boolean>
+  }
+
   // Around the app
   setGlance(glance: DesktopGlance): void
+  /** Answered from the menu bar item. */
+  onAnswer?(handler: (answer: DesktopWaitingAnswer) => void): Stop
   /** The page is ready for what was shared, now and later. */
   onIncoming(handler: (item: DesktopIncoming) => void): Stop
   extras(): Promise<DesktopExtras>
   setOpensAtLogin(on: boolean): Promise<DesktopExtras>
+  /** System Settings › General › Login Items. */
+  showLoginItems?(): void
   update(): Promise<DesktopUpdate>
   checkForUpdate(): void
   installUpdate(): void

@@ -5,7 +5,7 @@
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { DesktopBridge } from '../../Web/shared/desktop.js'
-import type { DesktopTrials, DesktopWindowKind } from '../../Web/shared/desktopTrials.js'
+import type { DesktopLock, DesktopTrials, DesktopWindowKind } from '../../Web/shared/desktopTrials.js'
 
 function listen<T>(channel: string, handler: (value: T) => void): () => void {
   const listener = (_event: IpcRendererEvent, value: T) => handler(value)
@@ -35,10 +35,22 @@ const trials: DesktopTrials = {
   allow: (permission) => ipcRenderer.invoke('desktop:allow', permission),
   open: (path) => ipcRenderer.send('desktop:open', path),
   onOpen: (handler) => listen('desktop:open', handler),
+  quickKey: {
+    read: () => ipcRenderer.invoke('desktop:quick-key'),
+    change: (change) => ipcRenderer.invoke('desktop:quick-key-change', change)
+  },
+  talkKey: () => ipcRenderer.invoke('desktop:talk-state'),
   chooseTalkKey: (key) => ipcRenderer.invoke('desktop:talk-key', key),
   onTalk: (handler) => listen('desktop:talk', handler),
   setTalking: (on) => ipcRenderer.send('desktop:talking', on),
+  lock: {
+    atStart: ipcRenderer.sendSync('desktop:lock-now') as DesktopLock | null,
+    onChange: (handler) => listen('desktop:lock', handler),
+    change: (change) => ipcRenderer.invoke('desktop:lock-change', change),
+    unlock: () => ipcRenderer.invoke('desktop:unlock')
+  },
   setGlance: (glance) => ipcRenderer.send('desktop:glance', glance),
+  onAnswer: (handler) => listen('desktop:answer', handler),
   onIncoming: (handler) => {
     const stop = listen('desktop:incoming', handler)
     ipcRenderer.send('desktop:incoming-ready')
@@ -46,6 +58,7 @@ const trials: DesktopTrials = {
   },
   extras: () => ipcRenderer.invoke('desktop:extras'),
   setOpensAtLogin: (on) => ipcRenderer.invoke('desktop:login', on),
+  showLoginItems: () => ipcRenderer.send('desktop:login-items'),
   update: () => ipcRenderer.invoke('desktop:update'),
   checkForUpdate: () => ipcRenderer.send('desktop:update-check'),
   installUpdate: () => ipcRenderer.send('desktop:update-install'),
@@ -63,6 +76,13 @@ const bridge: DesktopBridge = {
   closeNotification: (tag) => ipcRenderer.send('desktop:close-notification', tag),
   onNotificationClick: (handler) => listen('desktop:notification-click', handler),
   onTitleBar: (handler) => listen('desktop:title-bar', handler),
+  zoom: {
+    // Desktop/src/zoom.ts's: a sandboxed preload can't load another file.
+    steps: [0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2],
+    read: () => ipcRenderer.invoke('desktop:zoom'),
+    choose: (step) => ipcRenderer.send('desktop:zoom-choose', step),
+    onChange: (handler) => listen('desktop:zoomed', handler)
+  },
   keychainWaiting: () => ipcRenderer.invoke('desktop:keychain-waiting'),
   onKeychainWaiting: (handler) => listen('desktop:keychain-waiting', handler),
   relaunch: () => ipcRenderer.send('desktop:relaunch'),

@@ -8,6 +8,7 @@ import type { DesktopMenuChoice, DesktopMenuState } from '@shared/desktop'
 import type { MenuEntry } from '@/components/menu'
 import { openSheets } from '@/components/sheets'
 import type { ShortcutId } from '@/features/shell/keyboard'
+import { appLock } from '@/lib/appLock'
 import { desktop } from '@/lib/desktop'
 
 /** An open picture or table, which takes View's zoom from the window. */
@@ -33,7 +34,9 @@ export class PageMenu {
   private waiting = false
 
   constructor(private readonly send: ((state: DesktopMenuState) => void) | null) {
-    if (send) openSheets.subscribe(() => this.changed())
+    if (!send) return
+    openSheets.subscribe(() => this.changed())
+    appLock.subscribe(() => this.changed())
   }
 
   setListening(id: ShortcutId, on: boolean) {
@@ -71,7 +74,7 @@ export class PageMenu {
 
   get state(): DesktopMenuState {
     // Shortcuts wait for a sheet over the page to close, so the menu's items do too.
-    const covered = openSheets.count > 0
+    const covered = openSheets.count > 0 || appLock.isLocked
     const listening = covered ? [] : [...this.listening]
     return {
       on: listening,
@@ -85,6 +88,7 @@ export class PageMenu {
 
   /** A choice from the menu bar that isn't a shortcut. `false` when it's one, for the caller to run. */
   picked(command: string): boolean {
+    if (appLock.isLocked) return true
     const [kind, rest] = [command.slice(0, command.indexOf(':')), command.slice(command.indexOf(':') + 1)]
     if (kind === 'zoom') {
       const zoom = this.zooms[this.zooms.length - 1]

@@ -1,5 +1,5 @@
 import { app, globalShortcut } from 'electron'
-import type { DesktopGlance } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopGlance, DesktopQuickKey, DesktopQuickKeyChange } from '../../../Web/shared/desktopTrials.js'
 import { watch } from '../../../Web/src/model/watch/watch.js'
 import type { Bundled } from '../bundled.js'
 import type { PageIPC } from '../fromPage.js'
@@ -7,11 +7,14 @@ import type { SettingsFile } from '../settings.js'
 import type { TrialsDesk } from '../trials/desk.js'
 import type { Windows } from '../windows.js'
 import { Extras } from './extras.js'
-import { glanceFrom, noGlance } from './glance.js'
+import { glanceFrom, noGlance, widgetGlance } from './glance.js'
 import { Grabs } from './grabs.js'
 import { Helper } from './helper.js'
 import { talkKeyLabels } from './holdTimer.js'
+import { readLockOwner, startLock } from './lockDesk.js'
+import type { Sealer } from './lockFile.js'
 import { MenuBarItem } from './menuBarItem.js'
+import { QuickKey } from './quickKey.js'
 import { QuickPanel } from './quickPanel.js'
 import { Talk } from './talk.js'
 
@@ -23,8 +26,21 @@ export interface MacParts {
   openPath: (path: string) => void
 }
 
-/** What the Mac has around the window: the ⌥Space panel, push to talk, the menu bar item and Apple's extras. */
-export function startMac(options: { windows: Windows; settings: SettingsFile; ipc: PageIPC; bundled: Bundled; origin: string; preload: string; trials: () => TrialsDesk | null; quiet: boolean }): MacParts {
+export interface MacOptions {
+  windows: Windows
+  settings: SettingsFile
+  ipc: PageIPC
+  bundled: Bundled
+  origin: string
+  preload: string
+  /** Where the app lock's setting is kept, sealed with the Keychain; `null` for the demo and the smoke test. */
+  lock: { path: string; keychain: Sealer | null }
+  trials: () => TrialsDesk | null
+  quiet: boolean
+}
+
+/** What the Mac has around the window: the lock, the ⌥Space panel, push to talk, the menu bar item and Apple's extras. */
+export function startMac(options: MacOptions): MacParts {
   const { windows, settings, ipc, origin, preload } = options
   const page = { origin, preload }
   let glance: DesktopGlance = noGlance
@@ -32,14 +48,32 @@ export function startMac(options: { windows: Windows; settings: SettingsFile; ip
   const helper: Helper = new Helper(
     (reply) => talk.heard(reply),
     () => {
-      takePanelKey()
+      void readLockOwner(lock, helper)
+      void quickKey.take()
       void talk.watchKey()
     }
   )
-  const panel = new QuickPanel(windows, page, helper, ipc)
-  const takePanelKey = () => void panel.takeKey().then(() => refresh())
-  const talk = new Talk(ipc, windows, page, helper, settings, () => refresh())
-  new Grabs(ipc, helper, panel, settings, (permission) => {
+  const lock = startLock({ ipc, helper, ...options.lock, panelIsOpen: () => panel.isOpen, changed: () => refresh() })
+  const panel: QuickPanel = new QuickPanel(windows, page, helper, ipc, () => lock, () => quickKey.label)
+  const quickKey: QuickKey = new QuickKey(
+    {
+      register: (accelerator) => globalShortcut.register(accelerator, () => panel.toggle()),
+      unregister: (accelerator) => globalShortcut.unregister(accelerator),
+      optionSpaceTaken: async () => (await helper.ask('optionSpace'))?.optionSpaceTaken ?? false
+    },
+    settings,
+    () => {
+      watch('panel.key', { key: quickKey.label ?? 'none', problem: quickKey.problem !== null })
+      refresh()
+    }
+  )
+  ipc.handle<DesktopQuickKey | null>('desktop:quick-key', null, () => quickKey.state)
+  ipc.handle<DesktopQuickKey | null>('desktop:quick-key-change', null, async (change) => {
+    if (!options.quiet && change && typeof change === 'object') await quickKey.change(change as DesktopQuickKeyChange)
+    return quickKey.state
+  })
+  const talk: Talk = new Talk(ipc, windows, page, helper, settings, () => lock, () => grabs.askOnce('inputMonitoring'), () => refresh())
+  const grabs: Grabs = new Grabs(ipc, helper, panel, settings, (permission) => {
     if (permission === 'inputMonitoring') talk.checkAgain()
   })
   const openPath = (path: string) => {
@@ -54,25 +88,35 @@ export function startMac(options: { windows: Windows; settings: SettingsFile; ip
   ipc.on('desktop:open', (path) => typeof path === 'string' && openPath(path))
 
   // The smoke test shares the Mac with whoever uses it: no keys, no menu bar item, no helper.
+  const command = (name: string) => {
+    windows.reveal()
+    windows.mainContents?.send('desktop:command', name)
+  }
   const item = options.quiet
     ? null
     : new MenuBarItem({
         openPath,
+        answer: (answer) => {
+          watch('menubar.answered', { choice: answer.choice })
+          windows.mainContents?.send('desktop:answer', answer)
+        },
+        unlock: () => void lock.unlock(),
         showPanel: () => panel.show(),
         showApp: () => void windows.reveal(),
-        openTrials: () => windows.openTrials(),
+        showSettings: () => command('settings'),
+        reportProblem: () => command('reportProblem'),
         mark: () => options.trials()?.mark()
       })
   const refresh = () => {
     const { key, status } = talk
-    const hold = key === null ? null : status === 'watching' ? `Hold ${talkKeyLabels[key]} to Talk` : status === 'needsPermission' ? 'Hold to Talk needs Input Monitoring, in Trials' : null
-    item?.show({ glance, panelKey: panel.key, talk: hold, trial: options.trials()?.running ?? null })
+    const hold = key === null ? null : status === 'watching' ? `Hold ${talkKeyLabels[key]} to Talk` : status === 'needsPermission' ? 'Hold to Talk needs Input Monitoring, in Settings' : null
+    item?.show({ glance, isLocked: lock.isLocked, panelKey: quickKey.label, talk: hold, trial: options.trials()?.running ?? null })
   }
   ipc.on('desktop:glance', (raw) => {
     glance = glanceFrom(raw)
     watch('glance', { waiting: glance.waiting.length, working: glance.working.length, online: glance.online })
     refresh()
-    extras.share(glance)
+    extras.share(widgetGlance(glance))
   })
 
   refresh()
@@ -82,8 +126,8 @@ export function startMac(options: { windows: Windows; settings: SettingsFile; ip
     setTimeout(() => panel.prepare(), 5_000)
     app.on('did-become-active', () => {
       talk.checkAgain()
-      // Only once it had to settle for the other key.
-      if (panel.key !== '⌥Space') takePanelKey()
+      // Only once it had to settle for another key.
+      if (!quickKey.settled) void quickKey.take()
     })
     app.on('will-quit', () => {
       globalShortcut.unregisterAll()

@@ -190,7 +190,7 @@ export class NotificationCenter extends Observable {
   private modelChanged() {
     const model = this.model
     if (!model) return
-    const presence = presenceOf({ visible: model.visibleContactId, focused: model.isFocused, idleSeconds: 0 })
+    const presence = presenceOf({ visible: model.visibleContactId, focused: model.isFocused && !model.isUserAway, idleSeconds: 0 })
     const key = JSON.stringify(presence)
     if (key !== this.lastPresence) {
       this.lastPresence = key
@@ -240,7 +240,7 @@ export class NotificationCenter extends Observable {
       pushActive:
         this.device?.gatewayId === gatewayId &&
         !this.device.isDemo &&
-        this.device.pushesNow(presenceOf({ visible: null, focused: this.model?.isFocused ?? false, idleSeconds: idleSeconds() }).active),
+        this.device.pushesNow(presenceOf({ visible: null, focused: (this.model?.isFocused && !this.model.isUserAway) ?? false, idleSeconds: idleSeconds() }).active),
       // Usual Bot Desktop's window can show behind another app: it notifies as the Mac app does, unless it's in front.
       pageVisible: typeof document === 'undefined' || (document.visibilityState === 'visible' && (!desktop || document.hasFocus())),
       canNotify: this.platform.permission() === 'granted'
@@ -344,7 +344,7 @@ export class NotificationCenter extends Observable {
 export function presenceInputs(model: GatewayModel): PresenceInputs {
   const names: Record<string, string> = {}
   for (const contact of [...model.contacts, ...model.hiddenBots]) names[contact.id] = contact.name
-  return { visible: model.visibleContactId, focused: model.isFocused, idleSeconds: idleSeconds(), names }
+  return { visible: model.visibleContactId, focused: model.isFocused && !model.isUserAway, idleSeconds: idleSeconds(), names }
 }
 
 /** `PUT /presence` on the gateway's plugin; as the page goes, a request that outlives it. */

@@ -7,9 +7,9 @@ import { attachmentsFrom } from '@/features/composer/attachments'
 import { chatPreferences } from '@/features/settings/chatPreferences'
 import { contactPath } from '@/features/shell/routes'
 import { type FromMain, openDesk, type ToMain } from '@/features/trials/desk'
-import { glanceOf, panelState } from '@/features/trials/glance'
+import { answerWaiting, glanceOf, panelState } from '@/features/trials/glance'
 import { quickSend } from '@/features/trials/quickSend'
-import { talkKey } from '@/features/trials/talkKeys'
+import { matchTalkKeys, talkKey } from '@/features/trials/talkKeys'
 import type { AppModel } from '@/model/AppModel'
 import type { Contact } from '@/model/contact'
 import type { SharedItem } from '@/model/share/shared'
@@ -106,6 +106,7 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
     const { phase, recipientName, words, listeningProblem } = talk
     desk.say({ to: 'others', is: 'pill', pill: { phase, recipientName, words, listeningProblem, levels: talk.levels.slice(-40), keyName: talkKey.get()?.shortLabel ?? '' } })
   }
+  matchTalkKeys(bridge)
   let phase = talk.phase.kind
   stops.push(
     talk.subscribe(() => {
@@ -115,12 +116,7 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
       watch('talk.phase', { phase, chars: talk.words.length })
       bridge.setTalking(phase !== 'idle')
     }),
-    bridge.onTalk((step) => {
-      // The page's own push to talk hears the same key while this window has the keyboard.
-      const code = talkKey.get()?.code
-      if (step === 'begin' && code && document.hasFocus() && pushToTalkChoices.key === code) return
-      talk[step]()
-    }),
+    bridge.onTalk((step) => talk[step]()),
     () => talk.cancel()
   )
 
@@ -184,6 +180,7 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
     stops.push(made.subscribe(tellTrials))
     tellTrials()
   })
+  if (bridge.onAnswer) stops.push(bridge.onAnswer((answer) => watch('waiting.answered', { from: 'menubar', choice: answer.choice, found: answerWaiting(app, answer) })))
   stops.push(bridge.onMark(() => trials?.mark()), bridge.onOpen(navigate), bridge.onIncoming(incoming))
   tellPanel()
 

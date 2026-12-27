@@ -44,20 +44,34 @@ export function SettingsPicker({
   value,
   choices,
   onChange,
-  disabled
+  disabled,
+  note
 }: {
   label: string
   value: string
   choices: PickerChoice[]
   onChange: (value: string) => void
   disabled?: boolean
+  /** A line under the label, for what the choice changes. */
+  note?: ReactNode
 }) {
   const id = useId()
   const shown = choices.some((choice) => choice.value === value) ? value : (choices[0]?.value ?? '')
   return (
-    <SettingsRow label={<label id={id}>{label}</label>}>
+    <SettingsRow
+      label={
+        <span className="flex flex-col gap-0.5">
+          <label id={id}>{label}</label>
+          {note && (
+            <span id={`${id}-note`} className="text-[12px] leading-snug text-secondary-ink">
+              {note}
+            </span>
+          )}
+        </span>
+      }
+    >
       <Select value={shown || none} onValueChange={(next) => onChange(next === none ? '' : next)} disabled={disabled}>
-        <SelectTrigger size="sm" aria-labelledby={id} className="max-w-[60%] border-none bg-transparent shadow-none hover:bg-selection">
+        <SelectTrigger size="sm" aria-labelledby={id} aria-describedby={note ? `${id}-note` : undefined} className="max-w-[60%] border-none bg-transparent shadow-none hover:bg-selection">
           <SelectValue />
         </SelectTrigger>
         <SelectContent align="end">

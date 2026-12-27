@@ -7,9 +7,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { SendToSheet } from '@/features/installed/SendToSheet'
 import { contactPath } from '@/features/shell/routes'
+import { quickRecipient } from '@/features/trials/quickRecipient'
 import { runMainDesk } from '@/features/trials/mainDesk'
 import { desktopTrials } from '@/lib/desktop'
 import { useActiveGateway, useApp } from '@/model/react'
+import { pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 import type { SharedItem } from '@/model/share/shared'
 import { watchChats } from '@/model/watch/chatWatch'
 import { watchApp } from '@/model/watch/gatewayWatch'
@@ -26,6 +28,7 @@ export default function DesktopHosts() {
   const [shared, setShared] = useState<SharedItem | null>(null)
 
   useEffect(() => {
+    pushToTalkChoices.lastRecipient = quickRecipient.get
     const stops = [watchApp(app), watchChats(app), watchVoice()]
     if (desktopTrials?.window === 'main') stops.push(runMainDesk({ bridge: desktopTrials, app, navigate: (path) => void go.current(path), choose: setShared }))
     return () => stops.forEach((stop) => stop())

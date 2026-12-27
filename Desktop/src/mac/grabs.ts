@@ -73,6 +73,11 @@ export class Grabs {
     }
   }
 
+  /** Has macOS ask if it never has; choosing a key again doesn't open System Settings. */
+  async askOnce(permission: DesktopPermission) {
+    if (!this.settings.get().asked?.includes(permission)) await this.allow(permission)
+  }
+
   /** Has macOS ask the first time; after that only System Settings can change the answer. */
   async allow(permission: DesktopPermission): Promise<boolean> {
     const asked = this.settings.get().asked ?? []

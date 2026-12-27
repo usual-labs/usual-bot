@@ -12,6 +12,7 @@ import { TrialsWindow } from '@/features/trials/TrialsWindow'
 import type { AppModel } from '@/model/AppModel'
 import { Observable } from '@/model/observable'
 import { AppProvider } from '@/model/react'
+import { sidebarWaitingRows } from '@/model/sidebar/waiting'
 import { macTrials } from '@/model/watch/macTrials'
 import { noMeasures } from '@/model/watch/trials'
 import type { AppInfo } from '@shared/api'
@@ -42,6 +43,7 @@ function fakeBridge(window: DesktopTrials['window'] = 'main') {
     onOpen: on('open'),
     onIncoming: on('incoming'),
     onTalk: on('talk'),
+    onAnswer: on('answer'),
     onPanel: on('panel'),
     onUpdate: on('update'),
     ...Object.fromEntries(['writeRuns', 'setRunning', 'setGlance', 'setTalking', 'open', 'closePanel', 'sizePanel', 'panelDrawn', 'showLog'].map((name) => [name, (value: unknown) => did.push([name, value])]))
@@ -212,5 +214,21 @@ describe('the record', () => {
   it('has the plan’s numbers, in plain words', () => {
     expect(macTrials.map((trial) => trial.number)).toEqual([3, 10, 11, 12, 13, 14])
     for (const trial of macTrials) for (const words of [trial.title, trial.passes, trial.waitsFor ?? '', ...trial.steps]) expect(words).not.toMatch(/['"—]/)
+  })
+})
+
+describe('what waits, answered from the menu bar', () => {
+  it('goes to the Bot that asked, once', async () => {
+    const { app, last, fire } = startDesk()
+    const waiting = () => (last('setGlance') as DesktopGlance).waiting
+    const approval = waiting().find((row) => row.action === 'approve')!
+    expect(approval.detail).toBeTruthy()
+    const { length } = sidebarWaitingRows(app.active!, false)
+    fire('answer', { id: approval.id, choice: 'deny' })
+    await until(() => waiting().every((row) => row.id !== approval.id), 'the row to go')
+    expect(sidebarWaitingRows(app.active!, false)).toHaveLength(length - 1)
+    // Pressed again in a menu that was already open.
+    fire('answer', { id: approval.id, choice: 'once' })
+    expect(sidebarWaitingRows(app.active!, false)).toHaveLength(length - 1)
   })
 })

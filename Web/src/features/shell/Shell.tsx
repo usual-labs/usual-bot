@@ -47,7 +47,9 @@ import { PhoneList } from '@/features/sidebar/PhoneList'
 import { Sidebar } from '@/features/sidebar/Sidebar'
 import { useSidebarSize } from '@/features/sidebar/useSidebarSize'
 import { unreadFilterShows, useUnreadOnly } from '@/model/sidebar/unread'
+import { appLock } from '@/lib/appLock'
 import type { AppModel } from '@/model/AppModel'
+import { watchAway } from '@/model/gateway/away'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useActiveGateway, useApp } from '@/model/react'
 import './shell.css'
@@ -81,6 +83,13 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
     watch.start()
     return () => watch.stop()
   }, [watch])
+
+  // The app lock covers the page: nothing beneath it counts as read.
+  useEffect(() => {
+    const away = watchAway(gateway, () => appLock.isLocked)
+    const stops = [appLock.subscribe(away.look), away.stop]
+    return () => stops.forEach((stop) => stop())
+  }, [gateway])
 
   const base = underneath(route, location.state)
   const onGateway = routeGatewayId(base) === gateway.id

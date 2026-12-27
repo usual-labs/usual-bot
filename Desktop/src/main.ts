@@ -109,7 +109,7 @@ async function run(log: LogFile) {
   const ipc = new PageIPC(door.origin)
   startPageLog(ipc, log, (contents) => all.kindOf(contents), () => all.mainContents)
   let trials: TrialsDesk | null = null
-  const mac = startMac({ windows: all, settings, ipc, bundled, origin: door.origin, preload, trials: () => trials, quiet: launch.hidden })
+  const mac = startMac({ windows: all, settings, ipc, bundled, origin: door.origin, preload, lock: { path: join(app.getPath('userData'), 'lock.json'), keychain }, trials: () => trials, quiet: launch.hidden })
   trials = new TrialsDesk(ipc, new RunsFile(join(app.getPath('userData'), 'trials.json')), () => all.mainContents, mac.refresh, !launch.hidden)
   const updates = new Updates(
     ipc,
@@ -120,6 +120,8 @@ async function run(log: LogFile) {
     () => (all.quitting = true)
   )
   startHandOff(ipc)
+  ipc.handle('desktop:zoom', 1, () => all.zoom)
+  ipc.on('desktop:zoom-choose', (step) => typeof step === 'number' && all.setZoom(step))
   startBridge({ origin: door.origin, hidden: launch.hidden, keychain, reveal: (window) => all.reveal(window) })
   const loadScreensFrom = (page: string | null) => {
     door.page = page

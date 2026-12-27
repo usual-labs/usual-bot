@@ -79,6 +79,8 @@ export class GatewayModel extends Observable {
   answering: { id: string; done: Promise<void> } | null = null
   /** A chat to open, from a notification or a Bot renamed while on screen. The view takes it (`takeRequest`). */
   requestedContactId: string | null = null
+  /** You've stepped away from this page, though it may still be in front (away.ts). */
+  isUserAway = false
   /** The tab is showing: the chat on screen counts as read. */
   isPageVisible = page.isVisible
   /** You're at the page (shown and focused): `client.activity` names the chat on screen. */
@@ -417,9 +419,21 @@ export class GatewayModel extends Observable {
     return id
   }
 
-  /** Whether a chat is on screen: not while the tab is hidden, so it isn't read just because it was open when you left. */
+  /**
+   * Whether a chat is on screen and you're reading it: not while the tab is hidden or you've stepped
+   * away from it, so it isn't read just because it was open when you left.
+   */
   isShown(id: string): boolean {
-    return this.isPageVisible && id === this.visibleContactId
+    return this.isPageVisible && !this.isUserAway && id === this.visibleContactId
+  }
+
+  /** @internal You left the page in front and went, or came back (away.ts). */
+  setUserAway(away: boolean) {
+    if (away === this.isUserAway) return
+    this.isUserAway = away
+    this.showVisibleChat()
+    this.reportActivity()
+    this.changed()
   }
 
   /**

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it, mock } from 'node:test'
 import { bundledFrom } from '../src/bundled.js'
-import { glanceFrom, glanceItems } from '../src/mac/glance.js'
+import { glanceFrom, waitingItems, widgetGlance } from '../src/mac/glance.js'
 import { HelperLines } from '../src/mac/helperLines.js'
 import { HoldTimer } from '../src/mac/holdTimer.js'
 import { chatIn, takeIncoming } from '../src/mac/incoming.js'
@@ -79,22 +79,25 @@ describe('a held key', () => {
   })
 })
 
-describe('the menu bar item’s lines', () => {
-  const row = { path: '/g/a/c/b', name: 'Forge', title: 'Forge has a question' }
-  it('say what waits and who works, or why there’s nothing', () => {
-    assert.deepEqual(glanceItems(glanceFrom(null)), [{ label: 'Sign in to see your Bots here', path: null }])
-    assert.deepEqual(
-      glanceItems(glanceFrom({ signedIn: true, online: true, waiting: [row], working: [] })).map((item) => item.label),
-      ['Waiting on you', 'Forge has a question']
-    )
-    assert.deepEqual(
-      glanceItems(glanceFrom({ signedIn: true, online: false, waiting: [], working: [] })).map((item) => item.label),
-      ['Not connected', 'Nothing waits on you']
-    )
-    assert.equal(glanceItems(glanceFrom({ signedIn: true, online: true, waiting: Array(12).fill(row), working: [] })).at(-1)?.label, '4 more in Usual Bot')
+describe('the menu bar item’s rows', () => {
+  const row = { id: 'ask/1', path: '/g/a/c/b', name: 'Forge', title: 'Forge wants to run a command', detail: 'git push', action: 'approve' }
+  const waiting = (rows: unknown[]) => glanceFrom({ signedIn: true, online: true, waiting: rows, working: [] })
+  it('are what waits, eight at most', () => {
+    assert.deepEqual(waitingItems(glanceFrom(null), false), [])
+    assert.deepEqual(waitingItems(waiting([]), false), [])
+    assert.deepEqual(waitingItems(waiting([row]), false), [{ kind: 'header', label: 'Waiting on you' }, { kind: 'row', row }])
+    assert.deepEqual(waitingItems(waiting(Array(12).fill(row)), false).at(-1), { kind: 'more', label: '4 More in Quick Message' })
   })
-  it('take only the page’s own addresses', () => {
-    assert.deepEqual(glanceFrom({ signedIn: true, online: true, waiting: [{ ...row, path: '//hermes.example.com' }, { ...row, path: 'https://hermes.example.com' }] }).waiting, [])
+  it('stay hidden while the app is locked', () => {
+    assert.deepEqual(waitingItems(waiting([row]), true), [{ kind: 'unlock', label: 'Unlock to See What’s Waiting' }])
+  })
+  it('take only the page’s own addresses, and answer only what has an id', () => {
+    assert.deepEqual(waiting([{ ...row, path: '//hermes.example.com' }, { ...row, path: 'https://hermes.example.com' }]).waiting, [])
+    assert.equal(waiting([{ ...row, id: undefined }]).waiting[0]?.action, 'open')
+    assert.equal(waiting([{ ...row, action: 'delete' }]).waiting[0]?.action, 'open')
+  })
+  it('leave what a Bot wants to run out of the widget’s file', () => {
+    assert.deepEqual(widgetGlance(waiting([row])).waiting, [{ path: '/g/a/c/b', name: 'Forge', title: 'Forge wants to run a command' }])
   })
 })
 

@@ -1,7 +1,8 @@
-import { type BrowserWindow, globalShortcut } from 'electron'
+import { app, type BrowserWindow } from 'electron'
 import { stopwatch, watch } from '../../../Web/src/model/watch/watch.js'
 import type { PageIPC } from '../fromPage.js'
 import type { Windows } from '../windows.js'
+import type { AppLock } from './appLock.js'
 import type { Helper } from './helper.js'
 import { makePanel, pointerArea } from './panel.js'
 
@@ -21,21 +22,21 @@ export interface Front {
  * say comes from the main window's page: the panel has no connection of its own.
  */
 export class QuickPanel {
-  /** The key macOS gave us, as menus show it. */
-  key: string | null = null
   /** What was in front when it opened; the grabs read from it. */
   front: Front | null = null
   /** Over zero while macOS asks for something: losing the keyboard then isn't a click elsewhere. */
   holds = 0
   private window: BrowserWindow | null = null
-  private taking = false
   private opened: (() => number) | null = null
 
   constructor(
     private readonly windows: Windows,
     private readonly options: { origin: string; preload: string },
     private readonly helper: Helper,
-    ipc: PageIPC
+    ipc: PageIPC,
+    private readonly lock: () => AppLock,
+    /** Its key, as the page's Esc line names it. */
+    private readonly key: () => string | null
   ) {
     ipc.on('desktop:panel-close', () => this.close('page'))
     ipc.on('desktop:panel-drawn', () => {
@@ -48,28 +49,6 @@ export class QuickPanel {
       const [x = 0, y = 0] = window.getPosition()
       window.setBounds({ x, y, width, height: Math.round(Math.min(heights.most, Math.max(80, height))) })
     })
-  }
-
-  /**
-   * ⌥Space, or ⌃⌥Space while macOS or another app (the Mac app itself) has it. Asked again when the
-   * app comes forward, as the other may have quit since. Ours is given up first, or it would count.
-   */
-  async takeKey() {
-    if (this.taking) return
-    this.taking = true
-    const choices = [
-      { accelerator: 'Alt+Space', label: '⌥Space' },
-      { accelerator: 'Control+Alt+Space', label: '⌃⌥Space' }
-    ]
-    try {
-      for (const { accelerator } of choices) globalShortcut.unregister(accelerator)
-      const taken = (await this.helper.ask('optionSpace'))?.optionSpaceTaken ?? false
-      const before = this.key
-      this.key = choices.slice(taken ? 1 : 0).find(({ accelerator }) => globalShortcut.register(accelerator, () => this.toggle()))?.label ?? null
-      if (this.key !== before) watch('panel.key', { key: this.key ?? 'none', option_space_taken: taken })
-    } finally {
-      this.taking = false
-    }
   }
 
   /** Before it's asked for, so opening it is only showing it. */
@@ -93,7 +72,17 @@ export class QuickPanel {
     else this.show()
   }
 
+  /** Locked, macOS asks first and the panel opens after: it shows what waits and what a Bot says. */
   show() {
+    const lock = this.lock()
+    lock.refresh()
+    if (!lock.isLocked) return this.reveal()
+    void lock.unlock().then((isOpen) => {
+      if (isOpen && !this.isOpen) this.reveal()
+    })
+  }
+
+  private reveal() {
     const ms = stopwatch()
     this.opened = ms
     const window = this.prepare()
@@ -112,13 +101,15 @@ export class QuickPanel {
   }
 
   private tell() {
-    if (this.isOpen) this.window?.webContents.send('desktop:panel', { front: this.front?.app ?? null, key: this.key })
+    if (this.isOpen) this.window?.webContents.send('desktop:panel', { front: this.front?.app ?? null, key: this.key() })
   }
 
   close(why: 'page' | 'blur' | 'key' | 'open') {
     if (!this.isOpen) return
     this.window?.hide()
     watch('panel.closed', { why })
+    // You were using the app: time away starts now.
+    if (!app.isActive()) this.lock().restartAway()
   }
 
   /** Keeps it open while `work` has macOS ask something, then takes the keyboard again. */

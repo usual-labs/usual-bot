@@ -1,9 +1,10 @@
-import type { BrowserWindow } from 'electron'
+import { app, BrowserWindow } from 'electron'
 import type { DesktopTalkKey, DesktopTalkStatus } from '../../../Web/shared/desktopTrials.js'
 import { stopwatch, watch } from '../../../Web/src/model/watch/watch.js'
 import type { PageIPC } from '../fromPage.js'
 import type { SettingsFile } from '../settings.js'
 import type { Windows } from '../windows.js'
+import type { AppLock } from './appLock.js'
 import type { Helper } from './helper.js'
 import type { HelperReply } from './helperLines.js'
 import { HoldTimer, isTalkKey } from './holdTimer.js'
@@ -20,7 +21,19 @@ export class Talk {
   status: DesktopTalkStatus = 'off'
   private window: BrowserWindow | null = null
   private held: (() => number) | null = null
+  /** Pressed while the app was locked: macOS asks to unlock instead, and nothing is said or sent. */
+  private isRefused = false
   private readonly timer = new HoldTimer((step) => {
+    if (step === 'begin') {
+      const lock = this.lock()
+      lock.refresh()
+      this.isRefused = lock.isLocked || this.pageHears
+      if (lock.isLocked) {
+        watch('talk.locked')
+        void lock.unlock()
+      }
+    }
+    if (this.isRefused) return
     if (step === 'begin') this.slowPage(false)
     watch(`talk.${step}`, { held_ms: this.held?.() })
     this.windows.mainContents?.send('desktop:talk', step)
@@ -32,14 +45,30 @@ export class Talk {
     private readonly options: { origin: string; preload: string },
     private readonly helper: Helper,
     private readonly settings: SettingsFile,
+    private readonly lock: () => AppLock,
+    /** Has macOS ask for Input Monitoring, the first time a key is chosen. */
+    private readonly ask: () => Promise<void>,
     private readonly changed: () => void
   ) {
+    ipc.handle<{ key: DesktopTalkKey | null; status: DesktopTalkStatus }>('desktop:talk-state', { key: null, status: 'off' }, async () => {
+      // Allowed in System Settings meanwhile, it can start now.
+      if (this.key && this.status !== 'watching') await this.watchKey()
+      return { key: this.key, status: this.status }
+    })
     ipc.handle<DesktopTalkStatus>('desktop:talk-key', 'off', async (key) => {
       this.settings.set({ talkKey: isTalkKey(key) ? key : null })
       await this.watchKey()
+      if (this.status === 'needsPermission') await this.ask()
       return this.status
     })
     ipc.on('desktop:talking', (on) => this.show(on === true))
+  }
+
+  /** A window of the app's in front hears the key itself (PushToTalkPill.tsx), all but Fn. */
+  private get pageHears(): boolean {
+    const front = BrowserWindow.getFocusedWindow()
+    const kind = front && this.windows.kindOf(front.webContents)
+    return this.key !== 'fn' && (kind === 'main' || kind === 'chat')
   }
 
   get key(): DesktopTalkKey | null {
@@ -87,6 +116,7 @@ export class Talk {
   private show(on: boolean) {
     if (!on) {
       this.window?.hide()
+      if (!app.isActive()) this.lock().restartAway()
       return this.slowPage(true)
     }
     const window = this.prepare()

@@ -1,11 +1,12 @@
 import { mkdirSync, readdirSync, renameSync, watch as watchFolder, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app } from 'electron'
-import type { DesktopExtras, DesktopGlance, DesktopIncoming } from '../../../Web/shared/desktopTrials.js'
+import { app, shell } from 'electron'
+import type { DesktopExtras, DesktopIncoming } from '../../../Web/shared/desktopTrials.js'
 import { stopwatch, watch } from '../../../Web/src/model/watch/watch.js'
 import type { Bundled } from '../bundled.js'
 import type { PageIPC } from '../fromPage.js'
+import type { widgetGlance } from './glance.js'
 import type { Helper } from './helper.js'
 import { chatIn, takeIncoming } from './incoming.js'
 
@@ -35,6 +36,7 @@ export class Extras {
       watch('login.set', { on: on === true, opens: state.opensAtLogin, needs_approval: state.loginNeedsApproval })
       return state
     })
+    ipc.on('desktop:login-items', () => void shell.openExternal('x-apple.systempreferences:com.apple.LoginItems-Settings.extension'))
     ipc.on('desktop:incoming-ready', () => {
       if (!this.ready) this.watchIncoming()
       this.ready = true
@@ -97,7 +99,7 @@ export class Extras {
   }
 
   /** For the widget: written whole, and the widget told, only when it changed. */
-  share(glance: DesktopGlance) {
+  share(glance: ReturnType<typeof widgetGlance>) {
     const text = JSON.stringify(glance)
     if (!this.folder || text === this.lastGlance) return
     this.lastGlance = text

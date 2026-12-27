@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { SettingsPicker } from '@/features/settings/parts'
 import { permissionWords } from '@/features/trials/permissionWords'
 import { rehearseMove } from '@/features/trials/rehearsal'
-import { talkKey, talkKeyChoices } from '@/features/trials/talkKeys'
+import { chooseTalkKey, talkKey, talkKeyChoices } from '@/features/trials/talkKeys'
 import type { DesktopTalkKey, DesktopTalkStatus, DesktopTrials, DesktopUpdate } from '@shared/desktopTrials'
 
 const box = 'rounded-lg border border-border'
@@ -18,8 +18,7 @@ export function TalkParts({ bridge }: { bridge: DesktopTrials }) {
 
   const choose = async (value: DesktopTalkKey | null) => {
     setKey(value)
-    talkKey.set(value)
-    setStatus(await bridge.chooseTalkKey(value))
+    setStatus(await chooseTalkKey(bridge, value))
   }
   useEffect(() => {
     // How it stands now, and again when you come back from System Settings.

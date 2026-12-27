@@ -3,13 +3,15 @@
  * this keyboard's keys: ⌘ on a Mac, Ctrl elsewhere. The rows come from `keyboard.ts`, so the sheet
  * and the keys can't disagree.
  */
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Kbd } from '@/components/ui/kbd'
 import { isAppleKeyboard, shortcutLabels, shortcuts, shortcutSections, type ShortcutSpec } from '@/features/shell/keyboard'
 import { useShell } from '@/features/shell/ShellContext'
 import { sendShortcut, useCommandReturn } from '@/features/composer/sendKey'
-import { isDesktop } from '@/lib/desktop'
+import { talkKey } from '@/features/trials/talkKeys'
+import { desktopTrials, isDesktop } from '@/lib/desktop'
 import { useModel } from '@/model/observable'
 import { holdKeyChoices, pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 
@@ -22,7 +24,8 @@ export function ShortcutsSheet() {
   const send = sendShortcut(useCommandReturn(), apple)
   // Push to talk's key, once Settings › General chose one.
   const pushToTalkKey = useModel(pushToTalkChoices).key
-  const holdKey = holdKeyChoices(apple).find((choice) => choice.code === pushToTalkKey)
+  const holdKey = desktopTrials ? talkKey.get() : holdKeyChoices(apple).find((choice) => choice.code === pushToTalkKey)
+  const quickKey = useQuickKey(shell.shortcutsSheet)
   return (
     <Dialog open={shell.shortcutsSheet} onOpenChange={shell.setShortcutsSheet}>
       <DialogContent showCloseButton={false} className="flex max-h-[min(640px,calc(100%-2rem))] flex-col gap-0 rounded-[20px] border-0 bg-floating p-0 shadow-float sm:max-w-[480px]">
@@ -53,17 +56,8 @@ export function ShortcutsSheet() {
                       </dd>
                     </div>
                   ))}
-                {section === 'Chat' && holdKey && (
-                  <div className="flex min-h-10 items-center justify-between gap-3 py-1.5 text-[13px]">
-                    <dt className="min-w-0">
-                      <span className="text-ink">Push to talk</span>
-                      <span className="ml-1.5 text-secondary-ink">Hold, let go to send</span>
-                    </dt>
-                    <dd className="flex shrink-0 items-center gap-1">
-                      <Kbd className="h-6 min-w-6 bg-floating px-1.5 text-[12px] text-ink shadow-float">{holdKey.shortLabel}</Kbd>
-                    </dd>
-                  </div>
-                )}
+                {section === 'Chat' && holdKey && <SettingsKey title="Push to talk" hint="Hold, let go to send" label={holdKey.shortLabel} />}
+                {section === 'Essentials' && desktopTrials?.quickKey && <SettingsKey title="Quick Message from any app" hint={quickKey ? 'Change it in Settings' : 'Off. Turn it on in Settings'} label={quickKey} />}
               </dl>
             </section>
           ))}
@@ -74,4 +68,26 @@ export function ShortcutsSheet() {
       </DialogContent>
     </Dialog>
   )
+}
+
+/** A key Settings › General chose, rather than one of the page's own. */
+function SettingsKey({ title, hint, label }: { title: string; hint: string; label: string | null }) {
+  return (
+    <div className="flex min-h-10 items-center justify-between gap-3 py-1.5 text-[13px]">
+      <dt className="min-w-0">
+        <span className="text-ink">{title}</span>
+        <span className="ml-1.5 text-secondary-ink">{hint}</span>
+      </dt>
+      <dd className="flex shrink-0 items-center gap-1">{label && <Kbd className="h-6 min-w-6 bg-floating px-1.5 text-[12px] text-ink shadow-float">{label}</Kbd>}</dd>
+    </div>
+  )
+}
+
+/** Quick Message's key, asked for as the sheet opens; `null` in a browser, and while it's off. */
+function useQuickKey(isOpen: boolean): string | null {
+  const [label, setLabel] = useState<string | null>(null)
+  useEffect(() => {
+    if (isOpen) void desktopTrials?.quickKey?.read().then((state) => setLabel(state?.label ?? null))
+  }, [isOpen])
+  return label
 }

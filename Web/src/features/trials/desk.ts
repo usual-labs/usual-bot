@@ -6,6 +6,7 @@
  */
 import type { PushToTalkPhase } from '@/model/voice/pushToTalk'
 import type { TrialRun, Verdict } from '@/model/watch/trials'
+import type { DesktopWaitingRow } from '@shared/desktopTrials'
 
 export interface PanelBot {
   id: string
@@ -20,9 +21,11 @@ export interface PanelBot {
 export interface PanelState {
   signedIn: boolean
   online: boolean
+  /** The gateway in use, by its ID. */
+  gateway: string | null
   /** In the sidebar's order. */
   bots: PanelBot[]
-  waiting: Array<{ path: string; name: string; title: string }>
+  waiting: DesktopWaitingRow[]
   working: Array<{ path: string; name: string; title: string }>
 }
 

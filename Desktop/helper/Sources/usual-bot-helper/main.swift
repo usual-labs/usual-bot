@@ -33,6 +33,15 @@ final class Helper {
 
     private func take(_ request: Request) {
         let start = ContinuousClock.now
+        // The one that waits for a person: answered when they have.
+        if request.action == "unlock" {
+            Task {
+                var reply = Reply(ok: await Owner.isHere(request.reason ?? ""))
+                reply.id = request.id
+                say(reply)
+            }
+            return
+        }
         var reply = answer(request)
         reply.id = request.id
         let took = (ContinuousClock.now - start).components
@@ -69,6 +78,11 @@ final class Helper {
                 found.why = "nothing"
             }
             return found
+        case "owner":
+            var reply = Reply(ok: true)
+            reply.canAsk = Owner.canAsk
+            reply.touchID = Owner.hasTouchID
+            return reply
         case "reloadWidgets":
             WidgetCenter.shared.reloadAllTimelines()
             return Reply(ok: true)

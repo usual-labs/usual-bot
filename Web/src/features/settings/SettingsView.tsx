@@ -9,7 +9,7 @@
  * it as a sheet from the sidebar's puzzle piece, which here opens this tab.
  */
 import { Tabs as TabsPrimitive } from 'radix-ui'
-import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, type LucideIcon, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
+import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, Lock, type LucideIcon, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { settingsPath, useIsPhone, useShellNavigation, useShellRoute } from '@/features/shell/navigation'
@@ -18,19 +18,23 @@ import { NotificationSettings } from '@/features/notifications/NotificationSetti
 import { AboutSection } from '@/features/settings/About'
 import { ConnectionSettings, connectionStatus, useGatewayChange } from '@/features/settings/ConnectionSettings'
 import { GeneralSettings } from '@/features/settings/GeneralSettings'
+import { PrivacySettings } from '@/features/settings/PrivacySettings'
 import { PluginsSettings } from '@/features/settings/PluginsSettings'
 import { UsageSettings } from '@/features/usage/UsageSettings'
 import { VoiceSettings } from '@/features/voice/VoiceSettings'
 import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
+import { appLock } from '@/lib/appLock'
 import { cn } from '@/lib/utils'
 import { useActiveGateway, useApp } from '@/model/react'
 
-export type SettingsPage = 'general' | 'notifications' | 'voice' | 'gateway' | 'usage' | 'plugins'
+export type SettingsPage = 'general' | 'notifications' | 'voice' | 'privacy' | 'gateway' | 'usage' | 'plugins'
 
 export const settingsPages: Array<{ id: SettingsPage; title: string; icon: LucideIcon }> = [
   { id: 'general', title: 'General', icon: Settings },
   { id: 'notifications', title: 'Notifications', icon: Bell },
   { id: 'voice', title: 'Voice', icon: AudioLines },
+  // The app lock, which only Usual Bot Desktop has.
+  ...(appLock.state ? [{ id: 'privacy' as const, title: 'Privacy', icon: Lock }] : []),
   { id: 'gateway', title: 'Gateway', icon: Network },
   { id: 'usage', title: 'Usage', icon: ChartColumn },
   { id: 'plugins', title: 'Plugins', icon: Puzzle }
@@ -59,6 +63,8 @@ function content(page: SettingsPage, isPhone: boolean): ReactNode {
       return <NotificationSettings />
     case 'voice':
       return <VoiceSettings />
+    case 'privacy':
+      return <PrivacySettings />
     case 'gateway':
       return <ConnectionSettings showsGateways={!isPhone} />
     case 'usage':
@@ -156,6 +162,7 @@ function PhoneList() {
           <PageRow page="general" />
           <PageRow page="notifications" />
           <PageRow page="voice" />
+          {appLock.state && <PageRow page="privacy" />}
           <PageRow page="plugins" />
         </PhoneGroup>
         <AboutSection />

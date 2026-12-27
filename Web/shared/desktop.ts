@@ -92,6 +92,14 @@ export interface DesktopBridge {
   onNotificationClick(handler: (data: Record<string, unknown>) => void): () => void
   /** The traffic lights' room, after each load and zoom change. */
   onTitleBar(handler: (room: DesktopTitleBar) => void): () => void
+  /** View's zoom, for Settings. An app from before it was in Settings has none. */
+  readonly zoom?: {
+    /** The steps it can be at, 1 for 100%. */
+    readonly steps: readonly number[]
+    read(): Promise<number>
+    choose(step: number): void
+    onChange(handler: (step: number) => void): () => void
+  }
   /** Whether the app is waiting on the Keychain (macOS may be asking for the Mac's password). */
   keychainWaiting(): Promise<boolean>
   onKeychainWaiting(handler: (waiting: boolean) => void): () => void
