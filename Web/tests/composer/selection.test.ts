@@ -7,8 +7,11 @@ function page() {
   document.body.innerHTML = `
     <nav><p id="sidebar">Forge</p></nav>
     <main>
-      <div data-quote-author="Forge" data-quote-mention="forge"><p id="room">Disk is 91% full</p></div>
-      <div><p id="plain">Unmarked words</p></div>
+      <div role="log">
+        <div data-quote-author="Forge" data-quote-mention="forge"><p id="room">Disk is 91% full</p></div>
+        <div><p id="plain">Unmarked words</p></div>
+      </div>
+      <span id="time">1:24</span>
       <textarea id="field">typed</textarea>
     </main>`
   return (id: string) => document.getElementById(id)
@@ -35,6 +38,7 @@ describe('selectionQuote', () => {
   it('leaves words outside the conversation, or in a field, alone', () => {
     const element = page()
     expect(selectionQuote({ text: 'Forge', anchor: element('sidebar') }, { fallbackAuthor: 'Scout' })).toBeNull()
+    expect(selectionQuote({ text: '1:24', anchor: element('time') }, { fallbackAuthor: 'Scout' })).toBeNull()
     expect(selectionQuote({ text: 'typed', anchor: element('field') }, { fallbackAuthor: 'Scout' })).toBeNull()
     expect(selectionQuote({ text: '   ', anchor: element('room') }, { fallbackAuthor: 'Scout' })).toBeNull()
     expect(selectionQuote(null, { fallbackAuthor: 'Scout' })).toBeNull()

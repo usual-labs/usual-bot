@@ -2,6 +2,7 @@ import type { WatchFields } from '../../../Web/src/model/watch/watch.js'
 
 /** What `app.getAppMetrics()` says of one process, as far as a sample needs it. */
 export interface Metric {
+  pid: number
   type: string
   name?: string | undefined
   serviceName?: string | undefined
@@ -22,17 +23,18 @@ function kindOf(metric: Metric): string {
 /**
  * One `sample` line: the whole app's memory and each kind of process's, and the processor since the
  * last sample, in percent of one core. `memory_mb`, `battery` and `heat` are the names
- * Web/src/model/watch/trials.ts measures by. Working sets count what processes share more than
- * once, so the sum is above what Activity Monitor's Memory column adds up to.
+ * Web/src/model/watch/trials.ts measures by. `footprints` is Activity Monitor's Memory by process, from
+ * the helper; without it the working set, which leaves out most of the graphics and counts what
+ * processes share more than once.
  */
-export function sampleFields(metrics: readonly Metric[], around: { battery: number | null; charging: boolean | null; lowPower: boolean | null; heat: string; shown: number; focused: boolean }): WatchFields {
+export function sampleFields(metrics: readonly Metric[], footprints: ReadonlyMap<number, number>, around: { battery: number | null; charging: boolean | null; lowPower: boolean | null; heat: string; shown: number; focused: boolean }): WatchFields {
   const memory = new Map<string, number>()
   let cpu = 0
   let pages = 0
   let total = 0
   for (const metric of metrics) {
     const kind = kindOf(metric)
-    const size = metric.memory.workingSetSize / 1024
+    const size = footprints.get(metric.pid) || metric.memory.workingSetSize / 1024
     memory.set(kind, (memory.get(kind) ?? 0) + size)
     total += size
     cpu += metric.cpu.percentCPUUsage
@@ -46,6 +48,7 @@ export function sampleFields(metrics: readonly Metric[], around: { battery: numb
     gpu_mb: of('gpu'),
     server_mb: of('server'),
     utility_mb: of('utility'),
+    measured: footprints.size > 0,
     pages,
     processes: metrics.length,
     cpu: Math.round(cpu * 10) / 10,

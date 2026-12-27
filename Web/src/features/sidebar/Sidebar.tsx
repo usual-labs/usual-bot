@@ -61,7 +61,7 @@ export function Sidebar({
   return (
     <aside
       aria-label="Chats"
-      className={cn('relative flex h-full shrink-0 flex-col bg-window', !size.isDragging && 'motion-safe:transition-[width] motion-safe:duration-250')}
+      className={cn('relative flex h-full shrink-0 flex-col bg-window select-none', !size.isDragging && 'motion-safe:transition-[width] motion-safe:duration-250')}
       style={{ width: size.width }}
     >
       {/* Its empty left holds Usual Bot Desktop's traffic lights, and dragging it moves that window. */}

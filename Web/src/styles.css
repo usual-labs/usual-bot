@@ -240,6 +240,19 @@
     @apply bg-window text-foreground font-sans antialiased;
     font-size: 14px;
   }
+  /*
+   * As in an app, a drag or a double-click marks no words in what's around the messages: names, times,
+   * counts and buttons (`select-none` on the chat list, a call and the panel). A field in one still does.
+   */
+  header,
+  nav {
+    user-select: none;
+  }
+  input,
+  textarea,
+  [contenteditable='true'] {
+    user-select: text;
+  }
   /* Messages: 15 px, line height 1.5, letter-spacing 0.2 (Theme.swift); 18 on phones. */
   .message-text {
     font-size: 15px;

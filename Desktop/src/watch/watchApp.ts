@@ -84,20 +84,21 @@ export function watchPower() {
 const run = (args: string[]) =>
   new Promise<string>((resolve) => execFile('/usr/bin/pmset', args, { timeout: 3_000 }, (error, text) => resolve(error ? '' : text)))
 
-/** A `sample` now and every ten seconds. Returns the way to stop. */
-export function startSamples(): () => void {
+/** A `sample` now and every ten seconds, with what `footprints` says each process takes. Returns the way to stop. */
+export function startSamples(footprints: (pids: number[]) => Promise<ReadonlyMap<number, number>>): () => void {
   let going = false
   const sample = async () => {
     // One slow answer from macOS mustn't pile up more.
     if (going) return
     going = true
     try {
-      const [batt, power] = await Promise.all([run(['-g', 'batt']), run(['-g'])])
+      const metrics = app.getAppMetrics()
+      const [batt, power, sizes] = await Promise.all([run(['-g', 'batt']), run(['-g']), footprints(metrics.map(({ pid }) => pid))])
       const windows = BrowserWindow.getAllWindows()
       const shown = windows.filter((window) => window.isVisible() && !window.isMinimized()).length
       watch(
         'sample',
-        sampleFields(app.getAppMetrics(), { ...batteryOf(batt), lowPower: lowPowerOf(power), heat: powerMonitor.getCurrentThermalState(), shown, focused: BrowserWindow.getFocusedWindow() !== null })
+        sampleFields(metrics, sizes, { ...batteryOf(batt), lowPower: lowPowerOf(power), heat: powerMonitor.getCurrentThermalState(), shown, focused: BrowserWindow.getFocusedWindow() !== null })
       )
     } finally {
       going = false

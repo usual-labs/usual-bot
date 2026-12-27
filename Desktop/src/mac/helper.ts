@@ -27,6 +27,8 @@ export interface HelperDetails {
   text?: string
   voice?: string
   speed?: number
+  group?: string
+  pids?: number[]
 }
 
 /** What the helper says by itself, and to whom. */
@@ -115,8 +117,8 @@ export class Helper {
       }, within)
       this.waiting.set(id, (reply) => {
         clearTimeout(late)
-        // The helper's own time, and the way there and back.
-        watch('helper.answered', { what, ok: reply?.ok, why: reply?.why, ms: reply?.ms, there_and_back_ms: ms() })
+        // The helper's own time, and the way there and back. A sample's line says what its asking brought.
+        if (what !== 'memory') watch('helper.answered', { what, ok: reply?.ok, why: reply?.why, ms: reply?.ms, there_and_back_ms: ms() })
         resolve(reply)
       })
       child.stdin.write(JSON.stringify({ id, do: what, ...details }) + '\n')

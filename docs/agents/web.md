@@ -188,7 +188,8 @@ notifies while a main page is open. Two ordinary tabs can still both alert, as b
   test goes to an old message before looking for it, and anything that needs the whole chat (Find, Go
   To, the outline) reads the model, not the page. The page keeps its own place while text grows
   (`conversationScroll.ts`, with the browser's scroll anchoring off): a second thing correcting the
-  scroll moves the text under your eyes.
+  scroll moves the text under your eyes. A `scroll` event comes before that frame's layout, so
+  whatever answers it must allow for rows above having grown since.
 
 - **Page tests run in jsdom, with no layout**: every size is 0 and nothing scrolls by itself. They
   check what's drawn and pressed (`tests/page/openPage.tsx`), not where it lands. jsdom isn't an

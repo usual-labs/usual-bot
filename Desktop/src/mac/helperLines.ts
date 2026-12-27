@@ -33,6 +33,7 @@ export interface HelperReply {
   language?: string
   languages?: Array<{ tag: string; name: string }>
   voices?: DesktopVoice[]
+  memory?: number[]
 }
 
 /** Cuts what was read into whole lines and reads each; what isn't JSON is left out. */

@@ -195,7 +195,7 @@ export function QuickPanel({ bridge }: { bridge: DesktopTrials }) {
   return (
     // A click beside the card closes the panel, as clicking away does.
     <div ref={card} className="px-10 pt-5 pb-10" onKeyDown={pressed} onPointerDown={(event) => event.target === event.currentTarget && bridge.closePanel()}>
-      <main aria-label="Quick message" className="flex flex-col rounded-[24px] bg-floating shadow-float">
+      <main aria-label="Quick message" className="flex flex-col rounded-[24px] bg-floating shadow-float select-none">
         {partner ? (
           <>
             <AnswerHeader bot={partner} open={() => bridge.open(partner.path)} />
@@ -267,7 +267,8 @@ function Recipients({ bots, chosen, choose, picked }: { bots: PanelBot[]; chosen
     row.current?.querySelector('input:checked')?.closest('label')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [chosen])
   return (
-    <fieldset ref={row} className="thin-scroll flex gap-3.5 overflow-x-auto px-[22px] pt-5 pb-1.5">
+    // A fieldset is as wide as all it holds unless told otherwise, and then the window scrolls, not the row.
+    <fieldset ref={row} className="flex min-w-0 gap-3.5 overflow-x-auto px-[22px] pt-5 pb-1.5 [scrollbar-width:none]">
       <legend className="sr-only">Send to</legend>
       {bots.map((bot) => (
         <label

@@ -27,6 +27,8 @@ export interface MacParts {
   refresh: () => void
   /** Shows the main window at an address of the page's. */
   openPath: (path: string) => void
+  /** What each process takes, in MB, as Activity Monitor says; empty without the helper. */
+  footprints: (pids: number[]) => Promise<ReadonlyMap<number, number>>
 }
 
 export interface MacOptions {
@@ -54,6 +56,7 @@ export function startMac(options: MacOptions): MacParts {
       void readLockOwner(lock, helper)
       void quickKey.take()
       void talk.watchKey()
+      void extras.openFolder()
     },
     key: (reply) => talk.heard(reply),
     speech: (reply) => speech.heard(reply),
@@ -99,7 +102,7 @@ export function startMac(options: MacOptions): MacParts {
     // `/` is wherever you were.
     if (path !== '/') windows.mainContents?.send('desktop:open', path)
   }
-  const extras = new Extras(ipc, options.bundled, helper, () => windows.mainContents, options.links, { openPath, panel: () => panel.show() })
+  const extras: Extras = new Extras(ipc, options.bundled, helper, () => windows.mainContents, options.links, { openPath, panel: () => panel.show() })
 
   ipc.on('desktop:open', (path) => typeof path === 'string' && openPath(path))
 
@@ -150,5 +153,13 @@ export function startMac(options: MacOptions): MacParts {
       helper.stop()
     })
   }
-  return { panel, refresh, openPath }
+  return {
+    panel,
+    refresh,
+    openPath,
+    async footprints(pids) {
+      const memory = (await helper.ask('memory', { pids }))?.memory ?? []
+      return new Map(memory.flatMap((size, index) => (size > 0 ? [[pids[index]!, size] as const] : [])))
+    }
+  }
 }

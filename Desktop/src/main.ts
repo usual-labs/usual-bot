@@ -160,7 +160,7 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue) {
   )
   all.createMain()
   all.reopenChats()
-  startSamples()
+  startSamples(mac.footprints)
 
   app.on('second-instance', () => all.reveal())
   app.on('activate', () => all.reveal())

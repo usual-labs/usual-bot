@@ -8,6 +8,8 @@ import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 const hangMs = 200
 const slowInputMs = 100
 const lateMs = 250
+/** Nobody waits for these: a drag from another app holds the page's drawing, and each move would be a line. */
+const passing = /^(drag|pointer(over|out|enter|leave)|mouse(over|out|enter|leave))/
 const beatMs = 1_000
 /** Later than this the Mac slept, or stopped the page: not the page's own slowness. */
 const pausedMs = 30_000
@@ -67,7 +69,7 @@ export function watchPage(): () => void {
   stops.push(
     observe('event', { durationThreshold: 104 }, (entry) => {
       const { duration, startTime, processingStart, processingEnd } = entry as PerformanceEventTiming
-      if (duration < slowInputMs || startTime === lastInput) return
+      if (duration < slowInputMs || startTime === lastInput || passing.test(entry.name)) return
       lastInput = startTime
       watch('input.slow', { kind: entry.name, ms: Math.round(duration), wait_ms: Math.round(processingStart - startTime), work_ms: Math.round(processingEnd - processingStart) })
     })

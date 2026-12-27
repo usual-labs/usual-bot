@@ -47,8 +47,8 @@ export function selectionQuote(selection: SelectionLike | null, options: { fallb
   if (!selection || selection.text.trim() === '' || !selection.anchor) return null
   const anchor = selection.anchor
   if (anchor.closest('textarea, input, [contenteditable="true"]')) return null
-  // The open chat or room, not the sidebar or a panel beside it.
-  if (!anchor.closest('main')) return null
+  // The open conversation, not what's around it: a call's time, the sidebar, a panel beside it.
+  if (!anchor.closest('[role="log"]')) return null
   const row = anchor.closest('[data-quote-author]')
   const author = row?.getAttribute('data-quote-author') ?? options.fallbackAuthor
   if (!author) return null

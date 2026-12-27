@@ -3,3 +3,8 @@
 .clear-window body {
   background: transparent;
 }
+/* A tall card still scrolls. Its bars, which a Mac with a mouse always shows, would stand beside it on the desktop. */
+.clear-window {
+  overflow-x: hidden;
+  scrollbar-width: none;
+}

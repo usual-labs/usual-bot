@@ -55,6 +55,8 @@ export function signApp(appPath, { identity, id, prepare }) {
   const team = identity ? teamOf(first) : null
   const group = team && `${team}.usualbotdesktop`
   prepare(group)
+  // The helper has macOS make the shared folder, which it does only for a program signed with the group.
+  if (group && first === helper) sign(helper, entitlements('helper', { [groups]: [group] }), ['--identifier', `${id}.mac-helper`])
 
   const frameworks = join(contents, 'Frameworks')
   const electron = join(frameworks, 'Electron Framework.framework', 'Versions', 'A')

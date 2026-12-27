@@ -119,6 +119,17 @@ final class Helper {
             reply.canAsk = Owner.canAsk
             reply.touchID = Owner.hasTouchID
             return reply
+        case "sharedFolder":
+            // Only macOS makes this folder: it refuses an app that tries, and makes it for one signed with the group.
+            guard let group = request.group,
+                let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group),
+                FileManager.default.fileExists(atPath: folder.path)
+            else { return Reply(ok: false, why: "refused") }
+            return Reply(ok: true)
+        case "memory":
+            var reply = Reply(ok: true)
+            reply.memory = (request.pids ?? []).map(footprint)
+            return reply
         case "reloadWidgets":
             WidgetCenter.shared.reloadAllTimelines()
             return Reply(ok: true)

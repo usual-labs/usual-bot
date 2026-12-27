@@ -117,24 +117,22 @@ export class ConversationScroller {
   watch(): () => void {
     const { scroller, content } = this
     if (!scroller || !content) return () => undefined
-    const moved = () => this.changed()
-    const resized = () => {
-      this.hold()
-      this.changed()
-    }
-    // After layout and before the page is drawn, so nothing is seen to jump.
-    const observer = new ResizeObserver(resized)
+    // After layout and before the page is drawn, so nothing is seen to jump. A scroll holds too: it's
+    // told before the layout, so what grew above since (a picture that came) would be taken for where
+    // you were, and each one would push you further from what you're reading.
+    const changed = () => this.rowsChanged()
+    const observer = new ResizeObserver(changed)
     observer.observe(scroller)
     observer.observe(content)
-    scroller.addEventListener('scroll', moved, { passive: true })
+    scroller.addEventListener('scroll', changed, { passive: true })
     this.changed()
     return () => {
       observer.disconnect()
-      scroller.removeEventListener('scroll', moved)
+      scroller.removeEventListener('scroll', changed)
     }
   }
 
-  /** The rows changed: keeps the end, or the row at the top, where it was. */
+  /** The rows changed, or the page scrolled: keeps the end, or the row at the top, where it was. */
   rowsChanged() {
     this.hold()
     this.changed()

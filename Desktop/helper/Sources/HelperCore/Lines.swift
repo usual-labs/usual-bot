@@ -20,11 +20,14 @@ public struct Request: Decodable, Equatable, Sendable {
     public let text: String?
     public let voice: String?
     public let speed: Double?
+    /// The app group shared with the extensions.
+    public let group: String?
+    public let pids: [Int32]?
 
     private enum CodingKeys: String, CodingKey {
         case id
         case action = "do"
-        case key, permission, reason, token, speaker, language, onDevice, pcm, text, voice, speed
+        case key, permission, reason, token, speaker, language, onDevice, pcm, text, voice, speed, group, pids
     }
 
     /// `nil` for a line that isn't one, which is left alone.
@@ -74,11 +77,13 @@ public struct Reply: Codable, Equatable, Sendable {
     public var language: String?
     public var languages: [SpeechLanguage]?
     public var voices: [SpeechVoice]?
+    /// In MB, in the order asked for: what Activity Monitor's Memory column says.
+    public var memory: [Int]?
 
     private enum CodingKeys: String, CodingKey {
         case id, event, ok, why, step, secure, app, pid, window, text, accessibility, inputMonitoring
         case optionSpaceTaken, canAsk, touchID, token, hears, speech, words, endsUtterance, ended, domain
-        case code, reason, pcm, rate, language, languages, voices
+        case code, reason, pcm, rate, language, languages, voices, memory
         case milliseconds = "ms"
     }
 

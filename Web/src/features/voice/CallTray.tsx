@@ -48,7 +48,7 @@ export function CallTray({ session, contact, phone, onEnd }: { session: CallSess
   const size = 34
   const gear = <TrayButton icon={Settings} label="Call settings" look={settings ? 'selected' : 'plain'} size={size} aria-expanded={settings} onClick={phone ? () => setSettings(true) : undefined} />
   return (
-    <section aria-label={`Voice call with ${contact.name}`} data-slot="call-tray" className="@container">
+    <section aria-label={`Voice call with ${contact.name}`} data-slot="call-tray" className="@container select-none">
       <Reveal>
         {line && (
           <div role="alert" className="flex flex-col items-center gap-2.5 border-b border-border px-4 py-3">

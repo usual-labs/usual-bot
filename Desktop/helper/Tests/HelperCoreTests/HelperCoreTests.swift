@@ -44,6 +44,7 @@ import Testing
 @Suite struct LineTests {
     @Test func readsARequestAndLeavesOthersAlone() {
         #expect(Request.parse(#"{"id":3,"do":"watchKey","key":"fn"}"#)?.key == "fn")
+        #expect(Request.parse(#"{"id":4,"do":"memory","pids":[1,20]}"#)?.pids == [1, 20])
         #expect(Request.parse("not JSON") == nil)
         #expect(Request.parse(#"{"id":3}"#) == nil)
     }

@@ -1,6 +1,6 @@
 /** Port of UsualUITests/ConversationScrollStateTests.swift, for the page's own following (src/features/thread/conversationScroll.ts). */
-import { describe, expect, it } from 'vitest'
-import { EndFollower } from '@/features/thread/conversationScroll'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ConversationScroller, EndFollower } from '@/features/thread/conversationScroll'
 
 const view = (top: number, content = 2000, height = 500) => ({ top, content, height })
 
@@ -68,5 +68,99 @@ describe('opening at the first new message', () => {
     const follower = opened()
     expect(follower.open(1650)).toBe(1500)
     expect(follower.chrome.atEnd).toBe(true)
+  })
+})
+
+/** A conversation on screen, with only what the scroller reads: rows of a height each, one above the other. */
+function page(heights: number[]) {
+  const rows: Array<{ isConnected: boolean; readonly offsetTop: number; offsetHeight: number }> = []
+  const above = (count: number) => rows.slice(0, count).reduce((sum, row) => sum + row.offsetHeight, 0)
+  const add = (more: number[]) => {
+    rows.unshift(
+      ...more.map((offsetHeight) => ({
+        isConnected: true,
+        get offsetTop(): number {
+          return above(rows.indexOf(this))
+        },
+        offsetHeight
+      }))
+    )
+  }
+  add(heights)
+  let resized = () => {}
+  let scrolled = () => {}
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(told: () => void) {
+        resized = told
+      }
+      observe() {}
+      disconnect() {}
+    }
+  )
+  const scroller = {
+    scrollTop: 0,
+    clientHeight: 500,
+    get scrollHeight() {
+      return above(rows.length)
+    },
+    addEventListener: (_: string, listener: () => void) => (scrolled = listener),
+    removeEventListener() {}
+  }
+  const scroll = new ConversationScroller()
+  scroll.setScroller(scroller as unknown as HTMLElement)
+  scroll.setContent({ querySelectorAll: () => rows } as unknown as HTMLElement)
+  scroll.watch()
+  return {
+    scroll,
+    scroller,
+    rows,
+    add,
+    /** Where a row is on screen. */
+    at: (row: (typeof rows)[number]) => row.offsetTop - scroller.scrollTop,
+    /** What the browser tells in a frame, in its order. */
+    frame() {
+      scrolled()
+      resized()
+    }
+  }
+}
+
+describe('earlier messages coming in above', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  function readingTheTop() {
+    const chat = page([300, 300, 300, 300, 300])
+    chat.scroller.scrollTop = 0
+    chat.frame()
+    const reading = chat.rows[0]
+    chat.add([200, 200, 200])
+    chat.scroll.rowsChanged()
+    return { chat, reading }
+  }
+
+  it('leaves the one you’re reading where it was', () => {
+    const { chat, reading } = readingTheTop()
+    expect(chat.at(reading)).toBe(0)
+  })
+
+  it('and still does when a picture above arrives before the page hears of its own scroll', () => {
+    const { chat, reading } = readingTheTop()
+    // The browser tells of a scroll before it lays out, and what's on the page has grown by then.
+    chat.rows[1].offsetHeight = 450
+    chat.frame()
+    expect(chat.at(reading)).toBe(0)
+    chat.rows[0].offsetHeight = 380
+    chat.frame()
+    expect(chat.at(reading)).toBe(0)
+  })
+
+  it('goes where you scroll meanwhile', () => {
+    const { chat, reading } = readingTheTop()
+    chat.scroller.scrollTop -= 50
+    chat.rows[0].offsetHeight = 380
+    chat.frame()
+    expect(chat.at(reading)).toBe(50)
   })
 })
