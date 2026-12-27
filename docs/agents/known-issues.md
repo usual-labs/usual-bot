@@ -109,7 +109,11 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   (18 December 2026). A wait that counts the clock on another thread runs out before main-actor work
   it waits for has started, which failed `SecretPromptTests` and `RunningRoutinesTests` on CI.
   `waitUntil` therefore takes a main-actor turn in each poll, as `waitUntilOnMain` does; a wait of
-  your own needs the same.
+  your own needs the same. What fills that queue is work every `AppModel` does, about a thousand
+  times a run: the demo's pictures drawn for each `demo()` (26 December 2026), and the media
+  store listing the whole temporary folder for each (27 December, 40% of the main thread here
+  with 58,000 files in it). `NotificationActionTests`' 60 s answers then ran out on CI. Work an
+  app does once a launch is done once a process, not once a model.
 - **A cancelled sleep returns at once.** Past its time limit a test is cancelled, and
   `try? await Task.sleep` in a loop then turns as fast as the main actor lets it (95,000 times a
   second, not 60): each turn a full window layout, until the loop's own end. The rows-back tests'

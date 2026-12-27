@@ -142,9 +142,18 @@ public final class MediaStore {
         return url
     }
 
+    /// The folders this run has swept already.
+    private static var swept: Set<String> = []
+
     /// Deletes the playback folders of runs that have ended. Each run has its own, named by its
     /// process, because a Mac's temporary folder is shared by every copy of the app running.
+    ///
+    /// Once a folder per run: it lists the whole temporary folder on the main actor, and each
+    /// test's `AppModel` makes a store. Listed for every one, a folder of 58,000 files kept the
+    /// main thread busy 40% of HermesKit's run, and the tests queued behind it ran out of time on
+    /// a slow runner (known issues). A second sweep would also delete this run's own folder.
     private static func removeEndedRuns(in directory: URL) {
+        guard swept.insert(directory.standardizedFileURL.path).inserted else { return }
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         for name in names where name.hasPrefix(playbackPrefix) {
             guard let pid = Int32(name.dropFirst(playbackPrefix.count)) else { continue }

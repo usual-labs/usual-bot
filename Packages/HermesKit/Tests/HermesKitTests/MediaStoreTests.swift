@@ -152,6 +152,21 @@ struct MediaStoreTests {
         #expect(FileManager.default.fileExists(atPath: running.path))
     }
 
+    /// The sweep is a launch's, not every store's: each test's `AppModel` makes a store, and a
+    /// sweep for each kept the main actor busy with the temporary folder (`removeEndedRuns`).
+    @Test func onlyTheFirstStoreInAFolderSweepsIt() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "MediaStoreTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        _ = store(ScriptedHTTP { _ in (200, "") }, temporaryDirectory: folder)
+        let ended = folder.appending(path: "UsualBot-playback-99999999")
+        try FileManager.default.createDirectory(at: ended, withIntermediateDirectories: true)
+
+        _ = store(ScriptedHTTP { _ in (200, "") }, temporaryDirectory: folder)
+
+        #expect(FileManager.default.fileExists(atPath: ended.path), "a second store read the folder again")
+    }
+
     @Test func playingOfflineSaysTheFileIsNotHere() async throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: "MediaStoreTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
