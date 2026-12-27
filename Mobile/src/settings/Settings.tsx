@@ -28,7 +28,7 @@ export function openSettings(onDemo: (shows: boolean) => void) {
   openSheet({ title: 'Settings', name: 'settings', render: (close) => <SettingsPage onDemo={onDemo} close={close} /> })
 }
 
-const pages: Record<'gateway' | 'usage' | 'general' | 'notifications' | 'voice' | 'privacy', Page> = {
+export const settingsPages: Record<'gateway' | 'usage' | 'general' | 'notifications' | 'voice' | 'privacy', Page> = {
   gateway: { title: 'Gateway', name: 'gateway', render: () => <GatewayPage /> },
   usage: { title: 'Usage', name: 'usage', render: () => <UsagePage /> },
   general: { title: 'General', name: 'general', render: () => <GeneralPage /> },
@@ -37,12 +37,15 @@ const pages: Record<'gateway' | 'usage' | 'general' | 'notifications' | 'voice' 
   privacy: privacyPage
 }
 
+/** One of them alone. */
+export const openSettingsPage = (page: keyof typeof settingsPages) => openSheet(settingsPages[page])
+
 function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; close: () => void }) {
   const app = useApp()
   const gateway = useActiveGateway()
   const { push } = usePages()
   const active = app.activeGateway
-  const open = (page: keyof typeof pages) => () => push(pages[page])
+  const open = (page: keyof typeof settingsPages) => () => push(settingsPages[page])
   const go = (run: () => void) => () => {
     close()
     run()

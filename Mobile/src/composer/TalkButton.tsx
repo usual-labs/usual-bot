@@ -2,6 +2,8 @@ import * as Haptics from 'expo-haptics'
 import { useRef } from 'react'
 import { type GestureResponderEvent, StyleSheet, View } from 'react-native'
 import { watch } from '@/model/watch/watch'
+import { Dictation } from '@/model/voice/dictation'
+import { Ring } from '../kit/more'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 
@@ -16,7 +18,7 @@ export type Hold = 'none' | 'talking' | 'away'
  * Tap to dictate and tap again to stop; hold to talk, let go to send, slide away to drop it. It
  * listens from the first touch, so the start of what you say isn't lost to finding out which it is.
  */
-export function TalkButton({ isListening, onStart, onStop, onSend, onCancel, onHold }: { isListening: boolean; onStart: () => boolean; onStop: () => void; onSend: () => void; onCancel: () => void; onHold: (hold: Hold) => void }) {
+export function TalkButton({ isListening, hold, accent, secondsLeft, onStart, onTap, onStop, onSend, onCancel, onHold }: { isListening: boolean; hold: Hold; accent: string; /** Before it stops by itself, near the end. */ secondsLeft: number | null; onStart: () => boolean; /** The press that started it was a tap: it listens until Stop. */ onTap: () => void; onStop: () => void; onSend: () => void; onCancel: () => void; onHold: (hold: Hold) => void }) {
   const theme = useTheme()
   const touch = useRef({ x: 0, y: 0, at: 0, began: false, isAway: false, timer: null as ReturnType<typeof setTimeout> | null })
 
@@ -47,7 +49,7 @@ export function TalkButton({ isListening, onStart, onStop, onSend, onCancel, onH
     if (!now.began) return isTaken ? undefined : onStop()
     now.began = false
     const held = Date.now() - now.at
-    if (!isTaken && held < holdMs) return
+    if (!isTaken && held < holdMs) return onTap()
     watch('talk.let_go', { held_ms: held, away: now.isAway, taken: isTaken })
     onHold('none')
     if (now.isAway || isTaken) onCancel()
@@ -68,13 +70,20 @@ export function TalkButton({ isListening, onStart, onStop, onSend, onCancel, onH
       onResponderMove={move}
       onResponderRelease={() => letGo(false)}
       onResponderTerminate={() => letGo(true)}
-      style={[styles.button, isListening && { backgroundColor: theme.danger }]}
+      // Held, it's Send already: letting go is what it says.
+      style={[styles.button, hold !== 'none' ? { backgroundColor: hold === 'away' ? theme.danger : accent } : isListening && { backgroundColor: theme.chip }]}
     >
-      <Symbol name={isListening ? 'stop.fill' : 'mic'} size={isListening ? 14 : 20} color={isListening ? '#ffffff' : theme.ink} />
+      {hold !== 'none' ? <Symbol name={hold === 'away' ? 'xmark' : 'arrow.up'} size={16} color="#ffffff" /> : <Symbol name={isListening ? 'stop.fill' : 'mic'} size={isListening ? 13 : 20} color={theme.ink} />}
+      {secondsLeft !== null && (
+        <View style={styles.left} pointerEvents="none">
+          <Ring share={secondsLeft / Dictation.countdown} size={40} width={2} under="transparent" />
+        </View>
+      )}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  button: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }
+  button: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  left: { position: 'absolute', left: -3, top: -3 }
 })

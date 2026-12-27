@@ -1,0 +1,41 @@
+/**
+ * `usualbottrial://look/<chat>?at=profile&item=12`: opens the demo at a place, to take a picture of a
+ * screen on a real phone from a Mac, with nothing of yours on it and no finger. Only as the app opens.
+ */
+import { Linking } from 'react-native'
+import type { AppModel } from '@/model/AppModel'
+import { composerState } from '@/features/composer/composerState'
+import { watch } from '@/model/watch/watch'
+import { scheme } from '../linkText'
+import { openNewMessage } from '../list/NewMessage'
+import { openWaiting } from '../list/Waiting'
+import { openChat, whenChatsAreUp } from '../navigation'
+import { openProfile } from '../profile/BotProfile'
+import { openRoomDetails } from '../rooms/RoomDetails'
+import { openSettings, openSettingsPage, settingsPages } from '../settings/Settings'
+
+export async function lookAsked(): Promise<URL | null> {
+  const link = await Linking.getInitialURL()
+  return link?.startsWith(`${scheme}://look`) ? new URL(link) : null
+}
+
+export function look(app: AppModel, { pathname, searchParams }: URL) {
+  const gateway = app.active!
+  const chat = decodeURIComponent(pathname.slice(1))
+  const at = searchParams.get('at')
+  const item = searchParams.get('item')
+  watch('trial.look', { at: at ?? 'chat' })
+  whenChatsAreUp(() => {
+    if (chat) openChat(chat, gateway.contact(chat)?.name ?? '', item === null ? undefined : Number(item))
+    // Over the chat, once it's there.
+    setTimeout(() => {
+      if (at === 'profile') openProfile(gateway, chat)
+      else if (at === 'room') openRoomDetails(gateway, chat)
+      else if (at === 'write') composerState(gateway.id, chat).requestFocus()
+      else if (at === 'settings') openSettings(() => {})
+      else if (at === 'new') openNewMessage(gateway)
+      else if (at === 'waiting') openWaiting(gateway)
+      else if (at !== null && at in settingsPages) openSettingsPage(at as keyof typeof settingsPages)
+    }, 900)
+  })
+}

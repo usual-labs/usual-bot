@@ -6,7 +6,7 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import * as Haptics from 'expo-haptics'
 import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Keyboard, Pressable, StyleSheet, Text, TextInput, type TextInputContentSizeChangeEvent, View } from 'react-native'
+import { Alert, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, type TextInputContentSizeChangeEvent, View } from 'react-native'
 import { announce } from '@/components/announce'
 import { cornerButtons } from '@/features/composer/ComposerButtons'
 import { pastesGoAsText, puttingBack, withPastes } from '@/features/composer/longPaste'
@@ -34,7 +34,7 @@ import { asks } from './asked'
 import { attached, attachment, pastedText, type PhoneAttachment, wordsIn } from './attached'
 import { AttachedFiles } from './AttachedFiles'
 import { attachFrom, type Source } from './attach'
-import { buttonSize, Levels, Recording, RoundButton, SendButtons } from './BoxButtons'
+import { buttonSize, Recording, RoundButton, SendButtons } from './BoxButtons'
 import type { BoxText } from './boxText'
 import { longDraftLines, openDraftEditor } from './DraftEditor'
 import { longPasteIn } from './longPaste'
@@ -42,6 +42,7 @@ import { openMarkup } from './MarkupSheet'
 import { openPaste } from './PasteSheet'
 import { sendFiles } from './send'
 import { Suggestions } from './Suggestions'
+import { TakeFill, TakeWords } from './Take'
 import { type Hold, TalkButton } from './TalkButton'
 import { dictationEars, setDictationEars, useDictation } from './useDictation'
 import { useVoiceNotes } from './voiceNotes'
@@ -122,7 +123,7 @@ export function Box(props: BoxProps) {
   const hasNothingToSay = text.trim() === '' && !hasReplies(quotes)
   const pastesAsText = sending !== null && !editing && pastesGoAsText(files, isRunning, sending.canSend)
   const canSubmit = !isDictating && !recorder.isSending && (pastesAsText ? props.canSend : hasFiles && !editing ? sending?.canSend === true : props.canSend && !hasNothingToSay)
-  const isUploading = sending?.isUploading === true || recorder.isSending
+  const isUploading = sending?.isUploading === true || recorder.isSending || dictation.sending !== null
   const { kind } = cornerButtons({
     isUploading,
     isRunning,
@@ -248,15 +249,20 @@ export function Box(props: BoxProps) {
   /** While it listens: once its last words are in. */
   const submitHeard = (queueing: boolean, keepsKeyboard: boolean) => {
     const ms = stopwatch()
-    dictation.stop()
-    const wait = setInterval(() => {
-      if (dictation.isActive) return
-      clearInterval(wait)
-      const isEmpty = words.read().trim() === ''
+    dictation.sendOnceHeard(queueing, () => {
+      const isEmpty = words.read().trim() === '' && attached.of(chat).length === 0
       watch('talk.sent', { ms: ms(), empty: isEmpty })
       if (!isEmpty && latest.current.canSend) void submit(queueing, keepsKeyboard)
-    }, 30)
+    })
   }
+  /** Stop is for changing what was heard: the keys come back once the words are in. */
+  const editsNext = useRef(false)
+  useEffect(() => {
+    if (isDictating) return
+    if (editsNext.current && words.read().trim() !== '') focus()
+    editsNext.current = false
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isDictating])
 
   const canPress = canSubmit || (isDictating && props.canSend)
   const press = (queueing: boolean) => {
@@ -308,7 +314,6 @@ export function Box(props: BoxProps) {
 
   const { state } = dictation
   const problem = state.kind === 'failed' || state.kind === 'denied' ? state.message : null
-  const caption = hold === 'away' ? 'Let go to cancel' : hold === 'talking' ? 'Let go to send. Slide away to cancel.' : state.kind === 'transcribing' ? 'Finishing the words…' : 'Listening. Tap the button to stop.'
   const isLong = lines >= longDraftLines && !isDictating && !isRecording
   const sized = ({ nativeEvent }: TextInputContentSizeChangeEvent) => setLines(Math.round(nativeEvent.contentSize.height / lineHeight))
   const trailing = isRecording ? 1 : (isOnCall ? 0 : 1) + (kind === 'none' ? 0 : kind === 'queueAndSend' ? 2 : 1)
@@ -330,19 +335,20 @@ export function Box(props: BoxProps) {
             </Pressable>
           </View>
         )}
-        {isDictating && (
-          <View style={styles.talk} accessibilityLiveRegion="polite">
-            <Text style={{ flex: 1, color: hold === 'away' ? theme.danger : theme.secondary, fontSize: 13 }}>{caption}</Text>
-            <Levels levels={dictation.levels} count={18} />
-          </View>
-        )}
-        {problem !== null && <Line danger clear={() => dictation.dismissProblem()}>{problem}</Line>}
+        {problem !== null && <Line danger clear={() => dictation.dismissProblem()} next={state.kind === 'denied' ? { title: 'Open Settings', run: () => void Linking.openSettings() } : dictation.retriable ? { title: 'Try Again', run: () => dictation.transcribeAgain() } : null}>{problem}</Line>}
         {recorder.problem !== null && <Line danger clear={() => recorder.dismissProblem()}>{recorder.problem}</Line>}
         <View>
+          {isDictating && (
+            <View style={styles.heard}>
+              <TakeWords dictation={dictation} text={text} hold={hold} ears={ears} lineHeight={lineHeight} />
+            </View>
+          )}
           <TextInput
             ref={input}
             // The buttons sit over its margins: moving them wouldn't keep the keyboard if the field were made again.
-            style={[styles.input, { color: theme.ink }, opened ? styles.wide : { marginLeft: buttonSize + 12, marginRight: trailing * (buttonSize + 6) + 8 }, isLong && styles.under]}
+            // For the same reason it's there, unseen, while you hold to talk.
+            style={[styles.input, { color: theme.ink }, isDictating ? styles.unseen : opened ? styles.wide : { marginLeft: buttonSize + 12, marginRight: trailing * (buttonSize + 6) + 8 }, isLong && styles.under]}
+            accessibilityElementsHidden={isDictating}
             value={text}
             onChangeText={write}
             onFocus={() => setTyping(true)}
@@ -368,6 +374,9 @@ export function Box(props: BoxProps) {
                   announce('Voice note discarded')
                 }}
               />
+            ) : isDictating ? (
+              // A finger holding the mic can't press it.
+              hold === 'none' && <RoundButton symbol="xmark" label="Cancel" hint="Discards what you said" size={14} isQuiet onPress={() => dictation.cancel()} />
             ) : (
               <Menu entries={plus} label="Add a File">
                 <View style={styles.plus}>
@@ -381,6 +390,11 @@ export function Box(props: BoxProps) {
               <Recording recorder={recorder} />
             </View>
           )}
+          {isDictating && (
+            <View style={[styles.recording, { right: (hold === 'none' ? trailing : 1) * (buttonSize + 6) + 12 }]} pointerEvents="none">
+              <TakeFill dictation={dictation} />
+            </View>
+          )}
           <View style={[styles.buttons, styles.trailing]} pointerEvents="box-none">
             {isRecording ? (
               <RoundButton symbol="stop.fill" size={13} label="Stop recording" fill={theme.danger} disabled={recorder.phase !== 'recording'} onPress={() => void recorder.finish()} />
@@ -389,14 +403,21 @@ export function Box(props: BoxProps) {
                 {!isOnCall && (
                   <TalkButton
                     isListening={dictation.isListening}
+                    hold={hold}
+                    accent={props.accent}
+                    secondsLeft={dictation.secondsLeft}
                     onStart={startDictation}
-                    onStop={() => dictation.stop()}
+                    onTap={() => Keyboard.dismiss()}
+                    onStop={() => {
+                      editsNext.current = true
+                      dictation.stop()
+                    }}
                     onSend={() => submitHeard(false, true)}
                     onCancel={() => dictation.cancel()}
                     onHold={setHold}
                   />
                 )}
-                <SendButtons
+                {hold === 'none' && <SendButtons
                   kind={kind}
                   accent={props.accent}
                   canSend={canPress}
@@ -410,7 +431,7 @@ export function Box(props: BoxProps) {
                   call={() => props.call?.()}
                   send={() => press(false)}
                   queue={() => press(true)}
-                />
+                />}
               </>
             )}
           </View>
@@ -420,11 +441,16 @@ export function Box(props: BoxProps) {
   )
 }
 
-function Line({ children, danger = false, clear }: { children: ReactNode; danger?: boolean; clear?: () => void }) {
+function Line({ children, danger = false, clear, next }: { children: ReactNode; danger?: boolean; clear?: () => void; next?: { title: string; run: () => void } | null }) {
   const theme = useTheme()
   return (
     <Text onPress={clear} accessibilityHint={clear ? 'Tap to clear' : undefined} style={[styles.line, { color: danger ? theme.danger : theme.secondary }]}>
       {children}
+      {next && (
+        <Text onPress={next.run} accessibilityRole="button" style={{ color: theme.ink, fontWeight: '600' }}>
+          {`  ${next.title}`}
+        </Text>
+      )}
     </Text>
   )
 }
@@ -432,7 +458,8 @@ function Line({ children, danger = false, clear }: { children: ReactNode; danger
 const styles = StyleSheet.create({
   outer: { paddingHorizontal: 12 },
   box: { borderRadius: 24, borderCurve: 'continuous', overflow: 'hidden' },
-  talk: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 12 },
+  heard: { paddingHorizontal: 16, paddingTop: 13, paddingBottom: 13, marginBottom: buttonSize + 8 },
+  unseen: { position: 'absolute', left: 16, right: 16, top: 0, height: lineHeight + 26, opacity: 0 },
   line: { fontSize: 13, lineHeight: 18, paddingHorizontal: 16, paddingTop: 10 },
   editing: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 12 },
   input: { fontSize: 18, lineHeight, maxHeight: 8 * lineHeight + 26, paddingTop: 13, paddingBottom: 13 },

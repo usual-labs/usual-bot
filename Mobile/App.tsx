@@ -28,6 +28,7 @@ import { BrowserScreen } from './src/screen/BrowserScreen'
 import { ComputerScreen } from './src/screen/ComputerScreen'
 import type { Screens } from './src/screens'
 import { useTheme } from './src/theme'
+import { look, lookAsked } from './src/trials/look'
 import { TrialBar } from './src/trials/TrialBar'
 import { TrialsScreen } from './src/trials/TrialsScreen'
 
@@ -41,7 +42,14 @@ export default function App({ app: given }: { app?: AppModel }) {
 
   const start = useCallback(() => {
     setProblem(null)
-    runningApp().then(setApp, (error: unknown) => setProblem(error instanceof Error ? error.message : String(error)))
+    const open = async () => {
+      const asked = await lookAsked()
+      if (!asked) return runningApp()
+      const demo = startDemo()
+      look(demo, asked)
+      return demo
+    }
+    open().then(setApp, (error: unknown) => setProblem(error instanceof Error ? error.message : String(error)))
   }, [])
   useEffect(() => {
     crashReports.opening()
