@@ -110,7 +110,7 @@ export function AttachButton({
     )
   }
   if (onVoiceNote || onScreen) {
-    const tip = onVoiceNote && onScreen ? 'Attach files, a voice note, or what’s on screen' : onVoiceNote ? 'Attach files or record a voice note' : 'Attach files or what’s on screen'
+    const tip = onVoiceNote && onScreen ? 'Attach files, a voice note, or what’s on screen' : onVoiceNote ? 'Attach' : 'Attach files or what’s on screen'
     return (
       <>
         {inputs}
@@ -233,7 +233,7 @@ export function AttachmentChips({
                   <button
                     type="button"
                     aria-label={`Mark Up ${attachment.name}`}
-                    aria-description="Draw on it and add numbered notes before it goes"
+                    aria-description="Draw on it and add numbered notes"
                     onClick={() => setMarking(attachment)}
                     className="absolute -right-1 -bottom-1 grid size-[18px] cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   >

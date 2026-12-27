@@ -258,7 +258,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
       {!room.driverRunning && <NoticeLine text="The gateway’s room service isn’t running, so Bots won’t answer." />}
       {items.length === 0 && room.pending.length === 0 && (
         <div className="pt-10">
-          <NoticeLine text="Say hello to everyone, or use @ to talk to one Bot." />
+          <NoticeLine text="Say hello to everyone." />
         </div>
       )}
     </>

@@ -30,14 +30,14 @@ export function queuedRowState(
     canEdit: ready && canEditQueued(message),
     canSendNow: ready && thread.canSendNow(message),
     canRemove: ready,
-    editHint: canEditQueued(message) ? 'Takes it out of the queue and puts it in the message box' : `Unavailable: its files were picked before ${isDesktop ? 'Usual Bot' : 'this page'} last opened`,
+    editHint: canEditQueued(message) ? 'Moves it to the message box' : `Unavailable: its files were picked before ${isDesktop ? 'Usual Bot' : 'this page'} last opened`,
     sendNowHint: thread.isHeldByStop(message)
-      ? 'Unavailable while held: Resume sends them in order'
+      ? 'Resume sends them in order'
       : !thread.state.isRunning
         ? 'Sends it as your next message'
         : files.length === 0
           ? 'Steers the reply that’s running'
-          : 'Unavailable: a running reply can’t take files'
+          : 'A running reply can’t take files'
   }
 }
 
@@ -60,8 +60,8 @@ export function QueuedMessages({ thread }: { thread: ChatThread }) {
       type="button"
       disabled={!thread.canSend}
       onClick={() => thread.resumeQueue()}
-      aria-label="Resume the held messages"
-      aria-description="Sends them one after another, in this order"
+      aria-label="Resume the queued messages"
+      aria-description="Sends them in this order"
       className="mr-2 cursor-pointer rounded-md px-1 text-[12px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 disabled:no-underline"
     >
       Resume
@@ -72,7 +72,7 @@ export function QueuedMessages({ thread }: { thread: ChatThread }) {
       {heldByStop.length > 0 && (
         <>
           <div className="flex items-center gap-2">
-            <Heading>Held after Stop. Your next message sends these first.</Heading>
+            <Heading>Queued. These go with your next message.</Heading>
             {resume}
           </div>
           <Rows thread={thread} messages={heldByStop} />
@@ -81,7 +81,7 @@ export function QueuedMessages({ thread }: { thread: ChatThread }) {
       {held.length > 0 && (
         <>
           <div className="flex items-center gap-2">
-            <Heading>Held. These aren’t sent until you resume.</Heading>
+            <Heading>Queued until you resume.</Heading>
             {/* One Resume sends both lists. */}
             {heldByStop.length === 0 && resume}
           </div>
@@ -90,7 +90,7 @@ export function QueuedMessages({ thread }: { thread: ChatThread }) {
       )}
       {waiting.length > 0 && (
         <>
-          <Heading>{thread.isAttached ? 'Queued. Each is sent when the reply before it ends.' : 'Queued on your gateway, which sends each when the reply before it ends.'}</Heading>
+          <Heading>Queued. Each sends when the reply before it ends.</Heading>
           <Rows thread={thread} messages={waiting} />
         </>
       )}

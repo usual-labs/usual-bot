@@ -94,7 +94,7 @@ describe('files in a room', () => {
     const first = await gateway.answer(2, 'groups.attachment.upload', {}, { code: -32000, message: 'disk full' })
     expect(await failed).toBe(false)
     expect(room.pending).toEqual([])
-    expect(room.state.items.at(-1)?.content).toMatchObject({ kind: 'notice', text: expect.stringContaining('Your message and its files didn’t send') })
+    expect(room.state.items.at(-1)?.content).toMatchObject({ kind: 'notice', text: expect.stringContaining('Didn’t send. It’s back in the message box') })
     void sendWithFiles(room, 'Here', [notes])
     const again = await gateway.answer(3, 'groups.attachment.upload', { attachment_id: 'att_2' })
     expect(again.upload_id).toBe(first.upload_id)

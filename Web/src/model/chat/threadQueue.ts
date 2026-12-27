@@ -149,7 +149,7 @@ export class ThreadQueue {
         return error
       }
       this.queue = this.queue.map((queued) => (queued.id === item.id ? { ...queued, isHeld: true, admissionId: undefined } : queued))
-      this.notice(`Couldn’t queue your message, so it’s held here: ${describeError(error)}`)
+      this.notice(`The gateway couldn’t queue it, so it’s queued here: ${describeError(error)}`)
       return error
     }
   }

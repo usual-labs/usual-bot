@@ -33,7 +33,7 @@ function PlainBar({ thread, processes }: { thread: ChatThread; processes: readon
   const since = Math.min(...processes.map((process) => process.startedAt))
   const stopping = processes.every((process) => thread.stoppingProcesses.has(process.id))
   return (
-    <section aria-label="Working in the background" className={cn('flex min-h-[34px] items-center gap-2 rounded-[17px] pr-3 pl-3.5', glass)}>
+    <section aria-label="Running in background" className={cn('flex min-h-[34px] items-center gap-2 rounded-[17px] pr-3 pl-3.5', glass)}>
       <PulsingDot />
       <span className="min-w-0 truncate text-[12.5px] text-ink">{processesPlainSummary}</span>
       <RunTime since={since} />
@@ -73,7 +73,7 @@ function DetailedBar({ thread, processes }: { thread: ChatThread; processes: rea
         type="button"
         aria-expanded={open}
         aria-label={summary}
-        aria-description="Shows or hides each command and what it printed last"
+        aria-description="Shows or hides each command’s output"
         onClick={() => setOpen(!open)}
         className="flex min-h-[34px] cursor-pointer items-center gap-2 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
@@ -127,7 +127,7 @@ function ProcessRow({ thread, process, namesCommand }: { thread: ChatThread; pro
                 Stop
               </button>
             </TooltipTrigger>
-            <TooltipContent>{thread.isAttached ? 'Stops this command. The Bot is told it was stopped.' : 'Reconnect to your gateway to stop it'}</TooltipContent>
+            <TooltipContent>{thread.isAttached ? 'Stops it, and tells the Bot.' : 'Reconnect to stop it'}</TooltipContent>
           </Tooltip>
         )}
       </div>

@@ -70,7 +70,7 @@ export function ModelSections({ setup, online }: { setup: ModelSetup; online: bo
   if (phase.kind === 'unsupported') {
     return (
       <SettingsSection title="Model">
-        <SettingsNote>This Hermes can’t change its model from here. Update Hermes to add it.</SettingsNote>
+        <SettingsNote>Update Hermes to change its model here.</SettingsNote>
       </SettingsSection>
     )
   }

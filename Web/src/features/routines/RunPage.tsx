@@ -42,7 +42,7 @@ export function RunPage({ list, routine, run, agentName, back }: { list: Routine
       {run.isScriptOnly ? (
         <>
           {run.preview && <Bubble role="assistant" text={run.preview} />}
-          <p className="text-[12.5px] text-secondary-ink">A script ran for this one. The gateway sends only the start of what it printed.</p>
+          <p className="text-[12.5px] text-secondary-ink">A script ran. This is the start of what it printed.</p>
         </>
       ) : messages ? (
         <div className="flex flex-col gap-2.5">

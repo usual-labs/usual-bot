@@ -116,7 +116,7 @@ export function DefaultModelSection({ setup, online }: { setup: ModelSetup; onli
 /** Providers Hermes signs in to with an account. */
 export function AccountsSection({ setup, accounts, online }: { setup: ModelSetup; accounts: ModelAccount[]; online: boolean }) {
   return (
-    <SettingsSection title="Accounts" footer="You sign in in the browser. Hermes keeps the sign-in.">
+    <SettingsSection title="Accounts" footer="Sign in with your browser. Hermes keeps the sign-in.">
       {accounts.map((account) => (
         <AccountRow key={account.id} setup={setup} account={account} online={online} />
       ))}
@@ -309,7 +309,7 @@ export function KeysSection({ setup, keys, online }: { setup: ModelSetup; keys: 
           </SettingsRow>
         ))}
       {setup.checksKeys && unset.length > 0 && (
-        <SettingsPicker label="Add a key for" value={adding} choices={[{ value: '', label: 'Choose…' }, ...unset.map((row) => ({ value: row.name, label: row.providerName }))]} onChange={setAdding} />
+        <SettingsPicker label="Add a key for" value={adding} choices={[{ value: '', label: 'Choose' }, ...unset.map((row) => ({ value: row.name, label: row.providerName }))]} onChange={setAdding} />
       )}
       {key && (
         // Not a form: the page may sit in a sheet's form already. Return checks the key.

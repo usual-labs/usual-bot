@@ -85,11 +85,11 @@ function vaultTitle(prompt: VaultPrompt, agentName: string): string {
 function vaultNote(prompt: VaultPrompt, agentName: string): string {
   switch (prompt.prompt.kind) {
     case 'unlock':
-      return `It stays unlocked for this session. ${agentName} never sees the master password.`
+      return `It stays unlocked for this session. ${agentName} never sees the password.`
     case 'saveLogin':
-      return `It’s saved in the vault and filled in here. ${agentName} never sees the password.`
+      return `Saved in the vault. ${agentName} never sees the password.`
     case 'code':
-      return prompt.prompt.hint ?? 'The code you got by phone, email or app goes straight into the page.'
+      return prompt.prompt.hint ?? 'The code goes straight into the page.'
   }
 }
 

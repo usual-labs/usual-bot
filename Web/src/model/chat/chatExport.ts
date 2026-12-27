@@ -23,7 +23,7 @@ export const exportMimeTypes: Record<ChatExportFormat, string> = {
 }
 
 export const exportWords = {
-  unsupported: 'This gateway’s Hermes can’t export chats. Update Hermes on it to export.',
+  unsupported: 'Update Hermes to export chats.',
   unavailable: 'Connect to the gateway to export this chat.'
 }
 

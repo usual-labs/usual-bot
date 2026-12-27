@@ -80,7 +80,7 @@ export function describeConnectorError(error: unknown): string {
   if (!(error instanceof JsonRpcGatewayError)) return describeError(error)
   switch (error.code) {
     case 4031:
-      return 'This gateway doesn’t offer connected apps. They come with a Nous Portal account in Hermes.'
+      return 'Connected apps need a Nous Portal account in Hermes.'
     case 4032:
       return 'Sign in to the Nous Portal in the Hermes app first, then try again.'
     case 4030:

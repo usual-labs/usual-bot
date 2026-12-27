@@ -49,7 +49,7 @@ export function AllowedPage({ gateway, contact }: ProfilePageProps) {
           title="In This Chat"
           footer="These last until the gateway restarts or the chat is summarised."
         >
-          {thread.allowedInChat.length === 0 && <ProfileNote>Nothing yet. Choosing Allow in this chat on a card adds the command here.</ProfileNote>}
+          {thread.allowedInChat.length === 0 && <ProfileNote>None yet. Allow in This Chat on a card adds one here.</ProfileNote>}
           {thread.allowedInChat.map((command) => (
             <div key={command} className="flex flex-col gap-0.5 px-3.5 py-2.5">
               <span className="line-clamp-2 font-mono text-[13.5px] break-all text-ink">{command}</span>
@@ -67,13 +67,13 @@ export function AllowedPage({ gateway, contact }: ProfilePageProps) {
       )}
       <ProfileSection
         title="Always Allowed"
-        footer={`${agentName} runs these without asking, in every chat, room and routine. Hermes saves one when you choose Always allow on a card. Removing one makes ${agentName} ask again; it never allows anything new.`}
+        footer={`${agentName} runs these without asking, in every chat, room and routine. Remove one to make it ask again.`}
       >
         {list.phase === 'loading' && <ProfileLoading label="Loading the rules" />}
         {list.phase === 'failed' && (
           <>
             <ProfileFailure message={list.failure ?? ''} retry={() => list.refresh()} />
-            <ProfileNote>They’re in command_allowlist in {agentName}’s config.yaml on the gateway, where Hermes saves them.</ProfileNote>
+            <ProfileNote>Hermes keeps them in command_allowlist in {agentName}’s config.yaml.</ProfileNote>
           </>
         )}
         {list.phase === 'ready' && (
@@ -83,7 +83,7 @@ export function AllowedPage({ gateway, contact }: ProfilePageProps) {
                 {agentName} has rules saved in an older form {isDesktop ? 'Usual Bot' : 'this page'} can’t read. Hermes still uses them. See command_allowlist in {agentName}’s config.yaml on the gateway.
               </ProfileNote>
             ) : (
-              list.rules.length === 0 && <ProfileNote>None. Choosing Always allow on a card adds a rule here.</ProfileNote>
+              list.rules.length === 0 && <ProfileNote>None. Always Allow on a card adds one here.</ProfileNote>
             )}
             {list.rules.map((rule) => (
               <div key={rule} className="flex items-baseline gap-3 px-3.5 py-2.5">

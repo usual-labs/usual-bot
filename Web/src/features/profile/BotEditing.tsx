@@ -112,8 +112,8 @@ export function botMenuEntries(
   const unavailable = gateway.botEditingUnavailable
   const off = unavailable !== null
   const entries: MenuEntry[] = [
-    { kind: 'item', label: 'Rename…', icon: Pencil, disabled: off, onSelect: () => askBotEdit({ kind: 'rename', gateway, contact }) },
-    { kind: 'item', label: 'Change Picture…', icon: Camera, disabled: off, onSelect: () => chooseBotPicture(gateway, contact) }
+    { kind: 'item', label: 'Rename', icon: Pencil, disabled: off, onSelect: () => askBotEdit({ kind: 'rename', gateway, contact }) },
+    { kind: 'item', label: 'Change Picture', icon: Camera, disabled: off, onSelect: () => chooseBotPicture(gateway, contact) }
   ]
   if (contact.picture) {
     entries.push({ kind: 'item', label: 'Remove Picture', icon: CircleUserRound, disabled: off, onSelect: () => removePicture(gateway, contact) })
@@ -124,7 +124,7 @@ export function botMenuEntries(
   if (gateway.canDeleteBot(contact)) {
     entries.push(separator, {
       kind: 'item',
-      label: 'Delete Bot…',
+      label: 'Delete Bot',
       icon: Trash2,
       destructive: true,
       disabled: off,
@@ -200,7 +200,7 @@ function RenameDialog({ edit, close }: { edit: BotEdit; close: () => void }) {
   }
   return (
     <SheetForm title="Rename Bot" description="Only the name changes." cancel={close} action={{ title: 'Rename', enabled: canRename, perform: rename }}>
-      <SheetSection footer="Only the name changes. Its chats, routines and settings stay as they are.">
+      <SheetSection footer="Only the name changes.">
         <label htmlFor={id} className="sr-only">
           Bot name
         </label>
@@ -271,7 +271,7 @@ function DeleteBotSheet({ edit, close }: { edit: BotEdit; close: () => void }) {
           </p>
           {note && <p>{note}</p>}
           {rooms.length > 0 && (
-            <p>It stays listed in {list.format(rooms.map((room) => room.name))}, but can’t answer there any more. Delete a room to be rid of it.</p>
+            <p>It stays listed in {list.format(rooms.map((room) => room.name))} but can’t answer there.</p>
           )}
         </div>
       </SheetSection>

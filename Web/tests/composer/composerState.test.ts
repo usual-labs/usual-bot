@@ -109,9 +109,9 @@ describe('the rewind question', () => {
     const request: RewindRequest = { request: { kind: 'edit', item, text: 'Plan my month' }, cost: cost(6, true, 1) }
     expect(rewindTitle(request)).toBe('Replace this message and remove the 6 after it?')
     const message = rewindMessage(request, 'Scout')
-    expect(message).toContain('can’t be brought back')
-    expect(message).toContain('One of them came from Hermes itself')
-    expect(message).toContain('Anything Scout already did stays done')
+    expect(message).toContain('can’t be undone')
+    expect(message).toContain('One of them is from Hermes')
+    expect(message).toContain('what Scout already did stays done')
     expect(rewindConfirmLabel(request)).toBe('Replace and Remove')
     expect(editingLabel(request.cost)).toBe('Editing a message. The 6 after it go too.')
   })

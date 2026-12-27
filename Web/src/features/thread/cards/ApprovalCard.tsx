@@ -33,11 +33,11 @@ function scope(choice: ApprovalChoice, kind: ApprovalKind, agentName: string): s
   const command = kind === 'command'
   switch (choice) {
     case 'session':
-      return command ? '“Allow in this chat” covers commands like this one until the chat ends.' : '“Allow in this chat” covers it until the chat ends.'
+      return 'Allow in This Chat: commands like this one.'
     case 'always':
-      return command ? `“Always allow” covers commands like this one in every chat with ${agentName}.` : `“Always allow” saves it as a rule for ${agentName}.`
+      return command ? `Always Allow: every chat with ${agentName}, from now on.` : `Always Allow: saved as a rule for ${agentName}.`
     case 'once':
-      return command ? null : '“Allow once” lasts until the sandbox is switched off.'
+      return command ? null : 'Allow Once: until the sandbox is switched off.'
     default:
       return null
   }
@@ -168,7 +168,7 @@ export function ApprovalCard({
     <CardSurface label={`${heading}: ${advancedView ? approval.command : words}`}>
       <CardTitle icon={icons[kind]}>{heading}</CardTitle>
       {advancedView ? advanced : simple}
-      {disabled && <CardNote>Reconnecting to the gateway. You can answer once it’s back.</CardNote>}
+      {disabled && <CardNote>Reconnecting. Answer once it’s back.</CardNote>}
     </CardSurface>
   )
 }

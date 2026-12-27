@@ -97,12 +97,12 @@ export class PushToTalk extends Observable {
     this.clearFade()
     this.words = ''
     // A call, or the message box's dictation, has the microphone; it would hear you twice.
-    if (this.inCall()) return this.show({ kind: 'problem', message: 'You’re in a call, so push to talk waits until it ends.' })
-    if ([...Dictation.active].some((other) => other !== this.dictation)) return this.show({ kind: 'problem', message: 'You’re dictating in a message box. Finish that first.' })
+    if (this.inCall()) return this.show({ kind: 'problem', message: 'You’re in a call. Try again after it.' })
+    if ([...Dictation.active].some((other) => other !== this.dictation)) return this.show({ kind: 'problem', message: 'Finish dictating in the message box first.' })
     const model = this.gateway()
     const chosen = model ? this.chosenRecipient(model) : ({ kind: 'noBots' } as const)
-    if (chosen.kind === 'missing') return this.show({ kind: 'problem', message: 'The Bot chosen for Push to Talk isn’t here any more. Choose another in Settings › General.' })
-    if (chosen.kind === 'noBots' || !model) return this.show({ kind: 'problem', message: 'There’s no Bot to talk to yet. Add one in Usual Bot first.' })
+    if (chosen.kind === 'missing') return this.show({ kind: 'problem', message: 'The Bot for Push to Talk is gone. Choose another in Settings › General.' })
+    if (chosen.kind === 'noBots' || !model) return this.show({ kind: 'problem', message: 'No Bot to talk to yet. Add one first.' })
     const contact = chosen.contact
     this.recipient = contact
     this.recipientName = contact.name
@@ -183,7 +183,7 @@ export class PushToTalk extends Observable {
     const message = this.words.trim()
     const contact = this.recipient
     const model = this.gateway()
-    if (message === '' || !contact || !model) return this.show({ kind: 'problem', message: 'Nothing was heard, so nothing was sent.' })
+    if (message === '' || !contact || !model) return this.show({ kind: 'problem', message: 'Nothing heard, so nothing sent.' })
     const roomId = roomIdOf(contact.id)
     if (roomId === null) model.openThread(contact)
     const press = this.press
@@ -222,9 +222,9 @@ export class PushToTalk extends Observable {
         return this.show({ kind: 'sent', note: `Sent to ${contact.name}` })
       case 'holds':
         model.thread(contact).send(message)
-        return this.show({ kind: 'sent', note: `You’re offline, so it waits in ${contact.name}’s chat and sends once Usual Bot reconnects.` })
+        return this.show({ kind: 'sent', note: `You’re offline. Queued in ${contact.name}’s chat.` })
       case 'opening':
-        return this.show({ kind: 'problem', message: `${contact.name}’s chat didn’t open in time, so this didn’t send.` })
+        return this.show({ kind: 'problem', message: `Not sent: ${contact.name}’s chat didn’t open in time.` })
     }
   }
 

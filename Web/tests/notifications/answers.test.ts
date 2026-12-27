@@ -69,8 +69,8 @@ describe('what a notification offers', () => {
 
   it('shows as many buttons as the browser has, and a question’s choices all or none', () => {
     const titles = (ask: Parameters<typeof actionsFor>[0], max: number) => actionsFor(ask, max).map((action) => action.title)
-    expect(titles({ kind: 'approval', allows_once: true }, 2)).toEqual(['Allow once', 'Don’t allow'])
-    expect(titles({ kind: 'approval', allows_once: false }, 2)).toEqual(['Don’t allow'])
+    expect(titles({ kind: 'approval', allows_once: true }, 2)).toEqual(['Allow Once', 'Don’t Allow'])
+    expect(titles({ kind: 'approval', allows_once: false }, 2)).toEqual(['Don’t Allow'])
     expect(titles({ kind: 'question', choices: ['A', 'B', 'C'] }, 2)).toEqual([])
     expect(titles({ kind: 'question', choices: ['A', 'B', 'C'] }, 4)).toEqual(['A', 'B', 'C'])
     expect(titles({ kind: 'approval', allows_once: true }, 0)).toEqual([])
@@ -86,8 +86,8 @@ describe('what a notification offers', () => {
     expect(posted[0]).toMatchObject({
       data: { prompt: 'demo-approval', ask: { kind: 'approval', allows_once: true } },
       actions: [
-        { action: 'allow', title: 'Allow once' },
-        { action: 'deny', title: 'Don’t allow' }
+        { action: 'allow', title: 'Allow Once' },
+        { action: 'deny', title: 'Don’t Allow' }
       ]
     })
   })
@@ -114,7 +114,7 @@ describe('answering in the chat', () => {
   it('answers nothing in a room, or from another gateway', async () => {
     const { app, model } = setUp()
     expect(await answerWhenLoaded(model, 'room:launch', allowOnce, quick)).toEqual({ kind: 'failed', reason: 'Open the room to answer.' })
-    expect(notAnswerable(app, 'demo-home')).toBe('It’s from another gateway than the one Usual Bot has open. Open it to answer.')
+    expect(notAnswerable(app, 'demo-home')).toBe('It’s from your other gateway. Open it to answer.')
     expect(notAnswerable(app, null)).toBe('It doesn’t say which gateway it’s from. Open Usual Bot to answer.')
     expect(notAnswerable(app, 'demo-work')).toBeNull()
   })

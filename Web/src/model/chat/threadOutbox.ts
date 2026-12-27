@@ -101,7 +101,7 @@ export class ThreadOutbox {
       // Commands run when you send them, so they don't wait in line.
       if (this.canSend) return false
       this.prefill = text
-      this.notice('Commands need the gateway, so this one is back in the box. Send it once you’re connected.')
+      this.notice('Commands need a connection. It’s back in the message box.')
       return true
     }
     this.sendWhenAble(text)

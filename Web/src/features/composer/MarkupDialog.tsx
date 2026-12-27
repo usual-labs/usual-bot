@@ -135,7 +135,7 @@ export function MarkupDialog({
         <DialogHeader>
           <DialogTitle>Mark Up</DialogTitle>
           <DialogDescription>
-            {tool === 'pin' ? 'Tap the picture to drop a numbered pin, then write what it’s about.' : 'Draw on the picture, or pick Pin to drop numbered notes. The notes go with the picture as text.'}
+            {tool === 'pin' ? 'Tap the picture to drop a numbered pin, then write what it’s about.' : 'Draw, or pick Pin to add numbered notes. Notes go with the picture as text.'}
           </DialogDescription>
         </DialogHeader>
         <div ref={area} className="relative flex min-h-0 flex-1 items-center justify-center">
@@ -202,7 +202,7 @@ export function MarkupDialog({
             Clear
           </Button>
         </div>
-        {renderFailed && <p className="text-[12.5px] text-secondary-ink">The marks couldn’t be drawn into the picture. Try Done again, or Cancel to send it as it is.</p>}
+        {renderFailed && <p className="text-[12.5px] text-secondary-ink">Couldn’t add the marks. Try Done again, or Cancel to send it without them.</p>}
         {markup.pins.length > 0 && (
           <ol className="thin-scroll flex max-h-[180px] flex-col gap-2 overflow-y-auto border-t border-border pt-3">
             {markup.pins.map((pin, index) => (

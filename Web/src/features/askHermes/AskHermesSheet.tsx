@@ -171,7 +171,7 @@ function MainBotStatus({ gateway, online, onProblem }: { gateway: GatewayModel; 
   switch (state.kind) {
     case 'ready':
       // A reply running: the message waits in the chat's queue.
-      text = !online ? 'Hermes is offline. Send once it’s back.' : thread?.canQueue ? `${state.bot.name} is replying. Your message goes next.` : null
+      text = !online ? 'The gateway is offline. Send once it’s back.' : thread?.canQueue ? `${state.bot.name} is replying. Your message goes next.` : null
       break
     case 'hidden': {
       const bot = state.bot
@@ -189,7 +189,7 @@ function MainBotStatus({ gateway, online, onProblem }: { gateway: GatewayModel; 
       break
     }
     case 'missing':
-      text = 'Your main Bot isn’t here yet. Try again once your Bots load.'
+      text = 'Your main Bot hasn’t loaded yet. Try again soon.'
       break
   }
   if (!text) return null

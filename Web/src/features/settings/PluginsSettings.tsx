@@ -202,7 +202,7 @@ function BrowserPicker({ choices, close, ask }: { choices: BrowserChoice[]; clos
     <SheetForm
       title="Who can browse signed in as you?"
       cancel={close}
-      action={{ title: 'Ask Hermes…', enabled: turnsOn.length > 0 || turnsOff.length > 0, perform: () => ask(PluginRequests.browser(turnsOn, turnsOff)) }}
+      action={{ title: 'Ask Hermes', enabled: turnsOn.length > 0 || turnsOff.length > 0, perform: () => ask(PluginRequests.browser(turnsOn, turnsOff)) }}
     >
       <fieldset className="flex flex-col gap-2 border-0 p-0">
         <legend className="mb-2 text-[12.5px] font-medium text-secondary-ink">They get your browser’s sign-ins.</legend>

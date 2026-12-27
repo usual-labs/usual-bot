@@ -73,7 +73,7 @@ function AlertsSection({ choices }: { choices: NotificationChoices }) {
     >
       <SettingsToggle label="Messages and replies" checked={choices.get('messages')} onChange={(on) => choices.set('messages', on)} />
       <SettingsToggle label="When a Bot needs you" checked={choices.get('needsYou')} onChange={(on) => choices.set('needsYou', on)} />
-      <SettingsToggle label="Background task completions" checked={choices.get('tasks')} onChange={(on) => choices.set('tasks', on)} />
+      <SettingsToggle label="Finished background tasks" checked={choices.get('tasks')} onChange={(on) => choices.set('tasks', on)} />
       <SettingsToggle label="Play a sound" checked={choices.get('sound')} onChange={(on) => choices.set('sound', on)} disabled={!any} />
       <SettingsToggle label="Show previews" checked={choices.get('previews')} onChange={(on) => choices.set('previews', on)} disabled={!any} />
     </SettingsSection>

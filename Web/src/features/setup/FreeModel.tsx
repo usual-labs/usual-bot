@@ -105,7 +105,7 @@ export function PowerHermes({ setup, online }: { setup: ModelSetup; online: bool
         </div>
       )}
       {problem && <p className="pt-3.5 text-[14px] text-danger">{problem}</p>}
-      {!online && <p className="pt-3.5 text-[14px] text-secondary-ink">You’re offline. You can do this when Hermes is back.</p>}
+      {!online && <p className="pt-3.5 text-[14px] text-secondary-ink">You’re offline. Try again when Hermes is back.</p>}
       <div className="flex flex-col items-stretch gap-2.5 py-4">
         {free ? (
           <>

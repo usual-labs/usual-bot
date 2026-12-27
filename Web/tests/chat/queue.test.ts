@@ -87,7 +87,7 @@ describe('the queue', () => {
     await until(() => thread.holdsQueue, 'the queue to hold')
     expect(thread.queue.map((item) => item.text)).toEqual(['Then the logs'])
     const last = thread.state.items[thread.state.items.length - 1].content
-    expect(last.kind === 'notice' && last.text.startsWith('Couldn’t queue your message, so it’s held here')).toBe(true)
+    expect(last.kind === 'notice' && last.text.startsWith('The gateway couldn’t queue it, so it’s queued here')).toBe(true)
 
     // The gateway had taken it after all: the same ID gets the first receipt, not a second message.
     thread.resumeQueue()

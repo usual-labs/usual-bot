@@ -46,7 +46,7 @@ export function ConnectView({
   /** Add Gateway brought you here from a gateway you can go back to. */
   adding?: boolean
   onCancel?: () => void
-  /** Why the Welcome brought you here: "Connect to Hermes first. Then bring your bot over." */
+  /** Why the Welcome brought you here: "Connect to Hermes, then bring your bot over." */
   note?: { text: string; link?: { title: string; href: string } } | null
   /** Back to the Welcome. */
   onBack?: () => void

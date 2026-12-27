@@ -88,7 +88,7 @@ describe('making a room', () => {
     const id = await createRoom(model, 'Launch', agents, 'auto')
     const notices = model.room(id)!.state.items.flatMap((item) => (item.content.kind === 'notice' ? [item.content.text] : []))
     expect(notices[0]).toContain("routing must be 'everyone' or 'lead'")
-    expect(notices[0]).toContain('everyone answers in it for now')
+    expect(notices[0]).toContain('so everyone does')
     expect(model.contacts.map((contact) => contact.id)).toEqual(['writer', 'scout', id])
   })
 
@@ -117,7 +117,7 @@ describe('making a room', () => {
     const { model, link } = signedIn()
     expect(roomEditingUnavailable(model)).toBeNull()
     link.set('offline', 'Can’t reach the gateway.')
-    expect(roomEditingUnavailable(model)).toBe('You’re offline. Rooms can be changed once the gateway is back.')
+    expect(roomEditingUnavailable(model)).toBe('Offline. Change rooms when the gateway is back.')
   })
 })
 
@@ -238,8 +238,8 @@ describe('who answers, in words', () => {
   it('names a new room after its Bots and says how many to pick', () => {
     expect(suggestedName(['Forge', 'Atlas', 'Scribe'])).toBe('Forge, Atlas & Scribe')
     expect(suggestedName(['Forge'])).toBe('Forge')
-    expect(seatsNote(0, 0)).toBe('A room needs at least two Bots, and this gateway has none yet.')
-    expect(seatsNote(0, 1)).toContain('Make another with New Bot first.')
+    expect(seatsNote(0, 0)).toBe('A room needs two or more Bots. There are none yet.')
+    expect(seatsNote(0, 1)).toContain('Make one with New Bot.')
     expect(seatsNote(1, 4)).toBe('Pick one more Bot.')
     expect(seatsNote(2, 4)).toBeNull()
   })

@@ -96,7 +96,7 @@ describe('push to talk', () => {
   it('says so when the Bot Settings picked is gone, and doesn’t listen', () => {
     const { talk, dictation } = setUp({ recipient: 'courier-gone' })
     talk.begin()
-    expect(talk.phase).toEqual({ kind: 'problem', message: 'The Bot chosen for Push to Talk isn’t here any more. Choose another in Settings › General.' })
+    expect(talk.phase).toEqual({ kind: 'problem', message: 'The Bot for Push to Talk is gone. Choose another in Settings › General.' })
     expect(dictation.isActive).toBe(false)
   })
 
@@ -104,7 +104,7 @@ describe('push to talk', () => {
     const { work, talk, hold } = setUp({ heard: '' })
     work.visibleContactId = 'tutor'
     await hold(0)
-    await vi.waitFor(() => expect(talk.phase).toEqual({ kind: 'problem', message: 'Nothing was heard, so nothing was sent.' }))
+    await vi.waitFor(() => expect(talk.phase).toEqual({ kind: 'problem', message: 'Nothing heard, so nothing sent.' }))
   })
 
   it('waits for a call to end, and for dictation in a message box to finish', () => {
@@ -114,7 +114,7 @@ describe('push to talk', () => {
         talk.begin()
         return talk.phase
       })()
-    ).toEqual({ kind: 'problem', message: 'You’re in a call, so push to talk waits until it ends.' })
+    ).toEqual({ kind: 'problem', message: 'You’re in a call. Try again after it.' })
     const { talk, transcriber } = setUp()
     const box = new Dictation(
       () => transcriber,
@@ -127,7 +127,7 @@ describe('push to talk', () => {
       () => undefined
     )
     talk.begin()
-    expect(talk.phase).toEqual({ kind: 'problem', message: 'You’re dictating in a message box. Finish that first.' })
+    expect(talk.phase).toEqual({ kind: 'problem', message: 'Finish dictating in the message box first.' })
   })
 
   it('sends nothing when the press is cancelled', async () => {

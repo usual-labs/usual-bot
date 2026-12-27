@@ -50,7 +50,7 @@ describe('the Plugins card', () => {
     expect(message).toContain('sandbox that can’t reach this Hermes, stop')
     expect(message).not.toContain('hermes -p')
     expect(message).not.toContain('config set')
-    expect(message).toContain('Restart Hermes last')
+    expect(message).toContain('ask me to send /restart here')
   })
 
   it('leaves out a side of the browser request with no Bots', () => {

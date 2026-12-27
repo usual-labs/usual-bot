@@ -87,7 +87,7 @@ export function goalStopSentence(goal: Goal): string {
     case 'outOfTurns':
       return `Stopped: it used all ${goal.turnsAllowed} of its turns.`
     case 'blocked':
-      return `Stopped: Hermes found it can’t go on. ${reason.reason}`
+      return `Stopped: it can’t go on. ${reason.reason}`
     case 'other':
       return `Stopped by Hermes: ${reason.reason}`
     default:

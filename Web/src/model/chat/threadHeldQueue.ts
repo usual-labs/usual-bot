@@ -50,7 +50,7 @@ export class ThreadHeldQueue {
     this.update()
     link.request('prompt.resume_queue', { session_id: sessionId }).catch((error: unknown) => {
       this.gatewayHoldsQueue = true
-      this.notice(`Couldn’t send the held messages: ${describeError(error)}`)
+      this.notice(`Couldn’t send the queued messages: ${describeError(error)}`)
     })
   }
 

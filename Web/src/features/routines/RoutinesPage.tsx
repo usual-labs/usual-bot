@@ -25,14 +25,14 @@ export function RoutinesPage({ list: shared, agentName, online }: { list: Routin
       <ProfileSection
         title="Scheduled"
         action={<SectionAction label="New Routine" icon={Plus} onClick={() => setSheet({ kind: 'new' })} disabled={list.phase !== 'ready'} />}
-        footer={`You can also ask ${agentName} in chat, like “every Monday at 9, check our dependencies”.`}
+        footer={`Or ask ${agentName} in chat, like “every Monday at 9, check our dependencies”.`}
       >
         {list.phase === 'loading' && <ProfileLoading label="Loading routines" />}
         {list.phase === 'failed' && <ProfileFailure message={list.failure ?? ''} retry={() => list.refresh()} />}
         {list.phase === 'ready' && (
           <>
             {list.routines.length === 0 && (
-              <ProfileNote>No routines yet. A routine has {agentName} do something on a schedule, like every weekday at 9.</ProfileNote>
+              <ProfileNote>No routines yet. A routine has {agentName} do something on a schedule.</ProfileNote>
             )}
             {list.routines.map((routine) => (
               <RoutineRow key={routine.id} routine={routine} list={list} open={() => setSheet({ kind: 'routine', id: routine.id })} />
@@ -55,7 +55,7 @@ export function RoutineRow({ routine, list, open }: { routine: Routine; list: Ro
       <button
         type="button"
         onClick={open}
-        aria-description="Shows the routine, its past runs and what you can change"
+        aria-description="Shows the routine and its runs"
         className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <span className="line-clamp-2 text-[14px] text-ink">{title}</span>

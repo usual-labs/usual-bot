@@ -108,7 +108,7 @@ describe('a room’s conversation', () => {
     expect(contents(room)).toEqual([
       { kind: 'user', text: 'yoo everyone' },
       { kind: 'notice', text: 'Writer’s turn was put off: busy elsewhere' },
-      { kind: 'notice', text: 'The discussion reached its round limit' }
+      { kind: 'notice', text: 'The Bots paused at their round limit' }
     ])
   })
 
@@ -142,7 +142,7 @@ describe('who answers in a room', () => {
       event(3, 'room.routed', gateway, routed([], true, true)),
       event(4, 'room.routed', gateway, routed(['m-gone']))
     ])
-    expect(notices(room)).toEqual(['The room picked Scout to answer', 'The room picked everyone to answer', 'The room couldn’t pick who answers, so everyone will'])
+    expect(notices(room)).toEqual(['The room picked Scout to answer', 'The room picked everyone to answer', 'The room couldn’t pick, so everyone answers'])
   })
 
   it('says what a change of settings changed', () => {
@@ -157,11 +157,11 @@ describe('who answers in a room', () => {
       event(6, 'room.context_set', gateway, { purpose: '', notes: 'n' })
     ])
     expect(notices(room)).toEqual([
-      'Scout now leads, and picks who answers a message without an @mention',
+      'Scout leads now, and picks who answers',
       'The room’s purpose is now “Ship it”',
       'The room’s notes changed',
-      'The room now picks who answers a message without an @mention',
-      'Everyone now answers a message without an @mention'
+      'The room picks who answers now',
+      'Everyone answers now'
     ])
   })
 
@@ -208,7 +208,7 @@ describe('a discussion paused at its cap', () => {
 
     room.apply(parsed([continued(3, 'u1', 1)]))
     expect(room.pause).toBeNull()
-    expect(notices(room).at(-1)).toBe('The discussion carried on')
+    expect(notices(room).at(-1)).toBe('The Bots carried on')
 
     room.apply(parsed([activity(4, 'u1', 'bounded', 'max_messages')]))
     expect(room.pause).toEqual(pausedDiscussion('u1', 2, 'messages'))

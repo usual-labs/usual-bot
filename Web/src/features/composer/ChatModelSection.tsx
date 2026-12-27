@@ -213,8 +213,8 @@ export function ContextGauge({ thread, usage, context }: { thread: ChatThread; u
               variant={filling ? 'default' : 'outline'}
               disabled={!thread.canCompress}
               onClick={() => void thread.compress()}
-              title="Summarize the older part of this chat so the Bot has room again"
-              aria-description="Summarizes older messages so the Bot has room again"
+              title="Summarises older messages so the Bot has room again"
+              aria-description="Summarises older messages so the Bot has room again"
               className={cn('h-7 rounded-full px-3 text-[12px]', filling && 'bg-needs-you-ink text-primary-foreground hover:bg-needs-you-ink/90')}
             >
               Compress

@@ -147,7 +147,7 @@ function PhoneList() {
             }
           >
             <span className="text-ink">Add Gateway</span>
-            {!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 && <span className="text-[14px] text-secondary-ink">Usual Bot connects to two gateways at most.</span>}
+            {!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 && <span className="text-[14px] text-secondary-ink">Two gateways at most. Sign out of one first.</span>}
             {app.isDemo && <span className="text-[14px] text-secondary-ink">The demo’s gateways are made up.</span>}
           </PhoneRow>
           <PageRow page="usage" />

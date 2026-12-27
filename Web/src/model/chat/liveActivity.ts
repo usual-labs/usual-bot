@@ -111,7 +111,7 @@ export class LiveActivity {
 
   /** What the turn is waiting on, when that's something other than the model thinking. */
   get status(): string | null {
-    return this.compressing ? 'Compressing the conversation…' : this.wait
+    return this.compressing ? 'Summarising the chat…' : this.wait
   }
 
   /** The latest line of the Bot's reasoning, when Hermes is set to share it. */

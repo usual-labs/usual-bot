@@ -70,8 +70,8 @@ export function roomMenuEntries(gateway: GatewayModel, contact: Contact, removed
   const unavailable = roomEditingUnavailable(gateway)
   const off = unavailable !== null
   const entries: MenuEntry[] = [
-    { kind: 'item', label: 'Rename Room…', icon: Pencil, disabled: off, onSelect: () => askRoomEdit({ kind: 'rename', gateway, contact }) },
-    { kind: 'item', label: 'Delete Room…', icon: Trash2, destructive: true, disabled: off, onSelect: () => askRoomEdit({ kind: 'delete', gateway, contact, removed }) }
+    { kind: 'item', label: 'Rename Room', icon: Pencil, disabled: off, onSelect: () => askRoomEdit({ kind: 'rename', gateway, contact }) },
+    { kind: 'item', label: 'Delete Room', icon: Trash2, destructive: true, disabled: off, onSelect: () => askRoomEdit({ kind: 'delete', gateway, contact, removed }) }
   ]
   if (unavailable) entries.push({ kind: 'note', label: unavailable })
   return entries
@@ -158,7 +158,7 @@ function DeleteRoomDialog({ edit, close }: { edit: RoomEdit; close: () => void }
       <AlertDialogContent className="bg-floating">
         <AlertDialogHeader>
           <AlertDialogTitle>Delete “{edit.contact.name}”?</AlertDialogTitle>
-          <AlertDialogDescription>The room and its messages will be gone for good, and any Bot still answering stops. The Bots themselves aren’t affected.</AlertDialogDescription>
+          <AlertDialogDescription>Its messages go too. This can’t be undone. The Bots stay.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           {/* Cancel takes focus, so Return can't delete. */}

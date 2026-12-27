@@ -191,9 +191,9 @@ export class MessageSearcher {
     if (model.isDemo) await thread.loadDemoHistory()
     const deadline = Date.now() + 30_000
     while (!thread.hasFullHistory) {
-      if (thread.historyOmitted) return { kind: 'unavailable', reason: `${contact.name}’s chat is too long to load here, so this message can’t be shown.` }
+      if (thread.historyOmitted) return { kind: 'unavailable', reason: `This message is too far back in ${contact.name}’s chat to load here.` }
       if (thread.phase === 'failed') return { kind: 'unavailable', reason: thread.failure ?? `${contact.name}’s chat didn’t load.` }
-      if (!this.isOnline) return { kind: 'unavailable', reason: 'Usual Bot isn’t connected to the gateway, so it can’t load this message yet.' }
+      if (!this.isOnline) return { kind: 'unavailable', reason: 'Not connected to the gateway, so this message can’t load yet.' }
       if (Date.now() >= deadline) return { kind: 'unavailable', reason: `${contact.name}’s chat is taking too long to load. Try again in a moment.` }
       model.openThread(contact)
       // Waits for the chat to attach, which can take seconds for a long one.

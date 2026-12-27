@@ -130,7 +130,7 @@ export function GatewayChoices({ app, onPick }: { app: AppModel; onPick: (gatewa
         Add Gateway…
       </DropdownMenuItem>
       {!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 && (
-        <DropdownMenuLabel className="text-[12px] font-normal whitespace-normal text-secondary-ink">Usual Bot connects to two gateways at most.</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-[12px] font-normal whitespace-normal text-secondary-ink">Two gateways at most. Sign out of one first.</DropdownMenuLabel>
       )}
       {app.isDemo && <DropdownMenuLabel className="text-[12px] font-normal whitespace-normal text-secondary-ink">The demo’s gateways are made up.</DropdownMenuLabel>}
     </>

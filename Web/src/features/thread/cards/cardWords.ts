@@ -5,20 +5,20 @@
 import type { ApprovalKind } from '@/model/chat/approvalWords'
 import type { ApprovalChoice, ClarifyPrompt, SecretPrompt } from '@/model/chat/prompts'
 
-export const approvalTitles: Record<ApprovalChoice, string> = { once: 'Allow once', session: 'Allow in this chat', always: 'Always allow', deny: 'Don’t allow' }
+export const approvalTitles: Record<ApprovalChoice, string> = { once: 'Allow Once', session: 'Allow in This Chat', always: 'Always Allow', deny: 'Don’t Allow' }
 
 /** What a choice covers, from Hermes. On a folder or site, `once` lasts until the sandbox is switched off and `always` saves the rule. */
 export function approvalExplanation(choice: ApprovalChoice, kind: ApprovalKind, agentName: string): string {
   const command = kind === 'command'
   switch (choice) {
     case 'once':
-      return command ? 'Runs this command this time only.' : 'Allows it until the sandbox is switched off.'
+      return command ? 'This time only.' : 'Until the sandbox is switched off.'
     case 'session':
-      return command ? 'Allows commands like this one for the rest of this chat.' : 'Allows it for the rest of this chat.'
+      return command ? 'Commands like this one, in this chat.' : 'For this chat.'
     case 'always':
-      return command ? `Allows commands like this one in every chat with ${agentName}, from now on.` : `Saves it as a rule for ${agentName}, from now on.`
+      return command ? `Every chat with ${agentName}, from now on.` : `Saved as a rule for ${agentName}.`
     case 'deny':
-      return `Doesn’t run it. ${agentName} is told and carries on.`
+      return `Skips it. ${agentName} is told and carries on.`
   }
 }
 

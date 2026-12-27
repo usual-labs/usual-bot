@@ -18,11 +18,11 @@ function cardTitle(card: Card, agentName: string): string {
   return `${agentName} wants to connect ${listFormat.format(card.request.targets.map((target) => target.title))}`
 }
 
-function cardNote(card: Card, agentName: string): string {
+function cardNote(card: Card): string {
   const first = card.request.targets.find((target) => target.instructions)?.instructions
   if (first) return first
-  if (card.request.targets.every((target) => target.kind === 'mcp')) return `You sign in on the app’s own page. Hermes keeps the sign-in on your gateway for ${agentName}.`
-  return `You sign in on the app’s own page. Hermes keeps the account in your Nous Portal for ${agentName}.`
+  if (card.request.targets.every((target) => target.kind === 'mcp')) return 'You sign in on its own page. The sign-in stays on your gateway.'
+  return 'You sign in on its own page. The account stays in your Nous Portal.'
 }
 
 /** Opens an app's sign-in page in a new tab. It never comes back here (it ends on the vendor's done page), and Hermes reports the result. */
@@ -59,10 +59,10 @@ export function ConnectCard({ thread, card, agentName }: { thread: ChatThread; c
               />
             ))}
           </ul>
-          <CardNote>{cardNote(card, agentName)}</CardNote>
+          <CardNote>{cardNote(card)}</CardNote>
         </>
       )}
-      {!canAnswer && <CardNote>Reconnecting to the gateway. You can answer once it’s back.</CardNote>}
+      {!canAnswer && <CardNote>Reconnecting. Answer once it’s back.</CardNote>}
       {card.problem && <p className="text-[13px] text-danger">{card.problem}</p>}
       <CardActions>
         {isList(request) ? (
@@ -84,7 +84,7 @@ function status(target: ConnectionTarget, isOpened: boolean): string | null {
     case 'connected':
       return 'Connected'
     case 'skipped':
-      return 'Not now'
+      return 'Not Now'
     case 'not_connected':
       return 'Not connected'
     case 'failed':
@@ -97,7 +97,7 @@ function status(target: ConnectionTarget, isOpened: boolean): string | null {
       if (offer.kind === 'elsewhere') return target.needsCredentials ? 'Needs details typed in. Set it up in the Hermes app.' : 'Set this up in the Hermes app.'
       // An MCP install or switch-on works on the gateway; a sign-in waits for its page.
       if (offer.kind === 'preparing') return target.kind === 'mcp' && target.action !== 'authorize' ? 'Connecting…' : 'Getting the sign-in page…'
-      if (offer.kind === 'signIn' && isOpened) return 'Waiting for you to finish signing in…'
+      if (offer.kind === 'signIn' && isOpened) return 'Waiting for you to sign in…'
       return target.detail ?? null
     }
   }

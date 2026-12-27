@@ -4,6 +4,7 @@
  * facts a Bot can't guess, and leaves the steps to it: the app hands out no commands. Ask Hermes
  * adds the line about plans, approval and keys (`askHermesCare`).
  */
+import { askForRestart } from '@/model/checkup/botRestart'
 import type { DisplayStatus } from '@/model/screen/botScreen'
 
 /** A Bot as the Plugins card asks about it: its name, and the Hermes profile it runs as. */
@@ -97,8 +98,7 @@ export const PluginRequests = {
     ]
     const said = error?.trim()
     if (said) parts.push(`Hermes’s installer said: ${said}`)
-    parts.push('If Hermes needs a restart, do it last: this chat drops for a moment.')
-    parts.push(sandbox)
+    parts.push(sandbox, askForRestart)
     return parts.join('\n\n')
   },
 
@@ -107,9 +107,9 @@ export const PluginRequests = {
     const goal: string[] = []
     if (on.length > 0) goal.push(`Set up Usual Bot’s browser view for ${list(on)}: they should browse with my real browser profile, signed in as me, with no window.`)
     if (off.length > 0) goal.push(`Turn browsing with my real profile off for ${list(off)}.`)
-    const facts = 'Each Hermes profile has its own setting, browser.use_real_profile. The browser must run headless. Restart Hermes last: this chat drops for a moment.'
+    const facts = 'Each Hermes profile has its own setting, browser.use_real_profile. The browser must run headless.'
     const work = 'Work out what this Hermes needs, do it, then check it works. Ask me first if it needs me, such as closing my browser. Tell me what you changed.'
-    return [...goal, facts, work, sandbox].join('\n\n')
+    return [...goal, facts, work, sandbox, askForRestart].join('\n\n')
   },
 
   computer: [

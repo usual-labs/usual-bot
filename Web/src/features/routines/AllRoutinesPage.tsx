@@ -120,7 +120,7 @@ export function AllRoutinesPage({ gateway: shared, isPhone }: { gateway: Gateway
             {failing > 0 && (
               <p className="flex items-start gap-1.5 px-1 text-[13px] font-medium text-danger">
                 <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                {failing === 1 ? '1 routine went wrong last time. It’s marked in red below.' : `${failing} routines went wrong last time. They’re marked in red below.`}
+                {failing === 1 ? '1 routine went wrong last time, marked in red.' : `${failing} routines went wrong last time, marked in red.`}
               </p>
             )}
           </div>
@@ -157,7 +157,7 @@ function RoutineGroups({ groups, online, open, create }: { groups: RoutineGroup[
           {groups.some((group) => group.list.phase === 'loading') && online ? (
             <ProfileLoading label="Loading routines" />
           ) : (
-            <ProfileNote>{failure ?? 'No routines yet. Open a Bot and add one, or ask it in chat, like “every weekday at 9, check my inbox”.'}</ProfileNote>
+            <ProfileNote>{failure ?? 'No routines yet. Add one on a Bot’s page, or ask the Bot in chat.'}</ProfileNote>
           )}
         </ProfileSection>
       )}

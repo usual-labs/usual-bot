@@ -38,8 +38,8 @@ describe('background commands', () => {
     const one = { id: 'p', command: 'gh pr checks 214 --watch\n--interval 30', startedAt: 0, output: '' }
     expect(processesSummary([])).toBeNull()
     expect(processesSummary([one])).toBe('Running gh pr checks 214 --watch')
-    expect(processesSummary([{ ...one, command: '  ' }])).toBe('A command running in the background')
-    expect(processesSummary([one, { ...one, id: 'q' }])).toBe('2 commands running in the background')
+    expect(processesSummary([{ ...one, command: '  ' }])).toBe('A command running in background')
+    expect(processesSummary([one, { ...one, id: 'q' }])).toBe('2 commands running in background')
   })
 
   it('shows the last lines printed, and how long it has run', () => {
@@ -77,7 +77,7 @@ describe('a Bot’s row while commands run', () => {
 
   it('names the command in the Advanced view and only says it works in the Simple one', () => {
     expect(previewText(bot('Running gh pr checks 214'), true)).toBe('Running gh pr checks 214')
-    expect(previewText(bot('Running gh pr checks 214'), false)).toBe('Working in the background')
+    expect(previewText(bot('Running gh pr checks 214'), false)).toBe('Running in background')
     expect(previewText(bot(), false)).toBe('Done.')
   })
 })

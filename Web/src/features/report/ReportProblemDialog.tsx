@@ -76,7 +76,7 @@ function ReportForm({ code }: { code: ErrorCode | null }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <SettingsSection title="What happened" footer="What you did, and what you expected instead. This goes as you write it.">
+      <SettingsSection title="What happened" footer="What you did and what you expected. It goes as you wrote it.">
         <Textarea
           aria-label="What happened"
           value={whatHappened}
@@ -105,9 +105,9 @@ function ReportForm({ code }: { code: ErrorCode | null }) {
       <SettingsSection title="What’s left out">
         {(
           [
-            [FileText, 'Messages, Bot and chat names, and file names'],
-            [Network, 'Your gateway’s address: only what kind of address it is'],
-            [KeyRound, 'Sign-in tokens, and anything that identifies a chat, a reply or a device']
+            [FileText, 'Your messages, and the names of Bots, chats and files'],
+            [Network, 'Your gateway’s address. Only its kind is sent.'],
+            [KeyRound, 'Sign-in tokens, and IDs of chats, replies and devices']
           ] as const
         ).map(([Icon, words]) => (
           <p key={words} className="flex items-center gap-3 px-3.5 py-2.5 text-[13px] text-ink">

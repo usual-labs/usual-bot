@@ -119,16 +119,30 @@ function resetText(limit: PlanLimit, now: number): string | null {
   return reset.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
 }
 
-/** "You've used 91% of Anthropic's weekly limit. It resets Mon 07:59." */
-export function chatWarningText(warning: PlanLimitWarning, agentName: string, now = Date.now()): string {
+/** Where the warning shows: whether Switch Model is beside it, and whether a fallback model answers the running reply. */
+export interface LimitPlace {
+  switchable: boolean
+  onFallback?: boolean
+}
+
+/**
+ * "You've used 91% of Anthropic's weekly limit. It resets Mon 07:59." A used-up limit says what to do
+ * only where Switch Model isn't beside it. While a fallback model answers the reply running, it says
+ * so in place of when the Bot can reply.
+ */
+export function chatWarningText(warning: PlanLimitWarning, agentName: string, now = Date.now(), { switchable, onFallback = false }: LimitPlace = { switchable: false }): string {
   const limit = `${warning.provider}’s ${limitName(warning.limit)}`
   const reset = resetText(warning.limit, now)
   if (!isUsedUp(warning.limit)) {
     const percent = Math.min(99, Math.floor(warning.limit.usedPercent))
     return reset ? `You’ve used ${percent}% of ${limit} limit. It resets ${reset}.` : `You’ve used ${percent}% of ${limit} limit.`
   }
-  if (!reset) return `${limit} limit is used up. Switch ${agentName} to another model to keep going.`
-  return `${limit} limit is used up. ${agentName} can reply again ${reset}, or you can switch it to another model.`
+  const used = `${limit} limit is used up.`
+  const orSwitch = switchable ? '' : ' Or switch its model.'
+  if (onFallback) return `${used} ${agentName} is replying on a fallback model.${orSwitch}`
+  if (reset) return `${used} ${agentName} can reply again ${reset}.${orSwitch}`
+  // A fallback model may still answer, so it doesn't say the Bot can't.
+  return switchable ? used : `${used} Switch ${agentName} to another model.`
 }
 
 /** "You've used 91% of Anthropic's weekly limit, which Forge and Atlas run on. It resets Mon 07:59." */

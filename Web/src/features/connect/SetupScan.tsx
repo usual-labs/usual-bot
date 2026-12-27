@@ -154,7 +154,7 @@ function ScannerDialog({ open, onOpenChange, found, picture }: { open: boolean; 
       <DialogContent className="bg-floating shadow-float sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{problem?.title ?? 'Scan a Setup Code'}</DialogTitle>
-          <DialogDescription>{problem?.text ?? 'Point the camera at the code from Usual Bot › Add iPhone on your Mac.'}</DialogDescription>
+          <DialogDescription>{problem?.text ?? 'Point at the code in Usual Bot › Add iPhone on your Mac.'}</DialogDescription>
         </DialogHeader>
         {!problem && (
           <div className="relative overflow-hidden rounded-xl bg-black">

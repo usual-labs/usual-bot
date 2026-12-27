@@ -60,7 +60,7 @@ describe('setup codes', () => {
     expect(setups.offer).toBeNull()
     expect(setups.problem).toBe('That doesn’t look like a gateway address.')
     setups.offerFirst([])
-    expect(setups.problem).toBe('There’s no code in that picture. Try one where the whole code shows.')
+    expect(setups.problem).toBe('No code in that picture. Try one showing the whole code.')
     setups.dismiss()
     expect(setups.problem).toBeNull()
   })

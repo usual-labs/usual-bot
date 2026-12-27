@@ -61,7 +61,7 @@ export function GrokBotSteps({ gateway, progress, connect, getHermes, close }: B
         }}
         className={cn('flex flex-col gap-2 rounded-xl', dropping && 'outline-2 outline-offset-4 outline-ink/40 outline-dashed')}
       >
-        <BringOverSteps title="Three steps. Nothing changes in Grok Bot.">
+        <BringOverSteps title="Nothing changes in Grok Bot.">
           <HermesStep gateway={gateway} connect={connect} getHermes={getHermes} />
           <BringOverStep
             number={2}
@@ -97,7 +97,7 @@ export function GrokBotSteps({ gateway, progress, connect, getHermes, close }: B
             </div>
           </BringOverStep>
         </BringOverSteps>
-        {!isPhone && <p className="px-1 text-[12px] text-secondary-ink">You can also drop the files here.</p>}
+        {!isPhone && <p className="px-1 text-[12px] text-secondary-ink">Or drop the files here.</p>}
       </div>
     </SheetForm>
   )

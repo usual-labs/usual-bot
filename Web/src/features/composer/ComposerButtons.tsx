@@ -142,7 +142,7 @@ export function SendButtons({
       )
     case 'call':
       return (
-        <ComposerButton label="Start a voice call" prominent accent={accent} phone={phone} size={size} onClick={onCall}>
+        <ComposerButton label="Voice Call" prominent accent={accent} phone={phone} size={size} onClick={onCall}>
           <AudioLines className={icon} strokeWidth={2.25} aria-hidden="true" />
         </ComposerButton>
       )

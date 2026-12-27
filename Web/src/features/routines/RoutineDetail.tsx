@@ -126,7 +126,7 @@ function Overview({
                   <br />
                 </>
               )}
-              <span className="text-[12.5px]">Nothing ran, so nothing was charged. Fix it in Hermes and it tries again at the next run.</span>
+              <span className="text-[12.5px]">Nothing was charged. Fix it in Hermes; it tries again next run.</span>
             </Fact>
           ) : routine.lastRunFailed ? (
             <Fact label="Last run failed" tone="danger">
@@ -134,7 +134,7 @@ function Overview({
             </Fact>
           ) : (
             routine.deliveryError && (
-              <Fact label="The last run worked, but its result wasn’t posted" tone="danger">
+              <Fact label="Last result wasn’t posted" tone="danger">
                 {routine.deliveryError}
               </Fact>
             )
@@ -149,7 +149,7 @@ function Overview({
               size="sm"
               disabled={list.stopping.has(routine.id)}
               onClick={() => list.stop(routine)}
-              aria-description="Stops this run. The routine still runs at its next time."
+              aria-description="Stops this run only. The next one still runs."
             >
               <Square className="fill-current" aria-hidden="true" />
               Stop
@@ -176,8 +176,8 @@ function Overview({
             <p className="flex items-center gap-2 text-secondary-ink">
               <LoaderCircle className="size-3.5 shrink-0 animate-spin" aria-hidden="true" />
               {list.features.stop
-                ? 'Running now. You can close this and keep going, or Stop this run; its schedule stays.'
-                : 'Running now. This can take a few minutes; you can close this and keep going.'}
+                ? 'Running now. You can close this.'
+                : 'Running now. It can take a few minutes; you can close this.'}
             </p>
           ) : outcome ? (
             <p className={outcome.succeeded ? 'text-secondary-ink' : 'text-danger'}>{outcome.message}</p>
@@ -259,6 +259,6 @@ export function CreatedFromTemplate({ made, agentName }: { made: TemplateRoutine
 /** Hermes skips a skill it can't load and runs without it, so say that and how to fix it. */
 export function skillAdvice(skill: MissingSkill, agentName: string): string {
   return skill.isOff
-    ? `It uses the “${skill.name}” skill, which is turned off for ${agentName}. Turn it on under Skills, or it runs without it.`
-    : `It uses the “${skill.name}” skill, which ${agentName} doesn’t have. Add it in Hermes, or it runs without it.`
+    ? `Needs the “${skill.name}” skill, which is off for ${agentName}. Turn it on in Skills, or it runs without it.`
+    : `Needs the “${skill.name}” skill, which ${agentName} doesn’t have. Add it in Hermes, or it runs without it.`
 }

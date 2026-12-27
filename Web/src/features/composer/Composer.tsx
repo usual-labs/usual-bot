@@ -83,7 +83,7 @@ function editLabel(thread: ChatThread, item: TranscriptItem): string {
 /** What the empty box says: what a message would do now. Short, as a Bot's name can be long and a phone's box narrow. */
 export function composerPlaceholder(thread: ChatThread, agentName: string): string {
   // The word the gateway's capsule, the chat's header and the profile use meanwhile.
-  if (!thread.isAttached) return thread.canHold ? 'Connecting… Messages wait to send' : 'Connecting…'
+  if (!thread.isAttached) return thread.canHold ? 'Connecting… Messages queue' : 'Connecting…'
   if (thread.approvals.length > 0) return approvalPlaceholder
   if (thread.questionTheBoxAnswers) return `Answer ${agentName}`
   if (thread.state.isRunning) return `Tell ${agentName} more`
@@ -148,7 +148,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
   const approval = thread.approvals[0]
   const placeholder = composerPlaceholder(thread, agentName)
   // With a goal at work, the box's Stop ends only the reply: the goal bar's Stop Goal ends the goal.
-  const stopLabel = thread.goalPhase === 'working' ? 'Stop this reply. The goal carries on.' : `Stop ${agentName}`
+  const stopLabel = thread.goalPhase === 'working' ? 'Stop the reply, not the goal' : `Stop ${agentName}`
   // Offline or reconnecting, a message waits in the chat and goes once it's back (`threadOutbox.ts`).
   const cantSend = thread.canSend || thread.canHold ? null : `${agentName}’s chat is reconnecting. What you wrote stays here; send it once it’s back.`
   const warning = thread.planLimitWarning
@@ -184,7 +184,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
         // Long pastes alone go as their text, which can wait (`pastesGoAsText`).
         // Files go up to the gateway before their message, so they can't wait with it, nor go ahead of what does.
         <p className="px-3.5 text-[12px] text-secondary-ink">
-          {thread.canHold ? 'Files can’t wait to send. They stay here until you’re connected.' : 'Files go once the messages waiting in the chat have sent.'}
+          {thread.canHold ? 'Files stay here until you’re connected.' : 'Files go after the queued messages.'}
         </p>
       )}
       <MessageBox

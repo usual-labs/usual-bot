@@ -291,7 +291,7 @@ export class ThreadSideWork {
     )
     // A task the gateway never confirmed may not have started at all.
     const lost = this.backgroundTasks.filter((task) => task.id.startsWith('local-') && unanswered.has(task.id))
-    for (const task of lost) this.state.addNotice(`Usual Bot went offline as “${task.task}” was starting; if no answer comes, start it again.`)
+    for (const task of lost) this.state.addNotice(`Usual Bot went offline as “${task.task}” started. If no answer comes, start it again.`)
     this.backgroundTasks = this.backgroundTasks.filter((task) => !lost.includes(task))
     this.update()
   }

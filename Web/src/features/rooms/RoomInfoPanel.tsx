@@ -152,11 +152,11 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
       )}
 
       <div className="flex flex-col divide-y divide-border rounded-[14px] bg-pane px-3">
-        {settings && <Action title="Room Settings…" disabled={unavailable !== null} onClick={() => setSettingsShown(true)} />}
+        {settings && <Action title="Room Settings" disabled={unavailable !== null} onClick={() => setSettingsShown(true)} />}
         {/* Hermes after 0.23.6; before it, a room's Bots are the ones it was made with. */}
-        {editsMembers(room) && everyone.length > 0 && <Action title="Change Members…" disabled={unavailable !== null} onClick={() => setMembersShown(true)} />}
-        <Action title="Rename Room…" disabled={unavailable !== null} onClick={() => askRoomEdit({ kind: 'rename', gateway, contact })} />
-        <Action title="Delete Room…" destructive disabled={unavailable !== null} onClick={() => askRoomEdit({ kind: 'delete', gateway, contact, removed })} />
+        {editsMembers(room) && everyone.length > 0 && <Action title="Change Members" disabled={unavailable !== null} onClick={() => setMembersShown(true)} />}
+        <Action title="Rename Room" disabled={unavailable !== null} onClick={() => askRoomEdit({ kind: 'rename', gateway, contact })} />
+        <Action title="Delete Room" destructive disabled={unavailable !== null} onClick={() => askRoomEdit({ kind: 'delete', gateway, contact, removed })} />
       </div>
       {unavailable && <p className="text-[12px] leading-snug text-secondary-ink">{unavailable}</p>}
 

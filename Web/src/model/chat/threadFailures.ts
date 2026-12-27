@@ -35,7 +35,7 @@ export class ThreadFailures {
     const thread = this as unknown as ChatThread
     const failure = thread.state.failure
     if (!failure) return null
-    const noMessage = 'There’s no message of yours to send again. Write to the Bot instead.'
+    const noMessage = 'There’s no message to send again. Write a new one.'
     const action = failureAction(failure)
     switch (action?.kind) {
       case 'signInAgain':

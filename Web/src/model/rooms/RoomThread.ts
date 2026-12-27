@@ -366,7 +366,7 @@ export class RoomThread extends RoomThreadSettings {
       (error) => {
         this.pending = this.pending.filter((message) => message.id !== clientId)
         this.unsent = words
-        this.addNotice(`Your message didn’t send, so it’s back in the message box: ${describeError(error)}`)
+        this.addNotice(`Didn’t send. It’s back in the message box: ${describeError(error)}`)
       }
     )
   }

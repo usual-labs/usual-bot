@@ -51,7 +51,7 @@ export function updateToOffer(update: UpdateInfo | undefined, laterBuild: number
 /** The banner's title, as UpdateBanner.swift words it. */
 export function updateTitle(update: UpdateInfo, running: string): string {
   if (!update.version) return 'A new Usual Bot is out.'
-  if (update.version === running) return `A newer build of Usual Bot ${update.version} is out.`
+  if (update.version === running) return `A new build of Usual Bot ${update.version} is out.`
   return `Usual Bot ${update.version} is out.`
 }
 

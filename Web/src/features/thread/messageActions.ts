@@ -77,7 +77,7 @@ export function messageMenu(actions: MessageActions, state: MenuState): MenuEntr
       entries: [
         ...quickReactions.map((emoji): MenuEntry => ({ kind: 'item', label: emoji, onSelect: () => actions.react(emoji, item), checked: item.reactions.some((reaction) => !reaction.byAgent && reaction.emoji === emoji) })),
         separator,
-        { kind: 'item', label: 'More Reactions…', onSelect: state.pickReaction }
+        { kind: 'item', label: 'More Reactions', onSelect: state.pickReaction }
       ]
     })
   }

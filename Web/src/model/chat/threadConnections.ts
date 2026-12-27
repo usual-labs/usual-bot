@@ -55,7 +55,7 @@ export class ThreadConnections {
     if (!card) return
     this.connection = null
     const names = titlesOf(openTargets(card.request))
-    if (names !== '') this.state.addNotice(`The request to connect ${names} ended while this device was away.`)
+    if (names !== '') this.state.addNotice(`The request to connect ${names} ended while you were away.`)
   }
 
   showConnection(this: ChatThread, request: ConnectionRequest) {

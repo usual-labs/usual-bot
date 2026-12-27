@@ -46,7 +46,7 @@ export function leftOutNotice(text: string): string | null {
   if (!text.startsWith('/')) return null
   const name = text.split(/\s/)[0].toLowerCase()
   if (!typedNotInMessenger.has(name)) return null
-  return `Usual Bot keeps one chat with each Bot, so ${name} doesn’t work here. Nothing was sent.`
+  return `${name} doesn’t work here: it’s one chat per Bot. Nothing was sent.`
 }
 
 /** The menu: the Bot's skills, its quick and plugin commands, and Hermes's built-ins that make sense here. */

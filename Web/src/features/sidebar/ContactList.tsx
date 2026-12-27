@@ -254,7 +254,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
   const dragged = dragging ? contacts.find((contact) => contact.id === dragging) : null
 
   if (searching && !blocks[0].contacts.length) {
-    return <p className={cn('px-4 py-6 text-center text-[13px] text-secondary-ink', layout === 'phone' && 'text-[15px]')}>No chats match “{query.trim()}”</p>
+    return <p className={cn('px-4 py-6 text-center text-[13px] text-secondary-ink', layout === 'phone' && 'text-[15px]')}>Nothing matches “{query.trim()}”</p>
   }
 
   const waiting = searching ? null : <WaitingEntryRow gateway={gateway} layout={layout} openChat={onOpen} />

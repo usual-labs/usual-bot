@@ -163,7 +163,7 @@ function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: bo
       {transcript && (
         <div className="flex flex-col gap-1">
           <button type="button" aria-expanded={showsTranscript} onClick={() => setShowsTranscript(!showsTranscript)} className="w-fit cursor-pointer text-[12.5px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            {showsTranscript ? 'Hide transcript' : 'Show transcript'}
+            {showsTranscript ? 'Hide Transcript' : 'Show Transcript'}
           </button>
           {showsTranscript && <p className="text-[13px] text-ink select-text">{transcript}</p>}
         </div>

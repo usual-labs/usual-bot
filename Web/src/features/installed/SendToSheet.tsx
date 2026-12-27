@@ -81,7 +81,7 @@ export function SendToSheet({ gateway, item, open, close }: { gateway: GatewayMo
               </button>
             </li>
           ))}
-          {!contacts.length && <li className="px-2 py-6 text-center text-[13px] text-secondary-ink">{query.trim() ? `No chats match “${query.trim()}”` : 'No Bots or rooms yet.'}</li>}
+          {!contacts.length && <li className="px-2 py-6 text-center text-[13px] text-secondary-ink">{query.trim() ? `Nothing matches “${query.trim()}”` : 'No Bots or rooms yet.'}</li>}
         </ul>
         <DialogFooter>
           <Button variant="outline" onClick={close}>

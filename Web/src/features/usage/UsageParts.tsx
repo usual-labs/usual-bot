@@ -20,7 +20,7 @@ export const usageKinds = [
   {
     id: 'reused',
     title: 'Sent again',
-    detail: 'The chat so far and the Bot’s instructions, sent again with each step. Providers charge less for it.',
+    detail: 'The chat so far and the Bot’s instructions, sent again each step. Usually cheaper.',
     color: 'var(--usage-reused)'
   }
 ] as const satisfies ReadonlyArray<{ id: keyof Tokens; title: string; detail: string; color: string }>
@@ -30,7 +30,7 @@ export const periodTitle = (period: UsagePeriod) => `${period} Days`
 /** Hermes's names for its side models' jobs (`auxiliary` tasks), in words. */
 export function jobTitle(name: string): string {
   const titles: Record<string, string> = {
-    compression: 'Shortening long chats',
+    compression: 'Summarising long chats',
     title_generation: 'Naming chats',
     vision: 'Looking at images',
     session_search: 'Searching past chats',

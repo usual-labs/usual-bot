@@ -51,11 +51,11 @@ export function opensFiles(room: RoomThread): boolean {
 
 /** Why `files` can't go with a message, in the room's words; `null` when they can. */
 export function filesProblem(files: Attachment[]): string | null {
-  if (files.length > maxRoomFiles) return `A room message takes up to ${maxRoomFiles} files. Remove some and send again.`
+  if (files.length > maxRoomFiles) return `A message takes up to ${maxRoomFiles} files. Remove some.`
   const large = files.find((file) => file.data.size > maxRoomFileBytes)
-  if (large) return `“${large.name}” is over the room’s 15 MB limit for a file.`
+  if (large) return `“${large.name}” is over the 15 MB limit.`
   if (files.reduce((total, file) => total + file.data.size, 0) > maxRoomMessageBytes) {
-    return 'These files come to more than the room’s 25 MB for one message. Send them in parts.'
+    return 'Together these are over 25 MB. Send them in parts.'
   }
   return null
 }
@@ -102,7 +102,7 @@ export async function sendWithFiles(room: RoomThread, text: string, files: Attac
     return true
   } catch (error) {
     room.pending = room.pending.filter((message) => message.id !== clientId)
-    room.addNotice(`Your message and its files didn’t send, so they’re still in the message box: ${describeError(error)}`)
+    room.addNotice(`Didn’t send. It’s back in the message box: ${describeError(error)}`)
     return false
   }
 }

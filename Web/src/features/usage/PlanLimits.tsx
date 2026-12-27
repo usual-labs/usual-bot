@@ -30,7 +30,7 @@ export function PlanLimitSections({ limits: shared }: { limits: PlanLimitOvervie
         <ProfileSection
           key={account.id}
           title={`${account.provider.name} subscription`}
-          footer={`Used by ${list.format(account.bots.map((bot) => bot.name))}. The numbers come from ${account.provider.name} through your gateway, and can be a few minutes old.`}
+          footer={`Used by ${list.format(account.bots.map((bot) => bot.name))}. Can be a few minutes old.`}
         >
           {account.provider.limits.map((limit) => (
             <PlanLimitRow key={limit.label} limit={limit} />

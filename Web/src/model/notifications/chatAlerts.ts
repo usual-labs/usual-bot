@@ -102,7 +102,7 @@ export function levelTitle(level: AlertLevel): string {
 
 /** What it lets through, under the picker. */
 export function levelExplanation(level: AlertLevel): string {
-  if (level === 'needs_you') return 'Approvals, questions, sign-ins and secrets it asks for, and a run that failed.'
+  if (level === 'needs_you') return 'Approvals, questions, sign-ins, secrets and failed runs.'
   if (level === 'none') return 'No notifications. The chat still shows what’s new.'
   return 'Every reply and message, and whenever it needs you.'
 }

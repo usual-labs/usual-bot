@@ -346,7 +346,7 @@ describe('a room’s settings', () => {
     room.carryOn(room.pause!)
     await gateway.answer(2, 'groups.continue', undefined, { code: 4128, message: 'This discussion is not paused.' })
     await until(() => room.pause !== null, 'the offer again')
-    expect(lastNotice(room)).toBe('The discussion didn’t carry on: This discussion is not paused.')
+    expect(lastNotice(room)).toBe('Couldn’t continue: This discussion is not paused.')
   })
 
   it('offers nothing on a gateway that can’t carry on', async () => {

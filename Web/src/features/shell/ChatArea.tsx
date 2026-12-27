@@ -119,7 +119,7 @@ export function NoChat({ gateway }: { gateway: GatewayModel }) {
     <main className="flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-2 bg-pane text-center text-secondary-ink">
       <MessageCircle className="size-8 opacity-50" strokeWidth={1.5} aria-hidden="true" />
       <p className="text-[15px] font-medium text-ink">No chat selected</p>
-      <p className="text-[13px]">{empty ? 'Your Bots show in the list once the gateway lists them.' : 'Pick a Bot or a room from the list.'}</p>
+      <p className="text-[13px]">{empty ? 'Your Bots show in the list once the gateway lists them.' : 'Pick one from the list.'}</p>
     </main>
   )
 }

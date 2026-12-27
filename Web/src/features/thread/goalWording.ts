@@ -6,9 +6,9 @@ export type GoalAction = 'stop' | 'carryOn' | 'clear'
 export const goalActionLabel: Record<GoalAction, string> = { stop: 'Stop Goal', carryOn: 'Continue', clear: 'Clear' }
 export const goalActionSpoken: Record<GoalAction, string> = { stop: 'Stop the goal', carryOn: 'Continue the goal', clear: 'Clear the goal' }
 export const goalActionHint: Record<GoalAction, string> = {
-  stop: 'Stops the goal and the reply that’s running. You can continue it later.',
-  carryOn: 'Carries on with the goal, with a full set of turns',
-  clear: 'Removes the goal. The conversation stays.'
+  stop: 'Stops the goal and its reply. You can continue later.',
+  carryOn: 'Continues with a full set of turns',
+  clear: 'Removes the goal. The chat stays.'
 }
 
 export function goalTitle(phase: GoalPhase): string {
@@ -45,7 +45,7 @@ function turns(goal: Goal): string {
 export function goalSpoken(goal: Goal, phase: GoalPhase, offline: boolean): string {
   const parts = [`${goalTitle(phase)}: ${goal.text}`]
   if ((phase === 'working' || phase === 'waiting') && goal.turnsAllowed > 0) parts.push(turns(goal))
-  if (offline) parts.push('Offline, so this is how it stood when last seen.')
+  if (offline) parts.push('Offline, so this may be out of date.')
   return parts.join('. ')
 }
 
@@ -64,10 +64,10 @@ export function goalDetails(goal: Goal, phase: GoalPhase, agent: string, offline
       lines.push(`${agent} keeps working on this by itself. After each reply, Hermes checks whether it’s done.`)
       break
     case 'waiting':
-      lines.push(goal.waitingOn ? `Waiting for ${goal.waitingOn}. It goes on by itself after that.` : 'Waiting for something that’s still running. It goes on by itself after that.')
+      lines.push(goal.waitingOn ? `Waiting for ${goal.waitingOn}, then it carries on.` : 'Waiting for something still running, then it carries on.')
       break
     case 'notRunning':
-      lines.push('Nothing is running for this goal. Continue picks it up, and so does a message.')
+      lines.push('Not running. Continue, or send a message, to pick it up.')
       break
     case 'stopped':
       lines.push(goalStopSentence(goal))
@@ -79,6 +79,6 @@ export function goalDetails(goal: Goal, phase: GoalPhase, agent: string, offline
   if (goal.turnsAllowed > 0 && phase !== 'done') lines.push(turns(goal))
   if ((phase === 'working' || phase === 'waiting' || phase === 'notRunning') && goal.lastCheck) lines.push(`Last check: ${goal.lastCheck}`)
   if (goal.criteria.length > 0) lines.push(`Also has to hold: ${goal.criteria.join(' · ')}`)
-  if (offline) lines.push('You’re offline, so this is how it stood when last seen.')
+  if (offline) lines.push('Offline, so this may be out of date.')
   return lines
 }

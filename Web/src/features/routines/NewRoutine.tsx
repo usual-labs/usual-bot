@@ -213,7 +213,7 @@ function TemplateForm({
           <DeliveryChoices list={list} original={null} value={delivery} onChange={setDelivery} labelledBy={resultsId} />
         </SheetSection>
       )}
-      <SheetSection footer={`${agentName} gets instructions written from your answers. You can read and change them once it’s created.`}>
+      <SheetSection footer={`Your answers become ${agentName}’s instructions, which you can change later.`}>
         {problem && (
           <p className="text-[13px] text-danger select-text" role="alert">
             {problem}
@@ -241,7 +241,7 @@ function Question({ field, value, blankAtStart, set }: { field: TemplateField; v
       ) : field.kind === 'choice' || field.kind === 'days' ? (
         <Select value={value} onValueChange={set}>
           <SelectTrigger id={id} size="sm" className="w-full" aria-invalid={problem !== null}>
-            <SelectValue placeholder="Choose…" />
+            <SelectValue placeholder="Choose" />
           </SelectTrigger>
           <SelectContent>
             {choices.map((option) => (

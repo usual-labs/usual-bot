@@ -12,7 +12,7 @@ export function SkillsPage({ list: shared, agentName, online }: { list: SkillLis
   }, [list, online])
   return (
     <ProfileForm>
-      <ProfileSection footer={`Type / in the chat to use a skill. ${agentName} also picks them up on its own when they fit.`}>
+      <ProfileSection footer={`Type / in a chat to use one. ${agentName} also uses them on its own.`}>
         {list.phase === 'loading' && <ProfileLoading label="Loading skills" />}
         {list.phase === 'failed' && <ProfileFailure message={list.failure ?? ''} retry={() => list.refresh()} />}
         {list.phase === 'ready' && (

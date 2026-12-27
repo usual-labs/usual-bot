@@ -46,7 +46,7 @@ export function HiddenBotsSettings() {
             </p>
           )}
           {bots.length > 0 && unavailable && <p>{unavailable}</p>}
-          <p>Hidden Bots keep working: their routines run and they reply in rooms, but they don’t notify you. To hide one, use its menu in the sidebar.</p>
+          <p>Hidden Bots keep working but don’t notify you. To hide one, use its menu in the sidebar.</p>
         </div>
       }
     >

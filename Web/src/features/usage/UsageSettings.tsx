@@ -91,7 +91,7 @@ function GatewayUsage({ gateway }: { gateway: GatewayModel }) {
   } else if (usage.phase === 'unsupported') {
     body = (
       <ProfileSection>
-        <ProfileNote>This gateway’s Hermes doesn’t report usage. Updating Hermes on the gateway adds it.</ProfileNote>
+        <ProfileNote>Update Hermes to see usage.</ProfileNote>
       </ProfileSection>
     )
   } else if (usage.phase === 'failed') {
@@ -174,7 +174,7 @@ function ReportSections({ report, usage }: { report: UsageReport; usage: UsageOv
   const advanced = useChatPreferences().advancedView
   return (
     <>
-      <ProfileSection footer={advanced && 'Hermes files a conversation’s tokens under the day it began, and leaves out one that began before this period.'}>
+      <ProfileSection footer={advanced && 'Each chat counts on the day it began, so older chats are left out.'}>
         <div className="relative px-3.5 py-2.5 pr-10">
           <UsageTotals report={report} />
           <RefreshMark shown={usage.isRefreshing} />
@@ -188,7 +188,7 @@ function ReportSections({ report, usage }: { report: UsageReport; usage: UsageOv
           title="Where the tokens went"
           footer={
             report.jobs.length > 0 &&
-            'The rest is background work Hermes does beside your chats with a side model. It isn’t split by day, so the chart leaves it out.'
+            'The rest is Hermes’s background work, which the chart leaves out.'
           }
         >
           <UsageBreakdown report={report} />
@@ -205,7 +205,7 @@ function ByBot({ usage, gateway, open }: { usage: UsageOverview; gateway: Gatewa
       title="By Bot"
       footer={
         <div className="flex flex-col gap-1.5">
-          <p>A Bot’s usage covers its chats, routines, helpers and any other apps it talks in. Room replies count toward the Bot that wrote them.</p>
+          <p>Includes each Bot’s routines, helpers, rooms and messaging apps.</p>
           <Notes usage={usage} gateway={gateway} />
         </div>
       }
