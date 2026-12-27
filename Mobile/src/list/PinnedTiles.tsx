@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { rowSpeech } from '@/features/sidebar/speech'
 import type { Contact } from '@/model/contact'
-import { AvatarBadge, ContactAvatar } from '../kit/Avatar'
+import { unreadMarks } from '@/model/sidebar/unreadMarks'
+import { AvatarBadge, ContactAvatar, UnreadBadge } from '../kit/Avatar'
 import { Menu, type MenuEntry } from '../kit/Menu'
 import { useTheme } from '../theme'
 
@@ -33,12 +34,10 @@ export function PinnedTiles({ contacts, membersOf, menu, onOpen }: { contacts: C
                 <View>
                   <ContactAvatar contact={contact} members={membersOf(contact)} size={avatar} showsStatus={false} />
                   <View style={{ position: 'absolute', right: inward, bottom: inward }}>
-                    <AvatarBadge contact={contact} />
+                    <AvatarBadge rim={unreadMarks(contact, true).rim} />
                   </View>
                 </View>
-                <Text style={[styles.name, { color: theme.ink }]} numberOfLines={1}>
-                  {contact.name}
-                </Text>
+                <Name contact={contact} width={tile - 8} />
               </Pressable>
             </Menu>
           ))}
@@ -48,9 +47,42 @@ export function PinnedTiles({ contacts, membersOf, menu, onOpen }: { contacts: C
   )
 }
 
+/** The name, with what's unread after it. Bold while there's any, unless that would cut a name that fits as it is. */
+function Name({ contact, width }: { contact: Contact; width: number }) {
+  const theme = useTheme()
+  const [boldWidth, setBoldWidth] = useState(0)
+  const { besideName, nameIsBold } = unreadMarks(contact, true)
+  const [badge, setBadge] = useState(0)
+  const fits = boldWidth > 0 && boldWidth + (badge > 0 ? badge + space / 2 : 0) <= width
+  return (
+    <View style={styles.line}>
+      {nameIsBold && (
+        // Never seen: how wide the name is in bold.
+        <View style={styles.ruler} accessibilityElementsHidden>
+          <Text style={[styles.name, styles.bold]} onLayout={({ nativeEvent }) => setBoldWidth(nativeEvent.layout.width)}>
+            {contact.name}
+          </Text>
+        </View>
+      )}
+      <Text style={[styles.name, nameIsBold && fits && styles.bold, { color: theme.ink }]} numberOfLines={1}>
+        {contact.name}
+      </Text>
+      {besideName && (
+        <View onLayout={({ nativeEvent }) => setBadge(nativeEvent.layout.width)}>
+          <UnreadBadge count={contact.unreadCount} isMarked={besideName === 'dot'} />
+        </View>
+      )}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   tiles: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14, gap: space },
   row: { flexDirection: 'row', justifyContent: 'center', gap: space },
   tile: { alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingVertical: 8, borderRadius: 22, borderCurve: 'continuous' },
-  name: { fontSize: 16, lineHeight: 20, alignSelf: 'stretch', textAlign: 'center' }
+  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space / 2, alignSelf: 'stretch' },
+  name: { flexShrink: 1, fontSize: 16, lineHeight: 20 },
+  bold: { fontWeight: '600' },
+  // Wider than any name, so the name isn't cut or wrapped as it's measured.
+  ruler: { position: 'absolute', width: 1000, flexDirection: 'row', opacity: 0 }
 })

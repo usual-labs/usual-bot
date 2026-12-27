@@ -60,10 +60,17 @@ describe('where a link goes', () => {
     await waitFor(() => expect(chatOnScreen()).toBe(id))
   })
 
+  it('says so when the chat isn’t there', async () => {
+    await open(chatLinkText('room:gone', {}))
+    expect(await screen.findByText('This room isn’t on this gateway anymore.')).toBeTruthy()
+    await fireEvent.press(screen.getByText('Show Chats'))
+    await waitFor(() => expect(navigation.getCurrentRoute()?.name).toBe('Chats'))
+  })
+
   it('shows what waits on you', async () => {
     await open('usualbottrial://waiting')
     await waitFor(() => expect(navigation.getCurrentRoute()?.name).not.toBe('Chats'))
-    expect((await screen.findAllByText('Allow once')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Allow Once')).length).toBeGreaterThan(0)
   })
 
   it('goes where the shared logic asks: a message drafted for the main Bot', async () => {

@@ -8,12 +8,12 @@ import { useTheme } from '../../theme'
 export type Lead = { symbol: string; tone?: 'needsYou' | 'danger' | 'online' } | 'busy' | 'working'
 
 /** One line or two: what it is, its words, and what you can do about it. */
-export function Bar({ lead, words, spoken, lines = 3, children }: { lead: Lead; words: string; spoken?: string; lines?: number; children?: ReactNode }) {
+export function Bar({ lead, words, spoken, lines = 3, onPress, children }: { lead: Lead; words: string; spoken?: string; lines?: number; /** A tap on the words does what the button after them does, which is what VoiceOver says. */ onPress?: () => void; children?: ReactNode }) {
   const theme = useTheme()
   return (
     <View style={[styles.bar, styles.row, { backgroundColor: theme.floating, borderColor: theme.border }]}>
       <LeadMark lead={lead} />
-      <Text numberOfLines={lines} accessibilityLabel={spoken} accessibilityLiveRegion="polite" style={[styles.words, { color: theme.ink }]}>
+      <Text numberOfLines={lines} onPress={onPress} accessibilityRole="text" accessibilityLabel={spoken} accessibilityLiveRegion="polite" style={[styles.words, { color: theme.ink }]}>
         {words}
       </Text>
       {children}

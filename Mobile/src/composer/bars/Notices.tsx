@@ -24,7 +24,7 @@ export function ConnectionBar({ gateway, subject, asOf }: { gateway: GatewayMode
 export function PlanLimitBar({ warning, words, switchModel }: { warning: PlanLimitWarning; words: string; /** In a chat with a model to switch. */ switchModel?: () => void }) {
   const isUp = isUsedUp(warning.limit)
   return (
-    <Bar lead={{ symbol: isUp ? 'exclamationmark.octagon' : 'exclamationmark.triangle', tone: isUp ? 'danger' : 'needsYou' }} words={words}>
+    <Bar lead={{ symbol: isUp ? 'exclamationmark.octagon' : 'exclamationmark.triangle', tone: isUp ? 'danger' : 'needsYou' }} words={words} onPress={switchModel}>
       {switchModel && <BarAction title="Switch Model" hint="Shows the models you can switch this chat to" onPress={switchModel} />}
       {!isUp && <BarIcon symbol="xmark" label="Hide this warning" onPress={() => dismissLimit(warning.dismissKey)} />}
     </Bar>

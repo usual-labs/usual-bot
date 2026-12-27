@@ -73,6 +73,8 @@ function WaitingPage({ gateway, close }: { gateway: GatewayModel; close: () => v
 
 function WaitingCard({ row, isOnline, open }: { row: WaitingRow; isOnline: boolean; open: () => void }) {
   const theme = useTheme()
+  // The Simple view says what a command does, in words.
+  const showsCommand = useChatPreferences().advancedView && row.action.kind === 'approve'
   const { action } = row
   const answered = (kind: string, run: () => void) => () => {
     watch('waiting.answered', { kind })
@@ -84,15 +86,15 @@ function WaitingCard({ row, isOnline, open }: { row: WaitingRow; isOnline: boole
         <ContactAvatar contact={row.avatar ?? row.contact} members={[]} size={36} showsStatus={false} />
         <View style={styles.asking}>
           <Text style={{ color: theme.ink, fontSize: 16, lineHeight: 21 }}>{row.title}</Text>
-          {row.detail && <Text style={[styles.detail, { color: theme.secondary }, action.kind === 'approve' && { fontFamily: 'Menlo', fontSize: 13 }]}>{row.detail}</Text>}
+          {row.detail && <Text style={[styles.detail, { color: theme.secondary }, showsCommand && { fontFamily: 'Menlo', fontSize: 13 }]}>{row.detail}</Text>}
         </View>
       </View>
       <View style={styles.buttons}>
         {/* Offline, an answer couldn't reach the Bot. */}
         {action.kind === 'approve' && (
           <>
-            <Button title="Don’t allow" fills disabled={!isOnline} hint={`Doesn’t run it. ${row.contact.name} is told and carries on.`} onPress={answered('deny', () => action.answer('deny'))} />
-            <Button title="Allow once" fills prominent disabled={!isOnline} hint="Allows it this time only." onPress={answered('once', () => action.answer('once'))} />
+            <Button title="Don’t Allow" fills disabled={!isOnline} hint={`Doesn’t run it. ${row.contact.name} is told and carries on.`} onPress={answered('deny', () => action.answer('deny'))} />
+            <Button title="Allow Once" fills prominent disabled={!isOnline} hint="Allows it this time only." onPress={answered('once', () => action.answer('once'))} />
           </>
         )}
         {action.kind === 'retry' && (

@@ -62,7 +62,7 @@ export function Connect({ card, thread, name }: { card: ConnectionCard; thread: 
       )}
       {!canAnswer && <Reconnecting />}
       {card.problem ? <Words tone="danger">{card.problem}</Words> : null}
-      {isList(request) ? <Button title="Done" prominent disabled={!canAnswer} onPress={() => thread.finishConnecting()} /> : <Button title="Not now" disabled={!canAnswer} hint={`${name} goes on without these apps`} onPress={() => thread.skipConnection()} />}
+      {isList(request) ? <Button title="Done" prominent disabled={!canAnswer} onPress={() => thread.finishConnecting()} /> : <Button title="Not Now" disabled={!canAnswer} hint={`${name} goes on without these apps`} onPress={() => thread.skipConnection()} />}
     </Card>
   )
 }

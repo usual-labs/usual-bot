@@ -1,8 +1,8 @@
 /**
- * `usualbottrial://look/<chat>?at=profile&item=12`: opens the demo at a place, to take a picture of a
+ * `usualbottrial://look/<chat>?at=profile&item=12&theme=light`: opens the demo at a place, to take a picture of a
  * screen on a real phone from a Mac, with nothing of yours on it and no finger. Only as the app opens.
  */
-import { Linking } from 'react-native'
+import { Appearance, Linking } from 'react-native'
 import type { AppModel } from '@/model/AppModel'
 import { composerState } from '@/features/composer/composerState'
 import { watch } from '@/model/watch/watch'
@@ -13,6 +13,7 @@ import { openChat, whenChatsAreUp } from '../navigation'
 import { openProfile } from '../profile/BotProfile'
 import { openRoomDetails } from '../rooms/RoomDetails'
 import { openSettings, openSettingsPage, settingsPages } from '../settings/Settings'
+import { lookAtPage } from './lookPages'
 
 export async function lookAsked(): Promise<URL | null> {
   const link = await Linking.getInitialURL()
@@ -24,7 +25,10 @@ export function look(app: AppModel, { pathname, searchParams }: URL) {
   const chat = decodeURIComponent(pathname.slice(1))
   const at = searchParams.get('at')
   const item = searchParams.get('item')
+  const theme = searchParams.get('theme')
   watch('trial.look', { at: at ?? 'chat' })
+  // For this once: nothing keeps it.
+  if (theme === 'light' || theme === 'dark') Appearance.setColorScheme(theme)
   whenChatsAreUp(() => {
     if (chat) openChat(chat, gateway.contact(chat)?.name ?? '', item === null ? undefined : Number(item))
     // Over the chat, once it's there.
@@ -36,6 +40,7 @@ export function look(app: AppModel, { pathname, searchParams }: URL) {
       else if (at === 'new') openNewMessage(gateway)
       else if (at === 'waiting') openWaiting(gateway)
       else if (at !== null && at in settingsPages) openSettingsPage(at as keyof typeof settingsPages)
+      else if (at !== null) lookAtPage(gateway, chat, at)
     }, 900)
   })
 }

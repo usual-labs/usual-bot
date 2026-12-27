@@ -16,6 +16,7 @@ import { foundAnnouncement } from '@/features/thread/announcements'
 import { useNewBelow } from '@/features/thread/NewMessagesPill'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { stopwatch, Tally, watch } from '@/model/watch/watch'
+import { useSoftEdges } from '../kit/pages'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { noteShown } from '../watch/opening'
@@ -92,6 +93,10 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat, load, rows.length > 0])
 
+  // A long chat's history comes a moment after the chat: a new list, at its end.
+  const made = `${chat}:${load}:${rows.length > 0}`
+  useSoftEdges(made)
+
   const latest = useRef(rows)
   latest.current = rows
   const going = target !== null && rows.some((row) => holds(row, target))
@@ -134,8 +139,7 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
       <Details.Provider value={showDetails}>
         <View style={[styles.screen, { backgroundColor: theme.pane }]}>
           <KeyboardAwareLegendList<ChatRow>
-            // A long chat's history comes a moment after the chat: a new list, at its end.
-            key={`${chat}:${load}:${rows.length > 0}`}
+            key={made}
             ref={list}
             style={styles.screen}
             contentContainerStyle={{ paddingTop: bar + 8, paddingBottom: fade, paddingHorizontal: 16 }}

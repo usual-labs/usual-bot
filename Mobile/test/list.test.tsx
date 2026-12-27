@@ -37,9 +37,9 @@ it('has the pinned chats, the sections with their chats, and the snoozed one fol
 it('answers what waits on you from its sheet', async () => {
   await render(<App app={app} />)
   await fireEvent.press(await screen.findByLabelText(/^Waiting on you, \d+ waiting$/))
-  const before = (await screen.findAllByText('Allow once')).length
-  await act(async () => fireEvent.press(screen.getAllByText('Allow once')[0]!))
-  expect(screen.queryAllByText('Allow once')).toHaveLength(before - 1)
+  const before = (await screen.findAllByText('Allow Once')).length
+  await act(async () => fireEvent.press(screen.getAllByText('Allow Once')[0]!))
+  expect(screen.queryAllByText('Allow Once')).toHaveLength(before - 1)
 })
 
 it('has the web’s menu for a chat, with the phone’s own words and choices', () => {

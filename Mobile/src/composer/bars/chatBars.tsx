@@ -30,7 +30,7 @@ export function useChatBars(gateway: GatewayModel, contact: Contact, thread: Cha
 
   if (thread.computerAsk) add('computerAsk', <ComputerAsk gateway={gateway} contact={contact} thread={thread} />)
   if (isUnreachable) add('connection', <ConnectionBar gateway={gateway} subject={`${name}’s chat`} asOf={thread.detachedAt} />)
-  if (showsLimit && limit) add('planLimit', <PlanLimitBar warning={limit} words={chatWarningText(limit, name)} switchModel={thread.model ? () => openModels(gateway, contact.id, thread) : undefined} />)
+  if (showsLimit && limit) add('planLimit', <PlanLimitBar warning={limit} words={chatWarningText(limit, name)} switchModel={thread.model && thread.modelSwitchUnavailable === null ? () => openModels(gateway, contact.id, thread) : undefined} />)
   if (goal && goalPhase) add('goal', <GoalBar thread={thread} goal={goal} phase={goalPhase} name={name} />)
   if (backgroundTasks.length > 0) {
     const names = backgroundTasks.map((task) => task.task)

@@ -11,6 +11,7 @@ import { agentTint, parseCSSColor } from '@/components/avatar/avatarStyle'
 import { type Activity, type Contact, isMainBot } from '@/model/contact'
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
+import type { UnreadMarks } from '@/model/sidebar/unreadMarks'
 import { avatarPicture, mainPicture } from '../avatars'
 import { useTheme } from '../theme'
 
@@ -120,12 +121,11 @@ export function UnreadBadge({ count, isMarked = false, size = 20 }: { count: num
   return isMarked ? <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: theme.accent }} /> : null
 }
 
-/** What a picture that stands alone says, on a pinned chat: needs you, unread, or at work. */
-export function AvatarBadge({ contact }: { contact: Contact }) {
+/** What a pinned chat's picture says on its rim. What's unread is beside its name (`unreadMarks`). */
+export function AvatarBadge({ rim }: { rim: UnreadMarks['rim'] }) {
   const theme = useTheme()
-  if (contact.activity === 'needsYou') return <View style={[styles.large, styles.ringed, { backgroundColor: theme.needsYouInk, borderColor: theme.pane }]} />
-  if (contact.unreadCount > 0 || (contact.isMarkedUnread && contact.activity !== 'working')) return <UnreadBadge count={contact.unreadCount} isMarked={contact.isMarkedUnread} size={22} />
-  return contact.activity === 'working' ? <WorkingDot size={18} /> : null
+  if (rim === 'needsYou') return <View style={[styles.large, styles.ringed, { backgroundColor: theme.needsYouInk, borderColor: theme.pane }]} />
+  return rim === 'working' ? <WorkingDot size={18} /> : null
 }
 
 const styles = StyleSheet.create({
