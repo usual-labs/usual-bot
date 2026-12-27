@@ -11,9 +11,10 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
+import { calls } from '../call/current'
+import { CallTray } from '../call/CallTray'
 import { usePlace } from '../chat/place'
 import { confirm } from '../kit/dialogs'
-import { navigation } from '../navigation'
 import { attached, onPhone } from './attached'
 import { BarStrip } from './bars/Bar'
 import { useChatBars } from './bars/chatBars'
@@ -34,6 +35,8 @@ function Ready({ gateway, contact, thread, onSent }: { gateway: GatewayModel; co
   const draft = useModel(gateway.drafts.entry(id))
   const files = useModel(attached).of(id)
   const bars = useChatBars(gateway, contact, thread)
+  const { current } = useModel(calls)
+  const call = calls.isWith(gateway.id, id) ? current : null
   const isEditing = composer.editing !== null
   const edited = isEditing ? (thread.state.items.find((item) => item.id === composer.editing) ?? null) : null
   const { isRunning } = thread.state
@@ -103,7 +106,8 @@ function Ready({ gateway, contact, thread, onSent }: { gateway: GatewayModel; co
         commands={{ list: thread.commands, load: () => void thread.loadCommands() }}
         prefill={{ text: thread.prefill, take: () => (thread.prefill = null), ahead: !isEditing }}
         focusRequests={composer.focusRequests}
-        call={thread.isAttached ? () => navigation.navigate('Call', { id, name }) : null}
+        call={thread.isAttached ? () => calls.start(gateway, id) : null}
+        tray={call && <CallTray session={call.session} contact={contact} onEnd={() => calls.hangUp()} />}
         opens
         onSent={onSent}
       />

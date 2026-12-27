@@ -18,7 +18,7 @@ import { screensFrom } from '../updates'
 import { GatewayPage } from './GatewayPage'
 import { GeneralPage } from './GeneralPage'
 import { NotificationsPage } from './NotificationsPage'
-import { PrivacyPage } from './PrivacyPage'
+import { privacyPage } from './PrivacyPage'
 import { UsagePage } from './UsagePage'
 import { VoicePage } from './VoicePage'
 
@@ -34,7 +34,7 @@ const pages: Record<'gateway' | 'usage' | 'general' | 'notifications' | 'voice' 
   general: { title: 'General', name: 'general', render: () => <GeneralPage /> },
   notifications: { title: 'Notifications', name: 'notifications', render: () => <NotificationsPage /> },
   voice: { title: 'Voice', name: 'voice', render: () => <VoicePage /> },
-  privacy: { title: 'Privacy', name: 'privacy', render: () => <PrivacyPage /> }
+  privacy: privacyPage
 }
 
 function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; close: () => void }) {

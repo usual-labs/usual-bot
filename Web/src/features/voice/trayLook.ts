@@ -35,13 +35,20 @@ export interface TrayLine {
   tryAgain: boolean
   /** Go on with the Bot's own speech on Hermes. Nothing falls back on its own: you chose where your voice goes. */
   useGateway: boolean
+  /** Go on with this device's own speech, where it has any. */
+  useOnDevice: boolean
 }
 
 /** The line above the tray's row: a failure first, else what the call can't hear. */
 export function trayLine(session: CallSession): TrayLine | null {
-  if (session.problem !== null) return { text: session.problem, tryAgain: !session.wantsSettings, useGateway: session.engine === 'gptLive' || session.wantsSettings }
+  const { engine, hasOwn, wantsSettings } = session
+  if (session.problem !== null) {
+    // Beside this device's own speech, the gateway's is offered only as the way back to it.
+    const useGateway = hasOwn ? engine === 'onDevice' && session.cameFromGateway : engine === 'gptLive' || wantsSettings
+    return { text: session.problem, tryAgain: !wantsSettings, useGateway, useOnDevice: hasOwn && (wantsSettings || engine === 'gateway' || engine === 'gptLive') }
+  }
   const notice = session.call?.notice ?? null
-  return notice === null ? null : { text: noticeText(notice), tryAgain: false, useGateway: session.engine === 'gptLive' }
+  return notice === null ? null : { text: noticeText(notice), tryAgain: false, useGateway: !hasOwn && engine === 'gptLive', useOnDevice: hasOwn && engine === 'gateway' }
 }
 
 /** Bars and dots: 4 px wide, 8 px apart. */

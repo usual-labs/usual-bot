@@ -4,7 +4,7 @@
  *
  * The web has no speech recognizer of its own (docs/agents/web.md › Not on the web), so there's
  * no On-device engine: Automatic is GPT-Live when the Bot's gateway is set to it and can run it,
- * and Gateway otherwise. On the Mac Automatic never picks Gateway, because Gateway sends your voice
+ * and Gateway otherwise. On the phone Automatic never picks Gateway, because Gateway sends your voice
  * off the device and may cost money; on the web that's the only way a call can hear you, and the
  * settings say so.
  */
@@ -12,9 +12,10 @@ import { local } from '@/lib/storage'
 import { Observable } from '@/model/observable'
 import type { VoiceLiveStatus } from '@/model/voice/voiceLive'
 
-/** `''` is Automatic, `gateway` the Bot's own speech-to-text and text-to-speech on Hermes, `gpt-live` OpenAI's full-duplex voice. */
-export type CallEngineChoice = '' | 'gateway' | 'gpt-live'
+/** `''` is Automatic, `apple` the phone's own speech, `gateway` the Bot's own speech-to-text and text-to-speech on Hermes, `gpt-live` OpenAI's full-duplex voice. */
+export type CallEngineChoice = '' | 'apple' | 'gateway' | 'gpt-live'
 
+/** The web's; the phone has On-device too. */
 export const callEngines: Array<{ value: CallEngineChoice; label: string }> = [
   { value: '', label: 'Automatic' },
   { value: 'gateway', label: 'Gateway' },
@@ -22,7 +23,7 @@ export const callEngines: Array<{ value: CallEngineChoice; label: string }> = [
 ]
 
 /** Which engine a call runs on; `unavailable` says why the chosen one can't run, rather than using another. */
-export type CallEngine = { kind: 'gateway' } | { kind: 'gptLive' } | { kind: 'unavailable'; problem: string }
+export type CallEngine = { kind: 'onDevice' } | { kind: 'gateway' } | { kind: 'gptLive' } | { kind: 'unavailable'; problem: string }
 
 export const callSpeeds = [0.75, 1, 1.25, 1.5, 1.75, 2] as const
 
@@ -45,24 +46,26 @@ export const spokenSpeed = (value: number) => `${snappedSpeed(value)} times`
 
 const keys = { engine: 'callEngine', voice: 'callVoice', speed: 'callSpeed', language: 'callLanguage' } as const
 
-/** The engine for `choice`, given what the gateway said about GPT-Live (`null`: no answer). */
-export function resolveCallEngine(choice: CallEngineChoice, status: VoiceLiveStatus | null): CallEngine {
+/** The engine for `choice`, given what the gateway said about GPT-Live (`null`: no answer). `hasOwn`: this device can hear and speak by itself. */
+export function resolveCallEngine(choice: CallEngineChoice, status: VoiceLiveStatus | null, hasOwn = false): CallEngine {
+  const own: CallEngine = { kind: hasOwn ? 'onDevice' : 'gateway' }
+  if (choice === 'apple') return own
   if (choice === 'gateway') return { kind: 'gateway' }
   if (choice === 'gpt-live') {
     if (status?.available) return { kind: 'gptLive' }
     return {
       kind: 'unavailable',
-      problem: `GPT-Live can’t start: ${status?.reason ?? 'the gateway didn’t answer'}. Choose Gateway in call settings.`
+      problem: `GPT-Live can’t start: ${status?.reason ?? 'the gateway didn’t answer'}. Choose ${hasOwn ? 'On-device' : 'Gateway'} in call settings.`
     }
   }
-  return status?.mode === 'gpt-live' && status.available ? { kind: 'gptLive' } : { kind: 'gateway' }
+  return status?.mode === 'gpt-live' && status.available ? { kind: 'gptLive' } : own
 }
 
 /** The per-browser choices, shared by Settings › Voice and the controls inside a call. */
 export class VoicePreferences extends Observable {
   get engine(): CallEngineChoice {
     const value = local.get(keys.engine)
-    return value === 'gateway' || value === 'gpt-live' ? value : ''
+    return value === 'apple' || value === 'gateway' || value === 'gpt-live' ? value : ''
   }
 
   set engine(value: CallEngineChoice) {

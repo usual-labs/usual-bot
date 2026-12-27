@@ -62,7 +62,8 @@ export function StatusDot({ activity, avatar }: { activity: Activity; avatar: nu
   )
 }
 
-export function WorkingDot({ size }: { size: number }) {
+/** `plain`: beside words, with no picture under it to stand off from. */
+export function WorkingDot({ size, plain = false }: { size: number; plain?: boolean }) {
   const theme = useTheme()
   const isCalm = useReducedMotion()
   const grown = useSharedValue(0)
@@ -76,7 +77,7 @@ export function WorkingDot({ size }: { size: number }) {
   return (
     <View style={{ width: size, height: size }}>
       {!isCalm && <Animated.View style={[StyleSheet.absoluteFill, round, ring]} />}
-      <View style={[round, styles.ringed, { borderColor: theme.pane }]} />
+      <View style={[round, !plain && [styles.ringed, { borderColor: theme.pane }]]} />
     </View>
   )
 }

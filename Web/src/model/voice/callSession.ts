@@ -12,7 +12,7 @@ import type { CallEngine, CallPhase, CallThread } from '@/model/voice/callThread
 import { watch } from '@/model/watch/watch'
 import type { VoiceLiveStatus } from '@/model/voice/voiceLive'
 
-export type CallEngineName = 'gateway' | 'gptLive' | 'demo'
+export type CallEngineName = 'onDevice' | 'gateway' | 'gptLive' | 'demo'
 
 /** Nobody speaking this long ends the call. */
 export const silenceLimitMs = 5 * 60_000
@@ -22,7 +22,9 @@ export const endedForSilence = 'The call ended after 5 minutes of silence.'
 export interface CallSessionOptions {
   thread: CallThread
   /** The engine for a choice; `null` when it can't be made. */
-  engine: (choice: 'gateway' | 'gptLive') => CallEngine
+  engine: (choice: 'onDevice' | 'gateway' | 'gptLive') => CallEngine
+  /** This device can hear and speak by itself (the phone): `engine` makes `onDevice` too. */
+  hasOwn?: boolean
   /** Whether GPT-Live can run; `null` when the gateway didn't answer. */
   liveStatus: () => Promise<VoiceLiveStatus | null>
   choice?: () => CallEngineChoice
@@ -54,6 +56,8 @@ export class CallSession extends Observable {
   /** The chosen engine can't run: the settings should open, to choose another. */
   wantsSettings = false
   readonly clock = new CallClock()
+  /** You left the gateway's speech for this device's in this call: a failure offers the way back. */
+  cameFromGateway = false
   /** Hung up: nothing starts after this, whatever was still waiting on the gateway. */
   isOver = false
   /** Raised by every engine change and by hanging up: whatever comes back from a wait to find it raised ends the engine it made. */
@@ -78,6 +82,10 @@ export class CallSession extends Observable {
     return this.options.thread
   }
 
+  get hasOwn() {
+    return this.options.hasOwn === true
+  }
+
   /** Picks the engine (`resolveCallEngine`) and starts the call. */
   async begin() {
     const mine = this.generation
@@ -85,10 +93,10 @@ export class CallSession extends Observable {
     const unavailable = this.options.unavailable?.() ?? null
     if (unavailable !== null) return this.cannot(unavailable, false)
     const choice = (this.options.choice ?? (() => voicePreferences.engine))()
-    if (choice !== 'gateway') this.liveStatus = await this.options.liveStatus().catch(() => null)
+    if (choice === '' || choice === 'gpt-live') this.liveStatus = await this.options.liveStatus().catch(() => null)
     // Hung up or switched while the gateway answered: what came later stands.
     if (this.generation !== mine) return
-    const resolved: EngineChoice = resolveCallEngine(choice, this.liveStatus)
+    const resolved: EngineChoice = resolveCallEngine(choice, this.liveStatus, this.hasOwn)
     if (resolved.kind === 'unavailable') return this.cannot(resolved.problem, true)
     await this.startCall(this.options.engine(resolved.kind), resolved.kind, mine)
   }
@@ -105,7 +113,7 @@ export class CallSession extends Observable {
     this.call = engine
     this.engine = name
     this.stopEngine = engine.subscribe(() => this.engineChanged())
-    watch('call.began', { engine: name === 'gptLive' ? 'gpt_live' : name })
+    watch('call.began', { engine: name === 'gptLive' ? 'gpt_live' : name === 'onDevice' ? 'on_device' : name })
     this.changed()
     await engine.start()
     if (this.generation !== mine) return engine.end()
@@ -130,16 +138,28 @@ export class CallSession extends Observable {
   async restart() {
     if (this.isOver) return
     this.dropEngine()
+    this.cameFromGateway = false
     this.changed()
     await this.begin()
   }
 
   /** Go on with the Bot's own speech on Hermes, leaving the setting as it is. */
-  async useGateway() {
+  useGateway() {
+    return this.goOn('gateway')
+  }
+
+  /** Go on with this device's own speech, leaving the setting as it is. */
+  useOnDevice() {
+    return this.goOn('onDevice')
+  }
+
+  private async goOn(name: 'onDevice' | 'gateway') {
     if (this.isOver || this.options.fixed) return
+    const cameFromGateway = name === 'onDevice' && this.engine === 'gateway'
     this.dropEngine()
+    this.cameFromGateway = cameFromGateway
     this.changed()
-    await this.startCall(this.options.engine('gateway'), 'gateway', this.generation)
+    await this.startCall(this.options.engine(name), name, this.generation)
   }
 
   private engineChanged() {

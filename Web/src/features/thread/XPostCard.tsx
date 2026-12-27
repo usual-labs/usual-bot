@@ -10,27 +10,13 @@ import { useEffect, useState } from 'react'
 import { api } from '@/api'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useMediaSource } from '@/features/thread/mediaSource'
-import { replyLinks } from '@/features/thread/replyLinks'
-import { demoXPost, type XPost, xPostByline, xPostId, type XPostMedia, xPostSpoken, XPostStore } from '@/model/chat/xPost'
+import { xPostsIn } from '@/features/thread/replyLinks'
+import { demoXPost, type XPost, xPostByline, type XPostMedia, xPostSpoken, XPostStore } from '@/model/chat/xPost'
 
 const posts = new XPostStore(api.xPost)
-/** More would bury the reply under its links. */
-const limit = 3
-
-/** The posts on X a reply links to, each once. */
-export function xPostsIn(markdown: string): { url: string; id: string }[] {
-  const found = new Map<string, string>()
-  for (const url of replyLinks(markdown)) {
-    const id = xPostId(url)
-    if (id !== null && !found.has(id)) found.set(id, url)
-  }
-  return [...found].slice(0, limit).map(([id, url]) => ({ url, id }))
-}
-
 export function XPostCards({ text }: { text: string }) {
   const { showsXPosts } = useChatPreferences()
-  // Most replies link to none: the quick look first.
-  if (!showsXPosts || !/(?:twitter|x)\.com\//i.test(text)) return null
+  if (!showsXPosts) return null
   const found = xPostsIn(text)
   if (found.length === 0) return null
   return (

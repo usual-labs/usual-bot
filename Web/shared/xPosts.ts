@@ -11,3 +11,14 @@ function xPostToken(id: string): string {
   const token = ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '')
   return token === '' ? '0' : token
 }
+
+/** The address of one of X's own pictures, or `null` for anything else. */
+export function xPictureAddress(text: string | undefined): string | null {
+  try {
+    const url = new URL(text ?? '')
+    const known = url.protocol === 'https:' && (url.hostname === 'pbs.twimg.com' || url.hostname === 'abs.twimg.com') && !url.port && !url.username
+    return known ? url.href : null
+  } catch {
+    return null
+  }
+}

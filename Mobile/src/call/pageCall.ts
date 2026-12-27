@@ -5,10 +5,10 @@
  */
 import { AppState } from 'react-native'
 import { describeError } from '@/gateway/errors'
-import { field } from '@/gateway/json'
 import { Observable } from '@/model/observable'
 import { callLevelCount, callLine, currentTool, replyText, type CallEngine, type CallLine, type CallPhase, type CallThread } from '@/model/voice/callThread'
 import { SpokenReply } from '@/model/voice/spokenReply'
+import type { VoiceLiveService } from '@/model/voice/voiceLive'
 import { stopwatch, watch } from '@/model/watch/watch'
 import { native as sound } from '../../modules/call-sound'
 import { endedWhileLocked } from './onDeviceCall'
@@ -19,13 +19,6 @@ const silenceMs = 15_000
 const goodbyeMs = 16_000
 const wentQuiet = 'The call stopped responding and was ended.'
 
-interface LiveSession {
-  sdp: string
-  protocol: string
-  greeting: string
-  release: string | null
-}
-
 interface Delegation {
   id: string
   start: number
@@ -34,12 +27,10 @@ interface Delegation {
   tool: string | null
 }
 
-export interface LiveGateway {
-  open(offer: string, history: unknown[]): Promise<LiveSession>
-  release(id: string): Promise<void>
-}
+let pages = 0
 
 export class PageCall extends Observable implements CallEngine {
+  readonly id = ++pages
   phase: CallPhase = { kind: 'starting' }
   transcript: CallLine[] = []
   readonly heard = ''
@@ -59,7 +50,8 @@ export class PageCall extends Observable implements CallEngine {
 
   constructor(
     readonly thread: CallThread,
-    private readonly gateway: LiveGateway
+    private readonly profile: string,
+    private readonly service: Pick<VoiceLiveService, 'open' | 'release'>
   ) {
     super()
   }
@@ -127,7 +119,7 @@ export class PageCall extends Observable implements CallEngine {
   /** A session on Nous credits runs until it's ended. */
   private letGo() {
     if (!this.release) return
-    void this.gateway.release(this.release).catch(() => undefined)
+    void this.service.release(this.release, this.profile)
     this.release = null
   }
 
@@ -175,16 +167,16 @@ export class PageCall extends Observable implements CallEngine {
         return void this.delegate(text('id'), text('prompt'), text('context'))
       case 'error':
         watch('live.error', { code: text('code'), kind: text('kind'), rejected: text('rejected'), fatal: message.fatal === true })
-        if (message.fatal === true) this.fail(message.ends === 'limit' ? 'GPT-Live’s limit is reached. Try again later, or choose another engine.' : 'GPT-Live couldn’t sign in. Sign in again, or choose another engine.')
+        if (message.fatal === true) this.fail(message.ends === 'limit' ? 'GPT-Live’s limit is reached. Try again later, or choose another engine in call settings.' : 'GPT-Live couldn’t sign in. Sign in again, or choose another engine in call settings.')
         return
       case 'state':
         return watch('live.state', { connection: text('connection'), ice: text('ice') })
       case 'stats':
         return watch('live.stats', Object.fromEntries(Object.entries(message).filter(([key, value]) => key !== 'type' && (typeof value === 'number' || key === 'codec'))) as Record<string, number>)
       case 'silent':
-        return this.fail('GPT-Live connected but isn’t answering. Choose another engine, or call again.')
+        return this.fail('GPT-Live connected but isn’t answering. Choose another engine in call settings, or call again.')
       case 'unsupported':
-        return this.fail('This Hermes uses a voice protocol Usual Bot doesn’t know. Choose another engine.')
+        return this.fail('This Hermes uses a voice protocol Usual Bot doesn’t know. Update Usual Bot, or choose another engine in call settings.')
       case 'failed':
         return this.fail(message.name === 'NotAllowedError' ? 'The microphone is off for Usual Bot Trial. Turn it on in Settings.' : 'The call couldn’t start.')
       case 'closed':
@@ -211,11 +203,11 @@ export class PageCall extends Observable implements CallEngine {
   private async exchange(offer: string) {
     const ms = stopwatch()
     try {
-      const session = await this.gateway.open(offer, this.thread.history())
-      this.release = session.release
-      watch('live.session', { ms: ms(), protocol: session.protocol || 'live' })
+      const session = await this.service.open(offer, this.thread.history(), this.profile)
+      this.release = session.releaseId
+      watch('live.session', { ms: ms(), protocol: session.protocol ?? 'live' })
       if (this.phase.kind !== 'starting') return this.letGo()
-      this.run(`answer(${JSON.stringify(session.sdp)}, ${JSON.stringify(session.protocol)}, ${JSON.stringify(session.greeting)})`)
+      this.run(`answer(${JSON.stringify(session.sdp)}, ${JSON.stringify(session.protocol ?? '')}, ${JSON.stringify(session.greeting)})`)
     } catch (error) {
       this.fail(`GPT-Live couldn’t start: ${describeError(error)}`)
     }
@@ -269,15 +261,4 @@ export class PageCall extends Observable implements CallEngine {
     this.phase = phase
     this.changed()
   }
-}
-
-/** The gateway's answer to a call's offer, with what the shared code's own reading leaves out. */
-export function liveSession(value: unknown): LiveSession {
-  const text = (key: string, from: unknown = value) => {
-    const found = field(from, key)
-    return typeof found === 'string' ? found : ''
-  }
-  const sdp = text('sdp', field(value, 'transport'))
-  if (sdp === '') throw new Error('The gateway’s answer couldn’t be read.')
-  return { sdp, protocol: text('protocol'), greeting: text('greeting').trim(), release: text('release_id') || null }
 }

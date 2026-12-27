@@ -26,8 +26,8 @@ declare class CallSound extends NativeModule<Events> {
   stopHearing(): void
   /** No more sound to hear: the last words come once more, with `ended`. */
   finishHearing(): void
-  /** Says it in the phone's voice; done when all of it is queued to play. */
-  say(text: string, language: string, speed: number): Promise<boolean>
+  /** Says it in `voice` (iOS's name for it), or the language's best; done when all of it is queued to play. */
+  say(text: string, language: string, speed: number, voice: string | null): Promise<boolean>
   openSession(): Promise<void>
   closeSession(): Promise<void>
 }

@@ -4,15 +4,13 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
 import { allBotsVoice, type VoiceBot } from '@/model/voice/allBotsVoice'
-import { callSpeeds, voiceLanguages, voicePreferences, voicesFor } from '@/model/voice/callSettings'
+import { voicePreferences } from '@/model/voice/callSettings'
 import { dictationProviders, displayProvider, displayVoice, namedBots } from '@/model/voice/voiceConfig'
-import { type EngineName, engines } from '../call/current'
+import { EngineRow, engineAbout, LanguageRow, SpeedRow, VoiceRow } from '../call/speaking'
 import { dictationEars, setDictationEars } from '../composer/useDictation'
 import { confirm } from '../kit/dialogs'
 import { RowButton, TryAgain } from '../kit/more'
 import { Busy, Group, Note, PageScroll, Picker, Row } from '../kit/rows'
-import { phoneChoices } from '../phone/choices'
-import { languageName } from '../phone/languages'
 
 export function VoicePage() {
   const gateway = useActiveGateway()
@@ -83,45 +81,17 @@ function BotVoices({ gateway }: { gateway: GatewayModel }) {
 }
 
 function Calls() {
-  const { callEngine } = useModel(phoneChoices)
-  const preferences = useModel(voicePreferences)
-  const voices = useVoices()
-  const mine = voicesFor(preferences.effectiveLanguage, voices)
-  const speed = callSpeeds.find((step) => step === preferences.speed) ?? 1
+  const { engine } = useModel(voicePreferences)
   return (
     <>
-      <Group title="Voice Calls" footer={engines.find((engine) => engine.name === callEngine)?.about ?? 'You choose as each call starts.'}>
-        <Picker label="Call engine" value={callEngine ?? 'ask'} options={[{ value: 'ask', label: 'Ask Each Time' }, ...engines.map((engine) => ({ value: engine.name, label: engine.title }))]} onChange={(next) => (phoneChoices.callEngine = next === 'ask' ? null : (next as EngineName))} />
+      <Group title="Voice Calls" footer={engineAbout(engine)}>
+        <EngineRow />
       </Group>
       <Group title="On This iPhone" footer="For On-device calls and Read Aloud. iOS has more voices in Settings › Accessibility › Read & Speak.">
-        <Picker
-          label="Language"
-          value={preferences.language || 'system'}
-          options={[
-            { value: 'system', label: 'Follow System' },
-            ...voiceLanguages(voices)
-              .map(({ tag }) => ({ value: tag, label: languageName(tag) }))
-              .sort((a, b) => a.label.localeCompare(b.label))
-          ]}
-          onChange={(next) => (preferences.language = next === 'system' ? '' : next)}
-        />
-        <Picker label="Voice" value={mine.some((voice) => voice.voiceURI === preferences.voice) ? preferences.voice : 'best'} options={[{ value: 'best', label: 'Best Available' }, ...mine.map((voice) => ({ value: voice.voiceURI, label: voice.name }))]} onChange={(next) => (preferences.voice = next === 'best' ? '' : next)} />
-        <Picker label="Speed" value={String(speed)} options={callSpeeds.map((step) => ({ value: String(step), label: `${step}×` }))} onChange={(next) => (preferences.speed = Number(next))} />
+        <LanguageRow />
+        <VoiceRow />
+        <SpeedRow />
       </Group>
     </>
   )
-}
-
-/** iOS's voices, once it has listed them. */
-function useVoices(): SpeechSynthesisVoice[] {
-  const speech = globalThis.speechSynthesis as SpeechSynthesis | undefined
-  const [voices, setVoices] = useState(() => speech?.getVoices() ?? [])
-  useEffect(() => {
-    if (!speech) return
-    const update = () => setVoices(speech.getVoices())
-    speech.addEventListener('voiceschanged', update)
-    update()
-    return () => speech.removeEventListener('voiceschanged', update)
-  }, [speech])
-  return voices
 }

@@ -6,7 +6,6 @@ import { describeError } from '@/gateway/errors'
 import { showBot } from '@/model/bots/editing'
 import { type Contact, rosterOrder } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
 import { type BrowserPicture, saveBrowserPicture, savedBrowserPicture } from '@/model/screen/botBrowser'
 import { watch } from '@/model/watch/watch'
@@ -14,13 +13,11 @@ import { BotAvatar } from '../kit/Avatar'
 import { RowButton } from '../kit/more'
 import { Foot, Group, Note, PageScroll, Picker, Row, Toggle } from '../kit/rows'
 import { appearance, type Look, setAppearance } from '../phone/appearance'
-import { phoneChoices } from '../phone/choices'
 import { viewRows } from './viewChoice'
 
 export function GeneralPage() {
   const gateway = useActiveGateway()
   const preferences = useChatPreferences()
-  const { showsXPosts } = useModel(phoneChoices)
   const [look, setLook] = useState<Look>(appearance)
   const [picture, setPicture] = useState(savedBrowserPicture)
   const keep = (next: BrowserPicture) => {
@@ -48,7 +45,7 @@ export function GeneralPage() {
       </Group>
       <Group title="Chat">
         <Toggle label="Show routine results in full" detail="Otherwise each is one line you tap to read." isOn={preferences.showsRoutineResults} onChange={(isOn) => preferences.set('showsRoutineResults', isOn)} />
-        <Toggle label="Show posts from X" detail="A link to a post on X shows the post. This iPhone asks X for it, so X sees your address." isOn={showsXPosts} onChange={(isOn) => (phoneChoices.showsXPosts = isOn)} />
+        <Toggle label="Show posts from X" detail="A link to a post on X shows the post. This iPhone asks X for it, so X sees your address." isOn={preferences.showsXPosts} onChange={(isOn) => preferences.set('showsXPosts', isOn)} />
       </Group>
       {gateway && <HiddenBots key={gateway.id} gateway={gateway} />}
       <Group title="Watching a Bot’s Browser" footer="Best is several times bigger than Standard. 2× is sharper and uses about four times the data.">

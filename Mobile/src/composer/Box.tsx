@@ -90,6 +90,8 @@ export interface BoxProps {
   /** Goes up when something wants the box typed in. */
   focusRequests: number
   call: (() => void) | null
+  /** The call with this Bot, over the box's own row (`CallTray`). */
+  tray?: ReactNode
   /** Chats: the box opens up while you type. */
   opens?: boolean
   onSent: (closesKeyboard: boolean) => void
@@ -313,6 +315,7 @@ export function Box(props: BoxProps) {
     <View style={styles.outer}>
       {menu.length > 0 && <Suggestions items={menu} pick={pick} />}
       <GlassView style={[styles.box, !isLiquidGlassAvailable() && { backgroundColor: theme.floating, borderColor: theme.border, borderWidth: 1 }]} isInteractive>
+        {props.tray}
         {hasFiles && <AttachedFiles files={files} isSending={isUploading} notes={recorder} actions={tiles} />}
         {props.note ? <Line>{props.note}</Line> : hasFiles && isRunning && !pastesAsText && <Line>{queue ? 'These wait in the queue with your message, and go when the reply ends.' : 'Files go once the reply ends. Stop it to send them now.'}</Line>}
         {quotes.length > 0 && <QuoteChips quotes={quotes} asked={{ count: ask.count, index: ask.quote ? quotes.findIndex((quote) => isSameQuote(quote, ask.quote!)) : -1 }} onChange={props.setQuotes} />}

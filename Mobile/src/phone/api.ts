@@ -7,8 +7,10 @@ import { addCloudMachine } from '@server/cloud'
 import { GatewayError, GatewaySession } from '@server/gateway'
 import { accountOf, addGateway, removeGateway, renameGateway, saveShared, summaryOf } from '@server/gateways'
 import type { AddCloudMachineRequest, AddGatewayRequest, AppInfo, PasswordSignInRequest, SharedSettings } from '@shared/api'
+import { xPostAddress } from '@shared/xPosts'
 import { downloadPath } from '@/features/files/fileSource'
 import { ApiFailure, jsonInit, readJSON } from '@/gateway/apiFailure'
+import { deviceLanguage } from './device'
 import { KeychainState } from './signIns'
 import { goesThrough, tailnetDownload } from './tailnet'
 import { Directory, File, Paths } from 'expo-file-system'
@@ -62,7 +64,13 @@ export const api = {
   shared: (id: string) => call(async () => (await session(id).saved()).shared ?? {}),
   saveShared: (id: string, settings: SharedSettings) => call(() => saveShared(store, id, settings)),
   account: (id: string) => call(() => accountOf(session(id))),
-  addCloudMachine: (homeId: string, request: AddCloudMachineRequest) => call(async () => summaryOf(await addCloudMachine(store, session(homeId), request)))
+  addCloudMachine: (homeId: string, request: AddCloudMachineRequest) => call(async () => summaryOf(await addCloudMachine(store, session(homeId), request))),
+  /** A post on X. No server of ours is in the middle: this phone asks X. */
+  xPost: async (id: string): Promise<unknown> => {
+    const answer = await fetch(xPostAddress(id, deviceLanguage().split('-')[0]!.toLowerCase()), { headers: { accept: 'application/json' } })
+    if (!answer.ok) throw new ApiFailure(answer.status, 'no_post', 'X didn’t show that post.')
+    return answer.json()
+  }
 }
 
 /** The gateway's own HTTP API. A gateway that can't be reached answers as our server would: 502, with the words. */

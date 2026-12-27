@@ -7,8 +7,12 @@ import { useThread } from '@/model/react'
 import { watch } from '@/model/watch/watch'
 import { confirm } from '../kit/dialogs'
 import { RowButton, unloaded } from '../kit/more'
+import { openSheet } from '../kit/pages'
 import { Group, Note, PageScroll, Row } from '../kit/rows'
 import { isOnline, useBot } from './useBot'
+
+/** Over a chat; a profile has it as a page. */
+export const openAllowed = (gateway: GatewayModel, id: string) => openSheet({ title: 'What You’ve Allowed', name: 'allowed', render: () => <AllowedPage gateway={gateway} id={id} /> })
 
 export function AllowedPage({ gateway, id }: { gateway: GatewayModel; id: string }) {
   const contact = useBot(gateway, id)

@@ -20,6 +20,7 @@ import type { HelperOutput } from '@/model/chat/threadHelpers'
 import type { Content, ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
 import type { Contact } from '@/model/contact'
 import { useModel } from '@/model/observable'
+import { callClock, spokenClock } from '@/model/voice/callClock'
 import { BotAvatar } from '../kit/Avatar'
 import { type Icon, symbolOf } from '../kit/symbols'
 import { openChat } from '../navigation'
@@ -116,6 +117,7 @@ export function Line({ content, working = null }: { content: Exclude<Content, { 
   const theme = useTheme()
   const bots = useContext(Bots)
   const waiting = useContext(WaitingAsks)
+  const { advancedView } = useChatPreferences()
   const name = (handle: string) => botDisplayName(bots, handle)
   switch (content.kind) {
     case 'activity':
@@ -124,6 +126,15 @@ export function Line({ content, working = null }: { content: Exclude<Content, { 
       return <Progress todos={content.todos} helpers={content.helpers} thread={null} />
     case 'notice':
       return <Text style={[styles.notice, { color: theme.secondary }]}>{content.text}</Text>
+    case 'viewNotice':
+      return <Text style={[styles.notice, { color: theme.secondary }]}>{advancedView ? content.advanced : content.simple}</Text>
+    case 'voiceCall':
+      return (
+        <View style={styles.call} accessible accessibilityLabel={`Voice call, ${spokenClock(content.seconds)}`}>
+          <Symbol name="phone.fill" size={11} color={theme.secondary} />
+          <Text style={{ color: theme.secondary, fontSize: 13, fontVariant: ['tabular-nums'] }}>Voice call · {callClock(content.seconds)}</Text>
+        </View>
+      )
     case 'result': {
       const process = parseProcessReport(content.detail)
       if (process) return <Process report={process} />
@@ -181,6 +192,9 @@ export function Line({ content, working = null }: { content: Exclude<Content, { 
           <Text style={{ color: theme.ink, fontSize: 16, lineHeight: 22 }}>{content.text}</Text>
         </View>
       )
+    default:
+      // A new kind of line has to be drawn here before this compiles.
+      return content satisfies never
   }
 }
 type Bubbles = 'user' | 'assistant' | 'member' | 'routine' | 'background' | 'output'
@@ -504,6 +518,7 @@ function HelperDetails({ helper, thread }: { helper: Helper; thread: ChatThread 
 }
 
 const styles = StyleSheet.create({
+  call: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 4 },
   fold: { gap: 6 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 26 },
   label: { flexShrink: 1, fontSize: 14, lineHeight: 19 },

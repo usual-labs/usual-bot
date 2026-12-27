@@ -3,6 +3,7 @@
  */
 import { linkLookups } from '@/model/chat/inlineLink'
 import { type TrackedLink, trackedLink } from '@/model/chat/trackedLink'
+import { xPostId } from '@/model/chat/xPost'
 
 /** Code, `MEDIA:` and widget lines, and pictures, link to nothing worth a chip. */
 function prose(markdown: string): string {
@@ -43,4 +44,19 @@ export function trackedIn(markdown: string): { url: string; link: TrackedLink }[
     if (link && !found.has(key)) found.set(key, { url, link })
   }
   return [...found.values()].slice(0, linkLookups)
+}
+
+/** More would bury the reply under its links. */
+const mostPosts = 3
+
+/** The posts on X a reply links to, each once. */
+export function xPostsIn(markdown: string): { url: string; id: string }[] {
+  // Most replies link to none: the quick look first.
+  if (!/(?:twitter|x)\.com\//i.test(markdown)) return []
+  const found = new Map<string, string>()
+  for (const url of replyLinks(markdown)) {
+    const id = xPostId(url)
+    if (id !== null && !found.has(id)) found.set(id, url)
+  }
+  return [...found].slice(0, mostPosts).map(([id, url]) => ({ url, id }))
 }

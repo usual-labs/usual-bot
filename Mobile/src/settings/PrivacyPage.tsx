@@ -8,11 +8,13 @@ import { watch } from '@/model/watch/watch'
 import { type LockState, native } from '../../modules/app-lock'
 import { BotAvatar } from '../kit/Avatar'
 import { confirm, sayProblem } from '../kit/dialogs'
-import { usePages } from '../kit/pages'
+import { type Page, usePages } from '../kit/pages'
 import { Foot, Group, Note, PageScroll, Picker, Row, Toggle } from '../kit/rows'
 import { phoneAccess } from '../phone/access'
 import { tailscale } from '../phone/tailnet'
 import { PhonePage, phoneSummary } from '../profile/PhonePage'
+
+export const privacyPage: Page = { title: 'Privacy', name: 'privacy', render: () => <PrivacyPage /> }
 
 export function PrivacyPage() {
   const gateway = useActiveGateway()

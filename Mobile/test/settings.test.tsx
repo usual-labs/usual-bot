@@ -14,7 +14,6 @@ import { voicePreferences } from '@/model/voice/callSettings'
 import { watch } from '@/model/watch/watch'
 import App from '../App'
 import { startDemo } from '../src/brain'
-import { phoneChoices } from '../src/phone/choices'
 import { keptVoices } from '../src/phone/speech'
 import { openSettings } from '../src/settings/Settings'
 
@@ -119,7 +118,7 @@ it('changes the view, the theme and what chats show', async () => {
   await pick(/^Theme, /, 'Follow System')
   expect(scheme).toHaveBeenLastCalledWith('unspecified')
   await flip('Show posts from X', false)
-  expect(phoneChoices.showsXPosts).toBe(false)
+  expect(chatPreferences.showsXPosts).toBe(false)
   await flip('Show posts from X', true)
 })
 
@@ -155,8 +154,9 @@ it('gives every Bot one voice', async () => {
   await pick(/^Speed, /, '1.5×')
   expect(voicePreferences.speed).toBe(1.5)
   await pick(/^Call engine, /, 'Gateway')
-  expect(phoneChoices.callEngine).toBe('gateway')
-  await pick(/^Call engine, /, 'Ask Each Time')
+  expect(voicePreferences.engine).toBe('gateway')
+  await pick(/^Call engine, /, 'Automatic')
+  expect(voicePreferences.engine).toBe('')
 })
 
 it('puts the best of iOS’s voices first and leaves out the joke ones', () => {

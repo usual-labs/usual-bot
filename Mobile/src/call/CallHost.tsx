@@ -7,19 +7,20 @@ import { page } from '../pages/made/live'
 import { type Page, PageView } from '../PageView'
 import { useTheme } from '../theme'
 import { type Call, calls } from './current'
-import { PageCall } from './pageCall'
+import type { PageCall } from './pageCall'
 
-/** What a running call needs on every screen: GPT-Live's hidden page, and a way back to the call. */
-export function CallHost({ isShown, onOpen }: { isShown: boolean; onOpen: (call: Call) => void }) {
-  const { current } = useModel(calls)
+/** What a call needs whatever is on screen: GPT-Live's hidden page, and a way back to its chat. */
+export function CallHost({ isShown, onOpen }: { /** Its chat is on screen, with the call in the message box. */ isShown: (call: Call) => boolean; onOpen: (call: Call) => void }) {
+  const { current, pages } = useModel(calls)
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  useModel(current?.engine)
   return (
     <>
-      {current?.engine instanceof PageCall && <LivePage key={current.started} call={current.engine} />}
-      {current && !isShown && (
-        <Pressable onPress={() => onOpen(current)} accessibilityRole="button" style={[styles.back, { bottom: insets.bottom + 84, backgroundColor: theme.online }]}>
+      {pages.map((page) => (
+        <LivePage key={page.id} call={page} />
+      ))}
+      {current && !isShown(current) && (
+        <Pressable onPress={() => onOpen(current)} accessibilityRole="button" style={[styles.back, { bottom: insets.bottom + 84, backgroundColor: theme.call }]}>
           <Text style={styles.words}>On a call with {current.bot}. Tap to go back to it</Text>
         </Pressable>
       )}

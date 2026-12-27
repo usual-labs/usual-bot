@@ -24,16 +24,14 @@ export function TrialsScreen({ navigation }: NativeStackScreenProps<Screens, 'Tr
       <Text style={words}>Start a trial, do its steps, then come back and tap Done. The app writes down what it measured, never what you or a Bot wrote. Nothing leaves this iPhone unless you share it.</Text>
       {running && <Running run={running} key={running.key} />}
       {list.map((trial) => (
-        <Item key={trial.id} trial={trial} isOpen={open === trial.id} onOpen={() => setOpen(open === trial.id ? null : trial.id)} onStart={() => navigation.popToTop()} onScreen={(screen) => navigation.navigate(screen)} />
+        <Item key={trial.id} trial={trial} isOpen={open === trial.id} onOpen={() => setOpen(open === trial.id ? null : trial.id)} onStart={() => navigation.popToTop()} />
       ))}
       <Logs />
     </ScrollView>
   )
 }
 
-type OwnScreen = NonNullable<(typeof trialScreens)[string]>['screen']
-
-function Item({ trial, isOpen, onOpen, onStart, onScreen }: { trial: Trial; isOpen: boolean; onOpen: () => void; onStart: () => void; onScreen: (screen: OwnScreen) => void }) {
+function Item({ trial, isOpen, onOpen, onStart }: { trial: Trial; isOpen: boolean; onOpen: () => void; onStart: () => void }) {
   const theme = useTheme()
   const { running } = useModel(trials)
   const last = trials.last(trial.id)
@@ -62,11 +60,11 @@ function Item({ trial, isOpen, onOpen, onStart, onScreen }: { trial: Trial; isOp
             onPress={() => {
               trials.start(trial.id)
               // One with a screen of its own starts there.
-              if (own) onScreen(own.screen)
+              if (own) own.open()
               else onStart()
             }}
           />
-          {own && <Button title={own.title} onPress={() => onScreen(own.screen)} />}
+          {own && <Button title={own.title} onPress={own.open} />}
         </>
       )}
     </View>

@@ -106,7 +106,7 @@ jest.mock('expo-file-system', () => {
 })
 jest.mock('expo-crypto', () => {
   const { webcrypto } = require('node:crypto')
-  return { getRandomValues: (array) => webcrypto.getRandomValues(array), randomUUID: () => webcrypto.randomUUID(), digest: (name, data) => webcrypto.subtle.digest(name, data) }
+  return { getRandomValues: (array) => webcrypto.getRandomValues(array), randomUUID: () => webcrypto.randomUUID(), digest: (name, data) => webcrypto.subtle.digest(name, data), CryptoDigestAlgorithm: { SHA256: 'sha256' }, digestStringAsync: async (name, text) => require('node:crypto').createHash(name).update(text).digest('hex') }
 })
 jest.mock('expo-network', () => ({ getNetworkStateAsync: async () => ({ isConnected: true }), addNetworkStateListener: () => ({ remove: () => {} }) }))
 jest.mock('expo-updates', () => ({ isEnabled: false, createdAt: null, useUpdates: () => ({ isUpdatePending: false }), checkForUpdateAsync: async () => ({ isAvailable: false }), fetchUpdateAsync: async () => ({}), reloadAsync: async () => {} }))

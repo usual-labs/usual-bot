@@ -1,5 +1,7 @@
 import type { Trial } from '@/model/watch/trials'
-import type { Screens } from '../screens'
+import { openSheet } from '../kit/pages'
+import { navigation } from '../navigation'
+import { privacyPage } from '../settings/PrivacyPage'
 
 /** The iPhone's trials. The numbers are the plan's; the Mac has the rest (`Web/src/model/watch/macTrials.ts`). */
 export const phoneTrials: Trial[] = [
@@ -7,7 +9,7 @@ export const phoneTrials: Trial[] = [
     id: 'long-call',
     number: 1,
     title: 'A long call, phone locked',
-    steps: ['Start this, then open a Bot’s chat and tap the phone at the top.', 'Talk for a minute, then lock the iPhone and put it away.', 'Keep talking now and then for ten minutes. Take a real call or start music in between if you can.', 'Unlock, look at the call, hang up.'],
+    steps: ['Start this, then open a Bot’s chat and tap the button at the end of the empty message box.', 'Talk for a minute, then lock the iPhone and put it away.', 'Keep talking now and then for ten minutes. Take a real call or start music in between if you can.', 'Unlock, look at the call over the message box, hang up.'],
     passes: 'The Bot heard and answered you all the way through, and the sound was right after the interruption.'
   },
   {
@@ -44,7 +46,7 @@ export const phoneTrials: Trial[] = [
     steps: [
       'In Photos, share a picture to a Bot with Usual Bot Trial. Share a page from Safari too.',
       'Close the app fully. Say “Ask a Bot with Usual Bot Trial” to Siri, or run it in Shortcuts.',
-      'In What Bots Can Use, turn on See Your Calendar for one Bot. Ask it here what you have tomorrow.',
+      'In Settings › Privacy › What Bots Can Use, turn on See Your Calendar for one Bot. Ask it here what you have tomorrow.',
       'Close the app fully, then ask the same Bot the same thing through Siri.'
     ],
     passes: 'All of it arrived and was answered, also with the app closed.'
@@ -53,7 +55,7 @@ export const phoneTrials: Trial[] = [
     id: 'tailscale',
     number: 7,
     title: 'Tailscale inside the app',
-    steps: ['Turn off the Tailscale app’s VPN on this iPhone.', 'Open Tailscale in the ••• menu here, turn it on and sign in. It adds a new device to your tailnet.', 'Chat, open a picture, and call a Bot.', 'Leave the app for ten minutes and come back.', 'Turn it off here, and your VPN back on.'],
+    steps: ['Turn off the Tailscale app’s VPN on this iPhone.', 'Open Settings › Privacy › Tailscale here, turn it on and sign in. It adds a new device to your tailnet.', 'Chat, open a picture, and call a Bot.', 'Leave the app for ten minutes and come back.', 'Turn it off here, and your VPN back on.'],
     passes: 'It connected within a few seconds each time, and nothing worked worse than with the VPN.'
   },
   {
@@ -79,10 +81,12 @@ export const phoneTrials: Trial[] = [
   }
 ]
 
+const privacy = () => openSheet(privacyPage)
+
 /** Where a trial's own screen is, for the ones that have one. */
-export const trialScreens: Partial<Record<string, { title: string; screen: 'Moving' | 'PhoneAccess' | 'Tailscale' | 'NotificationTest' }>> = {
-  'real-push': { title: 'Open Notification Test', screen: 'NotificationTest' },
-  'phone-tools': { title: 'Open What Bots Can Use', screen: 'PhoneAccess' },
-  tailscale: { title: 'Open Tailscale', screen: 'Tailscale' },
-  moving: { title: 'Open the Rehearsal', screen: 'Moving' }
-} satisfies Record<string, { title: string; screen: keyof Screens }>
+export const trialScreens: Partial<Record<string, { title: string; open: () => void }>> = {
+  'real-push': { title: 'Open Notification Test', open: () => navigation.navigate('NotificationTest') },
+  'phone-tools': { title: 'Open What Bots Can Use', open: privacy },
+  tailscale: { title: 'Open Tailscale', open: privacy },
+  moving: { title: 'Open the Rehearsal', open: () => navigation.navigate('Moving') }
+}

@@ -7,6 +7,7 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { chatWarningText } from '@/model/usage/planLimit'
+import { openAllowed } from '../../profile/AllowedPage'
 import { conjunction } from '../../kit/words'
 import { Bar, BarAction, BarIcon } from './Bar'
 import { ComputerAsk } from './ComputerAsk'
@@ -53,6 +54,7 @@ export function useChatBars(gateway: GatewayModel, contact: Contact, thread: Cha
     add(
       'allowed',
       <Bar lead={{ symbol: 'checkmark.shield' }} words={`Allowed in this chat: ${conjunction(allowedInChat.map((command) => `“${command}”`))} and commands like it`}>
+        <BarAction title="Show" label="Show What You’ve Allowed" onPress={() => openAllowed(gateway, contact.id)} />
         <BarIcon symbol="xmark" label="Hide" hint="Hides this line. What you allowed stays allowed, and listed." onPress={() => thread.hideAllowedInChat()} />
       </Bar>
     )

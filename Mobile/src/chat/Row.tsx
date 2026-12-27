@@ -21,6 +21,7 @@ import { Code, Exchange, Fold, Line, Progress, Report, TheBot, Took, Working } f
 import { usePlace } from './place'
 import { type Author, type ChatRow, type ItemRow, sameRow } from './rows'
 import { TrackedLinks } from './TrackedLinks'
+import { XPosts } from './XPosts'
 
 /** Rows drawn, by kind: while a reply is written only the live one should be. */
 const drawn = new Tally('rows.drawn')
@@ -108,6 +109,7 @@ function Item({ row }: { row: ItemRow }) {
               <Body text={content.text} item={item.id} said={item.date} spoken={row.spoken} />
             </Bubble>
             <TrackedLinks text={content.text} />
+            <XPosts text={content.text} />
           </View>
         </Said>
       )
@@ -217,6 +219,7 @@ function Member({ row, text, id }: { row: ItemRow; text: string; id: string }) {
             )}
             {row.files.length > 0 && <RoomFiles files={row.files} />}
             <TrackedLinks text={text} />
+            <XPosts text={text} />
           </View>
         </View>
       </Said>

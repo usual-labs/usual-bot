@@ -5,6 +5,7 @@
  */
 import { AppState } from 'react-native'
 import { Observable } from '@/model/observable'
+import { type VoicePreferences, voicePreferences } from '@/model/voice/callSettings'
 import { callLevelCount, callLine, replyText, type CallEngine, type CallLine, type CallPhase, type CallThread } from '@/model/voice/callThread'
 import { SpokenReply } from '@/model/voice/spokenReply'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
@@ -26,7 +27,7 @@ interface PhoneEars {
   askSpeech(): Promise<boolean>
   hear(language: string, onDevice: boolean, token: number): boolean
   onWords(listener: (heard: { token: number; words: string; ended: boolean; domain: string | null; code: number | null }) => void): { remove(): void }
-  say(text: string, language: string, speed: number): Promise<boolean>
+  say(text: string, language: string, speed: number, voice: string | null): Promise<boolean>
 }
 
 const phoneEars: PhoneEars = {
@@ -34,8 +35,11 @@ const phoneEars: PhoneEars = {
   askSpeech: () => sound!.askSpeech(),
   hear: (language, onDevice, token) => sound!.hear(language, onDevice, token),
   onWords: (listener) => sound!.addListener('onWords', listener),
-  say: (text, language, speed) => sound!.say(text, language, speed)
+  say: (text, language, speed, voice) => sound!.say(text, language, speed, voice)
 }
+
+/** Settings › Voice, and the call's own settings. Read as it goes: a change counts from the next sentence. */
+export type Speaking = Pick<VoicePreferences, 'effectiveLanguage' | 'speed' | 'voice'>
 
 export class OnDeviceCall extends Observable implements CallEngine {
   phase: CallPhase = { kind: 'starting' }
@@ -50,6 +54,7 @@ export class OnDeviceCall extends Observable implements CallEngine {
   /** Which recognition counts; what an earlier one still says doesn't. */
   private token = 0
   private isOnDevice = true
+  private hearsIn = ''
   private failures = 0
   private reply = new SpokenReply()
   private replyStart: number | null = null
@@ -61,8 +66,7 @@ export class OnDeviceCall extends Observable implements CallEngine {
 
   constructor(
     readonly thread: CallThread,
-    private readonly language: string,
-    private readonly speed = 1,
+    private readonly speaking: Speaking = voicePreferences,
     private readonly ears: PhoneEars = phoneEars
   ) {
     super()
@@ -131,7 +135,8 @@ export class OnDeviceCall extends Observable implements CallEngine {
 
   private listen() {
     this.token++
-    if (!this.ears.hear(this.language, this.isOnDevice, this.token)) this.fail('This iPhone can’t recognise speech in your language right now. Choose Gateway to talk anyway.')
+    this.hearsIn = this.speaking.effectiveLanguage
+    if (!this.ears.hear(this.hearsIn, this.isOnDevice, this.token)) this.fail('This iPhone can’t recognise speech in your language right now. Choose Gateway to talk anyway.')
   }
 
   private recognized({ token, words, ended, domain, code }: { token: number; words: string; ended: boolean; domain: string | null; code: number | null }) {
@@ -195,6 +200,8 @@ export class OnDeviceCall extends Observable implements CallEngine {
     const level = this.microphone?.level ?? 0
     this.levels = [...this.levels.slice(1), this.phase.kind === 'listening' && !this.isMuted ? level : 0]
     this.changed()
+    // Another language: what's said from here on is heard in it.
+    if (this.phase.kind === 'listening' && this.heard === '' && this.hearsIn !== this.speaking.effectiveLanguage) this.listen()
     if (this.replyStart === null || (this.phase.kind !== 'thinking' && this.phase.kind !== 'speaking')) return
     const done = !this.thread.isRunning
     this.queue.push(...this.reply.sentences(replyText(this.thread, this.replyStart), done))
@@ -225,7 +232,7 @@ export class OnDeviceCall extends Observable implements CallEngine {
     if (this.phase.kind === 'speaking' && last && !last.fromYou) this.transcript = [...this.transcript.slice(0, -1), { ...last, text: `${last.text} ${sentence}` }]
     else this.transcript = [...this.transcript, callLine(false, sentence)]
     this.setPhase({ kind: 'speaking' })
-    await this.ears.say(sentence, this.language, this.speed).catch((error: unknown) => watch('problem.voice', { words: safeWords(error) }))
+    await this.ears.say(sentence, this.speaking.effectiveLanguage, this.speaking.speed, this.speaking.voice || null).catch((error: unknown) => watch('problem.voice', { words: safeWords(error) }))
     if (token !== this.speechToken) return
     this.isSaying = false
     void this.sayNext()

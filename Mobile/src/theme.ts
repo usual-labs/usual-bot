@@ -19,6 +19,9 @@ const light = {
   accent: '#1f5fd6',
   danger: '#b42318',
   online: '#1fa971',
+  /** Under white words: the way back to a call, and End. */
+  call: '#0f7a4f',
+  callEnd: '#b42318',
   /** A group of rows on a settings page, which is `window`. */
   group: '#ffffff',
   selection: '#ebebeb',
@@ -50,6 +53,8 @@ export const darkTheme: typeof light = {
   accent: '#5b95f5',
   danger: '#f97066',
   online: '#1fa971',
+  call: '#0f7a4f',
+  callEnd: '#b42318',
   group: '#1c1c1c',
   selection: '#2a2a2a',
   newLine: '#5b95f5',

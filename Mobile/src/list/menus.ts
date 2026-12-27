@@ -13,21 +13,24 @@ import { type Contact } from '@/model/contact'
 import { ask, confirm } from '../kit/dialogs'
 import '../bots/editBot'
 import { icon } from '../kit/symbols'
+import { chatLinkText, linkTag } from '../linkText'
 import '../rooms/editRoom'
 
-/** A link that opens this chat, or a message in it, in Usual Bot on your phone. IDs only, never words. */
-export function chatLink(gateway: GatewayModel, chat: string, item?: TranscriptItem): string | null {
+/** A link that opens this chat, or a message in it, in Usual Bot. IDs only, never words. */
+export async function chatLink(gateway: GatewayModel, chat: string, item?: TranscriptItem): Promise<string | null> {
   const ref = item ? messageRefOf(item) : null
   if (item && !ref) return null
-  return `usualbottrial://chat/${encodeURIComponent(chat)}?gateway=${encodeURIComponent(gateway.id)}${ref ? `&${messageQuery(ref)}` : ''}`
+  return chatLinkText(chat, { gateway: await linkTag(gateway.summary.address), message: ref ? messageQuery(ref) : undefined })
 }
 
-export function copyLink(gateway: GatewayModel, chat: string, item?: TranscriptItem) {
-  const link = chatLink(gateway, chat, item)
-  if (link) void Clipboard.setStringAsync(link).then(() => announce('Link copied'))
+export async function copyLink(gateway: GatewayModel, chat: string, item?: TranscriptItem) {
+  const link = await chatLink(gateway, chat, item)
+  if (!link) return
+  await Clipboard.setStringAsync(link)
+  announce('Link copied')
 }
 
-registerRowMenu(({ gateway, contact }) => (gateway.isDemo ? [] : [{ kind: 'item', label: 'Copy Link', icon: icon('link'), onSelect: () => copyLink(gateway, contact.id) }]))
+registerRowMenu(({ gateway, contact }) => (gateway.isDemo ? [] : [{ kind: 'item', label: 'Copy Link', icon: icon('link'), onSelect: () => void copyLink(gateway, contact.id) }]))
 
 export function snoozeChoices(gateway: GatewayModel, contact: Contact): MenuEntry[] {
   return [

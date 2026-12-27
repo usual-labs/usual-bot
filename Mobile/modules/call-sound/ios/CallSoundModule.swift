@@ -70,9 +70,9 @@ public final class CallSoundModule: Module, @unchecked Sendable {
     }
     Function("stopHearing") { self.speech.stopHearing(self.sound) }
     Function("finishHearing") { self.speech.finishHearing(self.sound) }
-    AsyncFunction("say") { (text: String, language: String, speed: Double) async -> Bool in
+    AsyncFunction("say") { (text: String, language: String, speed: Double, voice: String?) async -> Bool in
       guard let sound = self.sound else { return false }
-      return await self.speech.say(text, language: language, speed: speed, through: sound)
+      return await self.speech.say(text, language: language, speed: speed, voice: voice, through: sound)
     }
 
     // For a call whose sound a web page has (GPT-Live): the session is the app's either way.

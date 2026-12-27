@@ -11,7 +11,6 @@ import { AppProvider, useApp } from '@/model/react'
 import { watch } from '@/model/watch/watch'
 import { runningApp, startDemo, stopApp } from './src/brain'
 import { CallHost } from './src/call/CallHost'
-import { CallScreen } from './src/call/CallScreen'
 import { ChatList } from './src/list/ChatList'
 import { PageScreen, SheetScreen } from './src/kit/pages'
 import { ChatScreen } from './src/ChatScreen'
@@ -20,15 +19,13 @@ import { Button } from './src/Controls'
 import { FileScreen, fileTitle } from './src/FileScreen'
 import { PictureScreen } from './src/files/PictureScreen'
 import { NotificationTest } from './src/NotificationTest'
-import { hearLinks } from './src/links'
+import { followChatRequests, hearLinks, openChatOf } from './src/links'
 import { MovingScreen } from './src/moving/MovingScreen'
-import { navigation, screensReady } from './src/navigation'
+import { chatOnScreen, navigation, screensReady } from './src/navigation'
 import { noteTouch } from './src/phone/idle'
-import { PhoneAccessScreen } from './src/PhoneAccessScreen'
 import { BrowserScreen } from './src/screen/BrowserScreen'
 import { ComputerScreen } from './src/screen/ComputerScreen'
 import type { Screens } from './src/screens'
-import { TailscaleScreen } from './src/TailscaleScreen'
 import { useTheme } from './src/theme'
 import { TrialBar } from './src/trials/TrialBar'
 import { TrialsScreen } from './src/trials/TrialsScreen'
@@ -90,10 +87,14 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
   const app = useApp()
   const theme = useTheme()
   const base = useColorScheme() === 'dark' ? DarkTheme : DefaultTheme
-  const [screen, setScreen] = useState<string>('Chats')
+  const [onScreen, setOnScreen] = useState<{ name: string; chat: string | null }>({ name: 'Chats', chat: null })
+  useEffect(() => followChatRequests(app), [app])
   useEffect(() => (app.isDemo ? undefined : hearLinks(app)), [app])
-  if (app.showsConnect) return <Connect key={app.connect?.gatewayId ?? 'new'} onDemo={() => onDemo(true)} />
-  return (
+  // Whatever is on screen: a call goes on while you change gateways.
+  const call = <CallHost isShown={({ gatewayId, chat }) => gatewayId === app.active?.id && chat === onScreen.chat} onOpen={({ gatewayId, chat, bot }) => openChatOf(app, gatewayId, chat, bot)} />
+  const screens = app.showsConnect ? (
+    <Connect key={app.connect?.gatewayId ?? 'new'} onDemo={() => onDemo(true)} />
+  ) : (
     // Another gateway is other chats: start at its list.
     <NavigationContainer
       key={app.active?.id}
@@ -102,7 +103,7 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
       onStateChange={() => {
         const name = navigation.getCurrentRoute()?.name ?? 'none'
         watch('screen.shown', { name })
-        setScreen(name)
+        setOnScreen({ name, chat: chatOnScreen() })
       }}
       theme={{ ...base, colors: { ...base.colors, background: theme.pane, text: theme.ink, primary: theme.ink } }}
     >
@@ -112,7 +113,6 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
         </Stack.Screen>
         {/* Going back is a swipe from the edge: anywhere else, it replies to a message. */}
         <Stack.Screen name="Chat" component={ChatScreen} options={({ route }) => ({ title: route.params.name, headerBackButtonDisplayMode: 'minimal', fullScreenGestureEnabled: false })} />
-        <Stack.Screen name="Call" component={CallScreen} options={{ title: '', presentation: 'modal' }} />
         <Stack.Screen name="File" component={FileScreen} options={({ route }) => ({ title: fileTitle(route.params), headerBackButtonDisplayMode: 'minimal' })} />
         <Stack.Screen name="Pictures" component={PictureScreen} options={{ title: '', presentation: 'fullScreenModal' }} />
         <Stack.Screen name="Computer" component={ComputerScreen} options={({ route }) => ({ title: `${route.params.name}’s Computer`, headerBackButtonDisplayMode: 'minimal', gestureEnabled: false })} />
@@ -120,14 +120,17 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
         <Stack.Screen name="Page" component={PageScreen as never} options={{ title: '', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="Sheet" component={SheetScreen as never} options={({ route }) => ({ headerShown: false, presentation: route.params.isFull ? 'fullScreenModal' : 'formSheet', sheetAllowedDetents: route.params.fits ? 'fitToContents' : [1], sheetGrabberVisible: route.params.fits, contentStyle: { backgroundColor: theme.window } })} />
         <Stack.Screen name="Trials" component={TrialsScreen} options={{ title: 'Trials', headerBackButtonDisplayMode: 'minimal' }} />
-        <Stack.Screen name="Tailscale" component={TailscaleScreen} options={{ title: 'Tailscale', headerBackButtonDisplayMode: 'minimal' }} />
-        <Stack.Screen name="PhoneAccess" component={PhoneAccessScreen} options={{ title: 'What Bots Can Use', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="Moving" component={MovingScreen} options={{ title: 'Moving Over', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="NotificationTest" component={NotificationTest} options={{ title: 'Notification Test', headerBackButtonDisplayMode: 'minimal' }} />
       </Stack.Navigator>
-      {screen !== 'Trials' && screen !== 'Call' && <TrialBar onOpen={() => navigation.navigate('Trials')} />}
-      <CallHost isShown={screen === 'Call'} onOpen={({ chat, bot }) => navigation.navigate('Call', { id: chat, name: bot })} />
+      {onScreen.name !== 'Trials' && <TrialBar onOpen={() => navigation.navigate('Trials')} />}
     </NavigationContainer>
+  )
+  return (
+    <>
+      {screens}
+      {call}
+    </>
   )
 }
 

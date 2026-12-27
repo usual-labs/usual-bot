@@ -79,6 +79,10 @@ describe('call engine', () => {
     expect(resolveCallEngine('', { ...live, available: false })).toEqual({ kind: 'gateway' })
     expect(resolveCallEngine('', null)).toEqual({ kind: 'gateway' })
     expect(resolveCallEngine('gateway', live)).toEqual({ kind: 'gateway' })
+    // On a phone, never the gateway's speech unasked: your voice would leave it.
+    expect(resolveCallEngine('', live, true)).toEqual({ kind: 'gptLive' })
+    expect(resolveCallEngine('', null, true)).toEqual({ kind: 'onDevice' })
+    expect(resolveCallEngine('apple', live, true)).toEqual({ kind: 'onDevice' })
   })
 
   it('says why GPT-Live can’t run rather than use another engine', () => {

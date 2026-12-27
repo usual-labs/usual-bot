@@ -1,5 +1,6 @@
 /** Port of UsualUITests/CallSilenceTests, CallSessionHangUpTests and CallStateTests.swift. */
 import { describe, expect, it } from 'vitest'
+import { trayLine } from '@/features/voice/trayLook'
 import { Observable } from '@/model/observable'
 import { CallSession, endedForSilence, silenceLimitMs, type CallSessionOptions } from '@/model/voice/callSession'
 import { callLine, type CallEngine, type CallLine, type CallPhase, type CallThread } from '@/model/voice/callThread'
@@ -25,6 +26,10 @@ class FakeEngine extends Observable implements CallEngine {
   end() {
     this.ends++
     this.phase = { kind: 'ended' }
+  }
+  fail() {
+    this.phase = { kind: 'failed', message: 'It stopped.' }
+    this.changed()
   }
   become(kind: 'listening' | 'thinking' | 'speaking') {
     this.phase = { kind }
@@ -92,6 +97,25 @@ describe('CallSession', () => {
     await chosen.call.useGateway()
     expect(chosen.call.problem).toBeNull()
     expect(chosen.call.engine).toBe('gateway')
+  })
+
+  it('goes between this device’s speech and the gateway’s, and offers only the way back', async () => {
+    const { call, made } = session({ choice: () => '', hasOwn: true })
+    await call.begin()
+    expect(call.engine).toBe('onDevice')
+    const fail = () => {
+      made.at(-1)![1].fail()
+    }
+    fail()
+    expect(trayLine(call)).toMatchObject({ useGateway: false, useOnDevice: false, tryAgain: true })
+    await call.useGateway()
+    fail()
+    expect(trayLine(call)).toMatchObject({ useGateway: false, useOnDevice: true })
+    await call.useOnDevice()
+    expect(call.problem).toBeNull()
+    fail()
+    expect(trayLine(call)).toMatchObject({ useGateway: true, useOnDevice: false })
+    expect(made.map(([kind]) => kind)).toEqual(['onDevice', 'gateway', 'onDevice'])
   })
 
   it('starts nothing once you hung up while the gateway answered', async () => {

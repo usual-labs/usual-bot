@@ -50,9 +50,9 @@ final class PhoneSpeech: @unchecked Sendable {
   }
 
   /// Says it through `sound`. Comes back when all of it is queued, or `false` when it was cut short.
-  func say(_ text: String, language: String, speed: Double, through sound: CallSound) async -> Bool {
+  func say(_ text: String, language: String, speed: Double, voice: String?, through sound: CallSound) async -> Bool {
     let utterance = AVSpeechUtterance(string: text)
-    utterance.voice = Self.voice(for: language)
+    utterance.voice = voice.flatMap(AVSpeechSynthesisVoice.init(identifier:)) ?? Self.voice(for: language)
     utterance.rate = min(AVSpeechUtteranceDefaultSpeechRate * Float(speed), AVSpeechUtteranceMaximumSpeechRate)
     let ending = Once()
     return await withCheckedContinuation { done in

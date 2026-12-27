@@ -4,7 +4,9 @@
  * asks: X sees its address, not the browser's. Only a post's number, and only X's picture hosts.
  */
 import type { Context } from 'hono'
-import { xPostAddress } from '../shared/xPosts.js'
+import { xPictureAddress, xPostAddress } from '../shared/xPosts.js'
+
+export { xPictureAddress }
 
 const longestPost = 1_000_000
 const longestPicture = 12_000_000
@@ -19,17 +21,6 @@ export async function xPost(c: Context, ask: typeof fetch = fetch): Promise<Resp
     return c.json(JSON.parse(new TextDecoder().decode(answer.body)))
   } catch {
     return c.json({ error: 'no_post', message: 'X didn’t show that post.' }, 404)
-  }
-}
-
-/** The address of one of X's own pictures, or `null` for anything else. */
-export function xPictureAddress(text: string | undefined): string | null {
-  try {
-    const url = new URL(text ?? '')
-    const known = url.protocol === 'https:' && (url.hostname === 'pbs.twimg.com' || url.hostname === 'abs.twimg.com') && !url.port && !url.username
-    return known ? url.href : null
-  } catch {
-    return null
   }
 }
 

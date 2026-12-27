@@ -14,10 +14,7 @@ export type Screens = {
   Chat: { id: string; name: string; item?: number; link?: MessageRef }
   NotificationTest: undefined
   Trials: undefined
-  Tailscale: undefined
-  PhoneAccess: undefined
   Moving: undefined
-  Call: { id: string; name: string }
   /** A file a message names, or one that's on this phone already. */
   File: GatewayFile | { uri: string; name: string }
   /** Pictures full size, kept beside it (`files/gallery.ts`). */

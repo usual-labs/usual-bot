@@ -42,6 +42,27 @@ export function leaveChat(id: string) {
   if (navigation.isReady() && navigation.getRootState()!.routes.some((route) => route.name === 'Chat' && (route.params as Chat).id === id)) navigation.navigate('Chats', undefined, { pop: true })
 }
 
+/** The same on the screens that come next: another gateway's, just switched to. */
+export function openChatNext(id: string, name: string, item?: number, link?: MessageRef) {
+  waiting = { id, name, item, link }
+}
+
+/** The chat on screen, or under a sheet or a page that came from it. */
+export function chatOnScreen(): string | null {
+  const route = navigation.isReady() ? navigation.getRootState()?.routes.findLast(({ name }) => name === 'Chat' || name === 'Chats') : undefined
+  return route?.name === 'Chat' ? (route.params as Chat).id : null
+}
+
+let next: (() => void) | null = null
+/** Now, or once there are chats to show it over. */
+export function whenChatsAreUp(show: () => void) {
+  if (areChatsUp()) show()
+  else next = show
+}
+
 export function screensReady() {
   if (waiting) openChat(waiting.id, waiting.name, waiting.item, waiting.link)
+  const show = next
+  next = null
+  show?.()
 }

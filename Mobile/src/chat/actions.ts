@@ -40,7 +40,7 @@ export function useChatActions(gateway: GatewayModel, contact: Contact, thread: 
         if (now) gateway.markUnread(now, thread.readableItems().find((readable) => readable.id === item.id) ?? null)
       },
       pins: messagePins(gateway, id, (item) => (item.content.kind === 'user' ? 'You' : name)),
-      copyLink: (item) => copyLink(gateway, id, item)
+      copyLink: (item) => void copyLink(gateway, id, item)
     }
     // `decides` stands for what the menu's choices read from the chat.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -80,7 +80,7 @@ export function useRoomActions(gateway: GatewayModel, contact: Contact, room: Ro
       undo: nothing,
       markUnread: null,
       pins: messagePins(gateway, id, (item) => (item.content.kind === 'member' ? sender(item).author : item.content.kind === 'user' ? 'You' : name)),
-      copyLink: (item) => copyLink(gateway, id, item)
+      copyLink: (item) => void copyLink(gateway, id, item)
     }
   }, [gateway, id, name, room, authorOf])
 }
