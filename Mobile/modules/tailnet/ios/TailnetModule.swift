@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import Network
+import UIKit
 import WebKit
 
 /// What `index.ts` calls: the app's own Tailscale device (`Tailnet.swift`, the SwiftUI app's file),
@@ -31,8 +32,9 @@ public final class TailnetModule: Module, @unchecked Sendable {
 
     // Starts it, if it isn't running, and waits: for the first sign-in too.
     AsyncFunction("start") { () async throws in _ = try await self.tailnet.session() }
-    AsyncFunction("stop") { () async in await self.tailnet.stop() }
-    AsyncFunction("suspend") { () async in await self.tailnet.suspend() }
+    // On the main queue: the time asked for begins before what `index.ts`'s caller gives back next ends.
+    AsyncFunction("stop") { MainActor.assumeIsolated { self.close { await $0.stop() } } }.runOnQueue(.main)
+    AsyncFunction("suspend") { MainActor.assumeIsolated { self.close { await $0.suspend() } } }.runOnQueue(.main)
     AsyncFunction("signOut") { () async throws in try await self.tailnet.signOut() }
 
     AsyncFunction("request") { (url: URL, method: String, headers: [String: String], body: Data?, follows: Bool) async throws -> [String: Any] in
@@ -72,6 +74,17 @@ public final class TailnetModule: Module, @unchecked Sendable {
       let proxies = on ? try await self.tailnet.session().configuration.proxyConfigurations : []
       await MainActor.run { WKWebsiteDataStore.default().proxyConfigurations = proxies }
     }
+  }
+
+  /// Keeps iOS from putting the app to sleep until the node has closed: one frozen halfway holds a
+  /// lock, and Tailscale ends the app for that once it wakes.
+  @MainActor private func close(_ how: @escaping @Sendable (Tailnet) async -> Void) {
+    let time = BackgroundTime(
+      begin: { name, expired in
+        UIApplication.shared.beginBackgroundTask(withName: name) { MainActor.assumeIsolated { expired() } }.rawValue
+      },
+      end: { UIApplication.shared.endBackgroundTask(UIBackgroundTaskIdentifier(rawValue: $0)) })
+    time.hold("Tailscale stop") { [tailnet] in await how(tailnet) }
   }
 
   private static func request(_ url: URL, method: String, headers: [String: String], body: Data?) -> URLRequest {

@@ -4,12 +4,12 @@
  * (`globals.ts` for requests, `GatewaySocket.ts` for sockets); the rest takes the phone's network.
  */
 import * as WebBrowser from 'expo-web-browser'
-import { AppState } from 'react-native'
 import { local } from '@/lib/storage'
 import { Observable } from '@/model/observable'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { native, type SocketEvent, type TailnetState } from '../../modules/tailnet'
 import { bytesOf } from './base64'
+import { page } from './page'
 
 const key = 'trial.tailscale'
 
@@ -21,13 +21,36 @@ class BuiltInTailscale extends Observable {
   staysOn: () => boolean = () => false
   private since = stopwatch()
   private showsPage = false
+  /** What goes on with the app off screen: the time after you leave, an upload, what iOS woke it for. */
+  private underWay = 0
 
   /** Called once, by the app's start. */
   listen() {
     native?.addListener('onState', (state) => this.became(state))
-    AppState.addEventListener('change', (now) => {
-      if (now === 'background' && this.isOn && !this.staysOn()) void native?.suspend()
-    })
+    // Once everything else has heard that you left, and said what goes on.
+    page.onVisibility(() => void Promise.resolve().then(() => this.rest()))
+  }
+
+  /**
+   * iOS cuts a sleeping app's sockets, and the node never gets over it: off screen it runs only for
+   * what's under way, and nothing starts it again meanwhile, such as a connection that tries again.
+   */
+  get mayRun() {
+    return page.isVisible || this.underWay > 0 || this.staysOn()
+  }
+
+  /** Something goes on with the app off screen; what comes back says it's over. */
+  hold(): () => void {
+    this.underWay++
+    return () => {
+      this.underWay--
+      this.rest()
+    }
+  }
+
+  /** Stops it if nothing needs it. Swift keeps the app awake until it has closed. */
+  rest() {
+    if (this.isOn && !this.mayRun) void native?.suspend()
   }
 
   get isAvailable() {
@@ -98,8 +121,11 @@ const hostOf = (url: string) => /^[a-z]+:\/\/(?:[^/@]*@)?(\[[^\]]+\]|[^/:?#]+)/i
 /** Whether `url` goes through it now. */
 export const goesThrough = (url: string) => tailscale.isOn && native !== null && isTailnetHost(hostOf(url))
 
+const asleep = 'The built-in Tailscale rests while the app is off screen.'
+
 /** `fetch`, through the tailnet. */
 export async function tailnetFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  if (!tailscale.mayRun) throw new TypeError(asleep)
   const headers: Record<string, string> = {}
   new Headers(init.headers).forEach((value, name) => (headers[name] = value))
   const { body } = init
@@ -123,6 +149,7 @@ function aborted(signal: AbortSignal): Promise<never> {
 
 /** A file on the tailnet, on this phone at `place`. */
 export async function tailnetDownload(url: string, headers: Record<string, string>, place: string): Promise<void> {
+  if (!tailscale.mayRun) throw new TypeError(asleep)
   const status = await native!.download(url, headers, place)
   if (status < 200 || status >= 300) throw new Error(`The gateway answered ${status}.`)
 }
@@ -140,7 +167,8 @@ export class TailnetSocket {
   private readonly listener = native!.addListener('onSocket', (event) => event.id === this.id && this.heard(event))
 
   constructor(url: string, _protocols: string[], options: { headers: Record<string, string> }) {
-    void native!.openSocket(this.id, url, options.headers)
+    if (tailscale.mayRun) void native!.openSocket(this.id, url, options.headers)
+    else void Promise.resolve().then(() => this.heard({ id: this.id, kind: 'close', code: 1006, reason: asleep }))
   }
 
   addEventListener(kind: string, handler: SocketHandler) {

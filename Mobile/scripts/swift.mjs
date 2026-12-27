@@ -1,6 +1,7 @@
 // Puts the SwiftUI app's files that the phone's modules use beside them, so nothing is written twice:
-// what a Bot may do with the calendar and the rest, the lock, and the built-in Tailscale with Usual's own build
-// of TailscaleKit, at the address and checksum that app's package pins. None of it is committed here.
+// what a Bot may do with the calendar and the rest, the lock, why Tailscale ended the app, and the built-in
+// Tailscale with Usual's own build of TailscaleKit, at the address and checksum that app's package pins.
+// None of it is committed here.
 // Run by `pnpm install`; only a native build needs TailscaleKit, so no network is fine.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -18,6 +19,8 @@ for (const file of ['Phone/NativePhone', 'Phone/NativePhone+Reminders', 'Phone/N
 }
 
 copyFileSync(join(kit, 'Stores/AppLock.swift'), join(import.meta.dirname, '../modules/app-lock/ios/AppLock.swift'))
+copyFileSync(join(kit, 'Transport/BackgroundTime.swift'), join(here, 'BackgroundTime.swift'))
+copyFileSync(join(kit, 'Diagnostics/GoCrash.swift'), join(import.meta.dirname, '../modules/trial-watch/ios/GoCrash.swift'))
 
 const pins = readFileSync(join(tailnet, 'Package.swift'), 'utf8')
 const url = /"(https:\/\/[^"]+\.xcframework\.zip)"/.exec(pins)?.[1]

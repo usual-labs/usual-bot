@@ -11,6 +11,8 @@ dist/
 /src/pages/made
 # Put here by scripts/swift.mjs, from Packages/.
 /modules/tailnet/ios/Tailnet.swift
+/modules/tailnet/ios/BackgroundTime.swift
+/modules/trial-watch/ios/GoCrash.swift
 /modules/tailnet/ios/TailscaleKit.xcframework
 /modules/phone-data/ios/NativePhone*.swift
 /modules/phone-data/ios/PhoneLocation.swift

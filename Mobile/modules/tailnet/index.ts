@@ -14,7 +14,7 @@ type Events = { onState: (state: TailnetState) => void; onSocket: (event: Socket
 declare class BuiltInTailnet extends NativeModule<Events> {
   start(): Promise<void>
   stop(): Promise<void>
-  /** For the background, where iOS cuts its sockets; the next request starts it again. */
+  /** For the background, where iOS cuts its sockets; the next request starts it again. Both keep the app awake until it has closed. */
   suspend(): Promise<void>
   /** Takes this device out of the tailnet. */
   signOut(): Promise<void>

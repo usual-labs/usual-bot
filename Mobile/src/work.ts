@@ -13,6 +13,7 @@ import { settleOutside } from './outside'
 import { checkIn, warmUp } from './outside/background'
 import { until } from './outside/until'
 import { phoneAccess } from './phone/access'
+import { tailscale } from './phone/tailnet'
 import { trials } from './trials/trials'
 
 /** Kept back from what iOS gives, for saying how it went. */
@@ -37,14 +38,19 @@ async function takeWork() {
 
 async function run(work: Work) {
   const ms = stopwatch()
+  const rest = tailscale.hold()
+  let answer: Record<string, string> = {}
+  let refusal: string | null = null
   try {
-    const answer = await doWork(work)
+    answer = await doWork(work)
     watch('work.finished', { kind: work.kind, ms: ms(), since_asked_ms: Math.round(Date.now() - work.at) })
-    await native!.finishWork(work.id, answer, null)
   } catch (error) {
     watch('problem.work', { kind: work.kind, ms: ms(), words: safeWords(error) })
-    await native!.finishWork(work.id, {}, error instanceof CantDo ? error.message : 'Usual Bot couldn’t finish that. Try again.')
+    refusal = error instanceof CantDo ? error.message : 'Usual Bot couldn’t finish that. Try again.'
   }
+  // First, so the time it takes to close begins before iOS takes this work's back.
+  rest()
+  await native!.finishWork(work.id, answer, refusal)
 }
 
 export async function doWork(work: Work): Promise<Record<string, string>> {

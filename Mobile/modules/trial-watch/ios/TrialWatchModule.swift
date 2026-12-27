@@ -38,7 +38,10 @@ public final class TrialWatchModule: Module {
 
     Function("records") { WatchLog.shared.records }
 
-    Function("record") { (on: Bool) in WatchLog.shared.records = on }
+    Function("record") { (on: Bool) in
+      WatchLog.shared.records = on
+      GoOutput.follow(on)
+    }
 
     AsyncFunction("forget") { WatchLog.shared.forget() }
 

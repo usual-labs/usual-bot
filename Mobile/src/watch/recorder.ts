@@ -7,6 +7,7 @@ import { AppState } from 'react-native'
 import { lineText, onWatch, safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { onTrace } from '@/model/report/trace'
 import { native } from '../../modules/trial-watch'
+import { tailscale } from '../phone/tailnet'
 
 const beatMs = 500
 /** Later than this, a touch or a word would have waited. */
@@ -81,12 +82,15 @@ function beat() {
 /** Keeps the app going for `reason` after you leave it, for as long as iOS gives (about 30 s). */
 export async function staying<T>(reason: string, work: () => Promise<T>): Promise<T> {
   const ms = stopwatch()
+  const rest = tailscale.hold()
   const id = await native?.stay(reason)
   watch('stay.start', { reason })
   try {
     return await work()
   } finally {
     watch('stay.end', { reason, ms: ms() })
+    // First, so the time it takes to close begins before this ends.
+    rest()
     if (id !== undefined) void native?.leave(id)
   }
 }

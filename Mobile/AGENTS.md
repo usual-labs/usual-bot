@@ -124,6 +124,9 @@ moving over from today's app.
 - **Swift in the app's target imports modules as `internal import`**, or it won't compile beside Expo's.
 - **Built-in Tailscale only carries what asks it to**: `fetch` (`network.ts`), the gateway's socket and downloads.
   A picture view or a web view has the phone's own network, so pictures arrive as files and the computer's page through a proxy.
+- **With the app off screen, Built-in Tailscale runs only for what holds it** (`tailscale.hold`, a call):
+  the link tries again by itself, which would start a node for iOS to freeze. New work in the background
+  goes through `staying` or `work.ts`, which hold it.
 - **Metro needs a plain name in `import()`.** Vite takes a computed one; the phone's bundle fails.
 - **A wide table keeps every sideways swipe**, also at its start, where the SwiftUI app replies: the
   gesture library can't ask a native scroll view where it is. The words around it swipe.

@@ -40,6 +40,7 @@ final class PhoneWatch: NSObject {
       ])
     // iOS ends an app that's off screen whenever it needs the room, so only `front` is a surprise.
     if let ended { log.note("app.previous_end", ["while": ended]) }
+    GoOutput.start()
     remember("starting")
     UIDevice.current.isBatteryMonitoringEnabled = true
     followApp()
@@ -66,6 +67,7 @@ final class PhoneWatch: NSObject {
     if let last = lastCPU, now > last.at { fields["cpu"] = (used - last.used) / (now - last.at) * 100 }
     lastCPU = (used, now)
     log.note("sample", fields)
+    GoOutput.trim()
   }
 
   // MARK: - The app and the phone

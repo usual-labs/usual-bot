@@ -89,6 +89,7 @@ export class Calls extends Observable {
 export const calls = new Calls()
 // A call goes on with the phone locked, and so must the way to the gateway.
 tailscale.staysOn = () => calls.current !== null
+calls.subscribe(() => calls.current === null && tailscale.rest())
 
 function sessionFor(gateway: GatewayModel, chat: string, live: (page: PageCall) => PageCall): CallSession {
   const contact = gateway.contact(chat)!
