@@ -10,6 +10,7 @@ import { contactPath } from '@/features/shell/routes'
 import { quickRecipient } from '@/features/trials/quickRecipient'
 import { runMainDesk } from '@/features/trials/mainDesk'
 import { desktopTrials } from '@/lib/desktop'
+import { isOwnWindow, ownWindowKind } from '@/lib/ownWindow'
 import { useActiveGateway, useApp } from '@/model/react'
 import { pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 import type { SharedItem } from '@/model/share/shared'
@@ -29,7 +30,9 @@ export default function DesktopHosts() {
 
   useEffect(() => {
     pushToTalkChoices.lastRecipient = quickRecipient.get
-    const stops = [watchApp(app), watchChats(app), watchVoice()]
+    const stops = [watchApp(app), watchVoice()]
+    // A Bot's computer and its browser have no chat to wait for.
+    if (!isOwnWindow() || ownWindowKind() === 'chat') stops.push(watchChats(app))
     if (desktopTrials?.window === 'main') stops.push(runMainDesk({ bridge: desktopTrials, app, navigate: (path) => void go.current(path), choose: (item, problem) => setShared({ item, problem }) }))
     return () => stops.forEach((stop) => stop())
   }, [app])

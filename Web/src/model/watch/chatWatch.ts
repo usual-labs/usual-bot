@@ -4,6 +4,7 @@
  * nothing in the chat's own code knows about it.
  */
 import { parseRoute, routeContactId } from '@/features/shell/routes'
+import { isOwnWindow } from '@/lib/ownWindow'
 import type { AppModel } from '@/model/AppModel'
 import { watch } from '@/model/watch/watch'
 
@@ -181,7 +182,8 @@ export function watchChats(app: AppModel): () => void {
     if (seen > 0) watch('start.bots', { ms: Math.round(performance.now()), bots: app.active?.contacts.length })
     else setTimeout(first, 50)
   }
-  first()
+  // A chat's own window has no list.
+  if (!isOwnWindow()) first()
   if (openChat && !document.hidden) show(openChat, 0)
 
   return () => {
