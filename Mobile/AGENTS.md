@@ -1,13 +1,13 @@
-# Usual Bot Mobile (an experiment)
+# Usual Bot Mobile (moving over)
 
-An iPhone app in React Native, to find out whether it could take the SwiftUI app's place. It signs in
-to real gateways and chats with their Bots; "Look at the Demo" doesn't. The SwiftUI apps stay the
-product, and nothing in `App/` or `Packages/` depends on this.
+The iPhone app in React Native, meant to take the SwiftUI app's place once it has everything that has
+and has been used for real. Until then it's the trial: it installs beside Usual Bot, which stays the
+product, and nothing in `App/` or `Packages/` depends on this. What each screen should do is what
+today's app does (`Packages/UsualUI`, and what's inside its `#if os(iOS)`); when the two differ, that one is right.
 
-It has the risky parts first, each as a trial (••• › Trials, `src/trials/list.ts`): calls with the phone
-locked, the message box and dictation, files, a Bot's computer and browser, built-in Tailscale, Siri,
-the share sheet, a Bot using the calendar, and moving over from today's app. It has no rooms, browser
-sign-in or vault answers yet: a chat that waits for one of those says to open Usual Bot.
+The parts that could have stopped the move are each a trial (Settings › The trial, `src/trials/list.ts`):
+calls with the phone locked, dictation, a Bot's computer, built-in Tailscale, Siri, the share sheet and
+moving over from today's app.
 
 ## Working here
 
@@ -18,6 +18,9 @@ sign-in or vault answers yet: a chat that waits for one of those says to open Us
 - `pnpm install` also makes what isn't committed: the pages shown in a web view (`scripts/pages.mjs`)
   and the Swift taken from the real apps (`scripts/swift.mjs`).
 - `pnpm ios` opens the app. Don't run it unless the developer asks.
+- `usualbottrial://look/<chat>?at=<place>&item=<n>` opens the made-up demo there as the app starts
+  (`src/trials/look.ts`), so a screen can be photographed without a tap and without reaching a real
+  gateway. An app that's already open must be started again.
 - `pnpm publish-update` sends the screens as they are to phones that have the app
   ([Services/app-updates](../Services/app-updates/README.md)). A new package with native code, or a
   change to `app.json`, needs an install first: the app takes only screens made for its own build
@@ -34,6 +37,12 @@ sign-in or vault answers yet: a chat that waits for one of those says to open Us
   lives in files the phone never loads (`state.ts`, `desktop.ts`).
 - **What a browser has and a phone doesn't is in `src/phone/`**, one file for each of the web's that it
   replaces. `standIns.js` lists them.
+- **A web file that draws and also holds words, menus or hooks is used for those**: `standIns.js` says
+  which (`webParts`), and gives its drawing libraries as empty stand-ins. One that is only drawing (`webOnly`)
+  fails here on purpose; what's worth sharing in it moves to a file of its own.
+- **Settings-like pages are built from `src/kit/`**: `Group`, `Row`, `Toggle` and the rest, opened with
+  `openSheet`, `openPage` or `usePages().push`. A sheet is in another navigator, so what a chat
+  provides (`Files`, `usePlace`) has to be provided again inside it.
 - **Sign-ins are in the Keychain; the offline copy is in Caches**, so neither is backed up.
 - **Updates come from our own Worker, signed**, not from Expo's service: no account, no price per
   user, and only the key's owner can change the app.
@@ -67,6 +76,10 @@ sign-in or vault answers yet: a chat that waits for one of those says to open Us
   this trial is meant to avoid.
 - **A new version of the kept settings and drafts is written beside the old one** (`keptText.ts`).
   `File.write` empties the file first, and it holds the only copy of a message waiting to send.
+- **A video is made smaller by Swift, and which size is decided here** (`videoPlan.ts`, `VideoExport.swift`):
+  one as shot is over every upload limit, and Expo's picker can only choose a quality, not a size to fit.
+  The photo library is opened by our own few lines too, because Expo's says nothing until the last
+  video has come from iCloud.
 - **Everything is logged** (`Web/src/model/watch`, `modules/trial-watch`): names of events, times,
   counts and codes, in `Documents/Log`, never what was said, a name or an address. Swift notes by posting
   `UsualWatch`. A trial (`Documents/trials.json`) sums up what was measured while it ran.
@@ -111,19 +124,18 @@ sign-in or vault answers yet: a chat that waits for one of those says to open Us
 - **Metro needs a plain name in `import()`.** Vite takes a computed one; the phone's bundle fails.
 - **A wide table keeps every sideways swipe**, also at its start, where the SwiftUI app replies: the
   gesture library can't ask a native scroll view where it is. The words around it swipe.
-- **A list row redraws only when `sameRow` says so** (`Message.tsx`): a new field on a row that
+- **Tests end with `--forceExit`**: the models keep timers and sockets, as an open app does.
+- **A list row redraws only when `sameRow` says so** (`chat/Row.tsx`): a new field on a row that
   changes what's drawn has to be compared there.
 
 ## Not verified
 
-On an iPhone 16 Pro (iOS 27.3, December 2026), before the trials' parts went in: signing in, messages, an
-approval and pictures on a real gateway, a published update, replying with a swipe, and answering two
-real notifications with the app closed (7.8 s, then 1.6 s once an answer went first; not after a
-restart or a long sleep).
+On an iPhone 16 Pro (iOS 27.3, December 2026) and a real gateway: signing in, messages, an approval,
+pictures, a published update, replying with a swipe, answering two real notifications with the app
+closed (7.8 s, then 1.6 s once an answer went first; not after a restart or a long sleep), and opening
+in half a second with ten Bots listed in one. The demo's main screens have been looked at in dark mode.
 
-The trials' parts have been built for a phone and tested without one: types, `test/`, and the move on made-up
-data. Nobody has seen them run. Unknown until the trials do: whether a call goes on with the phone
-locked; whether iOS lets the code start for Siri after a restart; whether the share sheet stays under
-its 120 MB with a large video; whether Tailscale comes back quickly after the app was away; how the
-computer's picture feels by touch; anything in light mode, with VoiceOver or with large text. Real push has never
-reached a phone: the notification extension has never run in this app.
+Built and tested without a phone, and not yet used on one: calls with the phone locked, Siri after a
+restart, the share sheet with a large video (it has 120 MB), Tailscale after the app was away, the
+computer by touch, the camera and code scanner, making a video smaller, a hardware keyboard, light
+mode, VoiceOver, large text, and real push.
