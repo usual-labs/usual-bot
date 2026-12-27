@@ -108,6 +108,23 @@
   text-underline-offset: 2px;
   text-decoration-thickness: 1px;
 }
+/* An icon and a short label (ReplyLink.tsx): underlined under the pointer, as the icon says it's a link. */
+.message-markdown a.reply-link {
+  color: var(--ink);
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+.message-markdown a.reply-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Find's phrase (findMarks.ts): faint in the messages it's in, bright in the one shown. */
+::highlight(find-match) {
+  background-color: var(--find-match);
+}
+::highlight(find-current) {
+  background-color: var(--find-current);
+  color: #111111;
+}
 .message-markdown :not(pre) > code {
   font-family: var(--font-mono);
   font-size: 0.88em;

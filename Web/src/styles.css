@@ -35,6 +35,11 @@
   --update-dot: #e09b00;
   --found-fill: #fff3bf;
   --found-border: #f2c94c;
+  /* Find's phrase in the message shown, and in the others (Theme.findCurrent, findMatch). */
+  --find-current: #ffc21a;
+  --find-match: rgb(255 194 26 / 0.35);
+  /* An open pull request's icon beside a link, where `--online` is too light for its size (InlineLinkDisplay.swift). */
+  --open-link: #1a7f37;
   /* Settings › Usage: the chart's three kinds of tokens, a palette checked for colour blindness (UsageParts.swift). */
   --usage-reused: #2a78d6;
   --usage-fresh: #eb6834;
@@ -104,6 +109,9 @@
   --update-dot: #f5c36b;
   --found-fill: #3d3410;
   --found-border: #8a7320;
+  --find-current: #f5c542;
+  --find-match: rgb(245 197 66 / 0.18);
+  --open-link: #1fa971;
   --usage-reused: #3987e5;
   --usage-fresh: #d95926;
   --usage-written: #199e70;
@@ -168,6 +176,7 @@
   --color-update-dot: var(--update-dot);
   --color-found-fill: var(--found-fill);
   --color-found-border: var(--found-border);
+  --color-open-link: var(--open-link);
   --color-usage-reused: var(--usage-reused);
   --color-usage-fresh: var(--usage-fresh);
   --color-usage-written: var(--usage-written);

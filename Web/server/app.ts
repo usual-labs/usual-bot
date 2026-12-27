@@ -11,6 +11,7 @@ import { accountOf, addGateway, removeGateway, renameGateway, saveShared, summar
 import { contentSecurityPolicy, gatewayPathAllowed, refusal } from './security.js'
 import { CodecError, StateLocked, type StateStore } from './state.js'
 import { update } from './updates.js'
+import { xPicture, xPost } from './xPosts.js'
 
 /** Headers that never pass between the page and a gateway in either direction. */
 // Hop-by-hop headers too: Node's fetch refuses `transfer-encoding`, `keep-alive`, `upgrade` and `expect`.
@@ -62,7 +63,8 @@ export function createApp(store: StateStore) {
     if (reason) return c.json({ error: 'refused', message: reason }, 403)
     await next()
     // After: the proxy's own Response would drop a header set before it.
-    c.res.headers.set('Cache-Control', 'no-store')
+    // A post's picture never changes, so the browser may keep it.
+    if (c.req.path !== '/api/x/pictures' || !c.res.ok) c.res.headers.set('Cache-Control', 'no-store')
   })
 
   app.onError((error, c) => {
@@ -172,6 +174,10 @@ export function createApp(store: StateStore) {
   // Who the gateway says you're signed in as, for Settings › Connection. Its /api/auth/ routes
   // never pass through the relay, so this one answer is read here. Empty when it doesn't say.
   app.get('/api/gateways/:id/account', async (c) => c.json(await accountOf(session(c.req.param('id')))))
+
+  // A post on X a reply links to, and its pictures (server/xPosts.ts).
+  app.get('/api/x/posts/:id', (c) => xPost(c))
+  app.get('/api/x/pictures', (c) => xPicture(c))
 
   // The gateway's own HTTP API, with the sign-in attached. Only /api/ paths, never its sign-in.
   app.all('/api/gateways/:id/http/*', async (c) => proxy(c, session(c.req.param('id'))))

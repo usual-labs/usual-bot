@@ -54,6 +54,8 @@ export const api = {
   saveShared: (id: string, settings: SharedSettings) =>
     call<void>(`/api/gateways/${id}/shared`, { method: 'PUT', ...json(settings) }),
   account: (id: string) => call<AccountInfo>(`/api/gateways/${id}/account`),
+  /** A post on X, as X's own embeds read it (server/xPosts.ts). */
+  xPost: (id: string) => call<unknown>(`/api/x/posts/${id}?lang=${encodeURIComponent(navigator.language.split('-')[0].toLowerCase())}`),
   /** Adds a Hermes Cloud machine that gateway `homeId` lists, signed in with a pass from it. */
   addCloudMachine: (homeId: string, request: AddCloudMachineRequest) =>
     call<GatewaySummary>(`/api/gateways/${homeId}/cloud-machines`, { method: 'POST', ...json(request) })

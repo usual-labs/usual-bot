@@ -28,7 +28,7 @@ import { useChatFinder } from '@/features/thread/chatFinder'
 import { MessageBody, PlainText } from '@/features/thread/MessageText'
 import { MessageRow } from '@/features/thread/MessageRow'
 import { BotAnswerLine, BotAskLine, BotMessageLine, ResultLine } from '@/features/thread/ReportLines'
-import { TrackedLinkRow } from '@/features/thread/TrackedLinkRow'
+import { XPostCards } from '@/features/thread/XPostCard'
 import { isToolActivity, type WorkingWords } from '@/features/thread/transcriptRows'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
 
@@ -91,7 +91,7 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
               <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow} found>
                 <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} detects={!writing} said={item.date} />
               </AgentBubble>
-              <TrackedLinkRow text={content.text} />
+              <XPostCards text={content.text} />
             </div>
           </MessageRow>
         </div>
@@ -110,8 +110,7 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
                 <AgentBubble found>
                   <MessageBody text={content.text} place={{ item: item.id, author: content.id }} detects={!writing} said={item.date} />
                 </AgentBubble>
-                {/* A pull request's state is asked of the Bot that wrote it. */}
-                <TrackedLinkRow text={content.text} />
+                <XPostCards text={content.text} />
               </MemberMedia>
             </div>
           </div>

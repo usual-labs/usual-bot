@@ -18,6 +18,8 @@ import { cn } from '@/lib/utils'
 import { dateLabels } from '@/features/thread/dateLabels'
 import { foundAnnouncement } from '@/features/thread/announcements'
 import { FindMarkBar } from '@/features/thread/ChatFindBars'
+import { useChatFinder } from '@/features/thread/chatFinder'
+import { useFindMarks } from '@/features/thread/findMarks'
 import { NewMessagesPill, useNewBelow } from '@/features/thread/NewMessagesPill'
 import { type Row, newestPage, showingEarlier, windowStart } from '@/features/thread/transcriptRows'
 
@@ -50,6 +52,7 @@ export interface TranscriptProps {
 export function Transcript({ items, load, rows, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, header, label }: TranscriptProps) {
   const reduced = useReducedMotion()
   const stick = useStickToBottom({ initial: 'instant', resize: 'instant' })
+  useFindMarks(useChatFinder(), stick.scrollRef)
   const [firstId, setFirstId] = useState<number | null>(() => newestPage(items))
   const [highlighted, setHighlighted] = useState<number | null>(null)
   /** The message a jump went to, kept in what's built after the jump is let go. */

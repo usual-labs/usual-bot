@@ -15,10 +15,12 @@ const bot = (text: string, extra?: Partial<TranscriptItem>) => item({ kind: 'ass
 afterEach(() => vi.useRealTimers())
 
 describe('Find in a chat', () => {
-  it('finds messages holding every word, newest first, not tool lines or notes', () => {
+  it('finds messages holding the phrase, newest first, not tool lines or notes', () => {
     const items = [you('Deploy the docs site'), item({ kind: 'notice', text: 'deploy docs' }), bot('I deployed the **docs** site; deploy finished'), bot('Nothing here')]
     const index = new ChatFindIndex()
-    expect(index.matches('docs deploy', items)).toEqual([items[2].id, items[0].id])
+    expect(index.matches('the docs site', items)).toEqual([items[2].id, items[0].id])
+    // Search across chats would find this (every word, any order); Find doesn’t.
+    expect(index.matches('docs deploy', items)).toEqual([])
     expect(index.matches('d', items)).toEqual([])
     expect(findPlain(items[1])).toBeNull()
   })

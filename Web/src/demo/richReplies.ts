@@ -1,10 +1,11 @@
 /**
  * Port of HermesKit/Stores/Demo+RichReplies.swift and Demo+TappableText.swift: Atlas's reply that
- * shows what a reply can hold beyond words (a diagram, maths, JSON to open as a tree, links), and Ops's reply with a date, an address,
+ * shows what a reply can hold beyond words (a diagram, maths, JSON to open as a tree, links, a post on X), and Ops's reply with a date, an address,
  * a phone number and a file path to act on. All made up.
  */
 import { registerDemoFile } from '@/features/files/fileSource'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
+import { demoXPostAddress } from '@/model/chat/xPost'
 
 const hybridURL = 'https://search.example.org/hybrid-search'
 const statsURL = 'https://docs.example.com/search/stats'
@@ -42,7 +43,7 @@ The settings I'd start the trial with:
 }
 \`\`\`
 
-There's more on fusion in [this write-up on hybrid search](${hybridURL}), and the trial's numbers will show on ${statsURL}.`
+There's more on fusion in [this write-up on hybrid search](${hybridURL}), and the trial's numbers will show on ${statsURL}. Another team posted how their move went: ${demoXPostAddress}`
 
 /** You ask how the trial's search would work; Atlas searches, reads two pages and answers. */
 export const richRepliesTurn: HistoryMessage[] = [

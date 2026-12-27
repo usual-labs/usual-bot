@@ -74,9 +74,10 @@ function ChatSection({ showsSendKey }: { showsSendKey: boolean }) {
   return (
     <SettingsSection
       title="Chat"
-      footer={`With routine results not in full, each one is a line you click to read.${showsSendKey ? ' Shift-Return always adds a new line.' : ''}`}
+      footer={`With routine results not in full, each one is a line you click to read. For a post on X, ${isDesktop ? 'this Mac asks X, so X sees your address' : 'your Usual Bot server asks X, so X sees its address'}.${showsSendKey ? ' Shift-Return always adds a new line.' : ''}`}
     >
       <SettingsToggle label="Show routine results in full" checked={preferences.showsRoutineResults} onChange={(on) => preferences.set('showsRoutineResults', on)} />
+      <SettingsToggle label="Show posts from X" checked={preferences.showsXPosts} onChange={(on) => preferences.set('showsXPosts', on)} />
       {showsSendKey && (
         <SettingsPicker
           label="Send messages with"
