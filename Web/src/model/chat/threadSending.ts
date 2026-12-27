@@ -133,6 +133,26 @@ export class ThreadSending {
   }
 
   /**
+   * Something the voice handed to Hermes: sent as your message with the recent spoken exchange
+   * (`voice_context`, for the model only) on the `voice-live` surface, so Hermes answers for speaking. A
+   * reply still running is stopped first: the newest request wins.
+   */
+  async delegate(this: ChatThread, prompt: string, spokenContext: string) {
+    const words = prompt.trim()
+    if (words === '' || !this.canSend) return
+    if (this.state.isRunning) {
+      this.stop()
+      for (let tries = 0; tries < 50 && this.state.isRunning; tries++) await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    const sessionId = this.sessionId
+    const link = this.context.link()
+    if (sessionId === null || !link) return
+    this.state.sendLocally(words)
+    this.update()
+    await this.submit(words, sessionId, link, { surface: 'voice-live', voice_context: spokenContext.slice(-6_000) })
+  }
+
+  /**
    * Uploads `attachments` to the chat, then sends them with `text`. Resolves to whether the message
    * went out. On a failed upload nothing is sent, a notice says which file and why, and the caller
    * keeps the draft. While a reply runs, the message and its files wait in the queue: a running turn

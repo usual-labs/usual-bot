@@ -1,40 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { TurnDetector, MicWatch } from '@/model/voice/turnDetector'
+import { MicWatch } from '@/model/voice/turnDetector'
 import { SpokenReply, splitSentences } from '@/model/voice/spokenReply'
 import { appendChunks, delegationText } from '@/model/voice/liveCall'
-import { resolveCallEngine } from '@/model/voice/callSettings'
+import { resolveCallEngine, snappedSpeed, speedLabel, spokenSpeed, steppedSpeed } from '@/model/voice/callSettings'
 import { liveHistory } from '@/model/voice/voiceLive'
-
-describe('TurnDetector', () => {
-  it('starts a turn once a voice lasts, and ends it after a quiet second', () => {
-    const detector = new TurnDetector()
-    expect(detector.heard(0.6, 0)).toBeNull()
-    expect(detector.heard(0.6, 0.1)).toBeNull()
-    expect(detector.heard(0.6, 0.2)).toBe('started')
-    expect(detector.heard(0.1, 0.5)).toBeNull()
-    expect(detector.heard(0.1, 1.2)).toBeNull()
-    expect(detector.heard(0.1, 1.35)).toBe('ended')
-  })
-
-  it('ignores a click too short to be a voice', () => {
-    const detector = new TurnDetector()
-    expect(detector.heard(0.9, 0)).toBeNull()
-    expect(detector.heard(0.1, 0.05)).toBeNull()
-    expect(detector.heard(0.9, 0.1)).toBeNull()
-    expect(detector.heard(0.1, 0.2)).toBeNull()
-  })
-
-  it('needs longer to cut the Bot off, and words heard keep a turn going', () => {
-    const detector = new TurnDetector()
-    detector.startAfter = TurnDetector.bargeInAfter
-    expect(detector.heard(0.6, 0)).toBeNull()
-    expect(detector.heard(0.6, 0.3)).toBeNull()
-    expect(detector.heard(0.6, 0.45)).toBe('started')
-    detector.heardWords(1.4)
-    expect(detector.heard(0.1, 2.0)).toBeNull()
-    expect(detector.heard(0.1, 2.6)).toBe('ended')
-  })
-})
 
 describe('MicWatch', () => {
   it('restarts a microphone that went quiet, then gives up after three tries', () => {
@@ -116,5 +85,16 @@ describe('call engine', () => {
     const engine = resolveCallEngine('gpt-live', { ...live, available: false, reason: 'no OpenAI key' })
     expect(engine.kind).toBe('unavailable')
     expect(engine.kind === 'unavailable' && engine.problem).toContain('no OpenAI key')
+  })
+
+  it('snaps and steps the speed', () => {
+    expect(snappedSpeed(0)).toBe(0.75)
+    expect(snappedSpeed(1.3)).toBe(1.25)
+    expect(snappedSpeed(9)).toBe(2)
+    expect(steppedSpeed(1, 1)).toBe(1.25)
+    expect(steppedSpeed(2, 1)).toBe(2)
+    expect(steppedSpeed(0.75, -1)).toBe(0.75)
+    expect(speedLabel(1.25)).toBe('1.25×')
+    expect(spokenSpeed(1)).toBe('1 times')
   })
 })

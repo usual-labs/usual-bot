@@ -158,14 +158,18 @@ export function wav(pcm: Uint8Array, rate = speechRate): Uint8Array {
   return out
 }
 
-/** Loudness of some samples, 0…1, from their RMS in decibels (−50 dB is silence), as `MicLevel`. */
-export function micLevel(samples: Float32Array): number {
-  if (!samples.length) return 0
+/** The loudness of a stretch of sound in dB: its RMS, −100 at the least. */
+export function micDecibels(samples: Float32Array): number {
+  if (!samples.length) return -100
   let sum = 0
   for (const sample of samples) sum += sample * sample
-  const decibels = 20 * Math.log10(Math.max(Math.sqrt(sum / samples.length), 0.000_01))
-  return Math.min(Math.max((decibels + 50) / 50, 0), 1)
+  return 20 * Math.log10(Math.max(Math.sqrt(sum / samples.length), 0.000_01))
 }
+
+/** The dots' height for a loudness, 0…1: −50 dB and under is flat. */
+export const levelOf = (decibels: number) => Math.min(Math.max((decibels + 50) / 50, 0), 1)
+
+export const micLevel = (samples: Float32Array) => levelOf(micDecibels(samples))
 
 /** Bytes as base64, for a `data:` URL. */
 export function base64(bytes: Uint8Array): string {

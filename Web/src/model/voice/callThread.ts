@@ -10,6 +10,7 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import { splitAttachments } from '@/model/chat/attachment'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { Observable } from '@/model/observable'
+import type { CallEar, CallNotice } from '@/model/voice/callWatch'
 import { liveHistory, type LiveTurn } from '@/model/voice/voiceLive'
 
 export type CallPhase =
@@ -37,6 +38,9 @@ export interface CallEngine extends Observable {
   /** The last 0.7 s of loudness, 0…1, for the dots. */
   readonly levels: readonly number[]
   muted: boolean
+  /** Where your turn is, and what's wrong with hearing it: Gateway calls have it; GPT-Live says its own problems. */
+  readonly ear?: CallEar
+  readonly notice?: CallNotice | null
   start(): Promise<void>
   end(): void
 }
@@ -51,8 +55,14 @@ export interface CallThread {
   readonly draft: string
   /** Waiting on an approval or a secret in the chat. */
   readonly needsYou: boolean
-  send(text: string): void
+  /** The cards waiting in the chat now, so one that comes up in a turn is told from the ones before. */
+  readonly cards?: readonly string[]
+  /** `spoken` asks Hermes for an answer to be said, not read (`voice_turn`). */
+  send(text: string, spoken?: boolean): void
   stop(): void
+  /** Leaves the call's line in the chat: "Voice call · 1:12". */
+  addVoiceCall?(seconds: number): void
+  addNotice?(text: string): void
   /** Something the voice handed to Hermes, as your message with the spoken exchange for the model alone. */
   delegate(prompt: string, spokenContext: string): Promise<void>
   /** The chat so far as GPT-Live's seed history. */
@@ -96,6 +106,8 @@ interface ThreadStateLike {
   items: readonly TranscriptItem[]
   isRunning: boolean
   draft: string
+  addVoiceCall?: (seconds: number) => void
+  addNotice?: (text: string) => void
 }
 
 /** What the chat port may offer; read loosely, as it lands piece by piece. */
@@ -104,13 +116,14 @@ interface ChatPortLike {
   canSend?: boolean
   isAttached?: boolean
   needsYou?: boolean
-  send?: (text: string, extra?: Record<string, unknown>) => unknown
+  approvals?: ReadonlyArray<{ id: string }>
+  secrets?: ReadonlyArray<{ id: string }>
+  changed?: () => void
+  send?: (text: string, spoken?: boolean) => unknown
   stop?: () => unknown
   interrupt?: () => unknown
   delegate?: (prompt: string, spokenContext: string) => Promise<void>
 }
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** A call's view of a Bot's chat. */
 export function callThreadFor(thread: ChatThread): CallThread {
@@ -131,23 +144,26 @@ export function callThreadFor(thread: ChatThread): CallThread {
     get needsYou() {
       return port.needsYou === true
     },
-    send(text) {
-      port.send?.(text)
+    get cards() {
+      return [...(port.approvals ?? []).map(({ id }) => `a${id}`), ...(port.secrets ?? []).map(({ id }) => `s${id}`)]
+    },
+    send(text, spoken = false) {
+      port.send?.(text, spoken)
+    },
+    addVoiceCall(seconds) {
+      port.state?.addVoiceCall?.(seconds)
+      port.changed?.()
+    },
+    addNotice(text) {
+      port.state?.addNotice?.(text)
+      port.changed?.()
     },
     stop() {
       if (port.stop) port.stop()
       else port.interrupt?.()
     },
     async delegate(prompt, spokenContext) {
-      if (port.delegate) return port.delegate(prompt, spokenContext)
-      const words = prompt.trim()
-      if (!words || !adapter.canSend) return
-      // A reply still running is stopped first: the newest request wins.
-      if (adapter.isRunning) {
-        adapter.stop()
-        for (let tries = 0; tries < 50 && adapter.isRunning; tries++) await wait(100)
-      }
-      port.send?.(words, { surface: 'voice-live', voice_context: spokenContext.slice(-6_000) })
+      await port.delegate?.(prompt, spokenContext)
     },
     history() {
       return liveHistory(liveTurns(adapter.items))

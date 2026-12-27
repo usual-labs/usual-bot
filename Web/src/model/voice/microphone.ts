@@ -8,8 +8,8 @@
  * an AudioWorklet (`micTap.worklet.js`), which a browser runs only on a secure page, as it does the
  * microphone.
  */
-import { floatToPCM16, micLevel, Resampler, speechRate } from '@/model/voice/pcm16'
-import { MicWatch } from '@/model/voice/turnDetector'
+import { floatToPCM16, levelOf, micDecibels, Resampler, speechRate } from '@/model/voice/pcm16'
+import { MicWatch, NoiseFloor } from '@/model/voice/turnDetector'
 // A file of its own, never inlined: the page's CSP doesn't let a worklet load from a data: URL.
 import workletURL from '@/model/voice/micTap.worklet.js?url&no-inline'
 import { isDesktop } from '@/lib/desktop'
@@ -62,6 +62,8 @@ export class Microphone {
   onLevel: ((level: number) => void) | null = null
   /** The latest loudness, 0…1 (0 while muted). */
   level = 0
+  /** The same in dB, for telling a voice from the room. */
+  decibels = NoiseFloor.silence
   muted = false
   /** Seconds of sound heard. */
   seconds = 0
@@ -129,7 +131,8 @@ export class Microphone {
   private heard(samples: Float32Array) {
     if (this.closed) return
     this.watch.heardBuffer(performance.now() / 1000)
-    const level = this.muted ? 0 : micLevel(samples)
+    this.decibels = this.muted ? NoiseFloor.silence : micDecibels(samples)
+    const level = levelOf(this.decibels)
     this.level = level
     this.onLevel?.(level)
     if (this.muted) return

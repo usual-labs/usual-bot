@@ -15,9 +15,11 @@ class FakeThread implements CallThread {
   needsYou = false
   items: TranscriptItem[] = []
   sent: string[] = []
+  spoken: boolean[] = []
   stopped = 0
-  send(text: string) {
+  send(text: string, spoken = false) {
     this.sent.push(text)
+    this.spoken.push(spoken)
     this.items.push(item({ kind: 'user', text }))
     this.isRunning = true
   }
@@ -87,7 +89,8 @@ describe('GatewayCall', () => {
       }
     }
 
-    // You talk: a turn starts, with your audio going to the transcribe stream.
+    // The room's quiet, then you talk: a turn starts, with your audio going to the transcribe stream.
+    step(0.6, 0)
     step(0.3, 0.8)
     const turn = sockets.last
     expect(turn.query.get('path')).toBe('/api/audio/transcribe-stream')
@@ -106,6 +109,8 @@ describe('GatewayCall', () => {
     await settle()
     await settle()
     expect(thread.sent).toEqual(['check the backups'])
+    // Asked for as an answer to be said.
+    expect(thread.spoken).toEqual([true])
     expect(call.transcript.map((line) => [line.fromYou, line.text])).toEqual([[true, 'check the backups']])
 
     // The reply streams in and is spoken a sentence at a time.
@@ -156,6 +161,7 @@ describe('GatewayCall', () => {
         call.tick()
       }
     }
+    step(0.6, 0)
     step(0.3, 0.8)
     sockets.last.open()
     step(1.3, 0)
@@ -172,5 +178,73 @@ describe('GatewayCall', () => {
     speech.receive(noise)
     expect(played).toEqual([])
     expect(call.phase.kind).toBe('failed')
+  })
+
+  /** A call with a fake microphone, `run` seconds of it at a loudness in dB. */
+  async function callIn(room: number) {
+    let clock = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => clock)
+    const sockets = socketFactory()
+    const options = { gatewayId: 'gw', http: () => fakeHTTP({}), makeSocket: sockets }
+    const thread = new FakeThread()
+    const microphone = { ...fakeMicrophone(), decibels: room }
+    const call = new GatewayCall({
+      thread,
+      profile: 'ops',
+      transcriber: new GatewayTranscriber(options),
+      speaker: new GatewaySpeaker(options),
+      openMicrophone: async () => microphone,
+      makePlayer: () => ({ isSpeaking: false, playPCM16: () => undefined, playClip: async () => true, stopSpeaking: () => undefined })
+    })
+    await call.start()
+    const run = (seconds: number, decibels: number) => {
+      for (let time = 0; time < seconds; time += 0.05) {
+        clock += 50
+        microphone.decibels = decibels
+        call.tick()
+      }
+    }
+    run(1, room)
+    return { call, thread, sockets, run }
+  }
+
+  it('says it didn’t catch a turn with no words, and what to do after two', async () => {
+    const { call, sockets, run } = await callIn(-60)
+    for (const [turn, notice] of [
+      [1, null],
+      [2, 'noWords']
+    ] as const) {
+      run(0.5, -35)
+      expect(call.ear).toBe('hearing')
+      sockets.last.open()
+      run(1.3, -60)
+      sockets.last.receive(JSON.stringify({ type: 'final', transcript: '' }))
+      await settle()
+      await settle()
+      expect(call.phase.kind).toBe('listening')
+      expect([turn, call.ear, call.notice]).toEqual([turn, 'missed', notice])
+      run(3.1, -60)
+      expect(call.ear).toBe('waiting')
+    }
+    call.end()
+  })
+
+  it('says so when it hears sound but no voice', async () => {
+    const { call, run } = await callIn(-62)
+    // Louder than the room, not loud enough over it to be you.
+    for (let second = 0; second < 8; second++) {
+      run(0.8, -53)
+      run(0.2, -62)
+    }
+    expect(call.notice).toBe('notHeard')
+    call.end()
+  })
+
+  it('hears nothing while muted', async () => {
+    const { call, sockets, run } = await callIn(-60)
+    call.muted = true
+    run(2, -20)
+    expect(sockets.sockets).toHaveLength(0)
+    call.end()
   })
 })
