@@ -26,6 +26,13 @@ describe('Return', () => {
     expect(boxKeyDecision(press('Enter', { ctrlKey: true }), commandReturn, windows)).toEqual({ kind: 'send', queueing: false })
   })
 
+  it('sends with the keypad’s Enter, however Return is set', () => {
+    const keypad = press('Enter', { code: 'NumpadEnter' })
+    expect(boxKeyDecision(keypad, { ...box, commandReturn: true }, mac)).toEqual({ kind: 'send', queueing: false })
+    expect(boxKeyDecision(keypad, { ...box, touch: true }, mac)).toEqual({ kind: 'send', queueing: false })
+    expect(boxKeyDecision({ ...keypad, isComposing: true }, box, mac)).toEqual({ kind: 'ignore' })
+  })
+
   it('starts a line by touch, as on iPhone, where the button sends', () => {
     const touch = { ...box, touch: true }
     expect(boxKeyDecision(press('Enter'), touch, mac)).toEqual({ kind: 'ignore' })

@@ -28,6 +28,7 @@ import { openLibrary } from '@/features/library/LibraryView'
 import { NewBotDialog } from '@/features/profile/NewBotDialog'
 import { NotificationHost } from '@/features/notifications/NotificationHost'
 import { AppEntries } from '@/features/installed/AppEntries'
+import { currentCall } from '@/features/voice/currentCall'
 import { PushToTalkHost } from '@/features/voice/PushToTalkPill'
 import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
 import { RoomEditorHost } from '@/features/rooms/RoomEditing'
@@ -86,8 +87,10 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   const spec = !isPhone && routeHasPanel(base) && contactId ? panelSpecOf(contactId) : null
   const panelWidth = spec ? panels.widthOf(spec) : 0
   const size = useSidebarSize(panelWidth)
-  const shellState = useShellState({ isPhone, isRail: !isPhone && size.isRail, toggleSidebar: size.toggle })
+  const shellState = useShellState({ gateway, isPhone, isRail: !isPhone && size.isRail, toggleSidebar: size.toggle })
   const shell = shellState.ui
+  // Another chat, or none, ends the call: the box that shows it is gone.
+  useEffect(() => currentCall.stayWith(gateway.id, contactId), [gateway, contactId])
 
   // ⌥1–9 and ⌥↑/↓ follow the sidebar's order, without the chats in folded sections or those the Unread filter leaves out.
   const sections = gateway.sections

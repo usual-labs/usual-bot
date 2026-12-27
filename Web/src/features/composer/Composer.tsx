@@ -28,6 +28,8 @@ import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShell } from '@/features/shell/ShellContext'
 import { useShortcut } from '@/features/shell/useShortcuts'
 import { PlanLimitNotice, usePlanLimitShown } from '@/features/usage/PlanLimits'
+import { CallTray } from '@/features/voice/CallTray'
+import { currentCall } from '@/features/voice/currentCall'
 import { cn } from '@/lib/utils'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { isPasted } from '@/model/chat/pastedText'
@@ -37,6 +39,7 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { Contact } from '@/model/contact'
 import type { DraftEntry } from '@/model/drafts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useModel } from '@/model/observable'
 import { useDraft, useGateway, useThread } from '@/model/react'
 import { roomIdOf } from '@/model/rooms/room'
 import { chatWarningText } from '@/model/usage/planLimit'
@@ -96,6 +99,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
   // Which bars show can follow the view (branches are the Advanced view's).
   useChatPreferences()
   const composer = useComposerState(gateway.id, contact.id)
+  const call = useModel(currentCall)
   const agentName = contact.name
   const edited = composer.editing === null ? null : (thread.state.items.find((item) => item.id === composer.editing) ?? null)
   const running = thread.state.isRunning
@@ -215,10 +219,11 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
         editing={edited ? { label: editLabel(thread, edited), stop: () => composer.stopEditing() } : null}
         startCall={thread.isAttached ? () => shell.startCall(contact.id) : null}
         inCall={shell.calling !== null}
+        tray={call.session && call.contactId === contact.id ? <CallTray key={call.contactId} session={call.session} contact={contact} phone={shell.isPhone} onEnd={shell.endCall} /> : null}
         transcriptionContactId={contact.id}
         commands={{ list: thread.commands, load: () => void thread.loadCommands() }}
         prefill={{ text: thread.prefill, take: () => (thread.prefill = null), ahead: !editing }}
-        opensForTyping
+        isChat
         // An edit replaces the message and what follows it; it isn't one to queue.
         queue={thread.canQueue && !editing ? (text) => (isRestartCommand(text) ? thread.sendFromBox(text) : thread.enqueue(text)) : null}
         send={send}

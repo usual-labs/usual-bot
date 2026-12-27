@@ -2,33 +2,31 @@
  * Port of `AttachButton` and `AttachmentChips` in UsualUI/Thread/Attachments.swift.
  *
  * The + at the start of the message box: on a wide page it opens the file picker, or in a chat
- * offers Choose Files and Record Voice Note, as the Mac does, and Add What's on Screen where the
- * browser can share it (`screenSnapshot.ts`); on a phone it offers Photo Library,
- * Take Photo, Scan Document and Choose File, and in a chat Record Voice Note, as the iPhone app
+ * offers Choose Files, Record Voice Note and Dictate, as the Mac does, and Add What's on Screen
+ * where the browser can share it (`screenSnapshot.ts`); on a phone it offers Photo Library,
+ * Take Photo, Scan Document and Choose Files, and in a chat Record Voice Note, as the iPhone app
  * does. Scan Document is the browser's camera, one photo (`scannedName`). Files
  * waiting in the box show as tiles above the text, each with a button to remove it; an image as its
  * thumbnail, a long paste as its first line (`PastedTextChip`), and a voice note with what was
  * heard in it (`VoiceNoteChip`). A picture's pencil marks it up before it goes (`MarkupDialog`).
  */
-import { AudioLines, Camera, MonitorUp, Pencil, ScanLine, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
+import { AudioLines, Camera, Mic, MonitorUp, Pencil, ScanLine, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { attachmentsFrom, scannedName, tooLargeNote } from '@/features/composer/attachments'
+import { composerButtonLooks, roundButton } from '@/features/composer/ComposerButtons'
 import { MarkupDialog } from '@/features/composer/MarkupDialog'
 import { PastedTextChip } from '@/features/composer/PastedTextChip'
 import { VoiceNoteChip } from '@/features/composer/VoiceNoteChip'
 import { fileKind } from '@/features/files/fileKind'
+import { shortcutLabels, shortcuts } from '@/features/shell/keyboard'
 import { type Attachment, attachmentKind } from '@/model/chat/attachment'
 import { Markup } from '@/model/chat/markup'
 import { isPasted, shownFileName } from '@/model/chat/pastedText'
 import { isVoiceNote } from '@/model/chat/voiceNote'
 import type { VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
-
-/** The message box's round icon button (`ComposerGlass` without the glass): a bare icon, or on a phone a grey disc. */
-export const roundButton =
-  'relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40'
 
 export function AttachButton({
   phone,
@@ -36,6 +34,7 @@ export function AttachButton({
   onAdd,
   disabled,
   onVoiceNote,
+  onDictate,
   onScreen
 }: {
   phone: boolean
@@ -44,6 +43,8 @@ export function AttachButton({
   disabled?: boolean
   /** Record Voice Note, where a note can go: in a chat, with no call, dictation, edit or note already in the box. */
   onVoiceNote?: (() => void) | null
+  /** Dictate, on a wide page: the box's mic, by name. */
+  onDictate?: (() => void) | null
   /** Add What's on Screen, on a wide page where the browser shares the screen. */
   onScreen?: (() => void) | null
 }) {
@@ -67,7 +68,7 @@ export function AttachButton({
       <input ref={scan} type="file" accept="image/*" capture="environment" hidden tabIndex={-1} aria-hidden="true" onChange={(event) => void take(event.currentTarget, true)} />
     </>
   )
-  const look = cn(roundButton, phone ? 'bg-ink/8 text-ink' : 'text-secondary-ink hover:bg-ink/8 hover:text-ink')
+  const look = cn(roundButton, composerButtonLooks.plain)
   if (phone) {
     return (
       <>
@@ -93,7 +94,7 @@ export function AttachButton({
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => any.current?.click()}>
               <FolderOpen aria-hidden="true" />
-              Choose File
+              Choose Files
             </DropdownMenuItem>
             {onVoiceNote && (
               <>
@@ -109,8 +110,7 @@ export function AttachButton({
       </>
     )
   }
-  if (onVoiceNote || onScreen) {
-    const tip = onVoiceNote && onScreen ? 'Attach files, a voice note, or what’s on screen' : onVoiceNote ? 'Attach' : 'Attach files or what’s on screen'
+  if (onVoiceNote || onScreen || onDictate) {
     return (
       <>
         {inputs}
@@ -123,7 +123,7 @@ export function AttachButton({
                 </button>
               </DropdownMenuTrigger>
             </TooltipTrigger>
-            <TooltipContent side="top">{tip}</TooltipContent>
+            <TooltipContent side="top">Attach</TooltipContent>
           </Tooltip>
           <DropdownMenuContent
             side="top"
@@ -136,12 +136,19 @@ export function AttachButton({
           >
             <DropdownMenuItem onSelect={() => any.current?.click()}>
               <FolderOpen aria-hidden="true" />
-              Choose Files…
+              Choose Files
             </DropdownMenuItem>
             {onVoiceNote && (
               <DropdownMenuItem onSelect={onVoiceNote}>
                 <AudioLines aria-hidden="true" />
                 Record Voice Note
+              </DropdownMenuItem>
+            )}
+            {onDictate && (
+              <DropdownMenuItem onSelect={onDictate}>
+                <Mic aria-hidden="true" />
+                Dictate
+                <DropdownMenuShortcut>{shortcutLabels(shortcuts.dictate)[0]}</DropdownMenuShortcut>
               </DropdownMenuItem>
             )}
             {onScreen && (
@@ -152,7 +159,7 @@ export function AttachButton({
                 }}
               >
                 <MonitorUp aria-hidden="true" />
-                Add What’s on Screen…
+                Add What’s on Screen
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>

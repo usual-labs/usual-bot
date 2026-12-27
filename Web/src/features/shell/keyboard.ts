@@ -65,6 +65,7 @@ export const webShortcuts = {
     other: [{ key: '?' }, { key: '/', ctrl: true, alt: true }]
   },
   dictate: { title: 'Dictate', section: 'Chat', hint: 'Hold to talk', ...appKey('m') },
+  openEditor: { title: 'Open the draft in the larger editor', section: 'Chat', mac: [{ key: 'e', meta: true, alt: true }], other: [{ key: 'e', ctrl: true, alt: true }] },
   replyToSelection: { title: 'Reply to selection', section: 'Chat', ...appKey('l') },
   // ⌘F is the browser's Find, and ⌃⌘F the Mac's full screen.
   findInChat: { title: 'Find in chat', section: 'Chat', hint: '↵ and ⇧↵ go through what it finds', mac: [{ key: 'f', meta: true, alt: true }], other: [{ key: 'f', ctrl: true, alt: true }] },

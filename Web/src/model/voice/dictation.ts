@@ -7,6 +7,7 @@
  * gateway streams; when you stop, the live words are final, or the recording is uploaded. Nothing
  * falls back on its own: there's nothing to fall back to, and the failure says why.
  */
+import { GatewayHTTPFailure } from '@/gateway/http'
 import { Observable } from '@/model/observable'
 import { Microphone, microphoneProblem, MicrophoneProblem, type MicrophoneOptions } from '@/model/voice/microphone'
 import { GatewayTranscriber, transcriptionProblem, type TranscriptionStream } from '@/model/voice/transcription'
@@ -74,6 +75,16 @@ export class Dictation extends Observable {
   secondsLeft: number | null = null
   /** Words for screen readers, as the Mac's announcements. */
   announcement = ''
+  /** The gateway couldn't transcribe the recording, which is kept to try again (`transcribeAgain`), where a second try can work. */
+  retriable = false
+  /** Send was pressed while dictating (`sendOnceHeard`): `true` to queue. */
+  sending: boolean | null = null
+  /** When this take began listening, not starting, and when it stopped: the timer. */
+  listenedSince: number | null = null
+  listenedUntil: number | null = null
+
+  private submit: ((queueing: boolean) => void) | null = null
+  private failed: GatewayJob | null = null
 
   /** Counts recordings. Only the latest may write to the box or end. */
   private recording = 0
@@ -102,6 +113,11 @@ export class Dictation extends Observable {
     return this.isListening || this.state.kind === 'transcribing'
   }
 
+  /** Seconds listened by `now`, held once listening stopped; `null` before it began. */
+  listened(now = Date.now()): number | null {
+    return this.listenedSince === null ? null : Math.max(0, ((this.listenedUntil ?? now) - this.listenedSince) / 1000)
+  }
+
   /** Gateway words are still to come, so the box mustn't send yet. */
   get holdsSending() {
     return this.isActive
@@ -116,7 +132,10 @@ export class Dictation extends Observable {
     if (this.isActive) return
     const transcriber = this.transcriber()
     if (!transcriber) return this.set({ kind: 'failed', message: 'Not connected to the gateway. Try again once it’s back.' })
+    this.discardKept()
     const recording = ++this.recording
+    this.listenedSince = null
+    this.listenedUntil = null
     this.prefix = after
     this.written = after
     this.levels = []
@@ -140,11 +159,13 @@ export class Dictation extends Observable {
             return
           }
           this.job = job
+          this.listenedSince = Date.now()
           this.set({ kind: 'listening' })
           job.limit = this.runDown(job)
         },
         (error: unknown) => {
           if (this.recording !== recording) return
+          this.dropSending()
           const denied = (error as { name?: string })?.name === 'NotAllowedError' || error instanceof MicrophoneProblem
           this.set(denied ? { kind: 'denied', message: microphoneProblem(error) } : { kind: 'failed', message: microphoneProblem(error) })
         }
@@ -155,9 +176,50 @@ export class Dictation extends Observable {
   stop() {
     if (this.state.kind === 'starting') {
       this.recording++
-      return this.set({ kind: 'idle' })
+      this.set({ kind: 'idle' })
+      return this.settle()
     }
     if (this.state.kind === 'listening') this.finish()
+  }
+
+  /**
+   * Send while dictating: stops, and calls `submit` once the last words are in the box. A failure
+   * or a refusal calls nothing: the words stay in the box, unsent. Cancelling and leaving drop it.
+   */
+  sendOnceHeard(queueing: boolean, submit: (queueing: boolean) => void) {
+    if (this.sending !== null || !this.isActive) return
+    this.sending = queueing
+    this.submit = submit
+    this.changed()
+    this.stop()
+  }
+
+  /** The words are in: what Send waited for goes. */
+  private settle() {
+    const { sending, submit } = this
+    this.dropSending()
+    if (sending !== null) submit?.(sending)
+  }
+
+  private dropSending() {
+    this.sending = null
+    this.submit = null
+  }
+
+  /** Sends a kept recording to the gateway again. */
+  transcribeAgain() {
+    const job = this.failed
+    if (!job || !this.retriable) return
+    this.failed = null
+    this.retriable = false
+    this.job = job
+    this.transcribe(job)
+  }
+
+  private discardKept() {
+    this.failed?.close()
+    this.failed = null
+    this.retriable = false
   }
 
   private finish() {
@@ -165,6 +227,12 @@ export class Dictation extends Observable {
     if (!job) return this.set({ kind: 'idle' })
     job.limit?.()
     this.secondsLeft = null
+    this.listenedUntil = Date.now()
+    this.transcribe(job)
+  }
+
+  /** The recording's words from the gateway, into the box; a failure keeps the recording. */
+  private transcribe(job: GatewayJob) {
     this.set({ kind: 'transcribing' })
     job.work = job.transcript().then(
       (words) => {
@@ -174,11 +242,16 @@ export class Dictation extends Observable {
         if (this.job !== job) return
         this.job = null
         this.set({ kind: 'idle' })
+        this.settle()
       },
       (error: unknown) => {
         job.close()
         if (job.cancelled || job.detached || this.job !== job) return
         this.job = null
+        this.dropSending()
+        // Not one too long for the gateway: that fails the same way again.
+        this.retriable = job.hasRecording && !(error instanceof MicrophoneProblem) && !(error instanceof GatewayHTTPFailure && error.status === 413)
+        this.failed = this.retriable ? job : null
         this.set({ kind: 'failed', message: transcriptionProblem(error) })
       }
     )
@@ -187,6 +260,7 @@ export class Dictation extends Observable {
   /** Drops the recording, whether it's being heard or transcribed, and takes its words back out of the box if it's as dictation left it. */
   cancel() {
     this.recording++
+    this.dropSending()
     const job = this.job
     if (job) {
       job.limit?.()
@@ -207,6 +281,8 @@ export class Dictation extends Observable {
 
   /** The box moves to another conversation or goes. Words still to come land in the draft they were for (`update` writes to it); a problem with them is then lost. */
   leave() {
+    this.dropSending()
+    this.discardKept()
     if (this.state.kind === 'listening') this.finish()
     else if (this.state.kind === 'starting') this.recording++
     if (this.job) this.job.detached = true
@@ -217,7 +293,9 @@ export class Dictation extends Observable {
 
   /** Clears a denied or failed message. */
   dismissProblem() {
-    if (!this.isActive) this.set({ kind: 'idle' })
+    if (this.isActive) return
+    this.discardKept()
+    this.set({ kind: 'idle' })
   }
 
   /** How loud the microphone is now, 0…1. */
@@ -278,6 +356,12 @@ class GatewayJob {
   cancelled = false
   limit: (() => void) | null = null
   work: Promise<void> | null = null
+  /** The recording once stopped, kept in case the gateway fails to transcribe it. */
+  private recorded: { bytes: Uint8Array<ArrayBuffer>; type: string } | null = null
+
+  get hasRecording() {
+    return this.recorded !== null
+  }
 
   constructor(
     private readonly transcriber: GatewayTranscriber,
@@ -312,6 +396,7 @@ class GatewayJob {
 
   /** The live words if the stream gave them, else the uploaded recording's. */
   async transcript(): Promise<string> {
+    if (this.recorded) return this.upload(this.recorded)
     const microphone = this.microphone
     const recording = await microphone?.stop()
     const words = await this.stream?.finish()
@@ -320,7 +405,12 @@ class GatewayJob {
     // Stopped as it started: nothing to hear.
     if (!microphone || microphone.seconds < 0.3 || !recording) return ''
     if (recording.size > GatewayTranscriber.maxUploadBytes) throw new MicrophoneProblem('That recording is too long for the gateway.')
-    return this.transcriber.transcribe(new Uint8Array(await recording.arrayBuffer()), recording.type || 'audio/webm', this.profile)
+    this.recorded = { bytes: new Uint8Array(await recording.arrayBuffer()), type: recording.type || 'audio/webm' }
+    return this.upload(this.recorded)
+  }
+
+  private upload(recording: { bytes: Uint8Array<ArrayBuffer>; type: string }): Promise<string> {
+    return this.transcriber.transcribe(recording.bytes, recording.type, this.profile)
   }
 
   /** Puts the words in the box. */

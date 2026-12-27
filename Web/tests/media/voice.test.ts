@@ -220,6 +220,66 @@ describe('Dictation', () => {
     expect(dictation.state.kind).toBe('idle')
   })
 
+  it('sends what you said once its last words are in, and not after ✕ or a failure', async () => {
+    let answers = 0
+    const http = fakeHTTP({
+      'POST /api/audio/transcribe?profile=forge': () => {
+        answers++
+        if (answers === 1) throw new GatewayHTTPFailure(502, 'Bad Gateway', null)
+        return { transcript: 'check the backups' }
+      }
+    })
+    const sockets = socketFactory()
+    const dictation = make(new GatewayTranscriber({ gatewayId: 'gw', http: () => http, makeSocket: sockets }))
+    const sent: Array<[string, boolean]> = []
+    const say = async () => {
+      start(dictation)
+      await settle()
+      microphone.speak(1)
+      sockets.last.closeFromServer(4401)
+      dictation.sendOnceHeard(true, (queueing) => sent.push([box, queueing]))
+      expect(dictation.sending).toBe(true)
+      for (let index = 0; index < 5; index++) await settle()
+    }
+    // The gateway fails: nothing goes, and the recording waits for Try Again, which only fills the box.
+    await say()
+    expect(dictation.state.kind).toBe('failed')
+    expect(dictation.retriable).toBe(true)
+    expect([sent, dictation.sending]).toEqual([[], null])
+    dictation.transcribeAgain()
+    expect(dictation.state.kind).toBe('transcribing')
+    for (let index = 0; index < 5; index++) await settle()
+    expect(box).toBe('Hi check the backups')
+    expect(sent).toEqual([])
+    // It works: the words go, once.
+    box = 'Hi'
+    microphone = new FakeMicrophone()
+    await say()
+    expect(sent).toEqual([['Hi check the backups', true]])
+    // ✕ meanwhile drops it.
+    box = 'Hi'
+    microphone = new FakeMicrophone()
+    start(dictation)
+    await settle()
+    microphone.speak(1)
+    dictation.sendOnceHeard(false, () => sent.push(['never', false]))
+    dictation.cancel()
+    for (let index = 0; index < 5; index++) await settle()
+    expect(sent).toHaveLength(1)
+    expect(box).toBe('Hi')
+  })
+
+  it('counts the time from when it listens, held once it stops', async () => {
+    const dictation = make(new GatewayTranscriber({ gatewayId: 'gw', http: () => fakeHTTP({}), makeSocket: socketFactory() }))
+    start(dictation)
+    expect(dictation.listened()).toBeNull()
+    await settle()
+    const since = dictation.listenedSince!
+    expect(dictation.listened(since + 12_000)).toBe(12)
+    dictation.stop()
+    expect(dictation.listened(since + 60_000)).toBeLessThan(5)
+  })
+
   it('says it can’t start without the gateway', () => {
     const dictation = make(null)
     start(dictation)
