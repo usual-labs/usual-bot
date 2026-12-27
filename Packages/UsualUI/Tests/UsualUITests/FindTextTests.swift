@@ -211,8 +211,8 @@ struct FindTextTests {
 
     @Test func typingShowsOnlyAMatchWhoseRowIsBuiltAndReturnGoesToTheOther() async throws {
         let finder = makeFinder(items((0..<40).map { .assistant("Note \($0) on the plan") }))
-        // The newest twelve rows are built, as a chat opens.
-        for item in 28..<40 { finder.row(item, in: nil, shown: true) }
+        // The newest page is built, as a chat opens.
+        for item in (40 - TranscriptWindow.first)..<40 { finder.row(item, in: nil, shown: true) }
         #expect(await counted("note 3 on", in: finder) == [3])
         // sleep-ok: past the 300 ms a built match waits, to see nothing is asked for
         try await Task.sleep(for: .milliseconds(450))

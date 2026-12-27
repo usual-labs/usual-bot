@@ -4,16 +4,23 @@ import HermesKit
 /// The part of a long conversation that's built. The transcript's stack isn't lazy (see the
 /// known issues), so each message in it is measured on every layout: a chat of a few hundred
 /// took most of a second to open and stuttered as the window resized. A conversation opens on
-/// its newest 12 rows so the first screen stays quick, and keeps that page at rest.
+/// its newest 24 rows so the first screen stays quick, and keeps that page at rest.
 /// Older rows come only from Load earlier messages, 72 shown rows at a time. Scrolling never adds them.
 ///
 /// A jump to a message far up shows the message and a few either side, apart from the newest
 /// ones (`go`), and adds later ones as you scroll down to them. Built down to the newest, a
 /// jump 800 messages up held the Mac for seconds (December 2026).
 struct TranscriptWindow: Equatable {
-    /// What a conversation opens with, the same page v0.13.4 opened with. Nothing fills in
-    /// past this at rest: the opening page is what stays built at the bottom.
-    static let first = 12
+    /// What a conversation opens with. Nothing fills in past this at rest: the opening page is
+    /// what stays built at the bottom. 12 read as too few. Hosted Mac, optimised, December
+    /// 2026: 24 opened Scout in 142 ms (12: 109), Atlas in 225 (217) and a room in 263 (227),
+    /// where 36 and 48 took a room 370 and 468 ms; on the iPhone Simulator 24 opened 1.3–1.7×
+    /// slower than 12 and 36 about 2×. 24 is the most that stays cheap.
+    static let first = 24
+    /// How near the newest the last lot down from a far jump's window joins them (`setLast`).
+    /// Its own number, kept from when the opening page was 12: tied to the page, that lot built
+    /// up to 24 rows in one step of a scroll, where the Mac adds `page` at a time.
+    static let joinsNewest = 12
     /// Shown rows one press of Load earlier messages adds, placed above without moving what
     /// is being read. Its own number, not tied to the opening page: 24 made reading back a
     /// hundred messages four presses. Counted as the transcript draws them.
@@ -261,10 +268,10 @@ struct TranscriptWindow: Equatable {
         return exchange.items.lowerBound
     }
 
-    /// Ends the window at `index`, or at the newest when that's no more than an opening's page
-    /// away: those few are built rather than left for a scroll to come to.
+    /// Ends the window at `index`, or at the newest when that's no more than `joinsNewest` away:
+    /// those few are built rather than left for a scroll to come to.
     private mutating func setLast(_ index: Int, in items: [TranscriptItem]) {
-        lastID = index >= items.count - Self.first ? nil : items[index].id
+        lastID = index >= items.count - Self.joinsNewest ? nil : items[index].id
         lastAt = index
     }
 
