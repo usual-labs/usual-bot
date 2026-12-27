@@ -82,14 +82,16 @@ export class SpeechDesk {
   private async permission(): Promise<DesktopSpeechPermission> {
     const speech = (await this.helper.ask('speechStatus'))?.speech
     const microphone = this.microphone.status()
-    if (speech === 'undecided' || (speech === 'allowed' && microphone === 'undecided')) return 'undecided'
+    // Nothing said yet, as the helper is still starting: asked before it's needed, that's no harm.
+    if (speech === undefined || speech === 'undecided' || (speech === 'allowed' && microphone === 'undecided')) return 'undecided'
     return speech !== 'allowed' ? 'speechOff' : microphone === 'allowed' ? 'allowed' : 'microphoneOff'
   }
 
   private async ask(): Promise<DesktopSpeechPermission> {
     const ms = stopwatch()
-    const speech = (await this.helper.ask('askSpeech', {}, askMs))?.speech
-    const answer = speech !== 'allowed' ? 'speechOff' : (await this.microphone.ask()) ? 'allowed' : 'microphoneOff'
+    const reply = await this.helper.ask('askSpeech', {}, askMs)
+    // With no helper there's nobody to ask, and `hear` says it can't.
+    const answer = reply && reply.speech !== 'allowed' ? 'speechOff' : (await this.microphone.ask()) ? 'allowed' : 'microphoneOff'
     watch('speech.permission', { answer, ms: ms() })
     return answer
   }
