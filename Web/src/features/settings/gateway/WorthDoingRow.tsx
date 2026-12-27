@@ -42,9 +42,9 @@ export function worthDoingTitle(checkup: GatewayCheckup, row: WorthDoing): strin
   }
 }
 
-type Tone = 'secondary' | 'needsYou' | 'danger'
+export type Tone = 'secondary' | 'needsYou' | 'danger'
 
-function subtitle(checkup: GatewayCheckup, row: WorthDoing): [string, Tone] | null {
+export function worthDoingLine(checkup: GatewayCheckup, row: WorthDoing): [string, Tone] | null {
   switch (row.kind) {
     case 'notifications': {
       const progress = checkup.pluginProgress
@@ -104,7 +104,7 @@ export function WorthDoingRow({ gateway, row, name }: { gateway: GatewayModel; r
   const [isAsking, setIsAsking] = useState(false)
   const [list, setList] = useState(false)
   const online = checkup.isOnline
-  const line = subtitle(checkup, row)
+  const line = worthDoingLine(checkup, row)
 
   const ask = () => {
     if (row.kind !== 'hermesUpdate') return setConfirms(true)

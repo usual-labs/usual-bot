@@ -1,5 +1,6 @@
 import './src/phone/globals'
 import './src/phone/network'
+import './src/phone/speech'
 import { startRecorder } from './src/watch/recorder'
 import { registerRootComponent } from 'expo'
 import App from './App'

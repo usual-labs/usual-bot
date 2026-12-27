@@ -116,6 +116,32 @@ export function Fact({ label, children, tone = 'ink', mono = false }: { label: s
   )
 }
 
+export type Tone = 'ink' | 'secondary' | 'needsYou' | 'danger'
+
+/** Words under a row's label that aren't always grey: what went wrong, or what waits for you. */
+export function Said({ children, tone = 'secondary' }: { children: ReactNode; tone?: Tone }) {
+  const theme = useTheme()
+  return (
+    <Text style={[styles.detail, { color: tone === 'danger' ? theme.danger : tone === 'needsYou' ? theme.needsYouInk : tone === 'ink' ? theme.ink : theme.secondary }]} accessibilityRole={tone === 'danger' ? 'alert' : 'text'}>
+      {children}
+    </Text>
+  )
+}
+
+export function DoneMark() {
+  const theme = useTheme()
+  return (
+    <View accessible accessibilityLabel="Done">
+      <Symbol name="checkmark" size={17} color={theme.ink} />
+    </View>
+  )
+}
+
+/** One of a few, each a row of its own with what it means. Spread into a group. */
+export function choices<T extends string>({ value, options, onChange }: { value: T; options: Array<{ value: T; label: string; detail: string }>; onChange: (value: T) => void }): ReactNode[] {
+  return options.map((option) => <Row key={option.value} label={option.label} detail={option.detail} isOn={option.value === value} onPress={() => onChange(option.value)} />)
+}
+
 /** Filled to `share` of its width, from 0 to 1. */
 export function Bar({ share, color, height = 6, label, speech }: { share: number; color?: string; height?: number; label?: string; speech?: string }) {
   const theme = useTheme()

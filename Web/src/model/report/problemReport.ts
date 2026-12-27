@@ -186,16 +186,18 @@ export function demoTrace(now: number): TraceLine[] {
 /**
  * What a report says about this page, browser, gateway and connection now, and the last `minutes`
  * of the trace, private details removed. `version` is the gateway's Hermes, once
- * `reportedHermesVersion` has read it.
+ * `reportedHermesVersion` has read it. `place` is what the iPhone says it runs in instead.
  */
-export function problemReport(app: AppModel, code: ErrorCode | null, options: { version?: string | null; minutes?: number; now?: number } = {}): ProblemReport {
+export function problemReport(app: AppModel, code: ErrorCode | null, options: { version?: string | null; minutes?: number; now?: number; place?: Pick<ProblemReport, 'app' | 'browser'> } = {}): ProblemReport {
   const now = options.now ?? Date.now()
   const minutes = options.minutes ?? 5
   const build = app.info.build
   const gateway = app.showsConnect ? null : app.active
   return {
-    app: `Usual Bot for the web ${build.build > 0 ? `${build.version} (${build.build})` : `${build.version} (built locally)`}`,
-    browser: browserLine(),
+    ...(options.place ?? {
+      app: `Usual Bot for the web ${build.build > 0 ? `${build.version} (${build.build})` : `${build.version} (built locally)`}`,
+      browser: browserLine()
+    }),
     gateway: gateway ? gatewayLines(gateway, gateway.isDemo ? '0.23.6' : (options.version ?? gateway.details?.version ?? null)) : null,
     connection: connectionLine(gateway, now),
     errorCode: code,

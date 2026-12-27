@@ -15,9 +15,9 @@ import { useLocation, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { displayAddress } from '@/gateway/errors'
-import { linkStatusText } from '@/gateway/linkStatus'
 import { gatewayName, NewsDot, SignOutDialog, signOutNote } from '@/features/sidebar/GatewayStatusButton'
 import { SettingsActions, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, SettingsValue } from '@/features/settings/parts'
+import { connectionStatus } from '@/features/settings/connectionStatus'
 import { AddPhoneDialog } from '@/features/settings/gateway/AddPhoneDialog'
 import { CheckupSections } from '@/features/settings/gateway/CheckupSections'
 import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesSection'
@@ -30,14 +30,6 @@ import { notificationCenter } from '@/model/notifications/center'
 import { useModel } from '@/model/observable'
 import { useActiveGateway, useApp } from '@/model/react'
 import { isDesktop } from '@/lib/desktop'
-
-/** What the gateway's status row says, as `connectionStatus` words it. */
-export function connectionStatus(gateway: GatewayModel): string {
-  const state = gateway.linkState
-  if (state.kind === 'online') return gateway.details?.isHealthy === false ? 'Connected, some parts need attention' : 'Connected'
-  if (state.kind === 'connecting') return 'Connecting…'
-  return `Offline, retrying… ${linkStatusText(state)}`
-}
 
 export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }) {
   const app = useApp()

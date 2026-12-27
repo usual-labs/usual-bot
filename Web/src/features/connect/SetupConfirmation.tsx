@@ -17,9 +17,9 @@ import {
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 import { type GatewaySetup, gatewaySetups, isUnencrypted, type SetupChoice, setupChoice, setupHost } from '@/model/setup/gatewaySetup'
-import { isDesktop } from '@/lib/desktop'
+import { thisDevice } from '@/lib/desktop'
 
-function title(choice: SetupChoice, host: string): string {
+export function setupTitle(choice: SetupChoice, host: string): string {
   switch (choice.kind) {
     case 'add':
       return `Add ${host}?`
@@ -32,13 +32,13 @@ function title(choice: SetupChoice, host: string): string {
   }
 }
 
-function message(choice: SetupChoice, setup: GatewaySetup): string[] {
+export function setupLines(choice: SetupChoice, setup: GatewaySetup): string[] {
   const address = setup.address
   switch (choice.kind) {
     case 'switchTo':
-      return [isDesktop ? `${address} is already in Usual Bot.` : `${address} is already on this Usual Bot server.`]
+      return [thisDevice ? `${address} is already in Usual Bot.` : `${address} is already on this Usual Bot server.`]
     case 'inUse':
-      return [isDesktop ? `Usual Bot is already connected to ${address}.` : `This page is already connected to ${address}.`]
+      return [thisDevice ? `Usual Bot is already connected to ${address}.` : `This page is already connected to ${address}.`]
     case 'full':
       return ['Usual Bot connects to two gateways at most. Sign out of one in Settings first.']
     case 'add': {
@@ -64,10 +64,10 @@ export function SetupConfirmationHost() {
           {offer && choice && (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle className="[overflow-wrap:anywhere]">{title(choice, setupHost(offer))}</AlertDialogTitle>
+                <AlertDialogTitle className="[overflow-wrap:anywhere]">{setupTitle(choice, setupHost(offer))}</AlertDialogTitle>
                 <AlertDialogDescription asChild>
                   <div className="flex flex-col gap-2 [overflow-wrap:anywhere]">
-                    {message(choice, offer).map((line) => (
+                    {setupLines(choice, offer).map((line) => (
                       <p key={line}>{line}</p>
                     ))}
                   </div>
