@@ -1,0 +1,37 @@
+/**
+ * What Usual Bot Desktop's trials add to the page, over everything (StartHosts.tsx): the log's
+ * watchers that need the app's model, and in the main window its side of the other windows. Loaded
+ * only in the app.
+ */
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { SendToSheet } from '@/features/installed/SendToSheet'
+import { contactPath } from '@/features/shell/routes'
+import { runMainDesk } from '@/features/trials/mainDesk'
+import { desktopTrials } from '@/lib/desktop'
+import { useActiveGateway, useApp } from '@/model/react'
+import type { SharedItem } from '@/model/share/shared'
+import { watchChats } from '@/model/watch/chatWatch'
+import { watchApp } from '@/model/watch/gatewayWatch'
+import { watchVoice } from '@/model/watch/voiceWatch'
+
+export default function DesktopHosts() {
+  const app = useApp()
+  const gateway = useActiveGateway()
+  const navigate = useNavigate()
+  const go = useRef(navigate)
+  useEffect(() => {
+    go.current = navigate
+  })
+  const [shared, setShared] = useState<SharedItem | null>(null)
+
+  useEffect(() => {
+    const stops = [watchApp(app), watchChats(app), watchVoice()]
+    if (desktopTrials?.window === 'main') stops.push(runMainDesk({ bridge: desktopTrials, app, navigate: (path) => void go.current(path), choose: setShared }))
+    return () => stops.forEach((stop) => stop())
+  }, [app])
+
+  // Shared before you signed in, it waits.
+  if (!shared || !gateway) return null
+  return <SendToSheet gateway={gateway} item={shared} open={(id) => void navigate(contactPath(gateway.id, id))} close={() => setShared(null)} />
+}

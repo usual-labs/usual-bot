@@ -1,0 +1,5 @@
+/* The ⌥Space panel and push to talk's pill float on a clear window: only their cards show. */
+.clear-window,
+.clear-window body {
+  background: transparent;
+}

@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import { App } from '@/App'
@@ -7,7 +7,7 @@ import '@/model/profile/ProfileFeatures'
 import { apply as applyAppearance } from '@/theme/appearance'
 // The installable app and Web Push: the service worker, and the browser's install prompt, which comes early.
 import { registerServiceWorker } from '@/features/notifications/pwa'
-import { isDesktop } from '@/lib/desktop'
+import { desktopTrials, isDesktop, isDesktopExtraWindow } from '@/lib/desktop'
 import './styles.css'
 
 applyAppearance()
@@ -25,10 +25,20 @@ document.addEventListener('visibilitychange', markSeen)
 window.addEventListener('focus', markSeen)
 window.addEventListener('blur', markSeen)
 
+// Usual Bot Desktop's log starts with the page; its small windows have a page of their own instead of the chats.
+if (desktopTrials) void import('@/features/trials/watching').then(({ startWatching }) => startWatching(desktopTrials!))
+const DesktopWindow = isDesktopExtraWindow ? lazy(() => import('@/features/trials/DesktopWindow')) : null
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+    {DesktopWindow ? (
+      <Suspense>
+        <DesktopWindow />
+      </Suspense>
+    ) : (
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    )}
   </StrictMode>
 )
