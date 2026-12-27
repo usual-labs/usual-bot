@@ -36,6 +36,8 @@ const none = '__automatic__'
 export interface PickerChoice {
   value: string
   label: string
+  /** Shown, and can't be chosen now. */
+  disabled?: boolean
 }
 
 /** A row with a menu. `value` `""` is the first choice when that one's value is `""`. */
@@ -76,7 +78,7 @@ export function SettingsPicker({
         </SelectTrigger>
         <SelectContent align="end">
           {choices.map((choice) => (
-            <SelectItem key={choice.value || none} value={choice.value || none}>
+            <SelectItem key={choice.value || none} value={choice.value || none} disabled={choice.disabled}>
               {choice.label}
             </SelectItem>
           ))}

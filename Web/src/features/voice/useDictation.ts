@@ -11,6 +11,7 @@ import { profileOf } from '@/model/contact'
 import { useModel } from '@/model/observable'
 import { useGateway } from '@/model/react'
 import { Dictation } from '@/model/voice/dictation'
+import { dictationEars } from '@/model/voice/macSpeech'
 import { voiceServices } from '@/model/voice/services'
 
 /** Held longer than this, letting go of the key stops; a shorter press leaves dictation listening. */
@@ -28,7 +29,7 @@ export function useDictation(options: {
 }): { dictation: Dictation; start: () => void } {
   const { gatewayId, contactId, text, onText, enabled } = options
   const gateway = useGateway(gatewayId)
-  const dictation = useModel(useMemo(() => new Dictation(() => (gateway ? voiceServices(gateway).transcriber : null)), [gateway]))
+  const dictation = useModel(useMemo(() => new Dictation(() => (gateway ? voiceServices(gateway).transcriber : null), undefined, dictationEars), [gateway]))
   const box = useRef({ text, onText })
   box.current.text = text
   box.current.onText = onText

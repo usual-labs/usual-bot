@@ -3,6 +3,7 @@ import { ApiFailure } from '@/api'
 import type { GatewayHTTP } from '@/gateway/http'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { describeError, errorWords } from '@/gateway/errors'
+import { macSpeech } from '@/model/voice/macSpeech'
 import { base64, speechRate } from '@/model/voice/pcm16'
 import { messageBytes, relayPath, RelayClose, type SocketFactory, type SocketLike } from '@/model/screen/socket'
 
@@ -77,20 +78,22 @@ export class GatewayTranscriber {
 
 /**
  * What to tell someone when gateway transcription fails, with the two refusals Hermes gives most in
- * plain words. The web has no speech recognizer of its own to offer instead (docs/agents/web.md ›
- * Not on the web), so unlike the Mac the words don't say "or use On-device".
+ * plain words. A call where the device has ears of its own (`hasOwn`, Usual Bot Desktop) offers Use
+ * On-device beside them, and they say so.
  */
-export function transcriptionProblem(error: unknown, use: SpeechUse = 'dictation'): string {
+export function transcriptionProblem(error: unknown, use: SpeechUse = 'dictation', hasOwn = macSpeech !== null): string {
+  const offersOwn = use === 'call' && hasOwn
   if (use === 'call') {
-    const unreachable = unreachableProblem(error)
+    const unreachable = unreachableProblem(error, hasOwn)
     if (unreachable) return unreachable
   }
   if (error instanceof GatewayHTTPFailure) {
     const detail = failureDetail(error)
-    if (/stt is disabled/i.test(detail)) return 'Speech-to-text is off on this gateway. Turn it on in Hermes to dictate.'
-    if (/no stt provider/i.test(detail)) return 'This gateway has no speech-to-text set up. Set one up in Hermes to dictate.'
+    if (/stt is disabled/i.test(detail)) return offersOwn ? 'Speech-to-text is off. Turn it on in Hermes, or use On-device.' : 'Speech-to-text is off on this gateway. Turn it on in Hermes to dictate.'
+    if (/no stt provider/i.test(detail)) return offersOwn ? 'Hermes has no speech-to-text. Set one up there, or use On-device.' : 'This gateway has no speech-to-text set up. Set one up in Hermes to dictate.'
     // A route this Hermes doesn't have answers FastAPI's plain "Not Found".
     if (error.status === 404 && (!detail || detail === 'Not Found')) {
+      if (offersOwn) return updateForCalls
       return use === 'call' ? 'Update Hermes on your gateway to use voice calls.' : 'Update Hermes on your gateway to use dictation.'
     }
     if (error.status === 413) return 'That recording is too long for the gateway.'
@@ -99,10 +102,13 @@ export function transcriptionProblem(error: unknown, use: SpeechUse = 'dictation
   return `The gateway couldn’t transcribe that. ${describeError(error)}`
 }
 
+/** Said where a call can go on with the device's own speech. */
+export const updateForCalls = 'Update Hermes to use Gateway calls, or use On-device.'
+
 /** A call that loses its gateway says so, rather than the transport's own words. */
-export function unreachableProblem(error: unknown): string | null {
+export function unreachableProblem(error: unknown, hasOwn = macSpeech !== null): string | null {
   if (error instanceof ApiFailure && (error.status === 0 || error.code === 'unreachable' || error.code === 'offline')) {
-    return 'Your gateway isn’t reachable, so the call can’t go on. Try again when it’s back.'
+    return hasOwn ? 'Can’t reach your gateway. Use On-device, or try again when it’s back.' : 'Your gateway isn’t reachable, so the call can’t go on. Try again when it’s back.'
   }
   return null
 }

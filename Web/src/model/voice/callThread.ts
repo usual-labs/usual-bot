@@ -38,9 +38,11 @@ export interface CallEngine extends Observable {
   /** The last 0.7 s of loudness, 0…1, for the dots. */
   readonly levels: readonly number[]
   muted: boolean
-  /** Where your turn is, and what's wrong with hearing it: Gateway calls have it; GPT-Live says its own problems. */
+  /** Where your turn is, and what's wrong with hearing it: Gateway and on-device calls have it; GPT-Live says its own problems. */
   readonly ear?: CallEar
   readonly notice?: CallNotice | null
+  /** The language an on-device call listens for, by name. */
+  readonly hearingLanguage?: string
   start(): Promise<void>
   end(): void
 }

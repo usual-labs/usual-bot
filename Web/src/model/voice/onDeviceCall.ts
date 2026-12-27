@@ -115,7 +115,7 @@ export class OnDeviceCall extends Observable implements CallEngine {
   }
 
   /** The language it listens for, by name. */
-  get hearsIn() {
+  get hearingLanguage() {
     return this.options.speech.languageName(this.speaking.language || null)
   }
 

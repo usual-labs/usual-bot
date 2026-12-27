@@ -2,6 +2,7 @@
 import type { DesktopSpeech, DesktopSpeechLists } from '@shared/desktopSpeech'
 import { desktop } from '@/lib/desktop'
 import { Observable } from '@/model/observable'
+import { voicePreferences } from '@/model/voice/callSettings'
 import type { Heard, OwnHearing, OwnSpeech, SpeechOff } from '@/model/voice/ownSpeech'
 
 export class MacSpeech extends Observable implements OwnSpeech {
@@ -106,3 +107,6 @@ const codeOf = (tag: string) => tag.split(/[-_]/)[0]!.toLowerCase()
 
 /** `null` in a browser, on the phone, and in an app that can't ask macOS for Speech Recognition. */
 export const macSpeech: MacSpeech | null = desktop?.speech ? new MacSpeech(desktop.speech) : null
+
+/** The Mac's ears for dictation and push to talk, while Settings › Voice has them (it does until you choose the gateway's). */
+export const dictationEars = (): OwnSpeech | null => (voicePreferences.dictation === '' ? macSpeech : null)

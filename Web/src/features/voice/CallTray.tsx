@@ -53,11 +53,16 @@ export function CallTray({ session, contact, phone, onEnd }: { session: CallSess
         {line && (
           <div role="alert" className="flex flex-col items-center gap-2.5 border-b border-border px-4 py-3">
             <p className="text-center text-[13px] text-secondary-ink">{line.text}</p>
-            {(line.tryAgain || line.useGateway) && (
+            {(line.tryAgain || line.useGateway || line.useOnDevice) && (
               <div className="flex gap-2">
                 {line.tryAgain && (
                   <Button type="button" size="sm" variant="secondary" onClick={() => void session.restart()}>
                     Try Again
+                  </Button>
+                )}
+                {line.useOnDevice && (
+                  <Button type="button" size="sm" variant="secondary" aria-description="Goes on with this device’s speech" onClick={() => void session.useOnDevice()}>
+                    Use On-device
                   </Button>
                 )}
                 {line.useGateway && (

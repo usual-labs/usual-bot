@@ -2,8 +2,9 @@
  * Port of UsualUI/Settings/VoiceSettings.swift: one voice and one speech-to-text for every Bot, the
  * call engine, and the voice this browser reads aloud with.
  *
- * The web has no speech recognizer of its own (docs/agents/web.md › Not on the web), so there's no
- * On-device choice for dictation or calls: both go through the gateway, and the page says so.
+ * A browser has no speech recognizer of its own (docs/agents/web.md › Not on the web), so there it
+ * has no On-device choice for dictation or calls: both go through the gateway, and the page says
+ * so. Usual Bot Desktop has the Mac's, and the Mac app's choices with it.
  */
 import { Play, Square } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -17,13 +18,15 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { DeviceVoicePicker, SpeechLanguagePicker, useMacSpeech } from '@/features/voice/MacSpeechPickers'
 import { SettingsPicker, SettingsRow, SettingsSection } from '@/features/voice/SettingsParts'
 import { readAloud, stopReadAloud, useReadAloud } from '@/features/voice/readAloud'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
 import { allBotsVoice, type VoiceBot } from '@/model/voice/allBotsVoice'
-import { callEngines, callSpeeds, speedLabel, voiceLanguages, voicePreferences, voicesFor, type CallEngineChoice } from '@/model/voice/callSettings'
+import { callEngines, callSpeeds, ownCallEngines, speedLabel, voiceLanguages, voicePreferences, voicesFor, type CallEngineChoice } from '@/model/voice/callSettings'
+import { macSpeech } from '@/model/voice/macSpeech'
 import { microphoneUnavailable } from '@/model/voice/microphone'
 import { BrowserVoice } from '@/model/voice/readAloud'
 import { dictationProviders, displayProvider, displayVoice, namedBots } from '@/model/voice/voiceConfig'
@@ -52,32 +55,43 @@ export function VoiceSettings() {
   const { readingId } = useReadAloud()
   const matching = voicesFor(preferences.effectiveLanguage, voices)
   const playing = readingId === sampleId
+  const mac = useMacSpeech()
 
   return (
     <div className="flex flex-col gap-6">
       {gateway && <EveryBotsVoice gateway={gateway} />}
 
-      <SettingsSection title="Voice calls" footer="Automatic uses GPT-Live when your gateway has it, otherwise Gateway. Either may cost money.">
-        <SettingsPicker label="Call engine" value={preferences.engine} onChange={(value) => (preferences.engine = value as CallEngineChoice)} choices={callEngines} />
+      <SettingsSection
+        title="Voice calls"
+        footer={mac ? 'Automatic uses GPT-Live when your gateway has it, otherwise On-device.' : 'Automatic uses GPT-Live when your gateway has it, otherwise Gateway. Either may cost money.'}
+      >
+        <SettingsPicker label="Call engine" value={preferences.engine} onChange={(value) => (preferences.engine = value as CallEngineChoice)} choices={mac ? ownCallEngines : callEngines} />
+        {mac && <SpeechLanguagePicker mac={mac} first="Follow System" />}
       </SettingsSection>
 
-      <SettingsSection title={isDesktop ? 'On this Mac' : 'In this browser'} footer={deviceVoiceFooter(voices)}>
-        <SettingsPicker
-          label="Language"
-          value={preferences.language}
-          onChange={(value) => (preferences.language = value)}
-          disabled={!voices.length}
-          choices={[{ value: '', label: isDesktop ? 'Follow System' : 'Follow Browser' }, ...voiceLanguages(voices).map((language) => ({ value: language.tag, label: language.name }))]}
-        />
-        <SettingsPicker
-          label={isDesktop ? 'Device voice' : 'Browser voice'}
-          value={preferences.voice}
-          onChange={(value) => (preferences.voice = value)}
-          disabled={!matching.length}
-          choices={[{ value: '', label: 'Best available' }, ...matching.map((voice) => ({ value: voice.voiceURI, label: voice.localService ? voice.name : `${voice.name} (online)` }))]}
-        />
+      <SettingsSection title={isDesktop ? 'On this Mac' : 'In this browser'} footer={mac ? 'Read Aloud and On-device calls speak with this voice.' : deviceVoiceFooter(voices)}>
+        {mac ? (
+          <DeviceVoicePicker mac={mac} label="Device voice" />
+        ) : (
+          <>
+            <SettingsPicker
+              label="Language"
+              value={preferences.language}
+              onChange={(value) => (preferences.language = value)}
+              disabled={!voices.length}
+              choices={[{ value: '', label: isDesktop ? 'Follow System' : 'Follow Browser' }, ...voiceLanguages(voices).map((language) => ({ value: language.tag, label: language.name }))]}
+            />
+            <SettingsPicker
+              label={isDesktop ? 'Device voice' : 'Browser voice'}
+              value={preferences.voice}
+              onChange={(value) => (preferences.voice = value)}
+              disabled={!matching.length}
+              choices={[{ value: '', label: 'Best available' }, ...matching.map((voice) => ({ value: voice.voiceURI, label: voice.localService ? voice.name : `${voice.name} (online)` }))]}
+            />
+          </>
+        )}
         <SettingsRow label="Sample">
-          <Button type="button" variant="ghost" size="sm" disabled={!BrowserVoice.isAvailable} onClick={() => (playing ? stopReadAloud() : readAloud(sample, sampleId))}>
+          <Button type="button" variant="ghost" size="sm" disabled={!mac && !BrowserVoice.isAvailable} onClick={() => (playing ? stopReadAloud() : readAloud(sample, sampleId))}>
             {playing ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
             {playing ? 'Stop' : 'Play'}
           </Button>
@@ -95,6 +109,9 @@ function deviceVoiceFooter(voices: readonly SpeechSynthesisVoice[]): string {
 
 type Kind = 'voice' | 'dictation'
 
+/** Dictation's first choice in the app: no provider's name, so none can be it. */
+const thisMac = 'this-mac'
+
 /** One choice for every Bot, written to each one's own settings on the gateway. */
 function EveryBotsVoice({ gateway }: { gateway: GatewayModel }) {
   const voice = useModel(allBotsVoice(gateway))
@@ -108,10 +125,13 @@ function EveryBotsVoice({ gateway }: { gateway: GatewayModel }) {
 
   const spoken = voice.spoken?.voice ?? 'en-US-AriaNeural'
   const dictation = voice.dictation ?? ''
-  const automatic = voice.offersAutomaticDictation || dictation === '' ? [{ value: '', label: 'Gateway, Automatic' }] : []
+  const hearsItself = macSpeech !== null && preferences.dictation === ''
+  // In the app a provider's choice waits for the gateway by itself, as this Mac's needs none.
+  const offline = macSpeech !== null && !isOnline
+  const automatic = voice.offersAutomaticDictation || (dictation === '' && !hearsItself) ? [{ value: '', label: 'Gateway, Automatic', disabled: offline }] : []
   const providers = [...new Set([...dictationProviders, ...(dictation ? [dictation] : [])])]
   return (
-    <SettingsSection title="Voice and dictation" footer="Every Bot speaks and hears with these. Your voice goes to your gateway’s speech-to-text, which may cost money.">
+    <SettingsSection title="Voice and dictation" footer={`Every Bot speaks and hears with these.${hearsItself ? '' : ' Your voice goes to your gateway’s speech-to-text, which may cost money.'}`}>
       <SettingsPicker
         label="Voice"
         value={spoken}
@@ -123,11 +143,18 @@ function EveryBotsVoice({ gateway }: { gateway: GatewayModel }) {
       <SettingsPicker label="Speed" value={String(preferences.speed)} onChange={(value) => (preferences.speed = Number(value))} choices={callSpeeds.map((speed) => ({ value: String(speed), label: speedLabel(speed) }))} />
       <SettingsPicker
         label="Dictation"
-        value={dictation}
-        // Automatic can't be written back once a provider is set, so choosing it writes nothing.
-        onChange={(provider) => provider && void voice.setDictation(provider)}
-        disabled={!canWrite}
-        choices={[...automatic, ...providers.map((provider) => ({ value: provider, label: `Gateway, ${displayProvider(provider)}` }))]}
+        value={hearsItself ? thisMac : dictation}
+        onChange={(choice) => {
+          if (macSpeech) preferences.dictation = choice === thisMac ? '' : 'gateway'
+          // Automatic can't be written back once a provider is set, so choosing it writes nothing.
+          if (choice && choice !== thisMac) void voice.setDictation(choice)
+        }}
+        disabled={macSpeech ? voice.writing !== null : !canWrite}
+        choices={[
+          ...(macSpeech ? [{ value: thisMac, label: 'On this Mac' }] : []),
+          ...automatic,
+          ...providers.map((provider) => ({ value: provider, label: `Gateway, ${displayProvider(provider)}`, disabled: offline }))
+        ]}
       />
       <Differs bots={voice.dictationDiffers} kind="dictation" disabled={!canWrite} onUse={() => setConfirming('dictation')} />
       {voice.unread.map((bot) => (

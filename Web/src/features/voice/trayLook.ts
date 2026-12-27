@@ -48,7 +48,8 @@ export function trayLine(session: CallSession): TrayLine | null {
     return { text: session.problem, tryAgain: !wantsSettings, useGateway, useOnDevice: hasOwn && (wantsSettings || engine === 'gateway' || engine === 'gptLive') }
   }
   const notice = session.call?.notice ?? null
-  return notice === null ? null : { text: noticeText(notice), tryAgain: false, useGateway: !hasOwn && engine === 'gptLive', useOnDevice: hasOwn && engine === 'gateway' }
+  if (notice === null) return null
+  return { text: noticeText(notice, session.call?.hearingLanguage), tryAgain: false, useGateway: engine === (hasOwn ? 'onDevice' : 'gptLive'), useOnDevice: hasOwn && engine === 'gateway' }
 }
 
 /** Bars and dots: 4 px wide, 8 px apart. */

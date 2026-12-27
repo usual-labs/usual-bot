@@ -175,7 +175,7 @@ describe('OnDeviceCall', () => {
     speaking.language = 'sv-SE'
     settingsChanged()
     expect(speech.last.options).toEqual({ language: 'sv-SE', onDevice: true })
-    expect(call.hearsIn).toBe('Swedish (Sweden)')
+    expect(call.hearingLanguage).toBe('Swedish (Sweden)')
     const { length } = speech.hearings
     speaking.speed = 2
     settingsChanged()

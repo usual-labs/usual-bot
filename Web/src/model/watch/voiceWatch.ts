@@ -9,6 +9,7 @@ import { DemoCall } from '@/model/voice/demoCall'
 import { Dictation } from '@/model/voice/dictation'
 import { GatewayCall } from '@/model/voice/gatewayCall'
 import { LiveCall } from '@/model/voice/liveCall'
+import { OnDeviceCall } from '@/model/voice/onDeviceCall'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 
 /** Calls and dictation under way: a microphone opened again meanwhile is one that stopped. */
@@ -53,7 +54,7 @@ function watchDictation(dictation: Dictation) {
   const stop = dictation.subscribe(() => {
     const next = dictation.state
     if (next.kind === state) return
-    watch('dictation', { state: next.kind, from: state, ms: all(), words: next.kind === 'failed' || next.kind === 'denied' ? safeWords(next.message) : null })
+    watch('dictation', { state: next.kind, ears: dictation.ears ? 'own' : 'gateway', from: state, ms: all(), words: next.kind === 'failed' || next.kind === 'denied' ? safeWords(next.message) : null })
     state = next.kind
     if (next.kind !== 'idle' && next.kind !== 'failed' && next.kind !== 'denied') return
     end()
@@ -171,6 +172,7 @@ export function watchVoice(): () => void {
     watchPlayer(),
     beforeStart(GatewayCall, (call) => watchPhases(call, 'gateway')),
     beforeStart(LiveCall, (call) => watchPhases(call, 'gpt_live')),
+    beforeStart(OnDeviceCall, (call) => watchPhases(call, 'on_device')),
     beforeStart(DemoCall, (call) => watchPhases(call, 'demo')),
     beforeStart(Dictation, watchDictation)
   ]

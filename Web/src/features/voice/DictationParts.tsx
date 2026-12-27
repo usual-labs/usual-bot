@@ -1,7 +1,7 @@
 /**
  * Port of UsualUI/Thread/DictationControls.swift (`MicButton`, `DictationCancelButton`,
  * `DictationWaveform`), DictationBar.swift's `DictationStatus` and Dictation.swift's
- * `DictationProblem`, for gateway dictation, the only kind on the web.
+ * `DictationProblem`.
  *
  * While you dictate, ✕ takes `+`'s place and Stop the mic's, and Send stays: it stops and sends
  * what you said. A wide page says how long and how loud beside Stop; a phone fills the row with it.
@@ -14,9 +14,10 @@ import { withShortcut } from '@/features/shell/keyboard'
 import { barHeight } from '@/features/voice/waveform'
 import { cn } from '@/lib/utils'
 import { Dictation } from '@/model/voice/dictation'
+import { macSpeech } from '@/model/voice/macSpeech'
 import { noteClock } from '@/model/voice/voiceNoteRecorder'
 
-/** The mic; Stop while it listens, and a spinner while the gateway turns the recording into words. */
+/** The mic; Stop while it listens, and a spinner while the recording turns into words. */
 export function MicButton({ dictation, start, size }: { dictation: Dictation; start: () => void; size: number }) {
   const sending = dictation.sending !== null
   if (dictation.state.kind === 'transcribing' && !sending) {
@@ -30,7 +31,7 @@ export function MicButton({ dictation, start, size }: { dictation: Dictation; st
   return (
     <span className="relative inline-flex">
       <ComposerButton
-        label={stops ? 'Stop dictation' : 'Dictate with your gateway'}
+        label={stops ? 'Stop dictation' : dictation.ears ? 'Dictate' : 'Dictate with your gateway'}
         tip={withShortcut(stops ? 'Stop dictation' : 'Dictate', 'dictate')}
         look={stops ? 'take' : 'plain'}
         size={size}
@@ -145,9 +146,15 @@ function Waveform({ levels, faint, count, height, className }: { levels: readonl
 export function DictationProblem({ dictation }: { dictation: Dictation }) {
   const { state } = dictation
   if (state.kind !== 'denied' && state.kind !== 'failed') return null
+  const off = state.kind === 'denied' ? state.off : undefined
   return (
     <div role="alert" className="flex items-center gap-2.5 px-2 text-[12.5px] leading-snug text-secondary-ink">
       <p className="min-w-0 flex-1 py-1">{state.message}</p>
+      {off && macSpeech && (
+        <Button type="button" size="sm" variant="outline" onClick={() => macSpeech?.openSettings(off)}>
+          Open Settings
+        </Button>
+      )}
       {dictation.retriable && (
         <Button type="button" size="sm" variant="outline" aria-description="Sends the recording to your gateway again" onClick={() => dictation.transcribeAgain()}>
           Try Again

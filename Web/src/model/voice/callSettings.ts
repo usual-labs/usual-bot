@@ -1,26 +1,37 @@
 /**
- * Port of UsualUI/Call/CallSettings.swift: the call's engine, and Read Aloud's voice, speed and
- * language, kept per browser between calls.
+ * Port of UsualUI/Call/CallSettings.swift: the call's engine, who hears dictation, and Read Aloud's
+ * voice, speed and language, kept per browser between calls.
  *
- * The web has no speech recognizer of its own (docs/agents/web.md › Not on the web), so there's
- * no On-device engine: Automatic is GPT-Live when the Bot's gateway is set to it and can run it,
- * and Gateway otherwise. On the phone Automatic never picks Gateway, because Gateway sends your voice
- * off the device and may cost money; on the web that's the only way a call can hear you, and the
- * settings say so.
+ * A browser has no speech recognizer of its own (docs/agents/web.md › Not on the web), so there it
+ * has no On-device engine: Automatic is GPT-Live when the Bot's gateway is set to it and can run it,
+ * and Gateway otherwise. On the phone and in Usual Bot Desktop Automatic never picks Gateway,
+ * because Gateway sends your voice off the device and may cost money; in a browser that's the only
+ * way a call can hear you, and the settings say so.
  */
 import { local } from '@/lib/storage'
 import { Observable } from '@/model/observable'
 import type { VoiceLiveStatus } from '@/model/voice/voiceLive'
 
-/** `''` is Automatic, `apple` the phone's own speech, `gateway` the Bot's own speech-to-text and text-to-speech on Hermes, `gpt-live` OpenAI's full-duplex voice. */
+/** `''` is Automatic, `apple` this device's own speech, `gateway` the Bot's own speech-to-text and text-to-speech on Hermes, `gpt-live` OpenAI's full-duplex voice. */
 export type CallEngineChoice = '' | 'apple' | 'gateway' | 'gpt-live'
 
-/** The web's; the phone has On-device too. */
+/** A browser's. */
 export const callEngines: Array<{ value: CallEngineChoice; label: string }> = [
   { value: '', label: 'Automatic' },
   { value: 'gateway', label: 'Gateway' },
   { value: 'gpt-live', label: 'GPT-Live' }
 ]
+
+/** Where this device can hear and speak by itself, in the Mac app's order. */
+export const ownCallEngines: Array<{ value: CallEngineChoice; label: string }> = [
+  { value: '', label: 'Automatic' },
+  { value: 'apple', label: 'On-device' },
+  { value: 'gateway', label: 'Gateway' },
+  { value: 'gpt-live', label: 'GPT-Live' }
+]
+
+/** Who turns your speech into text in the message box: `''` this device, where it can, or the Bot's own speech-to-text on Hermes. */
+export type DictationEngineChoice = '' | 'gateway'
 
 /** Which engine a call runs on; `unavailable` says why the chosen one can't run, rather than using another. */
 export type CallEngine = { kind: 'onDevice' } | { kind: 'gateway' } | { kind: 'gptLive' } | { kind: 'unavailable'; problem: string }
@@ -44,7 +55,7 @@ export const speedLabel = (value: number) => `${snappedSpeed(value)}×`
 /** `1.25 times`, for a screen reader. */
 export const spokenSpeed = (value: number) => `${snappedSpeed(value)} times`
 
-const keys = { engine: 'callEngine', voice: 'callVoice', speed: 'callSpeed', language: 'callLanguage' } as const
+const keys = { engine: 'callEngine', voice: 'callVoice', speed: 'callSpeed', language: 'callLanguage', dictation: 'dictationEngine' } as const
 
 /** The engine for `choice`, given what the gateway said about GPT-Live (`null`: no answer). `hasOwn`: this device can hear and speak by itself. */
 export function resolveCallEngine(choice: CallEngineChoice, status: VoiceLiveStatus | null, hasOwn = false): CallEngine {
@@ -73,7 +84,16 @@ export class VoicePreferences extends Observable {
     this.changed()
   }
 
-  /** The language Read Aloud speaks, as a BCP 47 tag; `''` follows the browser's. */
+  get dictation(): DictationEngineChoice {
+    return local.get(keys.dictation) === 'gateway' ? 'gateway' : ''
+  }
+
+  set dictation(value: DictationEngineChoice) {
+    local.set(keys.dictation, value || null)
+    this.changed()
+  }
+
+  /** The language Read Aloud speaks and an on-device call hears, as a BCP 47 tag; `''` follows the browser's, or the device's. */
   get language(): string {
     return local.get(keys.language) ?? ''
   }
@@ -85,7 +105,7 @@ export class VoicePreferences extends Observable {
     this.changed()
   }
 
-  /** The chosen voice's `voiceURI`; `''` is the best one for the language. */
+  /** The chosen voice's `voiceURI`, or Apple's identifier for one of the Mac's; `''` is the best one for the language. */
   get voice(): string {
     return local.get(keys.voice) ?? ''
   }

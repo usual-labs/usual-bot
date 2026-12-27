@@ -2,8 +2,9 @@
 import { ApiFailure } from '@/api'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { errorWords, describeError } from '@/gateway/errors'
+import { macSpeech } from '@/model/voice/macSpeech'
 import { decodeDataURL, PCMJoiner } from '@/model/voice/pcm16'
-import { failureDetail, profileQuery, unreachableProblem, type VoiceServiceOptions } from '@/model/voice/transcription'
+import { failureDetail, profileQuery, unreachableProblem, updateForCalls, type VoiceServiceOptions } from '@/model/voice/transcription'
 import { messageBytes, relayPath, RelayClose, type SocketLike } from '@/model/screen/socket'
 
 /** A whole clip of speech, as the gateway's `data:` URL held it. */
@@ -78,13 +79,13 @@ export class GatewaySpeaker {
 }
 
 /** What to tell someone when the gateway can't speak, in the words dictation's failures use. */
-export function speechProblem(error: unknown): string {
-  const unreachable = unreachableProblem(error)
+export function speechProblem(error: unknown, hasOwn = macSpeech !== null): string {
+  const unreachable = unreachableProblem(error, hasOwn)
   if (unreachable) return unreachable
   if (error instanceof GatewayHTTPFailure) {
     const detail = failureDetail(error)
-    if (/no tts provider/i.test(detail)) return 'This gateway has no text-to-speech set up. Set one up in Hermes to talk to your Bots.'
-    if (error.status === 404 && (!detail || detail === 'Not Found')) return 'Update Hermes on your gateway to use voice calls.'
+    if (/no tts provider/i.test(detail)) return hasOwn ? 'Hermes has no text-to-speech. Set one up there, or use On-device.' : 'This gateway has no text-to-speech set up. Set one up in Hermes to talk to your Bots.'
+    if (error.status === 404 && (!detail || detail === 'Not Found')) return hasOwn ? updateForCalls : 'Update Hermes on your gateway to use voice calls.'
     if (detail) return `The gateway couldn’t speak the reply: ${detail}`
   }
   return `The gateway couldn’t speak the reply. ${describeError(error)}`

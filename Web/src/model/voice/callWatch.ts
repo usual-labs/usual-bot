@@ -15,10 +15,11 @@ export type CallEar = 'waiting' | 'hearing' | 'missed'
  */
 export type CallNotice = 'notHeard' | 'noWords' | 'tooNoisy'
 
-/** The line on the call: what's wrong and what to do. */
-export function noticeText(notice: CallNotice): string {
+/** The line on the call: what's wrong and what to do. `hearingLanguage` is the language an on-device call listens for, by name. */
+export function noticeText(notice: CallNotice, hearingLanguage?: string): string {
   switch (notice) {
     case 'notHeard':
+      if (hearingLanguage) return `No words heard in ${hearingLanguage}. Check the language in call settings, or move closer to the microphone.`
       return 'Can’t tell your voice from the room. Speak up or move closer to the microphone.'
     case 'noWords':
       return 'No words heard twice running. Speak up or move closer to the microphone.'
