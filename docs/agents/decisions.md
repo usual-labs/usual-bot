@@ -13,7 +13,7 @@ and the dashboard socket (legacy). Confirm a call against a real gateway before 
   everywhere without a second look for older systems. It also removes a launch failure on iOS 18:
   the iOS 26 SDK links WebKit's Swift library, which iOS 18 doesn't have.
 - **Screens for the setup most people need, a message for the rest.** Connecting, models and
-  keys, messaging apps, the plugin, updates, routines, MCP servers and making, renaming and
+  keys, the plugin, updates, routines, MCP servers and making, renaming and
   deleting Bots have screens. Everything else goes to the main Bot as a message you read before it
   goes (Ask Hermes), so the app doesn't grow a screen for every Hermes setting. Device-local
   preferences belong in Usual Bot.
@@ -2016,51 +2016,6 @@ read at Hermes `2bd378ed1b`.
   `connectors.operation.status` every 2 s: account frames are broadcast without links and the model
   needs no global-event routing. Disconnect removes every live account of that app from the Nous
   Portal, so it says it affects every agent. Hidden when `available` is false or the gate says 4031.
-
-## Messaging apps
-
-- **Dashboard routes, the gateway's own profile.** `/api/messaging/platforms`, `…/{id}/test`,
-  `…/telegram/onboarding/*`, `…/whatsapp/onboarding/*`, `PUT /api/messaging/platforms/telegram` (a
-  @BotFather token) and `/api/pairing*`, read from Hermes `main` (`hermes_cli/web_routers/messaging.py`,
-  `ops.py`). None is told a profile, so each answers for the gateway's own, the main Bot's
-  (`default`); other profiles' messaging apps aren't shown. A 404 or 405 on the list hides the
-  Settings row and the pairing rows.
-- **Telegram's token never reaches the app on the QR path.** Hermes's setup service makes the bot
-  and hands Hermes the token; the app shows the link and its QR, polls every 2 s, then applies
-  with the allowed user IDs (the maker's ID filled in). The @BotFather path sends a token in a
-  `SecureField` to `PUT`, scrubbed from errors, never kept; an unencrypted address asks first,
-  as Apps do.
-- **Apply restarts Hermes** (`_restart_gateway_after`) for both Telegram and WhatsApp, on 0.23 and
-  1.0 alike, so Connect asks first. A refused restart (`restart_busy`: Bots answering) reads as
-  "saved, didn't restart" with Hermes's line; the sheet still turns to connected if Hermes's own
-  config watcher starts it anyway.
-- **The token path doesn't ask.** `PUT /api/messaging/platforms/{id}` never restarts: Hermes
-  0.23.6 and 1.0 start the adapter live (`reconcile-platforms`) and answer `live.applied`/`state`
-  (`hot_served` its twin). Decided from that answer, never the version: applied → Connecting…
-  (`MessagingApps.startingLive`) until the list shows the platform settled (`hasSettled`: any
-  state but none, `pending_restart`, `connecting` or a message-less `retrying`); `platforms.changed`
-  rereads it. Right after a live save Hermes can still list it as `pending_restart`, which is why
-  the override exists. No `live` at all, or `applied` false → "starts when Hermes restarts" with
-  `detail`. The app never restarts Hermes itself.
-- **Catalog platforms** (1.0's `available` rows: official and verified only, not installed here)
-  show under More apps with Install, confirmed, to `POST /api/messaging/catalog/{name}/install`
-  (600 s: it clones and fetches dependencies). A row with `blocked_reason` (lazy installs off)
-  goes to Ask Hermes instead. Hermes's `warnings` show in the page's problem line. `available`
-  decodes on its own, so a changed row shape hides the catalog, not the apps.
-- **Deny is local.** Hermes has no per-request deny, only `clear-pending` for all, and drops a
-  code after an hour. Deny hides that request ID on this device, per gateway, and forgets it once
-  Hermes stops listing it. Requests from before Hermes gave them IDs (code only) aren't shown.
-- **Pairing requests join Waiting on you,** under the main Bot (its messaging apps are the ones
-  asked on), with Approve and Deny in place, in the sidebar, iPhone list, ⌥Space panel and menu
-  bar. No main Bot in the roster, no rows; the page still lists them. They don't notify: the
-  push plugin doesn't send them, and `pairing.changed` arrives only while the app is connected.
-- **Kept current by events.** `pairing.changed` rereads pairing; `platforms.changed` rereads the
-  platforms once Settings has loaded them. Pairing is read each time the link comes up.
-- **Other platforms go through the main Bot.** Their setup needs credentials from elsewhere, so
-  Set up with Hermes opens Ask Hermes on "Connect <app> so I can message my Bots there.", with
-  `hermes gateway setup` for a main Bot that can't change Hermes. Turning a platform on
-  or off, Team Gateway relay links and home channels aren't offered.
-- **Rooms have none.** Messaging apps belong to the gateway's main profile, not to a room.
 
 ## The gateway plugin
 

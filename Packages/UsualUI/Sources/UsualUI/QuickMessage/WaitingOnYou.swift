@@ -2,9 +2,7 @@ import HermesKit
 import SwiftUI
 
 /// Everything across chats and rooms that makes a sidebar dot: approvals answered in place, room
-/// replies to try again, and the rest opening their chat. People asking to message the Bots on a
-/// messaging app come last, under the main Bot, approved or denied in place. The ⌥Space panel
-/// shows it under the message box; the sidebar's "Waiting on you" opens the same rows
+/// replies to try again, and the rest opening their chat. The ⌥Space panel shows it under the message box; the sidebar's "Waiting on you" opens the same rows
 /// (`WaitingSheet`), and the Mac's menu bar lists them too.
 public struct WaitingOnYou: View {
     let model: AppModel
@@ -36,7 +34,7 @@ public struct WaitingOnYou: View {
     }
 
     static func rows(model: AppModel, contacts: [Contact]) -> [WaitingRow.Row] {
-        chatRows(model: model, contacts: contacts) + pairingRows(model)
+        chatRows(model: model, contacts: contacts)
     }
 
     private static func chatRows(model: AppModel, contacts: [Contact]) -> [WaitingRow.Row] {
@@ -108,20 +106,6 @@ public struct WaitingOnYou: View {
         return approvals + retries
     }
 
-    /// Pairing requests (Settings › Gateway › Messaging apps), with the main Bot's face: its
-    /// messaging apps are the ones they asked on. None without a main Bot.
-    @MainActor static func pairingRows(_ model: AppModel) -> [WaitingRow.Row] {
-        guard let bot = model.messagingBot else { return [] }
-        let apps = model.messaging
-        return apps.requests.map { request in
-            WaitingRow.Row(
-                id: "pairing/\(request.id)", contact: bot,
-                title: String(localized: "\(request.displayName) asks to message your Bots"),
-                detail: MessagingText.asked(request, on: apps.name(of: request.platform)),
-                action: .pairing(approve: { Task { await apps.approve(request) } }, deny: { apps.deny(request) }))
-        }
-    }
-
     private static func connectTitle(_ request: ConnectionRequest, _ contact: Contact) -> String {
         if request.isList { return String(localized: "\(contact.name) wants you to connect apps") }
         let names = request.targets.map(\.title).formatted(.list(type: .and))
@@ -136,8 +120,6 @@ public struct WaitingRow: View {
             case approve((ApprovalPrompt.Choice) -> Void)
             /// A room reply that stopped partway, started again here.
             case retry(() -> Void)
-            /// Someone asking to message the Bots on a messaging app, let in or turned down here.
-            case pairing(approve: () -> Void, deny: () -> Void)
             /// Anything else, answered in its chat.
             case open
         }
@@ -217,13 +199,6 @@ public struct WaitingRow: View {
             case .retry(let retry):
                 Button("Open") { openChat(row.contact.id) }.buttonStyle(.clickable(.bordered))
                 Button("Try Again", action: retry).buttonStyle(.inkProminent)
-                    .disabled(!online)
-            case .pairing(let approve, let deny):
-                Button("Deny", action: deny).buttonStyle(.clickable(.bordered))
-                    .tip("Hides the request. Hermes drops it after an hour.")
-                    .disabled(!online)
-                Button("Approve", action: approve).buttonStyle(.inkProminent)
-                    .tip("Lets them message your Bots on that app.")
                     .disabled(!online)
             case .open:
                 Button("Open") { openChat(row.contact.id) }.buttonStyle(.inkProminent)
