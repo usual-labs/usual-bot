@@ -138,7 +138,14 @@ function Canvas({ screen, rfb, name }: { screen: BotScreen; rfb: React.RefObject
   useEffect(() => {
     const element = host.current
     if (!element || !socket) return
-    const client = new RFB(element, socket, { shared: true })
+    let client: RFB
+    try {
+      client = new RFB(element, socket, { shared: true })
+    } catch (error) {
+      // Thrown on from here it would take the whole page down.
+      console.error('[usual-bot] The computer’s screen couldn’t start', error)
+      return screen.streamRefused('')
+    }
     client.scaleViewport = true
     client.resizeSession = false
     client.background = 'transparent'

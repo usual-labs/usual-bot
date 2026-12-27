@@ -124,22 +124,26 @@ export function watchPage(): () => void {
   return () => stops.forEach((stop) => stop())
 }
 
-/** The other sockets than the gateway's own (`watchLink` has that one): speech, a Bot's screen, a terminal. */
+/**
+ * The other sockets than the gateway's own (`watchLink` has that one): speech, a Bot's screen, a
+ * terminal. Each stays the browser's own socket: noVNC refuses one of a subclass.
+ */
 export function watchSockets(): () => void {
   const Real = window.WebSocket
-  class Watched extends Real {
-    constructor(address: string | URL, protocols?: string | string[]) {
-      super(address, protocols)
+  const Watched = new Proxy(Real, {
+    construct(_, [address, protocols]: [string | URL, (string | string[])?]) {
+      const socket = protocols === undefined ? new Real(address) : new Real(address, protocols)
       const what = requestShape(new URL(address, location.href).href, location.origin)
       const ms = stopwatch()
       let opened = false
-      this.addEventListener('open', () => {
+      socket.addEventListener('open', () => {
         opened = true
         watch('socket.opened', { what, ms: ms() })
       })
-      this.addEventListener('close', (event) => watch('socket.closed', { what, code: event.code, clean: event.wasClean, opened, ms: ms() }))
+      socket.addEventListener('close', (event) => watch('socket.closed', { what, code: event.code, clean: event.wasClean, opened, ms: ms() }))
+      return socket
     }
-  }
+  })
   window.WebSocket = Watched
   return () => {
     if (window.WebSocket === Watched) window.WebSocket = Real
