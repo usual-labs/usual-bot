@@ -323,7 +323,7 @@ function useChatActions(gateway: GatewayModel, contact: Contact, thread: ChatThr
       undo: () => composer().undo(thread),
       markUnread: (item) => gateway.markUnread(contact, thread.readableItems().find((readable) => readable.id === item.id) ?? null),
       pins: messagePins(gateway, contact.id, (item) => (item.content.kind === 'user' ? 'You' : name)),
-      copyLink: (item) => copyChatLink(gateway.id, contact.id, item)
+      copyLink: (item) => copyChatLink(gateway, contact.id, item)
     }
     // `decides` stands for what the menu's choices read from the chat.
     // eslint-disable-next-line react-hooks/exhaustive-deps

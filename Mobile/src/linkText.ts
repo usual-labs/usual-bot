@@ -3,7 +3,7 @@
  * carries goes in the message box, for you to read and send. A copied link holds IDs, never words.
  */
 import * as Crypto from 'expo-crypto'
-import { linkedMessage, type MessageRef } from '@/features/shell/messageRef'
+import { linkedMessage, type MessageRef } from '@/model/links/messageRef'
 
 /** The scheme iOS gives this app. */
 export const scheme = 'usualbottrial'

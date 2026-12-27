@@ -35,6 +35,7 @@ const trials: DesktopTrials = {
   allow: (permission) => ipcRenderer.invoke('desktop:allow', permission),
   open: (path) => ipcRenderer.send('desktop:open', path),
   onOpen: (handler) => listen('desktop:open', handler),
+  onLink: (handler) => listen('desktop:link', handler),
   quickKey: {
     read: () => ipcRenderer.invoke('desktop:quick-key'),
     change: (change) => ipcRenderer.invoke('desktop:quick-key-change', change)
@@ -51,6 +52,10 @@ const trials: DesktopTrials = {
   },
   setGlance: (glance) => ipcRenderer.send('desktop:glance', glance),
   onAnswer: (handler) => listen('desktop:answer', handler),
+  setRoster: (roster) => ipcRenderer.send('desktop:roster', roster),
+  setPictures: (pictures) => ipcRenderer.send('desktop:pictures', pictures),
+  onAsk: (handler) => listen('desktop:ask', handler),
+  answerAsk: (id, answer) => ipcRenderer.send('desktop:asked', { id, answer }),
   onIncoming: (handler) => {
     const stop = listen('desktop:incoming', handler)
     ipcRenderer.send('desktop:incoming-ready')

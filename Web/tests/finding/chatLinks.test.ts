@@ -1,7 +1,7 @@
 /** Ports of HermesKit's ChatLinkTests for the page's own links, and of PR #167's count of new messages below. */
 import { describe, expect, it } from 'vitest'
 import { chatLink } from '@/features/shell/chatLinks'
-import { linkedMessage, messageRefItemId, messageRefOf } from '@/features/shell/messageRef'
+import { linkedMessage, messageRefItemId, messageRefOf } from '@/model/links/messageRef'
 import { NewBelowCounter, newMessagesText, receivedCount } from '@/features/thread/NewMessagesPill'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
 

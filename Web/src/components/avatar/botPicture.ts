@@ -15,13 +15,13 @@ export function pictureLook(): string {
   return typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue('--pane').trim()
 }
 
-export function drawBotPicture(bot: Contact, own: string | null): Promise<string | null> {
-  const pane = pictureLook()
+export function drawBotPicture(bot: Contact, own: string | null, pane = pictureLook()): Promise<string | null> {
   const key = [bot.id, bot.tint, pane, own ?? ''].join('\n')
   const known = kept.get(key)
   if (known) return known
-  // Pictures are large keys: a Bot's old look goes with its new one.
-  for (const old of kept.keys()) if (old.startsWith(`${bot.id}\n`)) kept.delete(old)
+  // Pictures are large keys: a Bot's old looks go with its new one, but for light's and dark's.
+  const olds = [...kept.keys()].filter((old) => old.startsWith(`${bot.id}\n`))
+  for (const old of olds.slice(0, -1)) kept.delete(old)
   const drawing = draw(bot, own, pane).catch(() => null)
   kept.set(key, drawing)
   return drawing

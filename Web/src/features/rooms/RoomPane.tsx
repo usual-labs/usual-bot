@@ -343,7 +343,7 @@ function useRoomActions(gateway: GatewayModel, contact: Contact, room: RoomThrea
       undo: () => {},
       markUnread: null,
       pins: messagePins(gateway, contact.id, (item) => (item.content.kind === 'member' ? sender(item).author : item.content.kind === 'user' ? 'You' : contact.name)),
-      copyLink: (item) => copyChatLink(gateway.id, contact.id, item)
+      copyLink: (item) => copyChatLink(gateway, contact.id, item)
     }
   }, [gateway, contact, room, agents])
 }

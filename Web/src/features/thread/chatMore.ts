@@ -18,7 +18,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 
 /** Open in New Window (wide only), Copy Link and Export Chat (Bot Chats only): `ChatCopyItems`. */
 export function chatCopyEntries(shell: ShellUI, gateway: GatewayModel, contact: Contact, thread: ChatThread | null): MenuEntry[] {
-  const entries: MenuEntry[] = [...chatLinkEntries(gateway.id, contact.id)]
+  const entries: MenuEntry[] = [...chatLinkEntries(gateway, contact.id)]
   if (contact.kind === 'agent' && offersExport(gateway, thread)) {
     entries.push({ kind: 'item', label: 'Export Chat', icon: Share, onSelect: () => askExportChat(shell, gateway, contact, thread) })
   }
@@ -86,6 +86,6 @@ export function paletteChatActions(
   }
   if (finder) actions.push({ id: 'find-in-chat', title: findTitle(contact), icon: Search, keys: options.findKeys, run: () => openAfterMenu(finder) })
   if (options.wide) actions.push({ id: 'open-window', title: 'Open in New Window', icon: AppWindow, run: () => openChatWindow(gateway.id, contact.id) })
-  actions.push({ id: 'copy-link', title: contact.kind === 'room' ? 'Copy Link to Room' : 'Copy Link to Chat', icon: Link, run: () => copyChatLink(gateway.id, contact.id) })
+  actions.push({ id: 'copy-link', title: contact.kind === 'room' ? 'Copy Link to Room' : 'Copy Link to Chat', icon: Link, run: () => copyChatLink(gateway, contact.id) })
   return actions
 }

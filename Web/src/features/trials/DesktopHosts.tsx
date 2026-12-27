@@ -25,16 +25,16 @@ export default function DesktopHosts() {
   useEffect(() => {
     go.current = navigate
   })
-  const [shared, setShared] = useState<SharedItem | null>(null)
+  const [shared, setShared] = useState<{ item: SharedItem; problem?: string } | null>(null)
 
   useEffect(() => {
     pushToTalkChoices.lastRecipient = quickRecipient.get
     const stops = [watchApp(app), watchChats(app), watchVoice()]
-    if (desktopTrials?.window === 'main') stops.push(runMainDesk({ bridge: desktopTrials, app, navigate: (path) => void go.current(path), choose: setShared }))
+    if (desktopTrials?.window === 'main') stops.push(runMainDesk({ bridge: desktopTrials, app, navigate: (path) => void go.current(path), choose: (item, problem) => setShared({ item, problem }) }))
     return () => stops.forEach((stop) => stop())
   }, [app])
 
   // Shared before you signed in, it waits.
   if (!shared || !gateway) return null
-  return <SendToSheet gateway={gateway} item={shared} open={(id) => void navigate(contactPath(gateway.id, id))} close={() => setShared(null)} />
+  return <SendToSheet gateway={gateway} item={shared.item} why={shared.problem} open={(id) => void navigate(contactPath(gateway.id, id))} close={() => setShared(null)} />
 }

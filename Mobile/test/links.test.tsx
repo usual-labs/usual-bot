@@ -1,8 +1,11 @@
 import '../src/phone/globals'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import type { AppModel } from '@/model/AppModel'
+import { Linking } from 'react-native'
 import App from '../App'
 import { startDemo } from '../src/brain'
+import { openLink as tapLink } from '../src/chat/linkLook'
+import { withAppLinks } from '../src/chat/Words'
 import { openLink } from '../src/links'
 import { chatLinkText, linkTag, readLink } from '../src/linkText'
 import { chatOnScreen, navigation } from '../src/navigation'
@@ -17,6 +20,14 @@ describe('what a link asks for', () => {
     expect(readLink('usualbottrial://waiting')).toEqual({ kind: 'waiting' })
     expect(readLink('usualbottrial://setup?address=https%3A%2F%2Fhermes.example.com&name=Home')).toEqual({ kind: 'setup', address: 'https://hermes.example.com', name: 'Home' })
     for (const other of ['usualbottrial://setup', 'usualbottrial://chat', 'usualbottrial://else', 'https://chat/forge', 'not a link']) expect(readLink(other)).toBeNull()
+  })
+
+  it('is found in a reply’s words, and opens here', () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue()
+    expect(withAppLinks('See usualbot://chat/forge. Not `usualbot://new`, [this](usualbot://waiting) or usualbot://else')).toBe('See <usualbot://chat/forge>. Not `usualbot://new`, [this](usualbot://waiting) or usualbot://else')
+    tapLink('usualbot://chat/forge')
+    expect(open).toHaveBeenCalledWith('usualbottrial://chat/forge')
+    open.mockRestore()
   })
 
   it('reads back the link it writes, and puts at most so much in the box', () => {

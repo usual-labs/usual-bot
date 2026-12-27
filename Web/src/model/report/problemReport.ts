@@ -10,6 +10,7 @@
 import type { DesktopAbout } from '@shared/desktop'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { otherPages } from '@/model/gateway/otherPages'
 import { parseGatewayStatus } from '@/model/gatewayStatus'
 import { deviceNameFrom, isStandalone } from '@/model/notifications/platform'
 import { UsualPlugin } from '@/model/plugin'
@@ -124,7 +125,9 @@ function versionNumbers(version: string | null | undefined): string | null {
 /** The browser in general terms. */
 function browserLine(): string {
   if (typeof navigator === 'undefined') return 'A browser'
-  const layout = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 699.98px)').matches ? 'phone layout' : 'wide layout'
+  const isNarrow = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 699.98px)').matches
+  // A chat's own window is laid out as the wide page at any width.
+  const layout = otherPages.isOwn ? 'a chat’s own window' : isNarrow ? 'phone layout' : 'wide layout'
   if (isDesktop) return `Usual Bot Desktop, ${layout}`
   const kind = deviceNameFrom(navigator.userAgent, navigator.maxTouchPoints)
   const where = isStandalone() ? 'installed as an app' : 'in a tab'

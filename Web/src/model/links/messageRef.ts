@@ -1,10 +1,13 @@
-/** The message a link names (`chatLinks.ts`): what the link carries for it, and finding it again. */
+/**
+ * Port of HermesKit/Stores/ChatLink.swift's `MessageRef`: which message a copied link names. The
+ * gateway's row for it, or, for one that arrived live and has no row here yet, when it was said
+ * (ms). Item IDs start again each time a chat loads, so neither is one.
+ */
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 
-/** Which message a link names: the gateway's row for it, or, for one that arrived live and has no row here yet, when it was said (ms). Item IDs start again each time a chat loads, so neither is one. */
 export type MessageRef = { kind: 'row'; row: number } | { kind: 'time'; at: number }
 
-/** How far apart this browser's time for a live message and the gateway's time for it after a reload can be, and still be the same message. */
+/** How far apart this device's time for a live message and the gateway's time for it after a reload can be, and still be the same message. */
 export const timeSlackMs = 90_000
 
 /** A message a link can name: what you, a Bot, a room member, a routine or a background task said; not tool lines or notices. */

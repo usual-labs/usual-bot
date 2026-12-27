@@ -19,6 +19,7 @@ import { native } from '../../modules/phone-parts'
 import { Files } from '../files/source'
 import { showSheet } from '../kit/Menu'
 import { icon } from '../kit/symbols'
+import { scheme } from '../linkText'
 import type { Theme } from '../theme'
 
 GatewayStore.onWipe((gateway) => trackedLinks.forget(gateway))
@@ -123,7 +124,8 @@ export const useLinkIcons = (): LinkIcons => useModel(linkIcons)
 
 export function openLink(url: string) {
   const link = safeLink(url)
-  if (link) void Linking.openURL(link)
+  // A link to the app itself opens here, whichever Usual Bot has its type.
+  if (link) void Linking.openURL(link.replace(/^usualbot(?:desktop)?:/i, `${scheme}:`))
 }
 
 export function holdLink(url: string) {

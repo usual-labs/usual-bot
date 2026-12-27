@@ -88,7 +88,7 @@ jobs:
               | grep -Ev '^docs/|\.md$|^\.github/(ISSUE_TEMPLATE|triage)/|^\.github/CODEOWNERS$|^LICENSE' \
               || true)
             read_by_web=$(printf '%s\n' "$code" \
-              | grep -E '^Web/|^Desktop/|^\.dockerignore$|^\.github/workflows/ci\.yml$|^scripts/(check|low-priority)\.sh$|^scripts/[^/]*\.mjs$|^Config/Shared\.xcconfig$|^Packages/UsualUI/Sources/UsualUI/Resources/|^Packages/HermesKit/Tests/HermesKitTests/Fixtures/|^Integrations/usual-bot/' \
+              | grep -E '^Web/|^Desktop/|^\.dockerignore$|^\.github/workflows/ci\.yml$|^scripts/(check|low-priority)\.sh$|^scripts/[^/]*\.mjs$|^scripts/fixtures/|^Config/Shared\.xcconfig$|^Packages/UsualUI/Sources/UsualUI/Resources/|^Packages/HermesKit/Tests/HermesKitTests/Fixtures/|^Integrations/usual-bot/' \
               || true)
             [ -n "$read_by_web" ] || web=false
             apple=$(printf '%s\n' "$code" | grep -Ev '^Web/|^Desktop/|^\.dockerignore$' || true)

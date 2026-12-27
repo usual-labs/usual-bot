@@ -1,4 +1,4 @@
-import type { MessageRef } from '@/features/shell/messageRef'
+import type { MessageRef } from '@/model/links/messageRef'
 
 /** A file on the gateway, by path. */
 export interface GatewayFile {

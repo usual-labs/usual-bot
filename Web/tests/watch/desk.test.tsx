@@ -10,6 +10,7 @@ import { type FromMain, openDesk } from '@/features/trials/desk'
 import { runMainDesk, savedRuns } from '@/features/trials/mainDesk'
 import { cycled, QuickPanel } from '@/features/trials/QuickPanel'
 import { resultsText } from '@/features/trials/results'
+import { deliverShared } from '@/features/trials/sharedDelivery'
 import { TrialsWindow } from '@/features/trials/TrialsWindow'
 import type { AppModel } from '@/model/AppModel'
 import { Observable } from '@/model/observable'
@@ -18,7 +19,7 @@ import { sidebarWaitingRows } from '@/model/sidebar/waiting'
 import { macTrials } from '@/model/watch/macTrials'
 import { noMeasures } from '@/model/watch/trials'
 import type { AppInfo } from '@shared/api'
-import type { DesktopGlance, DesktopGrab, DesktopIncoming, DesktopTrials } from '@shared/desktopTrials'
+import type { DesktopAsk, DesktopGlance, DesktopGrab, DesktopIncoming, DesktopRoster, DesktopTrials } from '@shared/desktopTrials'
 import { until } from '../chat/gateway'
 
 class NoApp extends Observable {
@@ -46,9 +47,11 @@ function fakeBridge(window: DesktopTrials['window'] = 'main') {
     onIncoming: on('incoming'),
     onTalk: on('talk'),
     onAnswer: on('answer'),
+    onAsk: on('ask'),
+    answerAsk: (_id: string, answer: unknown) => void did.push(['answerAsk', answer]),
     onPanel: on('panel'),
     onUpdate: on('update'),
-    ...Object.fromEntries(['writeRuns', 'setRunning', 'setGlance', 'setTalking', 'open', 'closePanel', 'sizePanel', 'panelDrawn', 'showLog'].map((name) => [name, (value: unknown) => did.push([name, value])]))
+    ...Object.fromEntries(['writeRuns', 'setRunning', 'setGlance', 'setRoster', 'setPictures', 'setTalking', 'open', 'closePanel', 'sizePanel', 'panelDrawn', 'showLog'].map((name) => [name, (value: unknown) => did.push([name, value])]))
   } as unknown as DesktopTrials
   return { bridge, did, last: (name: string) => did.findLast(([what]) => what === name)?.[1], fire: (name: string, value?: unknown) => handlers[name]?.(value as never) }
 }
@@ -60,7 +63,13 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
-function startDesk(choose: (item: unknown) => void = () => undefined) {
+const idle = (app: AppModel) =>
+  app.active!.orderedContacts.find((contact) => {
+    const thread = contact.kind === 'agent' ? app.active!.thread(contact) : null
+    return thread?.canSend && !thread.state.isRunning && thread.queue.length === 0 && !thread.questionTheBoxAnswers
+  })!
+
+function startDesk(choose: (item: unknown, problem?: string) => void = () => undefined) {
   const app = createDemoApp(info, new URLSearchParams())
   app.start()
   const fake = fakeBridge()
@@ -112,13 +121,62 @@ describe('the main window’s side', () => {
 
   it('has you choose who a share is for, and brings the window forward', () => {
     const chosen: unknown[] = []
-    const { fire, did } = startDesk((item) => chosen.push(item))
-    const item: DesktopIncoming = { from: 'share', text: 'A page', files: [{ name: 'a.txt', data: new Uint8Array([1]) }], bot: null }
+    const { fire, did } = startDesk((item, problem) => chosen.push([item, problem]))
+    const item: DesktopIncoming = { text: 'A page', files: [{ name: 'a.txt', data: new Uint8Array([1]) }], to: null }
     fire('incoming', item)
-    expect(chosen).toMatchObject([{ text: 'A page', files: [{ name: 'a.txt' }] }])
+    expect(chosen).toMatchObject([[{ text: 'A page', files: [{ name: 'a.txt' }] }, undefined]])
     expect(did.some(([what]) => what === 'open')).toBe(true)
-    fire('incoming', { ...item, from: 'shortcut', bot: 'No such Bot' })
-    expect(chosen).toHaveLength(2)
+    fire('incoming', { ...item, to: { chat: 'scout', name: 'Scout', gateway: 'demo-home' } })
+    expect(chosen[1]).toMatchObject([{}, 'Scout isn’t on this gateway, so it wasn’t sent. Pick a chat for it.'])
+  })
+
+  it('sends a share to the chat picked in the Share menu, with the app where it is', async () => {
+    const { fire, did, app } = startDesk()
+    const bot = idle(app)
+    fire('incoming', { text: 'A page', files: [], to: { chat: bot.id, name: bot.name, gateway: 'demo-work' } })
+    await until(() => app.active!.thread(bot).state.items.some(({ content }) => content.kind === 'user' && content.text === 'A page'), 'the share')
+    expect(did.some(([what]) => what === 'open')).toBe(false)
+    // Behind its reply now, and never an answer to a question.
+    fire('incoming', { text: 'Another', files: [], to: { chat: bot.id, name: bot.name, gateway: 'demo-work' } })
+    await until(() => app.active!.thread(bot).queue.some(({ text }) => text === 'Another'), 'the next share')
+  })
+
+  it('leaves a share in the message box when it can’t go', async () => {
+    const { app } = startDesk()
+    const opened: string[] = []
+    const files = [{ name: 'a.txt', data: new Uint8Array([1]) }]
+    await deliverShared({ text: 'A page', files, to: { chat: 'room:launch', name: 'Launch crew', gateway: 'demo-work' } }, { app, choose: () => undefined, open: (path) => opened.push(path) }, '/', 0)
+    expect(app.active!.drafts.text('room:launch')).toBe('A page')
+    expect(opened).toEqual(['/g/demo-work/r/launch'])
+  })
+
+  it('tells the extensions who there is, the ones you message most first', async () => {
+    const { last, app } = startDesk()
+    const bot = idle(app)
+    await until(() => last('setRoster') !== undefined, 'the list')
+    const roster = last('setRoster') as DesktopRoster
+    expect(roster).toMatchObject({ signedIn: true, gateway: 'demo-work', gatewayName: 'Work' })
+    expect(roster.chats.map(({ id }) => id)).toEqual(app.active!.orderedContacts.map(({ id }) => id))
+    expect(roster.chats.every(({ tint }) => /^#[0-9a-f]{6}$/.test(tint))).toBe(true)
+    app.active!.thread(bot).send('Hello')
+    await until(() => (last('setRoster') as DesktopRoster).often[0] === bot.id, 'the Bot to come first')
+  })
+
+  it('answers Shortcuts, in words to show', async () => {
+    const { fire, last, app, did } = startDesk()
+    const bot = idle(app)
+    const ask = async (more: Partial<DesktopAsk>) => {
+      const before = did.length
+      fire('ask', { id: 'a1', do: 'message', gateway: null, chat: bot.id, text: 'Hello', routine: '', until: Date.now() + 10_000, ...more })
+      await until(() => did.slice(before).some(([what]) => what === 'answerAsk'), 'an answer')
+      return last('answerAsk')
+    }
+    expect(await ask({})).toEqual({ words: `Sent to ${bot.name}.` })
+    expect(await ask({ gateway: 'demo-home', chat: 'scout' })).toEqual({ problem: 'That’s on your other gateway, Home. Switch to it, then try again. Nothing was sent.' })
+    expect(await ask({ do: 'open' })).toEqual({ words: '' })
+    expect(last('open')).toBe(`/g/demo-work/c/${bot.id}`)
+    expect(await ask({ do: 'call', chat: 'room:launch' })).toEqual({ problem: 'Launch crew is a room. Choose a Bot for this.' })
+    expect(await ask({ do: 'routines' })).toMatchObject({ routines: expect.arrayContaining([expect.objectContaining({ botName: expect.any(String) })]) })
   })
 })
 

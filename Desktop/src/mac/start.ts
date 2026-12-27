@@ -10,6 +10,7 @@ import { Extras } from './extras.js'
 import { glanceFrom, noGlance, widgetGlance } from './glance.js'
 import { Grabs } from './grabs.js'
 import { Helper } from './helper.js'
+import type { LinkQueue } from './incoming.js'
 import { talkKeyLabels } from './holdTimer.js'
 import { readLockOwner, startLock } from './lockDesk.js'
 import type { Sealer } from './lockFile.js'
@@ -35,6 +36,7 @@ export interface MacOptions {
   preload: string
   /** Where the app lock's setting is kept, sealed with the Keychain; `null` for the demo and the smoke test. */
   lock: { path: string; keychain: Sealer | null }
+  links: LinkQueue
   trials: () => TrialsDesk | null
   quiet: boolean
 }
@@ -83,7 +85,7 @@ export function startMac(options: MacOptions): MacParts {
     // `/` is wherever you were.
     if (path !== '/') windows.mainContents?.send('desktop:open', path)
   }
-  const extras = new Extras(ipc, options.bundled, helper, () => windows.mainContents, openPath)
+  const extras = new Extras(ipc, options.bundled, helper, () => windows.mainContents, options.links, { openPath, panel: () => panel.show() })
 
   ipc.on('desktop:open', (path) => typeof path === 'string' && openPath(path))
 

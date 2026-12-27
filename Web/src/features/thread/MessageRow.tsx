@@ -11,6 +11,7 @@ import { ContextMenuEntries, type MenuEntry, separator } from '@/components/menu
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { hasSpokenWords } from '@/model/voice/spokenReply'
 import { readAloud, stopReadAloud, useReadAloud } from '@/features/voice/readAloud'
+import { openOwnLink } from '@/features/shell/appLinks'
 import { useShell } from '@/features/shell/ShellContext'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { cn } from '@/lib/utils'
@@ -32,7 +33,7 @@ export function selectionIn(element: HTMLElement | null): string {
 function linkEntries(href: string | null): MenuEntry[] {
   if (!href) return []
   return [
-    { kind: 'item', label: 'Open Link', icon: ExternalLink, onSelect: () => window.open(href, '_blank', 'noopener,noreferrer') },
+    { kind: 'item', label: 'Open Link', icon: ExternalLink, onSelect: () => void (openOwnLink(href, 'message') || window.open(href, '_blank', 'noopener,noreferrer')) },
     { kind: 'item', label: 'Copy Link', icon: LinkIcon, onSelect: () => void navigator.clipboard?.writeText(href).then(() => announce('Copied')) },
     separator
   ]

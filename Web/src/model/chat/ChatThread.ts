@@ -439,6 +439,7 @@ export class ChatThread extends Observable {
   /** You sent a message here. */
   noteSent() {
     this.sends += 1
+    this.context.sent?.()
   }
 
   /** A voice call in this chat came up and lasted `seconds`: its line in the chat, which only this browser keeps. */

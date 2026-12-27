@@ -15,6 +15,7 @@ import { openFrontDoor } from './frontDoor.js'
 import { PageIPC } from './fromPage.js'
 import { startHandOff } from './handOff.js'
 import { Keychain } from './keychain.js'
+import { LinkQueue } from './mac/incoming.js'
 import { startMac } from './mac/start.js'
 import { MenuBar } from './menu.js'
 import { recentPages } from './pageAddress.js'
@@ -47,10 +48,16 @@ if (!app.requestSingleInstanceLock()) {
   // leaves none in ~/Library.
   const logs = launch.dataDir ? join(launch.dataDir, 'Logs') : join(homedir(), 'Library', 'Logs', 'Usual Bot Desktop', ...(launch.demo ? ['Demo'] : []))
   const settings = new SettingsFile(join(app.getPath('userData'), 'desktop.json'))
-  void run(startLog(logs, recordsNow(settings)), settings)
+  // Now, not once it's ready: macOS hands over the link that started the app while it starts.
+  const links = new LinkQueue()
+  app.on('open-url', (event, link) => {
+    event.preventDefault()
+    links.came(link)
+  })
+  void run(startLog(logs, recordsNow(settings)), settings, links)
 }
 
-async function run(log: LogFile, settings: SettingsFile) {
+async function run(log: LogFile, settings: SettingsFile, links: LinkQueue) {
   // Out of the Dock and never in front: the smoke test runs while you work.
   if (launch.hidden) app.dock?.hide()
   await app.whenReady()
@@ -111,7 +118,7 @@ async function run(log: LogFile, settings: SettingsFile) {
   startPageLog(ipc, log, (contents) => all.kindOf(contents), () => all.mainContents)
   startDiagnostics({ ipc, log, settings, windows: () => windows.current })
   let trials: TrialsDesk | null = null
-  const mac = startMac({ windows: all, settings, ipc, bundled, origin: door.origin, preload, lock: { path: join(app.getPath('userData'), 'lock.json'), keychain }, trials: () => trials, quiet: launch.hidden })
+  const mac = startMac({ windows: all, settings, ipc, bundled, origin: door.origin, preload, lock: { path: join(app.getPath('userData'), 'lock.json'), keychain }, links, trials: () => trials, quiet: launch.hidden })
   trials = new TrialsDesk(ipc, new RunsFile(join(app.getPath('userData'), 'trials.json')), () => all.mainContents, mac.refresh, !launch.hidden)
   const updates = new Updates(
     ipc,

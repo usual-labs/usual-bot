@@ -180,6 +180,7 @@ export class RoomThread extends RoomThreadSettings {
   /** You sent a message here. */
   noteSent() {
     this.sends += 1
+    this.context.sent?.()
   }
 
   markViewed() {

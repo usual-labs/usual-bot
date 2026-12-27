@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { AskHermesHost } from '@/features/askHermes/AskHermesSheet'
 import { NotificationHost } from '@/features/notifications/NotificationHost'
+import { AppLinksHost } from '@/features/shell/appLinks'
 import { ChatArea } from '@/features/shell/ChatArea'
 import { openInMain } from '@/features/shell/ownWindows'
 import { useOwnWindowCommands } from '@/features/shell/menuCommands'
@@ -97,6 +98,7 @@ function Window({ app, gateway, contactId }: { app: AppModel; gateway: GatewayMo
       </div>
       <ShellOverlays route={route} gatewayId={gateway.id} />
       <NotificationHost />
+      <AppLinksHost gateway={gateway} />
       <PushToTalkHost />
       <AskHermesHost />
       {shellState.dialogs.map((dialog) => (

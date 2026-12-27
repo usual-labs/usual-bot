@@ -109,6 +109,9 @@ moving over from today's app.
 - **Hermes, its engine, lacks parts of the language Node has** (`Intl.ListFormat`, `toSorted`), and one
   used as a file loads stops the app at a black screen, with nothing in the tests to say so. `test/setup.js`
   takes them away from the tests; `src/phone/intl.ts` gives the app the ones the shared files use.
+  A match has no named `groups` either: number them.
+- **An error while drawing ends the app**, where a web page would go blank. `kit/Boundary.tsx` is around
+  each message, page and call; a new list of messages needs it around its rows too.
 - **React Native has `window` but not `document`, `navigator.onLine` or `crypto`.** A check for
   `window` passes and the next line fails: shared code asks `@/lib/page` instead.
 - **Three files say where `@/` and the rest point**: `metro.config.js`, `jest.config.js` and

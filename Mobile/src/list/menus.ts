@@ -2,7 +2,7 @@
 import * as Clipboard from 'expo-clipboard'
 import { announce } from '@/components/announce'
 import { type MenuEntry, separator } from '@/components/menu'
-import { messageQuery, messageRefOf } from '@/features/shell/messageRef'
+import { messageQuery, messageRefOf } from '@/model/links/messageRef'
 import { registerRowMenu } from '@/features/sidebar/rowMenu'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'

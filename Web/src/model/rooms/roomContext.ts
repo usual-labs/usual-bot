@@ -17,6 +17,8 @@ export interface RoomContext {
   sidebarChanged(): void
   alert(alert: AgentAlert): void
   alertWithdrawn(id: string): void
+  /** You sent a message here. */
+  sent?(): void
 }
 
 export type RoomPhase = 'loading' | 'ready' | 'failed'

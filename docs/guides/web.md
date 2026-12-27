@@ -93,7 +93,7 @@ You can add a second gateway in Settings, as on the Mac.
 ## Notifications
 
 1. Install the Usual Bot plugin on your gateway: notifications need version 0.21.0 or later.
-   Settings › Plugins installs or updates it in every Bot.
+   Settings › Plugins installs or updates it for every Bot.
 2. In each browser you want them in, open Settings › Notifications, click **Turn On
    Notifications** and allow them. **Send Test** checks the whole way. On an iPhone or iPad, first
    add the page to your Home Screen (Share › Add to Home Screen) and open it from there: Safari only
@@ -164,10 +164,12 @@ user, but not encrypted: treat the volume like a password store. Removing a gate
 deletes its sign-in. Passwords you add to a Bot's Vault pass through the server on their way to the
 gateway; it doesn't keep them.
 
+When a reply links to a post on X, your server asks X for the post and its pictures, so X sees the
+server's address, not your browser's. To stop it, turn off **Show posts from X** in Settings.
+
 Each browser keeps its own appearance, drafts, notification choices, pinned messages, snoozed chats
 and an offline copy of your chats, so you can read them while the gateway is away. Signing out of a
-gateway removes them. A Bot's pause and each chat's notifications are kept on your gateway, so every
-device sees them.
+gateway removes them. Each chat's notifications are kept on your gateway, so every device sees them.
 
 ## Build it yourself
 

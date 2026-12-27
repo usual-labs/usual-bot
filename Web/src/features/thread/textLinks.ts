@@ -1,8 +1,11 @@
 /** Which links a message's words hold and which of them open, apart from how they're drawn: the iPhone app shares these. */
 
-/** Only these open, in a new tab; anything else stays words. */
+import { appLinkParts, parseAppLink } from '@/model/links/appLink'
+
+/** Only these open, in a new tab, or here when it's a link to the app itself; anything else stays words. */
 export function safeLink(href: string | undefined): string | null {
   if (!href) return null
+  if (parseAppLink(href)) return href
   try {
     const url = new URL(href, 'https://invalid.example/')
     if (url.origin === 'https://invalid.example') return null
@@ -31,6 +34,10 @@ export type TextPart = { kind: 'text'; text: string } | { kind: 'link'; text: st
 
 /** `text` split into words and the addresses in them, each with where it opens. */
 export function linkParts(text: string): TextPart[] {
+  return appLinkParts(text).flatMap((part) => (part.isLink ? [{ kind: 'link' as const, text: part.text, href: part.text }] : webLinkParts(part.text)))
+}
+
+function webLinkParts(text: string): TextPart[] {
   const parts: TextPart[] = []
   let last = 0
   for (const match of text.matchAll(linkPattern)) {

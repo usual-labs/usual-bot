@@ -12,6 +12,7 @@ import { isContainer, isJSONLanguage, jsonTree } from '@/features/thread/jsonTre
 import { fileName } from '@/features/thread/mediaSource'
 import { decodedPath, safeLink } from '@/features/thread/textLinks'
 import { longestLinkLabel } from '@/model/chat/inlineLink'
+import { appLinkParts } from '@/model/links/appLink'
 import { copiedPath, type DetectedItem, detectedEvent, dialled, mapsURL } from '@/model/chat/detectedText'
 import { native as parts } from '../../modules/phone-parts'
 import { pictureOf } from '../files/pictureOf'
@@ -49,7 +50,7 @@ const renderers: MarkdownRenderers = {
 }
 
 /** `markdown` as the phone draws it: words, and the tables among them. */
-export const wordsAndTables = (markdown: string) => piecesOf(phoneMath(withoutWebPictures(markdown)))
+export const wordsAndTables = (markdown: string) => piecesOf(phoneMath(withAppLinks(withoutWebPictures(markdown))))
 
 export const Words = memo(function Words({ text }: { text: string }) {
   const pieces = useMemo(() => wordsAndTables(text), [text])
@@ -59,6 +60,12 @@ export const Words = memo(function Words({ text }: { text: string }) {
 /** `![alt](https://…)` as a link to open. */
 function withoutWebPictures(markdown: string): string {
   return markdown.includes('](http') ? markdown.replace(/!\[([^\]\n]*)\]\((https?:\/\/[^)\s]+)[^)]*\)/g, (_, words: string, url: string) => `[${words || 'Picture'}](${url})`) : markdown
+}
+
+/** Links to the app itself, written out, as Markdown makes links only of web addresses. Code and what's a link already stay. */
+export function withAppLinks(markdown: string): string {
+  if (!/usualbot(?:desktop)?:\/\//i.test(markdown)) return markdown
+  return markdown.replace(/(`+)[\s\S]*?\1|\]\([^)]*\)|<[^>\s]+>|\busualbot(?:desktop)?:\/\/[^\s<>"'`)\]]+/gi, (found) => (/^usualbot/i.test(found) ? appLinkParts(found).map(({ text, isLink }) => (isLink ? `<${text}>` : text)).join('') : found))
 }
 
 const linkPattern = /(!?)\[((?:[^[\]]|\[[^\]]*\])*)\]\(\s*<?([^)\s>]+)>?(?:\s+["'][^)]*["'])?\s*\)|<(https?:\/\/[^>\s]+)>|\b(https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]}*_~])/gi

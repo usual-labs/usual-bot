@@ -1,7 +1,7 @@
 /** What being in a chat or a room takes: it's read, a message can be gone to, and its cards keep their place. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChatFinder } from '@/features/thread/chatFinder'
-import { type MessageRef, messageRefItemId } from '@/features/shell/messageRef'
+import { type MessageRef, messageRefItemId } from '@/model/links/messageRef'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'

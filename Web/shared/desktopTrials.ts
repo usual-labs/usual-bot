@@ -42,12 +42,14 @@ export interface DesktopGlance {
   online: boolean
   /** What waits on you, and which Bots are working: a chat's address in the page and a line for it. */
   waiting: DesktopWaitingRow[]
-  working: Array<{ path: string; name: string; title: string }>
+  working: Array<{ chat?: string; path: string; name: string; title: string }>
 }
 
 /** One thing that waits on you, for the menu bar item to answer in place. */
 export interface DesktopWaitingRow {
   id: string
+  /** The chat's ID, for the widget's picture of it. */
+  chat?: string
   path: string
   name: string
   title: string
@@ -75,14 +77,43 @@ export type DesktopQuickKeyChange =
   /** Electron's spelling, such as `Control+Alt+B`, and the menu's. */
   | { to: 'combo'; accelerator: string; label: string }
 
-/** What another part of macOS handed the app: the Share menu, or a Shortcut. */
+/** What the Share menu handed the app. */
 export interface DesktopIncoming {
-  from: 'share' | 'shortcut'
   text: string
   files: Array<{ name: string; data: Uint8Array }>
-  /** Send it without asking who to: a Shortcut that named a Bot. */
-  bot: string | null
+  /** The chat picked for it, by ID, with its name and its gateway's ID: it's sent there. Without one, the app asks. */
+  to: { chat: string; name: string; gateway: string } | null
 }
+
+/** Who there is to message, for the Share menu, Shortcuts and the widget: names and looks only, and never in the log. */
+export interface DesktopRoster {
+  signedIn: boolean
+  gateway: string
+  /** To tell it from the other one; `null` with one gateway. */
+  gatewayName: string | null
+  /** In the sidebar's order. */
+  chats: Array<{ id: string; name: string; isRoom: boolean; tint: string }>
+  /** Their IDs, the ones you message most first. */
+  often: string[]
+}
+
+/** A Bot's avatar as the page draws it, a PNG each, by the Bot's ID. */
+export type DesktopPictures = Record<string, { light: string; dark: string }>
+
+/** What a Shortcut asks of the app (Desktop/extensions/Shortcuts). */
+export interface DesktopAsk {
+  id: string
+  do: 'message' | 'ask' | 'open' | 'call' | 'routines' | 'runRoutine'
+  gateway: string | null
+  chat: string
+  text: string
+  routine: string
+  /** Until when the shortcut waits, in ms since 1970. */
+  until: number
+}
+
+/** `problem` and `words` are shown as they are. */
+export type DesktopAnswer = { problem: string } | { words: string } | { routines: Array<{ id: string; name: string; bot: string; botName: string }> }
 
 export interface DesktopExtras {
   packaged: boolean
@@ -154,6 +185,8 @@ export interface DesktopTrials {
   /** Shows the main window at an address of the page's. */
   open(path: string): void
   onOpen(handler: (path: string) => void): Stop
+  /** A `usualbot://` link opened on this Mac, as it was written (`model/links/appLink.ts`). An app from before these has none. */
+  onLink?(handler: (link: string) => void): Stop
 
   /** Quick Message's key. An app from before it could be chosen has none. */
   readonly quickKey?: {
@@ -182,6 +215,11 @@ export interface DesktopTrials {
   setGlance(glance: DesktopGlance): void
   /** Answered from the menu bar item. */
   onAnswer?(handler: (answer: DesktopWaitingAnswer) => void): Stop
+  setRoster?(roster: DesktopRoster): void
+  /** Only when a Bot or its look changed: they're large. */
+  setPictures?(pictures: DesktopPictures): void
+  onAsk?(handler: (ask: DesktopAsk) => void): Stop
+  answerAsk?(id: string, answer: DesktopAnswer): void
   /** The page is ready for what was shared, now and later. */
   onIncoming(handler: (item: DesktopIncoming) => void): Stop
   extras(): Promise<DesktopExtras>

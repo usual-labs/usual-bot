@@ -157,3 +157,6 @@ Child-local ideas stay in their package KBs.
 - **Quotes left waiting.** Quotes stay with the chat's draft, so a swipe days later lands under old
   ones and all of them are sent. iPhone outlines the chip the swipe went to; whether old quotes
   should go after a while, or on leaving the chat, is the owner's call.
+- **`Web/src/features/trials` has outgrown its name.** Usual Bot Desktop's panel, push to talk, menu
+  bar item, Share and Shortcuts live there beside the trials themselves. Once the trials are over,
+  they go in a `desktop` folder.

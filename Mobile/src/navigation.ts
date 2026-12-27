@@ -1,5 +1,5 @@
 import { createNavigationContainerRef } from '@react-navigation/native'
-import type { MessageRef } from '@/features/shell/messageRef'
+import type { MessageRef } from '@/model/links/messageRef'
 import type { GatewayFile, Screens } from './screens'
 
 /** For what opens a chat from outside the screens: a link, the share sheet. */
