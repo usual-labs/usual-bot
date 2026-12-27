@@ -52,6 +52,8 @@ struct UsualBotApp: App {
             _tailscale = State(initialValue: tailscale)
             _tailnetSignIn = State(initialValue: TailnetSignInPresenter(tailnet: tailscale.tailnet))
             let live: () -> AppModel = {
+                // Before the first node: Go writes why it aborted the app only to the standard error.
+                CrashReports.captureGoOutput()
                 let model = AppModel(session: { try await tailscale.session() })
                 model.hermesFinder = tailscale.finder()
                 return model

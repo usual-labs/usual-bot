@@ -26,6 +26,10 @@ public enum CrashReports {
     nonisolated(unsafe) private static var retryPast = false
     nonisolated(unsafe) private static var defaults: UserDefaults = .standard
     nonisolated(unsafe) private static var build = ProblemReport.appVersion.build
+    /// The app asked for the Go runtime's crash messages (`captureGoOutput`).
+    nonisolated(unsafe) private static var wantsGoOutput = false
+    /// The standard error before it went to the file, to put back when keeping is turned off.
+    nonisolated(unsafe) private static var savedStandardError: Int32?
 
     public static var keeps: Bool {
         if defaults.object(forKey: keepKey) == nil { return true }
@@ -43,7 +47,40 @@ public enum CrashReports {
         store.launch(build: version.build)
         started = true
         subscribe()
+        beginGoOutput()
         notify()
+    }
+
+    /// Sends the standard error to a file in Crash Reports, where the Go runtime writes why it
+    /// aborted the app (built-in Tailscale), so the next launch adds that to the crash's report
+    /// (`GoCrash`). Call before the first Tailscale node starts. Waits for `start`, which reduces
+    /// the last run's file first; follows Keep crash reports. A standard error that is a terminal,
+    /// Xcode's console, is left alone.
+    @MainActor public static func captureGoOutput() {
+        wantsGoOutput = true
+        if started { beginGoOutput() }
+    }
+
+    private static func beginGoOutput() {
+        guard wantsGoOutput, keeps, savedStandardError == nil, !store.isDemo, isatty(2) == 0 else { return }
+        try? FileManager.default.createDirectory(at: store.folder, withIntermediateDirectories: true)
+        var url = store.goOutputURL
+        let file = open(url.path(percentEncoded: false), O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0o600)
+        guard file >= 0 else { return }
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+        let saved = dup(2)
+        if saved >= 0, dup2(file, 2) >= 0 { savedStandardError = saved } else if saved >= 0 { close(saved) }
+        close(file)
+    }
+
+    private static func endGoOutput() {
+        guard let saved = savedStandardError else { return }
+        dup2(saved, 2)
+        close(saved)
+        savedStandardError = nil
+        try? FileManager.default.removeItem(at: store.goOutputURL)
     }
 
     /// Demo: a folder of its own, never the real Crash Reports.
@@ -117,7 +154,13 @@ public enum CrashReports {
         self.defaults = defaults
         defaults.set(on, forKey: keepKey)
         store.keep = on
-        if on { subscribe() } else { unsubscribe() }
+        if on {
+            subscribe()
+            beginGoOutput()
+        } else {
+            unsubscribe()
+            endGoOutput()
+        }
         notify()
     }
 
@@ -141,7 +184,11 @@ public enum CrashReports {
     }
 
     public static func deleteAll() {
+        // The file goes with the folder; a new one keeps catching this run's output.
+        let capturing = savedStandardError != nil
+        endGoOutput()
         store.deleteAll()
+        if capturing { beginGoOutput() }
         notify()
     }
 

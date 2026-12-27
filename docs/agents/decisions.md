@@ -2864,6 +2864,20 @@ read at Hermes `2bd378ed1b`.
   like the problem report, and never sent. A second MetricKit subscriber keeps crash diagnostics
   whether Record diagnostics is on or not. The card shows only when an unoffered report file
   exists, never from the run marker alone. Share hands the person a file; nothing is uploaded.
+- **A Go crash says why (iPhone):** built-in Tailscale's Go runtime writes the reason it aborted
+  the app only to the standard error, so while Keep crash reports is on that goes to a file in
+  Crash Reports (not when it's a terminal: Xcode's console stays). The next launch reduces it to
+  `goCrash` (kind, the message's plain words, the crashing goroutine's function names and
+  `file.go:line`), deletes the file, and adds it to the first SIGABRT report whose time span holds
+  the file's last write. The message keeps only words of 1–24 ASCII letters: everything with a
+  digit, dot, dash, `@`, `/` or `:` (hosts, addresses, URLs, keys, paths) goes, and a name that is
+  a plain word (`omid`) can still get through.
+- **Built-in Tailscale closes before the app sleeps:** every stop for the background holds the
+  app's own background time (`BackgroundTime`) until the node's `close()` returns or iOS's expiry,
+  so iOS doesn't freeze a shutdown halfway. Tailscale 1.104.1 watches a shutdown, and every
+  LocalAPI call and control update, for a lock held 30 s once it has run 5 s, and aborts the app
+  ("ipnlocal: watchdog timeout"); a frozen shutdown resumed with dead sockets is the suspected way
+  in, not proven.
 
 ## The web client
 

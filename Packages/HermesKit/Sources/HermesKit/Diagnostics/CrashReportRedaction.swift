@@ -2,7 +2,8 @@ import Foundation
 
 /// What a crash report may keep from Apple's MetricKit payload. An allowlist, as
 /// `docs/agents/decisions.md` "Reporting a problem": only listed fields go in; anything Apple
-/// adds later stays out, even when it might have been harmless.
+/// adds later stays out, even when it might have been harmless. One field comes from elsewhere:
+/// `goCrash`, the Go runtime's reason (`GoCrash`), which `CrashReportStore` adds.
 enum CrashReportRedaction {
     /// Metadata kept from `diagnosticMetaData`. `regionFormat` (where the person is), `pid`,
     /// `lowPowerModeEnabled` and free text (`terminationReason` is scrubbed apart) stay out.

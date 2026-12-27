@@ -4,6 +4,7 @@
     import Observation
     import SwiftUI
     import Tailnet
+    import UIKit
     import UsualUI
 
     /// The app's own Tailscale device as the app shows it: whether it's on, its state, and the
@@ -20,11 +21,14 @@
         let tailnet: Tailnet
         @ObservationIgnored private let login = WebAuthSignInPresenter()
         @ObservationIgnored private let defaults: UserDefaults
+        /// Each stop holds the app's background time until the node has closed.
+        @ObservationIgnored private let backgroundTime: BackgroundTime
 
         private static let key = "builtInTailscale"
 
-        init(defaults: UserDefaults = .standard) {
+        init(defaults: UserDefaults = .standard, backgroundTime: BackgroundTime = .app) {
             self.defaults = defaults
+            self.backgroundTime = backgroundTime
             isOn = defaults.bool(forKey: Self.key)
             tailnet = Tailnet(
                 directory: .applicationSupportDirectory.appending(path: "Tailscale", directoryHint: .isDirectory),
@@ -59,7 +63,7 @@
             isOn = on
             defaults.set(on, forKey: Self.key)
             problem = nil
-            if !on { Task { await tailnet.stop() } }
+            if !on { backgroundTime.hold("Tailscale stop") { [tailnet] in await tailnet.stop() } }
         }
 
         /// Shows Tailscale's sign-in page again, e.g. after it was closed unfinished.
@@ -78,9 +82,10 @@
         }
 
         /// iOS cuts a suspended app's sockets, so the device stops in the background; the next
-        /// gateway request starts it again.
+        /// gateway request starts it again. Holds the app's background time until the node has
+        /// closed, so a caller can end its own hold right after.
         func suspend() {
-            Task { await tailnet.suspend() }
+            backgroundTime.hold("Tailscale stop") { [tailnet] in await tailnet.suspend() }
         }
 
         private func show(_ state: Tailnet.State) {
@@ -91,6 +96,17 @@
                 login.dismiss()
             }
         }
+    }
+
+    extension BackgroundTime {
+        /// The app's own: `UIApplication`'s background tasks.
+        static let app = BackgroundTime(
+            begin: { name, expired in
+                UIApplication.shared.beginBackgroundTask(withName: name) {
+                    MainActor.assumeIsolated { expired() }
+                }.rawValue
+            },
+            end: { UIApplication.shared.endBackgroundTask(UIBackgroundTaskIdentifier(rawValue: $0)) })
     }
 
     /// The connect screen's switch, so a tailnet gateway's first sign-in works without the VPN.

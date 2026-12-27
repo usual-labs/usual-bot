@@ -1867,7 +1867,9 @@ own performance reports for the app (MetricKit) are kept beside it when the syst
 with any text they hold taken out.
 
 **Keep crash reports** is on until you turn it off. When Usual Bot quits unexpectedly, it saves a
-report on this device: the kind of crash and the call stack, never messages, names or keys. The next
+report on this device: the kind of crash and the call stack, never messages, names or keys. On
+iPhone, a crash inside Built-in Tailscale also says why, in plain words, with anything like a name,
+address or key taken out. The next
 time the chat list is on screen, it offers the report once: **Not Now** or **Share Report**. Share
 Report opens the share sheet on iPhone, or the share menu on the Mac; nothing is sent unless you
 share it. After Not Now, Settings › Diagnostics lists each crash, with Share. Crash reports are kept
