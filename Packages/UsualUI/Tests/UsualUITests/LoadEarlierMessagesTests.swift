@@ -35,10 +35,22 @@ struct LoadEarlierMessagesTests {
         #expect(!window.needsFill(in: items))
     }
 
+    /// 300 short messages: the chat opens on 24 of them, and one press shows 96.
+    @Test func aLongChatOpensOnTwentyFourAndAPressShowsNinetySix() {
+        let items = items(0..<300)
+        var window = TranscriptWindow()
+        window.reset(items)
+        #expect(window.shownCount(in: items) == 24)
+        #expect(window.start(in: items) == 276)
+        let pressed = window.loadEarlier(in: items)
+        #expect(pressed)
+        #expect(window.shownCount(in: items) == 96)
+        #expect(window.start(in: items) == 204)
+    }
+
     /// A press adds 72 shown rows, not a fill up to 150 and not a further 150.
     @Test func aPressAddsSeventyTwoRows() {
         #expect(TranscriptWindow.press == 72)
-        #expect(TranscriptWindow.first == 12)
         let items = items(0..<320)
         var window = TranscriptWindow()
         window.reset(items)

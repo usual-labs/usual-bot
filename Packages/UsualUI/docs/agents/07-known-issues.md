@@ -44,14 +44,14 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   to the end until it ends. Not tried with a real trackpad, a Magic Mouse or a flick on a phone.
 - **The non-lazy transcript costs every built message on every layout.** A 165-message demo chat
   took about 800 ms to open and 37 ms per resize step even in Release. `TranscriptWindow` builds the
-  newest 12 rows. Earlier ones come only from Load earlier messages. A jump to a message more than 24 rows above what's built (`TranscriptWindow.near`)
+  newest 24 rows. Earlier ones come only from Load earlier messages. A jump to a message more than 24 rows above what's built (`TranscriptWindow.near`)
   gets a window of its own around it, apart from the newest
   (`TranscriptWindow.go`, Mac only: `jumpsApart`), which adds later messages as the reader nears its bottom; its end isn't
   followed and the way back shows, and the way back (or a message you send) builds the newest
   page in its place (`ConversationScroll.showLatest`). `near` stays 24 when the opening page
   grows: scaled with that page to 72, a jump about 70 rows up a long room joined down to the
-  newest and built 90 rows. The last lot down from a far jump builds the newest when fewer than
-  an opening page remain (`setLast`); a short scroll down from the jump
+  newest and built 90 rows. The last lot down from a far jump builds the newest when 12 or fewer
+  remain (`setLast`, `joinsNewest`: kept at 12 when the page went to 24, so a lot stays small); a short scroll down from the jump
   can reach them while the old message is still built, and End has to put the newest page back
   even though the newest are already shown (`needsNewestPage`). On the Mac a
   chat at its end gives rows beyond the kept screens back. iPhone keeps the newest page as it grows, as before.
@@ -102,7 +102,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   the first frame took 211, 706 and 1,827 ms (1,475, 6,686 and 21,074 unstaged), then one pause
   of 25, 145 and 201 ms; scrolling to the top afterwards stops 37–55, 150–210 and 180–330 ms at
   each let-go, where a plain scroll step there takes 3–10, 15–30 and 35–95 ms. As a chat opens
-  (its newest page, 12 rows, in each of the eight) the first frame takes 46 ms. In a far jump's
+  (its newest page, then 12 rows, in each of the eight) the first frame takes 46 ms. In a far jump's
   window of 100 and 300 rows, a wheel step takes 7 and 13 ms, one with a let-go 49 and 90 ms
   (longest 67 and 101), one with a lot 9 ms. The cost a kept chat defers is paid as it's shown:
   a switch after a zoom took 149 and 438 ms with 100 and 300 messages built in each chat, where
@@ -159,7 +159,7 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   half the gain (300 messages a chat: let-go 160–205 ms with both, 460–520 with the holder's
   alone, 910–1,020 with neither). A text view of another kind in a long list needs the same.
 - **A chat at rest keeps its opening page.**
-  A chat opens on its newest 12 rows and does not fill further: `mayFillEarlier` is false.
+  A chat opens on its newest 24 rows and does not fill further: `mayFillEarlier` is false.
   Filling to 150 at the bottom built hundreds of rows, and every change re-ran their bodies
   (0.14.0, iPhone stalls). On the Mac a chat at its end gives rows beyond the kept screens
   back, as before #374. A fling to the top of what's built ends on Load earlier
