@@ -20,7 +20,9 @@ export const chatPreferenceKeys = {
   /** Off: a post on X a reply links to shows only as a link (`XPostCard`). */
   showsXPosts: 'showXPosts',
   /** On: ⌘Return (Ctrl+Return off a Mac) sends and Return adds a line. The Mac's only. */
-  commandReturnToSend: 'commandReturnToSend'
+  commandReturnToSend: 'commandReturnToSend',
+  /** Labs, off: the rail of days and your messages beside a conversation (`ChatRail`). */
+  showsOutline: 'labs.chatOutline'
 } as const
 
 export type ChatPreference = keyof typeof chatPreferenceKeys
@@ -45,6 +47,10 @@ export class ChatPreferences extends Observable {
 
   get commandReturnToSend(): boolean {
     return local.get(chatPreferenceKeys.commandReturnToSend) === '1'
+  }
+
+  get showsOutline(): boolean {
+    return local.get(chatPreferenceKeys.showsOutline) === '1'
   }
 
   set(preference: ChatPreference, on: boolean) {
