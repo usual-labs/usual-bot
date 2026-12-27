@@ -64,8 +64,11 @@ export function signApp(appPath, { identity, id, prepare }) {
   // Chromium's sound runs in the plain helper, which has to be let near the microphone too.
   const listening = entitlements('listening', { [jit]: true, ...devices })
   for (const path of list(frameworks, (name) => name.endsWith('.app'))) sign(path, /\((GPU|Renderer|Plugin)\)\.app$/.test(basename(path)) ? drawing : listening)
-  const extension = entitlements('extension', { [sandbox]: true, ...(group && { [groups]: [group] }) })
-  for (const folder of ['PlugIns', 'Extensions']) for (const path of list(join(contents, folder), (name) => name.endsWith('.appex'))) sign(path, extension)
+  const shared = { [sandbox]: true, ...(group && { [groups]: [group] }) }
+  const extension = entitlements('extension', shared)
+  // The Share menu's reads the files you share.
+  const sharing = entitlements('sharing', { ...shared, 'com.apple.security.files.user-selected.read-only': true })
+  for (const folder of ['PlugIns', 'Extensions']) for (const path of list(join(contents, folder), (name) => name.endsWith('.appex'))) sign(path, basename(path) === 'Share.appex' ? sharing : extension)
   sign(appPath, entitlements('app', { [jit]: true, ...devices, ...(group && { [groups]: [group] }) }))
 
   codesign(['--verify', '--deep', '--strict', '--verbose=2', appPath])
