@@ -28,12 +28,8 @@
             window.setFrame(NSRect(x: 0, y: 63, width: 1024, height: 674), display: true)
             defer { close(window) }
             let chart = try await scrollUpToChart(in: window)
-            let atClick = layout(of: window, clicking: chart)
-            print("PictureViewerWindowTests at the click: \(atClick)")
             click(chart, in: window)
-            try await poll(
-                "the picture to open", seen: { "at the click: \(atClick)\nnow: \(layout(of: window, clicking: chart))" }
-            ) {
+            try await poll("the picture to open") {
                 window.contentView?.layoutSubtreeIfNeeded()
                 return nameFrame(in: window) != nil
             }
@@ -80,42 +76,6 @@
             let at = transcript(in: window).map { "\($0.viewport)" } ?? "no transcript"
             Issue.record("The chart didn't come into sight after \(turns) turns up: chart \(seen), \(at)")
             throw CancellationError()
-        }
-
-        /// Diagnostic for CI (removed before the final head): the window, what's under the click,
-        /// and every view the chart search could take.
-        private func layout(of window: NSWindow, clicking chart: NSView) -> String {
-            window.contentView?.layoutSubtreeIfNeeded()
-            let point = chart.convert(CGPoint(x: chart.bounds.midX, y: chart.bounds.midY), to: nil)
-            var chain: [String] = []
-            var hit = window.contentView?.hitTest(window.contentView?.convert(point, from: nil) ?? .zero)
-            while let view = hit, chain.count < 12 {
-                chain.append("\(type(of: view))\(view.convert(view.bounds, to: nil).integral)")
-                hit = view.superview
-            }
-            var rings: [String] = []
-            func collect(_ view: NSView) {
-                if String(describing: type(of: view)).contains("FocusRingView"), view.bounds.width > 200,
-                    view.bounds.height > 100
-                {
-                    let frame = view.convert(view.bounds, to: nil).integral
-                    rings.append("\(frame) hidden=\(view.isHiddenOrHasHiddenAncestor)")
-                }
-                view.subviews.forEach(collect)
-            }
-            if let content = window.contentView { collect(content) }
-            let screen = window.screen.map { "\($0.frame) visible \($0.visibleFrame) scale \($0.backingScaleFactor)" }
-            return """
-                window \(window.frame) content \(window.contentView?.bounds ?? .zero) key=\(window.isKeyWindow) \
-                main=\(window.isMainWindow) visible=\(window.isVisible) screen \(screen ?? "none") \
-                app active=\(NSApp.isActive) windows=\(NSApp.windows.filter(\.isVisible).count) \
-                sheets=\(window.sheets.count) attached=\(window.attachedSheet != nil); \
-                click \(point); chart \(chart.convert(chart.bounds, to: nil).integral) \
-                in window=\(chart.window === window); \
-                hit \(chain.joined(separator: " < ")); rings \(rings); \
-                transcript \(transcript(in: window).map { "\($0.viewport) insets \($0.contentInsets)" } ?? "none"); \
-                Close=\(labelled("Close", in: window) != nil) Inbox=\(labelled(containing: "Ops", in: window) != nil)
-                """
         }
 
         private func transcript(in window: NSWindow) -> TranscriptScrollView? {
@@ -191,8 +151,8 @@
             try #require(opened, "the backups result didn't open")
             var chart: NSView?
             var last: CGRect?
-            // In, and still: a click while it slid went where it had been, and the picture never
-            // opened (seen here, 27 December 2026).
+            // In, and still: clicked as soon as it came in, the picture didn't open in 2 of 14 runs
+            // here (27 December 2026). Why a click mid-slide misses wasn't looked into.
             try await poll("the chart to slide in") {
                 window.contentView?.layoutSubtreeIfNeeded()
                 chart = chartButton(in: window)

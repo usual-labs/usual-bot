@@ -119,6 +119,12 @@ Record a new issue as symptom → root cause → verified fix or workaround → 
   day, and the date line (24 pt at 125 %) to another row. A test that lays out a second window
   of a demo to compare row heights with makes both from one `now` (`StagedZoomFarJumpTests`):
   otherwise it fails only on a slow run at one time of day, as two rows swapping a date line.
+- **Tests: CI's screen is 1024 × 768.** A window asked for taller comes out 674 pt high there
+  (content 622), whatever the test asked for, and the main window's chat then shows 203 pt
+  between the bars over its top and bottom (insets 60 and 359). A row "inside the window" can sit
+  under those bars, and a click on it goes to them: `PictureViewerWindowTests` clicked its chart
+  there and waited out its limit (December 2026). Check what the chat shows (its insets), and
+  give a window test a frame that fits that screen, so here and CI lay it out the same.
 - **Tests: scroll a Mac transcript as a hand does, not by moving its clip view.** A chat that
   follows its end puts any move that isn't by hand straight back (`correction`): `clip.scroll(to:)`
   is taken, then undone in the same pass. Whether it follows depends on where the chat opened: Ops
