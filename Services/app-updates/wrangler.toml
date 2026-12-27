@@ -1,0 +1,16 @@
+name = "usual-bot-app-updates"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+# The address built into the app (`updates.url` in Mobile/app.json).
+routes = [{ pattern = "updates.usual.dev", custom_domain = true }]
+workers_dev = false
+preview_urls = false
+# When your Wrangler login sees several accounts, set CLOUDFLARE_ACCOUNT_ID to the one that holds
+# this service.
+
+# The update files themselves, made by `pnpm publish-update` in Mobile/. Cloudflare serves them by
+# itself; only the question "is there anything new?" runs the code.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/manifest", "/manifests/*"]
