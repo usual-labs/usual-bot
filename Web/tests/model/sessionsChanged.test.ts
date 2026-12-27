@@ -10,6 +10,7 @@ import { makeContact } from '@/model/contact'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { replayCursors, sessionsReads } from '@/model/gateway/sessionsChanged'
 import { OfflineCache } from '@/model/offline/OfflineCache'
+import '@/model/routines/inbox'
 import { FakeLink, fakeHTTP, fakeSharedStore, profile, TestThread } from './fakes'
 
 const bots = [makeContact({ id: 'scout', name: 'Scout', chatId: 'stored-1' }), makeContact({ id: 'ops', name: 'Ops', chatId: 'stored-2' })]
@@ -90,11 +91,43 @@ describe('the gateway model on a sessions.changed', () => {
     expect(soon).toHaveBeenCalled()
   })
 
-  it('reads nothing for a routine’s chat, which the web shows nowhere', async () => {
+  it('looks at no chat and leaves the roster for a routine’s run', async () => {
     const { link, looked, soon } = await online()
     link.emit({ type: 'sessions.changed', payload: { profiles: ['scout'], changes: [{ profile: 'scout', seq: 4, session_ids: ['cron-1'] }] } })
     expect(looked).not.toHaveBeenCalled()
     expect(soon).not.toHaveBeenCalled()
+  })
+
+  // InboxChangeTests.swift: a burst within the Inbox's delay costs one read for each Bot named.
+  it('reads the Inbox once for each Bot named, and every Bot’s when none is', async () => {
+    const { link } = await online()
+    const inboxes = () => link.sent.filter((call) => call.method === 'inbox.list').map((call) => call.params.profile)
+    link.answers['inbox.list'] = () => ({ items: [] })
+    const run = (name: string, session: string) => link.emit({ type: 'sessions.changed', payload: { profiles: [name], changes: [{ profile: name, seq: 2, session_ids: [session] }] } })
+    vi.useFakeTimers()
+    try {
+      // The read the roster brought on.
+      await vi.advanceTimersByTimeAsync(2_000)
+      let before = inboxes().length
+      const added = async () => {
+        await vi.advanceTimersByTimeAsync(2_000)
+        const read = inboxes().slice(before)
+        before += read.length
+        return read.sort()
+      }
+      run('scout', 'cron-7')
+      expect(await added()).toEqual(['scout'])
+      run('scout', 'cron-8')
+      run('default', 'cron-9')
+      run('scout', 'cron-10')
+      expect(await added()).toEqual(['default', 'scout'])
+      run('ghost', 'cron-11')
+      expect(await added()).toEqual([])
+      for (let i = 0; i < 3; i++) link.emit({ type: 'sessions.changed', payload: {} })
+      expect(await added()).toEqual(['default', 'scout'])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('gives the link each open chat’s place, the one on screen first', async () => {
