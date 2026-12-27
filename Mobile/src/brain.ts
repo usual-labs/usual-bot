@@ -12,6 +12,8 @@ import { offlineCache } from '@/model/offline/OfflineCache'
 import { traceApp } from '@/model/report/trace'
 import { watchApp } from '@/model/watch/gatewayWatch'
 import { stopwatch, watch } from '@/model/watch/watch'
+import { shareKnownBots } from './knownBots'
+import { phoneAccess } from './phone/access'
 import { api, session, socketURL } from './phone/api'
 import { GatewaySocket } from './phone/GatewaySocket'
 
@@ -30,6 +32,8 @@ async function startApp(): Promise<AppModel> {
   })
   watchApp(app)
   traceApp(app)
+  shareKnownBots(app)
+  phoneAccess.listen(app)
   app.start()
   watch('app.brain', { ms: ms() })
   return app

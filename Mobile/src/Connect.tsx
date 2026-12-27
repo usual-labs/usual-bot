@@ -6,6 +6,7 @@ import { describeError } from '@/gateway/errors'
 import { useApp } from '@/model/react'
 import { Button, Field } from './Controls'
 import { api } from './phone/api'
+import { TailscaleSwitch } from './TailscaleScreen'
 import { useTheme } from './theme'
 
 /** The gateway's address, then its username and password, as the web's `ConnectView`. */
@@ -68,6 +69,7 @@ export function Connect({ onDemo }: { onDemo: () => void }) {
         {app.returnGatewayId && !ended ? 'Add a Gateway' : 'Connect to Hermes'}
       </Text>
       <Text style={[styles.words, { color: theme.secondary }]}>This is the React Native trial, beside your real Usual Bot. It works with your real Bots: what you send here is sent.</Text>
+      <TailscaleSwitch />
       {!gateway ? (
         <View style={styles.form}>
           <Field label="Gateway address" value={address} onChangeText={setAddress} keyboardType="url" textContentType="URL" returnKeyType="go" onSubmitEditing={find} />

@@ -8,6 +8,7 @@ import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 import { MediaHub } from '@/model/screen/mediaHub'
 import { Tally } from '@/model/watch/watch'
+import { base64Of } from '../phone/base64'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { openScreenSocket } from './screenPage'
@@ -19,9 +20,7 @@ export const pictures = new Tally('browser.pictures', 5_000)
 /** A picture's bytes as an address the phone's image view takes: it has no `createObjectURL` for bytes. */
 function pictureAddress(bytes: Uint8Array): string {
   const from = performance.now()
-  let binary = ''
-  for (let start = 0; start < bytes.length; start += 0x8000) binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
-  const address = `data:image/${bytes[0] === 0x89 ? 'png' : 'jpeg'};base64,${btoa(binary)}`
+  const address = `data:image/${bytes[0] === 0x89 ? 'png' : 'jpeg'};base64,${base64Of(bytes)}`
   pictures.add('came')
   pictures.add('kb', Math.round(bytes.length / 1024))
   pictures.most('make_ms', Math.round(performance.now() - from))

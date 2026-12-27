@@ -26,7 +26,17 @@
         "NSCameraUsageDescription": "Usual Bot Trial takes a photo when you want to send one to a Bot.",
         "NSPhotoLibraryUsageDescription": "Usual Bot Trial sends the photos you pick to a Bot.",
         "UIFileSharingEnabled": true,
-        "LSSupportsOpeningDocumentsInPlace": true
+        "LSSupportsOpeningDocumentsInPlace": true,
+        "NSCalendarsFullAccessUsageDescription": "A Bot you let use your calendar can see your events and add new ones.",
+        "NSRemindersFullAccessUsageDescription": "A Bot you let use your reminders can see them, add new ones and tick them off.",
+        "NSContactsUsageDescription": "A Bot you let use your contacts can look up a person’s details.",
+        "NSLocationWhenInUseUsageDescription": "A Bot you let use your location can ask where you are while Usual Bot Trial is open."
+      },
+      "entitlements": {
+        "keychain-access-groups": [
+          "$(AppIdentifierPrefix)labs.usual.UsualBot.trial",
+          "$(AppIdentifierPrefix)labs.usual.UsualBot.trial.shared"
+        ]
       }
     },
     "plugins": [
@@ -34,6 +44,12 @@
         "./plugins/iosVersion",
         {
           "version": "26.0"
+        }
+      ],
+      [
+        "./plugins/native",
+        {
+          "iosVersion": "26.0"
         }
       ],
       "expo-status-bar",

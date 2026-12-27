@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics'
 import { type ComponentRef, useEffect, useRef, useState } from 'react'
 import { ActionSheetIOS, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { extensionOf } from '@/features/files/fileKind'
-import { hasReplies, quotedMessage } from '@/features/composer/quotes'
+import { hasReplies } from '@/features/composer/quotes'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { DraftEntry } from '@/model/drafts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -13,12 +13,12 @@ import { native as pastes } from '../modules/picture-paste'
 import { attached } from './composer/attached'
 import { AttachedFiles } from './composer/AttachedFiles'
 import { attachFrom, attachment } from './composer/attach'
+import { sendDraft } from './composer/send'
 import { type Hold, TalkButton } from './composer/TalkButton'
 import { dictationEars, setDictationEars, useDictation } from './composer/useDictation'
 import { type Asked, QuoteChips } from './QuoteChips'
 import { Symbol } from './Symbol'
 import { useTheme } from './theme'
-import { staying } from './watch/recorder'
 
 /** How long a letter took from the key to the box, the worst of each few seconds. */
 const typing = new Tally('box.typed', 5_000)
@@ -32,7 +32,7 @@ export function MessageBox({ name, gateway, profile, thread, draft, asked, onSen
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const { dictation, start } = useDictation(gateway, profile, draft)
   const [hold, setHold] = useState<Hold>('none')
-  const [isSending, setSending] = useState(false)
+  const isSending = thread.isUploading
   const setText = (words: string) => {
     const ms = stopwatch()
     draft.setText(words)
@@ -56,29 +56,7 @@ export function MessageBox({ name, gateway, profile, thread, draft, asked, onSen
   }, [chat])
 
   const send = async () => {
-    const words = quotedMessage(draft.quotes, draft.text)
-    const going = attached.of(chat)
-    watch('send.tap', { characters: words.length, files: going.length, quotes: draft.quotes.length, running: thread.state.isRunning, holds: !thread.canSend })
-    if (going.length === 0) {
-      thread.send(words)
-      draft.setText('')
-      draft.setQuotes([])
-      return onSent()
-    }
-    setSending(true)
-    const ms = stopwatch()
-    // Leaving the app mid-upload gets it iOS's extra time.
-    const isSent = await staying('upload', () => thread.sendWithAttachments(words, [...going])).catch((error: unknown) => {
-      watch('problem.upload', { words: safeWords(error) })
-      return false
-    })
-    watch('upload.done', { files: going.length, kb: Math.round(going.reduce((sum, file) => sum + file.data.size, 0) / 1024), ms: ms(), sent: isSent })
-    setSending(false)
-    if (!isSent) return
-    attached.remove(chat, new Set(going.map((file) => file.id)))
-    draft.setText('')
-    draft.setQuotes([])
-    onSent()
+    if (await sendDraft(thread, draft)) onSent()
   }
 
   const press = () => {

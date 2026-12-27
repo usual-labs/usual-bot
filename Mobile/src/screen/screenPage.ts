@@ -6,6 +6,8 @@ import type { SocketFactory, SocketLike } from '@/model/screen/socket'
 import { watch } from '@/model/watch/watch'
 import { session } from '../phone/api'
 import { openPhoneSocket, targetOf } from '../phone/openSocket'
+import { goesThrough } from '../phone/tailnet'
+import { native as tailnet } from '../../modules/tailnet'
 
 export class ScreenPageSocket implements SocketLike {
   binaryType: BinaryType = 'arraybuffer'
@@ -22,7 +24,10 @@ export class ScreenPageSocket implements SocketLike {
 
   constructor(gatewayId: string, path: string, query: URLSearchParams) {
     const gateway = session(gatewayId)
-    this.place = Promise.all([gateway.socketURL(path, query), gateway.saved()]).then(([address, saved]) => ({ address, origin: saved.address }))
+    this.place = Promise.all([gateway.socketURL(path, query), gateway.saved()]).then(async ([address, saved]) => {
+      await tailnet?.proxyPages(goesThrough(address))
+      return { address, origin: saved.address }
+    })
   }
 
   /** The page dials itself; nothing is sent through here. */

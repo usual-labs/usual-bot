@@ -8,7 +8,7 @@ import { extensionOf, fileKind } from '@/features/files/fileKind'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { useHeaderHeight } from '@react-navigation/elements'
 import { PageView } from './PageView'
-import { pictureSource } from './phone/api'
+import { download } from './phone/api'
 import type { Screens } from './screens'
 import { Symbol } from './Symbol'
 import { useTheme } from './theme'
@@ -62,10 +62,9 @@ export function FileScreen({ route, navigation }: NativeStackScreenProps<Screens
 }
 
 async function getFile(gatewayId: string, path: string, name: string, profile: string, sessionId: string | null): Promise<File> {
-  const { uri, headers } = await pictureSource(gatewayId, path, profile, sessionId)
   const folder = new Directory(Paths.cache, 'opened')
   if (!folder.exists) folder.create()
-  return File.downloadFileAsync(uri, new File(folder, name), { headers, idempotent: true })
+  return download(gatewayId, path, profile, sessionId, new File(folder, name))
 }
 
 function Player({ uri }: { uri: string }) {

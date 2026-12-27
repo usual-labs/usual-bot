@@ -13,11 +13,15 @@ struct TestNote: Record {
 public final class NotificationAnswersModule: Module {
   public func definition() -> ModuleDefinition {
     Name("NotificationAnswers")
-    Events("onAnswer")
+    Events("onAnswer", "onWork")
 
     OnCreate { [weak self] in
       let tell = { () -> Void in self?.sendEvent("onAnswer") }
-      DispatchQueue.main.async { NotificationAnswers.shared.tellCode = tell }
+      let work = { () -> Void in self?.sendEvent("onWork") }
+      DispatchQueue.main.async {
+        NotificationAnswers.shared.tellCode = tell
+        AppCode.shared.tellCode = work
+      }
     }
 
     AsyncFunction("allow") { () async throws -> Bool in
@@ -42,6 +46,14 @@ public final class NotificationAnswersModule: Module {
 
     AsyncFunction("finish") { (id: String, title: String, body: String, steps: [String: Double]) in
       MainActor.assumeIsolated { NotificationAnswers.shared.finish(id, title: title, body: body, steps: steps) }
+    }.runOnQueue(.main)
+
+    AsyncFunction("takeWork") { () -> [String: Any]? in
+      MainActor.assumeIsolated { AppCode.shared.take() }
+    }.runOnQueue(.main)
+
+    AsyncFunction("finishWork") { (id: String, answer: [String: String], problem: String?) in
+      MainActor.assumeIsolated { AppCode.shared.finish(id, answer, problem: problem) }
     }.runOnQueue(.main)
 
     AsyncFunction("records") { () -> [[String: Any]] in

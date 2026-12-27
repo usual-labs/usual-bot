@@ -12,6 +12,7 @@ import { safeWords, watch } from '@/model/watch/watch'
 import { Button } from '../Controls'
 import { type Page, PageView } from '../PageView'
 import { page as screenPage } from '../pages/made/screen'
+import { native as tailnet } from '../../modules/tailnet'
 import type { Screens } from '../screens'
 import { useTheme } from '../theme'
 import { ScreenPageSocket } from './screenPage'
@@ -42,7 +43,13 @@ function Computer({ screen: given, name, isOnline }: { screen: BotScreen; name: 
       if (screen.status?.running && (screen.connection.kind === 'idle' || screen.connection.kind === 'failed')) screen.connect()
     })
   }, [screen, isOnline])
-  useEffect(() => () => screen.disconnect(), [screen])
+  useEffect(
+    () => () => {
+      screen.disconnect()
+      void tailnet?.proxyPages(false)
+    },
+    [screen]
+  )
   useEffect(() => {
     watch('screen.state', { now: connection.kind, control })
     if (connection.kind === 'failed') watch('problem.screen', { words: connection.message })

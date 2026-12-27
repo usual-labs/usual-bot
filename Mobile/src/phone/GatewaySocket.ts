@@ -5,6 +5,7 @@
  */
 import { GatewayError, type GatewaySession } from '@server/gateway'
 import { stopwatch, watch } from '@/model/watch/watch'
+import { goesThrough, TailnetSocket } from './tailnet'
 
 /** `error` is taken and never told: the close that follows says why, and the link reads that. */
 type Kind = 'open' | 'message' | 'error' | 'close'
@@ -74,14 +75,15 @@ export class GatewaySocket {
     }
     if (this.closed) return
     // React Native's own third argument, which the web's types don't have.
-    const Dialled = WebSocket as unknown as new (url: string, protocols: string[], options: { headers: Record<string, string> }) => WebSocket
+    const isTailnet = goesThrough(address)
+    const Dialled = (isTailnet ? TailnetSocket : WebSocket) as unknown as new (url: string, protocols: string[], options: { headers: Record<string, string> }) => WebSocket
     const socket = new Dialled(address, [], { headers })
     socket.binaryType = 'arraybuffer'
     this.socket = socket
     let opened = false
     socket.addEventListener('open', () => {
       opened = true
-      if (this.target.path === '/api/ws') watch('dial.open', { ms: ms(), ticket_ms: ticketMs })
+      if (this.target.path === '/api/ws') watch('dial.open', { ms: ms(), ticket_ms: ticketMs, tailscale: isTailnet })
       this.tell('open', {})
     })
     socket.addEventListener('message', (event) => this.tell('message', { data: event.data }))

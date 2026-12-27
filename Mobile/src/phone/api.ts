@@ -10,6 +10,8 @@ import type { AddCloudMachineRequest, AddGatewayRequest, AppInfo, PasswordSignIn
 import { downloadPath } from '@/features/files/fileSource'
 import { ApiFailure, jsonInit, readJSON } from '@/gateway/apiFailure'
 import { KeychainState } from './signIns'
+import { goesThrough, tailnetDownload } from './tailnet'
+import { Directory, File, Paths } from 'expo-file-system'
 
 export { ApiFailure }
 
@@ -77,11 +79,29 @@ export async function gatewayJSON<T>(gatewayId: string, path: string, init: Requ
   return readJSON<T>(await gatewayFetch(gatewayId, path, jsonInit(init)))
 }
 
-/** Where a picture a message names is, and what lets the phone load it by itself. */
+/** Where a picture a message names is, and what lets the phone load it by itself. The phone's picture view can't take the built-in Tailscale, so one from there is a file already. */
 export async function pictureSource(gatewayId: string, path: string, profile: string | null, sessionId: string | null) {
+  const source = await fileSource(gatewayId, path, profile, sessionId)
+  if (!goesThrough(source.uri)) return source
+  const folder = new Directory(Paths.cache, 'pictures')
+  if (!folder.exists) folder.create()
+  const place = new File(folder, `${encodeURIComponent(`${gatewayId} ${profile} ${path}`).slice(-180)}`)
+  if (!place.exists) await tailnetDownload(source.uri, source.headers, place.uri)
+  return { uri: place.uri, headers: {} }
+}
+
+async function fileSource(gatewayId: string, path: string, profile: string | null, sessionId: string | null) {
   const gateway = session(gatewayId)
   const authorization = `Bearer ${await gateway.accessToken()}`
   return { uri: (await gateway.saved()).address + downloadPath(path, profile, sessionId), headers: { authorization } }
+}
+
+/** A gateway's file, on this phone at `place`. */
+export async function download(gatewayId: string, path: string, profile: string | null, sessionId: string | null, place: File): Promise<File> {
+  const { uri, headers } = await fileSource(gatewayId, path, profile, sessionId)
+  if (!goesThrough(uri)) return File.downloadFileAsync(uri, place, { headers, idempotent: true })
+  await tailnetDownload(uri, headers, place.uri)
+  return place
 }
 
 /** The page's sockets go through our server; the phone's are `GatewaySocket`. */

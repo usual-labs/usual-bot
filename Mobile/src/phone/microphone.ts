@@ -9,15 +9,9 @@ import { MicrophoneProblem, type MicrophoneOptions } from '@/model/voice/microph
 import { speechRate } from '@/model/voice/pcm16'
 import { stopwatch, watch } from '@/model/watch/watch'
 import { native } from '../../modules/call-sound'
+import { bytesOf } from './base64'
 
 const off = 'The microphone is off for Usual Bot Trial. Turn it on in Settings › Apps › Usual Bot Trial, then try again.'
-
-function bytesOf(base64: string): Uint8Array {
-  const binary = atob(base64)
-  const bytes = new Uint8Array(binary.length)
-  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)
-  return bytes
-}
 
 export class PhoneMicrophone {
   onPCM: ((pcm: Uint8Array) => void) | null = null

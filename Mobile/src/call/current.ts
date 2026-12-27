@@ -15,6 +15,7 @@ import { stopwatch, watch } from '@/model/watch/watch'
 import { deviceLanguage } from '../phone/device'
 import { openPhoneMicrophone, phonePlayer } from '../phone/microphone'
 import { openPhoneSocket } from '../phone/openSocket'
+import { tailscale } from '../phone/tailnet'
 import { OnDeviceCall } from './onDeviceCall'
 import { liveSession, PageCall } from './pageCall'
 
@@ -63,6 +64,8 @@ class Calls extends Observable {
 }
 
 export const calls = new Calls()
+// A call goes on with the phone locked, and so must the way to the gateway.
+tailscale.staysOn = () => calls.current !== null
 
 function makeEngine(gateway: GatewayModel, chat: string, name: EngineName): CallEngine {
   if (gateway.isDemo) return new DemoCall(null)

@@ -98,3 +98,4 @@ jest.mock('expo-image-picker', () => ({ UIImagePickerPreferredAssetRepresentatio
 jest.mock('expo-document-picker', () => ({}))
 jest.mock('expo-clipboard', () => ({}))
 jest.mock('expo-video', () => ({ useVideoPlayer: () => null, VideoView: () => null }))
+jest.mock('expo-web-browser', () => ({}))
