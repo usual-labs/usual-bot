@@ -25,6 +25,9 @@ devDependencies:
   '@types/node':
     specifier: 26.6.11
     version: 26.6.11
+  '@types/ws':
+    specifier: 8.18.2
+    version: 8.18.2
   electron:
     specifier: 45.7.0
     version: 45.7.0
@@ -310,6 +313,12 @@ packages:
     resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
     dependencies:
       undici-types: 8.9.0
+    dev: true
+
+  /@types/ws@8.18.2:
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
+    dependencies:
+      '@types/node': 26.6.11
     dev: true
 
   /@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0)(eslint@10.16.0)(typescript@6.0.3):

@@ -5,8 +5,23 @@ import type { Windows } from './windows.js'
 /** Usual Bot's guide, as Help ▸ Usual Bot Help opens it in the Mac app. */
 const guide = 'https://github.com/usual-labs/usual-bot/blob/main/docs/guides/user-guide.md'
 
+/** View ▸ Load Screens From: the app itself, a server chosen before, or another (`frontDoor.ts`). */
+export interface PageChoices {
+  current: string | null
+  recent: readonly string[]
+  choose: (page: string | null) => void
+  ask: () => void
+}
+
 /** The Mac's menu bar. Items that act on the page show the page's keys; Electron's roles do the rest. */
-export function buildMenu(windows: Windows) {
+export function buildMenu(windows: Windows, pages: PageChoices) {
+  const screens = (label: string, address: string | null): MenuItemConstructorOptions => ({
+    label,
+    type: 'radio',
+    checked: pages.current === address,
+    click: () => pages.choose(address)
+  })
+  const servers = pages.current === null || pages.recent.includes(pages.current) ? pages.recent : [pages.current, ...pages.recent]
   const page = (id: PageCommandId): MenuItemConstructorOptions => ({
     label: pageCommands[id].label,
     accelerator: pageCommands[id].accelerator,
@@ -83,7 +98,13 @@ export function buildMenu(windows: Windows) {
         { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: () => windows.setZoom('out') },
         { type: 'separator' },
         { role: 'togglefullscreen' },
-        ...(app.isPackaged ? [] : ([{ type: 'separator' }, { role: 'reload' }, { role: 'toggleDevTools' }] satisfies MenuItemConstructorOptions[]))
+        { type: 'separator' },
+        {
+          label: 'Load Screens From',
+          submenu: [screens('This App', null), ...servers.map((address) => screens(address.replace(/^http:\/\//, ''), address)), { type: 'separator' }, { label: 'Another Server…', click: pages.ask }]
+        },
+        { role: 'reload' },
+        ...(app.isPackaged ? [] : ([{ role: 'toggleDevTools' }] satisfies MenuItemConstructorOptions[]))
       ]
     },
     {

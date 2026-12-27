@@ -29,6 +29,7 @@ export interface WindowsOptions {
 export class Windows {
   main: BrowserWindow | null = null
   quitting = false
+  private readonly chats = new Set<BrowserWindow>()
 
   constructor(private readonly options: WindowsOptions) {}
 
@@ -111,7 +112,9 @@ export class Windows {
   /** Open in New Window: the chat in a window of its own, on the same server. */
   openChat(url: string, from: BrowserWindow | null) {
     const [x, y] = from && !from.isDestroyed() ? from.getPosition() : [undefined, undefined]
-    this.make({ ...chatSize, ...(x !== undefined && y !== undefined ? { x: x + 60, y: y + 60 } : {}) }, url)
+    const window = this.make({ ...chatSize, ...(x !== undefined && y !== undefined ? { x: x + 60, y: y + 60 } : {}) }, url)
+    this.chats.add(window)
+    window.on('closed', () => this.chats.delete(window))
   }
 
   /** The window in front, or the main one, shown; never in the smoke test. */
@@ -128,6 +131,11 @@ export class Windows {
   /** Where a menu item acts: the window in front, else the main one. */
   front(): BrowserWindow | null {
     return BrowserWindow.getFocusedWindow() ?? this.main
+  }
+
+  /** Every window's page again, as when the screens come from another server. */
+  reload() {
+    for (const window of [this.main, ...this.chats]) if (window && !window.isDestroyed()) window.webContents.reloadIgnoringCache()
   }
 
   sendCommand(command: string) {

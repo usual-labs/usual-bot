@@ -8,8 +8,11 @@ import { app, BrowserWindow, dialog, safeStorage, session } from 'electron'
 import { desktopCookie } from './cookie.js'
 import { startBridge } from './bridge.js'
 import { launchFrom } from './env.js'
+import { openFrontDoor } from './frontDoor.js'
 import { Keychain } from './keychain.js'
 import { buildMenu } from './menu.js'
+import { recentPages } from './pageAddress.js'
+import { askForPage } from './pagePrompt.js'
 import { grantPagePermissions } from './permissions.js'
 import { type RunningServer, startServer, webBuilt } from './server.js'
 import { SettingsFile } from './settings.js'
@@ -68,16 +71,33 @@ async function run() {
     return fail(error instanceof Error ? error.message : String(error))
   }
 
-  // The secret goes with every request and socket from the app's windows, and nowhere else.
-  const ownSession = session.defaultSession
-  await ownSession.cookies.set({ url: server.origin, name: desktopCookie, value: server.secret, httpOnly: true, sameSite: 'strict' })
-  grantPagePermissions(ownSession, server.origin)
-
+  // The windows load the front door, which passes the API to the server and may take the screens from another.
   const settings = new SettingsFile(join(app.getPath('userData'), 'desktop.json'))
-  const all = new Windows({ origin: server.origin, preload: join(import.meta.dirname, 'preload.cjs'), settings, hidden: launch.hidden, painting: launch.painting })
+  const door = await openFrontDoor({ api: server.origin, page: launch.page ?? settings.get().page ?? null, port: settings.get().port })
+  if (door.port !== settings.get().port) settings.set({ port: door.port })
+
+  // The secret goes with every request and socket from the app's windows, and on to the server alone.
+  const ownSession = session.defaultSession
+  await ownSession.cookies.set({ url: door.origin, name: desktopCookie, value: server.secret, httpOnly: true, sameSite: 'strict' })
+  grantPagePermissions(ownSession, door.origin)
+
+  const all = new Windows({ origin: door.origin, preload: join(import.meta.dirname, 'preload.cjs'), settings, hidden: launch.hidden, painting: launch.painting })
   windows.current = all
-  startBridge({ origin: server.origin, hidden: launch.hidden, keychain, reveal: (window) => all.reveal(window) })
-  buildMenu(all)
+  startBridge({ origin: door.origin, hidden: launch.hidden, keychain, reveal: (window) => all.reveal(window) })
+  const showMenu = () =>
+    buildMenu(all, {
+      current: door.page,
+      recent: settings.get().pages ?? [],
+      choose: loadScreensFrom,
+      ask: () => void askForPage(all.front(), door.page ?? settings.get().pages?.[0] ?? '').then((address) => address !== null && loadScreensFrom(address))
+    })
+  const loadScreensFrom = (page: string | null) => {
+    door.page = page
+    settings.set({ page, ...(page === null ? {} : { pages: recentPages(page, settings.get().pages ?? []) }) })
+    showMenu()
+    all.reload()
+  }
+  showMenu()
   all.createMain()
 
   app.on('second-instance', () => all.reveal())
@@ -86,9 +106,10 @@ async function run() {
     all.quitting = true
     settings.flush()
     // This launch's secret is worthless after it; the cookie goes anyway.
-    void ownSession.cookies.remove(server.origin, desktopCookie)
+    void ownSession.cookies.remove(door.origin, desktopCookie)
   })
   app.on('will-quit', () => {
+    door.close()
     server.process.kill()
     // Chromium's shutdown waits for a Keychain read still out, and so for the person to answer
     // macOS's prompt: Quit must not. Settings are written (before-quit); nothing else is left.

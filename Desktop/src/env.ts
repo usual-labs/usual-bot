@@ -1,3 +1,5 @@
+import { pageAddress } from './pageAddress.js'
+
 /** The switches the app reads at launch. */
 export interface Launch {
   /** `USUALBOT_DEMO=1`: the page's made-up gateways, its own data folder, no Keychain. */
@@ -11,6 +13,8 @@ export interface Launch {
   painting: boolean
   /** `USUALBOT_DESKTOP_DATA`: another data folder altogether (the smoke test's). */
   dataDir: string | null
+  /** `USUALBOT_DESKTOP_PAGE`: the server this launch's screens come from (`pnpm live`), not remembered. */
+  page: string | null
 }
 
 export function launchFrom(env: Record<string, string | undefined>): Launch {
@@ -18,6 +22,7 @@ export function launchFrom(env: Record<string, string | undefined>): Launch {
     demo: env.USUALBOT_DEMO === '1',
     hidden: env.USUALBOT_DESKTOP_HIDDEN === '1' || env.USUALBOT_DESKTOP_HIDDEN === 'painting',
     painting: env.USUALBOT_DESKTOP_HIDDEN === 'painting',
-    dataDir: env.USUALBOT_DESKTOP_DATA?.trim() || null
+    dataDir: env.USUALBOT_DESKTOP_DATA?.trim() || null,
+    page: pageAddress(env.USUALBOT_DESKTOP_PAGE ?? '')
   }
 }

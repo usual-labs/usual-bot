@@ -12,6 +12,9 @@ users, and nothing in `App/` or `Packages/` depends on it.
   on `127.0.0.1` with `PORT=0`. It tells the app its port over `parentPort`.
 - **The page is the web's**, loaded from that server. What differs is behind `isDesktop`
   (`Web/src/lib/desktop.ts`), true only when the preload script's bridge is there.
+- **A front door before the server** (`src/frontDoor.ts`), the only address the window knows. It sends
+  `/api` to the app's own server and the page's files either there or to a server the developer
+  picks (`pnpm live`, View › Load Screens From), so the screens can change without a build.
 - **One bridge** (`src/preload.cts` ↔ `Web/shared/desktop.ts`): menu commands in; the Dock count,
   appearance and notifications out. Context isolation and the sandbox are on, Node is off.
 
@@ -24,6 +27,14 @@ users, and nothing in `App/` or `Packages/` depends on it.
   files included, and reports its port only once it holds the secret, so the first load can't race
   it. All of it is off unless `USUALBOT_DESKTOP=1` and an Electron parent exist: the Docker image is
   unchanged.
+- **A chosen screens server gets the page's requests, never the secret.** The front door drops the
+  cookie, `Origin` and `Referer` on the way to it, and takes only an address on this Mac, the local
+  network or Tailscale (`src/pageAddress.ts`). Its page still runs in the app's window, so it can do
+  what the person can do on their gateways. Before this ships to anyone, the choice has to be
+  limited to developer builds.
+- **The front door keeps its port between launches**, because the page's storage belongs to its
+  address, port included. When another app holds the port, a new one is taken and the page starts
+  with empty storage.
 - **Sign-ins are sealed with the Keychain.** `safeStorage` exists only in Electron's main process,
   so `StateStore` takes an async codec and the server asks the app over `parentPort`. The file holds
   `{"sealed": …}`; a plain file is read and sealed on the next save. A sealed file read without the
@@ -99,7 +110,7 @@ users, and nothing in `App/` or `Packages/` depends on it.
 - **Keep `Desktop/`'s `hono`, `@hono/node-server` and `ws` at `Web/`'s versions.** The packaged
   server resolves them from `Desktop/`'s dependencies, not `Web/`'s.
 - **Modules the unit tests load never import `electron`** (`policy`, `zoom`, `bounds`, `env`,
-  `commands`, `notificationData`, `titleBar`): `node --test` can't load Electron's API.
+  `commands`, `notificationData`, `titleBar`, `frontDoor`, `pageAddress`): `node --test` can't load Electron's API.
 - **The ad hoc signature changes with every build**, so the Keychain asks again for the sealed
   sign-ins, and macOS may ask again for the microphone. The Keychain trusts an app by its
   designated requirement: an ad hoc one is the build's `cdhash`, a certificate's is the bundle ID
@@ -114,7 +125,9 @@ users, and nothing in `App/` or `Packages/` depends on it.
 `pnpm smoke` runs the app in demo mode with its window hidden: it lists the demo's Bots, opens a
 chat, reaches its server and sockets with the secret, its server refuses requests, sockets and the
 page without it, and the hidden app stays under 1% of a core, and under 3% behind other windows with a Bot working. One packaged demo run by hand showed
-the window, lights, menus, ⌘K, ⇧⌘R, ⌘1, ⌘W, zoom and quit working. Not seen yet: the lights moved
+the window, lights, menus, ⌘K, ⇧⌘R, ⌘1, ⌘W, zoom and quit working. `pnpm live` was checked without a window: the front door, Vite and the demo's server together, a saved
+file reaching the window's address in under a quarter of a second. Not seen yet: the app since the
+front door went in, View › Load Screens From, the lights moved
 for each zoom step, a covered or minimised window going quiet (Chromium's occlusion), notifications
 and their clicks, the Dock badge, the microphone and screen pictures with macOS's permissions, light
 mode, dragging, a second window, VoiceOver, macOS's Keychain prompt with the app waiting on it

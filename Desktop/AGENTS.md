@@ -8,6 +8,9 @@ The web client in an Electron window on the Mac. Why and how, and its traps:
 
 - `pnpm install`, then `pnpm dev` (builds `Web/` and the app, then opens it). `USUALBOT_DEMO=1 pnpm dev`
   opens demo mode with its own data folder.
+- `pnpm live` opens the app with its screens from Vite: a saved file in `Web/src` shows in the window
+  without a build. View › Load Screens From switches a running app between its own screens and a
+  server's. A change to `Web/server` or `Desktop/src` still needs a restart.
 - `pnpm check` (types, lint, unit tests) runs in CI with the web client. `pnpm smoke` opens the
   app hidden, in demo mode, and stays out of CI. `pnpm package` makes
   `release/Usual Bot Desktop-darwin-arm64/Usual Bot Desktop.app`, signed ad hoc and verified.
