@@ -1,39 +1,7 @@
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { SavedSignInLock, SharedSettings } from '../shared/api.js'
-
-/** A gateway's sign-in as the Mac keeps it (HermesKit TokenSet). */
-export interface Tokens {
-  accessToken: string
-  refreshToken: string
-  /** Seconds since 1970. */
-  expiresAt: number
-  provider: string
-  userId: string
-}
-
-/** A Hermes Cloud machine's link to the gateway that hands out its passes (HermesKit CloudLink). */
-export interface CloudLink {
-  /** The gateway whose Nous sign-in lists the machine and mints its passes. */
-  home: string
-  machine: string
-  account: string
-}
-
-export interface SavedGateway {
-  id: string
-  name: string
-  address: string
-  tokens?: Tokens
-  shared?: SharedSettings
-  /** Set for a Hermes Cloud machine, whose sign-in is a pass from `home` (`server/cloud.ts`). */
-  cloud?: CloudLink
-}
-
-export interface State {
-  version: 1
-  gateways: SavedGateway[]
-}
+import type { SavedSignInLock } from '../shared/api.js'
+import type { SavedState, State } from './savedState.js'
 
 /** Encrypts the file's text and back: Usual Bot Desktop's Keychain (`server/desktop.ts`). The image keeps it plain. */
 export interface StateCodec {
@@ -66,7 +34,7 @@ export class StateLocked extends Error {
  * half a file, and they're queued, so two tabs refreshing a token can't interleave. Only the
  * server's user can read it: it holds gateway sign-ins.
  */
-export class StateStore {
+export class StateStore implements SavedState {
   private state: State | null = null
   private reading: Promise<State> | null = null
   private lock: SavedSignInLock | null = null

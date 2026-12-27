@@ -9,6 +9,8 @@ surface. Why it's built this way is in [docs/agents/web.md](../docs/agents/web.m
 - **Our server** (`server/`, Hono on Node) signs in to gateways, keeps their tokens, relays the
   gateway's socket and HTTP API, and serves the page. Browsers can't talk to a gateway directly: it
   refuses other websites and its sign-in returns only to 127.0.0.1.
+  The iPhone trial (`../Mobile`) runs its sign-in files on the phone: keep Node out of `gateway.ts`,
+  `gateways.ts`, `cloud.ts`, `pkce.ts` and `address.ts`.
 - **The contract** between them is `shared/api.ts`. Gateway calls pass through unchanged:
   `/api/gateways/:id/ws` (the JSON-RPC socket), `/api/gateways/:id/socket?path=…` (other gateway
   sockets) and `/api/gateways/:id/http/<gateway /api path>`.

@@ -33,7 +33,6 @@ export class OfflineCache {
 
   private open(): Promise<IDBPDatabase | null> {
     this.database ??= (async () => {
-      if (typeof indexedDB === 'undefined') return null
       try {
         return await openDB(this.name, 1, {
           upgrade(database) {

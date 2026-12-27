@@ -2,6 +2,7 @@
  * Port of HermesKit/Stores/AppModel.swift's `makeThread`, `wireAlerts`, `makeRoom` and
  * `attachChats`: what each chat and room gets from its gateway's model, and keeping chats attached.
  */
+import { page } from '@/lib/page'
 import type { ThreadContext } from '@/model/chat/ChatThread'
 import { profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -31,7 +32,7 @@ export function chatContext(model: GatewayModel, id: string): ThreadContext {
       if (!model.isDemo && model.http) void noteChat(model.http, session)
     },
     outboxChanged: (outbox) => model.drafts.setOutbox(id, outbox),
-    isUnencrypted: () => promptsUnencrypted(typeof window === 'undefined' ? null : { isSecureContext: window.isSecureContext, origin: window.location.origin }, model.summary.address),
+    isUnencrypted: () => promptsUnencrypted(page.reached, model.summary.address),
     gatewayAddress: () => model.summary.address
   }
 }

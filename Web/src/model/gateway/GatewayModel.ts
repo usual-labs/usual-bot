@@ -16,6 +16,7 @@ import { type GatewayHTTP, gatewayHTTP } from '@/gateway/http'
 import { GatewayLink, type Link } from '@/gateway/link'
 import { type LinkState, linkStateOf, quietLink } from '@/gateway/linkStatus'
 import { watchIdle } from '@/lib/idle'
+import { page } from '@/lib/page'
 import { local } from '@/lib/storage'
 import { ChatThread } from '@/model/chat/ChatThread'
 import type { AgentAlert, CachedRoom, CachedThread } from '@/model/chat/cachedThread'
@@ -76,9 +77,9 @@ export class GatewayModel extends Observable {
   /** A chat to open, from a notification or a Bot renamed while on screen. The view takes it (`takeRequest`). */
   requestedContactId: string | null = null
   /** The tab is showing: the chat on screen counts as read. */
-  isPageVisible = typeof document === 'undefined' ? true : document.visibilityState === 'visible'
+  isPageVisible = page.isVisible
   /** You're at the page (shown and focused): `client.activity` names the chat on screen. */
-  isFocused = typeof document === 'undefined' ? true : document.visibilityState === 'visible' && document.hasFocus()
+  isFocused = page.isFocused
 
   readonly sections = new SidebarSections()
   readonly drafts: Drafts

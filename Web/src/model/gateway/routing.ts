@@ -5,6 +5,7 @@
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { ServerRequest } from '@vendor/hermes/json-rpc-channel'
 import { idleSeconds } from '@/lib/idle'
+import { page } from '@/lib/page'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { sessionsChanged } from '@/model/gateway/sessionsChanged'
 
@@ -100,21 +101,10 @@ export class ActivityReport {
 
 /** Follows the tab being shown and focused, and saves as the page goes away. Returns the way to stop. */
 export function watchPage(model: GatewayModel, changed: (visible: boolean, focused: boolean) => void): () => void {
-  if (typeof document === 'undefined') return () => undefined
   const update = () => {
-    const visible = document.visibilityState === 'visible'
-    if (!visible) model.saveNow()
-    changed(visible, visible && document.hasFocus())
+    if (!page.isVisible) model.saveNow()
+    changed(page.isVisible, page.isFocused)
   }
-  const leaving = () => model.saveNow()
-  document.addEventListener('visibilitychange', update)
-  window.addEventListener('focus', update)
-  window.addEventListener('blur', update)
-  window.addEventListener('pagehide', leaving)
-  return () => {
-    document.removeEventListener('visibilitychange', update)
-    window.removeEventListener('focus', update)
-    window.removeEventListener('blur', update)
-    window.removeEventListener('pagehide', leaving)
-  }
+  const stops = [page.onVisibility(update), page.onFocus(update), page.onLeaving(() => model.saveNow())]
+  return () => stops.forEach((stop) => stop())
 }

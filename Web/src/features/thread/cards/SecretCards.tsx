@@ -12,11 +12,7 @@ import { Input } from '@/components/ui/input'
 import { UnencryptedConsent } from '@/features/profile/ProfileParts'
 import type { SecretPrompt, VaultPrompt } from '@/model/chat/prompts'
 import { CardActions, CardButton, CardCode, CardNote, CardSurface, CardTitle } from '@/features/thread/cards/Card'
-
-/** The card's heading. */
-export function secretTitle(prompt: SecretPrompt, agentName: string): string {
-  return prompt.prompt.kind === 'secret' ? `${agentName} needs a secret` : `${agentName} needs your sudo password`
-}
+import { secretTitle } from '@/features/thread/cards/cardWords'
 
 export function SecretCard({ prompt, agentName, isUnencrypted, onAnswer, onSkip }: { prompt: SecretPrompt; agentName: string; isUnencrypted: boolean; onAnswer: (value: string) => void; onSkip: () => void }) {
   const [value, setValue] = useState('')

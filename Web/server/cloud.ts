@@ -9,11 +9,10 @@
  * a bearer on every route, `ws-ticket` included, so only renewal differs: the home is asked for a
  * new pass with the current one as `rejectedToken`, so the answer is always a new one.
  */
-import { randomUUID } from 'node:crypto'
 import { MAX_GATEWAYS } from '../shared/api.js'
 import { isAllowedGateway, normalizeAddress } from './address.js'
 import { GatewayError, type GatewaySession, signInRequired } from './gateway.js'
-import type { SavedGateway, StateStore, Tokens } from './state.js'
+import type { SavedGateway, SavedState, Tokens } from './savedState.js'
 
 /** `Tokens.provider` of a sign-in that's a Cloud machine's pass. */
 export const passProvider = 'hermes-cloud-pass'
@@ -99,7 +98,7 @@ async function machineAddress(home: GatewaySession, request: AddCloudMachine): P
  * this server is answered as it is. Starting one that's asleep is the page's, after it asked.
  * `allowed` is the deployer's `USUALBOT_ALLOWED_GATEWAYS`, which a machine keeps to like any gateway.
  */
-export async function addCloudMachine(store: StateStore, home: GatewaySession, request: AddCloudMachine, allowed: readonly string[] = []): Promise<SavedGateway> {
+export async function addCloudMachine(store: SavedState, home: GatewaySession, request: AddCloudMachine, allowed: readonly string[] = []): Promise<SavedGateway> {
   const address = await machineAddress(home, request)
   if (!isAllowedGateway(allowed, address)) {
     throw new GatewayError(403, 'not_allowed', 'This server only connects to the gateways its deployer allowed (USUALBOT_ALLOWED_GATEWAYS).')
@@ -118,7 +117,7 @@ export async function addCloudMachine(store: StateStore, home: GatewaySession, r
     // The machine counts against the limit like any gateway (decisions.md › Gateways).
     if (state.gateways.length >= MAX_GATEWAYS) return null
     const gateway: SavedGateway = {
-      id: randomUUID(),
+      id: crypto.randomUUID(),
       name: request.name.trim() || newGatewayName(state.gateways),
       address,
       tokens,

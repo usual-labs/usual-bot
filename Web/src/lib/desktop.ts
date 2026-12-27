@@ -10,6 +10,9 @@ export const desktop: DesktopBridge | null =
 
 export const isDesktop = desktop !== null
 
+/** The device that dials the gateway, when it's the one in front of you; `null` when a Usual Bot server elsewhere does. */
+export const thisDevice: string | null = isDesktop ? 'this Mac' : null
+
 /** The traffic lights' room at 100% (Desktop/src/titleBar.ts), until the app says otherwise. */
 let titleBar: DesktopTitleBar = { left: 90, top: 38 }
 const titleBarListeners = new Set<() => void>()

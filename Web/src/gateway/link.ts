@@ -14,6 +14,7 @@ import { describeClose, errorWords, type NamedGateway } from '@/gateway/errors'
 import { type HelloReplay, HelloWindows, helloRequest, type ReplayCursor } from '@/gateway/hello'
 import { field } from '@/gateway/json'
 import type { RPC } from '@/gateway/rpc'
+import { page } from '@/lib/page'
 import type { RejoinPoint } from '@/model/chat/botChat'
 import { Observable } from '@/model/observable'
 
@@ -88,8 +89,6 @@ const probeTimeoutMs = 4_000
 /** How long a connection waits for its ready frame, then for its `client.hello`, as Hermes's own client does (`REPLAY_REQUEST_TIMEOUT_MS`). */
 const helloWaitMs = 10_000
 
-const hasWindow = typeof window !== 'undefined'
-
 /**
  * One gateway's live connection through our server's relay, kept up like the Mac's link
  * (decisions.md › A bad network): jittered backoff, reconnect when the network comes back or the
@@ -109,11 +108,12 @@ export class GatewayLink extends Observable implements Link {
   /** When the link last stopped being online; `null` while it is. */
   offlineSince: number | null = Date.now()
   /** The browser says it has a network (`navigator.onLine`). */
-  hasNetwork = hasWindow ? navigator.onLine : true
+  hasNetwork = page.hasNetwork
   private attempt = 0
   private openedAt: number | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
   private stopped = true
+  private stopWatching: Array<() => void> = []
   lastClose: { code: number; reason: string } | null = null
   /** Where each open chat left off, for `client.hello`; the gateway's model sets it. */
   replayCursors: (() => ReplayCursor[]) | null = null
@@ -163,11 +163,8 @@ export class GatewayLink extends Observable implements Link {
   start() {
     if (!this.stopped) return
     this.stopped = false
-    if (hasWindow) {
-      window.addEventListener('online', this.networkChanged)
-      window.addEventListener('offline', this.networkChanged)
-      document.addEventListener('visibilitychange', this.onVisibility)
-    }
+    this.hasNetwork = page.hasNetwork
+    this.stopWatching = [page.onNetwork(this.networkChanged), page.onVisibility(this.onVisibility)]
     this.set('connecting', null)
     void this.open()
   }
@@ -177,11 +174,7 @@ export class GatewayLink extends Observable implements Link {
     this.stopped = true
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
-    if (hasWindow) {
-      window.removeEventListener('online', this.networkChanged)
-      window.removeEventListener('offline', this.networkChanged)
-      document.removeEventListener('visibilitychange', this.onVisibility)
-    }
+    for (const stop of this.stopWatching.splice(0)) stop()
     this.client.close()
     this.set('connecting', null)
   }
@@ -414,7 +407,7 @@ export class GatewayLink extends Observable implements Link {
    */
   private networkChanged = () => {
     const had = this.hasNetwork
-    this.hasNetwork = navigator.onLine
+    this.hasNetwork = page.hasNetwork
     if (had !== this.hasNetwork) this.changed()
     // A socket still opening (`waitsForHello`) is left to finish: its wait is bounded.
     if (!this.hasNetwork || this.stopped || this.status === 'signedOut' || this.handshake) return
@@ -423,7 +416,7 @@ export class GatewayLink extends Observable implements Link {
   }
 
   private onVisibility = () => {
-    if (document.visibilityState !== 'visible' || this.stopped || this.status === 'signedOut' || this.handshake) return
+    if (!page.isVisible || this.stopped || this.status === 'signedOut' || this.handshake) return
     // Back in the tab: a link that's down tries now, one that's up is checked.
     if (this.isOnline) void this.probe()
     else this.reconnect()

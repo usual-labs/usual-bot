@@ -14,6 +14,7 @@ import { useShell } from '@/features/shell/ShellContext'
 import { approvalHeading, type ApprovalKind, plainDescription } from '@/model/chat/approvalWords'
 import type { ApprovalChoice } from '@/model/chat/prompts'
 import { CardButton, CardCode, CardNote, CardSurface, CardTitle } from '@/features/thread/cards/Card'
+import { approvalExplanation, approvalTitles, isWider } from '@/features/thread/cards/cardWords'
 
 /** What the card shows of an approval: a chat's `ApprovalPrompt`, or a room member's. */
 export interface ApprovalShown {
@@ -24,25 +25,8 @@ export interface ApprovalShown {
   readWrite?: boolean
 }
 
-const titles: Record<ApprovalChoice, string> = { once: 'Allow once', session: 'Allow in this chat', always: 'Always allow', deny: 'Don’t allow' }
-
 /** The key that picks a choice while its card waits and the message box is empty: only the two safe answers, so a stray digit never allows more than this once. */
 export const approvalKeys: Partial<Record<string, ApprovalChoice>> = { Enter: 'once', '1': 'once', '2': 'deny' }
-
-/** What a choice covers, from Hermes. On a folder or site, `once` lasts until the sandbox is switched off and `always` saves the rule. */
-function explanation(choice: ApprovalChoice, kind: ApprovalKind, agentName: string): string {
-  const command = kind === 'command'
-  switch (choice) {
-    case 'once':
-      return command ? 'Runs this command this time only.' : 'Allows it until the sandbox is switched off.'
-    case 'session':
-      return command ? 'Allows commands like this one for the rest of this chat.' : 'Allows it for the rest of this chat.'
-    case 'always':
-      return command ? `Allows commands like this one in every chat with ${agentName}, from now on.` : `Saves it as a rule for ${agentName}, from now on.`
-    case 'deny':
-      return `Doesn’t run it. ${agentName} is told and carries on.`
-  }
-}
 
 /** The line under the buttons for a choice that covers more than this once. */
 function scope(choice: ApprovalChoice, kind: ApprovalKind, agentName: string): string | null {
@@ -58,9 +42,6 @@ function scope(choice: ApprovalChoice, kind: ApprovalKind, agentName: string): s
       return null
   }
 }
-
-/** Allows more than this one command. */
-const isWider = (choice: ApprovalChoice) => choice === 'always' || choice === 'session'
 
 const icons = { command: SquareTerminal, folder: Folder, site: Globe }
 
@@ -91,8 +72,8 @@ export function ApprovalCard({
   const button = (choice: ApprovalChoice, fill = false) => (
     <Tooltip key={choice}>
       <TooltipTrigger asChild>
-        <CardButton prominent={choice === 'once'} fill={fill} disabled={disabled} onClick={() => onAnswer(choice)} aria-description={explanation(choice, kind, agentName)}>
-          {titles[choice]}
+        <CardButton prominent={choice === 'once'} fill={fill} disabled={disabled} onClick={() => onAnswer(choice)} aria-description={approvalExplanation(choice, kind, agentName)}>
+          {approvalTitles[choice]}
           {/* Return for the default and 2 for Don't allow; 1 also allows once. The wider allows take no key. */}
           {keys && (choice === 'once' || choice === 'deny') && (
             <span aria-hidden="true" className="font-mono opacity-55">
@@ -101,7 +82,7 @@ export function ApprovalCard({
           )}
         </CardButton>
       </TooltipTrigger>
-      <TooltipContent>{explanation(choice, kind, agentName)}</TooltipContent>
+      <TooltipContent>{approvalExplanation(choice, kind, agentName)}</TooltipContent>
     </Tooltip>
   )
 
@@ -145,8 +126,8 @@ export function ApprovalCard({
       <DropdownMenuContent align="start" className="max-w-80">
         {wider.map((choice) => (
           <DropdownMenuItem key={choice} onSelect={() => onAnswer(choice)} className="flex-col items-start gap-0.5">
-            <span className="text-[13px] font-medium">{titles[choice]}</span>
-            <span className="text-[12px] text-secondary-ink">{explanation(choice, kind, agentName)}</span>
+            <span className="text-[13px] font-medium">{approvalTitles[choice]}</span>
+            <span className="text-[12px] text-secondary-ink">{approvalExplanation(choice, kind, agentName)}</span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

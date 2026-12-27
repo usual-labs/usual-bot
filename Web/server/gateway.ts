@@ -1,14 +1,17 @@
 import type { SignInProvider } from '../shared/api.js'
 import { passProvider, renewPass } from './cloud.js'
-import { isDesktop } from './desktop.js'
+import { thisDevice } from './device.js'
 import { pkcePair } from './pkce.js'
-import type { SavedGateway, StateStore, Tokens } from './state.js'
+import type { SavedGateway, SavedState, Tokens } from './savedState.js'
 
 /**
  * Signs in to a gateway and calls it the way the Mac app does (HermesKit Auth/), from the server.
  * The gateway's native sign-in only returns to 127.0.0.1, so with a password the server answers the
  * gateway's login itself and reads the code from its reply; nothing ever listens on that address.
  * Other providers need the browser on the gateway's own page, and the user pastes where it ended.
+ *
+ * The iPhone trial runs this file as it is, on the phone (Mobile/src/phone/api.ts): it, and what
+ * it imports, use nothing of Node's.
  */
 const REDIRECT = 'http://127.0.0.1:53682/callback'
 /** Renew a minute before the access token runs out (AuthSession.refreshMargin). */
@@ -44,6 +47,8 @@ function callbackCode(next: string | undefined, state: string): string {
 export const signInRequired = () =>
   new GatewayError(401, 'sign_in_required', 'Sign in to this gateway again: its sign-in ended or was revoked.')
 
+export const unknownGateway = () => new GatewayError(404, 'unknown_gateway', thisDevice ? 'That gateway isn’t in Usual Bot any more.' : 'That gateway isn’t on this server any more.')
+
 interface Pending {
   verifier: string
   state: string
@@ -56,7 +61,7 @@ export class GatewaySession {
   private pending: Pending | null = null
 
   constructor(
-    private readonly store: StateStore,
+    private readonly store: SavedState,
     readonly id: string,
     /** Another gateway's session, for a Cloud machine whose passes come from it. */
     private readonly other: (id: string) => GatewaySession | null = () => null
@@ -64,7 +69,7 @@ export class GatewaySession {
 
   async saved(): Promise<SavedGateway> {
     const gateway = (await this.store.read()).gateways.find((item) => item.id === this.id)
-    if (!gateway) throw new GatewayError(404, 'unknown_gateway', isDesktop ? 'That gateway isn’t in Usual Bot any more.' : 'That gateway isn’t on this server any more.')
+    if (!gateway) throw unknownGateway()
     return gateway
   }
 
@@ -86,7 +91,7 @@ export class GatewaySession {
 
   /** Username and password: the whole native flow without a browser. */
   async signInWithPassword(provider: string, username: string, password: string) {
-    const pair = pkcePair()
+    const pair = await pkcePair()
     // `public_host_hop` stops a gateway with `webapp.public_url` sending this start to its public
     // host: the cookie it sets is kept here, not in a browser, so the host it comes from doesn't matter.
     const authorize = await this.raw(this.authorizePath(provider, pair, { public_host_hop: '1' }), { redirect: 'manual' })
@@ -110,7 +115,7 @@ export class GatewaySession {
 
   /** Other providers: the browser visits the gateway's page; `finishBrowserSignIn` takes where it ended. */
   async startBrowserSignIn(provider: string): Promise<string> {
-    const pair = pkcePair()
+    const pair = await pkcePair()
     this.pending = { verifier: pair.verifier, state: pair.state, provider, expires: Date.now() + PENDING_TTL_MS }
     return this.url(this.authorizePath(provider, pair))
   }
@@ -238,16 +243,16 @@ export class GatewaySession {
     return attempt((await this.refresh()).accessToken)
   }
 
-  /** No Origin or Sec-Fetch headers: to the gateway this is an app, not a web page. */
+  /** No Origin or Sec-Fetch headers, and no cookies but the ones given: to the gateway this is an app, not a web page. */
   async raw(path: string, init: RequestInit & { duplex?: 'half' } = {}): Promise<Response> {
     try {
-      return await fetch(await this.url(path), { ...init, ...(init.body instanceof ReadableStream ? { duplex: 'half' } : {}) })
+      return await fetch(await this.url(path), { credentials: 'omit', ...init, ...(init.body instanceof ReadableStream ? { duplex: 'half' } : {}) })
     } catch (error) {
       if (error instanceof GatewayError) throw error
       throw new GatewayError(
         502,
         'unreachable',
-        `Couldn’t reach the gateway at ${(await this.saved()).address}. Check that it’s running and that ${isDesktop ? 'this Mac can reach it (on a tailnet, Tailscale has to be on)' : 'this server can reach it (on a tailnet, Tailscale has to be on here)'}.`
+        `Couldn’t reach the gateway at ${(await this.saved()).address}. Check that it’s running and that ${thisDevice ? `${thisDevice} can reach it (on a tailnet, Tailscale has to be on)` : 'this server can reach it (on a tailnet, Tailscale has to be on here)'}.`
       )
     }
   }

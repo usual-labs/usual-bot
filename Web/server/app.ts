@@ -1,25 +1,15 @@
-import { randomUUID } from 'node:crypto'
 import { Hono, type Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
-import {
-  type AccountInfo,
-  type AddGatewayRequest,
-  type AppInfo,
-  type BrowserSignInFinish,
-  type GatewaySummary,
-  MAX_GATEWAYS,
-  type PasswordSignInRequest,
-  type SharedSettings
-} from '../shared/api.js'
+import type { AddGatewayRequest, AppInfo, BrowserSignInFinish, PasswordSignInRequest, SharedSettings } from '../shared/api.js'
 import { renderedFrameHTML, renderedFramePath, renderedFramePolicy } from '../shared/renderedFrame.js'
 import { widgetFrameHTML, widgetFramePath, widgetFramePolicy } from '../shared/widgetFrame.js'
-import { isAllowedGateway, normalizeAddress } from './address.js'
-import { type AddCloudMachine, addCloudMachine, newGatewayName } from './cloud.js'
+import { type AddCloudMachine, addCloudMachine } from './cloud.js'
 import { config } from './config.js'
 import { carriesSecret, isDesktop } from './desktop.js'
 import { GatewayError, GatewaySession } from './gateway.js'
+import { accountOf, addGateway, removeGateway, renameGateway, saveShared, summaryOf } from './gateways.js'
 import { contentSecurityPolicy, gatewayPathAllowed, refusal } from './security.js'
-import { CodecError, type SavedGateway, StateLocked, type StateStore } from './state.js'
+import { CodecError, StateLocked, type StateStore } from './state.js'
 import { update } from './updates.js'
 
 /** Headers that never pass between the page and a gateway in either direction. */
@@ -85,16 +75,6 @@ export function createApp(store: StateStore) {
     return c.json({ error: 'internal', message: isDesktop ? 'Something went wrong in Usual Bot. Try again; if it keeps happening, quit it and open it again.' : 'Something went wrong on the server. Try again; if it keeps happening, check its log.' }, 500)
   })
 
-  const summary = (gateway: SavedGateway): GatewaySummary => ({
-    id: gateway.id,
-    name: gateway.name,
-    address: gateway.address,
-    signedIn: Boolean(gateway.tokens),
-    provider: gateway.tokens?.provider,
-    userId: gateway.tokens?.userId,
-    cloudHome: gateway.cloud?.home
-  })
-
   // The document an inline widget runs in, sandboxed by the page (shared/widgetFrame.ts).
   app.get(widgetFramePath, (c) => {
     c.header('Content-Security-Policy', widgetFramePolicy)
@@ -112,7 +92,7 @@ export function createApp(store: StateStore) {
     const info: AppInfo = {
       build: config.build,
       demo: config.demo,
-      gateways: locked ? [] : (await store.read()).gateways.map(summary),
+      gateways: locked ? [] : (await store.read()).gateways.map(summaryOf),
       update: update(),
       allowedGateways: config.allowedGateways
     }
@@ -127,46 +107,16 @@ export function createApp(store: StateStore) {
     return c.json({ ok: true })
   })
 
-  app.post('/api/gateways', async (c) => {
-    const body = await c.req.json<AddGatewayRequest>()
-    let address: string
-    try {
-      address = normalizeAddress(body.address)
-    } catch (error) {
-      return c.json({ error: 'bad_address', message: (error as Error).message }, 400)
-    }
-    if (!isAllowedGateway(config.allowedGateways, address)) {
-      return c.json({ error: 'not_allowed', message: 'This server only connects to the gateways its deployer allowed (USUALBOT_ALLOWED_GATEWAYS).' }, 403)
-    }
-    const result = await store.update((state) => {
-      const existing = state.gateways.find((gateway) => gateway.address === address)
-      if (existing) return existing
-      if (state.gateways.length >= MAX_GATEWAYS) return null
-      const gateway: SavedGateway = { id: randomUUID(), name: body.name?.trim() || newGatewayName(state.gateways), address }
-      state.gateways.push(gateway)
-      return gateway
-    })
-    if (!result) return c.json({ error: 'too_many', message: `Usual Bot keeps ${MAX_GATEWAYS} gateways at most. Remove one first.` }, 409)
-    return c.json(summary(result))
-  })
+  app.post('/api/gateways', async (c) => c.json(await addGateway(store, await c.req.json<AddGatewayRequest>(), config.allowedGateways)))
 
   app.patch('/api/gateways/:id', async (c) => {
     const { name } = await c.req.json<{ name?: string }>()
-    const id = c.req.param('id')
-    const result = await store.update((state) => {
-      const gateway = state.gateways.find((item) => item.id === id)
-      if (gateway && name?.trim()) gateway.name = name.trim()
-      return gateway
-    })
-    return result ? c.json(summary(result)) : c.json({ error: 'unknown_gateway', message: isDesktop ? 'That gateway isn’t in Usual Bot any more.' : 'That gateway isn’t on this server any more.' }, 404)
+    return c.json(await renameGateway(store, c.req.param('id'), name))
   })
 
   app.delete('/api/gateways/:id', async (c) => {
-    const id = c.req.param('id')
-    await store.update((state) => {
-      state.gateways = state.gateways.filter((gateway) => gateway.id !== id)
-    })
-    sessions.delete(id)
+    await removeGateway(store, c.req.param('id'))
+    sessions.delete(c.req.param('id'))
     return c.body(null, 204)
   })
 
@@ -179,7 +129,7 @@ export function createApp(store: StateStore) {
     const home = session(c.req.param('id'))
     await home.saved()
     const added = await addCloudMachine(store, home, { machine: body.machine, account: body.account, name: typeof body.name === 'string' ? body.name : '' }, config.allowedGateways)
-    return c.json(summary(added))
+    return c.json(summaryOf(added))
   })
 
   app.get('/api/gateways/:id/providers', async (c) => c.json(await session(c.req.param('id')).providers()))
@@ -188,7 +138,7 @@ export function createApp(store: StateStore) {
     const body = await c.req.json<PasswordSignInRequest>()
     const id = c.req.param('id')
     await session(id).signInWithPassword(body.provider || 'basic', body.username, body.password)
-    return c.json(summary(await session(id).saved()))
+    return c.json(summaryOf(await session(id).saved()))
   })
 
   app.post('/api/gateways/:id/sign-in/browser', async (c) => {
@@ -200,7 +150,7 @@ export function createApp(store: StateStore) {
     const { url } = await c.req.json<BrowserSignInFinish>()
     const id = c.req.param('id')
     await session(id).finishBrowserSignIn(url)
-    return c.json(summary(await session(id).saved()))
+    return c.json(summaryOf(await session(id).saved()))
   })
 
   app.post('/api/gateways/:id/sign-out', async (c) => {
@@ -215,23 +165,13 @@ export function createApp(store: StateStore) {
     if (!body || typeof body !== 'object' || Array.isArray(body) || JSON.stringify(body).length > 256_000) {
       return c.json({ error: 'bad_settings', message: isDesktop ? 'Those settings aren’t in a form Usual Bot keeps. Try again.' : 'Those settings aren’t in a form this server keeps. Reload the page and try again.' }, 400)
     }
-    const id = c.req.param('id')
-    await store.update((state) => {
-      const gateway = state.gateways.find((item) => item.id === id)
-      if (gateway) gateway.shared = { ...gateway.shared, ...body }
-    })
+    await saveShared(store, c.req.param('id'), body)
     return c.body(null, 204)
   })
 
   // Who the gateway says you're signed in as, for Settings › Connection. Its /api/auth/ routes
   // never pass through the relay, so this one answer is read here. Empty when it doesn't say.
-  app.get('/api/gateways/:id/account', async (c) => {
-    const response = await session(c.req.param('id')).fetch('/api/auth/me')
-    const body = response.ok ? ((await response.json().catch(() => ({}))) as Record<string, unknown>) : {}
-    const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
-    const account: AccountInfo = { displayName: text(body.display_name ?? body.displayName), email: text(body.email) }
-    return c.json(account)
-  })
+  app.get('/api/gateways/:id/account', async (c) => c.json(await accountOf(session(c.req.param('id')))))
 
   // The gateway's own HTTP API, with the sign-in attached. Only /api/ paths, never its sign-in.
   app.all('/api/gateways/:id/http/*', async (c) => proxy(c, session(c.req.param('id'))))

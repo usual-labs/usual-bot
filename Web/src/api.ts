@@ -9,19 +9,12 @@ import type {
   SharedSettings,
   SignInProvider
 } from '@shared/api'
+import { ApiFailure, jsonInit, readJSON } from '@/gateway/apiFailure'
 import { isDesktop, serverGone } from '@/lib/desktop'
 
-/** Calls to our own server (never to a gateway directly: browsers can't, see docs/agents/web.md). */
-export class ApiFailure extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string
-  ) {
-    super(message)
-  }
-}
+export { ApiFailure }
 
+/** Calls to our own server (never to a gateway directly: browsers can't, see docs/agents/web.md). */
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
@@ -72,16 +65,7 @@ export function gatewayFetch(gatewayId: string, path: string, init?: RequestInit
 }
 
 export async function gatewayJSON<T>(gatewayId: string, path: string, init: RequestInit = {}): Promise<T> {
-  const response = await gatewayFetch(gatewayId, path, {
-    ...init,
-    headers: { ...(init.body && typeof init.body === 'string' ? { 'content-type': 'application/json' } : {}), ...init.headers }
-  })
-  const body = await response.json().catch(() => null)
-  if (!response.ok) {
-    const detail = (body as { message?: string; detail?: string } | null)?.message ?? (body as { detail?: string } | null)?.detail
-    throw new ApiFailure(response.status, 'gateway', detail ?? `The gateway answered ${response.status}.`)
-  }
-  return body as T
+  return readJSON<T>(await gatewayFetch(gatewayId, path, jsonInit(init)))
 }
 
 /** A same-origin socket address under our server, `ws:` or `wss:` to match the page. */
