@@ -28,6 +28,7 @@ export class QuickPanel {
   /** Over zero while macOS asks for something: losing the keyboard then isn't a click elsewhere. */
   holds = 0
   private window: BrowserWindow | null = null
+  private taking = false
   private opened: (() => number) | null = null
 
   constructor(
@@ -49,15 +50,26 @@ export class QuickPanel {
     })
   }
 
-  /** ⌥Space, or ⌃⌥Space when macOS or another app (the Mac app itself) has it. */
-  takeKey(optionSpaceTaken: boolean) {
+  /**
+   * ⌥Space, or ⌃⌥Space while macOS or another app (the Mac app itself) has it. Asked again when the
+   * app comes forward, as the other may have quit since. Ours is given up first, or it would count.
+   */
+  async takeKey() {
+    if (this.taking) return
+    this.taking = true
     const choices = [
-      { accelerator: 'Alt+Space', label: '⌥Space', free: !optionSpaceTaken },
-      { accelerator: 'Control+Alt+Space', label: '⌃⌥Space', free: true }
+      { accelerator: 'Alt+Space', label: '⌥Space' },
+      { accelerator: 'Control+Alt+Space', label: '⌃⌥Space' }
     ]
-    for (const choice of choices) globalShortcut.unregister(choice.accelerator)
-    this.key = choices.find((choice) => choice.free && globalShortcut.register(choice.accelerator, () => this.toggle()))?.label ?? null
-    watch('panel.key', { key: this.key ?? 'none', option_space_taken: optionSpaceTaken })
+    try {
+      for (const { accelerator } of choices) globalShortcut.unregister(accelerator)
+      const taken = (await this.helper.ask('optionSpace'))?.optionSpaceTaken ?? false
+      const before = this.key
+      this.key = choices.slice(taken ? 1 : 0).find(({ accelerator }) => globalShortcut.register(accelerator, () => this.toggle()))?.label ?? null
+      if (this.key !== before) watch('panel.key', { key: this.key ?? 'none', option_space_taken: taken })
+    } finally {
+      this.taking = false
+    }
   }
 
   /** Before it's asked for, so opening it is only showing it. */

@@ -19,8 +19,6 @@ const answerMs = 5_000
  * started again, up to a few times.
  */
 export class Helper {
-  /** What it said as it started; `null` until then, or without a helper. */
-  ready: HelperReply | null = null
   private child: ChildProcessWithoutNullStreams | null = null
   private asked = 0
   private readonly waiting = new Map<number, (reply: HelperReply | null) => void>()
@@ -67,8 +65,7 @@ export class Helper {
 
   private heard(reply: HelperReply, sinceStart: () => number) {
     if (reply.event === 'ready') {
-      this.ready = reply
-      watch('helper.ready', { ms: sinceStart(), accessibility: reply.accessibility, input_monitoring: reply.inputMonitoring, option_space_taken: reply.optionSpaceTaken })
+      watch('helper.ready', { ms: sinceStart(), accessibility: reply.accessibility, input_monitoring: reply.inputMonitoring })
       return this.onReady()
     }
     if (reply.event === 'key') return this.onKey(reply)

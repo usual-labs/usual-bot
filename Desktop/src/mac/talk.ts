@@ -9,7 +9,8 @@ import type { HelperReply } from './helperLines.js'
 import { HoldTimer, isTalkKey } from './holdTimer.js'
 import { makePanel, pointerArea } from './panel.js'
 
-const pill = { width: 480, height: 150 }
+/** Room for the pill with two lines of words and its shadow; the page puts it 60 px down. */
+const pill = { width: 480, height: 220 }
 
 /**
  * Push to talk from any app: the helper hears the key, the main window's page listens and sends
@@ -91,7 +92,7 @@ export class Talk {
     const window = this.prepare()
     if (window.isVisible()) return
     const area = pointerArea()
-    window.setPosition(Math.round(area.x + (area.width - pill.width) / 2), area.y + area.height - pill.height - 40)
+    window.setPosition(Math.round(area.x + (area.width - pill.width) / 2), area.y + area.height - pill.height)
     window.showInactive()
     watch('talk.pill', { ms: this.held?.() })
   }

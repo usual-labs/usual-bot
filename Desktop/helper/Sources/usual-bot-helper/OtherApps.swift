@@ -46,9 +46,22 @@ enum OtherApps {
         return text
     }
 
-    /// Whether macOS has ⌥Space for itself (the previous input source, in Keyboard settings).
-    /// An app can register it anyway, and then macOS gets the presses.
-    static func optionSpaceIsTaken() -> Bool {
+    /// Whether ⌥Space is someone else's. Electron registers a shortcut that's taken without an error
+    /// and then never hears it, so this finds out first: the app gives its own up before it asks.
+    static func optionSpaceIsTaken() -> Bool { systemHasOptionSpace() || appHasOptionSpace() }
+
+    /// Another app has it, as the Mac app does while it's open: asking to have it alone is refused then.
+    private static func appHasOptionSpace() -> Bool {
+        var key: EventHotKeyRef?
+        let status = RegisterEventHotKey(
+            UInt32(kVK_Space), UInt32(optionKey), EventHotKeyID(signature: 0x5542_4450, id: 1),
+            GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &key)
+        if let key { UnregisterEventHotKey(key) }
+        return status != noErr
+    }
+
+    /// macOS has it for the previous input source, in Keyboard settings.
+    private static func systemHasOptionSpace() -> Bool {
         var unmanaged: Unmanaged<CFArray>?
         guard CopySymbolicHotKeys(&unmanaged) == noErr,
             let keys = unmanaged?.takeRetainedValue() as? [[String: Any]]

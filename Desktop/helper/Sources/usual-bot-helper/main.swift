@@ -14,7 +14,6 @@ final class Helper {
 
     func start() {
         var ready = Reply(event: "ready")
-        ready.optionSpaceTaken = OtherApps.optionSpaceIsTaken()
         ready.accessibility = AXIsProcessTrusted()
         ready.inputMonitoring = CGPreflightListenEventAccess()
         say(ready)
@@ -53,6 +52,10 @@ final class Helper {
             tap?.stop()
             tap = nil
             return Reply(ok: true)
+        case "optionSpace":
+            var reply = Reply(ok: true)
+            reply.optionSpaceTaken = OtherApps.optionSpaceIsTaken()
+            return reply
         case "front":
             guard let front = OtherApps.front(excluding: app) else { return Reply(ok: false, why: "nothing") }
             return reply(front)

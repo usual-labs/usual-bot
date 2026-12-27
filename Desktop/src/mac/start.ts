@@ -32,12 +32,12 @@ export function startMac(options: { windows: Windows; settings: SettingsFile; ip
   const helper: Helper = new Helper(
     (reply) => talk.heard(reply),
     () => {
-      panel.takeKey(helper.ready?.optionSpaceTaken ?? false)
+      takePanelKey()
       void talk.watchKey()
-      refresh()
     }
   )
   const panel = new QuickPanel(windows, page, helper, ipc)
+  const takePanelKey = () => void panel.takeKey().then(() => refresh())
   const talk = new Talk(ipc, windows, page, helper, settings, () => refresh())
   new Grabs(ipc, helper, panel, settings, (permission) => {
     if (permission === 'inputMonitoring') talk.checkAgain()
@@ -80,7 +80,11 @@ export function startMac(options: { windows: Windows; settings: SettingsFile; ip
     helper.start()
     // The panel's page loads once the main window's has the processor to itself no more.
     setTimeout(() => panel.prepare(), 5_000)
-    app.on('did-become-active', () => talk.checkAgain())
+    app.on('did-become-active', () => {
+      talk.checkAgain()
+      // Only once it had to settle for the other key.
+      if (panel.key !== '⌥Space') takePanelKey()
+    })
     app.on('will-quit', () => {
       globalShortcut.unregisterAll()
       helper.stop()
