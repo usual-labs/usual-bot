@@ -35,6 +35,14 @@ export interface Face {
   gap?: number
 }
 
+/** A stretch of a table cell's words in one look. `lead`: room before it for a picture, as part of the letters' size. */
+export interface MeasuredRun {
+  text: string
+  isBold?: boolean
+  isCode?: boolean
+  lead?: number
+}
+
 declare class PhoneParts extends NativeModule<{ onCode: (code: { text: string }) => void; onQuickAction: () => void }> {
   canScanDocuments(): Promise<boolean>
   canScanCodes(): Promise<boolean>
@@ -48,6 +56,11 @@ declare class PhoneParts extends NativeModule<{ onCode: (code: { text: string })
   copyPicture(uri: string): Promise<void>
   /** Draws them into one picture of `side` pixels, a file. */
   drawFaces(faces: Face[], side: number, name: string): Promise<string>
+  /** For each cell, how wide its widest line and its longest word are in letters of `size`. */
+  measureCells(cells: MeasuredRun[][], size: number): [line: number, word: number][]
+  /** One of Apple's symbols in black, a square file of `side` points. */
+  drawSymbol(name: string, side: number, isBold: boolean): Promise<string>
+  copyTable(html: string, tabs: string, markdown: string): Promise<void>
   /** How loud each of `bars` parts is, from 0 to 1. */
   waveform(uri: string, bars: number): Promise<{ seconds: number; levels: number[] }>
   /** Calendar's own new-event sheet. Times are milliseconds since 1970. */

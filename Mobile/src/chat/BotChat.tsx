@@ -14,7 +14,7 @@ import { useModel } from '@/model/observable'
 import { readAloudModel } from '@/model/voice/readAloud'
 import { Cards, Failure } from '../cards/Cards'
 import { ChatBox } from '../composer/ChatBox'
-import { showChatPictures } from '../files/gallery'
+import { showChatPictures, showPile } from '../files/gallery'
 import { Files, type FileSource } from '../files/source'
 import { useChatActions } from './actions'
 import { FindBars } from './FindBars'
@@ -131,7 +131,8 @@ function useFiles({ gateway, contact, thread, finder }: Place, sessionId: string
       profile,
       sessionId,
       sentImages: thread?.sentImages,
-      openPicture: (path, whose) => showChatPictures({ source, items: finder.items(), name, path, profile: whose, go: (item) => finder.go(item) })
+      openPicture: (path, profile) => showChatPictures({ source, items: finder.items(), name, path, profile, go: (at) => finder.go(at) }),
+      openPile: (paths, profile) => showPile({ source, items: finder.items(), name, paths, profile, go: (at) => finder.go(at) })
     }
     return source
   }, [gateway, isOnline, profile, name, sessionId, thread, finder])

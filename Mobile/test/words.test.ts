@@ -1,8 +1,8 @@
 import '../src/phone/globals'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
-import { partsOf } from '../src/chat/Body'
 import { phoneMath } from '../src/chat/math'
 import { dayTitle, outlineOf } from '../src/chat/outline'
+import { partsOf, segmentsOf } from '../src/chat/Reply'
 import { type ChatRow, sameRow } from '../src/chat/rows'
 import { piecesOf } from '../src/chat/tables'
 import { longPasteIn } from '../src/composer/longPaste'
@@ -35,6 +35,13 @@ describe('a reply', () => {
     const parts = partsOf('Here they are\n\nMEDIA:/tmp/a.png\nMEDIA:/tmp/b.png\n\nMEDIA:/tmp/report.pdf')
     expect(parts.map(({ kind }) => kind)).toEqual(['words', 'pictures', 'file'])
     expect(parts[1]).toMatchObject({ paths: ['/tmp/a.png', '/tmp/b.png'] })
+  })
+
+  it('puts a table on a card between its bubbles, and pictures alone in none', () => {
+    const kinds = (text: string) => segmentsOf(partsOf(text)).map(({ kind }) => kind)
+    expect(kinds('Before\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\nAfter\n\nMEDIA:/tmp/report.pdf')).toEqual(['bubble', 'table', 'bubble'])
+    expect(kinds('MEDIA:/tmp/a.png\nMEDIA:/tmp/b.png')).toEqual(['bare'])
+    expect(kinds('MEDIA:/tmp/a.png')).toEqual(['bubble'])
   })
 })
 

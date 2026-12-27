@@ -1,7 +1,6 @@
 /** One past run, read-only: what was said, or what a script printed, which the gateway sends only the start of. */
 import { useCallback, useEffect, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
-import { EnrichedMarkdownText } from 'react-native-enriched-markdown'
 import { describeError } from '@/gateway/errors'
 import { runOutcome, runWhen } from '@/features/routines/routineWords'
 import type { Routine } from '@/model/routines/routine'
@@ -9,11 +8,13 @@ import type { RoutineList } from '@/model/routines/RoutineList'
 import { type RoutineRun, type RunMessage, runStatusWords, runWentWrong } from '@/model/routines/run'
 import { unloaded } from '../kit/more'
 import { Foot, Group, PageScroll } from '../kit/rows'
-import { markdownStyle } from '../chat/markdownStyle'
+import { useLetters } from '../chat/size'
+import { Text as Markdown } from '../chat/Words'
 import { useTheme } from '../theme'
 
 export function RunPage({ list, routine, run, agentName }: { list: RoutineList; routine: Routine; run: RoutineRun; agentName: string }) {
   const theme = useTheme()
+  const letters = useLetters()
   const [messages, setMessages] = useState<RunMessage[] | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const load = useCallback(async () => {
@@ -37,7 +38,7 @@ export function RunPage({ list, routine, run, agentName }: { list: RoutineList; 
         </Text>
         <Foot tone={isBad ? 'danger' : 'secondary'}>{`${runWhen(run)} · ${runStatusWords(run.status)}`}</Foot>
         {run.reason && (
-          <Text selectable style={[styles.text, { color: isBad ? theme.danger : theme.ink }]}>
+          <Text selectable style={{ fontSize: letters.size, lineHeight: letters.line, color: isBad ? theme.danger : theme.ink }}>
             {runOutcome(run)}
           </Text>
         )}
@@ -64,17 +65,18 @@ export function RunPage({ list, routine, run, agentName }: { list: RoutineList; 
 /** The routine's instructions on the right, the Bot's words on the left, a tool as a line. */
 function Bubble({ role, text, toolName, agentName }: { role: string; text: string; toolName?: string; agentName: string }) {
   const theme = useTheme()
+  const letters = useLetters()
   if (role === 'tool') return <Foot>{`Used ${toolName ?? 'a tool'}`}</Foot>
   if (!text.trim()) return null
   const isYours = role === 'user'
   return (
     <View accessibilityLabel={isYours ? 'The routine’s instructions' : agentName} style={[styles.bubble, isYours ? { alignSelf: 'flex-end', backgroundColor: theme.userBubble } : { alignSelf: 'flex-start', backgroundColor: theme.bubble }]}>
       {isYours ? (
-        <Text selectable style={[styles.text, { color: theme.userInk }]}>
+        <Text selectable style={{ fontSize: letters.size, lineHeight: letters.line, color: theme.userInk }}>
           {text}
         </Text>
       ) : (
-        <EnrichedMarkdownText markdown={text} markdownStyle={markdownStyle(theme)} flavor="github" selectable />
+        <Markdown text={text} selects />
       )}
     </View>
   )
@@ -90,7 +92,6 @@ function emptyNote(run: RoutineRun): string {
 const styles = StyleSheet.create({
   top: { gap: 6 },
   title: { fontSize: 22, fontWeight: '700' },
-  text: { fontSize: 17, lineHeight: 23 },
   messages: { gap: 10 },
   bubble: { maxWidth: '88%', borderRadius: 18, borderCurve: 'continuous', paddingHorizontal: 14, paddingVertical: 9 }
 })

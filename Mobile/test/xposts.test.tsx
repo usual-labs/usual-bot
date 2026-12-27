@@ -6,7 +6,7 @@ import { demoXPostAddress } from '@/model/chat/xPost'
 import { XPosts } from '../src/chat/XPosts'
 import { Files, type FileSource } from '../src/files/source'
 
-const source = (given: Partial<FileSource>): FileSource => ({ gatewayId: 'one', isDemo: false, isOnline: true, profile: 'forge', sessionId: null, openPicture: () => {}, ...given })
+const source = (given: Partial<FileSource>): FileSource => ({ gatewayId: 'one', isDemo: false, isOnline: true, profile: 'forge', sessionId: null, openPicture: () => {}, openPile: () => {}, ...given })
 const show = (text: string, given: Partial<FileSource> = {}) =>
   render(
     <Files.Provider value={source(given)}>

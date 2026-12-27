@@ -24,7 +24,7 @@ import { Loading, LoadFailed, Quiet } from '../chat/Start'
 import { useChatFinder, useTarget, useVisit } from '../chat/visit'
 import { type WidgetChat, Widgets } from '../chat/Widget'
 import { RoomBox } from '../composer/RoomBox'
-import { showChatPictures } from '../files/gallery'
+import { showChatPictures, showPile } from '../files/gallery'
 import { Files, type FileSource } from '../files/source'
 
 const nothing: ChatRow[] = []
@@ -100,7 +100,8 @@ export function RoomChat({ gateway, contact, room, item, link, taken, onPlace }:
       profile: null,
       sessionId: null,
       sentImages: undefined,
-      openPicture: (path, whose) => showChatPictures({ source, items: finder.items(), name, path, profile: whose, go: (at) => finder.go(at) })
+      openPicture: (path, profile) => showChatPictures({ source, items: finder.items(), name, path, profile, go: (at) => finder.go(at) }),
+      openPile: (paths, profile) => showPile({ source, items: finder.items(), name, paths, profile, go: (at) => finder.go(at) })
     }
     return source
   }, [gateway, isOnline, name, finder])

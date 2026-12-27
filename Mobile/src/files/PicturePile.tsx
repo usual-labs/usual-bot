@@ -1,47 +1,72 @@
-/** Two or more pictures together: a pile you open, not a column of them to scroll past. */
+/** Two or more pictures that came together: a fanned pile you open, the first upright in front, with how many there are. */
 import { Image } from 'expo-image'
-import { useContext } from 'react'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { useContext, useState } from 'react'
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { fileName } from '@/features/thread/mediaSource'
+import { type PileSize, pictureSize, pileLabel, pileRoom, turnedCards } from '@/model/chat/picturePile'
+import { watch } from '@/model/watch/watch'
 import { useHold } from '../chat/hold'
+import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { usePicture } from './pictureOf'
 import { Files } from './source'
 
-/** Under the first picture: a little turned, and a little out from it. */
-const under = [
-  { transform: [{ translateX: 2 }, { translateY: 2 }, { rotate: '5deg' }] },
-  { transform: [{ translateX: -1 }, { translateY: 3 }, { rotate: '-4deg' }] }
-]
+/** The size of each first picture seen: one scrolled back to has its place at once. */
+const seen = new Map<string, PileSize>()
 
-export function PicturePile({ paths }: { paths: string[] }) {
-  const theme = useTheme()
+export function PicturePile({ paths }: { paths: readonly string[] }) {
   const hold = useHold()
   const source = useContext(Files)
-  const label = `${paths.length} pictures`
+  const first = paths[0]!
+  const [pixels, setPixels] = useState<PileSize | null>(seen.get(first) ?? null)
+  const size = pictureSize(pixels)
+  const room = pileRoom(size, paths.length)
+  const open = () => {
+    watch('picture.pile', { n: paths.length })
+    source?.openPile(paths, source.profile)
+  }
   return (
-    <Pressable {...hold} onPress={() => source?.openPicture(paths[0]!, source.profile)} accessibilityRole="imagebutton" accessibilityLabel={label} style={styles.pile}>
-      <View style={styles.cards}>
-        {paths
-          .slice(1, 3)
-          .reverse()
-          .map((path, index, shown) => (
-            <Card key={path} path={path} style={under[shown.length - 1 - index]!} />
-          ))}
-        <Card path={paths[0]!} />
+    <Pressable {...hold} onPress={open} accessibilityRole="imagebutton" accessibilityLabel={pileLabel(paths.length)} accessibilityHint="Opens the first" style={[styles.pile, { width: size.width, aspectRatio: size.width / size.height, marginTop: room.above, marginBottom: room.below }]}>
+      {turnedCards(paths.length).map(({ picture, x, y, degrees }) => (
+        <Card key={paths[picture]} path={paths[picture]!} style={{ transform: [{ translateX: x }, { translateY: y }, { rotate: `${degrees}deg` }] }} />
+      ))}
+      <Card
+        path={first}
+        isFront
+        onPixels={(found) => {
+          seen.set(first, found)
+          setPixels(found)
+        }}
+      />
+      <View style={styles.count}>
+        <Symbol name="square.on.square" size={13} color="#ffffff" />
+        <Text style={styles.number}>{paths.length}</Text>
       </View>
-      <Text style={{ color: theme.secondary, fontSize: 13, fontWeight: '500' }}>{label}</Text>
     </Pressable>
   )
 }
 
-function Card({ path, style }: { path: string; style?: object }) {
+function Card({ path, isFront = false, style, onPixels }: { path: string; isFront?: boolean; style?: object; onPixels?: (size: PileSize) => void }) {
   const theme = useTheme()
-  const { picture, failed } = usePicture(path)
-  return <Image source={picture} onError={({ error }) => failed(error)} contentFit="cover" style={[styles.card, { backgroundColor: theme.codeFill, borderColor: theme.pane }, style]} accessible={false} />
+  const { picture, problem, failed } = usePicture(path)
+  return (
+    <View style={[styles.card, { backgroundColor: theme.selection }, isFront && [styles.front, { borderColor: theme.border }], style]}>
+      {problem !== null ? (
+        <Text numberOfLines={1} style={{ color: theme.secondary, fontSize: 13, paddingHorizontal: 12 }}>
+          {fileName(path)}
+        </Text>
+      ) : (
+        <Image source={picture} onLoad={({ source: { width, height } }) => width > 0 && height > 0 && onPixels?.({ width, height })} onError={({ error }) => failed(error)} contentFit={isFront ? 'contain' : 'cover'} style={StyleSheet.absoluteFill} accessible={false} />
+      )}
+      {picture === null && problem === null && <ActivityIndicator />}
+    </View>
+  )
 }
 
 const styles = StyleSheet.create({
-  pile: { alignSelf: 'flex-start', gap: 12, padding: 10 },
-  cards: { width: 200, height: 200 },
-  card: { ...StyleSheet.absoluteFill, borderRadius: 16, borderWidth: 2 }
+  pile: { alignSelf: 'flex-start', maxWidth: '100%' },
+  card: { ...StyleSheet.absoluteFill, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  front: { borderWidth: StyleSheet.hairlineWidth },
+  count: { position: 'absolute', right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 8, backgroundColor: 'rgba(0, 0, 0, 0.6)' },
+  number: { color: '#ffffff', fontSize: 13, fontWeight: '600' }
 })

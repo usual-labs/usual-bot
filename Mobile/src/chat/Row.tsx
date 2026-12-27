@@ -15,12 +15,12 @@ import { icon } from '../kit/symbols'
 import { RoomFiles } from '../rooms/RoomFiles'
 import { Symbol } from '../Symbol'
 import { darkTheme, useTheme } from '../theme'
-import { Body } from './Body'
-import { Bubble, Said, Titled, wordsOf, Yours } from './Bubbles'
+import { Bubble, IsMember, sideRoom } from './Bubble'
+import { Said, Titled, wordsOf, Yours } from './Bubbles'
 import { Code, Exchange, Fold, Line, Progress, Report, TheBot, Took, Working } from './Lines'
 import { usePlace } from './place'
+import { Reply } from './Reply'
 import { type Author, type ChatRow, type ItemRow, sameRow } from './rows'
-import { TrackedLinks } from './TrackedLinks'
 import { XPosts } from './XPosts'
 
 /** Rows drawn, by kind: while a reply is written only the live one should be. */
@@ -105,10 +105,7 @@ function Item({ row }: { row: ItemRow }) {
       return (
         <Said item={item} text={content.text} author={actions.agentName} reads>
           <View style={styles.reply}>
-            <Bubble joinsAbove={row.joinsAbove} joinsBelow={row.joinsBelow}>
-              <Body text={content.text} item={item.id} said={item.date} spoken={row.spoken} />
-            </Bubble>
-            <TrackedLinks text={content.text} />
+            <Reply text={content.text} item={item.id} said={item.date} spoken={row.spoken} joinsAbove={row.joinsAbove} joinsBelow={row.joinsBelow} />
             <XPosts text={content.text} />
           </View>
         </Said>
@@ -121,9 +118,7 @@ function Item({ row }: { row: ItemRow }) {
       return (
         <Said item={item} text={content.result} author={actions.agentName} reads>
           <Titled title={<Heading symbol="arrow.triangle.branch" text={`Background task: ${content.task}`} />}>
-            <Bubble>
-              <Body text={content.result} item={item.id} />
-            </Bubble>
+            <Reply text={content.result} item={item.id} />
           </Titled>
         </Said>
       )
@@ -213,12 +208,11 @@ function Member({ row, text, id }: { row: ItemRow; text: string; id: string }) {
           <View style={styles.reply}>
             <Text style={{ color: ink, fontSize: 14, fontWeight: '600' }}>{name}</Text>
             {text !== '' && (
-              <Bubble>
-                <Body text={text} item={item.id} author={id} said={item.date} />
-              </Bubble>
+              <IsMember.Provider value>
+                <Reply text={text} item={item.id} author={id} said={item.date} />
+              </IsMember.Provider>
             )}
             {row.files.length > 0 && <RoomFiles files={row.files} />}
-            <TrackedLinks text={text} />
             <XPosts text={text} />
           </View>
         </View>
@@ -241,9 +235,9 @@ function Live({ row: { draft, working, todos, helpers } }: { row: Extract<ChatRo
     <View style={[styles.row, styles.live]}>
       {(todos.length > 0 || helpers.length > 0) && <Progress todos={todos} helpers={helpers} thread={thread} />}
       {draft !== '' ? (
-        <Bubble>
-          <Body text={draft} isWriting />
-        </Bubble>
+        <View style={styles.reply}>
+          <Reply text={draft} isWriting />
+        </View>
       ) : (
         working && <Working words={working} contact={contact} />
       )}
@@ -287,7 +281,7 @@ const styles = StyleSheet.create({
   date: { textAlign: 'center', fontSize: 12, fontWeight: '500', paddingTop: 10, paddingBottom: 6 },
   new: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   rule: { flex: 1, height: 1, borderRadius: 1 },
-  reply: { flexShrink: 1, gap: 6, alignItems: 'flex-start', maxWidth: '100%' },
+  reply: { flexShrink: 1, gap: 6, alignItems: 'flex-start', maxWidth: '100%', paddingRight: sideRoom },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   member: { flexDirection: 'row', gap: 8 },
   answers: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 38, marginBottom: 2 },

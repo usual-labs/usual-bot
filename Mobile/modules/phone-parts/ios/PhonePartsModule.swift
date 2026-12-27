@@ -93,6 +93,17 @@ public final class PhonePartsModule: Module {
       try Faces.draw(faces, side: side, name: name).absoluteString
     }
 
+    // MARK: Words
+
+    Function("measureCells") { (cells: [[RunRecord]], size: Double) -> [[Double]] in Letters.measure(cells, size: size) }
+    AsyncFunction("drawSymbol") { (name: String, side: Double, isBold: Bool) throws -> String in
+      try Letters.symbol(name, side: side, isBold: isBold).absoluteString
+    }
+    // In each form a pasting app may take: a table in Notes, cells in Numbers, Markdown elsewhere.
+    AsyncFunction("copyTable") { (html: String, tabs: String, markdown: String) in
+      UIPasteboard.general.items = [["public.html": html, "public.utf8-tab-separated-values-text": tabs, "public.utf8-plain-text": markdown]]
+    }.runOnQueue(.main)
+
     // A recording's length and how loud each part is, from 0 to 1.
     AsyncFunction("waveform") { (file: URL, bars: Int) throws -> [String: Any] in try Waveform.read(file, bars: bars) }
 

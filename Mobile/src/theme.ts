@@ -1,7 +1,7 @@
 import { useColorScheme } from 'react-native'
 
 /** The same colours as Web/src/styles.css and UsualUI's Theme.swift. */
-const light = {
+export const lightTheme = {
   window: '#f5f5f5',
   pane: '#ffffff',
   bubble: '#f0f0f0',
@@ -9,6 +9,10 @@ const light = {
   ink: '#111111',
   secondary: '#5c5c5c',
   codeFill: '#fafafa',
+  codeInk: '#4d4d4d',
+  /** Behind code among words, and between a table's rows. */
+  codeChip: 'rgba(17, 17, 17, 0.05)',
+  line: 'rgba(0, 0, 0, 0.1)',
   /** A quote on the message box, whose glass takes the colour behind it (`Theme.cardOnGlass`). */
   chip: 'rgba(17, 17, 17, 0.07)',
   userBubble: '#1c1c1c',
@@ -34,9 +38,10 @@ const light = {
   foundBorder: '#f2c94c',
   /** A merged pull request or a done issue, and one in progress. */
   merged: '#8250df',
+  openLink: '#1a7f37',
   inProgress: '#e09b00'
 }
-export const darkTheme: typeof light = {
+export const darkTheme: typeof lightTheme = {
   window: '#101010',
   pane: '#141414',
   bubble: '#202020',
@@ -44,6 +49,9 @@ export const darkTheme: typeof light = {
   ink: '#f0f0f0',
   secondary: '#9e9e9e',
   codeFill: '#1a1a1a',
+  codeInk: '#a8a8a8',
+  codeChip: 'rgba(240, 240, 240, 0.05)',
+  line: 'rgba(255, 255, 255, 0.1)',
   chip: 'rgba(240, 240, 240, 0.1)',
   userBubble: '#3a3a3a',
   userInk: '#ffffff',
@@ -63,12 +71,13 @@ export const darkTheme: typeof light = {
   foundFill: '#3d3410',
   foundBorder: '#8a7320',
   merged: '#a371f7',
+  openLink: '#1fa971',
   inProgress: '#f5c36b'
 }
 
-export type Theme = typeof light
+export type Theme = typeof lightTheme
 
-export const colors = (dark: boolean): Theme => (dark ? darkTheme : light)
+export const colors = (dark: boolean): Theme => (dark ? darkTheme : lightTheme)
 
 export function useTheme(): Theme {
   return colors(useColorScheme() === 'dark')

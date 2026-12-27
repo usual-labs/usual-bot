@@ -4,7 +4,8 @@
  * its own, so the message around it isn't drawn again.
  */
 import { type ReactNode, useCallback, useContext, useMemo, useSyncExternalStore } from 'react'
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import type { MenuEntry } from '@/components/menu'
 import { composerState } from '@/features/composer/composerState'
 import { messageParts, quoted } from '@/features/composer/quotes'
 import { fileKind } from '@/features/files/fileKind'
@@ -20,9 +21,12 @@ import { PicturePile } from '../files/PicturePile'
 import { Files, type FileSource } from '../files/source'
 import { useTheme } from '../theme'
 import { Hold, useHold } from './hold'
+import { linkLook, useLinkStates } from './linkLook'
+import { LinkWords } from './LinkWords'
 import { type Held, holdMessage } from './MessageSheet'
 import { usePlace } from './place'
 import { Reactions } from './Reactions'
+import { useLetters } from './size'
 import { Swipes } from './Swipes'
 import { showDetected } from './Words'
 
@@ -34,7 +38,7 @@ export function Said({ item, text, author, isMine = false, isMarkdown = !isMine,
   const { gateway, contact, actions } = usePlace()
   const canReply = quoted(item, author) !== null
   const held = useMemo<Held>(() => ({ item, text, isMarkdown, readingKey: reads ? ReadAloud.key(gateway.id, contact.id, item.id) : null }), [item, text, isMarkdown, reads, gateway.id, contact.id])
-  const hold = useCallback(() => holdMessage(actions, held), [actions, held])
+  const hold = useCallback((more?: MenuEntry[]) => holdMessage(actions, held, more), [actions, held])
   const time = item.date === null ? null : timeOf(item.date)
   return (
     <Hold.Provider value={hold}>
@@ -49,7 +53,7 @@ export function Said({ item, text, author, isMine = false, isMarkdown = !isMine,
             onAccessibilityAction={({ nativeEvent }) => (nativeEvent.actionName === 'reply' ? actions.reply(item) : hold())}
             style={styles.name}
           />
-          <Pressable accessible={false} delayLongPress={350} onLongPress={hold}>
+          <Pressable accessible={false} delayLongPress={350} onLongPress={() => hold()}>
             {children}
           </Pressable>
           <Reactions item={item} isMine={isMine} />
@@ -80,12 +84,6 @@ function Marked({ item }: { item: number }) {
       {mark && <View pointerEvents="none" style={[styles.bar, { backgroundColor: theme.foundBorder, opacity: mark === 'current' ? 1 : 0.4 }]} />}
     </>
   )
-}
-
-/** The rounded shape a Bot's words are in. Ones in a row share a corner where they meet. */
-export function Bubble({ joinsAbove = false, joinsBelow = false, children }: { joinsAbove?: boolean; joinsBelow?: boolean; children: ReactNode }) {
-  const theme = useTheme()
-  return <View style={[styles.bubble, { backgroundColor: theme.bubble, borderTopLeftRadius: joinsAbove ? 6 : 18, borderBottomLeftRadius: joinsBelow ? 6 : 18 }]}>{children}</View>
 }
 
 /** The words of a message of yours, without what it quotes or carries. */
@@ -128,7 +126,7 @@ function Quote({ text, item, follows }: { text: string; item: TranscriptItem | n
   const { finder } = usePlace()
   return (
     <Pressable {...hold} disabled={item === null} onPress={() => finder.followQuote(text, item!.id)} accessibilityRole="button" accessibilityHint="Shows the quoted message" style={[styles.quote, { borderColor: `${theme.userInk}59` }, follows && styles.after]}>
-      <Text style={{ fontSize: 14, lineHeight: 19, color: `${theme.userInk}b3` }} numberOfLines={2}>
+      <Text style={{ fontSize: 13, lineHeight: 18, color: `${theme.userInk}b3` }} numberOfLines={2}>
         {text}
       </Text>
     </Pressable>
@@ -140,14 +138,14 @@ function Plain({ text, items }: { text: string; items: readonly DetectedItem[] }
   const theme = useTheme()
   const hold = useHold()
   const source: FileSource | null = useContext(Files)
+  const letters = useLetters()
+  const states = useLinkStates(text)
   const line = { textDecorationLine: 'underline' } as const
   return (
-    <Text style={[styles.text, { color: theme.userInk }]} onLongPress={hold.onLongPress}>
+    <Text style={{ fontSize: letters.size, lineHeight: letters.line, color: theme.userInk }} onLongPress={hold.onLongPress}>
       {linkParts(text).map((part, index) =>
         part.kind === 'link' ? (
-          <Text key={index} onPress={() => void Linking.openURL(part.href)} onLongPress={hold.onLongPress} accessibilityRole="link" style={line}>
-            {part.text}
-          </Text>
+          <LinkWords key={index} href={part.href} words={part.text} look={linkLook(part.href, part.text, states, theme)} size={letters.size} tint={theme.userInk} />
         ) : (
           detectedParts(part.text, items).map((piece, at) =>
             piece.item === null ? (
@@ -180,11 +178,9 @@ const styles = StyleSheet.create({
   faded: { opacity: 0.4 },
   found: { position: 'absolute', top: -4, bottom: -4, left: -6, right: -6, borderRadius: 22, borderWidth: 2 },
   bar: { position: 'absolute', top: 4, bottom: 4, left: -9, width: 4, borderRadius: 2 },
-  bubble: { alignSelf: 'flex-start', maxWidth: '100%', borderTopRightRadius: 18, borderBottomRightRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
   yours: { alignItems: 'flex-end', gap: 6, paddingLeft: 56 },
   words: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9, gap: 6 },
   quote: { borderLeftWidth: 2, paddingLeft: 8 },
   after: { marginTop: 4 },
-  text: { fontSize: 17, lineHeight: 23 },
   titled: { gap: 6 }
 })

@@ -21,6 +21,8 @@ export interface FileSource {
   sentImages?: ReadonlyMap<string, Blob>
   /** Shows a picture among the chat's others. */
   openPicture: (path: string, profile: string | null) => void
+  /** Shows a pile's pictures, from its first. */
+  openPile: (paths: readonly string[], profile: string | null) => void
 }
 
 export const Files = createContext<FileSource | null>(null)

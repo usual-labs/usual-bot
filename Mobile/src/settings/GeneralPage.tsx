@@ -1,14 +1,17 @@
 /** Settings › General: how the app looks, what chats show, the Bots you've hidden and how a Bot's browser is sent here. */
 import { useState } from 'react'
-import { ActivityIndicator } from 'react-native'
+import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { describeError } from '@/gateway/errors'
 import { showBot } from '@/model/bots/editing'
 import { type Contact, rosterOrder } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
 import { type BrowserPicture, saveBrowserPicture, savedBrowserPicture } from '@/model/screen/botBrowser'
 import { watch } from '@/model/watch/watch'
+import { chatText, textSteps } from '../chat/size'
+import { Text } from '../chat/Words'
 import { BotAvatar } from '../kit/Avatar'
 import { RowButton } from '../kit/more'
 import { usePages } from '../kit/pages'
@@ -45,6 +48,10 @@ export function GeneralPage() {
             setLook(next)
           }}
         />
+        <Picker label="Chat text size" value={String(useModel(chatText).step)} options={textSteps.map(({ step, label }) => ({ value: String(step), label }))} onChange={(step) => chatText.choose(Number(step))} />
+        <View style={styles.preview}>
+          <Text text={'Here’s a reply with **bold text**, a [link](https://github.com/usual-labs/usual-bot), and `code`.'} />
+        </View>
       </Group>
       <Group title="Chat">
         <Toggle label="Show routine results in full" detail="Otherwise each is one line you tap to read." isOn={preferences.showsRoutineResults} onChange={(isOn) => preferences.set('showsRoutineResults', isOn)} />
@@ -120,3 +127,5 @@ function HiddenBots({ gateway }: { gateway: GatewayModel }) {
     </Group>
   )
 }
+
+const styles = StyleSheet.create({ preview: { paddingHorizontal: 16, paddingVertical: 12 } })

@@ -19,6 +19,7 @@ import { PageScroll } from '../kit/rows'
 import { icon, symbolOf } from '../kit/symbols'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
+import { useLetters } from './size'
 import { Text as Markdown } from './Words'
 
 export interface Held {
@@ -34,10 +35,11 @@ export interface Held {
 /** Once the sheet has gone: what a choice opens would be over it otherwise. */
 const afterSheet = 380
 
-export function holdMessage(actions: MessageActions, held: Held) {
+/** `more`: what the thing you held adds, such as a table's Copy and Expand. */
+export function holdMessage(actions: MessageActions, held: Held, more: readonly MenuEntry[] = []) {
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
   watch('message.held', { kind: held.item.content.kind })
-  openSheet({ title: 'Message', name: 'message', render: (close) => <MessageSheet actions={actions} held={held} close={close} /> }, true)
+  openSheet({ title: 'Message', name: 'message', render: (close) => <MessageSheet actions={actions} held={held} more={more} close={close} /> }, true)
 }
 
 function selectText(actions: MessageActions, { item, text, isMarkdown }: Held) {
@@ -57,7 +59,7 @@ function selectText(actions: MessageActions, { item, text, isMarkdown }: Held) {
   })
 }
 
-export function MessageSheet({ actions, held, close }: { actions: MessageActions; held: Held; close: () => void }) {
+export function MessageSheet({ actions, held, more, close }: { actions: MessageActions; held: Held; more: readonly MenuEntry[]; close: () => void }) {
   const theme = useTheme()
   const { item, text, readingKey } = held
   const [showsAll, setShowsAll] = useState(false)
@@ -80,7 +82,7 @@ export function MessageSheet({ actions, held, close }: { actions: MessageActions
   const entries = tidy(messageMenu(actions, state, true).filter((entry) => entry.kind !== 'palette'))
   const copy = entries.findIndex((entry) => entry.kind === 'item' && entry.label === 'Copy')
   entries.splice(copy + 1, 0, { kind: 'item', label: 'Select Text', icon: icon('selection.pin.in.out'), onSelect: () => selectText(actions, held) })
-  const groups: MenuEntry[][] = [[]]
+  const groups: MenuEntry[][] = more.length > 0 ? [[...more], []] : [[]]
   for (const entry of entries) {
     if (entry.kind === 'separator') groups.push([])
     else groups.at(-1)!.push(entry)
@@ -146,12 +148,13 @@ export function MessageSheet({ actions, held, close }: { actions: MessageActions
 
 function SelectText({ text, isMarkdown, quote }: { text: string; isMarkdown: boolean; quote: (words: string) => void }) {
   const theme = useTheme()
+  const letters = useLetters()
   return (
     <PageScroll>
       {isMarkdown ? (
         <Markdown text={text} selects quote={quote} />
       ) : (
-        <TextInput value={text} editable={false} multiline scrollEnabled={false} style={{ fontSize: 17, lineHeight: 23, color: theme.ink }} />
+        <TextInput value={text} editable={false} multiline scrollEnabled={false} style={{ fontSize: letters.size, lineHeight: letters.line, color: theme.ink }} />
       )}
     </PageScroll>
   )

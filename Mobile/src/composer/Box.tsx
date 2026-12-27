@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
   talk: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 12 },
   line: { fontSize: 13, lineHeight: 18, paddingHorizontal: 16, paddingTop: 10 },
   editing: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 12 },
-  input: { fontSize: 17, lineHeight, maxHeight: 8 * lineHeight + 26, paddingTop: 13, paddingBottom: 13 },
+  input: { fontSize: 18, lineHeight, maxHeight: 8 * lineHeight + 26, paddingTop: 13, paddingBottom: 13 },
   wide: { marginLeft: 16, marginRight: 16, marginBottom: buttonSize + 8 },
   under: { paddingRight: 26 },
   expand: { position: 'absolute', right: 0, top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
