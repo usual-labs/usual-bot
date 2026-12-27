@@ -100,6 +100,7 @@ users, and nothing in `App/` or `Packages/` depends on it.
 - **Navigation:** windows show only the server's origin (`src/policy.ts`). Other `http`, `https`
   and `mailto` links go to the default browser; anything else is refused, `about:blank` included
   (the page opens a blank tab only to be allowed one, and copes without it).
+- **The log and the trials** measure whether this can take the Mac app's place: [Trials](#trials).
 - **Packages:** Electron and `@electron/packager`, plus the web server's `hono`,
   `@hono/node-server` and `ws` at `Web/`'s exact versions, and the same lint and type tools as
   `Web/`. The packaged app has no asar: the server runs from real files and finds those packages in
@@ -111,16 +112,70 @@ users, and nothing in `App/` or `Packages/` depends on it.
   server resolves them from `Desktop/`'s dependencies, not `Web/`'s.
 - **Modules the unit tests load never import `electron`** (`policy`, `zoom`, `bounds`, `env`,
   `commands`, `notificationData`, `titleBar`, `frontDoor`, `pageAddress`): `node --test` can't load Electron's API.
-- **The ad hoc signature changes with every build**, so the Keychain asks again for the sealed
-  sign-ins, and macOS may ask again for the microphone. The Keychain trusts an app by its
-  designated requirement: an ad hoc one is the build's `cdhash`, a certificate's is the bundle ID
-  plus the certificate. Only a stable certificate stops the prompts.
+- **An ad hoc signature changes with every build**, so the Keychain asks again for the sealed
+  sign-ins, and macOS asks again for the microphone, Accessibility, Input Monitoring and Screen
+  Recording. The Keychain trusts an app by its designated requirement: an ad hoc one is the build's
+  `cdhash`, a certificate's is the bundle ID plus the certificate. Package with
+  `USUALBOT_DESKTOP_SIGN`: the first signed build asks once more for what an ad hoc one had.
 - **In the hidden smoke test, `readyState` can be `complete` before the page's module has run**: wait
   for something React drew.
 - **`@electron/packager` returns the folder it made, not the `.app`** inside it: sign and verify the
   `.app`.
 
+## Trials
+
+Help › Trials lists what to try (`Web/src/model/watch/macTrials.ts`), measures while you do, and keeps
+how it felt. What stands behind it, and why:
+
+- **Every launch has a log**, `~/Library/Logs/Usual Bot Desktop/` (`Demo/` for the demo), the last 30
+  kept. It takes event names, times, counts and codes, never what was said, a Bot's name, an address
+  or a window's title; a failure's words go through `safeWords`. The page watches itself from outside
+  (`Web/src/model/watch/`: it wraps `WebSocket`, `getUserMedia` and the calls' `start`), so the chats'
+  own code has no logging in it and a browser runs none of it.
+- **The main window's page is the one that knows things.** The Trials window, the ⌥Space panel and the
+  pill have no gateway: they ask it over a `BroadcastChannel` (`features/trials/desk.ts`). It's
+  hidden, never closed, so this works with no window open. A hidden page's timers come once a second:
+  wait there for the model to change, not for a clock (`quickSend.ts`), and count a held key in the
+  main process (`holdTimer.ts`).
+- **One Swift helper, only for what Electron can't do** (`helper/`): a modifier key held on its own,
+  the front app's window number and selected text, and telling WidgetKit to draw again. Pictures of
+  windows are Electron's `desktopCapturer`, which pictures all of them to give one. The helper stops
+  when its standard input closes, so it can't outlive the app. It sits in `Contents/MacOS`, so macOS
+  asks in the app's name.
+- **Permissions are asked for when you first use the part**, after words that say why. macOS doesn't
+  say whether it asked before, so `desktop.json` remembers; the second time System Settings opens.
+- **⌥Space may be the Mac app's, and Electron can't tell.** The Mac app takes the key for itself
+  alone; Electron's `globalShortcut.register` then still answers yes and never hears a press. The
+  helper asks macOS for the key alone, which is refused while anyone has it, and the panel takes
+  ⌃⌥Space instead. The app gives up its own first, or that would count as someone.
+- **Extensions meet the app in one folder**, an app group named after the signing team
+  (`<team>.usualbotdesktop`). On the Mac such a group needs no provisioning profile, but it needs a
+  certificate: an ad hoc build has the extensions and no folder. The team is read from the signature
+  while packaging (`scripts/sign.mjs`), never written here. The link type `usualbotdesktop:` says only
+  "look" or names a chat, so a web page can't send anything with it.
+- **Shared things land in the message box; only a Shortcut that names a Bot sends.**
+- **Updates are Electron's own** (Squirrel.Mac) from a static `feed.json` and a zip
+  (`scripts/make-update.mjs`), so any web server can host them. It takes only an app signed by the
+  same certificate. `USUALBOT_DESKTOP_FEED` puts the address in a build; without it nothing looks.
+- **Moving over from the Mac app is rehearsed on made-up files only** (`moveOver.ts`). Gateways come
+  over signed out, as another app can't read the Mac app's Keychain items. A gateway with a path in
+  its address can't come: the web client refuses one (`server/address.ts`).
+
+Waits for an Apple Developer account's **Developer ID**: notarizing, so another Mac can open it.
+`scripts/sign.mjs` then needs `--timestamp` in place of `--timestamp=none`.
+
 ## Not verified
+
+**The trials' parts were built without opening the app**: types, lint, unit tests, the helper's own
+tests, `codesign --verify`, and that the rehearsal's update satisfies the older build's requirement.
+Nobody has seen the Trials window, the panel, the pill or the menu bar item drawn. Unknown until the
+trials run: whether the panel keeps the other app in front over full-screen Spaces; whether the
+hidden page goes quiet again after `setBackgroundThrottling` was off for push to talk (the log's
+`page.hidden` tells); whether WidgetKit takes a reload from the helper (the widget also looks every
+15 minutes); whether Shortcuts lists an action from an extension of an app without App Intents of its
+own; whether the hardened runtime breaks anything in Chromium; and Squirrel's restart. The panel's
+page loads the whole client's code though it shows little of it: its cost is in the log's
+`memory_mb`, and splitting `main.tsx` is the fix if it matters.
 
 `pnpm smoke` runs the app in demo mode with its window hidden: it lists the demo's Bots, opens a
 chat, reaches its server and sockets with the secret, its server refuses requests, sockets and the

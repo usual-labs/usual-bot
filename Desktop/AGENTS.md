@@ -13,7 +13,11 @@ The web client in an Electron window on the Mac. Why and how, and its traps:
   server's. A change to `Web/server` or `Desktop/src` still needs a restart.
 - `pnpm check` (types, lint, unit tests) runs in CI with the web client. `pnpm smoke` opens the
   app hidden, in demo mode, and stays out of CI. `pnpm package` makes
-  `release/Usual Bot Desktop-darwin-arm64/Usual Bot Desktop.app`, signed ad hoc and verified.
+  `release/Usual Bot Desktop-darwin-arm64/Usual Bot Desktop.app`, signed with the certificate
+  `USUALBOT_DESKTOP_SIGN` names, else ad hoc, and verified.
+- `helper/` (SwiftPM) and `extensions/` (an Xcode project) are the Swift that Electron can't replace.
+  `pnpm helper:test` runs the helper's tests, which ask macOS for nothing.
+- `pnpm rehearse:update` makes two demo builds and serves one as the other's update, to this Mac only.
 - Don't open the app in a visible window, or with a real gateway, unless the developer asks: use
   `pnpm smoke` (`USUALBOT_DESKTOP_HIDDEN=1` keeps the window from showing or taking focus).
 - New code that tests should reach goes in a module without `electron` imports.
