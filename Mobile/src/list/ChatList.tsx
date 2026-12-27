@@ -15,10 +15,10 @@ import { filterEntries } from '@/features/sidebar/SidebarFilter'
 import { sectionSpeech } from '@/features/sidebar/speech'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useModel } from '@/model/observable'
 import { useActiveGateway, useSections } from '@/model/react'
 import { type SidebarBlock, unassignedBlockId } from '@/model/sidebar/blocks'
 import { findUnreadJump, unreadFilterShows, unreadJumpSpeech, unreadOnly, useUnreadOnly } from '@/model/sidebar/unread'
-import { ConnectionNote } from '../ConnectionNote'
 import { Button } from '../Controls'
 import { UnreadBadge } from '../kit/Avatar'
 import { sayProblem } from '../kit/dialogs'
@@ -33,6 +33,7 @@ import { noteOpening } from '../watch/opening'
 import { ChatRow } from './ChatRow'
 import { CrashCard } from './CrashCard'
 import { renameSection, sectionMenu } from './menus'
+import { LinkPill } from './LinkPill'
 import { MessageResults } from './MessageResults'
 import { newEntries } from './newEntries'
 import { PinnedTiles } from './PinnedTiles'
@@ -50,6 +51,8 @@ export function ChatList({ navigation, onDemo }: NativeStackScreenProps<Screens,
   useLayoutEffect(() => {
     navigation.setOptions({
       headerSearchBarOptions: { placeholder: 'Search', hideWhenScrolling: false, autoCapitalize: 'none', onChangeText: ({ nativeEvent }) => setQuery(nativeEvent.text), onCancelButtonPress: () => setQuery('') },
+      // No title, as the whole screen says what it is: the gateway's state goes there when it isn't up.
+      headerTitle: () => gateway && <LinkPill gateway={gateway} onPress={() => openSettings(onDemo)} />,
       headerLeft: () => <SettingsButton gateway={gateway} onPress={() => openSettings(onDemo)} />,
       headerRight: () => gateway && <TopButtons gateway={gateway} />
     })
@@ -158,7 +161,6 @@ function Chats({ gateway, query }: { gateway: GatewayModel; query: string }) {
             <Text style={styles.pillWords}>{jump.count} unread</Text>
           </Pressable>
         )}
-        <ConnectionNote gateway={gateway} subject="your chat list" />
         {newScreens.isReady && <Button title="New version ready. Tap to use it" prominent onPress={newScreens.use} />}
       </View>
     </View>
@@ -226,11 +228,12 @@ function NoChats({ gateway }: { gateway: GatewayModel }) {
 /** The gear, with how the connection is on it and how many things are worth doing on the gateway. */
 function SettingsButton({ gateway, onPress }: { gateway: GatewayModel | null; onPress: () => void }) {
   const theme = useTheme()
-  const state = gateway?.linkState
+  // The bar draws it once: it follows the link itself.
+  const state = useModel(gateway)?.linkState
   const worthDoing = useWorthDoingCount(gateway)
   const color = !state || state.kind === 'online' ? theme.online : state.kind === 'connecting' ? theme.needsYouInk : theme.danger
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Settings" accessibilityValue={{ text: [state && linkStatusText(state), worthDoing > 0 && `${worthDoing} worth doing`].filter(Boolean).join(', ') }} hitSlop={8} style={styles.top}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Settings" accessibilityValue={{ text: [state && linkStatusText(state), worthDoing > 0 && `${worthDoing} thing${worthDoing === 1 ? '' : 's'} worth doing`].filter(Boolean).join(', ') }} hitSlop={8} style={styles.top}>
       <Symbol name="gearshape" size={22} color={theme.ink} />
       <View style={[styles.link, { backgroundColor: color, borderColor: theme.pane }]} />
       {worthDoing > 0 && (
@@ -251,7 +254,7 @@ function TopButtons({ gateway }: { gateway: GatewayModel }) {
     <View style={styles.tops}>
       <Menu entries={filterEntries(gateway)} label={`Filter, ${on ? 'unread only' : 'all chats'}`}>
         <View style={styles.top}>
-          <Symbol name={on ? 'line.3.horizontal.decrease.circle.fill' : 'line.3.horizontal.decrease'} size={22} color={theme.ink} />
+          <Symbol name={on ? 'line.3.horizontal.decrease.circle.fill' : 'line.3.horizontal.decrease.circle'} size={22} color={theme.ink} />
         </View>
       </Menu>
       <Menu entries={newEntries(gateway)} label="New">

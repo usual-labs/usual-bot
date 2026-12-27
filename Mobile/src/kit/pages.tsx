@@ -87,6 +87,9 @@ export function useBar(options: NativeStackNavigationOptions) {
   useLayoutEffect(() => here.setOptions(options))
 }
 
+/** What scrolls under a bar fades there: iOS's own choice drew a line across. */
+export const softEdges = { top: 'soft', bottom: 'soft' } as const
+
 const Inside = createNativeStackNavigator<PageScreens>()
 /** The sheet a page is in: its first page, and closing it. */
 const InSheet = createContext<{ first: number; close: () => void } | null>(null)
@@ -112,7 +115,7 @@ function PagedSheet({ route, navigation: here }: NativeStackScreenProps<PageScre
   const sheet = useMemo(() => ({ first: route.params.id, close: () => here.goBack() }), [route.params.id, here])
   return (
     <InSheet.Provider value={sheet}>
-      <Inside.Navigator screenOptions={{ headerShadowVisible: false, headerTransparent: true, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: theme.window } }}>
+      <Inside.Navigator screenOptions={{ headerShadowVisible: false, headerTransparent: true, scrollEdgeEffects: softEdges, headerBackButtonDisplayMode: 'minimal', contentStyle: { backgroundColor: theme.window } }}>
         <Inside.Screen name="Page" component={PageScreen} initialParams={{ id: route.params.id }} options={{ title: '' }} />
       </Inside.Navigator>
     </InSheet.Provider>

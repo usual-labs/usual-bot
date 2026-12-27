@@ -55,12 +55,15 @@ struct PhonePartsFailure: Error, LocalizedError {
 public final class PhonePartsModule: Module {
   public func definition() -> ModuleDefinition {
     Name("PhoneParts")
-    Events("onCode", "onQuickAction")
+    Events("onCode", "onQuickAction", "onVideo")
 
     OnCreate { [weak self] in
       let quick = { () -> Void in self?.sendEvent("onQuickAction") }
       let code = { (text: String) -> Void in self?.sendEvent("onCode", ["text": text]) }
+      let video = { (id: String, share: Double) -> Void in self?.sendEvent("onVideo", ["id": id, "share": share]) }
+      try? FileManager.default.removeItem(at: Videos.folder)
       DispatchQueue.main.async {
+        Videos.tell = video
         QuickActions.tell = quick
         CodeScan.shared.found = code
       }
@@ -92,6 +95,17 @@ public final class PhonePartsModule: Module {
     AsyncFunction("drawFaces") { (faces: [FaceRecord], side: Double, name: String) throws -> String in
       try Faces.draw(faces, side: side, name: name).absoluteString
     }
+
+    // MARK: Photos and videos to send
+
+    AsyncFunction("pickMedia") { (limit: Int) async throws -> [[String: Any]] in try await PhotoPick.shared.run(limit: limit) }
+    AsyncFunction("takePicked") { (id: String) async throws -> [String: Any] in try await PhotoPick.shared.take(id) }
+    AsyncFunction("forgetPicked") { (id: String) in MainActor.assumeIsolated { PhotoPick.shared.forget(id) } }.runOnQueue(.main)
+    // How far along it is comes as `onVideo`.
+    AsyncFunction("exportVideo") { (id: String, source: URL, step: VideoStepRecord) async throws -> [String: Any] in
+      try await Videos.export(id, source: source, step: step)
+    }
+    AsyncFunction("stopVideo") { (id: String) in MainActor.assumeIsolated { Videos.stop(id) } }.runOnQueue(.main)
 
     // MARK: Words
 

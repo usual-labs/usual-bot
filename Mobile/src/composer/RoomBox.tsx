@@ -9,7 +9,7 @@ import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
-import { sendWithFiles, takesFiles } from '@/model/rooms/roomFiles'
+import { filesProblem, maxRoomFileBytes, maxRoomMessageBytes, sendWithFiles, takesFiles } from '@/model/rooms/roomFiles'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 import { usePlace } from '../chat/place'
 import { useTheme } from '../theme'
@@ -81,7 +81,7 @@ function Ready({ gateway, contact, room, onSent }: { gateway: GatewayModel; cont
         stop={() => room.stop()}
         send={(words) => room.send(words)}
         queue={null}
-        files={takesFiles(room) ? { canSend: room.canSend, isUploading: room.pending.some((message) => (message.files?.length ?? 0) > 0), takesVoiceNotes: false, send: (words, files) => sendWithFiles(room, words, files) } : null}
+        files={takesFiles(room) ? { canSend: room.canSend, isUploading: room.pending.some((message) => (message.files?.length ?? 0) > 0), takesVoiceNotes: false, fileLimit: maxRoomFileBytes, messageLimit: maxRoomMessageBytes, problem: filesProblem, send: (words, files) => sendWithFiles(room, words, files) } : null}
         commands={commands}
         mentions={mentions}
         // A message that didn't send comes back here.

@@ -4,6 +4,7 @@ import { botAccent } from '@/features/composer/accent'
 import { type ComposerState, useComposerState } from '@/features/composer/composerState'
 import { composerPlaceholder } from '@/features/composer/placeholder'
 import { editingLabel, rewindCancelLabel, rewindConfirmLabel, rewindMessage, rewindTitle } from '@/features/composer/rewind'
+import { sizeLimit } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { isPasted } from '@/model/chat/pastedText'
 import { needsConfirmation } from '@/model/chat/threadEdit'
@@ -101,7 +102,7 @@ function Ready({ gateway, contact, thread, onSent }: { gateway: GatewayModel; co
         send={send}
         // An edit replaces the message and what follows it; it isn't one to queue.
         queue={thread.canQueue && !isEditing ? (words) => thread.enqueue(words) : null}
-        files={{ canSend: thread.takesAttachments, isUploading: thread.isUploading, takesVoiceNotes: true, send: (words, going) => thread.sendWithAttachments(words, going) }}
+        files={{ canSend: thread.takesAttachments, isUploading: thread.isUploading, takesVoiceNotes: true, fileLimit: sizeLimit({ name: '' }), send: (words, going) => thread.sendWithAttachments(words, going) }}
         editing={edited ? { label: (edited.id === thread.lastSent?.id ? null : thread.rewindUnavailable) ?? editingLabel(thread.rewindCost(edited)), stop: () => composer.stopEditing() } : null}
         commands={{ list: thread.commands, load: () => void thread.loadCommands() }}
         prefill={{ text: thread.prefill, take: () => (thread.prefill = null), ahead: !isEditing }}

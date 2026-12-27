@@ -106,7 +106,7 @@ function FileRow({ name, problem, remove }: { name: string; problem?: string | n
 
 const pickFiles = async () => {
   try {
-    return await attachFrom('files')
+    return (await attachFrom('files')).files
   } catch (error) {
     sayProblem('The files weren’t added', error)
     return []

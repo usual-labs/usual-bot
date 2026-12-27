@@ -12,7 +12,7 @@ import { watch } from '@/model/watch/watch'
 import { runningApp, startDemo, stopApp } from './src/brain'
 import { CallHost } from './src/call/CallHost'
 import { ChatList } from './src/list/ChatList'
-import { PageScreen, SheetScreen } from './src/kit/pages'
+import { PageScreen, SheetScreen, softEdges } from './src/kit/pages'
 import { ChatScreen } from './src/ChatScreen'
 import { Connect } from './src/Connect'
 import { Button } from './src/Controls'
@@ -118,7 +118,7 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
       }}
       theme={{ ...base, colors: { ...base.colors, background: theme.pane, text: theme.ink, primary: theme.ink } }}
     >
-      <Stack.Navigator screenOptions={{ headerTransparent: true, headerShadowVisible: false }}>
+      <Stack.Navigator screenOptions={{ headerTransparent: true, headerShadowVisible: false, scrollEdgeEffects: softEdges }}>
         <Stack.Screen name="Chats" options={{ title: 'Chats' }}>
           {(props) => <ChatList {...props} onDemo={onDemo} />}
         </Stack.Screen>

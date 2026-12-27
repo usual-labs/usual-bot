@@ -40,11 +40,13 @@ import { longDraftLines, openDraftEditor } from './DraftEditor'
 import { longPasteIn } from './longPaste'
 import { openMarkup } from './MarkupSheet'
 import { openPaste } from './PasteSheet'
+import { videos } from './preparing'
 import { sendFiles } from './send'
 import { Suggestions } from './Suggestions'
 import { TakeFill, TakeWords } from './Take'
 import { type Hold, TalkButton } from './TalkButton'
 import { dictationEars, setDictationEars, useDictation } from './useDictation'
+import { longestSeconds } from './videoPlan'
 import { useVoiceNotes } from './voiceNotes'
 
 /** How long a letter took from the key to the box, the worst of each few seconds. */
@@ -56,6 +58,11 @@ export interface BoxFiles {
   canSend: boolean
   isUploading: boolean
   takesVoiceNotes: boolean
+  /** The most one file may take, and a message's in all where that's limited too: what a video is made to fit. */
+  fileLimit: number
+  messageLimit?: number
+  /** Why these can't go together, if they can't. */
+  problem?: (files: PhoneAttachment[]) => string | null
   /** `false` when they stay in the box. */
   send: (words: string, files: PhoneAttachment[]) => Promise<boolean>
 }
@@ -105,6 +112,7 @@ export function Box(props: BoxProps) {
   useModel(words.model)
   const text = words.read()
   const files = useModel(attached).of(chat)
+  const preparing = useModel(videos).of(chat)
   const ask = useModel(asks).of(chat)
   const isOnCall = useModel(calls).current !== null
   const input = useRef<ComponentRef<typeof TextInput>>(null)
@@ -119,10 +127,11 @@ export function Box(props: BoxProps) {
   const isDictating = dictation.isActive
   const isRecording = recorder.isRecording
   const opened = isDictating || isRecording || (props.opens === true && isTyping)
-  const hasFiles = files.length > 0
+  const hasFiles = files.length > 0 || preparing.length > 0
   const hasNothingToSay = text.trim() === '' && !hasReplies(quotes)
-  const pastesAsText = sending !== null && !editing && pastesGoAsText(files, isRunning, sending.canSend)
-  const canSubmit = !isDictating && !recorder.isSending && (pastesAsText ? props.canSend : hasFiles && !editing ? sending?.canSend === true : props.canSend && !hasNothingToSay)
+  const pastesAsText = sending !== null && !editing && preparing.length === 0 && pastesGoAsText(files, isRunning, sending.canSend)
+  // A message goes with every file it has.
+  const canSubmit = !isDictating && !recorder.isSending && preparing.length === 0 && (pastesAsText ? props.canSend : hasFiles && !editing ? sending?.canSend === true : props.canSend && !hasNothingToSay)
   const isUploading = sending?.isUploading === true || recorder.isSending || dictation.sending !== null
   const { kind } = cornerButtons({
     isUploading,
@@ -189,8 +198,13 @@ export function Box(props: BoxProps) {
     return () => listener?.remove()
   }, [chat, takesFiles])
   const add = (from: Source) => {
-    attachFrom(from).then(
-      (found) => attached.add(chat, found),
+    if (!sending) return
+    const { fileLimit, messageLimit, problem } = sending
+    attachFrom(from, longestSeconds(fileLimit)).then(
+      (found) => {
+        attached.add(chat, found.files)
+        for (const { name, load } of found.videos) videos.add(name, { chat, fileLimit, messageLimit, problem }, load)
+      },
       (error: unknown) => sayProblem('Couldn’t add it', error instanceof Error ? error.message : String(error))
     )
   }
@@ -265,15 +279,29 @@ export function Box(props: BoxProps) {
   }, [isDictating])
 
   const canPress = canSubmit || (isDictating && props.canSend)
-  const press = (queueing: boolean) => {
+  /** `keepsKeyboard`: a hardware keyboard's Return, whose cursor stays for the next message. */
+  const press = (queueing: boolean, keepsKeyboard = false) => {
     if (!canPress) {
       if (props.cantSend !== null) Alert.alert('It can’t be sent yet', props.cantSend)
       return
     }
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-    if (isDictating) submitHeard(queueing, false)
-    else void submit(queueing)
+    if (isDictating) submitHeard(queueing, keepsKeyboard)
+    else void submit(queueing, keepsKeyboard)
   }
+  const pressed = useRef({ press, menu, pick })
+  pressed.current = { press, menu, pick }
+  useEffect(() => {
+    const listener = pastes?.addListener('onKey', ({ key }) => {
+      if (!input.current?.isFocused()) return
+      const { press, menu, pick } = pressed.current
+      if (key === 'stop') {
+        if (latest.current.isRunning) latest.current.stop()
+      } else if (menu.length > 0) pick(menu[0]!)
+      else press(false, true)
+    })
+    return () => listener?.remove()
+  }, [])
 
   // MARK: The box
 
@@ -313,6 +341,7 @@ export function Box(props: BoxProps) {
   }, [chat, takesFiles, canScan, canRecordNote, ears, props.profile])
 
   const { state } = dictation
+  const videoProblem = videos.problem(chat)
   const problem = state.kind === 'failed' || state.kind === 'denied' ? state.message : null
   const isLong = lines >= longDraftLines && !isDictating && !isRecording
   const sized = ({ nativeEvent }: TextInputContentSizeChangeEvent) => setLines(Math.round(nativeEvent.contentSize.height / lineHeight))
@@ -323,8 +352,8 @@ export function Box(props: BoxProps) {
       {menu.length > 0 && <Suggestions items={menu} pick={pick} />}
       <GlassView style={[styles.box, !isLiquidGlassAvailable() && { backgroundColor: theme.floating, borderColor: theme.border, borderWidth: 1 }]} isInteractive>
         {props.tray}
-        {hasFiles && <AttachedFiles files={files} isSending={isUploading} notes={recorder} actions={tiles} />}
-        {props.note ? <Line>{props.note}</Line> : hasFiles && isRunning && !pastesAsText && <Line>{queue ? 'These wait in the queue with your message, and go when the reply ends.' : 'Files go once the reply ends. Stop it to send them now.'}</Line>}
+        {hasFiles && <AttachedFiles files={files} preparing={preparing} isSending={isUploading} notes={recorder} actions={tiles} />}
+        {videoProblem !== null ? <Line danger clear={() => videos.dismissProblem(chat)}>{videoProblem}</Line> : preparing.length > 0 ? <Line>{preparing.length === 1 ? 'Preparing the video. Send once it’s ready.' : 'Preparing the videos. Send once they’re ready.'}</Line> : props.note ? <Line>{props.note}</Line> : hasFiles && isRunning && !pastesAsText && <Line>{queue ? 'These wait in the queue with your message, and go when the reply ends.' : 'Files go once the reply ends. Stop it to send them now.'}</Line>}
         {quotes.length > 0 && <QuoteChips quotes={quotes} asked={{ count: ask.count, index: ask.quote ? quotes.findIndex((quote) => isSameQuote(quote, ask.quote!)) : -1 }} onChange={props.setQuotes} />}
         {editing && (
           <View style={styles.editing}>
@@ -345,6 +374,8 @@ export function Box(props: BoxProps) {
           )}
           <TextInput
             ref={input}
+            // What the phone's own part looks for (`modules/picture-paste`).
+            testID="message-box"
             // The buttons sit over its margins: moving them wouldn't keep the keyboard if the field were made again.
             // For the same reason it's there, unseen, while you hold to talk.
             style={[styles.input, { color: theme.ink }, isDictating ? styles.unseen : opened ? styles.wide : { marginLeft: buttonSize + 12, marginRight: trailing * (buttonSize + 6) + 8 }, isLong && styles.under]}

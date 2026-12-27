@@ -14,45 +14,59 @@ import { attachment, type PhoneAttachment } from './attached'
 
 export type Source = 'photos' | 'camera' | 'scan' | 'files' | 'paste'
 
-const inWords: Record<Source, () => Promise<Array<{ uri: string; name: string }>>> = {
-  photos: () => picked(ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images', 'videos', 'livePhotos'], allowsMultipleSelection: true, selectionLimit: 10, quality: 0.85, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible })),
-  async camera() {
+/** A file to attach, or a video to make smaller first. */
+export interface Found {
+  files: PhoneAttachment[]
+  videos: Array<{ name: string; load: () => Promise<string> }>
+}
+
+type Picked = { files: Array<{ uri: string; name: string }>; videos?: Found['videos'] }
+
+const inWords: Record<Source, (longestVideo: number) => Promise<Picked>> = {
+  async photos() {
+    if (!native) return { files: [] }
+    const chosen = await native.pickMedia(10)
+    const photos = chosen.filter(({ isVideo }) => !isVideo)
+    const files = await Promise.all(
+      photos.map(async ({ id }, index) => {
+        const { uri } = await native!.takePicked(id)
+        return { uri, name: `Photo ${index + 1}.${endingOf(uri)}` }
+      })
+    )
+    return { files, videos: chosen.filter(({ isVideo }) => isVideo).map(({ id }, index) => ({ name: `Video ${index + 1}`, load: async () => (await native!.takePicked(id)).uri })) }
+  },
+  async camera(longestVideo) {
     const { granted } = await ImagePicker.requestCameraPermissionsAsync()
     if (!granted) throw new Error('The camera is off for Usual Bot Trial. Turn it on in Settings › Apps › Usual Bot Trial, then try again.')
-    return picked(ImagePicker.launchCameraAsync({ mediaTypes: ['images', 'videos'], quality: 0.85, videoMaxDuration: 60 }))
+    const { assets } = await ImagePicker.launchCameraAsync({ mediaTypes: ['images', 'videos'], quality: 0.85, videoMaxDuration: Math.floor(longestVideo) })
+    const taken = assets?.[0]
+    if (!taken) return { files: [] }
+    if (taken.type === 'video') return { files: [], videos: [{ name: 'Video', load: async () => taken.uri }] }
+    return { files: [{ uri: taken.uri, name: `Photo.${endingOf(taken.uri)}` }] }
   },
   async scan() {
-    return (await native?.scanDocument()) ?? []
+    return { files: (await native?.scanDocument()) ?? [] }
   },
   async files() {
     const { assets } = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true })
-    return (assets ?? []).map(({ uri, name }) => ({ uri, name }))
+    return { files: (assets ?? []).map(({ uri, name }) => ({ uri, name })) }
   },
   async paste() {
     const picture = await Clipboard.getImageAsync({ format: 'png' })
     if (!picture) throw new Error('There’s no picture to paste.')
     const file = new File(Paths.cache, `pasted-${uuid()}.png`)
     file.write(picture.data.replace(/^data:[^,]*,/, ''), { encoding: 'base64' })
-    return [{ uri: file.uri, name: 'Image.png' }]
+    return { files: [{ uri: file.uri, name: 'Image.png' }] }
   }
 }
 
-async function picked(asking: Promise<ImagePicker.ImagePickerResult>) {
-  const { assets } = await asking
-  return (assets ?? []).map(({ uri, fileName, type }, index) => ({ uri, name: nameFor(uri, fileName, `${type === 'video' ? 'Video' : 'Photo'}${index === 0 ? '' : ` ${index + 1}`}`) }))
-}
-
-/** The library's name with the ending of the copy it gave: a HEIC photo comes as a JPEG. */
-function nameFor(uri: string, name: string | null | undefined, otherwise: string): string {
-  const ending = extensionOf(uri)
-  const base = name?.replace(/\.[^.]+$/, '') || otherwise
-  return `${base}.${ending === 'jpeg' ? 'jpg' : ending}`
-}
+const endingOf = (uri: string) => extensionOf(uri).replace('jpeg', 'jpg')
 
 /** Asks for files. None when you changed your mind; throws with what to do when the phone said no. */
-export async function attachFrom(source: Source): Promise<PhoneAttachment[]> {
+export async function attachFrom(source: Source, longestVideo = 60): Promise<Found> {
   const ms = stopwatch()
-  const files = (await inWords[source]()).map(({ uri, name }) => attachment(uri, name))
-  watch('attach.picked', { from: source, files: files.length, kb: Math.round(files.reduce((sum, file) => sum + file.data.size, 0) / 1024), kinds: [...new Set(files.map((file) => extensionOf(file.name)))].join(' '), ms: ms() })
-  return files
+  const { files: picked, videos = [] } = await inWords[source](longestVideo)
+  const files = picked.map(({ uri, name }) => attachment(uri, name))
+  watch('attach.picked', { from: source, files: files.length, videos: videos.length, kb: Math.round(files.reduce((sum, file) => sum + file.data.size, 0) / 1024), kinds: [...new Set(files.map((file) => extensionOf(file.name)))].join(' '), ms: ms() })
+  return { files, videos }
 }

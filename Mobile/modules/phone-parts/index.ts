@@ -35,6 +35,14 @@ export interface Face {
   gap?: number
 }
 
+/** How small a video is made: the frame's sides at most, and bits a second. */
+export interface VideoStep {
+  longSide: number
+  shortSide: number
+  videoBits: number
+  audioBits: number
+}
+
 /** A stretch of a table cell's words in one look. `lead`: room before it for a picture, as part of the letters' size. */
 export interface MeasuredRun {
   text: string
@@ -43,7 +51,7 @@ export interface MeasuredRun {
   lead?: number
 }
 
-declare class PhoneParts extends NativeModule<{ onCode: (code: { text: string }) => void; onQuickAction: () => void }> {
+declare class PhoneParts extends NativeModule<{ onCode: (code: { text: string }) => void; onQuickAction: () => void; onVideo: (video: { id: string; share: number }) => void }> {
   canScanDocuments(): Promise<boolean>
   canScanCodes(): Promise<boolean>
   /** The pages as one PDF and the words on them beside it, or nothing when you cancel. */
@@ -52,6 +60,13 @@ declare class PhoneParts extends NativeModule<{ onCode: (code: { text: string })
   scanCode(hint: string): Promise<void>
   scannerSays(words: string): Promise<void>
   closeScanner(): Promise<void>
+  /** The photo library's picker. What you chose is said at once; `takePicked` fetches each, a photo as JPEG where it was HEIC. */
+  pickMedia(limit: number): Promise<{ id: string; isVideo: boolean }[]>
+  takePicked(id: string): Promise<MadeFile>
+  forgetPicked(id: string): Promise<void>
+  /** Makes it an `.mp4`, saying how far along it is as `onVideo`. It fails with `code` `stopped`, `cant_convert`, `interrupted` (the app left the screen) or `failed`. */
+  exportVideo(id: string, source: string, step: VideoStep): Promise<MadeFile>
+  stopVideo(id: string): Promise<void>
   savePicture(uri: string): Promise<void>
   copyPicture(uri: string): Promise<void>
   /** Draws them into one picture of `side` pixels, a file. */
