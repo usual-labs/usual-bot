@@ -48,6 +48,9 @@ export interface MessagePins {
   toggle: (item: TranscriptItem) => void
 }
 
+/** The menu of the message something in it belongs to, for that thing's own menu to end with (a table's card). */
+export const MessageMenuContext = createContext<(() => MenuEntry[]) | null>(null)
+
 export const MessageActionsContext = createContext<MessageActions | null>(null)
 
 export interface MenuState {

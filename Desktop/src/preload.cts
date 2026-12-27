@@ -65,6 +65,10 @@ const bridge: DesktopBridge = {
   keychainWaiting: () => ipcRenderer.invoke('desktop:keychain-waiting'),
   onKeychainWaiting: (handler) => listen('desktop:keychain-waiting', handler),
   relaunch: () => ipcRenderer.send('desktop:relaunch'),
+  files: {
+    share: (name, data) => ipcRenderer.send('desktop:share-file', { name, data }),
+    openInPreview: (name, data) => ipcRenderer.send('desktop:open-in-preview', { name, data })
+  },
   trials
 }
 

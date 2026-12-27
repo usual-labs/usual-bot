@@ -26,7 +26,7 @@ import { ActivityLine, Caption, CommandOutput, FoldedRow, NoticeLine, ProgressLi
 import { MediaView } from '@/features/thread/Media'
 import { fileName, MediaContext, openMedia, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
 import { useChatFinder } from '@/features/thread/chatFinder'
-import { MessageBody, PlainText } from '@/features/thread/MessageText'
+import { isOnlyPictures, MessageBody, PlainText } from '@/features/thread/MessageText'
 import { MessageRow } from '@/features/thread/MessageRow'
 import { BotAnswerLine, BotAskLine, BotMessageLine, ResultLine } from '@/features/thread/ReportLines'
 import { XPostCards } from '@/features/thread/XPostCard'
@@ -59,10 +59,10 @@ export interface ItemViewProps {
   author?: MemberAuthor | null
 }
 
-/** A Bot's message. On a wide page its words sit on the pane, the column's width; on a phone it's a bubble as wide as its text, and messages in a row share a corner where they meet. */
-export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = false, children }: { joinsAbove?: boolean; joinsBelow?: boolean; found?: boolean; children: ReactNode }) {
+/** A Bot's message. On a wide page its words sit on the pane, the column's width; on a phone it's a bubble as wide as its text, and messages in a row share a corner where they meet. `bare`: only pictures that came together, which need none. */
+export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = false, bare = false, children }: { joinsAbove?: boolean; joinsBelow?: boolean; found?: boolean; bare?: boolean; children: ReactNode }) {
   const { isPhone } = useShell()
-  if (!isPhone) {
+  if (!isPhone || bare) {
     return (
       <div data-found-bubble={found || undefined} className="w-full min-w-0 rounded-lg text-ink">
         {children}
@@ -107,7 +107,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
           <MessageRow item={item} text={content.text} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
             {/* Each at its own width, as the Mac's leading VStack, and never wider than the row. */}
             <div className="flex w-full min-w-0 flex-col items-start gap-2">
-              <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow} found>
+              <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow} bare={isOnlyPictures(content.text)} found>
                 <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} detects={!writing} said={item.date} />
               </AgentBubble>
               <XPostCards text={content.text} />
@@ -126,7 +126,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
                 {name}
               </span>
               <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
-                <AgentBubble found>
+                <AgentBubble bare={isOnlyPictures(content.text)} found>
                   <MessageBody text={content.text} place={{ item: item.id, author: content.id }} detects={!writing} said={item.date} />
                 </AgentBubble>
                 <XPostCards text={content.text} />

@@ -13,6 +13,7 @@ import { startBridge } from './bridge.js'
 import { launchFrom } from './env.js'
 import { openFrontDoor } from './frontDoor.js'
 import { PageIPC } from './fromPage.js'
+import { startHandOff } from './handOff.js'
 import { Keychain } from './keychain.js'
 import { startMac } from './mac/start.js'
 import { buildMenu } from './menu.js'
@@ -118,6 +119,7 @@ async function run(log: LogFile) {
     },
     () => (all.quitting = true)
   )
+  startHandOff(ipc)
   startBridge({ origin: door.origin, hidden: launch.hidden, keychain, reveal: (window) => all.reveal(window) })
   const showMenu = () =>
     buildMenu(all, {

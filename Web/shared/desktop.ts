@@ -67,6 +67,12 @@ export interface DesktopBridge {
   onKeychainWaiting(handler: (waiting: boolean) => void): () => void
   /** Quits and opens the app again: the Keychain is asked again only in a new launch. */
   relaunch(): void
+  /** Hands a file on the page to the Mac. An app from before this has none. */
+  readonly files?: {
+    /** The Mac's Share menu, at the pointer. */
+    share(name: string, data: Uint8Array): void
+    openInPreview(name: string, data: Uint8Array): void
+  }
   /** What the trials need (`desktopTrials.ts`). An app from before them has none. */
   readonly trials?: DesktopTrials
 }

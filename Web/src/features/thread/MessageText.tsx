@@ -10,14 +10,16 @@
 import 'katex/dist/katex.min.css'
 import { createMathPlugin } from '@streamdown/math'
 import { ExternalLink } from 'lucide-react'
-import { type ComponentProps, Fragment, memo, type ReactNode, useMemo } from 'react'
+import { type ComponentProps, Fragment, memo, useMemo } from 'react'
 import { defaultRehypePlugins, Streamdown } from 'streamdown'
 import { CodeBlock } from '@/features/thread/CodeBlock'
 import { DetectedItemsContext, rehypeDetected } from '@/features/thread/detectedMarks'
 import { DetectedData, DetectedWords } from '@/features/thread/DetectedWords'
 import { DiagramBlock } from '@/features/thread/DiagramBlock'
 import { InlineWidget } from '@/features/thread/InlineWidget'
+import { fileKind } from '@/features/files/fileKind'
 import { MediaView } from '@/features/thread/Media'
+import { PicturePile } from '@/features/thread/PicturePile'
 import { messageBlocks, namedFiles } from '@/features/thread/markdownBlocks'
 import { withMath } from '@/features/thread/mathText'
 import { LookedUpLinks } from '@/features/thread/LinkState'
@@ -26,6 +28,8 @@ import { trackedIn } from '@/features/thread/replyLinks'
 import { ReplyTable } from '@/features/thread/ReplyTable'
 import { cn } from '@/lib/utils'
 import { type DetectedItem, detected, detectedParts } from '@/model/chat/detectedText'
+import { gatherPictures } from '@/model/chat/picturePile'
+import type { WidgetDirective } from '@/model/chat/widgetDirective'
 import { trackedKey } from '@/model/chat/trackedLink'
 
 // Single dollars stay money: "$5 to $10" is a price far more often than maths in a chat. The
@@ -110,11 +114,21 @@ export const MessageMarkdown = memo(function MessageMarkdown({ text, className, 
   )
 })
 
+const isImage = (path: string) => fileKind(path) === 'image'
+
+/** A reply that's only two or more pictures: a pile, with no words. */
+export function isOnlyPictures(text: string): boolean {
+  const blocks = messageBlocks(text)
+  return blocks.length > 1 && blocks.every((block) => block.kind === 'media' && isImage(block.path))
+}
+
 /** Where a message's widgets belong: its item, and the room member who wrote it (`null` for the chat's Bot). */
 export interface WidgetPlace {
   item: number
   author: string | null
 }
+
+type Drawn = { key: string } & ({ markdown: string } | { path: string; voice?: boolean } | { widget: WidgetDirective })
 
 /**
  * A reply as its blocks: Markdown, then each file and widget where the reply put it, and the
@@ -126,20 +140,25 @@ export const MessageBody = memo(function MessageBody({ text, place, spokenTexts,
   const items = detects ? detected(text, said) : noItems
   const lookups = useMemo(() => new Set(trackedIn(text).map((item) => trackedKey(item.link))), [text])
   const shown = new Set(blocks.flatMap((block) => (block.kind === 'media' ? [block.path] : [])))
-  const parts: ReactNode[] = []
+  const drawn: Drawn[] = []
   blocks.forEach((block, index) => {
     if (block.kind === 'markdown') {
-      parts.push(<MessageMarkdown key={`m${index}`} text={block.text} items={items} />)
+      drawn.push({ key: `m${index}`, markdown: block.text })
       for (const path of namedFiles(block.text)) {
         if (shown.has(path)) continue
         shown.add(path)
-        parts.push(<MediaView key={`n${index}${path}`} path={path} />)
+        drawn.push({ key: `n${index}${path}`, path })
       }
-    } else if (block.kind === 'media') {
-      parts.push(<MediaView key={`f${index}${block.path}`} path={block.path} voice={block.voice} transcript={spokenTexts?.[block.path]} />)
-    } else {
-      parts.push(<InlineWidget key={`w${index}${block.directive.file}`} directive={block.directive} place={place} />)
-    }
+    } else if (block.kind === 'media') drawn.push({ key: `f${index}${block.path}`, path: block.path, voice: block.voice })
+    else drawn.push({ key: `w${index}${block.directive.file}`, widget: block.directive })
+  })
+  const parts = gatherPictures(drawn, (part) => 'path' in part && isImage(part.path)).map((run, index) => {
+    // By its place and its first picture, so one more only changes the count.
+    if (run.kind === 'pile') return <PicturePile key={`p${index}${run.parts[0].key}`} paths={run.parts.flatMap((part) => ('path' in part ? [part.path] : []))} />
+    const { part } = run
+    if ('markdown' in part) return <MessageMarkdown key={part.key} text={part.markdown} items={items} />
+    if ('widget' in part) return <InlineWidget key={part.key} directive={part.widget} place={place} />
+    return <MediaView key={part.key} path={part.path} voice={part.voice} transcript={spokenTexts?.[part.path]} />
   })
   return (
     <LookedUpLinks.Provider value={lookups}>

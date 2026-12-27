@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
-import { fullSize, isZoomed, movedZoom, pictureCaption, pictureIndex, picturesIn, spokenPicture, toggledZoom, zoomedTo, zoomRange } from '@/features/pictures/chatPictures'
+import { clickCloses, fullSize, isZoomed, movedZoom, pictureCaption, pictureIndex, picturesIn, pilePictures, spokenPicture, toggledZoom, zoomedTo, zoomRange } from '@/features/pictures/chatPictures'
 
 const item = (id: number, content: Content, date: number | null = null): TranscriptItem => ({ id, content, rowId: null, reactions: [], date })
 
@@ -55,6 +55,28 @@ describe('a chat’s pictures', () => {
     const [picture] = picturesIn([item(0, { kind: 'user', text: 'Hi' }), item(1, { kind: 'assistant', text: 'MEDIA:/tmp/a.png' }, yesterday)])
     expect(spokenPicture(picture, 2, 12, 'Forge', now)).toBe('Picture 3 of 12, from Forge, Yesterday')
     expect(pictureCaption(picture, 2, 12, 'Forge', now)).toBe('3 of 12 · from Forge · Yesterday')
+  })
+})
+
+describe('a pile', () => {
+  it('steps through its own pictures, each with what the chat knows of it', () => {
+    const chat = picturesIn([item(1, { kind: 'assistant', text: 'MEDIA:/tmp/a.png\nMEDIA:/tmp/b.png' }, 5), item(2, { kind: 'assistant', text: 'MEDIA:/tmp/c.png' })])
+    const pile = pilePictures(chat, ['/tmp/b.png', '/tmp/new.png'], null)
+    expect(pile.map((picture) => [picture.name, picture.itemId])).toEqual([['b.png', 1], ['new.png', null]])
+  })
+})
+
+describe('a click in the viewer', () => {
+  const beside = { beside: true, zoomed: false, moved: { x: 0, y: 0 }, pressedAt: 20, quietSince: 10 }
+  it('closes it beside the picture', () => {
+    expect(clickCloses(beside)).toBe(true)
+    expect(clickCloses({ ...beside, beside: false })).toBe(false)
+  })
+
+  it('doesn’t while zoomed, after a drag, or when it brought the window forward', () => {
+    expect(clickCloses({ ...beside, zoomed: true })).toBe(false)
+    expect(clickCloses({ ...beside, moved: { x: 0, y: 9 } })).toBe(false)
+    expect(clickCloses({ ...beside, pressedAt: 10 })).toBe(false)
   })
 })
 

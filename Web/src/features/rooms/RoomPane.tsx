@@ -154,8 +154,8 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
   })
   // Files a room's replies name are on the gateway, not in one Bot's chat.
   const media = useMemo<MediaSource>(
-    () => ({ gatewayId: gateway.id, profile: null, sessionId: null, isDemo: gateway.isDemo, openFile: (file) => opener.current(file), openPicture: pictures.open, isOnline }),
-    [gateway.id, gateway.isDemo, pictures.open, isOnline]
+    () => ({ gatewayId: gateway.id, profile: null, sessionId: null, isDemo: gateway.isDemo, openFile: (file) => opener.current(file), openPicture: pictures.open, openPile: pictures.openPile, isOnline }),
+    [gateway.id, gateway.isDemo, pictures.open, pictures.openPile, isOnline]
   )
   // A room's widgets can't send: there's no one Bot's chat for a message to go to.
   const widgets = useMemo<WidgetChat>(() => ({ send: null, turnsEnded: 0, succession: widgetSuccession(items) }), [items])

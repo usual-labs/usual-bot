@@ -1,117 +1,151 @@
 /**
- * Port of UsualUI/Thread/TableTools.swift's `ReplyTable`, `TableActions` and `FullTable`: a reply's
- * table with what you can do to it: sort by a column, open it at full size, copy it as Markdown or
- * CSV. The tools sit in a row under it. Streamdown draws the cells; the sort reorders its rows.
+ * Port of UsualUI/Thread/TableCard.swift and TableTools.swift: a reply's table on a card of its own,
+ * with Copy Table and Expand at its top right. A click on a column's name sorts by it. Streamdown
+ * draws the cells; the sort reorders its rows. Expanded it's TableViewer.tsx.
  */
-import { ArrowDownUp, ChevronDown, ChevronUp, Copy, Maximize2 } from 'lucide-react'
-import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode, useState } from 'react'
-import { toast } from 'sonner'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { columnName, sortedOrder, tableCSV, tableMarkdown, tableModel, type TableModel, type TableSort, type TreeNode } from '@/features/thread/tableTools'
+import { ArrowDown, ArrowUp, Check, Copy, Maximize2 } from 'lucide-react'
+import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode, useContext, useEffect, useState } from 'react'
+import { announce } from '@/components/announce'
+import { ContextMenuEntries, type MenuEntry, separator } from '@/components/menu'
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { useShell } from '@/features/shell/ShellContext'
+import { MessageMenuContext } from '@/features/thread/messageActions'
+import { TableViewer } from '@/features/thread/TableViewer'
+import { columnName, nextSort, sortedOrder, tableCSV, tableHTML, tableMarkdown, tableModel, type TableModel, type TableSort, type TreeNode } from '@/features/thread/tableTools'
+import { cn } from '@/lib/utils'
 
 type Element = ReactElement<{ children?: ReactNode; node?: TreeNode }>
 
-/** The table's children with its body's rows in `order`. */
-function reordered(children: ReactNode, order: readonly number[]): ReactNode {
+const elementsIn = (children: ReactNode) => Children.toArray(children).filter(isValidElement) as Element[]
+
+/** Streamdown's rows in `order`, with each column's name a button that sorts by it. */
+function sortable(children: ReactNode, table: TableModel, order: readonly number[], sort: TableSort | null, onSort: (column: number) => void): ReactNode {
   return Children.map(children, (child) => {
     if (!isValidElement(child)) return child
-    const element = child as Element
-    if (element.props.node?.tagName !== 'tbody') return child
-    const rows = Children.toArray(element.props.children).filter(isValidElement)
-    if (rows.length !== order.length) return child
-    return cloneElement(element, {}, order.map((index) => rows[index]))
+    const part = child as Element
+    if (part.props.node?.tagName === 'tbody') {
+      const rows = elementsIn(part.props.children)
+      return rows.length === order.length ? cloneElement(part, {}, order.map((index) => rows[index])) : child
+    }
+    if (part.props.node?.tagName !== 'thead') return child
+    return cloneElement(
+      part,
+      {},
+      elementsIn(part.props.children).map((row) =>
+        cloneElement(
+          row,
+          {},
+          elementsIn(row.props.children).map((cell, column) => (
+            <SortedHeader key={column} cell={cell} name={columnName(table, column)} sort={sort?.column === column ? sort : null} onSort={() => onSort(column)} />
+          ))
+        )
+      )
+    )
   })
 }
 
-function TableView({ children, fullSize = false }: { children: ReactNode; fullSize?: boolean }) {
-  return fullSize ? (
-    <table>{children}</table>
-  ) : (
-    <div className="thin-scroll max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Table">
+function SortedHeader({ cell, name, sort, onSort }: { cell: Element; name: string; sort: TableSort | null; onSort: () => void }) {
+  const Arrow = sort?.ascending === false ? ArrowDown : ArrowUp
+  return cloneElement(
+    cell,
+    { 'aria-sort': sort ? (sort.ascending ? 'ascending' : 'descending') : undefined } as object,
+    <button type="button" aria-label={name} aria-description="Sorts the table by this column" onClick={onSort} className="group/sort inline-flex cursor-pointer items-center gap-1 rounded-sm text-inherit outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      {cell.props.children}
+      <Arrow className={cn('size-[0.8em] shrink-0 text-secondary-ink opacity-0 transition-opacity', sort ? 'opacity-100' : 'group-hover/sort:opacity-50')} strokeWidth={2.5} aria-hidden="true" />
+    </button>
+  )
+}
+
+/** What a table's card and its expanded view share: its sort, and copying it as shown. */
+export interface ShownTable {
+  rows: ReactNode
+  copied: boolean
+  copy: () => void
+  /** Copy Table, Copy as CSV and Copy as Markdown. */
+  copyEntries: MenuEntry[]
+}
+
+/** In every form at once: a spreadsheet or Notes takes the HTML, a plain text field the Markdown. */
+async function copyTable(html: string, markdown: string): Promise<void> {
+  if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) return navigator.clipboard?.writeText(markdown)
+  await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([markdown], { type: 'text/plain' }) })])
+}
+
+export function ReplyTable({ children, node }: { children?: ReactNode; node?: unknown }) {
+  const table = tableModel(node as TreeNode | undefined)
+  const { isPhone } = useShell()
+  const messageMenu = useContext(MessageMenuContext)
+  const [sort, setSort] = useState<TableSort | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1500)
+    return () => clearTimeout(timer)
+  }, [copied])
+  if (!table) return <Scrolling>{children}</Scrolling>
+  const order = sortedOrder(table, sort)
+  const copyText = (text: string) => void navigator.clipboard?.writeText(text).then(() => announce('Copied'))
+  const copy = () => {
+    void copyTable(tableHTML(table, order), tableMarkdown(table, order)).then(
+      () => {
+        setCopied(true)
+        announce('Copied')
+      },
+      () => announce('Couldn’t copy the table. Your browser didn’t allow it.')
+    )
+  }
+  const shown: ShownTable = {
+    rows: sortable(children, table, order, sort, (column) => setSort((current) => nextSort(current, column))),
+    copied,
+    copy,
+    copyEntries: [
+      { kind: 'item', label: 'Copy Table', icon: Copy, onSelect: copy },
+      { kind: 'item', label: 'Copy as CSV', onSelect: () => copyText(tableCSV(table, order)) },
+      { kind: 'item', label: 'Copy as Markdown', onSelect: () => copyText(tableMarkdown(table, order)) }
+    ]
+  }
+  const card = (
+    <div
+      role="group"
+      aria-label="Table"
+      // A bubble on a phone is the table's card already.
+      className={cn('relative min-w-0', isPhone ? 'pt-8' : 'my-4 rounded-[18px] border border-border pt-7 pb-3.5 first:mt-0 last:mb-0')}
+    >
+      <div className={cn('absolute top-0 flex text-secondary-ink', isPhone ? '-right-1.5 gap-2' : 'right-1.5')}>
+        <CardButton label={copied ? 'Copied' : 'Copy Table'} icon={copied ? Check : Copy} onClick={copy} />
+        <CardButton label="Expand" icon={Maximize2} onClick={() => setExpanded(true)} />
+      </div>
+      <Scrolling inset={!isPhone}>{shown.rows}</Scrolling>
+      {expanded && <TableViewer table={shown} close={() => setExpanded(false)} />}
+    </div>
+  )
+  // A phone's touch and hold is the message's own menu.
+  if (isPhone) return card
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
+      <ContextMenuContent className="min-w-52">
+        <ContextMenuEntries entries={[...shown.copyEntries, separator, { kind: 'item', label: 'Expand', icon: Maximize2, onSelect: () => setExpanded(true) }, separator, ...(messageMenu?.() ?? [])]} />
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
+/** As wide as it's given; a wider table scrolls sideways as one piece. */
+function Scrolling({ inset = false, children }: { inset?: boolean; children: ReactNode }) {
+  return (
+    <div className={cn('thin-scroll max-w-full overflow-x-auto', inset && 'px-3.5')} tabIndex={0} role="region" aria-label="Table">
       <table>{children}</table>
     </div>
   )
 }
 
-export function ReplyTable({ children, node }: { children?: ReactNode; node?: unknown }) {
-  const table = tableModel(node as TreeNode | undefined)
-  const [sort, setSort] = useState<TableSort | null>(null)
-  const [showsFull, setShowsFull] = useState(false)
-  if (!table) return <TableView>{children}</TableView>
-  const order = sortedOrder(table, sort)
-  const rows = reordered(children, order)
+function CardButton({ label, icon: Icon, onClick }: { label: string; icon: typeof Copy; onClick: () => void }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <TableView>{rows}</TableView>
-      <div className="flex items-center justify-end gap-1 text-secondary-ink">
-        <TableActions table={table} sort={sort} setSort={setSort} order={order} />
-        <button type="button" onClick={() => setShowsFull(true)} aria-label="Open Full Size" title="Open Full Size" className={toolButton}>
-          <Maximize2 className="size-3.5" aria-hidden="true" />
-        </button>
-      </div>
-      <Dialog open={showsFull} onOpenChange={setShowsFull}>
-        <DialogContent className="flex max-h-[calc(100%-32px)] w-[min(1100px,calc(100%-32px))] max-w-none flex-col bg-floating shadow-float sm:max-w-none">
-          <DialogHeader className="flex-row items-center gap-2 pr-8">
-            <DialogTitle className="flex-1">Table</DialogTitle>
-            <span className="flex items-center gap-1 text-secondary-ink">
-              <TableActions table={table} sort={sort} setSort={setSort} order={order} />
-            </span>
-          </DialogHeader>
-          {/* A wide table at full size: it scrolls both ways, every column at its own width. */}
-          <div className="message-markdown message-text thin-scroll full-table min-h-0 overflow-auto text-ink" tabIndex={0} role="region" aria-label="Table">
-            <TableView fullSize>{rows}</TableView>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="flex size-7 cursor-pointer items-center justify-center rounded-md outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <Icon className="size-3.5 max-[699.98px]:size-4" aria-hidden="true" />
+    </button>
   )
 }
 
-const toolButton =
-  'flex size-7 cursor-pointer items-center justify-center rounded-md outline-none hover:bg-selection hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-selection'
-
-/** Sort and Copy, as menus: under a reply's table and in the full-size one's bar. */
-function TableActions({ table, sort, setSort, order }: { table: TableModel; sort: TableSort | null; setSort: (sort: TableSort | null) => void; order: readonly number[] }) {
-  const copy = (text: string) => {
-    void navigator.clipboard?.writeText(text).then(
-      () => toast('Copied the table'),
-      () => toast('Couldn’t copy the table. Your browser didn’t allow it.')
-    )
-  }
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger aria-label="Sort" title="Sort" className={toolButton}>
-          <ArrowDownUp className="size-3.5" aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="bg-floating shadow-float">
-          {table.header.map((_, column) => {
-            const current = sort?.column === column ? sort : null
-            return (
-              <DropdownMenuItem key={column} onSelect={() => setSort({ column, ascending: !(current?.ascending ?? false) })}>
-                <span className="flex-1">{columnName(table, column)}</span>
-                {current && (current.ascending ? <ChevronUp aria-label="Ascending" /> : <ChevronDown aria-label="Descending" />)}
-              </DropdownMenuItem>
-            )
-          })}
-          {sort && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setSort(null)}>Original Order</DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <DropdownMenu>
-        <DropdownMenuTrigger aria-label="Copy Table" title="Copy Table" className={toolButton}>
-          <Copy className="size-3.5" aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="bg-floating shadow-float">
-          <DropdownMenuItem onSelect={() => copy(tableMarkdown(table, order))}>Copy as Markdown</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => copy(tableCSV(table, order))}>Copy as CSV</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
-  )
-}

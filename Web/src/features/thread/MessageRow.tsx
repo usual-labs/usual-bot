@@ -4,10 +4,10 @@
  * hover or focus (MessageBar.tsx); the whole menu on right-click and on touch and hold; its
  * reactions underneath, and Stop Reading under the message being read aloud.
  */
-import { Square } from 'lucide-react'
+import { ExternalLink, Link as LinkIcon, Square } from 'lucide-react'
 import { type ReactNode, useContext, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
-import { ContextMenuEntries } from '@/components/menu'
+import { ContextMenuEntries, type MenuEntry, separator } from '@/components/menu'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { hasSpokenWords } from '@/model/voice/spokenReply'
 import { readAloud, stopReadAloud, useReadAloud } from '@/features/voice/readAloud'
@@ -15,7 +15,7 @@ import { useShell } from '@/features/shell/ShellContext'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { cn } from '@/lib/utils'
 import { timeOf } from '@/features/thread/dateLabels'
-import { barMenu, MessageActionsContext, type MenuState, messageMenu } from '@/features/thread/messageActions'
+import { barMenu, MessageActionsContext, MessageMenuContext, type MenuState, messageMenu } from '@/features/thread/messageActions'
 import { swipesToReply } from '@/features/thread/sidewaysSwipe'
 import { MessageBar } from '@/features/thread/MessageBar'
 import { ReactionPicker, Reactions } from '@/features/thread/Reactions'
@@ -26,6 +26,16 @@ export function selectionIn(element: HTMLElement | null): string {
   if (!element || !selection || selection.isCollapsed || selection.rangeCount === 0) return ''
   const range = selection.getRangeAt(0)
   return element.contains(range.commonAncestorContainer) ? selection.toString() : ''
+}
+
+/** A link's own choices, over the message's. */
+function linkEntries(href: string | null): MenuEntry[] {
+  if (!href) return []
+  return [
+    { kind: 'item', label: 'Open Link', icon: ExternalLink, onSelect: () => window.open(href, '_blank', 'noopener,noreferrer') },
+    { kind: 'item', label: 'Copy Link', icon: LinkIcon, onSelect: () => void navigator.clipboard?.writeText(href).then(() => announce('Copied')) },
+    separator
+  ]
 }
 
 export function MessageRow({
@@ -62,6 +72,8 @@ export function MessageRow({
   const row = useRef<HTMLElement>(null)
   const [selection, setSelection] = useState('')
   const [picking, setPicking] = useState(false)
+  /** The link the menu opened on. */
+  const [onLink, setOnLink] = useState<string | null>(null)
   // The menu is worked out as it opens: what Undo or Try Again apply to changes without this row changing.
   const [, setOpenings] = useState(0)
   const opening = (open: boolean) => {
@@ -79,7 +91,10 @@ export function MessageRow({
   // Not a reply that's only code or a file, and not during a call, which speaks for itself.
   const canRead = readsAloud && (isReading || (!inCall && hasSpokenWords(text)))
   const menu: MenuState = { item, text, readsAloud: canRead, isReading, selection, copy, readAloud: toggleReading, pickReaction: () => setPicking(true) }
-  const entries = actions ? messageMenu(actions, menu, isPhone) : []
+  const entries = actions ? [...linkEntries(onLink), ...messageMenu(actions, menu, isPhone)] : []
+  const ownMenu = useRef<() => MenuEntry[]>(() => [])
+  ownMenu.current = () => (actions ? messageMenu(actions, menu, isPhone) : [])
+  const [readMenu] = useState(() => () => ownMenu.current())
   const canReact = actions?.canReact(item) ?? false
   const reactions = item.reactions
   const bar =
@@ -92,6 +107,7 @@ export function MessageRow({
       <ContextMenuTrigger asChild disabled={!actions}>
         <article
           ref={row}
+          onContextMenuCapture={(event) => setOnLink((event.target as Element).closest<HTMLAnchorElement>('a[href]')?.href ?? null)}
           aria-label={time ? `${author}, ${time}` : author}
           data-item-id={item.id}
           data-mine={isMine || undefined}
@@ -108,7 +124,9 @@ export function MessageRow({
           )}
           <div className={cn('flex w-full min-w-0 items-center gap-1.5', isMine && 'justify-end')}>
             {isMine && bar}
-            <div className={cn('flex min-w-0 flex-col', isMine ? 'items-end' : 'items-start', !isMine && !isPhone && 'flex-1')}>{children}</div>
+            <div className={cn('flex min-w-0 flex-col', isMine ? 'items-end' : 'items-start', !isMine && !isPhone && 'flex-1')}>
+              <MessageMenuContext.Provider value={readMenu}>{children}</MessageMenuContext.Provider>
+            </div>
           </div>
           {/* A phone has no bar: touch and hold opens the menu, and More Reactions opens here. */}
           {actions && isPhone && canReact && <ReactionPicker open={picking} onOpenChange={setPicking} onPick={(emoji) => actions.react(emoji, item)} picked={reactions.find((reaction) => !reaction.byAgent)?.emoji ?? null} />}
