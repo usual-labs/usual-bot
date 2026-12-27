@@ -54,7 +54,7 @@ export function ProfileSection({
 }
 
 /** A section's main action as a bare icon, named by its tooltip and for screen readers. */
-export function SectionAction({ label, icon: Icon, onClick, disabled }: { label: string; icon: LucideIcon; onClick: () => void; disabled?: boolean }) {
+export function SectionAction({ label, tip = label, icon: Icon, onClick, disabled }: { label: string; tip?: string; icon: LucideIcon; onClick: () => void; disabled?: boolean }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -62,7 +62,7 @@ export function SectionAction({ label, icon: Icon, onClick, disabled }: { label:
           <Icon aria-hidden="true" className="size-4" />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>{tip}</TooltipContent>
     </Tooltip>
   )
 }

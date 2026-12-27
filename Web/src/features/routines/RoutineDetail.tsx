@@ -25,7 +25,7 @@ import type { MissingSkill, TemplateRoutine } from '@/model/routines/template'
 import { Fact } from '@/features/profile/ProfileParts'
 import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
 import { RoutineEditor } from '@/features/routines/RoutineEditor'
-import { nextRunWords, optionsWords, resultsWords, routineStatus, scheduleWords } from '@/features/routines/routineWords'
+import { nextRunWords, optionsWords, resultsWords, routineStatus, scheduleWords, separator } from '@/features/routines/routineWords'
 import { RunPage } from '@/features/routines/RunPage'
 import { RunRow } from '@/features/routines/RunRow'
 
@@ -96,7 +96,7 @@ function Overview({
     void loadRuns()
   }, [loadRuns, routine.lastRun, isRunning])
   const outcome = list.outcomes.get(routine.id)
-  const status = routineStatus(routine, false)
+  const status = routineStatus(routine)
   const prompt = routine.prompt.trim()
   const options = optionsWords(routine)
   const next = nextRunWords(routine)
@@ -114,7 +114,7 @@ function Overview({
       {created && <CreatedFromTemplate made={created} agentName={agentName} />}
       <SheetSection>
         <div className="flex flex-col gap-3">
-          <Fact label="When">{scheduleWords(routine) + (status ? ` · ${status}` : '')}</Fact>
+          <Fact label="When">{scheduleWords(routine) + (status ? separator + status : '')}</Fact>
           {prompt ? <Fact label="What to do">{routine.prompt}</Fact> : routine.worksWithoutPrompt && <Fact label="What to do">Runs a script or skills set up in Hermes.</Fact>}
           <Fact label="Results">{resultsWords(routine, list.profile, agentName)}</Fact>
           {options && <Fact label="Also">{options}</Fact>}

@@ -114,7 +114,7 @@ export function AllRoutinesPage({ gateway: shared, isPhone }: { gateway: Gateway
             {!online && (
               <p className="flex items-start gap-1.5 px-1 text-[12.5px] text-secondary-ink">
                 <WifiOff className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                Offline. These are the routines as last seen; they update when the gateway is back.
+                Offline. These may be out of date.
               </p>
             )}
             {failing > 0 && (
@@ -179,7 +179,7 @@ function RoutineGroups({ groups, online, open, create }: { groups: RoutineGroup[
               className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover:bg-selection/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
             >
               <Plus className="size-4 text-secondary-ink" aria-hidden="true" />
-              New routine for {group.contact.name}
+              New Routine for {group.contact.name}
             </button>
           ))}
         </ProfileSection>
@@ -199,7 +199,7 @@ function BotSection({ group, create, children }: { group: RoutineGroup; create: 
         <h2 id={id} className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-ink">
           {name}
         </h2>
-        <SectionAction label={`New Routine for ${name}`} icon={Plus} onClick={create} disabled={group.list.phase !== 'ready'} />
+        <SectionAction label={`New Routine for ${name}`} tip="New Routine" icon={Plus} onClick={create} disabled={group.list.phase !== 'ready'} />
       </div>
       <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">{children}</div>
     </section>

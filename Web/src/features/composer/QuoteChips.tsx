@@ -63,7 +63,7 @@ export function ReplyChip({ text, note = '', cancelLabel, escapes = true, edit, 
       ) : (
         words
       )}
-      <ChipButton label={cancelLabel} tip={escapes ? `Cancel (${'Esc'})` : 'Cancel'} onClick={onCancel} />
+      <ChipButton label={cancelLabel} tip={escapes ? 'Cancel (Esc)' : 'Cancel'} onClick={onCancel} />
     </div>
   )
 }
