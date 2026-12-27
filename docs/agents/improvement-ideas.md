@@ -152,3 +152,9 @@ Child-local ideas stay in their package KBs.
 - **One way back from the web's phone Gateway pages.** Models and keys and Messaging apps show
   "‹ Settings" in the header and "‹ Gateway" above the page; the header's could go back to the
   Gateway page and the second go.
+- **The Mac's swipe to reply on a Bot's reports.** On iPhone a routine's report and a background
+  task's result swipe to reply (`swipesToReplyOnPhone`); the Mac's two-finger swipe still skips them
+  (`swipesToReply`), though Reply in their menu works on both.
+- **Quotes left waiting.** Quotes stay with the chat's draft, so a swipe days later lands under old
+  ones and all of them are sent. iPhone outlines the chip the swipe went to; whether old quotes
+  should go after a while, or on leaving the chat, is the owner's call.
