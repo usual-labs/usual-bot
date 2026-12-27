@@ -35,8 +35,36 @@ export interface ShownDesktopNotification {
   data: Record<string, unknown>
 }
 
-/** What the menu bar asks the page to do: a shortcut ID from `keyboard.ts`. */
+/**
+ * What the menu bar asks the page to do: a shortcut ID from `keyboard.ts`, `goToChat:3` for the
+ * third chat, `notifications:<id>` for a choice of the open chat's, or `zoom:in`, `zoom:out` and
+ * `zoom:reset` while a picture or table has the zoom.
+ */
 export type DesktopCommand = string
+
+/** One line of a menu the page fills. Without a label it's a separator, without an ID words that do nothing. */
+export interface DesktopMenuChoice {
+  id?: string
+  label?: string
+  ticked?: boolean
+  off?: boolean
+  entries?: DesktopMenuChoice[]
+}
+
+/** What the menu bar's items can do in the page now (`features/shell/menuBar.ts`). */
+export interface DesktopMenuState {
+  /** The commands that would do something; the others are off. */
+  on: string[]
+  ticked: string[]
+  /** Words that differ from the menu's own: "Hide Terminal", "Expand Sidebar". */
+  labels: Record<string, string>
+  /** The chats ⌘1 to ⌘9 open, by name. */
+  chats: string[]
+  /** View › Notifications, for the chat that's open. */
+  notifications: DesktopMenuChoice[]
+  /** View's zoom is the window's; `false` while a picture or table is open and takes it. */
+  zoomsPage: boolean
+}
 
 /** What the traffic lights cover of the page's top left, in the page's pixels at its zoom. */
 export interface DesktopTitleBar {
@@ -51,6 +79,8 @@ export interface DesktopBridge {
   readonly version: 1
   /** A menu item was picked. Returns a function that stops listening. */
   onCommand(handler: (command: DesktopCommand) => void): () => void
+  /** What the menu bar's items can do now. An app from before this has none, and its items stay on. */
+  setMenu?(state: DesktopMenuState): void
   /** The Dock icon's count; 0 takes it away. */
   setBadge(count: number): void
   /** Settings › Appearance, so the window's own parts (title bar, menus) match. */
@@ -62,11 +92,25 @@ export interface DesktopBridge {
   onNotificationClick(handler: (data: Record<string, unknown>) => void): () => void
   /** The traffic lights' room, after each load and zoom change. */
   onTitleBar(handler: (room: DesktopTitleBar) => void): () => void
+  /** View's zoom, for Settings. An app from before it was in Settings has none. */
+  readonly zoom?: {
+    /** The steps it can be at, 1 for 100%. */
+    readonly steps: readonly number[]
+    read(): Promise<number>
+    choose(step: number): void
+    onChange(handler: (step: number) => void): () => void
+  }
   /** Whether the app is waiting on the Keychain (macOS may be asking for the Mac's password). */
   keychainWaiting(): Promise<boolean>
   onKeychainWaiting(handler: (waiting: boolean) => void): () => void
   /** Quits and opens the app again: the Keychain is asked again only in a new launch. */
   relaunch(): void
+  /** Hands a file on the page to the Mac. An app from before this has none. */
+  readonly files?: {
+    /** The Mac's Share menu, at the pointer. */
+    share(name: string, data: Uint8Array): void
+    openInPreview(name: string, data: Uint8Array): void
+  }
   /** What the trials need (`desktopTrials.ts`). An app from before them has none. */
   readonly trials?: DesktopTrials
 }

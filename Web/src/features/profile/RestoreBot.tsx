@@ -38,7 +38,7 @@ export function RestoreEntry({ gateway, pick, problem, disabled = false }: { gat
   return (
     <div className="flex flex-col items-start gap-1">
       <Button type="button" variant="outline" size="sm" onClick={choose} disabled={disabled}>
-        Restore from a Backup…
+        Restore from a Backup
       </Button>
       <p className="text-[12px] text-secondary-ink">Makes a new Bot from a file saved with Back Up.</p>
     </div>

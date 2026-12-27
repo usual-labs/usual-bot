@@ -1,4 +1,9 @@
-/** Port of UsualUI/QuickMessage/ScreenContext.swift's clips: what the ⌥Space panel added from the screen, and how it goes in the message. */
+/** Port of UsualUI/QuickMessage/ScreenContext.swift's clips: what the ⌥Space panel added from the screen, how it's named, and how it goes in the message. */
+import type { DesktopGrabKind } from '@shared/desktopTrials'
+
+/** With ⌥⌘ in the panel, in menu order. */
+export const grabKeys: Record<string, DesktopGrabKind> = { Digit1: 'window', Digit2: 'area', Digit3: 'text' }
+
 export type Clip = { id: string; app: string | null } & ({ kind: 'text'; text: string } | { kind: 'picture'; data: Blob })
 
 export const mostClips = 4
@@ -6,7 +11,7 @@ export const mostClips = 4
 export const mostClipText = 20_000
 
 function pictureName(app: string | null, taken: string[]): string {
-  const base = app ? `${app} window`.replace(/[/:\\]/g, '-') : 'Window'
+  const base = app ? `${app} window`.replace(/[/:\\]/g, '-') : 'Screen area'
   let name = `${base}.png`
   for (let number = 2; taken.includes(name); number++) name = `${base} ${number}.png`
   return name
@@ -27,4 +32,16 @@ export function withClips(text: string, clips: Clip[]): { text: string; pictures
     quotes.push([clip.app ? `Selected in ${clip.app}:` : 'Selected text:', ...quoted].join('\n'))
   }
   return { text: [...quotes, text.trim()].filter(Boolean).join('\n\n'), pictures }
+}
+
+export const firstLine = (text: string) => text.split(/\r?\n/).find((line) => line.trim() !== '')?.trim() ?? ''
+
+export function clipTitle(clip: Clip): string {
+  if (clip.kind === 'text') return firstLine(clip.text)
+  return clip.app ? `${clip.app} window` : 'Screen area'
+}
+
+export function clipSpoken(clip: Clip): string {
+  if (clip.kind === 'picture') return clip.app ? `Picture of the ${clip.app} window` : 'Picture of a screen area'
+  return clip.app ? `Text selected in ${clip.app}: ${firstLine(clip.text)}` : `Selected text: ${firstLine(clip.text)}`
 }

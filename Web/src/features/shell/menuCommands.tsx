@@ -1,0 +1,57 @@
+/**
+ * The items UsualUI/AppCommands.swift has that no key opens, for Usual Bot Desktop's menu bar, and
+ * the words of the ones that change. In a browser nothing asks for them: each is in the page too.
+ */
+import { useEffect } from 'react'
+import { askHermes } from '@/features/askHermes/askHermes'
+import { openBringOver } from '@/features/bringOver/BringOverFlow'
+import { alertMenuEntries } from '@/features/notifications/ChatAlertsControls'
+import { reportProblem } from '@/features/report/reportRequests'
+import { AddPhoneDialog } from '@/features/settings/gateway/AddPhoneDialog'
+import { copyChatLink } from '@/features/shell/chatLinks'
+import { pageMenu, useMenuWords } from '@/features/shell/menuBar'
+import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
+import { routeHasPanel } from '@/features/shell/routes'
+import type { ShellUI } from '@/features/shell/ShellContext'
+import { useShortcut } from '@/features/shell/useShortcuts'
+import { isDesktop } from '@/lib/desktop'
+import type { AppModel } from '@/model/AppModel'
+import { hasUnread } from '@/model/contact'
+import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { alertsOf } from '@/model/notifications/alertRules'
+import { markAllRead, unreadOnly, useUnreadOnly } from '@/model/sidebar/unread'
+
+export function useMenuCommands({ app, gateway, shell, openChat, order, isPhone }: { app: AppModel; gateway: GatewayModel; shell: ShellUI; openChat: string | null; order: string[]; isPhone: boolean }) {
+  const navigation = useShellNavigation()
+  const panelShown = routeHasPanel(useShellRoute())
+  const contact = openChat === null ? null : gateway.contact(openChat)
+  const isBot = contact?.kind === 'agent'
+
+  useShortcut('checkHermes', () => navigation.openSettings('gateway'), isDesktop)
+  useShortcut('plugins', () => navigation.openSettings('plugins'), isDesktop)
+  useShortcut('addPhone', () => shell.showDialog((close) => <AddPhoneDialog gateway={app.activeGateway ?? gateway.summary} open onOpenChange={(open) => !open && close()} />), isDesktop)
+  useShortcut('askHermes', () => askHermes(), isDesktop)
+  useShortcut('bringOver', () => openBringOver(), isDesktop)
+  useShortcut('reportProblem', () => reportProblem(), isDesktop)
+  useShortcut('copyChatLink', () => openChat !== null && copyChatLink(gateway.id, openChat), isDesktop && openChat !== null)
+  useShortcut('allowed', () => navigation.openProfile('allowed'), isDesktop && isBot)
+  useShortcut('unreadOnly', () => unreadOnly.toggle(), isDesktop && !isPhone)
+  useShortcut('markAllRead', () => markAllRead(gateway), isDesktop && gateway.sidebarContacts.some(hasUnread))
+
+  useMenuWords('unreadOnly', { ticked: useUnreadOnly().on })
+  useMenuWords('toggleSidebar', { label: shell.isRail ? 'Expand Sidebar' : 'Collapse Sidebar' })
+  useMenuWords('terminal', { label: shell.terminalShown ? 'Hide Terminal' : 'Show Terminal' })
+  useMenuWords('findInChat', { label: openChat === null ? 'Find' : 'Find in Chat' })
+  useMenuWords('details', { label: contact?.kind === 'room' ? (panelShown ? 'Hide Room Details' : 'Show Room Details') : panelShown ? 'Hide Profile' : 'Show Profile' })
+
+  // Go's chats, and View › Notifications, which is read as it's picked.
+  const names = order.slice(0, 9).map((id) => gateway.contact(id)?.name ?? '')
+  const said = names.join('\n')
+  useEffect(() => pageMenu.setChats(said === '' ? [] : said.split('\n')), [said])
+  useEffect(() => {
+    pageMenu.setNotifications(contact ? () => (alertMenuEntries(gateway, contact)[0] as { entries: ReturnType<typeof alertMenuEntries> }).entries : null)
+    return () => pageMenu.setNotifications(null)
+  }, [gateway, contact])
+  const rules = alertsOf(gateway)
+  useEffect(() => rules.subscribe(() => pageMenu.changed()), [rules])
+}

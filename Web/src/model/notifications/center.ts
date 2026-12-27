@@ -174,7 +174,7 @@ export class NotificationCenter extends Observable {
       if (this.app.gateways.length === 0 && this.lastBadge !== 0) this.showBadge(0, null)
       return
     }
-    const presence = presenceOf({ visible: model.visibleContactId, focused: model.isFocused, idleSeconds: 0 })
+    const presence = presenceOf({ visible: model.visibleContactId, focused: model.isFocused && !model.isUserAway, idleSeconds: 0 })
     const key = JSON.stringify(presence)
     if (key !== this.lastPresence) {
       this.lastPresence = key
@@ -226,7 +226,7 @@ export class NotificationCenter extends Observable {
         this.home.isPushed?.(gatewayId, contact.id) === true ||
         (this.device?.gatewayId === gatewayId &&
           !this.device.isDemo &&
-          this.device.pushesNow(presenceOf({ visible: null, focused: this.model?.isFocused ?? false, idleSeconds: idleSeconds() }).active)),
+          this.device.pushesNow(presenceOf({ visible: null, focused: (this.model?.isFocused && !this.model.isUserAway) ?? false, idleSeconds: idleSeconds() }).active)),
       pageVisible: this.home.isInFront(),
       canNotify: this.platform.permission() === 'granted'
     })
@@ -332,7 +332,7 @@ export class NotificationCenter extends Observable {
 export function presenceInputs(model: GatewayModel): PresenceInputs {
   const names: Record<string, string> = {}
   for (const contact of [...model.contacts, ...model.hiddenBots]) names[contact.id] = contact.name
-  return { visible: model.visibleContactId, focused: model.isFocused, idleSeconds: idleSeconds(), names }
+  return { visible: model.visibleContactId, focused: model.isFocused && !model.isUserAway, idleSeconds: idleSeconds(), names }
 }
 
 /** `PUT /presence` on the gateway's plugin; as the page goes, a request that outlives it. */

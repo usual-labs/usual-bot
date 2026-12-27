@@ -13,9 +13,10 @@ import { startBridge } from './bridge.js'
 import { launchFrom } from './env.js'
 import { openFrontDoor } from './frontDoor.js'
 import { PageIPC } from './fromPage.js'
+import { startHandOff } from './handOff.js'
 import { Keychain } from './keychain.js'
 import { startMac } from './mac/start.js'
-import { buildMenu } from './menu.js'
+import { MenuBar } from './menu.js'
 import { recentPages } from './pageAddress.js'
 import { askForPage } from './pagePrompt.js'
 import { grantPagePermissions } from './permissions.js'
@@ -108,7 +109,7 @@ async function run(log: LogFile) {
   const ipc = new PageIPC(door.origin)
   startPageLog(ipc, log, (contents) => all.kindOf(contents), () => all.mainContents)
   let trials: TrialsDesk | null = null
-  const mac = startMac({ windows: all, settings, ipc, bundled, origin: door.origin, preload, trials: () => trials, quiet: launch.hidden })
+  const mac = startMac({ windows: all, settings, ipc, bundled, origin: door.origin, preload, lock: { path: join(app.getPath('userData'), 'lock.json'), keychain }, trials: () => trials, quiet: launch.hidden })
   trials = new TrialsDesk(ipc, new RunsFile(join(app.getPath('userData'), 'trials.json')), () => all.mainContents, mac.refresh, !launch.hidden)
   const updates = new Updates(
     ipc,
@@ -118,11 +119,25 @@ async function run(log: LogFile) {
     },
     () => (all.quitting = true)
   )
+  startHandOff(ipc)
+  ipc.handle('desktop:zoom', 1, () => all.zoom)
+  ipc.on('desktop:zoom-choose', (step) => typeof step === 'number' && all.setZoom(step))
   startBridge({ origin: door.origin, hidden: launch.hidden, keychain, reveal: (window) => all.reveal(window) })
-  const showMenu = () =>
-    buildMenu(all, {
-      current: door.page,
-      recent: settings.get().pages ?? [],
+  const loadScreensFrom = (page: string | null) => {
+    door.page = page
+    settings.set({ page, ...(page === null ? {} : { pages: recentPages(page, settings.get().pages ?? []) }) })
+    menuBar.build()
+    all.reload()
+  }
+  const menuBar = new MenuBar(
+    all,
+    {
+      get current() {
+        return door.page
+      },
+      get recent() {
+        return settings.get().pages ?? []
+      },
       choose: loadScreensFrom,
       showTrials: () => all.openTrials(),
       showPanel: () => mac.panel.show(),
@@ -131,14 +146,9 @@ async function run(log: LogFile) {
         all.openTrials()
       },
       ask: () => void askForPage(all.front(), door.page ?? settings.get().pages?.[0] ?? '').then((address) => address !== null && loadScreensFrom(address))
-    })
-  const loadScreensFrom = (page: string | null) => {
-    door.page = page
-    settings.set({ page, ...(page === null ? {} : { pages: recentPages(page, settings.get().pages ?? []) }) })
-    showMenu()
-    all.reload()
-  }
-  showMenu()
+    },
+    ipc
+  )
   all.createMain()
   startSamples()
 

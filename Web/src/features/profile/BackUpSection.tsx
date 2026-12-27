@@ -1,5 +1,5 @@
 /**
- * Port of UsualUI/Profile/BackUpSection.swift: Back Up… in a Bot's profile. Hermes packs the Bot
+ * Port of UsualUI/Profile/BackUpSection.swift: Back Up in a Bot's profile. Hermes packs the Bot
  * into one file and the browser downloads it. Shown only where the gateway can (Hermes 1.0).
  */
 import { LoaderCircle } from 'lucide-react'
@@ -80,7 +80,7 @@ export function BackUpSection({ gateway, contact }: { gateway: GatewayModel; con
           aria-description={`Saves ${contact.name} to one file`}
           onClick={() => void start()}
         >
-          Back Up…
+          Back Up
         </Button>
       )}
     </ProfileSection>

@@ -119,8 +119,8 @@ function BarStrip({ bars }: { bars: readonly ComposerBar[] }) {
           <button
             type="button"
             onClick={() => setOpen(!open)}
-            aria-label={open ? 'Show fewer' : `${rest.length} more`}
-            aria-description={open ? 'Hides the other bars above the message box' : 'Shows the other bars above the message box'}
+            aria-label={open ? 'Show fewer' : `Show ${rest.length} more`}
+            aria-description="Bars above the message box"
             aria-expanded={open}
             className="flex h-[34px] min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-floating px-2.5 text-[13px] font-semibold text-ink tabular-nums shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >

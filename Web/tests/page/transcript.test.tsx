@@ -55,7 +55,7 @@ const earlier = () => document.querySelector<HTMLButtonElement>('button[aria-lab
 async function press() {
   await act(async () => earlier()?.click())
   expect(earlier()?.ariaLabel ?? earlier()?.getAttribute('aria-label')).toBe('Loading earlier messages')
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 60)))
+  for (let tries = 0; earlier()?.getAttribute('aria-label') === 'Loading earlier messages' && tries < 50; tries++) await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
 }
 const built = () => [...document.querySelectorAll('[data-testid=message]')].map((row) => Number(row.textContent))
 const ends = () => [built()[0], built().at(-1)]

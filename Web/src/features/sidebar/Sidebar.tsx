@@ -1,12 +1,11 @@
 /**
  * Port of the Mac's sidebar in UsualUI/RootView.swift (`ContactsSplitView.sidebar`,
- * `sidebarFooter`, `sidebarToolbar`, `resizeEdge`, `newButton`, `pluginsButton`).
+ * `sidebarToolbar`, `resizeEdge`, `newButton`).
  *
  * The chats on the left of a wide page: Sidebar toggle, Search, Filter and New at the top; the list; then
- * the update notes, the gateway's status, Library, Plugins, Routines and Settings at the foot. Drag its edge to resize
- * it; narrower than a list fits, it's the rail of avatars.
+ * the update notes and the connection with what needs you at the foot (SidebarFooter.tsx). Drag its edge to resize it; narrower than a list fits, it's the rail of avatars.
  */
-import { PanelLeft, Plus, Puzzle, Search, Settings, UserPlus, Users } from 'lucide-react'
+import { PanelLeft, Plus, Search, UserPlus, Users } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, useRef } from 'react'
 import { IconButton } from '@/components/IconButton'
 import { Button } from '@/components/ui/button'
@@ -19,12 +18,9 @@ import { useShell } from '@/features/shell/ShellContext'
 import { UpdateNotices } from '@/features/shell/UpdateBanner'
 import type { UpdateWatch } from '@/features/shell/updates'
 import { ContactList } from '@/features/sidebar/ContactList'
-import { LibraryButton } from '@/features/library/LibraryView'
-import { GatewayStatusButton } from '@/features/sidebar/GatewayStatusButton'
+import { SidebarFooter } from '@/features/sidebar/SidebarFooter'
 import { FilterButton } from '@/features/sidebar/SidebarFilter'
-import { RoutinesButton } from '@/features/routines/RoutinesButton'
 import { dragged, settledWidth } from '@/features/sidebar/sidebarWidth'
-import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
@@ -60,7 +56,6 @@ export function Sidebar({
   const shell = useShell()
   const navigation = useShellNavigation()
   const { isRail } = size
-  const worthDoing = useWorthDoingCount(gateway)
   const contacts = gateway.sidebarContacts
 
   return (
@@ -106,20 +101,7 @@ export function Sidebar({
       <footer className={cn('flex shrink-0 flex-col gap-2 pt-2 pb-[9px]', isRail ? 'items-center' : 'px-2.5')}>
         {isRail && size.canLeaveRail && <IconButton size={32} label="Expand Sidebar" tip={withShortcut('Expand Sidebar', 'toggleSidebar')} icon={PanelLeft} onClick={shell.toggleSidebar} />}
         <UpdateNotices watch={watch} compact={isRail} />
-        <div className="flex items-center gap-2">
-          {!isRail && <GatewayStatusButton app={app} gateway={gateway} />}
-          {!isRail && <LibraryButton gateway={gateway} />}
-          {!isRail && <PluginsButton gateway={gateway} onClick={() => navigation.openSettings('plugins')} />}
-          {!isRail && <RoutinesButton gateway={gateway} />}
-          <IconButton
-            label="Settings"
-            tip={withShortcut('Settings', 'settings')}
-            icon={Settings}
-            onClick={() => navigation.openSettings()}
-            badge={<WorthDoingMark count={worthDoing} className="absolute top-1 right-1" />}
-            aria-description={worthDoing > 0 ? `${worthDoing} ${worthDoing === 1 ? 'thing' : 'things'} worth doing in Settings › Gateway` : undefined}
-          />
-        </div>
+        <SidebarFooter app={app} gateway={gateway} compact={isRail} width={size.width} />
       </footer>
 
       <ResizeEdge size={size} />
@@ -154,29 +136,14 @@ export function NewButton({ gateway, look = 'plain', size = 32 }: { gateway: Gat
       <DropdownMenuContent align="end" className="min-w-44 bg-floating shadow-float">
         <DropdownMenuItem onSelect={shell.newBot}>
           <UserPlus aria-hidden="true" />
-          New Bot…
+          New Bot
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={shell.newRoom} disabled={bots < 2}>
           <Users aria-hidden="true" />
-          New Room…
+          New Room
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  )
-}
-
-/** Plugins: the Usual Bot plugin, and a Bot's browser and computer. A dot when the gateway's plugin can be updated. */
-function PluginsButton({ gateway, onClick }: { gateway: GatewayModel; onClick: () => void }) {
-  const needsUpdate = gateway.plugin.needsUpdate
-  return (
-    <IconButton
-      label="Plugins"
-      tip={needsUpdate ? 'Plugins: an update to the Usual Bot plugin is available' : 'Plugins: the Usual Bot plugin, and a Bot’s browser and computer'}
-      icon={Puzzle}
-      onClick={onClick}
-      aria-description={needsUpdate ? 'Update available' : undefined}
-      badge={needsUpdate ? <span aria-hidden="true" className="absolute right-[7px] bottom-[7px] size-2 rounded-full bg-needs-you-ink" /> : undefined}
-    />
   )
 }
 

@@ -142,7 +142,7 @@ function AccountRow({ setup, account, online }: { setup: ModelSetup; account: Mo
     if (account.canSignOut) {
       trailing = (
         <Button type="button" variant="outline" size="sm" disabled={!online} onClick={() => setConfirmsSignOut(true)}>
-          Sign Out…
+          Sign Out
         </Button>
       )
     }
@@ -304,7 +304,7 @@ export function KeysSection({ setup, keys, online }: { setup: ModelSetup; keys: 
             }
           >
             <Button type="button" variant="outline" size="sm" className="text-danger" disabled={!online} onClick={() => setRemoving(row)}>
-              Remove…
+              Remove
             </Button>
           </SettingsRow>
         ))}

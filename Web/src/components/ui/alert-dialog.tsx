@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { useCountsAsSheet } from "@/components/sheets"
 import { cn } from "@/lib/utils"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
@@ -32,6 +33,7 @@ function AlertDialogOverlay({
   className,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Overlay>) {
+  useCountsAsSheet()
   return (
     <AlertDialogPrimitive.Overlay
       data-slot="alert-dialog-overlay"

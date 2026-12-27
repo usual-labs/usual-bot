@@ -15,6 +15,13 @@ export class PageIPC {
     })
   }
 
+  /** For a page that asks as it starts, before it draws anything (`sendSync`): the answer has to be ready. */
+  answerNow<T>(channel: string, refused: T, answer: () => T) {
+    ipcMain.on(channel, (event) => {
+      event.returnValue = this.isOurs(event) ? answer() : refused
+    })
+  }
+
   /** `refused` is the answer for a page that isn't the app's. */
   handle<T>(channel: string, refused: T, handler: (value: unknown, sender: Electron.WebContents) => T | Promise<T>) {
     ipcMain.handle(channel, (event, value: unknown) => (this.isOurs(event) ? handler(value, event.sender) : refused))

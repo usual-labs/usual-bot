@@ -22,6 +22,8 @@ export interface MediaSource {
   openFile: (file: ViewedFile) => void
   /** Opens a picture full size among the chat's others (PictureViewer.tsx); `profile`: whose files its path names. */
   openPicture?: (path: string, profile: string | null) => void
+  /** Opens pictures that came together at their first, with only them to step through. */
+  openPile?: (paths: readonly string[], profile: string | null) => void
   /** The gateway's reachable, so a file not fetched yet can be. */
   isOnline: boolean
 }

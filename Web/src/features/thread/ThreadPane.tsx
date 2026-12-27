@@ -143,7 +143,7 @@ export function SlowLoadingNote({ name, since, delay = 10_000 }: { name: string;
   if (!shown) return null
   return (
     <p role="status" className="max-w-sm pt-1 text-center text-[13px] text-secondary-ink">
-      {name}’s chat is still loading. The network is slow, so this can take a minute.
+      {name}’s chat is still loading. The network is slow.
     </p>
   )
 }

@@ -13,6 +13,8 @@ export interface HelperReply {
   accessibility?: boolean
   inputMonitoring?: boolean
   optionSpaceTaken?: boolean
+  canAsk?: boolean
+  touchID?: boolean
   ms?: number
 }
 

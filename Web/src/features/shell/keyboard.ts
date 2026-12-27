@@ -72,6 +72,9 @@ export const webShortcuts = {
   // ⌥↑ and ⌥↓ go from chat to chat on the web, as before; with a draft, these move through it.
   previousOfYours: { title: 'Your previous message', section: 'Chat', mac: [{ key: 'arrowup', alt: true, shift: true }], other: [{ key: 'arrowup', alt: true, shift: true }] },
   nextOfYours: { title: 'Your next message', section: 'Chat', mac: [{ key: 'arrowdown', alt: true, shift: true }], other: [{ key: 'arrowdown', alt: true, shift: true }] },
+  // While finding; otherwise ⌘G is the browser's.
+  findNext: { title: 'Next match, further back', section: 'Chat', hint: 'While finding', ...primary('g') },
+  findPrevious: { title: 'Match before it', section: 'Chat', hint: 'While finding', ...primary('g', true) },
   exportChat: { title: 'Export chat', section: 'Chat', ...appKey('e', true) },
   /** Shown only; the message box queues. */
   queue: { title: 'Send when the reply ends', section: 'Chat', ...shown(['⌥↵'], ['Alt+Enter']) },
@@ -102,7 +105,18 @@ export const webShortcuts = {
   fullScreen: { title: 'Full screen', section: 'Window', hint: 'The browser’s own', ...shown(['⌃⌘F'], ['F11']) },
   // The Mac app's, which a browser keeps (⇧⌘R) or has no use for: only Usual Bot Desktop has a key for them.
   openInNewWindow: { title: 'Open in a new window', section: 'Chat', mac: [], other: [] },
-  routines: { title: 'Every Bot’s routines', section: 'Navigation', mac: [], other: [] }
+  routines: { title: 'Every Bot’s routines', section: 'Navigation', mac: [], other: [] },
+  // Items in Usual Bot Desktop's menu bar that have no key anywhere, so the sheet leaves them out.
+  checkHermes: { title: 'Check Hermes', section: 'Window', mac: [], other: [] },
+  plugins: { title: 'Plugins', section: 'Window', mac: [], other: [] },
+  addPhone: { title: 'Add iPhone', section: 'Window', mac: [], other: [] },
+  askHermes: { title: 'Ask Hermes', section: 'Window', mac: [], other: [] },
+  copyChatLink: { title: 'Copy link to chat', section: 'Chat', mac: [], other: [] },
+  bringOver: { title: 'Bring over from another bot', section: 'Window', mac: [], other: [] },
+  unreadOnly: { title: 'Show unread only', section: 'Navigation', mac: [], other: [] },
+  markAllRead: { title: 'Mark all as read', section: 'Navigation', mac: [], other: [] },
+  allowed: { title: 'What you’ve allowed', section: 'Chat', mac: [], other: [] },
+  reportProblem: { title: 'Report a problem', section: 'Window', mac: [], other: [] }
 } satisfies Record<string, ShortcutSpec>
 
 export type ShortcutId = keyof typeof webShortcuts
@@ -133,12 +147,10 @@ const desktopKeys: Partial<Record<ShortcutId, Partial<ShortcutSpec>>> = {
   openInNewWindow: appOwn('o', { alt: true }),
   // The Go menu's Back and Forward.
   backForward: { hint: undefined },
-  // ⌥↑ and ⌥↓ stay as on the web; ⌃Tab is the Mac app's.
-  previousChat: {
-    mac: [{ key: 'tab', ctrl: true, shift: true }, { key: 'arrowup', alt: true }],
-    other: [{ key: 'tab', ctrl: true, shift: true }, { key: 'arrowup', alt: true }]
-  },
-  nextChat: { mac: [{ key: 'tab', ctrl: true }, { key: 'arrowdown', alt: true }], other: [{ key: 'tab', ctrl: true }, { key: 'arrowdown', alt: true }] },
+  previousChat: { mac: [{ key: 'tab', ctrl: true, shift: true }], other: [{ key: 'tab', ctrl: true, shift: true }] },
+  nextChat: { mac: [{ key: 'tab', ctrl: true }], other: [{ key: 'tab', ctrl: true }] },
+  previousOfYours: option('arrowup'),
+  nextOfYours: option('arrowdown'),
   goToChat: { hint: 'Hold ⌘ to see the numbers', label: { mac: ['⌘1–9'], other: ['Ctrl+1–9'] } },
   library: appOwn('l', { shift: true }),
   routines: appOwn('r', { shift: true }),

@@ -135,13 +135,13 @@ function ReportForm({ code }: { code: ErrorCode | null }) {
       >
         <div className="flex flex-wrap gap-2 px-3.5 py-2.5">
           <Button type="button" variant="outline" size="sm" onClick={save}>
-            Save Report…
+            Save Report
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => void copy(text)?.then(() => setCopied(true), () => undefined)}>
             {copied ? 'Copied' : 'Copy Report'}
           </Button>
           <Button type="button" variant="outline" size="sm" aria-description={`Opens a new issue ${newTab}, filled in, for you to read and submit`} onClick={openIssue}>
-            Open a GitHub Issue…
+            Open a GitHub Issue
           </Button>
         </div>
       </SettingsSection>

@@ -187,8 +187,8 @@ export class Windows {
     return nearestStep(this.options.settings.get().zoom ?? 1)
   }
 
-  setZoom(change: 'in' | 'out' | 'reset') {
-    const zoom = change === 'in' ? zoomedIn(this.zoom) : change === 'out' ? zoomedOut(this.zoom) : 1
+  setZoom(change: 'in' | 'out' | 'reset' | number) {
+    const zoom = change === 'in' ? zoomedIn(this.zoom) : change === 'out' ? zoomedOut(this.zoom) : change === 'reset' ? 1 : nearestStep(change)
     this.options.settings.set({ zoom })
     for (const window of [this.main, this.trials, ...this.chats]) if (window && !window.isDestroyed()) this.applyZoom(window)
   }
@@ -199,5 +199,6 @@ export class Windows {
     window.webContents.setZoomFactor(zoom)
     window.setWindowButtonPosition(lightsPosition(zoom))
     window.webContents.send('desktop:title-bar', titleBarRoom(zoom))
+    window.webContents.send('desktop:zoomed', zoom)
   }
 }

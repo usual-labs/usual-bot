@@ -62,7 +62,7 @@ function FreeModelRow({ setup, free, online }: { setup: ModelSetup; free: FreeMo
           <span className="flex items-center gap-1.5">
             {saving && <LoaderCircle role="status" aria-label="Switching" className="size-4 animate-spin text-secondary-ink" />}
             <Button type="button" variant="outline" size="sm" disabled={!online || saving} onClick={() => setConfirming(true)}>
-              Use Free Model…
+              Use Free Model
             </Button>
           </span>
         )}

@@ -143,7 +143,9 @@
   padding: 0.1em 0.35em;
 }
 .message-markdown table {
-  border-collapse: collapse;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.93em;
 }
 .message-markdown th,
@@ -154,6 +156,9 @@
   vertical-align: top;
   /* Whole words: `anywhere` above lets a narrow table split "pgvector" into "pgvecto r"; the table scrolls instead. */
   overflow-wrap: break-word;
+}
+.message-markdown tbody tr:last-child td {
+  border-bottom: 0;
 }
 .message-markdown th {
   font-weight: 600;
@@ -206,8 +211,17 @@
     0 0 0 6px var(--found-border);
 }
 
-/* A table at full size (ReplyTable.tsx): every column at its own width, scrolling both ways. */
-.full-table th,
-.full-table td {
-  white-space: nowrap;
+/* A table expanded (TableViewer.tsx): it fills the sheet, wrapping its cells, and its column names stay as the rows scroll. */
+.expanded-table table {
+  min-width: 100%;
+}
+.expanded-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bubble);
+  color: var(--secondary-ink);
+}
+.expanded-table th,
+.expanded-table td {
+  padding: 0.45em 1.2em 0.45em 0;
 }

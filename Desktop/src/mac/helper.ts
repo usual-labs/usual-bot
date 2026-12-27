@@ -75,7 +75,7 @@ export class Helper {
   }
 
   /** Asks for one thing; `null` when there's no helper, or it didn't answer in time. */
-  ask(what: string, details: { key?: string; permission?: string } = {}): Promise<HelperReply | null> {
+  ask(what: string, details: { key?: string; permission?: string; reason?: string } = {}, within = answerMs): Promise<HelperReply | null> {
     const child = this.child
     if (!child) return Promise.resolve(null)
     const id = ++this.asked
@@ -85,7 +85,7 @@ export class Helper {
         this.waiting.delete(id)
         watch('helper.no_answer', { what, ms: ms() })
         resolve(null)
-      }, answerMs)
+      }, within)
       this.waiting.set(id, (reply) => {
         clearTimeout(late)
         // The helper's own time, and the way there and back.

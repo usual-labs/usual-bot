@@ -4,7 +4,7 @@ import { pageCommands } from '../src/commands.js'
 
 describe('the menu’s page commands', () => {
   it('never show the same key twice', () => {
-    const keys = Object.values(pageCommands).map((command) => command.accelerator)
+    const keys = Object.values(pageCommands).flatMap((command) => command.accelerator ?? [])
     assert.equal(new Set(keys).size, keys.length)
   })
 })

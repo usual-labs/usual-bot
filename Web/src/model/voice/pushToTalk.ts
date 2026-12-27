@@ -31,6 +31,8 @@ export type PushToTalkPhase =
 export interface PushToTalkSettings {
   /** The Bot or room Settings picked; empty follows the chat on screen. */
   recipient: (gatewayId: string) => string
+  /** Where it goes with nothing picked, before the chat on screen: Quick Message's last Bot, where there's one. */
+  lastRecipient?: (gatewayId: string) => string | null
   /** Read the reply aloud when it's done (chats only). */
   readsReply: () => boolean
 }
@@ -168,7 +170,10 @@ export class PushToTalk extends Observable {
       const contact = contacts.find((candidate) => candidate.id === model.currentId(picked))
       return contact ? { kind: 'found', contact } : { kind: 'missing' }
     }
-    // The page's nearest thing to the Mac's Quick Message's last Bot: the chat you're looking at.
+    const last = this.settings.lastRecipient?.(model.id)
+    const quick = last ? contacts.find((candidate) => candidate.id === model.currentId(last)) : undefined
+    if (quick) return { kind: 'found', contact: quick }
+    // A page's nearest thing to Quick Message's last Bot: the chat you're looking at.
     const visible = model.visibleContactId ? contacts.find((candidate) => candidate.id === model.visibleContactId) : undefined
     const fallback = visible ?? contacts.find((candidate) => candidate.kind === 'agent') ?? contacts[0]
     return fallback ? { kind: 'found', contact: fallback } : { kind: 'noBots' }

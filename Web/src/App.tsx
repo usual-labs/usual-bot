@@ -8,6 +8,7 @@ import { SetupScanButton } from '@/features/connect/SetupScan'
 import { PageStartHosts } from '@/features/connect/StartHosts'
 import { FirstRunFlow } from '@/features/connect/Welcome'
 import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesSection'
+import { AppLockCover } from '@/features/lock/AppLockCover'
 import { loadAppInfo } from '@/features/notifications/pwa'
 import { routeGatewayId, parseRoute } from '@/features/shell/routes'
 import { KeychainWait, SavedSignInsLocked } from '@/features/shell/SavedSignIns'
@@ -74,6 +75,7 @@ export function App() {
         <div className="grid h-full place-items-center text-secondary-ink">{problem ? <p className="max-w-sm text-center">{problem}</p> : null}</div>
       )}
       {isDesktop && <KeychainWait />}
+      {isDesktop && <AppLockCover />}
       <Toaster />
     </TooltipProvider>
   )

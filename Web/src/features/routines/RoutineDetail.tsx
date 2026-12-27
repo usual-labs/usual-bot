@@ -163,7 +163,7 @@ function Overview({
             Edit
           </Button>
           <Button type="button" size="sm" variant="outline" className="text-danger" onClick={() => setConfirmingDelete(true)}>
-            Delete…
+            Delete
           </Button>
         </div>
         <div aria-live="polite" className="text-[12.5px]">

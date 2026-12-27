@@ -169,3 +169,22 @@ export function columnName(table: TableModel, column: number): string {
   const name = table.header[column]?.text ?? ''
   return name === '' ? `Column ${column + 1}` : name
 }
+
+/** A click on a column's name: by it ascending, then descending, then back to the Bot's order. Another column starts ascending. */
+export function nextSort(sort: TableSort | null, column: number): TableSort | null {
+  if (sort?.column !== column) return { column, ascending: true }
+  return sort.ascending ? { column, ascending: false } : null
+}
+
+const escaped = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+/** As HTML, so it pastes as a table into a spreadsheet or Notes. */
+export function tableHTML(table: TableModel, order: readonly number[]): string {
+  const row = (cells: TableCell[], tag: 'th' | 'td') =>
+    `<tr>${cells.map((each, column) => `<${tag} style="text-align:${{ leading: 'left', center: 'center', trailing: 'right' }[table.alignments[column] ?? 'leading']}">${escaped(each.text).replaceAll('\n', '<br>')}</${tag}>`).join('')}</tr>`
+  return `<table><thead>${row(table.header, 'th')}</thead><tbody>${order.map((index) => row(table.rows[index], 'td')).join('')}</tbody></table>`
+}
+
+/** The expanded table's text sizes against the chat's (UsualUI/Theme/Zoom.swift). */
+export const tableZooms = [0.8, 0.9, 1, 1.15, 1.3, 1.5] as const
+export const tableZoomHome = 2

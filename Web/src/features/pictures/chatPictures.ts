@@ -25,6 +25,8 @@ export interface ChatPicture {
   date: number | null
   /** The message that holds it, for Show in Chat. */
   itemId: number | null
+  /** All there is of a picture waiting in the message box, not sent yet. */
+  blob?: Blob
 }
 
 /** A room member's name and the profile its files live in. */
@@ -81,6 +83,25 @@ export function pictureIndex(pictures: readonly ChatPicture[], path: string, pro
     if (picture.path === path && (picture.profile === null || profile === null || picture.profile === profile)) return index
   }
   return null
+}
+
+/** A pile's pictures, each the chat's own when it holds it, so its caption and Show in Chat stay right. */
+export function pilePictures(pictures: readonly ChatPicture[], paths: readonly string[], profile: string | null): ChatPicture[] {
+  return paths.map((path, index) => {
+    const at = pictureIndex(pictures, path, profile)
+    return at === null ? { id: `opened-${index}`, path, name: fileName(path), profile, author: null, date: null, itemId: null } : pictures[at]
+  })
+}
+
+/** Further than this between press and release, it was a drag. */
+const clickSlop = 4
+
+/**
+ * Whether a click closes the viewer: one beside the picture, at full size, that stayed put, and that
+ * was meant for the viewer rather than bringing the window forward or closing a menu.
+ */
+export function clickCloses(click: { beside: boolean; zoomed: boolean; moved: { x: number; y: number }; pressedAt: number; quietSince: number }): boolean {
+  return click.beside && !click.zoomed && Math.abs(click.moved.x) <= clickSlop && Math.abs(click.moved.y) <= clickSlop && click.pressedAt > click.quietSince
 }
 
 /** "from you", or from the chat's Bot or a room's member. */

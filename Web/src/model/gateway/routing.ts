@@ -94,7 +94,7 @@ export class ActivityReport {
     const link = model.onlineLink
     if (!link?.reportsActivity) return
     const visible = model.visibleContactId
-    const session = model.isFocused && visible !== null ? model.threads.get(visible)?.sessionId : null
+    const session = model.isFocused && !model.isUserAway && visible !== null ? model.threads.get(visible)?.sessionId : null
     const sessions = session ? [session] : []
     if (!sessions.length && !this.hadSessions) return
     this.hadSessions = sessions.length > 0

@@ -1,66 +1,127 @@
 /**
- * Port of UsualUI/QuickMessage/QuickMessageView.swift for Usual Bot Desktop's ⌥Space panel: pick a
- * Bot, write, add what you were looking at, and read the reply without leaving the app you're in.
- * The window is clear and as tall as the card (Desktop/src/mac/quickPanel.ts).
+ * Port of UsualUI/QuickMessage/QuickMessageView.swift for Usual Bot Desktop's ⌥Space panel: pick a Bot
+ * or room, send, and read the answer without leaving what you're doing. Below the message box,
+ * anything waiting on your decision. The window is clear and as tall as the card
+ * (Desktop/src/mac/quickPanel.ts); the main window sends, and says what comes back (quickChat.ts).
  */
-import { ArrowUp, CircleAlert, ImagePlus, LoaderCircle, TextQuote, X } from 'lucide-react'
-import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowUp, LoaderCircle } from 'lucide-react'
+import { type KeyboardEvent, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Button } from '@/components/ui/button'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
-import { type Clip, mostClips, mostClipText, withClips } from '@/features/trials/clips'
-import type { PanelBot, PanelReply } from '@/features/trials/desk'
-import { permissionWords } from '@/features/trials/permissionWords'
+import { Kbd } from '@/components/ui/kbd'
+import { AttachmentChips } from '@/features/composer/AttachmentChips'
+import { puttingBack, useLongPaste } from '@/features/composer/longPaste'
+import { type Clip, grabKeys, withClips } from '@/features/trials/clips'
+import type { PanelBot, PanelSending } from '@/features/trials/desk'
+import { quickRecipient } from '@/features/trials/quickRecipient'
+import { WaitingRows } from '@/features/trials/QuickPanelWaiting'
+import { ScreenClips, ScreenMenu, ScreenNote, useScreenGrabs } from '@/features/trials/ScreenGrabs'
 import { useDesk } from '@/features/trials/useDesk'
 import { uuid } from '@/gateway/json'
-import { local } from '@/lib/storage'
-import type { DesktopPermission, DesktopTrials } from '@shared/desktopTrials'
+import type { Attachment } from '@/model/chat/attachment'
+import { pastedAttachment } from '@/model/chat/pastedText'
+import type { Contact } from '@/model/contact'
+import type { DesktopTrials } from '@shared/desktopTrials'
 
-const botKey = 'quickPanelBot'
+/** The conversation's pieces come with the first answer: the panel waits hidden, and light, until then. */
+const loadAnswer = () => import('@/features/trials/QuickPanelAnswer')
+const QuickPanelAnswer = lazy(loadAnswer)
 
-type Note = { kind: 'needs'; what: 'text' | 'picture'; permission: DesktopPermission; asked: boolean } | { kind: 'problem'; words: string } | null
+/** What the panel handed over, until the main window says it went. */
+interface Handed {
+  id: string
+  bot: PanelBot
+  text: string
+  clips: Clip[]
+  pastes: Attachment[]
+}
+
+/** The next recipient for ⇥, or the previous for ⇧⇥, wrapping around. */
+export function cycled(ids: readonly string[], from: string | undefined, by: 1 | -1): string | null {
+  if (ids.length === 0) return null
+  const index = Math.max(0, ids.indexOf(from ?? ''))
+  return ids[(index + by + ids.length) % ids.length]
+}
 
 export function QuickPanel({ bridge }: { bridge: DesktopTrials }) {
-  const { panel, reply, say } = useDesk()
-  const { commandReturnToSend } = useChatPreferences()
+  const { panel, sending, answer, say } = useDesk()
   const [front, setFront] = useState<string | null>(null)
-  const [chosen, setChosen] = useState(() => local.get(botKey))
+  const [chosen, setChosen] = useState<{ gateway: string | null; id: string } | null>(null)
   const [text, setText] = useState('')
-  const [clips, setClips] = useState<Clip[]>([])
-  const [note, setNote] = useState<Note>(null)
-  const [grabbing, setGrabbing] = useState(false)
-  /** The message under way or answered: its reply shows until the next one. */
-  const [asked, setAsked] = useState<{ id: string; bot: string } | null>(null)
+  const [pastes, setPastes] = useState<Attachment[]>([])
+  const [handed, setHanded] = useState<Handed | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  /** Whose conversation the panel is in; `null` while writing a new message. */
+  const [talking, setTalking] = useState<string | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
   const card = useRef<HTMLDivElement>(null)
+  const screen = useScreenGrabs(bridge, () => box.current?.focus())
 
   const bots = panel?.bots ?? []
-  const bot = bots.find((candidate) => candidate.id === chosen) ?? bots.find((candidate) => candidate.isMain) ?? bots[0] ?? null
-  const answer = asked && reply?.id === asked.id ? reply : null
-  const answered = useRef(false)
-  useEffect(() => {
-    answered.current = answer?.reply.state === 'done' || answer?.reply.state === 'held'
-  })
+  const gateway = panel?.gateway ?? null
+  const last = chosen?.gateway === gateway ? chosen?.id : gateway ? quickRecipient.get(gateway) : null
+  const picked = bots.find((bot) => bot.id === last) ?? bots[0] ?? null
+  const partner = talking === null ? null : (bots.find((bot) => bot.id === talking) ?? null)
+  const to = partner ?? picked
+  const shown = partner && answer?.bot === partner.id ? answer : null
+  const status = handed && sending?.id === handed.id ? sending.sending : null
+  const isUploading = status?.state === 'uploading'
 
+  const choose = (id: string) => {
+    setChosen({ gateway, id })
+    setProblem(null)
+  }
+  // Each time it opens: a new message, unless the last answer is still coming. A draft stays.
+  const isAnswering = useRef(false)
+  useEffect(() => {
+    isAnswering.current = shown?.isAnswering === true || handed !== null
+  })
   useEffect(
     () =>
       bridge.onPanel((opened) => {
         setFront(opened.front)
-        // The last question is over: a new one starts clean. A draft stays.
-        if (answered.current) setAsked(null)
+        if (!isAnswering.current) {
+          setTalking(null)
+          say({ to: 'main', do: 'newMessage' })
+        }
         box.current?.focus()
         requestAnimationFrame(() => requestAnimationFrame(() => bridge.panelDrawn()))
       }),
-    [bridge]
+    [bridge, say]
   )
+
+  // What came of the message.
+  const settled = useRef<string | null>(null)
+  useEffect(() => {
+    if (!handed || !status || settled.current === handed.id) return
+    if (status.state === 'opening' || status.state === 'uploading') return
+    settled.current = handed.id
+    setHanded(null)
+    const { clips, pastes: files } = handed
+    if (status.state === 'stays') {
+      // Back in the box, with why, unless you've written something else since.
+      setText((now) => (now === '' ? handed.text : now))
+      setProblem(status.words)
+      return announce(status.words)
+    }
+    // What you typed while it went up stays.
+    setText((now) => (now === handed.text ? '' : now))
+    screen.remove(clips.map((clip) => clip.id))
+    setPastes((now) => now.filter((paste) => !files.includes(paste)))
+    if (gateway) quickRecipient.set(gateway, handed.bot.id)
+    if (status.words) {
+      setProblem(status.words)
+      announce(status.words)
+    } else setTalking(handed.bot.id)
+  }, [handed, status, gateway, screen])
 
   // The window follows the card.
   useLayoutEffect(() => {
-    const shown = card.current
-    if (!shown) return
-    const sizes = new ResizeObserver(() => bridge.sizePanel(Math.ceil(shown.getBoundingClientRect().height)))
-    sizes.observe(shown)
+    const whole = card.current
+    if (!whole) return
+    const sizes = new ResizeObserver(() => bridge.sizePanel(Math.ceil(whole.getBoundingClientRect().height)))
+    sizes.observe(whole)
     return () => sizes.disconnect()
   }, [bridge])
 
@@ -71,221 +132,206 @@ export function QuickPanel({ bridge }: { bridge: DesktopTrials }) {
     field.style.height = `${Math.min(160, field.scrollHeight)}px`
   }, [text])
 
-  const add = useCallback(
-    async (what: 'text' | 'picture') => {
-      if (grabbing) return
-      if (clips.length >= mostClips) return setNote({ kind: 'problem', words: `Up to ${mostClips} per message. Remove one to add another.` })
-      setGrabbing(true)
-      setNote(null)
-      const grab = await bridge.grab(what)
-      setGrabbing(false)
-      if (grab.kind === 'needs') return setNote({ kind: 'needs', what, permission: grab.permission, asked: grab.asked })
-      if (grab.kind === 'failed') return setNote({ kind: 'problem', words: grabProblem(what, grab.why) })
-      const clip: Clip =
-        grab.kind === 'text'
-          ? { id: uuid(), app: grab.app, kind: 'text', text: grab.text.slice(0, mostClipText) }
-          : { id: uuid(), app: grab.app, kind: 'picture', data: new Blob([grab.png as BlobPart], { type: 'image/png' }) }
-      setClips((before) => [...before, clip])
-      announce(what === 'text' ? 'Added the selected text' : 'Added a picture of the window')
-      if (grab.kind === 'text' && grab.text.length > mostClipText) setNote({ kind: 'problem', words: `Only the first ${mostClipText.toLocaleString()} characters were added.` })
-      box.current?.focus()
-    },
-    [bridge, clips.length, grabbing]
-  )
+  const longPaste = useLongPaste({
+    text,
+    replaceText: setText,
+    attachments: pastes,
+    add: (files) => setPastes((now) => [...now, ...files]),
+    remove: (paste) => setPastes((now) => now.filter((other) => other.id !== paste.id)),
+    takesPastes: true,
+    apple: true
+  })
 
-  const allow = async (need: Extract<Note, { kind: 'needs' }>) => {
-    const allowed = await bridge.allow(need.permission)
-    if (!allowed) return setNote({ ...need, asked: true })
-    setNote(null)
-    await add(need.what)
-  }
-
-  const canSend = bot !== null && (text.trim() !== '' || clips.length > 0)
+  // One message waits for its chat at a time. What you added from the screen can go alone.
+  const canSend = to !== null && handed === null && (text.trim() !== '' || screen.clips.length > 0 || pastes.length > 0)
   const send = () => {
-    if (!bot || !canSend) return
-    const message = withClips(text, clips)
-    if (bot.isRoom && message.pictures.length > 0) return setNote({ kind: 'problem', words: 'Rooms take text only. Pick a Bot to send a picture.' })
+    if (!to || !canSend) return
+    const message = withClips(text, screen.clips)
+    const files = [...message.pictures, ...pastes.map(({ name, data }) => ({ name, data }))]
     const id = uuid()
-    say({ to: 'main', do: 'send', id, bot: bot.id, text: message.text, pictures: message.pictures })
-    local.set(botKey, bot.id)
-    setAsked({ id, bot: bot.name })
-    setText('')
-    setClips([])
-    setNote(null)
+    void loadAnswer()
+    setProblem(null)
+    setHanded({ id, bot: to, text, clips: screen.clips, pastes })
+    say({ to: 'main', do: 'send', id, bot: to.id, text: message.text, files })
+    // Files stay in the box until they're up, with the words that go with them.
+    if (files.length === 0) setText('')
+    longPaste.forgetUndo()
+  }
+  const takeBack = () => {
+    if (!handed) return
+    say({ to: 'main', do: 'takeBack', id: handed.id })
+    settled.current = handed.id
+    setText((now) => (now === '' ? handed.text : now))
+    setHanded(null)
+    box.current?.focus()
   }
 
   const pressed = (event: KeyboardEvent) => {
+    // Return, ⌘Return and Esc first finish what an input method is composing.
     if (event.nativeEvent.isComposing) return
     if (event.key === 'Escape') {
       event.preventDefault()
       return bridge.closePanel()
     }
-    if (event.altKey && event.metaKey && (event.code === 'Digit1' || event.code === 'Digit3')) {
+    if (event.altKey && event.metaKey && grabKeys[event.code]) {
       event.preventDefault()
-      return void add(event.code === 'Digit1' ? 'picture' : 'text')
+      return void screen.add(grabKeys[event.code])
     }
-    if (event.key !== 'Enter' || event.shiftKey || event.target !== box.current || event.metaKey !== commandReturnToSend) return
+    if (event.target !== box.current) return
+    if (longPaste.takeUndo(event.nativeEvent)) return event.preventDefault()
+    if (event.key === 'Tab' && talking === null) {
+      event.preventDefault()
+      const next = cycled(bots.map((bot) => bot.id), to?.id, event.shiftKey ? -1 : 1)
+      return void (next && choose(next))
+    }
+    if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey) return
     event.preventDefault()
-    send()
+    if (!event.metaKey) send()
+    else if (to) bridge.open(to.path)
   }
 
-  const rows = asked ? [] : [...(panel?.waiting ?? []).map((row) => ({ ...row, waits: true })), ...(panel?.working ?? []).map((row) => ({ ...row, waits: false }))].slice(0, 4)
+  const waitsForCard = (shown?.approvals.length ?? 0) > 0
+  const placeholder = !to ? (panel?.signedIn === false ? 'Sign in to a gateway in Usual Bot first' : 'Connecting…') : partner ? (waitsForCard ? 'Answer the card above' : `Reply to ${to.name}`) : `Message ${to.name}`
   return (
-    <div ref={card} className="p-5" onKeyDown={pressed}>
-      <main aria-label="Quick message" className="flex flex-col gap-3 rounded-[18px] bg-floating p-3.5 shadow-float">
-        {bots.length > 0 && <BotChoice bots={bots} chosen={bot?.id ?? ''} choose={setChosen} picked={() => setTimeout(() => box.current?.focus())} />}
-        {clips.length > 0 && (
-          <ul className="flex flex-wrap gap-1.5" aria-label="Added from the screen">
-            {clips.map((clip) => (
-              <ClipChip key={clip.id} clip={clip} remove={() => (setClips((before) => before.filter((other) => other.id !== clip.id)), box.current?.focus())} />
-            ))}
-          </ul>
+    // A click beside the card closes the panel, as clicking away does.
+    <div ref={card} className="px-10 pt-5 pb-10" onKeyDown={pressed} onPointerDown={(event) => event.target === event.currentTarget && bridge.closePanel()}>
+      <main aria-label="Quick message" className="flex flex-col rounded-[24px] bg-floating shadow-float">
+        {partner ? (
+          <>
+            <AnswerHeader bot={partner} open={() => bridge.open(partner.path)} />
+            {shown && gateway && (
+              <Suspense>
+                <QuickPanelAnswer answer={shown} bot={partner} gateway={gateway} isDemo={panel?.isDemo ?? false} isOnline={panel?.online ?? false} open={() => bridge.open(shown.path)} say={say} />
+              </Suspense>
+            )}
+          </>
+        ) : (
+          bots.length > 0 && <Recipients bots={bots} chosen={to?.id ?? ''} choose={choose} picked={() => setTimeout(() => box.current?.focus())} />
         )}
-        <div className="flex items-end gap-2">
+        <ScreenClips screen={screen} />
+        {pastes.length > 0 && (
+          <div className="px-3 pt-1.5">
+            <AttachmentChips
+              attachments={pastes}
+              onRemove={(paste) => setPastes((now) => now.filter((other) => other.id !== paste.id))}
+              pastes={{
+                save: (paste, words) => setPastes((now) => (words === '' ? now.filter((other) => other.id !== paste.id) : now.map((other) => (other.id === paste.id ? { ...pastedAttachment(words), id: paste.id, name: paste.name } : other)))),
+                putBack: (paste, words) => {
+                  setPastes((now) => now.filter((other) => other.id !== paste.id))
+                  setText((now) => puttingBack(now, words))
+                  box.current?.focus()
+                }
+              }}
+            />
+          </div>
+        )}
+        <div className="mx-4 mt-2.5 mb-3.5 flex items-end gap-1 rounded-[24px] bg-selection py-1.5 pr-1.5 pl-2.5">
+          <ScreenMenu screen={screen} front={front} />
           <textarea
             ref={box}
             value={text}
             rows={1}
             autoFocus
-            onChange={(event) => setText(event.target.value)}
-            placeholder={bot ? `Message ${bot.name}` : panel?.signedIn === false ? 'Sign in to a gateway in Usual Bot first' : 'Connecting…'}
-            aria-label={bot ? `Message ${bot.name}` : 'Message'}
-            className="thin-scroll message-text max-h-40 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-1 text-ink outline-none placeholder:text-secondary-ink"
+            onPaste={longPaste.onPaste}
+            onChange={(event) => {
+              longPaste.forgetUndo()
+              setText(event.target.value)
+            }}
+            placeholder={placeholder}
+            aria-label={to ? `Message ${to.name}` : 'Message'}
+            className="thin-scroll max-h-40 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-[17px] leading-6 text-ink outline-none placeholder:text-secondary-ink"
           />
-          <Button size="icon-sm" className="rounded-full" disabled={!canSend} onClick={send} aria-label="Send">
-            <ArrowUp />
+          <Button size="icon" className="rounded-full" disabled={!canSend} onClick={send} aria-label={isUploading ? 'Sending' : 'Send'}>
+            {isUploading ? <LoaderCircle className="animate-spin" /> : <ArrowUp strokeWidth={2.5} />}
           </Button>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button variant="ghost" size="xs" disabled={grabbing} onClick={() => void add('text')} title="⌥⌘3">
-            <TextQuote /> {front ? `Add what’s selected in ${front}` : 'Add the selected text'}
-          </Button>
-          <Button variant="ghost" size="xs" disabled={grabbing} onClick={() => void add('picture')} title="⌥⌘1">
-            <ImagePlus /> Add a picture of its window
-          </Button>
-          {panel && panel.signedIn && !panel.online && <span className="ml-auto text-[12px] text-secondary-ink">Not connected</span>}
-        </div>
-        {note && <PanelNote note={note} allow={(need) => void allow(need)} dismiss={() => setNote(null)} />}
-        {asked && <Reply bot={asked.bot} reply={answer?.reply ?? { state: 'opening' }} open={answer ? () => bridge.open(answer.path) : null} />}
-        {rows.length > 0 && (
-          <ul className="flex flex-col border-t border-border pt-2" aria-label="What your Bots are doing">
-            {rows.map((row, index) => (
-              <li key={index}>
-                <button type="button" onClick={() => bridge.open(row.path)} className="flex min-h-8 w-full cursor-pointer items-center gap-2.5 rounded-lg px-1.5 text-left text-[13px] outline-none hover:bg-selection focus-visible:bg-selection">
-                  <span aria-hidden="true" className={row.waits ? 'size-2 shrink-0 rounded-full bg-needs-you-ink' : 'size-2 shrink-0 rounded-full bg-online'} />
-                  <span className="shrink-0 font-medium text-ink">{row.name}</span>
-                  <span className="truncate text-secondary-ink">{row.waits ? row.title : 'Working'}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+        <ScreenNote screen={screen} />
+        <SendStatus name={handed?.bot.name ?? ''} status={status} problem={problem} takeBack={takeBack} />
+        {!partner && (
+          <>
+            {panel && panel.waiting.length > 0 && <WaitingRows rows={panel.waiting} isOnline={panel.online} open={(path) => bridge.open(path)} answer={(given) => say({ to: 'main', do: 'answerRow', answer: given })} />}
+            <KeyHints />
+          </>
         )}
       </main>
     </div>
   )
 }
 
-/** `picked` is a click's: the arrow keys go on choosing. */
-function BotChoice({ bots, chosen, choose, picked }: { bots: PanelBot[]; chosen: string; choose: (id: string) => void; picked: () => void }) {
+const faceOf = (bot: PanelBot) => ({ id: bot.id, name: bot.name, tint: bot.tint, activity: 'idle', kind: bot.isRoom ? 'room' : 'agent', memberIds: [], details: bot.isMain ? { profile: 'default' } : {} }) as unknown as Contact
+
+/** Agents and rooms, in the sidebar's order. `picked` is a click's: the arrow keys go on choosing. */
+function Recipients({ bots, chosen, choose, picked }: { bots: PanelBot[]; chosen: string; choose: (id: string) => void; picked: () => void }) {
+  const row = useRef<HTMLFieldSetElement>(null)
+  useEffect(() => {
+    row.current?.querySelector('input:checked')?.closest('label')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [chosen])
   return (
-    <fieldset className="thin-scroll flex gap-1 overflow-x-auto pb-0.5">
+    <fieldset ref={row} className="thin-scroll flex gap-3.5 overflow-x-auto px-[22px] pt-5 pb-1.5">
       <legend className="sr-only">Send to</legend>
       {bots.map((bot) => (
         <label
           key={bot.id}
           onPointerUp={picked}
-          className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-[13px] text-secondary-ink has-[:checked]:bg-selection has-[:checked]:text-ink has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
+          title={bot.name.length > 9 ? bot.name : undefined}
+          className="group flex w-16 shrink-0 cursor-pointer flex-col items-center gap-1.5 rounded-lg text-[12px] text-secondary-ink has-[:checked]:text-ink has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
         >
           <input type="radio" name="bot" value={bot.id} checked={bot.id === chosen} onChange={() => choose(bot.id)} className="sr-only" />
-          <AgentAvatar contact={{ id: bot.id, tint: bot.tint, activity: 'idle', kind: bot.isRoom ? 'room' : 'agent', details: bot.isMain ? { profile: 'default' } : {} } as never} size={24} showsStatus={false} picture={bot.picture} />
-          {bot.name}
+          <span className="rounded-full border-2 border-transparent p-0.5 group-has-[:checked]:border-ink">
+            <AgentAvatar contact={faceOf(bot)} size={40} showsStatus={false} picture={bot.picture} />
+          </span>
+          <span className="w-full truncate text-center">{bot.name}</span>
         </label>
       ))}
     </fieldset>
   )
 }
 
-function ClipChip({ clip, remove }: { clip: Clip; remove: () => void }) {
-  const words = clip.kind === 'text' ? `${clip.text.trim().slice(0, 40)}${clip.text.trim().length > 40 ? '…' : ''}` : `${clip.app ?? 'Window'} window`
-  const Icon = clip.kind === 'text' ? TextQuote : ImagePlus
+function AnswerHeader({ bot, open }: { bot: PanelBot; open: () => void }) {
   return (
-    <li className="flex h-7 max-w-full items-center gap-1.5 rounded-full border border-border pr-1 pl-2.5 text-[12px] text-ink">
-      <Icon aria-hidden="true" className="size-3.5 shrink-0 text-secondary-ink" />
-      <span className="truncate">{words}</span>
-      <Button variant="ghost" size="icon-xs" className="size-5 rounded-full" onClick={remove} aria-label={`Remove ${clip.kind === 'text' ? 'the selected text' : 'the picture'}`}>
-        <X />
+    <header className="flex items-center gap-3 border-b border-border py-3.5 pr-3.5 pl-5">
+      <AgentAvatar contact={faceOf(bot)} size={32} showsStatus={false} picture={bot.picture} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <h1 className="truncate text-[15px] font-semibold text-ink">{bot.name}</h1>
+        {bot.about && <p className="truncate text-[12.5px] text-secondary-ink">{bot.about}</p>}
+      </div>
+      <Button variant="outline" size="sm" className="rounded-full" onClick={open}>
+        Open Chat <Kbd aria-hidden="true">⌘↵</Kbd>
       </Button>
-    </li>
+    </header>
   )
 }
 
-function PanelNote({ note, allow, dismiss }: { note: NonNullable<Note>; allow: (need: Extract<Note, { kind: 'needs' }>) => void; dismiss: () => void }) {
-  return (
-    <div role="status" className="flex items-center gap-3 rounded-xl bg-selection px-3 py-2 text-[13px] text-ink">
-      <p className="min-w-0 flex-1">{note.kind === 'problem' ? note.words : permissionWords(note.permission, note.asked)}</p>
-      {note.kind === 'needs' && (
-        <Button size="sm" onClick={() => allow(note)}>
-          {note.asked ? 'Open System Settings' : 'Continue'}
+/** Under the box: a message waiting for its chat to open, or why the last one didn't go. */
+function SendStatus({ name, status, problem, takeBack }: { name: string; status: PanelSending | null; problem: string | null; takeBack: () => void }) {
+  if (status?.state === 'opening') {
+    return (
+      <div role="status" className="flex items-center gap-2 px-[26px] pb-3 text-[12.5px] text-secondary-ink">
+        <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+        <span className="min-w-0 flex-1">Opening {name}’s chat. Sends when it’s ready.</span>
+        <Button variant="ghost" size="xs" onClick={takeBack}>
+          Cancel
         </Button>
-      )}
-      <Button variant="ghost" size="sm" onClick={dismiss}>
-        {note.kind === 'needs' ? 'Not Now' : 'OK'}
-      </Button>
+      </div>
+    )
+  }
+  return problem ? <p className="px-[26px] pb-3 text-[12.5px] text-secondary-ink">{problem}</p> : null
+}
+
+function KeyHints() {
+  const hint = (key: string, label: string) => (
+    <span className="flex items-center gap-1.5">
+      <Kbd>{key}</Kbd>
+      {label}
+    </span>
+  )
+  return (
+    <div aria-hidden="true" className="flex items-center gap-[18px] border-t border-border px-[22px] py-2.5 text-[12px] text-secondary-ink">
+      {hint('⇥', 'Next chat')}
+      {hint('↵', 'Send')}
+      {hint('⌘↵', 'Open chat')}
+      <span className="flex-1" />
+      {hint('esc', 'Close')}
     </div>
   )
-}
-
-function Reply({ bot, reply, open }: { bot: string; reply: PanelReply; open: (() => void) | null }) {
-  const status = replyStatus(bot, reply)
-  const text = reply.state === 'arriving' || reply.state === 'done' ? reply.text : ''
-  useEffect(() => {
-    if (reply.state === 'done' && text) announce(`${bot} replied: ${text}`)
-    else if (reply.state !== 'arriving') announce(status)
-    // Said once for each step, not for each word.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reply.state])
-  const busy = reply.state === 'opening' || reply.state === 'waiting' || reply.state === 'behind' || reply.state === 'arriving'
-  return (
-    <section aria-label={`${bot}’s reply`} className="flex flex-col gap-2 border-t border-border pt-3">
-      <div className="flex items-center gap-2 text-[12px] text-secondary-ink">
-        {busy && <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />}
-        {reply.state === 'failed' && <CircleAlert aria-hidden="true" className="size-3.5 text-danger" />}
-        <span className={reply.state === 'failed' ? 'min-w-0 flex-1 text-danger' : 'min-w-0 flex-1'}>{status}</span>
-        {open && (
-          <Button variant="outline" size="xs" onClick={open}>
-            Open Chat
-          </Button>
-        )}
-      </div>
-      {text && <p className="thin-scroll message-text max-h-[320px] overflow-y-auto pr-2 break-words whitespace-pre-wrap text-ink select-text">{text}</p>}
-    </section>
-  )
-}
-
-export function replyStatus(bot: string, reply: PanelReply): string {
-  switch (reply.state) {
-    case 'opening':
-      return `Opening ${bot}’s chat…`
-    case 'waiting':
-      return `Sent. ${bot} is working…`
-    case 'behind':
-      return `${bot} is busy with something else. This comes next.`
-    case 'arriving':
-      return `${bot} is writing…`
-    case 'done':
-      return reply.text ? bot : `Sent to ${bot}`
-    case 'held':
-      return 'You’re offline. It’s in the chat, and sends once Usual Bot reconnects.'
-    case 'needsYou':
-      return `${bot} needs an answer from you. Open the chat to give it.`
-    case 'failed':
-      return reply.words
-  }
-}
-
-export function grabProblem(what: 'text' | 'picture', why: 'nothing' | 'gone' | 'noHelper' | 'failed'): string {
-  if (why === 'noHelper') return 'Usual Bot’s helper isn’t running, so it can’t see other apps. Quit Usual Bot and open it again.'
-  if (why === 'gone') return 'That window closed, so there’s no picture of it.'
-  if (why === 'nothing') return what === 'text' ? 'Nothing is selected in the app you were in.' : 'No other app has a window open here.'
-  return what === 'text' ? 'That app didn’t give its selected text. Copy it and paste it here.' : 'macOS didn’t give a picture of that window. Try again.'
 }

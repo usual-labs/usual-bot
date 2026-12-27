@@ -38,6 +38,9 @@ const storageKeys = { key: 'pushToTalkKey', recipient: 'pushToTalkRecipient', re
 
 /** Settings › General › Push to Talk, kept per browser; the recipient per gateway, as Bots are. */
 export class PushToTalkChoices extends Observable implements PushToTalkSettings {
+  /** Set in Usual Bot Desktop, which has Quick Message. */
+  lastRecipient?: (gatewayId: string) => string | null
+
   get key(): HoldKeyCode | null {
     return local.get(storageKeys.key) as HoldKeyCode | null
   }

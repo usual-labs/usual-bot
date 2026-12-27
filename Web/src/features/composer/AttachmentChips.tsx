@@ -11,7 +11,7 @@
  * heard in it (`VoiceNoteChip`). A picture's pencil marks it up before it goes (`MarkupDialog`).
  */
 import { AudioLines, Camera, Mic, MonitorUp, Pencil, ScanLine, File as FileIcon, FileText, FolderOpen, Image as ImageIcon, Images, Plus, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -21,6 +21,7 @@ import { MarkupDialog } from '@/features/composer/MarkupDialog'
 import { PastedTextChip } from '@/features/composer/PastedTextChip'
 import { VoiceNoteChip } from '@/features/composer/VoiceNoteChip'
 import { fileKind } from '@/features/files/fileKind'
+import { PictureViewer } from '@/features/pictures/PictureViewer'
 import { shortcutLabels, shortcuts } from '@/features/shell/keyboard'
 import { type Attachment, attachmentKind } from '@/model/chat/attachment'
 import { Markup } from '@/model/chat/markup'
@@ -208,9 +209,19 @@ export function AttachmentChips({
   const [marking, setMarking] = useState<Attachment | null>(null)
   /** Marked-up pictures' originals and marks, by ID, to carry on from. */
   const [marked, setMarked] = useState<Record<string, { original: Attachment; markup: Markup }>>({})
+  /** The picture opened full size, among the others waiting. */
+  const [opened, setOpened] = useState<string | null>(null)
+  const pictures = attachments.filter((each) => attachmentKind(each) === 'image' && !tooLargeNote(each))
+  const showing = useMemo(
+    () => ({ pictures: pictures.map((each) => ({ id: each.id, path: each.name, name: each.name, profile: null, author: null, date: null, itemId: null, blob: each.data })), start: Math.max(pictures.findIndex((each) => each.id === opened), 0), chatName: '', contactId: '' }),
+    // Its pictures are those waiting as it opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [opened]
+  )
   const before = marking ? marked[marking.id] : undefined
   return (
     <>
+      {opened !== null && pictures.length > 0 && <PictureViewer showing={showing} close={() => setOpened(null)} />}
       {marking && onReplace && (
         <MarkupDialog
           original={before?.original ?? marking}
@@ -232,7 +243,7 @@ export function AttachmentChips({
             ) : isVoiceNote(attachment.name) ? (
               <VoiceNoteChip attachment={attachment} recorder={voiceNotes ?? null} />
             ) : (
-              <AttachmentTile attachment={attachment} />
+              <AttachmentTile attachment={attachment} onOpen={() => setOpened(attachment.id)} />
             )}
             {onReplace && attachmentKind(attachment) === 'image' && (
               <Tooltip>
@@ -266,7 +277,7 @@ export function AttachmentChips({
 }
 
 /** One waiting file: an image as a thumbnail, anything else by name. A file the gateway would refuse says so. */
-function AttachmentTile({ attachment }: { attachment: Attachment }) {
+function AttachmentTile({ attachment, onOpen }: { attachment: Attachment; onOpen: () => void }) {
   const isImage = attachmentKind(attachment) === 'image'
   const [url, setUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
@@ -279,9 +290,9 @@ function AttachmentTile({ attachment }: { attachment: Attachment }) {
   const tooLarge = tooLargeNote(attachment)
   if (isImage && url && !failed && !tooLarge) {
     return (
-      <span className="block size-16 overflow-hidden rounded-[12px] bg-ink/8">
+      <button type="button" title={`Open ${attachment.name}`} onClick={onOpen} className="block size-16 cursor-zoom-in overflow-hidden rounded-[12px] bg-ink/8 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <img src={url} alt={`Image ${attachment.name}`} className="size-full object-cover" onError={() => setFailed(true)} />
-      </span>
+      </button>
     )
   }
   const kind = fileKind(attachment.name, attachment.data.type)

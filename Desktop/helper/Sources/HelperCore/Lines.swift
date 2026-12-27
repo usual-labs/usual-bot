@@ -6,11 +6,13 @@ public struct Request: Decodable, Equatable, Sendable {
     public let action: String
     public let key: String?
     public let permission: String?
+    /// Why the owner is asked for: "show your chats", after "Usual Bot is trying to".
+    public let reason: String?
 
     private enum CodingKeys: String, CodingKey {
         case id
         case action = "do"
-        case key, permission
+        case key, permission, reason
     }
 
     /// `nil` for a line that isn't one, which is left alone.
@@ -35,11 +37,14 @@ public struct Reply: Codable, Equatable, Sendable {
     public var accessibility: Bool?
     public var inputMonitoring: Bool?
     public var optionSpaceTaken: Bool?
+    /// This Mac has a login password to ask for, and whether Touch ID comes first.
+    public var canAsk: Bool?
+    public var touchID: Bool?
     public var milliseconds: Int?
 
     private enum CodingKeys: String, CodingKey {
         case id, event, ok, why, step, secure, app, pid, window, text, accessibility, inputMonitoring
-        case optionSpaceTaken
+        case optionSpaceTaken, canAsk, touchID
         case milliseconds = "ms"
     }
 

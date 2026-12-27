@@ -35,13 +35,13 @@ export function ErrorCodeLine({ code, className }: { code: ErrorCode; className?
         {copied ? 'Copied' : 'Copy'}
       </button>
       <button type="button" className={linkButton} aria-description="Opens a report with this code to read before sending" onClick={() => reportProblem(code)}>
-        Report a Problem…
+        Report a Problem
       </button>
     </div>
   )
 }
 
-/** Report a Problem…, for Settings › About. */
+/** Report a Problem, for Settings › About. */
 export function ReportProblemButton() {
   return (
     <button
@@ -50,7 +50,7 @@ export function ReportProblemButton() {
       aria-description="Shows what a report includes, to read before sending"
       className="flex min-h-11 cursor-pointer items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover:bg-selection focus-visible:bg-selection"
     >
-      Report a Problem…
+      Report a Problem
     </button>
   )
 }

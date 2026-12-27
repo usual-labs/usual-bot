@@ -20,7 +20,7 @@ export interface ShellUI {
   setPalette(open: boolean): void
   shortcutsSheet: boolean
   setShortcutsSheet(open: boolean): void
-  /** New Bot… and New Room…: their sheets, which open the new chat when made. */
+  /** New Bot and New Room: their sheets, which open the new chat when made. */
   newBot(): void
   newRoom(): void
   /** The terminal drawer under a Bot's chat (⌃`): open for every Bot's chat until you hide it, as on the Mac. */
