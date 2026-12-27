@@ -8,10 +8,11 @@
  * The Mac's pill floats over every app, at the bottom of the screen; a page's floats over the page,
  * at the top, as the message box is at the bottom.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CircleAlert, CircleCheck, LoaderCircle, Mic } from 'lucide-react'
 import { isAppleKeyboard } from '@/features/shell/keyboard'
-import { barHeight } from '@/features/voice/waveform'
+import { barHeight, pillBars } from '@/features/voice/waveform'
+import { cn } from '@/lib/utils'
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 import { PushToTalk } from '@/model/voice/pushToTalk'
@@ -76,18 +77,19 @@ function typingPassword(): boolean {
   return focused instanceof HTMLInputElement && focused.type === 'password'
 }
 
-export function PushToTalkPill({ talk, keyName }: { talk: PushToTalk; keyName: string }) {
+/** `atBottom` in Usual Bot Desktop's own window: it grows up, so the newest words stay where they are. */
+export function PushToTalkPill({ talk, keyName, atBottom = false }: { talk: PushToTalk; keyName: string; atBottom?: boolean }) {
   const phase = talk.phase
   const listening = phase.kind === 'idle' || phase.kind === 'listening'
   const title = listening ? `Listening for ${talk.recipientName}` : phase.kind === 'sending' ? `Sending to ${talk.recipientName}` : phase.kind === 'sent' ? 'Sent' : 'Not sent'
   const note = phase.kind === 'sent' ? phase.note : phase.kind === 'problem' ? phase.message : listening ? talk.listeningProblem : null
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[60px] z-50 flex justify-center px-4">
+    <div className={cn('pointer-events-none fixed inset-x-0 z-50 flex justify-center px-4', atBottom ? 'bottom-[84px]' : 'top-[60px]')}>
       {/* What happened, said once; the words as they come aren't. */}
       <p role="status" className="sr-only">
         {phase.kind === 'sent' ? phase.note : note ? `${title}. ${note}` : title}
       </p>
-      <div aria-hidden="true" className="flex w-[420px] max-w-full items-center gap-3 rounded-full bg-floating px-[18px] py-3 shadow-float">
+      <div aria-hidden="true" className="flex w-[420px] max-w-full items-center gap-3 rounded-[42px] bg-floating px-[18px] py-3 shadow-float">
         <PillIcon kind={phase.kind} />
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
           <p className="truncate text-[12px] font-semibold text-secondary-ink">{title}</p>
@@ -96,12 +98,12 @@ export function PushToTalkPill({ talk, keyName }: { talk: PushToTalk; keyName: s
           ) : listening ? (
             <>
               <div className="relative flex min-h-[18px] items-center">
-                {talk.words === '' ? <Levels levels={talk.levels} /> : <p className="line-clamp-2 text-[14px] text-ink">{fromTheEnd(talk.words)}</p>}
+                {talk.words === '' ? <Levels levels={talk.levels} /> : <Words words={talk.words} />}
               </div>
               <p className="text-[11px] text-secondary-ink">{keyName === '' ? 'Let go to send · Esc cancels' : `Let go of ${keyName} to send · Esc cancels`}</p>
             </>
           ) : (
-            <p className="line-clamp-2 text-[14px] text-ink">{fromTheEnd(talk.words)}</p>
+            <Words words={talk.words} />
           )}
         </div>
       </div>
@@ -127,17 +129,31 @@ function PillIcon({ kind }: { kind: string }) {
   }
 }
 
-/** Two lines of the newest words, as the Mac truncates the head. */
-function fromTheEnd(words: string): string {
-  return words.length > 110 ? `…${words.slice(-110)}` : words
+/**
+ * Everything you said, up to four lines with the newest always in view; older ones fade out at the
+ * top. All of it is laid out: cut to its last letters, the text would wrap anew at every word.
+ */
+function Words({ words }: { words: string }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [isLong, setLong] = useState(false)
+  useLayoutEffect(() => {
+    const shown = box.current
+    if (!shown) return
+    shown.scrollTop = shown.scrollHeight
+    setLong(shown.scrollHeight > shown.clientHeight)
+  }, [words])
+  return (
+    <div ref={box} className={cn('max-h-20 w-full overflow-hidden', isLong && '[mask-image:linear-gradient(transparent,black_24px)]')}>
+      <p className="text-[14px] leading-5 break-words text-ink">{words}</p>
+    </div>
+  )
 }
 
 function Levels({ levels }: { levels: readonly number[] }) {
-  const count = 40
-  const shown = levels.slice(-count)
-  const bars = [...new Array<number>(count - shown.length).fill(0), ...shown]
+  const shown = levels.slice(-pillBars)
+  const bars = [...new Array<number>(pillBars - shown.length).fill(0), ...shown]
   return (
-    <span className="flex h-[18px] min-w-0 flex-1 items-center gap-[2.5px] overflow-hidden opacity-80 motion-reduce:invisible">
+    <span className="flex h-[18px] min-w-0 flex-1 items-center justify-end gap-[2.5px] overflow-hidden opacity-80 motion-reduce:invisible">
       {bars.map((level, index) => (
         <span key={index} className="w-[3px] shrink-0 rounded-full bg-ink" style={{ height: `${Math.max(3, 18 * barHeight(level))}px` }} />
       ))}

@@ -7,5 +7,5 @@ export function TalkPill() {
   const { pill } = useDesk()
   if (!pill || pill.phase.kind === 'idle') return null
   // The pill only reads these.
-  return <PushToTalkPill talk={pill as unknown as PushToTalk} keyName={pill.keyName} />
+  return <PushToTalkPill talk={pill as unknown as PushToTalk} keyName={pill.keyName} atBottom />
 }

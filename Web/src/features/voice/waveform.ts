@@ -13,3 +13,6 @@ const loud = 0.55
 export function barHeight(level: number): number {
   return Math.sqrt((Math.min(Math.max(level, quiet), loud) - quiet) / (loud - quiet))
 }
+
+/** As many bars as fill push to talk’s pill. */
+export const pillBars = 64

@@ -259,12 +259,11 @@ Waits for an Apple Developer account's **Developer ID**: notarizing, so another 
 **Most of what's around the window was built without opening the app**: types, lint, unit tests, the
 helper's own tests, the extensions' build, `codesign --verify`, and that the rehearsal's update
 satisfies the older build's requirement. Seen working on a real gateway: chats and sending, a GPT-Live
-call, dictation on this Mac, Read Aloud, swipe to reply, dropping a file, the PDF viewer and the Quick
-Message panel. Nobody has seen the Trials window, the pill, the menu bar item, the lock's cover, the
+call, dictation on this Mac, Read Aloud, swipe to reply, dropping a file, the PDF viewer, the Quick Message
+panel, push to talk and unlocking with Touch ID. Nobody has seen the Trials window, the menu bar item, the
 Share sheet or the widget drawn. Unknown until someone uses it:
 
-- **The shared folder:** the packaged helper makes it when run alone. The app writing to it, and the
-  extensions reading it, haven't been seen.
+- **The shared folder:** the app writes to it, by its log. The extensions reading it hasn't been seen.
 - **Quick Message and push to talk:** whether the panel keeps the other app in front over full-screen
   Spaces, whether the hidden page goes quiet again after `setBackgroundThrottling` was off for push to
   talk (the log's `page.hidden` tells), and recording a shortcut a menu item also has.

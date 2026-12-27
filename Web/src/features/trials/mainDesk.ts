@@ -12,6 +12,7 @@ import { QuickChat } from '@/features/trials/quickChat'
 import { looksOf, picturesOf, rosterOf } from '@/features/trials/roster'
 import { deliverShared } from '@/features/trials/sharedDelivery'
 import { matchTalkKeys, talkKey } from '@/features/trials/talkKeys'
+import { pillBars } from '@/features/voice/waveform'
 import type { AppModel } from '@/model/AppModel'
 import type { Observable } from '@/model/observable'
 import type { SharedItem } from '@/model/share/shared'
@@ -122,7 +123,7 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
   const talk = new PushToTalk(() => app.active, () => readAloudModel.inCall, pushToTalkChoices)
   const tellPill = () => {
     const { phase, recipientName, words, listeningProblem } = talk
-    desk.say({ to: 'others', is: 'pill', pill: { phase, recipientName, words, listeningProblem, levels: talk.levels.slice(-40), keyName: talkKey.get()?.shortLabel ?? '' } })
+    desk.say({ to: 'others', is: 'pill', pill: { phase, recipientName, words, listeningProblem, levels: talk.levels.slice(-pillBars), keyName: talkKey.get()?.shortLabel ?? '' } })
   }
   matchTalkKeys(bridge)
   let phase = talk.phase.kind

@@ -10,8 +10,8 @@ import type { HelperReply } from './helperLines.js'
 import { HoldTimer, isTalkKey } from './holdTimer.js'
 import { makePanel, pointerArea } from './panel.js'
 
-/** Room for the pill with two lines of words and its shadow; the page puts it 60 px down. */
-const pill = { width: 480, height: 220 }
+/** Room for the pill with four lines of words and its shadow; the page puts it 84 px up (PushToTalkPill.tsx). */
+const pill = { width: 480, height: 272 }
 
 /**
  * Push to talk from any app: the helper hears the key, the main window's page listens and sends
