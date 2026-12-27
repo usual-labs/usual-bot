@@ -1,3 +1,12 @@
+// The phone's own `Headers` and `Response`, not Node's: they know less (src/phone/globals.ts).
+const { Headers, Response } = require('whatwg-fetch')
+Object.assign(global, { Headers, Response })
+
+// What the phone's engine lacks and Node has; the app brings its own (src/phone/globals.ts).
+// Not brought: a shared file that starts to use it should fail here.
+delete Array.prototype.toSorted
+for (const name of ['ListFormat', 'PluralRules', 'RelativeTimeFormat', 'Segmenter', 'DisplayNames']) delete Intl[name]
+
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default)
 jest.mock('react-native-keyboard-controller', () => require('react-native-keyboard-controller/jest'))
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'))
@@ -16,3 +25,50 @@ jest.mock('react-native-enriched-markdown', () => {
   const { Text } = require('react-native')
   return { EnrichedMarkdownText: ({ markdown }) => React.createElement(Text, null, markdown) }
 })
+// What the phone keeps and tells, in memory. `phoneKeeps` is for tests to look at and empty.
+global.phoneKeeps = { keychain: new Map(), files: new Map() }
+jest.mock('expo-secure-store', () => ({
+  AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 'afterFirstUnlockThisDeviceOnly',
+  getItemAsync: async (key) => global.phoneKeeps.keychain.get(key) ?? null,
+  setItemAsync: async (key, value) => void global.phoneKeeps.keychain.set(key, value)
+}))
+jest.mock('expo-file-system', () => {
+  const at = (parts) => parts.map((part) => part.path ?? part).join('/')
+  class File {
+    constructor(...parts) {
+      this.path = at(parts)
+      this.name = this.path.split('/').at(-1)
+    }
+    get exists() {
+      return global.phoneKeeps.files.has(this.path)
+    }
+    textSync() {
+      return global.phoneKeeps.files.get(this.path)
+    }
+    async text() {
+      return this.textSync()
+    }
+    async write(text) {
+      global.phoneKeeps.files.set(this.path, text)
+    }
+    delete() {
+      global.phoneKeeps.files.delete(this.path)
+    }
+  }
+  class Directory {
+    constructor(...parts) {
+      this.path = at(parts)
+    }
+    create() {}
+    list() {
+      return [...global.phoneKeeps.files.keys()].filter((path) => path.startsWith(`${this.path}/`)).map((path) => new File(path))
+    }
+  }
+  return { File, Directory, Paths: { document: 'documents', cache: 'caches' } }
+})
+jest.mock('expo-crypto', () => {
+  const { webcrypto } = require('node:crypto')
+  return { getRandomValues: (array) => webcrypto.getRandomValues(array), randomUUID: () => webcrypto.randomUUID(), digest: (name, data) => webcrypto.subtle.digest(name, data) }
+})
+jest.mock('expo-network', () => ({ getNetworkStateAsync: async () => ({ isConnected: true }), addNetworkStateListener: () => ({ remove: () => {} }) }))
+jest.mock('expo-updates', () => ({ isEnabled: false, createdAt: null, useUpdates: () => ({ isUpdatePending: false }), checkForUpdateAsync: async () => ({ isAvailable: false }), fetchUpdateAsync: async () => ({}), reloadAsync: async () => {} }))

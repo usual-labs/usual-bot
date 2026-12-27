@@ -4,12 +4,20 @@ import { EnrichedMarkdownText, type MarkdownStyle } from 'react-native-enriched-
 import { splitAttachments } from '@/model/chat/attachment'
 import { itemText } from '@/model/chat/transcriptItem'
 import { messageBlocks } from '@/features/thread/markdownBlocks'
+import { fromRoutine } from '@/model/chat/gatewayTurn'
+import { fileKind } from '@/features/files/fileKind'
+import type { ChatThread } from '@/model/chat/ChatThread'
+import { Cards, Failure } from './Cards'
+import { Line } from './Lines'
+import { Picture } from './Picture'
 import type { ChatRow } from './rows'
 import { type Theme, useTheme } from './theme'
 
 /** One line of a chat: a date, a message, or what the Bot is doing. */
-export const Message = memo(function Message({ row }: { row: ChatRow }) {
+export const Message = memo(function Message({ row, thread, name }: { row: ChatRow; thread: ChatThread; name: string }) {
   const theme = useTheme()
+  if (row.kind === 'cards') return <Cards thread={thread} name={name} />
+  if (row.kind === 'failure') return <Failure failure={row.failure} thread={thread} name={name} />
   if (row.kind === 'live') {
     return row.draft === '' ? (
       <Text style={[styles.note, styles.working, { color: theme.secondary }]} accessibilityLabel={row.working.spoken ?? row.working.text}>
@@ -42,12 +50,32 @@ export const Message = memo(function Message({ row }: { row: ChatRow }) {
         <Yours text={item.content.text} theme={theme} />
       ) : item.content.kind === 'assistant' ? (
         <Reply text={item.content.text} theme={theme} joinsAbove={joinsAbove} joinsBelow={joinsBelow} />
+      ) : item.content.kind === 'routine' || item.content.kind === 'background' ? (
+        <Titled title={item.content.kind === 'routine' ? fromRoutine(item.content.name) : `Background task: ${item.content.task}`} text={itemText(item.content) ?? ''} theme={theme} />
+      ) : item.content.kind === 'notice' ? (
+        <Text style={[styles.note, { color: theme.secondary }]}>{item.content.text}</Text>
+      ) : item.content.kind === 'output' ? (
+        <Text selectable style={[styles.output, { color: theme.ink, backgroundColor: theme.codeFill, borderColor: theme.border }]}>
+          {item.content.text}
+        </Text>
       ) : (
-        <Text style={[styles.note, { color: theme.secondary }]}>{itemText(item.content) ?? ''}</Text>
+        <Line content={item.content} />
       )}
     </View>
   )
 }, sameRow)
+
+/** The Bot's own words that no message of yours asked for, with where they come from over them. */
+function Titled({ title, text, theme }: { title: string; text: string; theme: Theme }) {
+  return (
+    <View style={styles.titled}>
+      <Text style={{ color: theme.secondary, fontSize: 13, fontWeight: '500' }} numberOfLines={2}>
+        {title}
+      </Text>
+      {text.trim() !== '' && <Reply text={text} theme={theme} />}
+    </View>
+  )
+}
 
 /** The rows are made again for every word that comes, and only the live one has changed. */
 function sameRow({ row: a }: { row: ChatRow }, { row: b }: { row: ChatRow }): boolean {
@@ -88,8 +116,9 @@ function Reply({ text, theme, joinsAbove = false, joinsBelow = false, isWriting 
   )
 }
 
-/** A file's name. Opening files isn't part of the trial. */
+/** A picture, or a file's name: opening other files isn't part of the trial. */
 function File({ path, theme }: { path: string; theme: Theme }) {
+  if (fileKind(path) === 'image') return <Picture path={path} />
   return (
     <View style={[styles.file, { borderColor: theme.border, backgroundColor: theme.floating }]}>
       <Text style={{ color: theme.ink, fontSize: 15 }} numberOfLines={1}>
@@ -109,7 +138,7 @@ function markdownStyle(theme: Theme): MarkdownStyle {
     h3: heading,
     h4: heading,
     list: { ...text, bulletColor: theme.secondary, markerColor: theme.secondary },
-    blockquote: { ...text, color: theme.secondary, borderColor: theme.border },
+    blockquote: { ...text, color: theme.secondary, borderColor: theme.border, backgroundColor: 'transparent' },
     link: { color: theme.accent, underline: false },
     code: { fontSize: 15, color: theme.ink, backgroundColor: theme.codeFill, borderColor: theme.border },
     codeBlock: { fontSize: 14, lineHeight: 20, color: theme.ink, backgroundColor: theme.codeFill, borderColor: theme.border, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 8 },
@@ -126,6 +155,8 @@ const styles = StyleSheet.create({
   unsent: { paddingTop: 10, gap: 4 },
   bubble: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
   text: { fontSize: 17, lineHeight: 23 },
-  reply: { alignSelf: 'flex-start', maxWidth: '100%', borderTopRightRadius: 18, borderBottomRightRadius: 18, paddingHorizontal: 14, paddingTop: 9, paddingBottom: 1, gap: 6 },
-  file: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8, maxWidth: 260 }
+  reply: { alignSelf: 'flex-start', maxWidth: '100%', borderTopRightRadius: 18, borderBottomRightRadius: 18, paddingHorizontal: 14, paddingVertical: 9, gap: 8 },
+  file: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, maxWidth: 260 },
+  titled: { gap: 6 },
+  output: { fontFamily: 'Menlo', fontSize: 12, lineHeight: 17, borderWidth: 1, borderRadius: 12, padding: 12, overflow: 'hidden' }
 })

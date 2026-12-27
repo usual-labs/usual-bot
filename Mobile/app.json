@@ -17,7 +17,7 @@
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },
-        "NSLocalNetworkUsageDescription": "Usual Bot Trial loads its screens from your Mac while you develop it."
+        "NSLocalNetworkUsageDescription": "Usual Bot Trial connects to your Hermes gateway, which may be on your network."
       }
     },
     "plugins": [
@@ -27,6 +27,17 @@
     ],
     "experiments": {
       "tsconfigPaths": false
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://updates.usual.dev/manifest",
+      "codeSigningCertificate": "./certs/app-updates.pem",
+      "codeSigningMetadata": {
+        "keyid": "main",
+        "alg": "rsa-v1_5-sha256"
+      }
     }
   }
 }

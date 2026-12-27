@@ -9,7 +9,12 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "resolveJsonModule": true,
     "paths": {
+      "@/api": ["./src/phone/api.ts"],
+      "@/lib/desktop": ["./src/phone/device.ts"],
+      "@/lib/page": ["./src/phone/page.ts"],
+      "@/lib/idle": ["./src/phone/idle.ts"],
       "@/*": ["../Web/src/*"],
+      "@server/*": ["../Web/server/*"],
       "@shared/*": ["../Web/shared/*"],
       "@vendor/hermes/*": ["../Web/vendor/hermes/*"],
       "@artwork/*": ["../Packages/UsualUI/Sources/UsualUI/Resources/*"],

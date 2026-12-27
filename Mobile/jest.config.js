@@ -5,16 +5,15 @@ module.exports = {
   preset: 'jest-expo/ios',
   roots: ['<rootDir>/test'],
   setupFiles: ['<rootDir>/test/setup.js'],
-  // The same places metro.config.js says.
+  resolver: '<rootDir>/test/resolver.js',
+  // The same places metro.config.js says. The phone's own files are the resolver's to give.
   moduleNameMapper: {
-    '^lucide-react$': '<rootDir>/src/stubs/lucide.js',
-    '^idb$': '<rootDir>/src/stubs/idb.js',
-    '\\.worklet\\.js\\?': '<rootDir>/src/stubs/idb.js',
+    '\\.worklet\\.js\\?': '<rootDir>/src/stubs/lucide.js',
     '^@vendor/hermes/(.*)$': `${web}/vendor/hermes/$1`,
     '^@shared/(.*)$': `${web}/shared/$1`,
+    '^@server/(.*)$': `${web}/server/$1`,
     '^@artwork/(.*)$': '<rootDir>/../Packages/UsualUI/Sources/UsualUI/Resources/$1',
-    '^@/(.*)$': `${web}/src/$1`,
-    '^\\./(json-rpc-[a-z]+)\\.js$': './$1',
+    '^@/(?!api$|lib/desktop$|lib/page$|lib/idle$)(.*)$': `${web}/src/$1`,
     '^react$': '<rootDir>/node_modules/react',
     '^react/(.*)$': '<rootDir>/node_modules/react/$1',
     '^@babel/runtime/(.*)$': '<rootDir>/node_modules/@babel/runtime/$1'
