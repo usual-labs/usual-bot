@@ -210,8 +210,7 @@ and Notifications sections.
 - What the December 2026 port brought from the apps ran live in headless Chromium through the dev
   server, against throwaway gateways. On Hermes 0.23.1: the Welcome and You're In, the checkup's
   plugin row, Models and keys, Messaging, the Plugins card, a reply's diagram and date, Find, pins, Export Chat, the profile with its Allowed page and thinking levels, Back Up
-  hidden and Restore offered by their probes, Routines without an Inbox, Pause and Resume, New
-  Chat… with Earlier Chats, the outbox across a cut socket, a voice note on a gateway without
+  hidden and Restore offered by their probes, Routines without an Inbox, Pause and Resume, the outbox across a cut socket, a voice note on a gateway without
   speech-to-text, and the phone layout. On Hermes 1.0.3 in Docker, added as a second gateway and
   switched to: its Hermes Cloud and API server rows, the checkup offering the plugin's Install, New
   Bot with first replies (also with a roster read landing mid-Create), a room both Bots answered, a

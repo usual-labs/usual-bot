@@ -544,7 +544,7 @@ read at Hermes `2bd378ed1b`.
 - **A Bot has one chat, and the app offers no way to start it over.** Usual Bot is one ongoing
   conversation with each Bot. New Chat (0.7.0) archived the Bot Chat and kept earlier chats on the
   device; the developer removed it as a mistake against that, with the earlier chats and their
-  reading. The web client (`Web/`) still has it, pending a decision there.
+  reading, from the web client too.
 - **Nothing special happens when a chat is started over from Hermes's own app.** Archiving the Bot
   Chat there is the user's own business: the app opens the Bot's chat the ordinary way
   (`BotChat.open`) and doesn't watch for `session.updated` with `archived`. The old sessions stay

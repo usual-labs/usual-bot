@@ -67,8 +67,6 @@ export class ThreadOpening {
     void (async () => {
       let reopen = false
       try {
-        if (this.released) await this.released
-        this.released = null
         if (!current()) return
         const profile = this.context.profile()
         // Anything wrong catching up, the full load below is what the chat did before.

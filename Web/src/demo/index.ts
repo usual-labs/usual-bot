@@ -24,7 +24,6 @@ import '@/demo/notifications'
 import '@/demo/setup'
 import '@/demo/bringOver'
 import '@/demo/finding'
-import '@/demo/freshChat'
 import '@/demo/sidebar'
 import '@/demo/inbox'
 

@@ -16,7 +16,7 @@ import { holdKeyChoices, pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 export function ShortcutsSheet() {
   const shell = useShell()
   const apple = isAppleKeyboard()
-  // A row with no key here (New Chat's on the web) isn't listed.
+  // A row with no key here (Open in a new window, on the web) isn't listed.
   const specs: ShortcutSpec[] = Object.values(shortcuts).filter((spec) => spec === shortcuts.send || shortcutLabels(spec, apple).length > 0)
   // Send follows Settings › General's "Send messages with".
   const send = sendShortcut(useCommandReturn(), apple)

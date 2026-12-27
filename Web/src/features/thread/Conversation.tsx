@@ -43,9 +43,6 @@ import { messagePins } from '@/features/thread/messagePins'
 import { receivedCount } from '@/features/thread/NewMessagesPill'
 import { copyChatLink, useLinkedMessage } from '@/features/shell/chatLinks'
 import { useShell } from '@/features/shell/ShellContext'
-// The profile's Earlier Chats section, which starts a new chat with this one's Bot.
-import '@/features/profile/EarlierChatsSection'
-import { NewChatLine } from '@/features/thread/NewChat'
 import { useExportShortcut } from '@/features/thread/ExportChatSheet'
 import { cardsIndex, isToolActivity, joins, type Row, shownItem, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
 
@@ -254,7 +251,6 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
 
   const header = (
     <>
-      <NewChatLine shell={shell} gateway={gateway} contact={contact} />
       {thread.banner && <NoticeLine text={thread.banner} />}
       {items.length === 0 && !running && <EmptyChatStart contact={contact} send={(text) => thread.send(text)} />}
     </>

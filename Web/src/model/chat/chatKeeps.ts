@@ -1,15 +1,12 @@
 /**
- * Port of the pins and earlier chats in HermesKit/Stores/Drafts.swift (`subscript(pins:)`,
- * `subscript(earlier:)`): what this browser keeps beside a chat's draft that Hermes has no place for.
- * Pins of each chat and room (`PinnedMessage`), and the chats each Bot was started over from
- * (`EarlierChat`). In localStorage, one entry each per gateway, deleted with the gateway's other
- * keeps when it signs out. The demo keeps them only while the page is open, as its drafts.
+ * Port of the pins in HermesKit/Stores/Drafts.swift (`subscript(pins:)`): what this browser keeps
+ * beside a chat's draft that Hermes has no place for, the pins of each chat and room
+ * (`PinnedMessage`). In localStorage, one entry per gateway, deleted with the gateway's other keeps
+ * when it signs out. The demo keeps them only while the page is open, as its drafts.
  *
- * Kept apart from `Drafts`, which the message box writes as you type: a pin or an earlier chat is
- * written at once.
+ * Kept apart from `Drafts`, which the message box writes as you type: a pin is written at once.
  */
 import { local } from '@/lib/storage'
-import type { EarlierChat } from '@/model/chat/earlierChat'
 import { type PinnedMessage, samePin } from '@/model/chat/pinnedMessage'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { GatewayStore } from '@/model/gateway/store'
@@ -19,14 +16,7 @@ export function pinsKey(gatewayId: string) {
   return `pins.${gatewayId}`
 }
 
-export function earlierChatsKey(gatewayId: string) {
-  return `earlierChats.${gatewayId}`
-}
-
-GatewayStore.onWipe((gatewayId) => {
-  local.set(pinsKey(gatewayId), null)
-  local.set(earlierChatsKey(gatewayId), null)
-})
+GatewayStore.onWipe((gatewayId) => local.set(pinsKey(gatewayId), null))
 
 function readMap<T>(key: string | null): Map<string, T[]> {
   if (key === null) return new Map()
@@ -44,13 +34,13 @@ function writeMap<T>(key: string | null, map: Map<string, T[]>) {
 
 export class ChatKeeps extends Observable {
   private pinsByChat: Map<string, PinnedMessage[]>
-  private earlierByBot: Map<string, EarlierChat[]>
 
   /** `gatewayId` `null` keeps them only while the page is open, as the demo does. */
   constructor(private readonly gatewayId: string | null) {
     super()
     this.pinsByChat = readMap(gatewayId === null ? null : pinsKey(gatewayId))
-    this.earlierByBot = readMap(gatewayId === null ? null : earlierChatsKey(gatewayId))
+    // Left by versions that had New Chat.
+    if (gatewayId !== null) local.set(`earlierChats.${gatewayId}`, null)
   }
 
   /** The messages pinned in a chat or room, in the order you pinned them. */
@@ -67,34 +57,16 @@ export class ChatKeeps extends Observable {
     this.changed()
   }
 
-  /** The chats `id` was started over from, newest first. */
-  earlier(id: string): EarlierChat[] {
-    return this.earlierByBot.get(id) ?? []
-  }
-
-  setEarlier(id: string, chats: EarlierChat[]) {
-    const now = this.earlier(id)
-    if (JSON.stringify(now) === JSON.stringify(chats)) return
-    if (chats.length) this.earlierByBot.set(id, chats)
-    else this.earlierByBot.delete(id)
-    writeMap(this.gatewayId === null ? null : earlierChatsKey(this.gatewayId), this.earlierByBot)
-    this.changed()
-  }
-
-  /** A Bot renamed on the gateway keeps its pins and earlier chats. */
+  /** A Bot renamed on the gateway keeps its pins. */
   move(old: string, next: string) {
     const pins = this.pins(old)
     if (pins.length && !this.pins(next).length) this.setPins(next, pins)
     this.setPins(old, [])
-    const earlier = this.earlier(old)
-    if (earlier.length) this.setEarlier(next, [...this.earlier(next), ...earlier])
-    this.setEarlier(old, [])
   }
 
   /** A Bot or room that's gone. */
   forget(id: string) {
     this.setPins(id, [])
-    this.setEarlier(id, [])
   }
 }
 

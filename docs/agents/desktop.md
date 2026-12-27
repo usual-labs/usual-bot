@@ -59,8 +59,8 @@ users, and nothing in `App/` or `Packages/` depends on it.
   is `labs.usual.UsualBot.desktop`, apart from the Mac app's and its Debug build's.
 - **Keys:** the page hears every key; the menu bar shows the same keys with
   `registerAccelerator: false` and sends the shortcut's ID when an item is clicked, so one press is
-  one action. The keys are the Mac app's (`desktopShortcuts` in `keyboard.ts`), including ⌥⌘N,
-  ⇧⌘R, ⌥⌘O and ⌘1–9 (hold ⌘ for the numbers). `Web/tests/shell/desktopMenu.test.ts` fails when the
+  one action. The keys are the Mac app's (`desktopShortcuts` in `keyboard.ts`), including ⇧⌘R,
+  ⌥⌘O and ⌘1–9 (hold ⌘ for the numbers). `Web/tests/shell/desktopMenu.test.ts` fails when the
   menu (`src/commands.ts`) and the page disagree. Zoom, Back and Forward, and the Edit menu's roles
   are the app's own, registered with the menu.
 - **No Web Push.** Electron has no push service, so the page alerts by itself, as a browser without

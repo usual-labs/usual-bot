@@ -13,7 +13,6 @@ export const pageCommands = {
   settings: { label: 'Settings…', accelerator: 'CmdOrCtrl+,' },
   newBot: { label: 'New Bot…', accelerator: 'CmdOrCtrl+N' },
   newRoom: { label: 'New Room…', accelerator: 'Shift+CmdOrCtrl+N' },
-  newChat: { label: 'New Chat…', accelerator: 'Alt+CmdOrCtrl+N' },
   openInNewWindow: { label: 'Open in New Window', accelerator: 'Alt+CmdOrCtrl+O' },
   exportChat: { label: 'Export Chat…', accelerator: 'Shift+CmdOrCtrl+E' },
   findInChat: { label: 'Find in Chat…', accelerator: 'CmdOrCtrl+F' },

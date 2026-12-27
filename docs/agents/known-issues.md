@@ -819,11 +819,7 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   the tools and its requests wait, unanswered, until they expire. Intended: signing back in
   answers them again. Forgetting the gateway turns every Bot's access off first.
 
-## New Chat on the web
-
-- **On the web, New Chat keeps a reply quote from the earlier chat** above the message box: drafts
-  are kept per Bot, which the new chat shares, so its first message can quote words the new chat
-  doesn't show.
+## Hermes Cloud machines
 
 - **A Cloud machine's renewal makes its own sign-in to the home gateway.** While the machine is in
   use the home isn't, so nothing else renews the home's tokens then; but a switch while the home's

@@ -132,7 +132,7 @@ export function AllowedInChat({ commands, hide, open }: { commands: readonly str
             <span className="line-clamp-2 min-w-0 text-[12.5px] [overflow-wrap:anywhere] text-ink">Allowed in this chat: {listed} and commands like it</span>
           </button>
         </TooltipTrigger>
-        <TooltipContent>Shows what you’ve allowed. Hermes keeps this until the chat starts over.</TooltipContent>
+        <TooltipContent>Shows what you’ve allowed. It lasts until the gateway restarts or the chat is summarised.</TooltipContent>
       </Tooltip>
       <button
         type="button"

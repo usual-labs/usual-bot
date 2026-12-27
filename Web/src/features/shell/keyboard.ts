@@ -99,8 +99,7 @@ export const webShortcuts = {
   zoom: { title: 'Zoom in / out', section: 'Window', hint: 'The browser’s own', ...shown(['⌘+', '⌘−'], ['Ctrl++', 'Ctrl+−']) },
   actualSize: { title: 'Actual size', section: 'Window', hint: 'The browser’s own', ...shown(['⌘0'], ['Ctrl+0']) },
   fullScreen: { title: 'Full screen', section: 'Window', hint: 'The browser’s own', ...shown(['⌃⌘F'], ['F11']) },
-  // The Mac app's, which a browser keeps (⌥⌘N, ⇧⌘R) or has no use for: only Usual Bot Desktop has a key for them.
-  newChat: { title: 'New chat with the open Bot', section: 'Essentials', mac: [], other: [] },
+  // The Mac app's, which a browser keeps (⇧⌘R) or has no use for: only Usual Bot Desktop has a key for them.
   openInNewWindow: { title: 'Open in a new window', section: 'Chat', mac: [], other: [] },
   routines: { title: 'Every Bot’s routines', section: 'Navigation', mac: [], other: [] }
 } satisfies Record<string, ShortcutSpec>
@@ -120,7 +119,6 @@ const appOwn = (key: string, more: { shift?: boolean; alt?: boolean } = {}): Pic
 const desktopKeys: Partial<Record<ShortcutId, Partial<ShortcutSpec>>> = {
   newBot: appOwn('n'),
   newRoom: appOwn('n', { shift: true }),
-  newChat: appOwn('n', { alt: true }),
   settings: appOwn(','),
   keyboardShortcuts: { mac: [{ key: '?' }, { key: '/', meta: true }], other: [{ key: '?' }, { key: '/', ctrl: true }] },
   dictate: appOwn('d'),

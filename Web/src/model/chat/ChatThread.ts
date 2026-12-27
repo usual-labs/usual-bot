@@ -98,7 +98,7 @@ export class ChatThread extends Observable {
   returnPoint: ReturnPoint | null = null
   /** The live session the gateway routes this chat's events to; `null` while offline or not open yet. */
   sessionId: string | null = null
-  /** The stored conversation the live session holds, as the last attach said; `null` before one did, and after starting over (`freshChat.ts`). */
+  /** The stored conversation the live session holds, as the last attach said; `null` before one did. */
   storedSessionId: string | null = null
 
   /** The transcript. Replaced, or changed and followed by `update()`. */
@@ -113,7 +113,7 @@ export class ChatThread extends Observable {
   approvals: ApprovalPrompt[] = []
   /**
    * What you allowed with “Allow in this chat”, while this page is open. Hermes has no call to read or
-   * take such a grant back; it ends when the chat starts over or the gateway restarts, which the page
+   * take such a grant back; it ends when the chat is summarised or the gateway restarts, which the page
    * can't see, so this is what you chose, not what's in force. Not cached.
    */
   allowedInChat: string[] = []
@@ -231,7 +231,6 @@ export class ChatThread extends Observable {
   /** @internal */ openRetry: ReturnType<typeof setTimeout> | null = null
   /** @internal */ openFailures = 0
   /** @internal Catching up left the chat wrong once: the next open loads it in full. */ forcesFullOpen = false
-  /** @internal The session of a chat moved here from another ID letting go of it, which opening waits for. */ released: Promise<void> | null = null
   /** @internal The demo: a sent message gets a scripted reply. */ playsDemoReplies = false
   /** @internal The demo: a widget's prompt was answered. */ demoWidgetAnswered: ((prompt: string) => void) | null = null
   /** @internal The demo: the history a chat holding only its last messages loads when search opens an older one. */ demoFullHistory: HistoryMessage[] | null = null

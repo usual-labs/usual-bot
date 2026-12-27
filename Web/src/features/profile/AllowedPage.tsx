@@ -47,13 +47,13 @@ export function AllowedPage({ gateway, contact }: ProfilePageProps) {
       {thread && (
         <ProfileSection
           title="In This Chat"
-          footer="Hermes keeps these until the chat starts over or the gateway restarts, and can’t turn one off sooner. To take them back now, start a fresh chat: it begins with none."
+          footer="These last until the gateway restarts or the chat is summarised."
         >
           {thread.allowedInChat.length === 0 && <ProfileNote>Nothing yet. Choosing Allow in this chat on a card adds the command here.</ProfileNote>}
           {thread.allowedInChat.map((command) => (
             <div key={command} className="flex flex-col gap-0.5 px-3.5 py-2.5">
               <span className="line-clamp-2 font-mono text-[13.5px] break-all text-ink">{command}</span>
-              <span className="text-[12.5px] text-secondary-ink">And commands like it, until this chat starts over</span>
+              <span className="text-[12.5px] text-secondary-ink">And commands like it</span>
             </div>
           ))}
           {thread.allowedInChat.length > 0 && thread.hidesAllowedLine && (

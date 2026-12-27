@@ -58,7 +58,7 @@ export function buildMenu(windows: Windows, pages: PageChoices) {
     },
     {
       label: 'File',
-      submenu: [page('newBot'), page('newRoom'), page('newChat'), { type: 'separator' }, page('openInNewWindow'), { type: 'separator' }, page('exportChat'), { type: 'separator' }, { role: 'close' }]
+      submenu: [page('newBot'), page('newRoom'), { type: 'separator' }, page('openInNewWindow'), { type: 'separator' }, page('exportChat'), { type: 'separator' }, { role: 'close' }]
     },
     {
       label: 'Edit',
