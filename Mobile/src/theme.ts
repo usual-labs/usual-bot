@@ -18,7 +18,7 @@ const light = {
   danger: '#b42318',
   online: '#1fa971'
 }
-const dark: typeof light = {
+export const darkTheme: typeof light = {
   window: '#101010',
   pane: '#141414',
   bubble: '#202020',
@@ -39,5 +39,5 @@ const dark: typeof light = {
 export type Theme = typeof light
 
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? dark : light
+  return useColorScheme() === 'dark' ? darkTheme : light
 }
