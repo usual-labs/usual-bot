@@ -26,16 +26,16 @@ export function processTitle(process: Pick<BackgroundProcess, 'command'>): strin
 }
 
 /** The Simple view's line for any number of them: no command, which reads as code. */
-export const processesPlainSummary = 'Working in the background'
+export const processesPlainSummary = 'Running in background'
 
 /** What's running, in a line: the command when there's one, how many otherwise. */
 export function processesSummary(processes: readonly BackgroundProcess[]): string | null {
   if (processes.length === 0) return null
   if (processes.length === 1) {
     const title = processTitle(processes[0])
-    return title === '' ? 'A command running in the background' : `Running ${title}`
+    return title === '' ? 'A command running in background' : `Running ${title}`
   }
-  return `${processes.length} commands running in the background`
+  return `${processes.length} commands running in background`
 }
 
 /**

@@ -133,7 +133,7 @@ function gatewayLines(gateway: GatewayModel, version: string | null): string[] {
   const lines = [`Address: ${addressKind(gateway.summary.address)}`]
   const numbers = versionNumbers(version)
   lines.push(numbers ? `Hermes ${numbers}` : 'Hermes version not known')
-  if (gateway.isDemo || gateway.link?.isOnline) lines.push('Protocol: the Webapp’s')
+  if (gateway.isDemo || gateway.link?.isOnline) lines.push('Connected through the Webapp')
   const calls: string[] = []
   if (gateway.isDemo || gateway.link?.reportsActivity) calls.push('client.activity')
   if (gateway.isDemo) calls.push('groups.context', 'groups.continue')

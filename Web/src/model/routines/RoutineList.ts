@@ -250,7 +250,7 @@ export class RoutineList extends Observable {
     const cantStop = () => {
       this.stopping.delete(id)
       this.features = { ...this.features, stop: false }
-      this.outcomes.set(id, { succeeded: false, message: 'This gateway can’t stop a run. Hermes 0.22.6 and later can.' })
+      this.outcomes.set(id, { succeeded: false, message: 'Stopping a run needs Hermes 0.22.6 or later.' })
     }
     let hadRun: boolean
     try {
@@ -352,11 +352,11 @@ function outcomeOf(routine: Routine): RunOutcome {
   }
   if (routine.lastRunFailed) return { succeeded: false, message: routine.lastError ? `It failed: ${routine.lastError}` : 'It failed.' }
   if (routine.lastRunCancelled) return { succeeded: true, message: 'It was stopped before it finished.' }
-  return { succeeded: true, message: 'Finished. The result is in Past Runs.' }
+  return { succeeded: true, message: 'Finished. The result is in Runs.' }
 }
 
 function failedRun(error: unknown): RunOutcome {
-  if (isStatus(error, 409)) return { succeeded: false, message: 'It’s already running. Check Past Runs soon.' }
+  if (isStatus(error, 409)) return { succeeded: false, message: 'It’s already running. Check Runs soon.' }
   const lostTouch =
     isTimeout(error) || isStatus(error, 502, 504) || (error instanceof ApiFailure && (error.status === 0 || error.code === 'unreachable'))
   if (lostTouch) return { succeeded: false, message: 'Lost touch with the gateway while it ran. It may still be going: check Past Runs.' }

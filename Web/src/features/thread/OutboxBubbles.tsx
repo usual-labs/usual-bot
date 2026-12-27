@@ -67,8 +67,8 @@ function StatusLine({ thread, message, status }: { thread: ChatThread; message: 
           <span className="line-clamp-2 text-secondary-ink">{status.reason}</span>
         </p>
         <div className="flex gap-3.5">
-          <Action label="Retry" hint="Sends it again, before the messages after it" onClick={() => thread.retryUnsent(message)} />
-          <Action label="Edit" hint="Takes it out and puts it in the message box" onClick={() => thread.editUnsent(message)} />
+          <Action label="Retry" hint="Sends it again, first" onClick={() => thread.retryUnsent(message)} />
+          <Action label="Edit" hint="Moves it to the message box" onClick={() => thread.editUnsent(message)} />
           <Action label="Delete" hint="Deletes it without sending" onClick={() => thread.deleteUnsent(message)} />
         </div>
       </div>
@@ -81,7 +81,7 @@ function StatusLine({ thread, message, status }: { thread: ChatThread; message: 
           <CirclePause className="size-3 shrink-0" />
           {outboxWords(status)}
         </p>
-        {thread.canRetryUnsent(message) && <Action label="Send" hint="Sends the waiting messages now, in order" onClick={() => thread.retryUnsent(message)} />}
+        {thread.canRetryUnsent(message) && <Action label="Send" hint="Sends the queued messages now, in order" onClick={() => thread.retryUnsent(message)} />}
       </div>
     )
   }

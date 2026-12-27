@@ -128,7 +128,7 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
         icon: Server,
         run: () => navigation.openGateway(summary.id)
       })),
-    ...(app.canAddGateway ? [{ id: 'add-gateway', title: 'Add Gateway…', icon: Plus, run: () => app.addGateway() }] : []),
+    ...(app.canAddGateway ? [{ id: 'add-gateway', title: 'Add Gateway', icon: Plus, run: () => app.addGateway() }] : []),
     ...(shell.isPhone ? [] : [{ id: 'sidebar', title: shell.isRail ? 'Expand Sidebar' : 'Collapse Sidebar', icon: PanelLeft, keys: keys('toggleSidebar'), run: shell.toggleSidebar }]),
     ...(open?.kind === 'agent' && thread?.phase === 'ready' && shell.calling !== open.id
       ? [{ id: 'call', title: `Voice Call with ${open.name}`, icon: AudioLines, run: () => shell.startCall(open.id) }]

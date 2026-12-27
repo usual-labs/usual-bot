@@ -57,7 +57,7 @@ export function WaitingEntryRow({ gateway, layout, openChat }: { gateway: Gatewa
           type="button"
           onClick={open}
           aria-label={`Waiting on you, ${count} waiting`}
-          title="Approvals, questions and sign-ins waiting on you"
+          title="Waiting on you"
           className="relative inline-flex size-10 cursor-pointer items-center justify-center rounded-full bg-needs-you-fill text-needs-you-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <Hand className="size-4 fill-current" aria-hidden="true" />
@@ -71,7 +71,7 @@ export function WaitingEntryRow({ gateway, layout, openChat }: { gateway: Gatewa
       type="button"
       onClick={open}
       aria-label={`Waiting on you, ${count} waiting`}
-      title={layout === 'mac' ? 'Approvals, questions and sign-ins waiting on you' : undefined}
+      title={layout === 'mac' ? 'Waiting on you' : undefined}
       className={cn(
         'flex w-full cursor-pointer items-center gap-2.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         layout === 'phone' ? 'px-4 py-3 active:bg-selection' : 'rounded-[12px] bg-needs-you-fill px-3 py-[9px]'
@@ -110,8 +110,8 @@ export function WaitingSheet({ gateway, openChat, close }: { gateway: GatewayMod
         ) : (
           <div role="status" className="flex flex-col items-center gap-2 py-10 text-center">
             <CircleCheck className="size-7 text-secondary-ink" aria-hidden="true" />
-            <p className="text-[15px] font-medium text-ink">Nothing is waiting on you</p>
-            <p className="text-[13px] text-secondary-ink">When a Bot needs an approval, an answer or a sign-in, it shows here.</p>
+            <p className="text-[15px] font-medium text-ink">Nothing waiting</p>
+            <p className="text-[13px] text-secondary-ink">Approvals, questions and sign-ins show here.</p>
           </div>
         )}
         <DialogFooter>
@@ -137,7 +137,7 @@ function WaitingRowView({ row, online, open }: { row: WaitingRow; online: boolea
                 Don’t allow
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Doesn’t run it. {row.contact.name} is told and carries on.</TooltipContent>
+            <TooltipContent>Skips it. {row.contact.name} is told and carries on.</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -145,7 +145,7 @@ function WaitingRowView({ row, online, open }: { row: WaitingRow; online: boolea
                 Allow once
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Allows it this time only.</TooltipContent>
+            <TooltipContent>This time only.</TooltipContent>
           </Tooltip>
         </>
       )}

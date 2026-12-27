@@ -1,15 +1,14 @@
 /**
  * Port of the row logic in UsualUI/Thread/TranscriptView.swift (`rows`, `joins`, `cardsIndex`,
- * `shown`, `spokenTexts`), Bubbles.swift's `WorkingRow.words`, TranscriptWindow.swift and
+ * `shown`, `spokenTexts`), Bubbles.swift's `WorkingRow.words` and
  * WidgetSuccession.swift: what a conversation shows, in order, without the views.
  */
 import type { BotExchange } from '@/model/chat/botTalk'
-import { parseHelperReport } from '@/model/chat/resultReports'
+import { replyWords } from '@/model/chat/nameLine'
+import { parseHelperReport, parseProcessReport } from '@/model/chat/resultReports'
 import { deliveredSpeech, speechTranscripts } from '@/model/chat/spokenAudio'
-import type { ThreadState } from '@/model/chat/threadState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { widgetOpening } from '@/model/chat/widgetDirective'
-import { doing } from '@/features/thread/activitySummary'
 import { audioPaths, messageBlocks } from '@/features/thread/markdownBlocks'
 import { fileKind } from '@/features/files/fileKind'
 
@@ -29,38 +28,71 @@ function rangeOf(row: Row): [number, number] | null {
   return null
 }
 
+/** How Hermes starts a background process's notice (`format_process_notification`), for every outcome. The watch notices are about a process too. */
+const processNoticeStarts = ['Background process ', 'Watch patterns disabled for process ', 'Watch-pattern overflow:', 'Watch-pattern notifications resumed.']
+
+/** Also a notice in a shape `parseProcessReport` doesn't read: one stored as `internal_notification` keeps its brackets. */
+function isProcessNotice(detail: string): boolean {
+  const text = detail.startsWith('[IMPORTANT: ') ? detail.slice('[IMPORTANT: '.length) : detail.startsWith('[') ? detail.slice(1) : detail
+  return processNoticeStarts.some((start) => text.startsWith(start))
+}
+
 /**
- * A line about the Bot's tools, which Settings can hide: tool calls, a turn's progress, and helpers'
- * reports. A background command ending stays (ToolActivity.swift): it can end hours after the reply
- * that started it, and the bar above the message box said it was running.
+ * Port of ToolActivity.swift: what a Bot did on the way to a reply rather than said, which only the
+ * Advanced view shows: tool steps, its to-do list and helpers, the approvals you answered, and
+ * Hermes's notices about a background command or helpers. A command's notice holds the command and
+ * its raw output, and the Bot's reply usually says what happened.
  */
 export function isToolActivity(item: TranscriptItem): boolean {
   const content = item.content
-  // Answered approvals go with the tools: what the Bot did on the way (Simple hides them).
   if (content.kind === 'activity' || content.kind === 'progress' || content.kind === 'approvals') return true
-  if (content.kind === 'result') return parseHelperReport(content.detail) !== null
+  if (content.kind === 'result') return isProcessNotice(content.detail) || parseHelperReport(content.detail) !== null
   return false
+}
+
+/**
+ * Background commands that failed with no reply after them: the Simple view keeps each as one plain
+ * line (`ResultLine`), as Hermes can end a notice's turn without the Bot saying anything. One whose
+ * turn is still `running` waits, as its reply may be coming.
+ */
+export function unansweredFailures(items: readonly TranscriptItem[], running: boolean): ReadonlySet<number> {
+  const kept = new Set<number>()
+  items.forEach((item, index) => {
+    if (item.content.kind !== 'result' || parseProcessReport(item.content.detail)?.outcome !== 'failed') return
+    const next = items.slice(index + 1).find((later) => !isToolActivity(later))
+    if (next ? next.content.kind !== 'assistant' : !running) kept.add(item.id)
+  })
+  return kept.size === 0 ? noneKept : kept
+}
+
+const noneKept: ReadonlySet<number> = new Set()
+
+/** Whether a view leaves this out: tool activity in the Simple view, unless it's `kept` (`unansweredFailures`). */
+export function isHidden(item: TranscriptItem, showingTools: boolean, kept: ReadonlySet<number> = noneKept): boolean {
+  return !showingTools && isToolActivity(item) && !kept.has(item.id)
 }
 
 /**
  * The items from `start` in order with the cards at `split`, each of `exchanges` as one row. What's
  * live follows the newest message, so it sits above cards nothing has followed yet. The cards show
  * wherever they sit, after the whole of an exchange they came in. Without `showingTools`, tool
- * activity outside an exchange gets no row.
+ * activity outside an exchange gets no row. `until` ends them short of the newest (a jump far up,
+ * `TranscriptWindow`), without what goes with the newest: what's live and the cards.
  */
-export function transcriptRows(items: readonly TranscriptItem[], split: number, start = 0, exchanges: readonly BotExchange[] = [], showingTools = true): Row[] {
+export function transcriptRows(items: readonly TranscriptItem[], split: number, start = 0, exchanges: readonly BotExchange[] = [], showingTools = true, kept: ReadonlySet<number> = noneKept, until: number | null = null): Row[] {
   const rows: Row[] = []
   let index = 0
-  while (index < items.length) {
+  while (index < (until ?? items.length)) {
     const exchange = exchanges.find((found) => found.start === index && found.end > found.start)
     if (exchange) {
       rows.push({ kind: 'exchange', exchange, id: items[index].id })
       index = exchange.end
     } else {
-      if (showingTools || !isToolActivity(items[index])) rows.push({ kind: 'item', index, id: items[index].id })
+      if (!isHidden(items[index], showingTools, kept)) rows.push({ kind: 'item', index, id: items[index].id })
       index += 1
     }
   }
+  if (until !== null) return rows.filter((row) => (rangeOf(row)?.[1] ?? 0) > start)
   const cut = rows.findIndex((row) => (rangeOf(row)?.[0] ?? 0) >= split)
   const live: Row = { kind: 'live', id: -1 }
   const cards: Row = { kind: 'cards', id: -2 }
@@ -69,10 +101,10 @@ export function transcriptRows(items: readonly TranscriptItem[], split: number, 
 }
 
 /** Whether a reply joins the replies shown either side of it: a date between them parts them, and a hidden tool line doesn't. */
-export function joins(items: readonly TranscriptItem[], index: number, dates: ReadonlyMap<number, string>, showingTools = true): { above: boolean; below: boolean } {
+export function joins(items: readonly TranscriptItem[], index: number, dates: ReadonlyMap<number, string>, showingTools = true, kept: ReadonlySet<number> = noneKept): { above: boolean; below: boolean } {
   const isReply = (item: TranscriptItem | undefined) => item?.content.kind === 'assistant'
   if (!isReply(items[index])) return { above: false, below: false }
-  const shown = (item: TranscriptItem) => showingTools || !isToolActivity(item)
+  const shown = (item: TranscriptItem) => !isHidden(item, showingTools, kept)
   const above = items.slice(0, index).findLast(shown)
   const below = items.slice(index + 1).find(shown)
   return {
@@ -107,7 +139,7 @@ export function spokenTexts(shown: TranscriptItem, items: readonly TranscriptIte
 /** One empty set for every message without voice memos, so a row that didn't change isn't built again. */
 const noTranscripts: Record<string, string> = Object.freeze({}) as Record<string, string>
 
-/** The words, and what screen readers say when that differs: they leave Hermes's faces out. */
+/** The words, and what screen readers say when that differs. */
 export interface WorkingWords {
   text: string
   spoken?: string
@@ -115,70 +147,9 @@ export interface WorkingWords {
   since?: number | null
 }
 
-export const typingWords = 'Typing…'
-
-/**
- * What the turn is doing, for a chat that shows no reply being written: a wait or the Bot's
- * reasoning first, then the kind of tool running, then the face and verb Hermes picked for this
- * model call.
- */
-export function workingWords(state: Pick<ThreadState, 'draft' | 'live' | 'items'> & { replyClock?: ThreadState['replyClock'] }): WorkingWords {
-  const words = workingActivity(state)
-  const since = state.replyClock?.began
-  return since === undefined ? words : { ...words, since }
-}
-
-function workingActivity(state: Pick<ThreadState, 'draft' | 'live' | 'items'>): WorkingWords {
-  if (state.draft !== '') return { text: typingWords }
-  const said = state.live.status ?? state.live.thought
-  if (said) return { text: said }
-  const last = state.items[state.items.length - 1]
-  if (last?.content.kind === 'activity') {
-    const step = last.content.steps.findLast((item) => item.state === 'running')
-    if (step) return { text: `${doing(step.name)}…` }
-  }
-  const mood = state.live.mood
-  if (mood) {
-    const verb = `${mood.verb}…`
-    return { text: [mood.face, verb].filter(Boolean).join(' '), spoken: verb }
-  }
-  return { text: 'Thinking…' }
-}
-
-/**
- * The part of a long conversation that's built. A conversation shows its newest messages and adds
- * earlier ones as you scroll up to them, so a chat of a few hundred opens at once.
- */
-export const windowFirst = 12
-export const windowPage = 30
-
-/** Where the shown items start. `firstId` is the earliest item shown (`null`: the newest page); `target` stays in view, such as one a search jumped to. */
-export function windowStart(items: readonly TranscriptItem[], firstId: number | null, target: number | null = null): number {
-  const newest = Math.max(items.length - windowFirst, 0)
-  let start = newest
-  if (firstId !== null) {
-    // Undo can remove the first item shown; the one after it takes its place.
-    const exact = items.findIndex((item) => item.id === firstId)
-    const after = items.findIndex((item) => item.id > firstId)
-    start = exact >= 0 ? exact : after >= 0 ? after : newest
-  }
-  if (target !== null) {
-    const index = items.findIndex((item) => item.id === target)
-    if (index >= 0) start = Math.min(start, index)
-  }
-  return start
-}
-
-/** The first item ID after adding `count` earlier items; `null` when there are none left to add. */
-export function showingEarlier(items: readonly TranscriptItem[], firstId: number | null, count = windowPage, target: number | null = null): number | null {
-  const start = windowStart(items, firstId, target)
-  if (start <= 0) return null
-  return items[Math.max(start - count, 0)].id
-}
-
-/** Back to the newest page, held there so messages arriving at the end don't push the top ones out from under the reader. */
-export function newestPage(items: readonly TranscriptItem[]): number | null {
-  return items.length === 0 ? null : items[Math.max(items.length - windowFirst, 0)].id
+/** What a running reply shows: "Typing" or "Working" (`replyWords`). */
+export function workingWords(state: Parameters<typeof replyWords>[0]): WorkingWords {
+  return replyWords(state)
 }
 
 /**

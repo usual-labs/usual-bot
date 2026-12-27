@@ -8,7 +8,7 @@ import * as Haptics from 'expo-haptics'
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { announce } from '@/components/announce'
-import type { MenuEntry } from '@/components/menu'
+import { type MenuEntry, tidy } from '@/components/menu'
 import { type MessageActions, messageMenu, moreReactions, quickReactions } from '@/features/thread/messageActions'
 import { dateText } from '@/features/thread/dateLabels'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
@@ -66,7 +66,7 @@ export function MessageSheet({ actions, held, close }: { actions: MessageActions
     close()
     setTimeout(run, afterSheet)
   }
-  const entries = messageMenu(actions, {
+  const state = {
     item,
     text,
     readsAloud: readingKey !== null,
@@ -75,7 +75,9 @@ export function MessageSheet({ actions, held, close }: { actions: MessageActions
     copy: () => void Clipboard.setStringAsync(text).then(() => announce('Copied')),
     readAloud: () => (isReading ? readAloudModel.stop() : readAloudModel.read(text, readingKey!)),
     pickReaction: () => undefined
-  }).filter((entry) => entry.kind !== 'sub')
+  }
+  // The sheet has reactions of its own.
+  const entries = tidy(messageMenu(actions, state, true).filter((entry) => entry.kind !== 'palette'))
   const copy = entries.findIndex((entry) => entry.kind === 'item' && entry.label === 'Copy')
   entries.splice(copy + 1, 0, { kind: 'item', label: 'Select Text', icon: icon('selection.pin.in.out'), onSelect: () => selectText(actions, held) })
   const groups: MenuEntry[][] = [[]]

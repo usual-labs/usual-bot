@@ -17,6 +17,8 @@ export const chatPreferenceKeys = {
   advancedView: 'advancedView',
   /** Off: a routine's result folds into one line you click to read (`RoutineLine`). */
   showsRoutineResults: 'showRoutineResults',
+  /** Off: a post on X a reply links to shows only as a link (`XPostCard`). */
+  showsXPosts: 'showXPosts',
   /** On: ⌘Return (Ctrl+Return off a Mac) sends and Return adds a line. The Mac's only. */
   commandReturnToSend: 'commandReturnToSend'
 } as const
@@ -35,6 +37,10 @@ export class ChatPreferences extends Observable {
 
   get showsRoutineResults(): boolean {
     return local.get(chatPreferenceKeys.showsRoutineResults) !== '0'
+  }
+
+  get showsXPosts(): boolean {
+    return local.get(chatPreferenceKeys.showsXPosts) !== '0'
   }
 
   get commandReturnToSend(): boolean {

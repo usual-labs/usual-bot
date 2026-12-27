@@ -37,7 +37,7 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
 ## Decisions
 
 - **Stack:** Vite, React, TypeScript, shadcn/ui (Radix, Tailwind 4, Lucide), and the chat libraries
-  Hermes's own web app uses (streamdown, shiki, use-stick-to-bottom, TanStack Virtual, cmdk, xterm,
+  Hermes's own web app uses (streamdown, shiki, TanStack Virtual, cmdk, xterm,
   noVNC, dnd-kit). Looking like the official app is fine; the tokens come from UsualUI's
   `Theme.swift`. Not Next.js: its route handlers can't take WebSocket upgrades. Not Cloudflare
   Workers for now: a Worker can't reach a tailnet or home-network gateway.

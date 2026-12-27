@@ -73,8 +73,8 @@ export function RoomMembersSheet({
           <div className="flex flex-col gap-1">
             {note && <p className="text-ink">{note}</p>}
             {others > 0 && <p>{others === 1 ? '1 member not listed here stays in the room.' : `${others} members not listed here stay in the room.`}</p>}
-            {lead !== null && <p>The lead stays while it leads. To remove it, choose another lead in Room Settings first.</p>}
-            <p>Messages stay. A Bot that joins reads the recent conversation when it first answers.</p>
+            {lead !== null && <p>To remove the lead, choose another in Room Settings first.</p>}
+            <p>Messages stay. A Bot that joins reads recent ones before it answers.</p>
           </div>
         }
       >

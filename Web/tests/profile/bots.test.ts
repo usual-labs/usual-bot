@@ -178,6 +178,8 @@ describe('making and changing Bots', () => {
     const model = new GatewayModel({ summary: { id: 'demo', name: 'Demo', address: 'https://hermes.example.com', signedIn: true }, isDemo: true })
     const made = await createBot(model, botName('Helper'), null, null)
     expect(made.canReply).toBe(true)
+    // Its chat takes a message at once: there's no gateway it could be connecting to.
+    expect(model.thread('helper').canSend).toBe(true)
     await renameBot(model, model.contact('helper')!, 'Helper Two')
     expect(model.contact('helper')!.name).toBe('Helper Two')
   })

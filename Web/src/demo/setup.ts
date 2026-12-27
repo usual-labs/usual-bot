@@ -9,14 +9,28 @@
 import { demoProviders } from '@/demo/profileUsage'
 import { registerDemo } from '@/demo/registry'
 import type { ChatThread } from '@/model/chat/ChatThread'
+import { type DemoPluginState, gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { demoMainBotSends } from '@/model/mainBot'
 import { modelSetup } from '@/model/setup/modelSetup'
 import { showModelSetupDemo } from '@/model/setup/modelSetupDemo'
+import { allBotsVoice, voiceBots } from '@/model/voice/allBotsVoice'
 
 type Step = [pause: number, type: string, payload: Record<string, unknown>]
 
+registerDemo((model) => {
+  // Atlas and Ops speak with Sonia; the others keep Hermes's Edge Aria.
+  const voice = allBotsVoice(model)
+  for (const { profile } of voiceBots(model).bots) {
+    const sonia = profile === 'atlas' || profile === 'ops'
+    voice.demoConfigs[profile] = { provider: 'edge', voices: { edge: sonia ? 'en-GB-SoniaNeural' : 'en-US-AriaNeural' }, stt: null }
+  }
+})
+
 registerDemo((model, context) => {
   showModelSetupDemo(modelSetup(model), demoProviders(context.now), context.flags.has('demo-no-model'))
+  const plugin = context.flags.get('demo-plugin')
+  if (plugin !== null) gatewayCheckup(model).showDemoPlugin(plugin as DemoPluginState)
+  else if (context.flags.has('demo-plugin-update')) gatewayCheckup(model).showDemoPlugin('update')
   // The Home main Bot runs commands on the gateway's computer, or in Docker.
   if (model.contacts.some((contact) => contact.id === 'default')) {
     model.thread('default').terminalBackend = context.flags.has('demo-sandbox') ? 'docker' : 'local'

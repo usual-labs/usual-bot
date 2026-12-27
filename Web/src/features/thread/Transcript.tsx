@@ -1,32 +1,43 @@
 /**
- * Port of UsualUI/Thread/ConversationScroll.swift, TranscriptWindow.swift, EdgeScrim.swift and the
+ * Port of UsualUI/Thread/ConversationScroll.swift, ConversationOpening.swift, EdgeScrim.swift and the
  * conversation half of TranscriptView.swift, for chats and rooms alike.
  *
- * Open at the newest message, then follow it until the reader scrolls away; a button then offers
- * the way back, with a dot when more came in. A jump (a search hit, or the message a chat was
- * marked unread from) shows its message instead, highlighted for a moment. Only the newest
- * messages are built; earlier ones are added as you scroll up to them, keeping your place.
+ * Opens at the first new message, or at the newest, then follows the end until the reader scrolls
+ * away; a button then offers the way back, with a count or a dot when more came in. A jump (a search
+ * hit, or the message a chat was marked unread from) shows its message instead, highlighted for a
+ * moment. Only part of the conversation is built (`TranscriptWindow`): its newest page, earlier
+ * messages a press at a time, and after a jump far up the ones around it.
  */
-import { ArrowDown } from 'lucide-react'
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useStickToBottom } from 'use-stick-to-bottom'
+import { ArrowDown, Reply } from 'lucide-react'
+import { type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
 import { RowBoundary } from '@/components/RowBoundary'
 import { useReducedMotion } from '@/features/shell/navigation'
+import { useShell } from '@/features/shell/ShellContext'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
+import { TranscriptWindow, windowPage, windowPress, type WindowRows } from '@/model/chat/transcriptWindow'
+import { watch } from '@/model/watch/watch'
 import { cn } from '@/lib/utils'
-import { dateLabels } from '@/features/thread/dateLabels'
 import { foundAnnouncement } from '@/features/thread/announcements'
 import { FindMarkBar } from '@/features/thread/ChatFindBars'
+import { useChatFinder } from '@/features/thread/chatFinder'
+import { useConversationScroll } from '@/features/thread/conversationScroll'
+import { dateLabels } from '@/features/thread/dateLabels'
+import { useFindMarks } from '@/features/thread/findMarks'
+import { LoadEarlier } from '@/features/thread/LoadEarlier'
+import { MessageActionsContext } from '@/features/thread/messageActions'
+import { useMessageSwipes } from '@/features/thread/messageSwipes'
 import { NewMessagesPill, useNewBelow } from '@/features/thread/NewMessagesPill'
-import { type Row, newestPage, showingEarlier, windowStart } from '@/features/thread/transcriptRows'
+import type { Row } from '@/features/thread/transcriptRows'
 
 export interface TranscriptProps {
   items: readonly TranscriptItem[]
-  /** A reloaded transcript numbers its items afresh, so it starts over at the newest message. */
+  /** A reloaded transcript numbers its items afresh, so it starts over. */
   load: number
-  /** The rows to show from `start`: `transcriptRows` with the conversation's cards and exchanges. */
-  rows: (start: number) => Row[]
+  /** The rows to show from `start`: `transcriptRows` with the conversation's cards and exchanges. `until` ends them short of the newest. */
+  rows: (start: number, until: number | null) => Row[]
+  /** Which items make a row of their own, for counting what's built. */
+  counts?: WindowRows
   /** One row's view. `dates` are the labels above the items that get one. */
   renderRow: (row: Row, dates: ReadonlyMap<number, string>) => ReactNode
   /** Which items count for date labels: tool lines hidden from the chat pass theirs to the next one shown. */
@@ -42,112 +53,161 @@ export interface TranscriptProps {
   sent: number
   /** How many messages others sent (Bots, room members, routines): counted in the pill while you read further up. */
   received?: number
+  /** A phone: the Bot's page or the room's details, which a flick to the left opens. */
+  onShowDetails?: () => void
   /** Before the first message: the banner, or the hello for an empty chat. */
   header?: ReactNode
   label: string
 }
 
-export function Transcript({ items, load, rows, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, header, label }: TranscriptProps) {
+/** The room over the row a chat opens at. */
+const openingMargin = 8
+/** Later messages are built once this little is left under what's shown. */
+const laterWithin = 800
+/** How long after a chat opens or loads its NEW line may still place it. */
+const openingLasts = 2000
+
+const everyRow: WindowRows = {}
+
+export function Transcript({ items, load, rows, counts = everyRow, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, onShowDetails, header, label }: TranscriptProps) {
   const reduced = useReducedMotion()
-  const stick = useStickToBottom({ initial: 'instant', resize: 'instant' })
-  const [firstId, setFirstId] = useState<number | null>(() => newestPage(items))
+  const { scroll, chrome } = useConversationScroll()
+  const { atEnd } = chrome
+  const { isPhone } = useShell()
+  const actions = useContext(MessageActionsContext)
+  const arrow = useMessageSwipes(() => (scroll.element && scroll.holds ? { scroller: scroll.element, content: scroll.holds } : null), {
+    isPhone,
+    reducedMotion: reduced,
+    reply: (id) => {
+      const item = items.find((each) => each.id === id)
+      if (item) actions?.reply(item)
+    },
+    showDetails: isPhone ? onShowDetails : undefined
+  })
+  const scroller = useMemo(() => ({ get current() { return scroll.element } }), [scroll])
+  useFindMarks(useChatFinder(), scroller)
+  const [built] = useState(() => {
+    const window = new TranscriptWindow()
+    window.reset(items)
+    return window
+  })
+  const [, rebuild] = useReducer((count: number) => count + 1, 0)
   const [highlighted, setHighlighted] = useState<number | null>(null)
-  /** The message a jump went to, kept in what's built after the jump is let go. */
-  const [kept, setKept] = useState<number | null>(null)
   const [hasNew, setHasNew] = useState(false)
-  const keep = useRef<{ height: number; top: number } | null>(null)
-  const topSentinel = useRef<HTMLDivElement>(null)
-  const start = windowStart(items, firstId, target ?? kept ?? newLine)
+  const [loadingEarlier, setLoadingEarlier] = useState(false)
+  /** The chat is still opening: its NEW line, once it's laid out, decides where. */
+  const opening = useRef(true)
+
+  // A reloaded transcript (or one emptied) starts over, before it's drawn: at its NEW line if you
+  // haven't moved the chat since it opened, otherwise at the newest page.
+  const empty = items.length === 0
+  const copy = `${load}|${empty}`
+  const copyBefore = useRef(copy)
+  if (copyBefore.current !== copy) {
+    copyBefore.current = copy
+    if (scroll.follower.moved) built.showNewest(items)
+    else {
+      built.reset(items)
+      opening.current = true
+    }
+    scroll.follower.follows = true
+  }
+
+  const start = built.start(items, newLine, counts)
+  const hasLater = built.hasLater(items)
+  scroll.follower.endIsBuilt = !hasLater
   const dates = dateLabels(datedItems)
 
-  // A reloaded transcript (or one emptied) starts over at the newest page.
-  const empty = items.length === 0
-  useEffect(() => {
-    setFirstId(newestPage(items))
-    setKept(null)
-    void stick.scrollToBottom('instant')
-    // Only a new load or a transcript emptying or filling starts over.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load, empty])
+  const toLatest = (smooth: boolean) => {
+    const replaced = built.needsNewestPage(items)
+    if (replaced) {
+      built.showNewest(items)
+      scroll.follower.endIsBuilt = true
+      rebuild()
+    }
+    scroll.toEnd(smooth && !replaced && !reduced)
+  }
+  const latest = useRef(toLatest)
+  latest.current = toLatest
 
-  // The conversation follows its end as the space under the header changes too: the message box
-  // grows with what floats above it (the goal, the queue), which would otherwise hide the newest lines.
-  const following = useRef(stick.isAtBottom)
-  following.current = stick.isAtBottom
-  const toEnd = useRef(stick.scrollToBottom)
-  toEnd.current = stick.scrollToBottom
+  // MARK: Where it opens
+
   useEffect(() => {
-    const scroller = stick.scrollRef.current
-    if (!scroller) return
-    let height = scroller.clientHeight
-    const observer = new ResizeObserver(() => {
-      if (scroller.clientHeight !== height && following.current) void toEnd.current('instant')
-      height = scroller.clientHeight
-    })
-    observer.observe(scroller)
-    return () => observer.disconnect()
-  }, [stick.scrollRef])
+    const timer = setTimeout(() => (opening.current = false), openingLasts)
+    return () => clearTimeout(timer)
+  }, [copy])
+  useLayoutEffect(() => {
+    if (!opening.current || newLine === null || target !== null || scroll.follower.moved) return
+    const line = scroll.element?.querySelector<HTMLElement>('[data-new-line]')
+    if (!line) return
+    opening.current = false
+    scroll.open(line, openingMargin)
+    watch('chat.opens', { at: scroll.follower.follows ? 'end' : 'line' })
+  })
+
+  // MARK: What's built
+
+  // Later messages come in as you scroll down from a jump far up.
+  scroll.onMove = () => {
+    if (!built.hasLater(items) || scroll.below > laterWithin) return
+    built.showLater(windowPage, items)
+    rebuild()
+  }
+
+  const loadEarlier = () => {
+    setLoadingEarlier(true)
+    // Drawn as loading first: building the rows holds the page a moment.
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        const began = performance.now()
+        scroll.leaveEnd()
+        built.showEarlier(windowPress, items, newLine, counts)
+        setLoadingEarlier(false)
+        requestAnimationFrame(() => watch('chat.earlier', { ms: Math.round(performance.now() - began), total: items.length }))
+      })
+    )
+  }
+
+  // MARK: What arrives
 
   // Your message brings the end back into view.
   const sentBefore = useRef(sent)
   useEffect(() => {
-    if (sent > sentBefore.current) void stick.scrollToBottom(reduced ? 'instant' : 'smooth')
+    if (sent > sentBefore.current) latest.current(true)
     sentBefore.current = sent
-  }, [sent, stick, reduced])
+  }, [sent])
 
   // Something arrived while you read further up: the way back gets a dot.
   const arrivalBefore = useRef(arrival)
   useEffect(() => {
-    if (arrival !== arrivalBefore.current && !stick.isAtBottom) setHasNew(true)
+    if (arrival !== arrivalBefore.current && !atEnd) setHasNew(true)
     arrivalBefore.current = arrival
-  }, [arrival, stick.isAtBottom])
+  }, [arrival, atEnd])
   useEffect(() => {
-    if (stick.isAtBottom) setHasNew(false)
-  }, [stick.isAtBottom])
+    if (atEnd) setHasNew(false)
+  }, [atEnd])
 
   // Messages from others that came in since you left the end, for the pill that counts them.
-  const newBelow = useNewBelow(received, load, stick.isAtBottom)
+  const newBelow = useNewBelow(received, load, atEnd)
 
-  // Earlier messages are added above as you near the top; your place stays where it was.
-  useEffect(() => {
-    const sentinel = topSentinel.current
-    const scroller = stick.scrollRef.current
-    if (!sentinel || !scroller || start <= 0) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return
-        const next = showingEarlier(items, firstId, undefined, target ?? kept ?? newLine)
-        if (next === null) return
-        keep.current = { height: scroller.scrollHeight, top: scroller.scrollTop }
-        setFirstId(next)
-      },
-      { root: scroller, rootMargin: '600px 0px 0px 0px' }
-    )
-    observer.observe(sentinel)
-    return () => observer.disconnect()
-  }, [items, firstId, start, target, kept, newLine, stick.scrollRef])
-
-  useLayoutEffect(() => {
-    const scroller = stick.scrollRef.current
-    const place = keep.current
-    if (!scroller || !place) return
-    keep.current = null
-    scroller.scrollTop = place.top + (scroller.scrollHeight - place.height)
-  }, [firstId, stick.scrollRef])
+  // MARK: Jumps
 
   // The jump: its message in the middle, highlighted, said to screen readers, then let go.
   const found = target !== null && items.some((item) => item.id === target)
+  if (found && target !== null) built.go(target, items, counts)
   useEffect(() => {
     if (target === null || !found) return
     const item = items.find((candidate) => candidate.id === target)
-    stick.stopScroll()
-    setKept(target)
+    opening.current = false
+    scroll.follower.moved = true
+    scroll.leaveEnd()
     setHighlighted(target)
+    rebuild()
     if (item) announce(foundAnnouncement(item))
     // After the row is built: letting go of the jump re-renders the conversation without it.
     const frame = requestAnimationFrame(() => {
-      const element = stick.scrollRef.current?.querySelector<HTMLElement>(`[data-row-id="${target}"]`)
-      element?.scrollIntoView({ block: 'center', behavior: 'instant' })
+      const element = scroll.element?.querySelector<HTMLElement>(`[data-row-id="${target}"]`)
+      if (element) scroll.center(element)
       onJumped()
     })
     return () => cancelAnimationFrame(frame)
@@ -160,19 +220,30 @@ export function Transcript({ items, load, rows, renderRow, datedItems, newLine, 
     return () => clearTimeout(timer)
   }, [highlighted])
 
-  const shown = rows(start)
+  const from = found ? built.start(items, newLine, counts) : start
+  const later = found ? built.hasLater(items) : hasLater
+  const shown = rows(from, later ? built.end(items) : null)
   return (
     <div className="relative h-full min-h-0">
-      <div ref={stick.scrollRef} role="log" aria-label={label} aria-live="off" tabIndex={-1} className="thin-scroll h-full overflow-x-hidden overflow-y-auto outline-none [overflow-anchor:none]">
-        <div ref={stick.contentRef} className="mx-auto flex w-full max-w-(--column-max) flex-col gap-4 px-4 pt-4 pb-6 max-[699.98px]:px-3">
-          <div ref={topSentinel} aria-hidden="true" className="h-px" />
-          {start === 0 && header}
+      <div
+        ref={scroll.setScroller}
+        role="log"
+        aria-label={label}
+        aria-live="off"
+        tabIndex={-1}
+        className="group/conversation thin-scroll h-full overflow-x-hidden overflow-y-auto overscroll-x-contain outline-none [overflow-anchor:none]"
+      >
+        <div ref={scroll.setContent} className="relative mx-auto flex w-full max-w-(--column-max) flex-col gap-3 px-4 pt-4 pb-6 max-[699.98px]:gap-4 max-[699.98px]:px-3">
+          <div ref={arrow} hidden aria-hidden="true" className="group/arrow absolute z-0 flex size-8 items-center justify-center text-secondary-ink data-armed:text-ink [&[hidden]]:hidden">
+            <Reply className="size-[15px]" strokeWidth={2.5} />
+          </div>
+          {from === 0 ? header : <LoadEarlier loading={loadingEarlier} onLoad={loadEarlier} />}
           {shown.map((row) => {
             const id = row.kind === 'item' || row.kind === 'exchange' ? row.id : null
             // An exchange folded into one line gets the NEW line when it holds that message.
             const lineAbove = newLine !== null && (row.kind === 'exchange' ? items.slice(row.exchange.start, row.exchange.end).some((item) => item.id === newLine) : id === newLine)
             return (
-              <div key={row.id} data-row-id={id ?? undefined} className={cn('relative flex flex-col gap-2', id !== null && highlighted === id && 'found-row')}>
+              <div key={row.id} data-row="" data-row-id={id ?? undefined} className={cn('relative flex flex-col gap-2 empty:hidden', id !== null && highlighted === id && 'found-row')}>
                 {row.kind === 'item' && <FindMarkBar item={row.id} />}
                 {lineAbove && <NewMessagesLine />}
                 <RowBoundary>{renderRow(row, dates)}</RowBoundary>
@@ -183,11 +254,11 @@ export function Transcript({ items, load, rows, renderRow, datedItems, newLine, 
       </div>
       <div aria-hidden="true" className="edge-scrim-top pointer-events-none absolute inset-x-0 top-0 h-4" />
       {/* Above the fade behind the bars and the message box. */}
-      {!stick.isAtBottom && newBelow.count > 0 && (
+      {chrome.isAway && newBelow.count > 0 && (
         <div className="pointer-events-none absolute inset-x-0 bottom-7 flex justify-center">
           <NewMessagesPill
             count={newBelow.count}
-            onJump={() => void stick.scrollToBottom(reduced ? 'instant' : 'smooth')}
+            onJump={() => toLatest(true)}
             onDismiss={() => {
               newBelow.dismiss()
               setHasNew(false)
@@ -195,14 +266,14 @@ export function Transcript({ items, load, rows, renderRow, datedItems, newLine, 
           />
         </div>
       )}
-      {!stick.isAtBottom && newBelow.count === 0 && (
+      {chrome.isAway && newBelow.count === 0 && (
         <div className="pointer-events-none absolute inset-x-0 bottom-7 flex justify-center">
           <button
             type="button"
             aria-label="Jump to latest message"
             aria-description={hasNew ? 'New messages' : undefined}
             title="Jump to latest message"
-            onClick={() => void stick.scrollToBottom(reduced ? 'instant' : 'smooth')}
+            onClick={() => toLatest(true)}
             className="pointer-events-auto relative flex size-9 cursor-pointer items-center justify-center rounded-full bg-floating text-ink shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <ArrowDown className="size-4" aria-hidden="true" />
@@ -217,7 +288,7 @@ export function Transcript({ items, load, rows, renderRow, datedItems, newLine, 
 /** The NEW line above the first reply you hadn't read when you opened the chat or room. */
 export function NewMessagesLine() {
   return (
-    <div role="heading" aria-level={3} aria-label="New messages" className="flex items-center gap-3 pt-2">
+    <div data-new-line="" role="heading" aria-level={3} aria-label="New messages" className="flex items-center gap-3 pt-2">
       <span className="h-px flex-1 bg-new-line/60" />
       <span aria-hidden="true" className="text-[12px] font-semibold tracking-[0.6px] text-new-line uppercase">
         New

@@ -74,7 +74,7 @@ function foldCharacter(character: string): string {
   return folded
 }
 
-function foldMapped(text: string): Folded {
+export function foldMapped(text: string): Folded {
   let folded = ''
   const starts: number[] = []
   const ends: number[] = []

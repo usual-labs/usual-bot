@@ -7,20 +7,20 @@ import type { ConnectionTarget } from '@/model/apps/connectionTarget'
 import { type ConnectionCard, connectionOffer, isList } from '@/model/chat/connectionRequest'
 import type { ApprovalChoice, ClarifyPrompt, SecretPrompt, VaultPrompt } from '@/model/chat/prompts'
 
-export const approvalTitles: Record<ApprovalChoice, string> = { once: 'Allow once', session: 'Allow in this chat', always: 'Always allow', deny: 'Don’t allow' }
+export const approvalTitles: Record<ApprovalChoice, string> = { once: 'Allow Once', session: 'Allow in This Chat', always: 'Always Allow', deny: 'Don’t Allow' }
 
 /** What a choice covers, from Hermes. On a folder or site, `once` lasts until the sandbox is switched off and `always` saves the rule. */
 export function approvalExplanation(choice: ApprovalChoice, kind: ApprovalKind, agentName: string): string {
   const command = kind === 'command'
   switch (choice) {
     case 'once':
-      return command ? 'Runs this command this time only.' : 'Allows it until the sandbox is switched off.'
+      return command ? 'This time only.' : 'Until the sandbox is switched off.'
     case 'session':
-      return command ? 'Allows commands like this one for the rest of this chat.' : 'Allows it for the rest of this chat.'
+      return command ? 'Commands like this one, in this chat.' : 'For this chat.'
     case 'always':
-      return command ? `Allows commands like this one in every chat with ${agentName}, from now on.` : `Saves it as a rule for ${agentName}, from now on.`
+      return command ? `Every chat with ${agentName}, from now on.` : `Saved as a rule for ${agentName}.`
     case 'deny':
-      return `Doesn’t run it. ${agentName} is told and carries on.`
+      return `Skips it. ${agentName} is told and carries on.`
   }
 }
 
@@ -29,11 +29,11 @@ export function approvalScope(choice: ApprovalChoice, kind: ApprovalKind, agentN
   const command = kind === 'command'
   switch (choice) {
     case 'session':
-      return command ? '“Allow in this chat” covers commands like this one until the chat ends.' : '“Allow in this chat” covers it until the chat ends.'
+      return 'Allow in This Chat: commands like this one.'
     case 'always':
-      return command ? `“Always allow” covers commands like this one in every chat with ${agentName}.` : `“Always allow” saves it as a rule for ${agentName}.`
+      return command ? `Always Allow: every chat with ${agentName}, from now on.` : `Always Allow: saved as a rule for ${agentName}.`
     case 'once':
-      return command ? null : '“Allow once” lasts until the sandbox is switched off.'
+      return command ? null : 'Allow Once: until the sandbox is switched off.'
     default:
       return null
   }
@@ -79,11 +79,11 @@ export function vaultTitle(prompt: VaultPrompt, agentName: string): string {
 export function vaultNote(prompt: VaultPrompt, agentName: string): string {
   switch (prompt.prompt.kind) {
     case 'unlock':
-      return `It stays unlocked for this session. ${agentName} never sees the master password.`
+      return `It stays unlocked for this session. ${agentName} never sees the password.`
     case 'saveLogin':
-      return `It’s saved in the vault and filled in here. ${agentName} never sees the password.`
+      return `Saved in the vault. ${agentName} never sees the password.`
     case 'code':
-      return prompt.prompt.hint ?? 'The code you got by phone, email or app goes straight into the page.'
+      return prompt.prompt.hint ?? 'The code goes straight into the page.'
   }
 }
 
@@ -103,11 +103,11 @@ export function connectTitle(card: ConnectionCard, agentName: string): string {
 }
 
 /** Where you sign in, and who keeps it. */
-export function connectNote(card: ConnectionCard, agentName: string): string {
+export function connectNote(card: ConnectionCard): string {
   const first = card.request.targets.find((target) => target.instructions)?.instructions
   if (first) return first
-  if (card.request.targets.every((target) => target.kind === 'mcp')) return `You sign in on the app’s own page. Hermes keeps the sign-in on your gateway for ${agentName}.`
-  return `You sign in on the app’s own page. Hermes keeps the account in your Nous Portal for ${agentName}.`
+  if (card.request.targets.every((target) => target.kind === 'mcp')) return 'You sign in on its own page. The sign-in stays on your gateway.'
+  return 'You sign in on its own page. The account stays in your Nous Portal.'
 }
 
 /** Where one app is at. */
@@ -116,7 +116,7 @@ export function connectStatus(target: ConnectionTarget, isOpened: boolean): stri
     case 'connected':
       return 'Connected'
     case 'skipped':
-      return 'Not now'
+      return 'Not Now'
     case 'not_connected':
       return 'Not connected'
     case 'failed':
@@ -129,7 +129,7 @@ export function connectStatus(target: ConnectionTarget, isOpened: boolean): stri
       if (offer.kind === 'elsewhere') return target.needsCredentials ? 'Needs details typed in. Set it up in the Hermes app.' : 'Set this up in the Hermes app.'
       // An MCP install or switch-on works on the gateway; a sign-in waits for its page.
       if (offer.kind === 'preparing') return target.kind === 'mcp' && target.action !== 'authorize' ? 'Connecting…' : 'Getting the sign-in page…'
-      if (offer.kind === 'signIn' && isOpened) return 'Waiting for you to finish signing in…'
+      if (offer.kind === 'signIn' && isOpened) return 'Waiting for you to sign in…'
       return target.detail ?? null
     }
   }

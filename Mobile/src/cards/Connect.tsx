@@ -57,7 +57,7 @@ export function Connect({ card, thread, name }: { card: ConnectionCard; thread: 
               </View>
             ))}
           </View>
-          <Words tone="secondary">{connectNote(card, name)}</Words>
+          <Words tone="secondary">{connectNote(card)}</Words>
         </>
       )}
       {!canAnswer && <Reconnecting />}

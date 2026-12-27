@@ -17,6 +17,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { Observable } from '@/model/observable'
 import { Disconnected, escapePart, type HTTPSource } from '@/model/profile/http'
 import { routineGroups } from '@/model/routines/groups'
+import { sessionsReads } from '@/model/gateway/sessionsChanged'
 import { InboxChat } from '@/model/routines/inboxChat'
 import { parseStoredMessage } from '@/model/routines/run'
 
@@ -166,6 +167,8 @@ export class RoutineInbox extends Observable {
   private pending = new Map<string, boolean>()
   private reading: Promise<void> | null = null
   private again = false
+  /** What a read still has to list, with what was asked for while one was under way. */
+  private queued: { profiles: string[]; full: boolean } | null = null
   private generation = 0
 
   constructor(public backend: InboxBackend) {
@@ -181,9 +184,18 @@ export class RoutineInbox extends Observable {
     return this.results.filter((result) => result.unread).length
   }
 
-  /** Reads every profile's Inbox, one at a time. A read already under way reads once more after. */
-  async refresh(wanted: string[]): Promise<void> {
-    this.readAt = Date.now()
+  /**
+   * Reads `wanted`'s Inboxes, one at a time. A full read replaces every Bot's results; one that isn't
+   * (`full` false) keeps the Bots it didn't list, and doesn't put off the next full one. A read
+   * already under way lists these once it finishes.
+   */
+  async refresh(wanted: string[], full = true): Promise<void> {
+    if (full) {
+      this.readAt = Date.now()
+      this.queued = { full: true, profiles: wanted }
+    } else if (!this.queued?.full) {
+      this.queued = { full: false, profiles: [...new Set([...(this.queued?.profiles ?? []), ...wanted])] }
+    }
     if (this.reading) {
       this.again = true
       return this.reading
@@ -192,7 +204,9 @@ export class RoutineInbox extends Observable {
     const task = (async () => {
       do {
         this.again = false
-        await this.read(wanted, generation)
+        const { profiles, full: replacing } = this.queued ?? { profiles: wanted, full }
+        this.queued = null
+        await this.read(profiles, replacing, generation)
       } while (this.again && this.generation === generation)
     })()
     this.reading = task
@@ -203,9 +217,9 @@ export class RoutineInbox extends Observable {
     }
   }
 
-  private async read(wanted: string[], generation: number) {
-    const found: InboxResult[] = []
-    const answered = new Set<string>()
+  private async read(wanted: string[], full: boolean, generation: number) {
+    const found: InboxResult[] = full ? [] : this.results.filter((result) => !wanted.includes(result.profile))
+    const answered = new Set<string>(full ? [] : [...this.profiles].filter((profile) => !wanted.includes(profile)))
     let failure: unknown = null
     for (const profile of wanted) {
       try {
@@ -333,11 +347,14 @@ export function routineInbox(model: GatewayModel): RoutineInbox {
   return inbox
 }
 
-/** Reads every Bot's Inbox now, and tells each Bot's routines whether it has one. */
-export async function refreshInbox(model: GatewayModel) {
+/** Reads every Bot's Inbox now, or only `named` ones', and tells each Bot's routines whether it has one. */
+export async function refreshInbox(model: GatewayModel, named: ReadonlySet<string> | null = null) {
   const inbox = routineInbox(model)
   const groups = routineGroups(model)
-  await inbox.refresh(groups.map((group) => group.list.profile))
+  const profiles = groups.map((group) => group.list.profile).filter((profile) => named === null || named.has(profile))
+  // A profile not listed yet waits for a full read.
+  if (named !== null && profiles.length === 0) return
+  await inbox.refresh(profiles, named === null)
   for (const group of groups) group.list.offersInbox = inbox.profiles.has(group.list.profile)
 }
 
@@ -347,11 +364,17 @@ export async function refreshInbox(model: GatewayModel) {
 attachToGateways((model) => {
   const inbox = routineInbox(model)
   let soon: ReturnType<typeof setTimeout> | null = null
-  const readSoon = (delay: number) => {
-    if (soon !== null) return
+  let named: Set<string> | null = null
+  // Changes that arrive while the read waits join it. `profiles` is null for every Bot.
+  const readSoon = (delay: number, profiles: Set<string> | null = null) => {
+    if (soon !== null) {
+      named = named && profiles ? new Set([...named, ...profiles]) : null
+      return
+    }
+    named = profiles
     soon = setTimeout(() => {
       soon = null
-      void refreshInbox(model)
+      void refreshInbox(model, named)
     }, delay)
   }
   const offRoster = model.events.on('rosterRead', () => {
@@ -360,7 +383,10 @@ attachToGateways((model) => {
   })
   const offEvent = model.events.on('event', (event) => {
     if (inbox.route(event)) return
-    if ((event.type as string) === 'sessions.changed') readSoon(1500)
+    if ((event.type as string) !== 'sessions.changed') return
+    const reads = sessionsReads(event.payload, [...model.contacts, ...model.hiddenBots].filter((contact) => contact.kind === 'agent'))
+    if (reads === null) readSoon(1500)
+    else if (reads.inboxProfiles.size > 0) readSoon(1500, reads.inboxProfiles)
   })
   // The link came back: a reply's session has to attach again.
   const offOnline = model.events.on('online', () => inbox.detach())

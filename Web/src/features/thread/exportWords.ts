@@ -21,5 +21,5 @@ export function keepFormat(format: ChatExportFormat) {
 }
 
 export function secretsNote(hides: boolean): string {
-  return hides ? 'Hermes masks the keys, tokens and passwords it recognises. Read the file before you share it: it may miss some.' : 'The file has everything in the chat, keys and passwords included.'
+  return hides ? 'Hermes hides the keys and passwords it spots, but may miss some. Read the file before you share it.' : 'The file has everything in the chat, keys and passwords included.'
 }

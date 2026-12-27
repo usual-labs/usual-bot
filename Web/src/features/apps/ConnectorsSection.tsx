@@ -35,7 +35,7 @@ export function ConnectorsSection({ list: shared, agentName }: { list: Connector
   return (
     <ProfileSection
       title="Connected accounts"
-      footer={`These sign in through your Nous Portal account, which Hermes uses for ${agentName}. ${agentName} can also ask to connect one from the chat.`}
+      footer={`Signed in through your Nous Portal. ${agentName} can also ask to connect one in chat.`}
     >
       {list.connectors.length === 0 && <ProfileNote>No apps to connect yet.</ProfileNote>}
       {list.connectors.map((connector) => (
@@ -55,7 +55,7 @@ function ConnectorRow({ connector, list }: { connector: Connector; list: Connect
     connecting?.kind === 'starting'
       ? 'Getting the sign-in page…'
       : connecting?.kind === 'waiting'
-        ? 'Waiting for you to finish signing in…'
+        ? 'Waiting for you to sign in…'
         : connecting?.kind === 'failed'
           ? connecting.message
           : connector.isConnected
@@ -103,7 +103,7 @@ function ConnectorRow({ connector, list }: { connector: Connector; list: Connect
         <AlertDialogContent className="bg-floating">
           <AlertDialogHeader>
             <AlertDialogTitle>Disconnect {connector.name}?</AlertDialogTitle>
-            <AlertDialogDescription>The account is removed from your Nous Portal, so every Bot that uses it loses it.</AlertDialogDescription>
+            <AlertDialogDescription>It’s removed from your Nous Portal, so every Bot loses it.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

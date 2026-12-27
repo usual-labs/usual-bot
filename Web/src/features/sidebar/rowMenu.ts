@@ -109,7 +109,7 @@ function snoozeEntries({ gateway, contact }: RowMenuContext): MenuEntry[] {
     return [
       {
         kind: 'item',
-        label: 'Bring Back Now',
+        label: 'Bring Back',
         icon: Sunrise,
         onSelect: () => {
           snoozes.wake(contact.id)

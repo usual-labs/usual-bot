@@ -29,14 +29,18 @@ import { useShell } from '@/features/shell/ShellContext'
 import { useShortcut } from '@/features/shell/useShortcuts'
 import { usePlanLimitShown } from '@/features/usage/dismissedLimits'
 import { PlanLimitNotice } from '@/features/usage/PlanLimits'
+import { CallTray } from '@/features/voice/CallTray'
+import { currentCall } from '@/features/voice/currentCall'
 import { cn } from '@/lib/utils'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { isPasted } from '@/model/chat/pastedText'
 import { needsConfirmation } from '@/model/chat/threadEdit'
+import { isRestartCommand } from '@/model/chat/threadRestart'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { Contact } from '@/model/contact'
 import type { DraftEntry } from '@/model/drafts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useModel } from '@/model/observable'
 import { useDraft, useGateway, useThread } from '@/model/react'
 import { roomIdOf } from '@/model/rooms/room'
 import { chatWarningText } from '@/model/usage/planLimit'
@@ -86,6 +90,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
   // Which bars show can follow the view (branches are the Advanced view's).
   useChatPreferences()
   const composer = useComposerState(gateway.id, contact.id)
+  const call = useModel(currentCall)
   const agentName = contact.name
   const edited = composer.editing === null ? null : (thread.state.items.find((item) => item.id === composer.editing) ?? null)
   const running = thread.state.isRunning
@@ -111,14 +116,14 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
   const send = (text: string) => {
     if (!edited) {
       composer.stopEditing()
-      return thread.send(text)
+      return thread.sendFromBox(text)
     }
     const cost = thread.canRewind ? thread.rewindCost(edited) : null
     if (!cost) {
       if (edited.id === thread.lastSent?.id) {
         // A reply that started meanwhile can't be undone under it; the text goes as a new message.
         composer.stopEditing()
-        thread.send(text)
+        thread.sendFromBox(text)
       } else {
         // Steering the reply with words meant for an earlier point would make no sense: the edit
         // waits, and the box says for what.
@@ -139,7 +144,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
   const approval = thread.approvals[0]
   const placeholder = composerPlaceholder(thread, agentName)
   // With a goal at work, the box's Stop ends only the reply: the goal bar's Stop Goal ends the goal.
-  const stopLabel = thread.goalPhase === 'working' ? 'Stop this reply. The goal carries on.' : `Stop ${agentName}`
+  const stopLabel = thread.goalPhase === 'working' ? 'Stop the reply, not the goal' : `Stop ${agentName}`
   // Offline or reconnecting, a message waits in the chat and goes once it's back (`threadOutbox.ts`).
   const cantSend = thread.canSend || thread.canHold ? null : `${agentName}’s chat is reconnecting. What you wrote stays here; send it once it’s back.`
   const warning = thread.planLimitWarning
@@ -175,7 +180,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
         // Long pastes alone go as their text, which can wait (`pastesGoAsText`).
         // Files go up to the gateway before their message, so they can't wait with it, nor go ahead of what does.
         <p className="px-3.5 text-[12px] text-secondary-ink">
-          {thread.canHold ? 'Files can’t wait to send. They stay here until you’re connected.' : 'Files go once the messages waiting in the chat have sent.'}
+          {thread.canHold ? 'Files stay here until you’re connected.' : 'Files go after the queued messages.'}
         </p>
       )}
       <MessageBox
@@ -205,12 +210,13 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
         editing={edited ? { label: editLabel(thread, edited), stop: () => composer.stopEditing() } : null}
         startCall={thread.isAttached ? () => shell.startCall(contact.id) : null}
         inCall={shell.calling !== null}
+        tray={call.session && call.contactId === contact.id ? <CallTray key={call.contactId} session={call.session} contact={contact} phone={shell.isPhone} onEnd={shell.endCall} /> : null}
         transcriptionContactId={contact.id}
         commands={{ list: thread.commands, load: () => void thread.loadCommands() }}
         prefill={{ text: thread.prefill, take: () => (thread.prefill = null), ahead: !editing }}
-        opensForTyping
+        isChat
         // An edit replaces the message and what follows it; it isn't one to queue.
-        queue={thread.canQueue && !editing ? (text) => thread.enqueue(text) : null}
+        queue={thread.canQueue && !editing ? (text) => (isRestartCommand(text) ? thread.sendFromBox(text) : thread.enqueue(text)) : null}
         send={send}
         stop={() => thread.stop()}
         focusRequests={composer.focusRequests}

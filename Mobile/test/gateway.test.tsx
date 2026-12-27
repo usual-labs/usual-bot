@@ -43,7 +43,7 @@ it('signs in, and answers what a Bot asks before it runs a command', async () =>
   await waitFor(() => expect(gateway.called('session.resume')).toHaveLength(1))
   await fireEvent.changeText(box, 'Clean up')
   await fireEvent.press(await screen.findByLabelText('Send'))
-  await fireEvent.press(await screen.findByText('Don’t allow'))
+  await fireEvent.press(await screen.findByText('Don’t Allow'))
   await waitFor(() => expect(gateway.called('approval.respond')).toHaveLength(1))
   expect(gateway.called('approval.respond')[0]!.params).toEqual(recorded('approval.respond'))
   expect(await screen.findByText(/APPROVED_DONE/)).toBeTruthy()

@@ -51,11 +51,11 @@ export function opensFiles(room: RoomThread): boolean {
 
 /** Why `files` can't go with a message, in the room's words; `null` when they can. */
 export function filesProblem(files: Attachment[]): string | null {
-  if (files.length > maxRoomFiles) return `A room message takes up to ${maxRoomFiles} files. Remove some and send again.`
+  if (files.length > maxRoomFiles) return `A message takes up to ${maxRoomFiles} files. Remove some.`
   const large = files.find((file) => file.data.size > maxRoomFileBytes)
-  if (large) return `“${large.name}” is over the room’s 15 MB limit for a file.`
+  if (large) return `“${large.name}” is over the 15 MB limit.`
   if (files.reduce((total, file) => total + file.data.size, 0) > maxRoomMessageBytes) {
-    return 'These files come to more than the room’s 25 MB for one message. Send them in parts.'
+    return 'Together these are over 25 MB. Send them in parts.'
   }
   return null
 }
@@ -83,6 +83,7 @@ export async function sendWithFiles(room: RoomThread, text: string, files: Attac
   if (!room.canSend || !takesFiles(room) || !link) return false
   const cache = cacheOf(room)
   const clientId = uuid().toLowerCase()
+  room.noteSent()
   room.pending = [...room.pending, { id: clientId, text: words, eventId: userEventId(clientId), files: files.map((file) => file.name) }]
   room.update()
   try {
@@ -102,7 +103,7 @@ export async function sendWithFiles(room: RoomThread, text: string, files: Attac
     return true
   } catch (error) {
     room.pending = room.pending.filter((message) => message.id !== clientId)
-    room.addNotice(`Your message and its files didn’t send, so they’re still in the message box: ${describeError(error)}`)
+    room.addNotice(`Didn’t send. It’s back in the message box: ${describeError(error)}`)
     return false
   }
 }
@@ -178,7 +179,7 @@ export function keepRoomFile(room: RoomThread, attachmentId: string, data: Blob 
   cacheOf(room).downloaded.set(attachmentId, data)
 }
 
-/** The demo has no gateway: your message shows at once, files and all, and nobody answers. */
+/** The demo has no gateway: your message shows at once, files and all, and the lead answers. */
 export async function postSample(room: RoomThread, text: string, files: Attachment[]) {
   const eventId = `demo-${uuid().toLowerCase()}`
   const cache = cacheOf(room)
@@ -199,5 +200,21 @@ export async function postSample(room: RoomThread, text: string, files: Attachme
     created_at: Date.now() / 1000
   })
   if (event) room.state.apply([event])
+  room.noteSent()
+  const member = room.settings?.leadId ?? room.state.members[0]?.id ?? 'forge'
+  const reply = parseRoomEvent({
+    seq: room.cursor + 1,
+    event_id: `demo-reply-${eventId}`,
+    kind: 'message.member',
+    actor: { kind: 'member', id: member },
+    payload: {
+      text: 'Got it. Staging is still waiting on your OK for the migration, and nothing else has moved.',
+      thread_id: eventId,
+      member_id: member,
+      discussion_event_id: eventId
+    },
+    created_at: Date.now() / 1000
+  })
+  if (reply) room.state.apply([reply])
   room.update()
 }

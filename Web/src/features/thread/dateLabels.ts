@@ -12,10 +12,6 @@ function sameDay(lhs: Date, rhs: Date): boolean {
   return lhs.getFullYear() === rhs.getFullYear() && lhs.getMonth() === rhs.getMonth() && lhs.getDate() === rhs.getDate()
 }
 
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
-}
-
 /**
  * The label to show above each item that gets one, by item ID. Items with no date are passed over,
  * so an old cache without dates shows none.
@@ -38,14 +34,11 @@ export function timeOf(date: Date | number, locale?: string): string {
   return new Date(date).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
 }
 
-/** "Today 12:27 PM", "Yesterday 9:05 AM", "Monday 4:10 PM", "Oct 12, 4:10 PM", or with the year once it's another year's. */
+/** "Today 12:27 PM", "Yesterday 9:05 AM", and anything older by its date: "Fri, Dec 18, 6:51 PM", with the year once it's another year's. */
 export function dateText(date: Date, now = new Date(), locale?: string): string {
   const time = timeOf(date, locale)
   if (sameDay(date, now)) return `Today ${time}`
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
-  if (sameDay(date, yesterday)) return `Yesterday ${time}`
-  const days = Math.round((startOfDay(now).getTime() - startOfDay(date).getTime()) / 86_400_000)
-  if (days > 0 && days < 7) return `${date.toLocaleDateString(locale, { weekday: 'long' })} ${time}`
-  if (date.getFullYear() === now.getFullYear()) return date.toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-  return date.toLocaleString(locale, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  if (sameDay(date, new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return `Yesterday ${time}`
+  const year = date.getFullYear() === now.getFullYear() ? undefined : 'numeric'
+  return `${date.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric', year })}, ${time}`
 }

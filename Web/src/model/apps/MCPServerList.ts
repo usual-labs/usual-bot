@@ -294,7 +294,7 @@ export class MCPServerList extends Observable {
       }
     }
     this.notice = null
-    this.problem = `“${name}” didn’t show up. The gateway may still be fetching it, or it failed there.`
+    this.problem = `“${name}” didn’t show up. It may still be loading, or it failed.`
     this.changed()
   }
 

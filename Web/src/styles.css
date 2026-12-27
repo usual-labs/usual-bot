@@ -30,11 +30,24 @@
   --new-pill: #1f5fd6;
   --danger: #b42318;
   --online: #1fa971;
+  /* The message box (Theme.boxEdge) and its round buttons; the call tray's open settings, End and grey voice (CallTrayParts.swift). */
+  --box-edge: #d9d9d9;
+  --box-button: #ebebeb;
+  --box-button-selected: #b6b6b6;
+  /* ✕ and Stop while you dictate (Theme.takeButton). */
+  --take-button: #cacad0;
+  --call-end: #b42318;
+  --tray-grey: #5c5c5c;
   /* A merged pull request or a done issue, and one in progress (TrackedLinkChip.swift, Theme.updateDot). */
   --merged: #8250df;
   --update-dot: #e09b00;
   --found-fill: #fff3bf;
   --found-border: #f2c94c;
+  /* Find's phrase in the message shown, and in the others (Theme.findCurrent, findMatch). */
+  --find-current: #ffc21a;
+  --find-match: rgb(255 194 26 / 0.35);
+  /* An open pull request's icon beside a link, where `--online` is too light for its size (InlineLinkDisplay.swift). */
+  --open-link: #1a7f37;
   /* Settings › Usage: the chart's three kinds of tokens, a palette checked for colour blindness (UsageParts.swift). */
   --usage-reused: #2a78d6;
   --usage-fresh: #eb6834;
@@ -77,7 +90,7 @@
   --radius-bubble-joined: 6px;
   --radius-card: 20px;
   --bubble-max: 560px;
-  --column-max: 960px;
+  --column-max: 768px;
   --shadow-float: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
 }
 
@@ -100,10 +113,18 @@
   --new-line: #5b95f5;
   --new-pill: #2f6fe4;
   --danger: #f97066;
+  --box-edge: #3a3a3a;
+  --box-button: #323232;
+  --box-button-selected: #4a4a4a;
+  --take-button: #666666;
+  --tray-grey: #8a8a8a;
   --merged: #a371f7;
   --update-dot: #f5c36b;
   --found-fill: #3d3410;
   --found-border: #8a7320;
+  --find-current: #f5c542;
+  --find-match: rgb(245 197 66 / 0.18);
+  --open-link: #1fa971;
   --usage-reused: #3987e5;
   --usage-fresh: #d95926;
   --usage-written: #199e70;
@@ -164,10 +185,17 @@
   --color-new-pill: var(--new-pill);
   --color-danger: var(--danger);
   --color-online: var(--online);
+  --color-box-edge: var(--box-edge);
+  --color-box-button: var(--box-button);
+  --color-box-button-selected: var(--box-button-selected);
+  --color-take-button: var(--take-button);
+  --color-call-end: var(--call-end);
+  --color-tray-grey: var(--tray-grey);
   --color-merged: var(--merged);
   --color-update-dot: var(--update-dot);
   --color-found-fill: var(--found-fill);
   --color-found-border: var(--found-border);
+  --color-open-link: var(--open-link);
   --color-usage-reused: var(--usage-reused);
   --color-usage-fresh: var(--usage-fresh);
   --color-usage-written: var(--usage-written);

@@ -12,11 +12,8 @@ function LeadingActions({ children }: { children: ReactNode }) {
 /** Words for a reply that didn't finish. */
 export function retryWording(agentName: string | null, canRetry: boolean, othersBusy: boolean): { title: string; detail: string } {
   const title = agentName ? `${agentName}’s reply didn’t finish` : 'A reply didn’t finish'
-  if (!canRetry) {
-    const who = agentName ?? 'the Bot'
-    return { title, detail: `Hermes can’t tell whether ${who} finished, so it can’t try again. Dismiss it to carry on.` }
-  }
-  const work = `${agentName ?? 'The Bot'} may have done part of the work, so trying again can repeat it.`
+  if (!canRetry) return { title, detail: 'This may not have finished. Dismiss it to carry on.' }
+  const work = 'Trying again can repeat work it already did.'
   return { title, detail: othersBusy ? `${work} Dismiss also stops the replies still running or waiting in this room.` : work }
 }
 
@@ -49,9 +46,9 @@ export function RetryCard({ agentName, canRetry, othersBusy, onRetry, onDismiss 
 export function pauseDetail(limit: PausedDiscussion['limit'], left: number): string {
   const why =
     limit === 'rounds'
-      ? 'Hermes stops a discussion after a few rounds of Bots replying to each other, so they don’t go round in circles.'
-      : 'Hermes stops a discussion after a number of replies to one message, so the Bots don’t go round in circles.'
-  return `${why} ${left === 1 ? 'Continue gives them as many again, for the last time.' : 'Continue gives them as many again.'}`
+      ? 'They pause after a few rounds.'
+      : 'They pause after a set number of replies.'
+  return `${why} ${left === 1 ? 'Continue lets them go on one last time.' : 'Continue lets them go on.'}`
 }
 
 /**
@@ -68,10 +65,10 @@ export function PauseCard({ limit, left, unavailable, canContinue, onContinue, o
       <CardNote>{pauseDetail(limit, left)}</CardNote>
       {unavailable && <p className="text-[13px] text-ink">{unavailable}</p>}
       <LeadingActions>
-        <CardButton prominent disabled={!canContinue || unavailable !== null} onClick={onContinue} aria-description="Lets the Bots keep discussing your last message">
+        <CardButton prominent disabled={!canContinue || unavailable !== null} onClick={onContinue} aria-description="Lets them go on">
           Continue
         </CardButton>
-        <CardButton onClick={onLeave} aria-description="Hides this. The Bots stay stopped.">
+        <CardButton onClick={onLeave} aria-description="Hides this. The Bots stay paused.">
           Leave It
         </CardButton>
       </LeadingActions>

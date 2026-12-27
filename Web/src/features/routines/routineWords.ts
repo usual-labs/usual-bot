@@ -32,7 +32,7 @@ export function routineStatus(routine: Routine, failure = true, now = Date.now()
 /** Where a routine's results go, in words. */
 export function resultsWords(routine: Routine, profile: string, agentName: string): string {
   const delivery = deliveryOf(routine.deliver, profile)
-  if (delivery.kind === 'thisChat') return `Posted in this chat, where ${agentName} reads it and replies.`
+  if (delivery.kind === 'thisChat') return `Posted in this chat, and ${agentName} replies.`
   if (delivery.kind === 'pastRunsOnly') return 'Kept in past runs only.'
   if (delivery.kind === 'inbox') return 'Filed in the Inbox, under Routines.'
   return `Sent to ${deliveryPlaces(delivery.raw, profile)}.`
@@ -46,8 +46,8 @@ export function optionsWords(routine: Routine): string | null {
     parts.push(routine.repeatTimes === 1 ? 'Stops after 1 run.' : `Stops after ${routine.repeatTimes} runs; ${left} left.`)
   }
   if (routine.continuity) parts.push('Each run sees the last one’s output.')
-  if (routine.catchUp === true) parts.push('A run missed while the gateway was off runs once when it’s back.')
-  if (routine.catchUp === false) parts.push('Runs missed while the gateway was off are skipped.')
+  if (routine.catchUp === true) parts.push('Missed runs run once when the gateway is back.')
+  if (routine.catchUp === false) parts.push('Missed runs are skipped.')
   return parts.length === 0 ? null : parts.join(' ')
 }
 

@@ -21,8 +21,7 @@ import { type SharedItem, shareRefusal } from '@/model/share/shared'
 export async function putInChat(gateway: GatewayModel, contact: Contact, item: SharedItem | null) {
   const composer = composerState(gateway.id, contact.id)
   if (item?.text) {
-    const draft = gateway.drafts.text(contact.id)
-    gateway.drafts.setText(contact.id, draft.trim() ? `${draft.trimEnd()}\n\n${item.text}` : item.text)
+    gateway.drafts.append(contact.id, item.text)
   }
   if (item?.files.length) composer.addAttachments(await attachmentsFrom(item.files))
   composer.requestFocus()
@@ -81,7 +80,7 @@ export function SendToSheet({ gateway, item, open, close }: { gateway: GatewayMo
               </button>
             </li>
           ))}
-          {!contacts.length && <li className="px-2 py-6 text-center text-[13px] text-secondary-ink">{query.trim() ? `No chats match “${query.trim()}”` : 'No Bots or rooms yet.'}</li>}
+          {!contacts.length && <li className="px-2 py-6 text-center text-[13px] text-secondary-ink">{query.trim() ? `Nothing matches “${query.trim()}”` : 'No Bots or rooms yet.'}</li>}
         </ul>
         <DialogFooter>
           <Button variant="outline" onClick={close}>

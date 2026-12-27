@@ -16,6 +16,7 @@ import { beginReplay, carriedReplyTimes, endReplay } from '@/model/chat/replyTim
 import { keepLiveDetails } from '@/model/chat/threadKept'
 import { ThreadState } from '@/model/chat/threadState'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
+import { watch } from '@/model/watch/watch'
 
 const present = <T>(value: T | null): value is T => value !== null
 
@@ -136,18 +137,25 @@ export class ThreadOpening {
     // Replayed all at once, missed events would time the running reply wrong.
     beginReplay(this.state, missed.length > 0)
     for (const event of [...missed, ...this.context.earlyEvents(opened.sessionId)]) {
+      // An event in what was missed let go of the session (a replay gap): the rest isn't this chat's any more.
+      if (this.sessionId !== opened.sessionId) break
       if ((event.seq ?? 0) > this.lastSeq) this.apply(event)
     }
     endReplay(this.state)
-    if (this.isVisible) this.markViewed()
+    if (this.sessionId !== opened.sessionId) return false
     // The replay should have ended a reply that ended while away. If the chat still thinks it runs,
-    // its copy is wrong somewhere: loading it in full is right.
-    if (this.state.isRunning && !opened.running && this.sessionId === opened.sessionId) {
-      console.error('[usual-bot] A chat caught up still running; loading it in full')
+    // its copy is wrong somewhere: loading it in full is right. So it is when the opening's read time
+    // came from a read elsewhere since the drop (`opensOnReplayedDates`).
+    const stillRunning = this.state.isRunning && !opened.running
+    if (stillRunning || this.opensOnReplayedDates(missed)) {
+      watch('chat.reload_full', { why: stillRunning ? 'still_running' : 'read_elsewhere' })
+      if (this.isVisible) this.markViewed()
       this.forcesFullOpen = true
       this.detach()
       return false
     }
+    this.placeLineAfterLoad('catch_up')
+    if (this.isVisible) this.markViewed()
     this.forcesFullOpen = false
     // What was written meanwhile goes before this chat's own questions: the gateway answers in order.
     this.flushOutbox()
@@ -203,16 +211,19 @@ export class ThreadOpening {
     const earlier = this.state
     const loaded = ThreadState.fromHistory(opened.history, opened.running, opened.inflight, this.backgroundResults, opened.todoState)
     keepLiveDetails(loaded, earlier)
+    loaded.keepReplySoFar(earlier)
     loaded.replyTimes = carriedReplyTimes(earlier, loaded.items, loaded.replyTimes)
     this.state = loaded
     this.transcriptLoad += 1
     this.banner = opened.historyOmitted ? 'Earlier messages are too long to load here.' : null
     this.historyOmitted = opened.historyOmitted
     this.hasFullHistory = !opened.historyOmitted
+    const load = this.forcesFullOpen ? 'reload' : 'attach'
     this.forcesFullOpen = false
     this.loadingSince = null
     this.openFailures = 0
     this.adoptOpenState(opened)
+    this.placeLineAfterLoad(load)
     if (this.isVisible) {
       this.markViewed()
     } else if (this.lastViewed !== null) {

@@ -1,10 +1,8 @@
 /**
- * Port of UsualUI/Thread/LinkPreviews.swift's `links`: the pull requests and issues a reply links to.
+ * Port of UsualUI/Thread/LinkPreviews.swift's `links`: the pages, pull requests and issues a reply links to.
  */
+import { linkLookups } from '@/model/chat/inlineLink'
 import { type TrackedLink, trackedLink } from '@/model/chat/trackedLink'
-
-/** More would bury the reply under its links. */
-export const chipLimit = 6
 
 /** Code, `MEDIA:` and widget lines, and pictures, link to nothing worth a chip. */
 function prose(markdown: string): string {
@@ -36,7 +34,7 @@ export function replyLinks(markdown: string): string[] {
   return [...links]
 }
 
-/** A reply's pull requests and issues, each once, for a chip with their state. */
+/** A reply's pull requests and issues, each once, as many as are asked about (`linkLookups`). */
 export function trackedIn(markdown: string): { url: string; link: TrackedLink }[] {
   const found = new Map<string, { url: string; link: TrackedLink }>()
   for (const url of replyLinks(markdown)) {
@@ -44,14 +42,5 @@ export function trackedIn(markdown: string): { url: string; link: TrackedLink }[
     const key = JSON.stringify(link)
     if (link && !found.has(key)) found.set(key, { url, link })
   }
-  return [...found.values()].slice(0, chipLimit)
-}
-
-/** An address as people read it: `…` rather than `%E2%80%A6`. */
-export function readableURL(url: string): string {
-  try {
-    return decodeURI(url)
-  } catch {
-    return url
-  }
+  return [...found.values()].slice(0, linkLookups)
 }

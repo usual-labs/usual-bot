@@ -34,7 +34,7 @@ export function FindingNotice({ gatewayId, contactId }: { gatewayId: string; con
         {state.kind === 'finding' ? (
           <>
             <LoaderCircle className="size-3.5 shrink-0 animate-spin text-secondary-ink" aria-hidden="true" />
-            <span className="pr-1.5">Loading the chat to find the message…</span>
+            <span className="pr-1.5">Finding the message…</span>
           </>
         ) : (
           <>

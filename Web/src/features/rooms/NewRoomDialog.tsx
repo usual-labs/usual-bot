@@ -31,8 +31,8 @@ export function suggestedName(names: readonly string[]): string {
 
 /** Why Create is off while too few Bots are picked. */
 export function seatsNote(picked: number, available: number): string | null {
-  if (available === 0) return 'A room needs at least two Bots, and this gateway has none yet.'
-  if (available < seats.lowest) return 'A room needs at least two Bots, and this gateway has one. Make another with New Bot first.'
+  if (available === 0) return 'A room needs two or more Bots. There are none yet.'
+  if (available < seats.lowest) return 'A room needs two or more Bots. Make one with New Bot.'
   if (picked === 0) return 'Pick two to six Bots.'
   if (picked === 1) return 'Pick one more Bot.'
   return null
@@ -107,7 +107,7 @@ function NewRoomSheet({ gateway, close, created }: { gateway: GatewayModel; clos
           <div className="flex flex-col gap-1">
             {note && <p className="text-ink">{note}</p>}
             {/* With a choice of who answers, its own section says this. */}
-            {modes.length === 0 && <p>A message without an @mention goes to all of them.</p>}
+            {modes.length === 0 && <p>Every Bot answers, unless you @mention one.</p>}
           </div>
         }
       >

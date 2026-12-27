@@ -15,10 +15,33 @@ import type { VoiceLiveStatus } from '@/model/voice/voiceLive'
 /** `''` is Automatic, `gateway` the Bot's own speech-to-text and text-to-speech on Hermes, `gpt-live` OpenAI's full-duplex voice. */
 export type CallEngineChoice = '' | 'gateway' | 'gpt-live'
 
+export const callEngines: Array<{ value: CallEngineChoice; label: string }> = [
+  { value: '', label: 'Automatic' },
+  { value: 'gateway', label: 'Gateway' },
+  { value: 'gpt-live', label: 'GPT-Live' }
+]
+
 /** Which engine a call runs on; `unavailable` says why the chosen one can't run, rather than using another. */
 export type CallEngine = { kind: 'gateway' } | { kind: 'gptLive' } | { kind: 'unavailable'; problem: string }
 
-export const callSpeeds = [0.75, 1, 1.25, 1.5, 2] as const
+export const callSpeeds = [0.75, 1, 1.25, 1.5, 1.75, 2] as const
+
+/** The step nearest `value`, clamped to the slider's ends. */
+export function snappedSpeed(value: number): number {
+  return callSpeeds.reduce<number>((nearest, step) => (Math.abs(step - value) < Math.abs(nearest - value) ? step : nearest), callSpeeds[0])
+}
+
+/** One 0.25 step up or down, stopping at 0.75 and 2. */
+export function steppedSpeed(value: number, steps: number): number {
+  const index = callSpeeds.indexOf(snappedSpeed(value) as (typeof callSpeeds)[number])
+  return callSpeeds[Math.min(Math.max(index + steps, 0), callSpeeds.length - 1)]!
+}
+
+/** `1.25×`, as the call and Settings write a speed. */
+export const speedLabel = (value: number) => `${snappedSpeed(value)}×`
+
+/** `1.25 times`, for a screen reader. */
+export const spokenSpeed = (value: number) => `${snappedSpeed(value)} times`
 
 const keys = { engine: 'callEngine', voice: 'callVoice', speed: 'callSpeed', language: 'callLanguage' } as const
 
@@ -29,7 +52,7 @@ export function resolveCallEngine(choice: CallEngineChoice, status: VoiceLiveSta
     if (status?.available) return { kind: 'gptLive' }
     return {
       kind: 'unavailable',
-      problem: `GPT-Live can’t start: ${status?.reason ?? 'the gateway didn’t answer'}. Choose Gateway in the call settings to talk anyway.`
+      problem: `GPT-Live can’t start: ${status?.reason ?? 'the gateway didn’t answer'}. Choose Gateway in call settings.`
     }
   }
   return status?.mode === 'gpt-live' && status.available ? { kind: 'gptLive' } : { kind: 'gateway' }
@@ -69,13 +92,15 @@ export class VoicePreferences extends Observable {
     this.changed()
   }
 
+  /** Snapped to a step; missing reads as 1. */
   get speed(): number {
-    const value = Number(local.get(keys.speed))
-    return value > 0 ? value : 1
+    const saved = local.get(keys.speed)
+    return saved === null || Number.isNaN(Number(saved)) ? 1 : snappedSpeed(Number(saved))
   }
 
   set speed(value: number) {
-    local.set(keys.speed, value === 1 ? null : String(value))
+    const speed = snappedSpeed(value)
+    local.set(keys.speed, speed === 1 ? null : String(speed))
     this.changed()
   }
 

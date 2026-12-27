@@ -5,7 +5,7 @@ import type { RoomThread } from '@/model/rooms/RoomThread'
 /** What the empty box says: what a message would do now. Short, as a Bot's name can be long and a phone's box narrow. */
 export function composerPlaceholder(thread: ChatThread, agentName: string): string {
   // The word the gateway's capsule, the chat's header and the profile use meanwhile.
-  if (!thread.isAttached) return thread.canHold ? 'Connecting… Messages wait to send' : 'Connecting…'
+  if (!thread.isAttached) return thread.canHold ? 'Connecting… Messages queue' : 'Connecting…'
   if (thread.approvals.length > 0) return approvalPlaceholder
   if (thread.questionTheBoxAnswers) return `Answer ${agentName}`
   if (thread.state.isRunning) return `Tell ${agentName} more`

@@ -43,11 +43,11 @@ function note(reason: AddressReason) {
     case 'hermes':
       return null
     case 'moving':
-      return { text: 'Connect to Hermes first. Then bring your bot over.' }
+      return { text: 'Connect to Hermes, then bring your bot over.' }
     case 'cloud':
       return { text: 'Paste your Hermes Cloud machine’s address from Nous Portal.', link: { title: 'Open Nous Portal', href: firstRunLinks.nousPortal } }
     case 'server':
-      return { text: 'Once Hermes runs on your server, paste its address.', link: { title: 'Open the Guide', href: firstRunLinks.hermesGuide } }
+      return { text: 'Start Hermes on your other computer, then enter its address.', link: { title: 'Open the Guide', href: firstRunLinks.hermesGuide } }
   }
 }
 
@@ -210,7 +210,7 @@ function GetHermesView({ back, enterAddress }: { back: () => void; enterAddress:
         </div>
         <div className="flex min-h-[60px] items-center gap-3 px-4 py-2.5">
           <StepNumber value={2} />
-          <RowText title="Open it and choose how to power it" line="“Free, start now” is fine to begin" />
+          <RowText title="Open it and choose how to power it" line="“Free, start now” is fine" />
         </div>
         <div className="flex min-h-[60px] items-center gap-3 px-4 py-2.5">
           <StepNumber value={3} />
@@ -227,7 +227,7 @@ function GetHermesView({ back, enterAddress }: { back: () => void; enterAddress:
           }
         >
           <span role="status" className="flex-1">
-            {copied ? 'Copied' : 'Using Terminal? Copy the install command'}
+            {copied ? 'Copied' : 'Copy Install Command for Terminal'}
           </span>
         </button>
       </Group>

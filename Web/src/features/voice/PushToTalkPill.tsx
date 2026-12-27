@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react'
 import { CircleAlert, CircleCheck, LoaderCircle, Mic } from 'lucide-react'
 import { isAppleKeyboard } from '@/features/shell/keyboard'
-import { barHeight } from '@/features/voice/DictationButton'
+import { barHeight } from '@/features/voice/waveform'
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 import { PushToTalk } from '@/model/voice/pushToTalk'

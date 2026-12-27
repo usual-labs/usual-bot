@@ -24,7 +24,7 @@ export function BotCommandsView({ botName, items }: { botName: string; items: re
     end.current?.scrollIntoView({ block: 'end' })
   }, [commands.length, newestOutput, newestState])
   if (!commands.length) {
-    return <p className="flex h-full items-center justify-center px-6 text-center font-mono text-[12px] text-terminal-secondary-ink">{botName} hasn’t run any commands in this chat.</p>
+    return <p className="flex h-full items-center justify-center px-6 text-center font-mono text-[12px] text-terminal-secondary-ink">No commands in this chat yet.</p>
   }
   return (
     <div className="h-full overflow-y-auto p-2.5 font-mono text-[12px] leading-[1.45] select-text" role="log" aria-label={`${botName}’s commands`}>

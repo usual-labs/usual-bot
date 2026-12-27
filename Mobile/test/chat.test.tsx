@@ -85,7 +85,7 @@ describe('the phone’s chats', () => {
     await send(box, 'Mine waits')
     // Under the answer that waited with its quote.
     expect(screen.getByText(/^How sure are you about this\?\s+Mine waits$/)).toBeTruthy()
-    expect(screen.getByText('Waiting for the message above to send')).toBeTruthy()
+    expect(screen.getByText('Queued behind the message above')).toBeTruthy()
   })
 
   it('sends a long paste as text while a reply runs, and drops it from the box', async () => {

@@ -153,7 +153,7 @@ function PinnedBar({ finder, pins, unpin }: { finder: ChatFinder; pins: PinnedMe
     <div role="group" aria-label={heading} className="overlay-in pointer-events-auto flex w-full items-center gap-1.5 rounded-[14px] bg-floating py-[5px] pr-1.5 pl-3 shadow-float">
       <button
         type="button"
-        aria-description={order.length > 1 ? 'Shows it, then the next pin' : 'Shows it in the conversation'}
+        aria-description={order.length > 1 ? 'Shows it, then the next pin' : 'Shows it in the chat'}
         onClick={() => {
           finder.goToPin(pin)
           finder.showNextPin(order.length)

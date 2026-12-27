@@ -187,7 +187,7 @@ describe('the gateway model', () => {
     link.set('signedOut', 'Your sign-in expired. Sign in again.')
     expect(ended).toHaveBeenCalledWith('Your sign-in expired. Sign in again.')
     expect(model.linkState.kind).toBe('offline')
-    expect(model.botEditingUnavailable).toMatch(/offline/)
+    expect(model.botEditingUnavailable).toMatch(/^Offline/)
   })
 
   it('opens a new Bot’s chat when the link comes back, if you went to it while offline', async () => {

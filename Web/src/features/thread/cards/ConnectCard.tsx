@@ -46,10 +46,10 @@ export function ConnectCard({ thread, card, agentName }: { thread: ChatThread; c
               />
             ))}
           </ul>
-          <CardNote>{connectNote(card, agentName)}</CardNote>
+          <CardNote>{connectNote(card)}</CardNote>
         </>
       )}
-      {!canAnswer && <CardNote>Reconnecting to the gateway. You can answer once it’s back.</CardNote>}
+      {!canAnswer && <CardNote>Reconnecting. Answer once it’s back.</CardNote>}
       {card.problem && <p className="text-[13px] text-danger">{card.problem}</p>}
       <CardActions>
         {isList(request) ? (

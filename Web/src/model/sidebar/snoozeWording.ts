@@ -16,7 +16,7 @@ export const timeOf = (time: number, locale?: string) => new Date(time).toLocale
 export function snoozeChoice(length: SnoozeLength): string {
   switch (length) {
     case 'hour':
-      return 'For an Hour'
+      return 'For 1 Hour'
     case 'tomorrow':
       return 'Until Tomorrow'
     case 'nextWeek':

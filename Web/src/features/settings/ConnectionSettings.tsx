@@ -72,7 +72,7 @@ export function useGatewayChange(): (change: () => void) => void {
 function GatewayList({ app }: { app: AppModel }) {
   const changeGateway = useGatewayChange()
   return (
-    <SettingsSection title="Gateways" footer={!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 ? 'Usual Bot connects to two gateways at most.' : undefined}>
+    <SettingsSection title="Gateways" footer={!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 ? 'Two gateways at most. Sign out of one first.' : undefined}>
       {app.gateways.map((saved) => (
         <SettingsRow
           key={saved.id}
@@ -142,7 +142,7 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
           onChange={(on) => void (device ? (on ? device.turnOn() : device.turnOff()) : choices.setNotifies(gateway.id, on))}
           note={notifies ? undefined : isDesktop ? 'This gateway doesn’t notify this Mac.' : 'This gateway doesn’t notify this browser, here or with it closed.'}
         />
-        {needsUpdate && notifies && <SettingsNote>Update the Usual Bot plugin on this gateway so its notifications open the right chat.</SettingsNote>}
+        {needsUpdate && notifies && <SettingsNote>Update the Usual Bot plugin so notifications open the right chat.</SettingsNote>}
         <SettingsValue label="Address">{summary.address}</SettingsValue>
         {/* The address (and name) as a code, so the iPhone needn't type it. */}
         <SettingsActions>

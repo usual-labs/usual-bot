@@ -16,11 +16,12 @@ import { CopyButton } from '@/components/CopyButton'
 import { askHermesMessage, askHermesRequests, type AskHermesRequest, type AskHermesTopicId, askHermesTopics } from '@/features/askHermes/askHermes'
 import { hasSecretTool } from '@/features/askHermes/secretTool'
 import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
-import { PluginInstallRow } from '@/features/settings/PluginInstallControl'
+import { WorthDoingRow } from '@/features/settings/gateway/WorthDoingRow'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import { describeError } from '@/gateway/errors'
 import { showBot } from '@/model/bots/editing'
+import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { isLocalTerminal, terminalBackendName } from '@/model/chat/terminalBackend'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { mainBotState, mainBotTerminal, prepareMainBot, sendToMainBot } from '@/model/mainBot'
@@ -48,11 +49,13 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
   const app = useApp()
   useModel(gateway)
   useModel(gateway.plugin)
+  const checkup = useModel(gatewayCheckup(gateway))
+  const pluginRow = checkup.worthDoing.find((row) => row.kind === 'pluginMissing' || row.kind === 'pluginBroken' || row.kind === 'usualPluginUpdate' || row.kind === 'pluginRestart')
   const navigation = useShellNavigation()
   const secretTool = hasSecretTool(gateway.plugin)
   // Where it opened: the list, or straight on a caller's message.
   const [opensOnMessage] = useState(request.message !== undefined)
-  const [message, setMessage] = useState(() => (request.message === undefined ? '' : askHermesMessage(request.message, secretTool)))
+  const [message, setMessage] = useState(() => (request.message === undefined ? '' : request.isPrepared ? request.message : askHermesMessage(request.message, secretTool)))
   const [command, setCommand] = useState(request.command)
   const [isWriting, setWriting] = useState(request.message !== undefined)
   const [isSending, setSending] = useState(false)
@@ -109,8 +112,12 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
               {secretTool ? 'Keys go in a private card, never in the chat.' : 'Install the Usual Bot plugin, so keys go in a private card, not the chat.'}
             </li>
           </ul>
-          {/* Settings › Plugins' own row, with its Install or Update. */}
-          {!secretTool && <PluginInstallRow gateway={gateway} />}
+          {/* Settings › Gateway's own row, whose message takes this one's place. */}
+          {!secretTool && pluginRow && (
+            <SheetSection>
+              <WorthDoingRow gateway={gateway} row={pluginRow} name={machine} onDraft={setMessage} />
+            </SheetSection>
+          )}
           {sandbox && (
             <SheetSection>
               <p className="text-[13px] text-ink">Your main Bot runs commands in {sandbox}, so it can’t change Hermes.</p>
@@ -171,7 +178,7 @@ function MainBotStatus({ gateway, online, onProblem }: { gateway: GatewayModel; 
   switch (state.kind) {
     case 'ready':
       // A reply running: the message waits in the chat's queue.
-      text = !online ? 'Hermes is offline. Send once it’s back.' : thread?.canQueue ? `${state.bot.name} is replying. Your message goes next.` : null
+      text = !online ? 'The gateway is offline. Send once it’s back.' : thread?.canQueue ? `${state.bot.name} is replying. Your message goes next.` : null
       break
     case 'hidden': {
       const bot = state.bot
@@ -189,7 +196,7 @@ function MainBotStatus({ gateway, online, onProblem }: { gateway: GatewayModel; 
       break
     }
     case 'missing':
-      text = 'Your main Bot isn’t here yet. Try again once your Bots load.'
+      text = 'Your main Bot hasn’t loaded yet. Try again soon.'
       break
   }
   if (!text) return null

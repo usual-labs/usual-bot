@@ -185,7 +185,7 @@ export function endNotices(request: ConnectionRequest): string[] {
   const connected = names(['connected'])
   if (connected !== '') lines.push(`You connected ${connected}`)
   const skipped = names(['skipped'])
-  if (skipped !== '') lines.push(`You chose Not now for ${skipped}`)
+  if (skipped !== '') lines.push(`You chose Not Now for ${skipped}`)
   const left = names(['not_connected', 'pending', 'initiated', 'failed', 'expired'])
   if (left !== '') {
     if (request.ending === 'deadline') lines.push(`Nobody finished connecting ${left} in time.`)

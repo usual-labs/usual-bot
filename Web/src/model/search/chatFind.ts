@@ -1,14 +1,16 @@
 /**
- * Port of HermesKit/Search/ChatFind.swift: finding words in the open chat or room, and the message
- * a quote or a pin points at. It reads the same text as search across chats (`plainMessage`):
- * yours and the Bots', not tool steps, command output or Hermes's notes, and not a reply's quote,
- * which is another message.
+ * Port of HermesKit/Search/ChatFind.swift: finding a phrase in the open chat or room, and the message
+ * a quote or a pin points at. Find reads what each message draws (`drawnTexts`): yours and the
+ * Bots', not tool steps, command output or Hermes's notes, and not a reply's quote, which is
+ * another message. Quotes and pins read the same plain text as search across chats.
  */
 import { plainMessage } from '@/model/chat/attachment'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
-import { fold, MessageSearch } from '@/model/search/messageSearch'
+import { drawnTexts } from '@/model/search/drawnTexts'
+import { FindPhrase, foldedSpaces } from '@/model/search/findPhrase'
+import { fold } from '@/model/search/messageSearch'
 
-/** What Find looks in: the message as a reader sees it, on one line. `null` for what it skips. */
+/** A message as a reader sees it, on one line, for quotes, pins and the outline. `null` for what they skip. */
 export function findPlain(item: TranscriptItem): string | null {
   const content = item.content
   if (content.kind !== 'user' && content.kind !== 'assistant' && content.kind !== 'member') return null
@@ -16,28 +18,36 @@ export function findPlain(item: TranscriptItem): string | null {
   return plain === '' ? null : plain
 }
 
-/** One chat's messages ready to search, built again only when its transcript changes. */
+/**
+ * One chat's messages ready to find in. Each message's texts are read once, and again only when it
+ * changes: a chat's items change as a reply is written, and reading all of them again each time
+ * would cost a long chat's Find a parse of every message.
+ */
 export class ChatFindIndex {
-  /** Enough to tell a transcript changed: the text of a message never changes in place. */
-  private signature: string | null = null
-  private messages: Array<{ id: number; folded: string }> = []
+  private read = new Map<number, { content: TranscriptItem['content']; texts: string[]; folded: string[] }>()
+  /** How many messages the last call read, rather than kept from before. */
+  lastRead = 0
 
-  /** The items holding every word of `query`, newest first: Find starts at the bottom of the chat, and each step goes further back. Empty for a query too short to search with. */
-  matches(query: string, items: readonly TranscriptItem[]): number[] {
-    const search = MessageSearch.parse(query)
-    if (!search) return []
-    const now = `${items.length}:${items[0]?.id ?? ''}:${items[items.length - 1]?.id ?? ''}`
-    if (now !== this.signature) {
-      this.signature = now
-      this.messages = items.flatMap((item) => {
-        const plain = findPlain(item)
-        return plain === null ? [] : [{ id: item.id, folded: fold(plain) }]
-      })
-    }
+  /** The items holding the phrase `query` (`FindPhrase`) in one of the texts they draw, newest first: Find starts at the bottom of the chat, and each step goes further back. Empty for a query too short to find with. */
+  matches(query: string, items: readonly TranscriptItem[], texts: (item: TranscriptItem) => string[] = drawnTexts): number[] {
+    this.lastRead = 0
+    const phrase = FindPhrase.parse(query)
+    if (!phrase) return []
+    const read: typeof this.read = new Map()
     const found: number[] = []
-    for (let index = this.messages.length - 1; index >= 0; index--) {
-      if (search.matches(this.messages[index].folded)) found.push(this.messages[index].id)
+    for (let index = items.length - 1; index >= 0; index--) {
+      const item = items[index]
+      let known = this.read.get(item.id)
+      if (!known || known.content !== item.content) {
+        const drawn = texts(item)
+        known = { content: item.content, texts: drawn, folded: drawn.map(foldedSpaces) }
+        this.lastRead += 1
+      }
+      read.set(item.id, known)
+      // The folded text first, which is quick; then where the phrase can be marked.
+      if (known.folded.some((folded) => phrase.mayBeIn(folded)) && known.texts.some((text) => phrase.matches(text))) found.push(item.id)
     }
+    this.read = read
     return found
   }
 }

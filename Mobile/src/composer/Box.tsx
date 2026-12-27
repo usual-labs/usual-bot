@@ -8,7 +8,7 @@ import * as Haptics from 'expo-haptics'
 import { type ComponentRef, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Keyboard, Pressable, StyleSheet, Text, TextInput, type TextInputContentSizeChangeEvent, View } from 'react-native'
 import { announce } from '@/components/announce'
-import { sendButtonKind } from '@/features/composer/ComposerButtons'
+import { cornerButtons } from '@/features/composer/ComposerButtons'
 import { pastesGoAsText, puttingBack, withPastes } from '@/features/composer/longPaste'
 import { hasReplies, isSameQuote, quotedMessage } from '@/features/composer/quotes'
 import { complete, menuFor, type Mention, slashWord, type Suggestion } from '@/features/composer/slash'
@@ -120,7 +120,7 @@ export function Box(props: BoxProps) {
   const pastesAsText = sending !== null && !editing && pastesGoAsText(files, isRunning, sending.canSend)
   const canSubmit = !isDictating && !recorder.isSending && (pastesAsText ? props.canSend : hasFiles && !editing ? sending?.canSend === true : props.canSend && !hasNothingToSay)
   const isUploading = sending?.isUploading === true || recorder.isSending
-  const kind = sendButtonKind({
+  const { kind } = cornerButtons({
     isUploading,
     isRunning,
     // Pastes going as text are words: they steer a reply rather than wait for it.
@@ -129,8 +129,7 @@ export function Box(props: BoxProps) {
     dictating: isDictating,
     inCall: isOnCall,
     canCall: props.call !== null,
-    canQueue: queue !== null,
-    canSubmit
+    canQueue: queue !== null
   })
 
   // MARK: What's in the box

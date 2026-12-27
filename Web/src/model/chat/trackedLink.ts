@@ -143,14 +143,21 @@ export function spokenTracked(link: TrackedLink, status: TrackedLinkStatus | nul
   return status.title === '' ? `${name}, ${status.name}` : `${name}, ${status.name}: ${status.title}`
 }
 
-/** The demo's links (Forge's reply): a merged pull request and an issue in progress. */
+/** The demo's links (Forge's reply): a merged and an open pull request, a GitHub issue, and web pages. The Linear issue is for tests. */
 export const demoTrackedLinks = {
-  pullRequest: 'https://github.com/atlas-demo/docs-search/pull/128',
+  pullRequest: 'https://github.com/usual-demo/docs-site/pull/128',
+  openPullRequest: 'https://github.com/usual-demo/docs-site/pull/131',
+  /** A GitHub issue, whose state no route tells. */
+  githubIssue: 'https://github.com/usual-demo/docs-site/issues/254',
+  page: 'https://docs.example.com/write',
+  longPage: 'https://search-metrics.example.com/reports/weekly/latency',
+  dashboard: 'https://grafana.example.com/d/8f3a2c/search?from=now-7d',
   issue: 'https://linear.app/usual-demo/issue/DOC-42/rank-exact-titles-first'
 }
 
 export function demoTrackedStatus(link: TrackedLink): TrackedLinkStatus | null {
-  if (link.kind === 'pullRequest' && link.repo === 'docs-search' && link.number === 128) return { state: 'merged', name: 'Merged', title: 'Add hybrid search to the docs' }
+  if (link.kind === 'pullRequest' && link.repo === 'docs-site' && link.number === 128) return { state: 'merged', name: 'Merged', title: 'Build the docs index every night' }
+  if (link.kind === 'pullRequest' && link.repo === 'docs-site' && link.number === 131) return { state: 'open', name: 'Open', title: 'Backfill the search index in batches' }
   if (link.kind === 'linearIssue' && link.workspace === 'usual-demo' && link.identifier === 'DOC-42') return { state: 'started', name: 'In Progress', title: 'Rank exact title matches first' }
   return null
 }

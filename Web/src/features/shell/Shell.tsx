@@ -6,6 +6,7 @@
  * it. Narrower than 700 px it's the iPhone app: the list, then a chat on its own with Back. The
  * address says which chat is open (`routes.ts`); this file draws it and owns the keys.
  */
+import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router'
 import { toast } from 'sonner'
@@ -28,6 +29,7 @@ import { openLibrary } from '@/features/library/LibraryView'
 import { NewBotDialog } from '@/features/profile/NewBotDialog'
 import { NotificationHost } from '@/features/notifications/NotificationHost'
 import { AppEntries } from '@/features/installed/AppEntries'
+import { currentCall } from '@/features/voice/currentCall'
 import { PushToTalkHost } from '@/features/voice/PushToTalkPill'
 import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
 import { RoomEditorHost } from '@/features/rooms/RoomEditing'
@@ -86,8 +88,10 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   const spec = !isPhone && routeHasPanel(base) && contactId ? panelSpecOf(contactId) : null
   const panelWidth = spec ? panels.widthOf(spec) : 0
   const size = useSidebarSize(panelWidth)
-  const shellState = useShellState({ isPhone, isRail: !isPhone && size.isRail, toggleSidebar: size.toggle })
+  const shellState = useShellState({ gateway, isPhone, isRail: !isPhone && size.isRail, toggleSidebar: size.toggle })
   const shell = shellState.ui
+  // Another chat, or none, ends the call: the box that shows it is gone.
+  useEffect(() => currentCall.stayWith(gateway.id, contactId), [gateway, contactId])
 
   // ⌥1–9 and ⌥↑/↓ follow the sidebar's order, without the chats in folded sections or those the Unread filter leaves out.
   const sections = gateway.sections
@@ -99,6 +103,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   )
   const order = useMemo(() => sidebarOrder(listed, (id) => sections.isFolded(id), size.isRail).map((contact) => contact.id), [listed, sections, size.isRail])
   const optionHeld = useOptionHeld()
+  const { advancedView } = useChatPreferences()
   const chatNumbers = useMemo(() => numberedChats(order), [order])
   const numbers = optionHeld && !isPhone ? chatNumbers : noNumbers
   const numberKey = numberKeyLabel()
@@ -115,7 +120,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   useShortcut('library', () => openLibrary(shell, gateway))
   useShortcut('keyboardShortcuts', () => shell.setShortcutsSheet(true))
   useShortcut('details', () => (openChat ? navigation.toggleDetails() : false))
-  useShortcut('terminal', () => (openIsBot && !isPhone ? shell.setTerminalShown(!shell.terminalShown) : false))
+  useShortcut('terminal', () => (openIsBot && !isPhone && advancedView ? shell.setTerminalShown(!shell.terminalShown) : false))
   useShortcut('toggleSidebar', () => (isPhone ? false : shell.toggleSidebar()))
   useShortcut('routines', () => navigation.openRoutines())
   // File ▸ Open in New Window: a key in Usual Bot Desktop only (keyboard.ts).

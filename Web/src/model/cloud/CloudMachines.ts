@@ -145,7 +145,7 @@ export class CloudMachines extends Observable {
       return this.changed()
     }
     if (!this.canAdd) {
-      this.problem = 'Usual Bot connects to two gateways at most. Sign out of one to add a machine.'
+      this.problem = 'Two gateways at most. Sign out of one to add a machine.'
       return this.changed()
     }
     try {

@@ -14,6 +14,7 @@ import { gatewayTurnContent, hiddenKind } from '@/model/chat/gatewayTurn'
 import { isFallback, LiveActivity } from '@/model/chat/liveActivity'
 import { withLiveReaction } from '@/model/chat/liveReaction'
 import { pluginCardFromEvent } from '@/model/chat/pluginCard'
+import { joinedReply, lastStretch, takesCompletion } from '@/model/chat/replyRepair'
 import { finishedReplyTime, keptReplyTimes, type ReplyClock, type ReplyTime, timedEvent } from '@/model/chat/replyTime'
 import { isSilenceMarker, shownWhileStreaming, withoutClosingMarker } from '@/model/chat/silence'
 import { readSpeech } from '@/model/chat/spokenAudio'
@@ -151,7 +152,7 @@ export class ThreadState {
     const state = new ThreadState()
     const items = field(cached, 'items')
     if (!Array.isArray(items)) return state
-    state.items = items as TranscriptItem[]
+    state.items = (items as TranscriptItem[]).map(readAgain)
     state.isRunning = false
     state.nextId = int(field(cached, 'nextId')) ?? items.reduce((most: number, item) => Math.max(most, (int(field(item, 'id')) ?? 0) + 1), 0)
     state.turnStart = state.items.length
@@ -266,6 +267,39 @@ export class ThreadState {
   addNotice(text: string) {
     this.sealDraft()
     this.append({ kind: 'notice', text })
+  }
+
+  /** A notice whose words name a command or a goal, which the Simple view leaves out (`viewNotice`). */
+  addViewNotice(simple: string, advanced: string) {
+    this.sealDraft()
+    this.append({ kind: 'viewNotice', simple, advanced })
+  }
+
+  /**
+   * The line for a call that came up and lasted `seconds`, in at once. While a turn runs it goes
+   * before the turn's rows, after your words: it can't cut the reply in two, and its draft isn't
+   * sealed, as a notice's is.
+   */
+  addVoiceCall(seconds: number) {
+    this.append({ kind: 'voiceCall', seconds })
+    if (!this.isRunning) {
+      this.turnStart = this.items.length
+      return
+    }
+    const at = Math.min(this.turnStart, this.items.length - 1)
+    const line = this.items[this.items.length - 1]
+    this.items = [...this.items.slice(0, at), line, ...this.items.slice(at, -1)]
+    this.turnStart = at + 1
+  }
+
+  /** After a full load, keeps the start of the running reply that `earlier` held (`joinedReply`). */
+  keepReplySoFar(earlier: ThreadState) {
+    if (this.isRunning) this.setStreamed(joinedReply(earlier.draft, this.draft))
+  }
+
+  /** The reply running now has said it left the chat's model for a fallback (`isFallback`). Ends with the reply. */
+  get isReplyingOnFallback(): boolean {
+    return this.isRunning && this.turnItems.some((item) => item.content.kind === 'notice' && isFallback({ text: item.content.text }))
   }
 
   /** Adds an answer to this turn's approvals line (`AnsweredApproval`), or starts one. */
@@ -432,9 +466,12 @@ export class ThreadState {
       this.append({ kind: 'notice', text: (partial ? error : (text ?? error)) ?? 'The reply failed.' })
       this.failure = failureFromComplete(payload, this.nextId - 1)
     } else if (this.streamed !== '') {
+      // A reconnect can leave only the tail of what streamed: Hermes's `text` is the last stretch.
+      if (status === 'complete' && text !== undefined) this.setStreamed(lastStretch(this.streamed, text, this.turnItems))
       this.sealDraft()
-    } else if (text !== undefined && !this.turnHasReply) {
-      // Providers that don't stream send the whole reply here.
+    } else if (text !== undefined && takesCompletion(text, status, this.turnItems)) {
+      // Providers that don't stream send the whole reply here. After a reconnect the last stretch
+      // may also arrive only here, with earlier lines already sealed.
       this.append({ kind: 'assistant', text })
     }
     this.keepProgress()
@@ -463,8 +500,12 @@ export class ThreadState {
     if (time && reply) this.replyTimes = { ...this.replyTimes, [reply.id]: time }
   }
 
+  private get turnItems(): readonly TranscriptItem[] {
+    return this.items.slice(Math.min(this.turnStart, this.items.length))
+  }
+
   private get turnHasReply(): boolean {
-    return this.items.slice(Math.min(this.turnStart, this.items.length)).some((item) => item.content.kind === 'assistant')
+    return this.turnItems.some((item) => item.content.kind === 'assistant')
   }
 
   /** The turn's to-do list and the helpers that finished, kept in the transcript. Helpers still running stay live. */
@@ -572,10 +613,15 @@ export class ThreadState {
 
   /** Puts a notice right after `itemId`, for `keepLiveDetails`. */
   insertNotice(text: string, itemId: number) {
+    this.insert({ kind: 'notice', text }, itemId)
+  }
+
+  /** Puts `content` right after `itemId`, dated as it by default; nothing if it isn't there. */
+  insert(content: Content, itemId: number, date?: number | null) {
     const index = this.items.findIndex((item) => item.id === itemId)
     if (index < 0) return
-    const notice: TranscriptItem = { id: this.nextId++, content: { kind: 'notice', text }, rowId: null, reactions: [], date: this.items[index].date }
-    this.items = [...this.items.slice(0, index + 1), notice, ...this.items.slice(index + 1)]
+    const added: TranscriptItem = { id: this.nextId++, content, rowId: null, reactions: [], date: date ?? this.items[index].date }
+    this.items = [...this.items.slice(0, index + 1), added, ...this.items.slice(index + 1)]
     if (index < this.turnStart) this.turnStart += 1
   }
 
@@ -594,4 +640,15 @@ export class ThreadState {
   private finishSteps(state: StepState) {
     this.items = finishedSteps(this.items, state)
   }
+}
+
+/**
+ * A row cached as your message may be one only its wording tells apart, read before this app knew
+ * it: a message sent while the Bot worked, still wrapped for the model, or a notice that lost its
+ * kind in a compaction (`gatewayTurnContent`).
+ */
+function readAgain(item: TranscriptItem): TranscriptItem {
+  if (item.content.kind !== 'user') return item
+  const content = gatewayTurnContent(item.content.text, null, null)
+  return content && !sameContent(content, item.content) ? { ...item, content } : item
 }

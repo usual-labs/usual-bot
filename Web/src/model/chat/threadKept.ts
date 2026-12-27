@@ -37,6 +37,30 @@ export function keepLiveDetails(loaded: ThreadState, earlier: ThreadState) {
     if (itemId === null || stoppedAfter(loaded.items, itemId)) return
     loaded.insertNotice(stoppedNotice, itemId)
   })
+  keepVoiceCalls(loaded, earlier)
+}
+
+/**
+ * The app's own lines for calls (`voiceCall`), which history doesn't have, after the nearest row
+ * before them that history has: past a Stopped line, a notice, answered approvals or a local tool
+ * row (you talked over the Bot, then hung up). Then past what came back there no later than the line
+ * and has no anchor of its own, so they keep their order. One with nothing before it that history has
+ * is dropped: an earlier page of history could come in ahead of it.
+ */
+function keepVoiceCalls(loaded: ThreadState, earlier: ThreadState) {
+  earlier.items.forEach((item, index) => {
+    if (item.content.kind !== 'voiceCall') return
+    let anchor: Anchor | null = null
+    for (let before = index - 1; before >= 0 && anchor === null; before--) anchor = anchorOf(earlier.items[before])
+    let after = anchor === null ? null : find(loaded.items, anchor)
+    if (after === null) return
+    for (;;) {
+      const next = loaded.items[loaded.items.findIndex((row) => row.id === after) + 1]
+      if (!next || anchorOf(next) !== null || (next.date ?? 0) > (item.date ?? Number.MAX_SAFE_INTEGER)) break
+      after = next.id
+    }
+    loaded.insert(item.content, after, item.date)
+  })
 }
 
 /** What the call showed live that history leaves out. */
@@ -55,14 +79,18 @@ function kept(step: ToolStep, live: ToolStep): ToolStep {
 /** The item before `index`, past the turn's kept to-do list, that history has too. */
 function anchorBefore(items: readonly TranscriptItem[], index: number): Anchor | null {
   let at = index - 1
-  while (at >= 0 && items[at].content.kind === 'progress') at -= 1
-  if (at < 0) return null
-  const content = items[at].content
+  while (at >= 0 && (items[at].content.kind === 'progress' || items[at].content.kind === 'voiceCall')) at -= 1
+  return at < 0 ? null : anchorOf(items[at])
+}
+
+/** How a later load finds `item`: a call by the gateway's ID, or a message; `null` for a row history doesn't have. */
+function anchorOf(item: TranscriptItem): Anchor | null {
+  const content = item.content
   if (content.kind === 'activity') {
     const id = content.steps[content.steps.length - 1]?.id
     return id !== undefined && isCallId(id) ? { kind: 'call', id } : null
   }
-  const point = returnPointFor(readable(items[at]))
+  const point = returnPointFor(readable(item))
   return point ? { kind: 'message', point } : null
 }
 

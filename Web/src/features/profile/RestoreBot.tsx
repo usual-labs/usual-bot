@@ -29,7 +29,7 @@ export function RestoreEntry({ gateway, pick, problem, disabled = false }: { gat
     input.addEventListener('change', () => {
       const file = input.files?.[0]
       if (!file) return
-      if (file.size > largestBackup) return problem('That backup is over 100 MB, more than Hermes takes at once.')
+      if (file.size > largestBackup) return problem('That backup is over 100 MB, Hermes’s limit.')
       problem(null)
       pick(file)
     })

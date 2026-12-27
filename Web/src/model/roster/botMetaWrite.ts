@@ -86,7 +86,7 @@ async function update(rpc: RPC, profile: string, change: (meta: Meta) => void): 
 
     const result = await rpc.request<{ applied?: Meta }>('profiles.configure', params)
     if (result?.applied?.ui_meta_conflicts !== undefined && result.applied.ui_meta_conflicts !== null) continue
-    if (result?.applied?.ui_meta !== true) throw new Error('The gateway didn’t save it. Update Hermes and try again.')
+    if (result?.applied?.ui_meta !== true) throw new Error('Hermes didn’t save it. Update Hermes and try again.')
     return
   }
   throw new Error('This Bot was changing somewhere else at the same time. Try again.')

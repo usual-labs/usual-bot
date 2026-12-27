@@ -14,7 +14,7 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type PinnedMessage, pinItemId } from '@/model/chat/pinnedMessage'
 import { Observable } from '@/model/observable'
 import { ChatFindIndex, quoteOriginal } from '@/model/search/chatFind'
-import { MessageSearch } from '@/model/search/messageSearch'
+import { FindPhrase } from '@/model/search/findPhrase'
 
 export type FindMark = 'match' | 'current'
 
@@ -22,7 +22,7 @@ export class ChatFinder extends Observable {
   /** The find bar is open. */
   isFinding = false
   query = ''
-  /** The items that hold every word, newest first. */
+  /** The items that hold the phrase (`FindPhrase`), newest first. */
   matches: number[] = []
   /** Which of `matches` is shown, from 0 (the newest). */
   current = 0
@@ -107,7 +107,7 @@ export class ChatFinder extends Observable {
     this.showCurrent()
   }
 
-  /** Whether `item` holds the words found; the current match is told apart. */
+  /** Whether `item` holds the phrase found; the current match is told apart. */
   mark(item: number): FindMark | null {
     if (!this.isFinding || !this.marked.has(item)) return null
     return this.matches[this.current] === item ? 'current' : 'match'
@@ -115,7 +115,7 @@ export class ChatFinder extends Observable {
 
   /** "3 of 12", "No matches", or nothing while the query is too short. */
   get countText(): string {
-    if (MessageSearch.parse(this.query) === null) return ''
+    if (FindPhrase.parse(this.query) === null) return ''
     if (!this.matches.length) return 'No matches'
     return `${this.current + 1} of ${this.matches.length}`
   }

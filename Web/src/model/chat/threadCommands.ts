@@ -309,21 +309,21 @@ export class ThreadCommands {
       const summary = field(result, 'summary')
       if (summary !== undefined) {
         // The canonical protocol's receipt: a summary in words rather than token counts.
-        if (field(summary, 'noop') === true) this.state.addNotice('There was nothing to compress yet.')
-        else if (field(summary, 'aborted') === true) this.state.addNotice('Couldn’t compress: no summary could be written, so nothing changed.')
-        else this.state.addNotice(nonBlank(str(field(summary, 'headline'))) ?? 'Compressed the conversation.')
+        if (field(summary, 'noop') === true) this.state.addNotice('There was nothing to summarise yet.')
+        else if (field(summary, 'aborted') === true) this.state.addNotice('Couldn’t summarise the chat. Nothing changed.')
+        else this.state.addNotice(nonBlank(str(field(summary, 'headline'))) ?? 'Summarised the chat.')
         await this.loadUsage()
         return
       }
       if (str(field(result, 'status')) !== 'compressed' || (int(field(result, 'removed')) ?? 0) <= 0) {
-        this.state.addNotice('There was nothing to compress yet.')
+        this.state.addNotice('There was nothing to summarise yet.')
         return
       }
       const before = int(field(result, 'before_tokens')) ?? 0
       const after = int(field(result, 'after_tokens')) ?? 0
-      this.state.addNotice(`Compressed the conversation from about ${tokens(before)} to ${tokens(after)} tokens.`)
+      this.state.addNotice(`Summarised the chat from about ${tokens(before)} to ${tokens(after)} tokens.`)
     } catch (error) {
-      this.state.addNotice(`Couldn’t compress: ${describeError(error)}`)
+      this.state.addNotice(`Couldn’t summarise: ${describeError(error)}`)
     } finally {
       this.isCompressing = false
       this.update()

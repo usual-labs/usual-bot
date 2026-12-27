@@ -21,7 +21,12 @@ export function menuItems(entries: MenuEntry[], chosen: Chosen = new Map(), unde
     if (entry.kind === 'separator') groups.push([])
     else if (entry.kind === 'note') group.push({ id, title: entry.label, isDisabled: true })
     else if (entry.kind === 'sub') group.push({ id, title: entry.label, symbol: symbolOf(entry.icon), isDisabled: entry.disabled, items: menuItems(entry.entries, chosen, `${id}.`).items })
-    else {
+    else if (entry.kind === 'palette') {
+      entry.items.forEach(({ glyph, label, checked, onSelect }, place) => {
+        chosen.set(`${id}.${place}`, onSelect)
+        group.push({ id: `${id}.${place}`, title: glyph === '+' ? label : glyph, isOn: checked })
+      })
+    } else {
       chosen.set(id, entry.onSelect)
       group.push({ id, title: entry.label, detail: entry.detail, symbol: symbolOf(entry.icon), isDisabled: entry.disabled, isDestructive: entry.destructive, isOn: entry.checked })
     }

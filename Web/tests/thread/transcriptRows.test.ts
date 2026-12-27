@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { allExchanges } from '@/model/chat/botTalk'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
-import { cardsIndex, isToolActivity, joins, newestPage, showingEarlier, transcriptRows, windowFirst, windowPage, windowStart, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, isToolActivity, joins, transcriptRows, unansweredFailures, workingWords } from '@/features/thread/transcriptRows'
 
 const item = (id: number, content: Content = { kind: 'assistant', text: String(id) }): TranscriptItem => ({ id, content, rowId: null, reactions: [], date: null })
 const items = (ids: number[]) => ids.map((id) => item(id))
@@ -34,6 +34,10 @@ describe('cards', () => {
     expect(cardsIndex(items([0, 7, 1, 2]), 1)).toBe(3)
     expect(cardsIndex(items([4, 5]), 1)).toBe(0)
     expect(cardsIndex(items([0, 1]), -1)).toBe(0)
+  })
+
+  it('go with the end when the newest messages aren’t shown', () => {
+    expect(ids(transcriptRows(items(range(0, 40)), 40, 10, [], true, new Set(), 13))).toEqual([10, 11, 12])
   })
 
   it('stay when the window starts after them', () => {
@@ -69,10 +73,26 @@ describe('hidden tool activity', () => {
     expect(ids(transcriptRows(list, 7, 0, exchanges, false))).toEqual([0, 3, 4, 5, -1, -2])
   })
 
-  it('keeps a background command’s report and other results as words', () => {
+  it('hides a background command’s report with the tools, and keeps other results', () => {
     expect(isToolActivity(item(0, { kind: 'result', title: 'Done', detail: 'The weekly report is ready.' }))).toBe(false)
     const report = '[IMPORTANT: Background process proc_1 completed normally (exit code 0).\nCommand: make test\nOutput:\nok]'
-    expect(isToolActivity(item(1, { kind: 'result', title: 'Background Process Finished', detail: report }))).toBe(false)
+    expect(isToolActivity(item(1, { kind: 'result', title: 'Background Process Finished', detail: report }))).toBe(true)
+    // A heartbeat, and Hermes's notes about watching, keep their brackets.
+    expect(isToolActivity(item(2, { kind: 'result', title: 'Note', detail: '[Background process proc_1 is still running.]' }))).toBe(true)
+    expect(isToolActivity(item(3, { kind: 'result', title: 'Note', detail: '[IMPORTANT: Watch patterns disabled for process proc_1.]' }))).toBe(true)
+  })
+
+  it('keeps a failed command no reply followed, once its turn is over', () => {
+    const failed: Content = { kind: 'result', title: 'Failed', detail: 'Background process proc_1 exited (exit code 2).\nCommand: make test\nOutput:\nno' }
+    const list = [item(0), item(1, failed)]
+    expect([...unansweredFailures(list, true)]).toEqual([])
+    const kept = unansweredFailures(list, false)
+    expect([...kept]).toEqual([1])
+    expect(ids(transcriptRows(list, 2, 0, [], false, kept))).toEqual([0, 1, -1, -2])
+    // The Bot said something about it.
+    expect([...unansweredFailures([...list, item(2)], false)]).toEqual([])
+    // You wrote next: nothing answered it.
+    expect([...unansweredFailures([...list, item(2, { kind: 'user', text: 'Hi' })], true)]).toEqual([1])
   })
 
   it('lets replies join across a hidden tool line, but not across a shown one or a date', () => {
@@ -87,61 +107,11 @@ describe('hidden tool activity', () => {
   })
 })
 
-describe('the window of built messages', () => {
-  it('opens a long conversation on its newest page', () => {
-    const list = items(range(0, 100))
-    expect(windowStart(list, newestPage(list))).toBe(100 - windowFirst)
-    const short = items(range(0, 10))
-    expect(windowStart(short, newestPage(short))).toBe(0)
-  })
-
-  it('doesn’t push the top messages out as new ones come', () => {
-    const first = newestPage(items(range(0, 100)))
-    expect(windowStart(items(range(0, 130)), first)).toBe(100 - windowFirst)
-  })
-
-  it('adds pages scrolling up until the first message', () => {
-    const list = items(range(0, windowFirst + windowPage + 3))
-    let first = newestPage(list)
-    expect(windowStart(list, first)).toBe(windowPage + 3)
-    first = showingEarlier(list, first)
-    expect(windowStart(list, first)).toBe(3)
-    first = showingEarlier(list, first)
-    expect(windowStart(list, first)).toBe(0)
-    expect(showingEarlier(list, first)).toBeNull()
-  })
-
-  it('keeps a message a search jumped to shown', () => {
-    const list = items(range(0, 100))
-    const first = newestPage(list)
-    expect(windowStart(list, first, 12)).toBe(12)
-    expect(windowStart(list, showingEarlier(list, first, windowPage, 12), 12)).toBe(Math.max(12 - windowPage, 0))
-  })
-
-  it('starts at the next message when the first one shown is undone', () => {
-    const first = newestPage(items(range(0, windowFirst + 10)))
-    expect(first).toBe(10)
-    expect(windowStart(items([...range(0, 10), 11, 12]), first)).toBe(10)
-  })
-})
 
 describe('workingWords', () => {
-  const state = (overrides: Partial<{ draft: string; status: string | null; thought: string | null; mood: { face: string; verb: string } | null; items: TranscriptItem[] }>) =>
-    ({
-      draft: overrides.draft ?? '',
-      items: overrides.items ?? [],
-      live: { status: overrides.status ?? null, thought: overrides.thought ?? null, mood: overrides.mood ?? null }
-    }) as unknown as Parameters<typeof workingWords>[0]
-
-  it('says a reply is being typed once its words come in', () => {
-    expect(workingWords(state({}))).toEqual({ text: 'Thinking…' })
-    expect(workingWords(state({ draft: 'Hel' }))).toEqual({ text: 'Typing…' })
-  })
-
-  it('says what kind of tool runs, and Hermes’s mood between tools without its face to screen readers', () => {
-    expect(workingWords(state({ mood: { face: '(¬‿¬)', verb: 'pondering' } }))).toEqual({ text: '(¬‿¬) pondering…', spoken: 'pondering…' })
-    const reading = item(0, { kind: 'activity', steps: [{ id: '1', name: 'read_file', context: 'notes.md', state: 'running' }] })
-    expect(workingWords(state({ items: [reading] }))).toEqual({ text: 'Reading…' })
-    expect(workingWords(state({ thought: 'Check the logs next.' }))).toEqual({ text: 'Check the logs next.' })
+  it('says Typing once the words come in, and Working for anything before', () => {
+    const clock = { began: 40, steps: [], thinkingSince: null, missedEvents: false }
+    expect(workingWords({ draft: '', replyClock: clock })).toEqual({ text: 'Working', since: 40 })
+    expect(workingWords({ draft: 'Hel', replyClock: clock })).toEqual({ text: 'Typing' })
   })
 })

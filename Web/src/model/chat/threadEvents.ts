@@ -6,6 +6,7 @@ import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { ServerRequest } from '@vendor/hermes/json-rpc-channel'
 import { field, str, uuid } from '@/gateway/json'
 import { plainMarkdown } from '@/model/chat/agentAlert'
+import { bannerText } from '@/model/chat/notificationBanner'
 import { lastExchange } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { parseChatModel, parseChatUsage } from '@/model/chat/chatModel'
@@ -131,7 +132,11 @@ export class ThreadEvents {
     }
     if (this.isVisible) {
       this.lastViewed = Date.now()
-      if (type === 'message.complete' && !this.isMarkedUnread) this.context.wasRead()
+      if (type === 'message.complete') {
+        if (!this.isMarkedUnread) this.context.wasRead()
+        // A reply you watched come in: what loads next isn't news.
+        if (!this.state.replayingEvents) this.dropOpening()
+      }
     }
     this.update()
     if (type === 'message.complete' && this.isDemo) {
@@ -201,13 +206,13 @@ export class ThreadEvents {
 
   announce(this: ChatThread, reply: TranscriptItem) {
     if (reply.content.kind !== 'assistant') return
-    this.context.alert({ id: uuid(), kind: 'message', preview: plainMarkdown(reply.content.text) })
+    this.context.alert({ id: uuid(), kind: 'message', preview: bannerText(reply.content.text) })
   }
 
   /** Alerts about the newest reply in `history`, which came in while the page wasn't connected. */
   announceReply(this: ChatThread, history: HistoryMessage[]) {
     const reply = [...history].reverse().find((message) => message.role === 'assistant' && (message.text ?? '').trim() !== '')
-    if (reply?.text) this.context.alert({ id: uuid(), kind: 'message', preview: plainMarkdown(reply.text) })
+    if (reply?.text) this.context.alert({ id: uuid(), kind: 'message', preview: bannerText(reply.text) })
   }
 
   /** Alerts about what's newly waiting on you, and takes back what no longer is. */

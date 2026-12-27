@@ -35,6 +35,7 @@ export class ThreadHeldQueue {
 
   /** A message you send while the gateway holds the queue: it lets the held ones go, and they go first, so it waits behind them in the queue instead of showing as sent. */
   sendBehindHeld(this: ChatThread, text: string) {
+    this.noteSent()
     this.gatewayHoldsQueue = false
     this.enqueueItem(queuedMessage(uuid(), text))
     if (this.isDemo) this.startNextDemoQueued()
@@ -50,7 +51,7 @@ export class ThreadHeldQueue {
     this.update()
     link.request('prompt.resume_queue', { session_id: sessionId }).catch((error: unknown) => {
       this.gatewayHoldsQueue = true
-      this.notice(`Couldn’t send the held messages: ${describeError(error)}`)
+      this.notice(`Couldn’t send the queued messages: ${describeError(error)}`)
     })
   }
 

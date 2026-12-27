@@ -19,13 +19,26 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger
 } from '@/components/ui/dropdown-menu'
+import { cn } from '@/lib/utils'
 
 export type MenuEntry =
   | { kind: 'item'; label: string; icon?: LucideIcon; onSelect: () => void; disabled?: boolean; destructive?: boolean; checked?: boolean; detail?: string }
   | { kind: 'separator' }
   /** A line of words that does nothing, such as why the items above are off. */
   | { kind: 'note'; label: string }
+  /** A row of glyphs across the top, such as a message's reactions. */
+  | { kind: 'palette'; items: PaletteItem[] }
   | { kind: 'sub'; label: string; icon?: LucideIcon; entries: MenuEntry[]; disabled?: boolean }
+
+export interface PaletteItem {
+  glyph: string
+  label: string
+  checked?: boolean
+  onSelect: () => void
+}
+
+/** One glyph of a palette, as a menu item of its own, so the arrow keys reach it. */
+const paletteLook = (checked?: boolean) => cn('size-9 cursor-pointer justify-center rounded-full p-0 text-[18px] leading-none', checked && 'bg-selection')
 
 export const separator: MenuEntry = { kind: 'separator' }
 
@@ -61,6 +74,16 @@ export function ContextMenuEntries({ entries }: { entries: MenuEntry[] }) {
         switch (entry.kind) {
           case 'separator':
             return <ContextMenuSeparator key={index} />
+          case 'palette':
+            return (
+              <div key={index} role="group" className="flex">
+                {entry.items.map((item) => (
+                  <ContextMenuItem key={item.label} aria-label={item.label} title={item.glyph === '+' ? item.label : undefined} className={paletteLook(item.checked)} onSelect={item.onSelect}>
+                    {item.glyph}
+                  </ContextMenuItem>
+                ))}
+              </div>
+            )
           case 'note':
             return (
               <ContextMenuLabel key={index} className="max-w-64 text-[12px] font-normal whitespace-normal text-secondary-ink">
@@ -100,6 +123,16 @@ export function DropdownMenuEntries({ entries }: { entries: MenuEntry[] }) {
         switch (entry.kind) {
           case 'separator':
             return <DropdownMenuSeparator key={index} />
+          case 'palette':
+            return (
+              <div key={index} role="group" className="flex">
+                {entry.items.map((item) => (
+                  <DropdownMenuItem key={item.label} aria-label={item.label} title={item.glyph === '+' ? item.label : undefined} className={paletteLook(item.checked)} onSelect={item.onSelect}>
+                    {item.glyph}
+                  </DropdownMenuItem>
+                ))}
+              </div>
+            )
           case 'note':
             return (
               <DropdownMenuLabel key={index} className="max-w-64 text-[12px] font-normal whitespace-normal text-secondary-ink">

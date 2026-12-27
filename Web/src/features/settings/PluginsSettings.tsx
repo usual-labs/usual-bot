@@ -129,7 +129,7 @@ function useBotMedia(gateway: GatewayModel, bots: Contact[], kind: 'browser' | '
   return hub
 }
 
-/** Who browses signed in as you. Set Up… picks the Bots, and the main Bot gets the goal. */
+/** Who browses signed in as you. Set Up picks the Bots, and the main Bot gets the goal. */
 function BrowserRow({ gateway, bots }: { gateway: GatewayModel; bots: Contact[] }) {
   const hub = useBotMedia(gateway, bots, 'browser')
   const [picks, setPicks] = useState(false)
@@ -167,7 +167,7 @@ function BrowserRow({ gateway, bots }: { gateway: GatewayModel; bots: Contact[] 
         action={
           summary.kind === 'off' || summary.kind === 'on' ? (
             <Button type="button" variant="outline" size="sm" onClick={() => setPicks(true)}>
-              Set Up…
+              Set Up
             </Button>
           ) : undefined
         }
@@ -193,7 +193,7 @@ interface BrowserChoice {
   isOn: boolean
 }
 
-/** "Who can browse signed in as you?": every Bot with a checkbox, the ones that do now checked. Ask Hermes… is on once the choice differs from now. */
+/** "Who can browse signed in as you?": every Bot with a checkbox, the ones that do now checked. Ask Hermes is on once the choice differs from now. */
 function BrowserPicker({ choices, close, ask }: { choices: BrowserChoice[]; close: () => void; ask: (message: string) => void }) {
   const [chosen, setChosen] = useState(() => new Set(choices.filter((choice) => choice.isOn).map((choice) => choice.id)))
   const turnsOn = choices.filter((choice) => !choice.isOn && chosen.has(choice.id)).map((choice) => choice.bot)
@@ -202,7 +202,7 @@ function BrowserPicker({ choices, close, ask }: { choices: BrowserChoice[]; clos
     <SheetForm
       title="Who can browse signed in as you?"
       cancel={close}
-      action={{ title: 'Ask Hermes…', enabled: turnsOn.length > 0 || turnsOff.length > 0, perform: () => ask(PluginRequests.browser(turnsOn, turnsOff)) }}
+      action={{ title: 'Ask Hermes', enabled: turnsOn.length > 0 || turnsOff.length > 0, perform: () => ask(PluginRequests.browser(turnsOn, turnsOff)) }}
     >
       <fieldset className="flex flex-col gap-2 border-0 p-0">
         <legend className="mb-2 text-[12.5px] font-medium text-secondary-ink">They get your browser’s sign-ins.</legend>
@@ -235,7 +235,7 @@ function BrowserPicker({ choices, close, ask }: { choices: BrowserChoice[]; clos
   )
 }
 
-/** A Bot's computer, summed up from every Bot's `display.status`. Hermes provides it; Set Up… asks the main Bot to install what it needs. */
+/** A Bot's computer, summed up from every Bot's `display.status`. Hermes provides it; Set Up asks the main Bot to install what it needs. */
 function ComputerRow({ gateway, bots, online }: { gateway: GatewayModel; bots: Contact[]; online: boolean }) {
   const hub = useBotMedia(gateway, bots, 'screen')
   const summary = PluginSummary.computer(bots.map((bot) => ({ name: bot.name, status: hub.screen(gateway, bot).status })))
@@ -266,7 +266,7 @@ function ComputerRow({ gateway, bots, online }: { gateway: GatewayModel; bots: C
       action={
         summary.kind === 'notInstalled' ? (
           <Button type="button" variant="outline" size="sm" disabled={!online} onClick={() => askHermes({ message: PluginRequests.computer })}>
-            Set Up…
+            Set Up
           </Button>
         ) : undefined
       }

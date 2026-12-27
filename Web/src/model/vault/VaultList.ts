@@ -239,6 +239,6 @@ export class VaultList extends Observable {
 
 /** An error in words for the page, with no secret in it. */
 function message(error: unknown, secrets: readonly string[] = []): string {
-  if ((error as { code?: unknown } | null)?.code === -32601) return 'This gateway’s Hermes has no credential vault. Update Hermes on it.'
+  if ((error as { code?: unknown } | null)?.code === -32601) return 'Update Hermes to use the vault.'
   return scrub(describeError(error), secrets)
 }

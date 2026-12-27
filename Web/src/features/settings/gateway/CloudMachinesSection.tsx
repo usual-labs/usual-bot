@@ -72,7 +72,7 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
       {cloud.problem}
     </span>
   ) : atLimit ? (
-    'Usual Bot connects to two gateways at most. Sign out of one to add a machine.'
+    'Two gateways at most. Sign out of one to add a machine.'
   ) : undefined
 
   return (

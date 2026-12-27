@@ -39,7 +39,7 @@ export function problemText(problem: GrokBotProblem): string {
     case 'cutOff':
       return 'This looks cut off. Ask the Bot to send the rest.'
     case 'credentials':
-      return `Hermes won’t take this: it has keys or passwords in it (${problem.keys.slice(0, 3).join(', ')}). Ask the Bot to export again without them.`
+      return `This has keys or passwords in it (${problem.keys.slice(0, 3).join(', ')}). Ask the Bot to export again without them.`
     case 'unsupportedVersion':
       return 'This export is a newer kind Hermes can’t read yet.'
   }

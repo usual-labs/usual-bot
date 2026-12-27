@@ -60,7 +60,7 @@ export function rowIn(item: TranscriptItem, items: readonly TranscriptItem[], st
 
 export function rewindRefusal(error: unknown): string {
   const reason = describeError(error)
-  if (reason.includes('compacted:')) return 'it was summarised when the chat was compressed, so the chat can’t go back to it.'
+  if (reason.includes('compacted:')) return 'it was summarised, so the chat can’t go back to it.'
   if (reason.includes('no longer in session history')) return 'it’s no longer in the chat on the gateway.'
   return reason
 }
@@ -128,7 +128,7 @@ export class ThreadEdit {
     const last = thread.lastSent
     if (last?.content.kind !== 'user') return null
     if (splitAttachments(last.content.text).attachments.some((ref) => ref.kind === 'image')) {
-      return 'Your message had a picture, which can’t be sent again. Send it as a new message.'
+      return 'A picture can’t be sent again. Send it as a new message.'
     }
     return null
   }
@@ -230,7 +230,7 @@ export class ThreadEdit {
     try {
       const row = await this.rowOf(item, sessionId, link)
       if (row === null) {
-        this.state.addNotice('Couldn’t find that message on the gateway, so nothing was removed. Try again.')
+        this.state.addNotice('Couldn’t find that message on the gateway. Nothing was removed.')
         return giveBack()
       }
       const before = this.state.copy()
@@ -246,6 +246,7 @@ export class ThreadEdit {
       if (!before.items.slice(0, index).some((candidate) => messageKinds.includes(candidate.content.kind))) params.confirm_empty_truncate = true
       this.state.rewind(item.id)
       this.state.sendLocally(text)
+      this.noteSent()
       this.update()
       try {
         await link.request('prompt.submit', params)

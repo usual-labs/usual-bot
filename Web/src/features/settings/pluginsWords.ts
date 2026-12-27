@@ -4,6 +4,7 @@
  * facts a Bot can't guess, and leaves the steps to it: the app hands out no commands. Ask Hermes
  * adds the line about plans, approval and keys (`askHermesCare`).
  */
+import { askForRestart } from '@/model/checkup/botRestart'
 import type { DisplayStatus } from '@/model/screen/botScreen'
 
 /** A Bot as the Plugins card asks about it: its name, and the Hermes profile it runs as. */
@@ -77,12 +78,12 @@ export const PluginSummary = {
   }
 }
 
-const repository = 'usual-labs/usual-bot'
-const folder = 'Integrations/usual-bot'
+export const pluginRepository = 'usual-labs/usual-bot'
+export const pluginFolder = 'Integrations/usual-bot'
 const sandbox = 'If your terminal runs in a sandbox that can’t reach this Hermes, stop and tell me so.'
 
 /** "Atlas (Hermes profile `atlas`) and Forge (Hermes profile `forge`)". */
-function list(bots: BotProfile[]): string {
+export function botList(bots: BotProfile[]): string {
   const named = bots.map((bot) => `${bot.name} (Hermes profile \`${bot.profile}\`)`)
   const last = named.at(-1)
   if (last === undefined) return ''
@@ -93,23 +94,22 @@ export const PluginRequests = {
   /** After Hermes's own installer failed with `error`. */
   installPlugin(error: string | null): string {
     const parts = [
-      `Install the Usual Bot plugin into every Bot on this Hermes, then check that it loaded in each one. It’s the ${folder} folder of ${repository} on GitHub.`
+      `Install the Usual Bot plugin into every Bot on this Hermes, then check that it loaded in each one. It’s the ${pluginFolder} folder of ${pluginRepository} on GitHub.`
     ]
     const said = error?.trim()
     if (said) parts.push(`Hermes’s installer said: ${said}`)
-    parts.push('If Hermes needs a restart, do it last: this chat drops for a moment.')
-    parts.push(sandbox)
+    parts.push(sandbox, askForRestart)
     return parts.join('\n\n')
   },
 
   /** Turns browsing with my real profile on for `on` and off for `off`. */
   browser(on: BotProfile[], off: BotProfile[]): string {
     const goal: string[] = []
-    if (on.length > 0) goal.push(`Set up Usual Bot’s browser view for ${list(on)}: they should browse with my real browser profile, signed in as me, with no window.`)
-    if (off.length > 0) goal.push(`Turn browsing with my real profile off for ${list(off)}.`)
-    const facts = 'Each Hermes profile has its own setting, browser.use_real_profile. The browser must run headless. Restart Hermes last: this chat drops for a moment.'
+    if (on.length > 0) goal.push(`Set up Usual Bot’s browser view for ${botList(on)}: they should browse with my real browser profile, signed in as me, with no window.`)
+    if (off.length > 0) goal.push(`Turn browsing with my real profile off for ${botList(off)}.`)
+    const facts = 'Each Hermes profile has its own setting, browser.use_real_profile. The browser must run headless.'
     const work = 'Work out what this Hermes needs, do it, then check it works. Ask me first if it needs me, such as closing my browser. Tell me what you changed.'
-    return [...goal, facts, work, sandbox].join('\n\n')
+    return [...goal, facts, work, sandbox, askForRestart].join('\n\n')
   },
 
   computer: [

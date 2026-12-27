@@ -5,6 +5,7 @@ import { askHermes } from '@/features/askHermes/askHermes'
 import { pluginInstaller } from '@/features/settings/pluginInstall'
 import { usePluginInstall } from '@/features/settings/PluginInstallControl'
 import { PluginRequests, PluginSummary } from '@/features/settings/pluginsWords'
+import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
@@ -16,6 +17,7 @@ import { RowButton, Said, type Tone } from '../kit/more'
 import { openSheet } from '../kit/pages'
 import { Foot, Group, PageScroll, Row } from '../kit/rows'
 import { phoneHub } from '../screen/ways'
+import { askToRestart } from './restart'
 import { pluginQuestion } from './WorthDoing'
 
 export function PluginsPage({ gateway }: { gateway: GatewayModel }) {
@@ -76,7 +78,9 @@ function PluginRow({ gateway, online }: { gateway: GatewayModel; online: boolean
     watch('plugin.install_end', { how: pluginInstaller(gateway).phase })
   }
   const action =
-    button === 'askHermes' ? (
+    button === 'restart' ? (
+      <RowButton title="Restart" label="Restart Hermes" disabled={!online} onPress={() => void askToRestart(gatewayCheckup(gateway))} />
+    ) : button === 'askHermes' ? (
       <RowButton title="Ask Hermes" onPress={() => askHermes({ message: PluginRequests.installPlugin(problem) })} />
     ) : button ? (
       <RowButton title={button === 'update' ? 'Update' : 'Install'} label={`${button === 'update' ? 'Update' : 'Install'} the Usual Bot plugin`} disabled={!online} onPress={() => void install()} />

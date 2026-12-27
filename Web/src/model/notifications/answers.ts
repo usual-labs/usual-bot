@@ -66,8 +66,8 @@ export interface NotificationAction {
 export function actionsFor(ask: NotificationAsk | null, max: number): NotificationAction[] {
   if (!ask || !max) return []
   if (ask.kind === 'approval') {
-    const deny = { action: 'deny', title: 'Don’t allow' }
-    return (ask.allows_once ? [{ action: 'allow', title: 'Allow once' }, deny] : [deny]).slice(0, max)
+    const deny = { action: 'deny', title: 'Don’t Allow' }
+    return (ask.allows_once ? [{ action: 'allow', title: 'Allow Once' }, deny] : [deny]).slice(0, max)
   }
   if (!ask.choices.length || ask.choices.length > Math.min(max, maxChoices)) return []
   return ask.choices.map((choice, index) => ({ action: `choice.${index}`, title: choiceTitle(choice) }))
@@ -126,7 +126,7 @@ export function answerInThread(thread: ChatThread, response: NotificationRespons
 export function notAnswerable(app: Pick<AppModel, 'active' | 'gateways' | 'signedIn' | 'isDemo'>, gatewayId: string | null): string | null {
   if (gatewayId !== null) {
     if (!app.isDemo && !app.signedIn.some((gateway) => gateway.id === gatewayId)) return 'You’ve signed out of the gateway it’s from.'
-    if (app.active?.id !== gatewayId) return 'It’s from another gateway than the one Usual Bot has open. Open it to answer.'
+    if (app.active?.id !== gatewayId) return 'It’s from your other gateway. Open it to answer.'
   } else if (app.gateways.length > 1) {
     // An older plugin's: it doesn't say which gateway's `default` it means.
     return 'It doesn’t say which gateway it’s from. Open Usual Bot to answer.'
@@ -173,7 +173,7 @@ export function outcomeWords(outcome: NotificationOutcome, name: string | null):
   if (outcome.kind === 'settled') {
     return {
       title: 'Already answered',
-      body: `${name ?? 'The Bot'} isn’t waiting on this any more: it was answered on another device, timed out or was withdrawn. Your answer wasn’t sent.`
+      body: `${name ?? 'The Bot'} isn’t waiting on this any more. Your answer wasn’t sent.`
     }
   }
   return { title: `Your answer to ${name ?? 'the Bot'} didn’t send`, body: outcome.reason }

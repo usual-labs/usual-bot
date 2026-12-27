@@ -58,7 +58,7 @@ describe('a queue held on Stop (Hermes 1.0)', () => {
     const item = thread.queue[0]
     expect(thread.isHeldByStop(item)).toBe(true)
     expect(item.isHeld).toBe(false)
-    expect(queuedRowState(thread, item)).toMatchObject({ canSendNow: false, sendNowHint: 'Unavailable while held: Resume sends them in order' })
+    expect(queuedRowState(thread, item)).toMatchObject({ canSendNow: false, sendNowHint: 'Resume sends them in order' })
 
     thread.resumeQueue()
     expect(thread.queueHeldByStop).toBe(false)
@@ -88,7 +88,7 @@ describe('a queue held on Stop (Hermes 1.0)', () => {
     await gateway.answer(1, 'prompt.resume_queue', undefined, { code: -32000, message: 'storage_unavailable' })
     await until(() => thread.queueHeldByStop, 'the hold to come back')
     const notices = thread.state.items.flatMap((item) => (item.content.kind === 'notice' ? [item.content.text] : []))
-    expect(notices.some((text) => text.startsWith('Couldn’t send the held messages'))).toBe(true)
+    expect(notices.some((text) => text.startsWith('Couldn’t send the queued messages'))).toBe(true)
   })
 
   it('takes the queue back on an older gateway, which doesn’t say it can hold it', async () => {

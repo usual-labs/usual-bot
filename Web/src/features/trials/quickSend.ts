@@ -62,7 +62,7 @@ export function quickSend(gateway: GatewayModel, contact: Contact, text: string,
     if (!thread.canSend) tell({ state: 'opening' })
     await until(() => thread.canSend || thread.canHold || thread.phase === 'failed' || stopped, [thread.subscribe, gateway.subscribe], openMs)
     if (stopped) return
-    if (!thread.canSend && !thread.canHold) return failed(thread.failure ?? `${contact.name}’s chat didn’t open in time, so this didn’t send.`)
+    if (!thread.canSend && !thread.canHold) return failed(thread.failure ?? `Not sent: ${contact.name}’s chat didn’t open in time.`)
     const held = !thread.canSend
     if (held && pictures.length > 0) return failed('You’re offline, and a picture can’t wait to send. Try again once Usual Bot reconnects.')
     const start = thread.state.items.length

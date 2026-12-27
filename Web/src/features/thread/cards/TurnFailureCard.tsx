@@ -42,7 +42,7 @@ export function TurnFailureCard({ gateway, thread, failure, contact }: { gateway
   useModel(setup)
   const agentName = contact.name
   const carryOn = (prominent: boolean) => (
-    <CardButton prominent={prominent} disabled={!thread.canSend || thread.state.isRunning} onClick={() => thread.carryOn()} aria-description={`Asks ${agentName} to go on from where the reply stopped`}>
+    <CardButton prominent={prominent} disabled={!thread.canSend || thread.state.isRunning} onClick={() => thread.carryOn()} aria-description={`${agentName} picks up where it stopped`}>
       Carry On
     </CardButton>
   )

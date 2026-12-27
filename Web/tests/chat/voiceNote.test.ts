@@ -28,7 +28,7 @@ describe('a voice note', () => {
   it('shows its length and what was heard', () => {
     expect(noteClock(65.7)).toBe('1:05')
     expect(transcriptLine({ kind: 'heard', words: 'Hallo' })).toBe('“Hallo”')
-    expect(transcriptLine({ kind: 'silent' })).toBe('No words were heard, so it goes as audio only.')
+    expect(transcriptLine({ kind: 'silent' })).toBe('No words heard. It goes as audio only.')
   })
 })
 
@@ -80,7 +80,7 @@ describe('recording a voice note', () => {
     await settle()
     await recorder.finish()
     expect(added).toEqual([])
-    expect(recorder.problem).toBe('That was too short to keep. Record again and say a little more.')
+    expect(recorder.problem).toBe('Too short to keep. Record a little more.')
   })
 
   it('tries the transcript again when it failed before Send', async () => {

@@ -10,6 +10,8 @@
 
 export interface KeyPress {
   key: string
+  /** `NumpadEnter` is the keypad's Enter, and Fn-Return. */
+  code?: string
   shiftKey: boolean
   altKey: boolean
   metaKey: boolean
@@ -61,6 +63,8 @@ export function boxKeyDecision(press: KeyPress, state: BoxKeyState, apple: boole
     case 'Enter': {
       // Menu completion wins over sending.
       if (!press.shiftKey && menu && state.returnPicks) return { kind: 'pick' }
+      // The keypad's Enter sends, however Settings has Return.
+      if (press.code === 'NumpadEnter' && !press.shiftKey) return { kind: 'send', queueing: press.altKey }
       if (state.touch) {
         // iPhone: Return starts a line, and the button sends; a hardware keyboard's ⌘Return still sends.
         return hasCommand(press, apple) ? { kind: 'send', queueing: false } : ignore

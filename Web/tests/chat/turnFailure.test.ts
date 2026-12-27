@@ -42,7 +42,7 @@ describe('a failed turn', () => {
   it('offers updating a turned-down key, and names it', () => {
     const failure = failureOf(failed({ layer: 'auth', code: 'auth', retryable: false, provider: 'openrouter', auth_kind: 'api_key', api_key_env: 'OPENROUTER_API_KEY' }))
     expect(failureAction(failure, now)).toEqual({ kind: 'updateKey' })
-    expect(failureHint(failure, false)).toBe('Replace OPENROUTER_API_KEY in Hermes on your gateway, then try again.')
+    expect(failureHint(failure, false)).toBe('Replace OPENROUTER_API_KEY in Hermes, then try again.')
     expect(failureHint(failure, true)).toBeNull()
     expect(failureErrorCode(failure)).toBe('UB-REPLY-KEY')
     expect(hermesPage(failure, 'http://100.101.102.103:9119/')).toBe('http://100.101.102.103:9119/#/settings?tab=keys&key=OPENROUTER_API_KEY')

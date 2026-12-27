@@ -163,7 +163,8 @@ describe('the checkup on a gateway', () => {
     expect(checkup.config.bots).toEqual([])
     expect(checkup.plugins.rows).toEqual([])
     expect(http.calls).not.toContain('GET /api/config/issues?profile=forge')
-    expect(link.sent.filter((call) => call.method === 'plugins.manage')).toHaveLength(1)
+    // Once for whether the plugin is on, once for its update.
+    expect(link.sent.filter((call) => call.method === 'plugins.manage').map((call) => call.params.profile)).toEqual(['default', 'default'])
     expect(checkup.worthDoing.map((row) => row.kind)).toContain('hermesUpdate')
   })
 

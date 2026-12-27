@@ -153,7 +153,7 @@ export function ApprovalCard({
     <CardSurface label={`${heading}: ${advancedView ? approval.command : words}`}>
       <CardTitle icon={icons[kind]}>{heading}</CardTitle>
       {advancedView ? advanced : simple}
-      {disabled && <CardNote>Reconnecting to the gateway. You can answer once it’s back.</CardNote>}
+      {disabled && <CardNote>Reconnecting. Answer once it’s back.</CardNote>}
     </CardSurface>
   )
 }

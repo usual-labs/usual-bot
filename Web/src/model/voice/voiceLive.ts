@@ -8,9 +8,9 @@ import { errorWords } from '@/gateway/errors'
  * work to Hermes (`GET /api/audio/voice-live/status`). Nothing secret: the key stays on the gateway.
  */
 export interface VoiceLiveStatus {
-  /** `chained` (speech to text, a turn, text to speech) or `gpt-live`: what the profile selected. */
+  /** `chained` (speech to text, a turn, text to speech), `gpt-live` or another live engine: what the profile's next conversation runs. */
   mode: string
-  /** The gateway has an OpenAI key, so a GPT-Live session can start. */
+  /** GPT-Live can start: the gateway has a credential for it, a key or a sign-in. */
   available: boolean
   /** Why not, when it can't. */
   reason: string | null
@@ -18,10 +18,29 @@ export interface VoiceLiveStatus {
   voice: string
 }
 
+/**
+ * GPT-Live's own row in `engines` when the gateway lists them; the top level describes only the mode's
+ * engine, so a Bot in `chained` mode would read as unable to run GPT-Live. Older gateways have no
+ * `engines` and describe GPT-Live at the top level.
+ */
 export function parseVoiceLiveStatus(value: unknown): VoiceLiveStatus {
   const json = (value ?? {}) as Record<string, unknown>
-  const text = (key: string) => (typeof json[key] === 'string' ? (json[key] as string) : '')
-  return { mode: text('mode') || 'chained', available: json.available === true, reason: text('reason') || null, model: text('model'), voice: text('voice') }
+  const engines = json.engines as Record<string, unknown> | undefined
+  const row = engines && typeof engines === 'object' ? engines['gpt-live'] : undefined
+  const live = (row && typeof row === 'object' ? row : json) as Record<string, unknown>
+  const text = (key: string) => (typeof live[key] === 'string' ? (live[key] as string) : '')
+  return { mode: typeof json.mode === 'string' && json.mode ? json.mode : 'chained', available: live.available === true, reason: text('reason') || null, model: text('model'), voice: text('voice') }
+}
+
+/** The gateway's answer to a call's offer. */
+export interface VoiceLiveAnswer {
+  sdp: string
+  /** The data channel's dialect: `null` is the Live API, `frameless_bidi` a call opened on a ChatGPT subscription (`liveWire.ts`). */
+  protocol: string | null
+  /** What the voice says once the call connects (`voice.greeting`); empty for nothing. */
+  greeting: string
+  /** A session the gateway opened on Nous credits, billed until `release` ends it. */
+  releaseId: string | null
 }
 
 /**
@@ -36,15 +55,32 @@ export class VoiceLiveService {
     return parseVoiceLiveStatus(await this.require()(`/api/audio/voice-live/status?profile=${encodeURIComponent(profile)}`))
   }
 
-  /** Exchanges the WebRTC `offer` for the session's SDP answer. `history` seeds the voice with the chat so far (`liveHistory`). */
-  async answer(offer: string, history: unknown[], profile: string): Promise<string> {
-    const reply = await this.require()<{ transport?: { sdp?: string } }>(`/api/audio/voice-live/session?profile=${encodeURIComponent(profile)}`, {
+  /**
+   * Exchanges the WebRTC `offer` for the session's answer. `history` seeds the voice with the chat so
+   * far (`liveHistory`). Nothing gives up first: the gateway takes up to 40 s to open one.
+   */
+  async open(offer: string, history: unknown[], profile: string): Promise<VoiceLiveAnswer> {
+    const reply = await this.require()<Record<string, unknown>>(`/api/audio/voice-live/session?profile=${encodeURIComponent(profile)}`, {
       method: 'POST',
-      body: { sdp: offer, history }
+      body: { engine: 'gpt-live', sdp: offer, history }
     })
-    const sdp = reply?.transport?.sdp
+    const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
+    const sdp = (reply?.transport as { sdp?: string } | undefined)?.sdp
     if (!sdp) throw new Error(errorWords.invalidResponse)
-    return sdp
+    return { sdp, protocol: text(reply.protocol) || null, greeting: text(reply.greeting), releaseId: text(reply.release_id) || null }
+  }
+
+  /** The SDP answer alone. */
+  async answer(offer: string, history: unknown[], profile: string): Promise<string> {
+    return (await this.open(offer, history, profile)).sdp
+  }
+
+  /**
+   * The call hung up: the gateway ends the session it opened on Nous credits. Best effort, once: a
+   * missed release is billed until the Nous gateway's own sweep, so nothing retries it.
+   */
+  async release(releaseId: string, profile: string): Promise<void> {
+    await this.http()?.(`/api/audio/voice-live/release?profile=${encodeURIComponent(profile)}`, { method: 'POST', body: { engine: 'gpt-live', release_id: releaseId } }).catch(() => undefined)
   }
 
   private require(): GatewayHTTP {

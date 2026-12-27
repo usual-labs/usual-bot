@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Swipeable, { type SwipeableMethods, SwipeDirection } from 'react-native-gesture-handler/ReanimatedSwipeable'
 import { useReducedMotion } from 'react-native-reanimated'
 import { announce } from '@/components/announce'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { hideBot } from '@/features/sidebar/botActions'
 import { previewText, rowSpeech, stamp } from '@/features/sidebar/speech'
 import { type Contact, hasUnread } from '@/model/contact'
@@ -27,10 +26,9 @@ const actionWidth = 76
 
 export function ChatRow({ gateway, contact, members, menu, onOpen }: { gateway: GatewayModel; contact: Contact; members: Contact[]; menu: MenuEntry[]; onOpen: () => void }) {
   const theme = useTheme()
-  const { advancedView } = useChatPreferences()
   const rules = useModel(alertsOf(gateway))
   const isQuiet = rules.isQuiet(contact.id)
-  const preview = previewText(contact, advancedView)
+  const preview = previewText(contact)
   const when = contact.lastActive === undefined ? null : stamp(contact.lastActive)
   const role = contactRole(contact)
   const needsYou = contact.activity === 'needsYou'

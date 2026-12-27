@@ -9,17 +9,24 @@
  */
 import { Observable } from '@/model/observable'
 import { CallPlayer } from '@/model/voice/callAudio'
+import { voicePreferences } from '@/model/voice/callSettings'
 import { callLevelCount, callLine, replyText, type CallEngine, type CallLine, type CallPhase, type CallThread } from '@/model/voice/callThread'
+import { CallWatch, wordCount, type CallEar, type CallNotice } from '@/model/voice/callWatch'
 import { Microphone, microphoneProblem, microphoneStopped, type MicrophoneOptions } from '@/model/voice/microphone'
 import { judgePCM16, speechRate, wav } from '@/model/voice/pcm16'
 import { speechProblem, type GatewaySpeaker, type SpeechStream } from '@/model/voice/speech'
 import { SpokenReply } from '@/model/voice/spokenReply'
 import { transcriptionProblem, type GatewayTranscriber, type TranscriptionStream } from '@/model/voice/transcription'
-import { TurnDetector } from '@/model/voice/turnDetector'
+import { NoiseFloor, TurnDetector } from '@/model/voice/turnDetector'
+import { watch } from '@/model/watch/watch'
 import { thisDevice } from '@/lib/desktop'
 
 /** What a call needs of the microphone; a fake in tests. */
-export type CallMicrophone = Pick<Microphone, 'onPCM' | 'level' | 'muted' | 'cancelsEcho' | 'keepListening' | 'close'> & { readonly context: AudioContext }
+export type CallMicrophone = Pick<Microphone, 'onPCM' | 'level' | 'muted' | 'cancelsEcho' | 'keepListening' | 'close'> & {
+  readonly context: AudioContext
+  /** The loudness in dB; worked out from `level` where a platform gives only that. */
+  readonly decibels?: number
+}
 
 export interface GatewayCallOptions {
   thread: CallThread
@@ -29,8 +36,15 @@ export interface GatewayCallOptions {
   speaker: GatewaySpeaker
   openMicrophone?: (options: MicrophoneOptions) => Promise<CallMicrophone>
   /** Plays the Bot's voice; made on the microphone's context when not given. */
-  makePlayer?: (context: AudioContext) => Pick<CallPlayer, 'isSpeaking' | 'playPCM16' | 'playClip' | 'stopSpeaking'>
+  makePlayer?: (context: AudioContext) => Pick<CallPlayer, 'isSpeaking' | 'playPCM16' | 'playClip' | 'stopSpeaking'> & { speed?: number }
 }
+
+/** `level` is flat at −50 dB, where a quiet room's own sound is lost: read as a little under it. */
+const decibelsOf = (microphone: CallMicrophone | null) =>
+  !microphone || microphone.muted ? NoiseFloor.silence : (microphone.decibels ?? (microphone.level > 0 ? microphone.level * 50 - 50 : -55))
+
+/** Under 0.3 s is a noise, not words. */
+const isShort = (audio: Uint8Array) => audio.length < (speechRate * 2 * 3) / 10
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -40,18 +54,30 @@ export class GatewayCall extends Observable implements CallEngine {
   /** What the gateway has heard of your turn so far, when it can stream words. */
   heard = ''
   levels: number[] = new Array<number>(callLevelCount).fill(0)
+  ear: CallEar = 'waiting'
+  notice: CallNotice | null = null
   private isMuted = false
 
   private microphone: CallMicrophone | null = null
   private player: ReturnType<NonNullable<GatewayCallOptions['makePlayer']>> | null = null
   private readonly tap = new TurnTap()
   private readonly detector = new TurnDetector()
+  private readonly listening = new CallWatch()
+  /** When your turn started, came back with no words, and when your words were sent, on the call's clock. */
+  private turnStarted = 0
+  private missedAt = 0
+  private sentAt: number | null = null
+  private turns = 0
+  /** The loudest sound since your last turn started, for the diagnostics. */
+  private loudest = NoiseFloor.silence
   private loop: ReturnType<typeof setInterval> | null = null
   /** The turn being transcribed, between the end of your words and the message. */
   private hearing: { cancelled: boolean } | null = null
   private turn: TranscriptionStream | null = null
   private readonly lease = `usualbot:call:${crypto.randomUUID()}`
+  private leased = false
   private readonly started = performance.now()
+  private speedStop: (() => void) | null = null
 
   // The reply being spoken.
   private replyStart: number | null = null
@@ -96,24 +122,34 @@ export class GatewayCall extends Observable implements CallEngine {
       this.microphone = microphone
       microphone.muted = this.isMuted
       this.player = this.options.makePlayer?.(microphone.context) ?? new CallPlayer(microphone.context)
+      if ('speed' in this.player) this.player.speed = voicePreferences.speed
+      this.speedStop = voicePreferences.subscribe(() => {
+        if (this.player && 'speed' in this.player) this.player.speed = voicePreferences.speed
+      })
     } catch (error) {
-      return this.setPhase({ kind: 'failed', message: microphoneProblem(error) })
+      // Ended while the browser asked: nothing failed.
+      if (this.phase.kind !== 'starting') return
+      return this.fail(microphoneProblem(error), 'microphone')
     }
     this.microphone.onPCM = (pcm) => this.tap.add(pcm)
     const { transcriber, speaker, profile } = this.options
     transcriber.warmUp(this.lease, true, profile)
     speaker.warmUp(this.lease, true, profile)
+    this.leased = true
     this.setPhase({ kind: 'listening' })
     this.loop = setInterval(() => this.tick(), 50)
   }
 
   end() {
     if (this.phase.kind === 'ended') return
+    if (this.phase.kind !== 'failed') watch('call.end', { engine: 'gateway', s: Math.round(this.now), turns: this.turns })
     this.setPhase({ kind: 'ended' })
     this.stop()
   }
 
-  private fail(message: string) {
+  /** Ends the call with `message` on it; `reason` is for the diagnostics, never words. */
+  private fail(message: string, reason: string) {
+    watch('call.fail', { engine: 'gateway', reason, s: Math.round(this.now) })
     this.setPhase({ kind: 'failed', message })
     this.stop()
   }
@@ -124,9 +160,13 @@ export class GatewayCall extends Observable implements CallEngine {
     if (this.hearing) this.hearing.cancelled = true
     this.turn?.cancel()
     this.stopSpeech()
+    this.speedStop?.()
+    this.speedStop = null
     this.microphone?.close()
     this.microphone = null
     this.tap.end()
+    if (!this.leased) return
+    this.leased = false
     const { transcriber, speaker, profile } = this.options
     transcriber.warmUp(this.lease, false, profile)
     speaker.warmUp(this.lease, false, profile)
@@ -136,10 +176,10 @@ export class GatewayCall extends Observable implements CallEngine {
 
   /** Twenty times a second: your loudness for turns, and the reply's new sentences. */
   tick() {
-    if (this.microphone && !this.microphone.keepListening()) return this.fail(microphoneStopped)
+    if (this.microphone && !this.microphone.keepListening()) return this.fail(microphoneStopped, 'microphone_stopped')
     const level = this.microphone?.level ?? 0
     this.levels = [...this.levels.slice(1), this.phase.kind === 'listening' && !this.isMuted ? level : 0]
-    this.listen(level)
+    this.listen(decibelsOf(this.microphone))
     this.feedReply()
     this.changed()
   }
@@ -148,23 +188,51 @@ export class GatewayCall extends Observable implements CallEngine {
     return (performance.now() - this.started) / 1000
   }
 
-  private listen(level: number) {
+  private listen(decibels: number) {
     if (!this.microphone) return
+    const { now, detector } = this
     const kind = this.phase.kind
     if (kind === 'listening' && !this.hearing) {
-      const event = this.detector.heard(level, this.now)
+      // Muted, nothing is heard and nothing is learnt about the room; a turn under way ends.
+      const event = this.isMuted ? detector.muted(now) : detector.heard(decibels, now)
       if (event === 'started') this.beginTurn()
-      else if (event === 'ended') this.endTurn()
+      else if (event === 'ended') {
+        this.endTurn()
+        if (detector.waitsForQuiet) this.raise('tooNoisy')
+      } else if (this.isMuted || detector.speaking || detector.waitsForQuiet) {
+        // Waiting out a loud room says so already (`tooNoisy`).
+        this.listening.pause()
+      } else {
+        this.loudest = Math.max(this.loudest, decibels)
+        const raised = this.listening.waiting(detector.floor.isSound(decibels), now)
+        if (raised) this.raise(raised)
+      }
+      if (this.ear === 'missed' && now - this.missedAt >= 3) this.ear = 'waiting'
     } else if (kind === 'thinking' || kind === 'speaking') {
+      this.listening.pause()
       // Without echo cancellation the microphone hears the Bot: take turns instead.
-      if (!this.microphone.cancelsEcho || this.hearing) return
-      if (this.detector.heard(level, this.now) === 'started') this.interrupt()
+      if (!this.microphone.cancelsEcho || this.hearing || this.isMuted) return
+      if (detector.heard(decibels, now, true) === 'started') this.interrupt()
     }
+    if (this.notice === 'tooNoisy' && !detector.waitsForQuiet) this.notice = null
+  }
+
+  private raise(notice: CallNotice) {
+    this.notice = notice
+    const { floor, threshold, peak } = this.detector
+    watch('call.notice', { kind: notice, floor: whole(floor.decibels), threshold: whole(threshold), loudest: whole(this.loudest), peak: whole(peak) })
   }
 
   // MARK: Your turn
 
   private beginTurn() {
+    this.turnStarted = this.now
+    this.turns++
+    this.loudest = NoiseFloor.silence
+    this.listening.turnStarted()
+    if (this.notice === 'notHeard') this.notice = null
+    this.ear = 'hearing'
+    watch('call.turn.start', { floor: whole(this.detector.floor.decibels), threshold: whole(this.detector.threshold) })
     const turn = this.options.transcriber.stream(this.options.profile, (words) => {
       if (this.phase.kind !== 'listening') return
       this.heard = words
@@ -182,18 +250,25 @@ export class GatewayCall extends Observable implements CallEngine {
     if (!turn) return
     this.turn = null
     this.setPhase({ kind: 'thinking' })
+    watch('call.turn.end', { ms: Math.round((this.now - this.turnStarted) * 1000), peak: whole(this.detector.peak), bytes: audio.length })
+    const waited = this.now
     const hearing = { cancelled: false }
     this.hearing = hearing
     void this.words(turn, audio).then(
       async (words) => {
         if (hearing.cancelled) return
+        const count = wordCount(words)
+        watch('call.words', { count, ms: Math.round((this.now - waited) * 1000), short: isShort(audio) || null })
+        const raised = this.listening.turnEnded(count)
+        if (raised) this.raise(raised)
+        else if (count > 0 && this.notice !== 'tooNoisy') this.notice = null
         await this.send(words)
         // Until it's sent, nothing you say cuts in: there's no reply to cut off yet.
         if (this.hearing === hearing) this.hearing = null
       },
       (error: unknown) => {
         if (this.hearing === hearing) this.hearing = null
-        if (!hearing.cancelled) this.fail(transcriptionProblem(error, 'call'))
+        if (!hearing.cancelled) this.fail(transcriptionProblem(error, 'call'), 'speech_to_text')
       }
     )
   }
@@ -202,21 +277,27 @@ export class GatewayCall extends Observable implements CallEngine {
   private async words(turn: TranscriptionStream, audio: Uint8Array): Promise<string> {
     const words = await turn.finish()
     if (typeof words === 'string') return words
-    // Under 0.3 s is a noise, not words.
-    if (audio.length < (speechRate * 2 * 3) / 10) return ''
+    if (isShort(audio)) return ''
     return this.options.transcriber.transcribe(wav(audio), 'audio/wav', this.options.profile)
   }
 
   private async send(words: string) {
     this.heard = ''
     this.detector.reset()
-    if (!words) return this.setPhase({ kind: 'listening' })
+    if (!words) {
+      // Never a silent return to listening: the call says it didn't catch that.
+      this.ear = 'missed'
+      this.missedAt = this.now
+      return this.setPhase({ kind: 'listening' })
+    }
+    this.ear = 'waiting'
     // A reply you cut off is still stopping; sending now would steer it instead.
     for (let tries = 0; tries < 30 && this.thread.isRunning; tries++) await wait(100)
     if (this.phase.kind !== 'thinking') return
-    if (!this.thread.canSend) return this.fail('The chat isn’t connected, so the call can’t go on. Try again when it’s back.')
+    if (!this.thread.canSend) return this.fail('The chat disconnected. Call again when it’s back.', 'chat_disconnected')
     this.transcript = [...this.transcript, callLine(true, words)]
-    this.thread.send(words)
+    this.thread.send(words, true)
+    this.sentAt = this.now
     this.replyStart = this.thread.items.length
     this.detector.startAfter = TurnDetector.bargeInAfter
     this.reply = new SpokenReply()
@@ -234,6 +315,7 @@ export class GatewayCall extends Observable implements CallEngine {
     const done = !this.thread.isRunning
     const fresh = this.reply.sentences(replyText(this.thread, this.replyStart), done)
     if (fresh.length) {
+      if (!this.sentences.length && this.sentAt !== null) watch('call.reply.text', { ms: Math.round((this.now - this.sentAt) * 1000) })
       const speech = this.speech ?? this.openSpeech()
       for (const sentence of fresh) {
         this.sentences.push(sentence)
@@ -309,8 +391,16 @@ export class GatewayCall extends Observable implements CallEngine {
   }
 
   private play(pcm: Uint8Array, rate: number) {
-    if (this.phase.kind === 'thinking') this.setPhase({ kind: 'speaking' })
+    this.startSpeaking()
     this.player?.playPCM16(pcm, rate)
+  }
+
+  /** The reply's voice is playing: how long it took from your words to it, once a reply. */
+  private startSpeaking() {
+    if (this.phase.kind !== 'thinking') return
+    this.setPhase({ kind: 'speaking' })
+    if (this.sentAt !== null) watch('call.reply.first', { ms: Math.round((this.now - this.sentAt) * 1000) })
+    this.sentAt = null
   }
 
   /**
@@ -321,7 +411,7 @@ export class GatewayCall extends Observable implements CallEngine {
     const verdict = judgePCM16(pcm)
     if (verdict === 'speech') return true
     if (verdict === 'quiet') return false
-    this.fail('The gateway’s voice came back as noise, so the call stopped it. Try again, or check the text-to-speech settings in Hermes.')
+    this.fail('The gateway’s voice came back as noise. Try again, or choose another voice in Settings.', 'voice_noise')
     return null
   }
 
@@ -334,10 +424,10 @@ export class GatewayCall extends Observable implements CallEngine {
         try {
           const clip = await this.options.speaker.speak(sentence, this.options.profile)
           if (token !== this.speechToken) return
-          if (this.phase.kind === 'thinking') this.setPhase({ kind: 'speaking' })
-          if (!(await this.player?.playClip(clip.audio))) return this.fail(`The gateway’s voice came back in a format ${thisDevice ? 'Usual Bot' : 'this browser'} can’t play.`)
+          this.startSpeaking()
+          if (!(await this.player?.playClip(clip.audio))) return this.fail(`The gateway’s voice came in a format ${thisDevice ? 'Usual Bot' : 'this browser'} can’t play.`, 'voice_format')
         } catch (error) {
-          if (token === this.speechToken) this.fail(speechProblem(error))
+          if (token === this.speechToken) this.fail(speechProblem(error), 'text_to_speech')
           return
         }
       } else if (this.sentDone) {
@@ -350,6 +440,8 @@ export class GatewayCall extends Observable implements CallEngine {
   }
 
   private replyFinished() {
+    watch('call.reply.end', { sentences: this.sentences.length, spoke: this.sentAt === null })
+    this.sentAt = null
     this.stopSpeech()
     this.replyStart = null
     this.detector.reset()
@@ -380,6 +472,8 @@ export class GatewayCall extends Observable implements CallEngine {
     this.changed()
   }
 }
+
+const whole = (decibels: number | null) => (decibels === null ? null : Math.round(decibels))
 
 function join(parts: Uint8Array[], length: number): Uint8Array {
   const out = new Uint8Array(length)

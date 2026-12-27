@@ -23,6 +23,7 @@ import { sendingFilesWords } from '@/features/rooms/roomFileWords'
 import { RoomFilesRow, RoomReplyQuote } from '@/features/rooms/RoomMessageParts'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
+import type { WindowRows } from '@/model/chat/transcriptWindow'
 import { newLineItem, type ReadableItem } from '@/model/chat/readState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, makeContact, profileOf } from '@/model/contact'
@@ -225,12 +226,14 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     </>
   )
 
-  const rows = (start: number): Row[] => {
+  const counts = useMemo<WindowRows>(() => ({ shown: (index) => showsTools || !isToolActivity(items[index]) }), [items, showsTools])
+  const rows = (start: number, until: number | null): Row[] => {
     const shown: Row[] = []
     items.forEach((item, index) => {
-      if (index >= start && (showsTools || !isToolActivity(item))) shown.push({ kind: 'item', index, id: item.id })
+      if (index >= start && index < (until ?? items.length) && (showsTools || !isToolActivity(item))) shown.push({ kind: 'item', index, id: item.id })
     })
-    return [...shown, { kind: 'live', id: -1 }, { kind: 'cards', id: -2 }]
+    // Short of the newest, what goes with them isn't shown.
+    return until === null ? [...shown, { kind: 'live', id: -1 }, { kind: 'cards', id: -2 }] : shown
   }
 
   const renderRow = (row: Row, dates: ReadonlyMap<number, string>): ReactNode => {
@@ -259,7 +262,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
       {!room.driverRunning && <NoticeLine text="The gateway’s room service isn’t running, so Bots won’t answer." />}
       {items.length === 0 && room.pending.length === 0 && (
         <div className="pt-10">
-          <NoticeLine text="Say hello to everyone, or use @ to talk to one Bot." />
+          <NoticeLine text="Say hello to everyone." />
         </div>
       )}
     </>
@@ -277,6 +280,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
             items={items}
             load={0}
             rows={rows}
+            counts={counts}
             renderRow={renderRow}
             datedItems={datedItems}
             newLine={newLine}
@@ -288,6 +292,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
             }}
             arrival={arrival}
             sent={sent}
+            onShowDetails={navigation.toggleDetails}
             received={receivedCount(items)}
             header={header}
             label={`Conversation in ${contact.name}`}

@@ -78,7 +78,7 @@ export abstract class RoomThreadSettings extends Observable {
       .request('groups.continue', { room_id: this.roomId, discussion_event_id: pause.discussionId })
       .catch((error) => {
         this.answeredPauses.delete(pause.id)
-        this.addNotice(`The discussion didn’t carry on: ${describeError(error)}`)
+        this.addNotice(`Couldn’t continue: ${describeError(error)}`)
       })
       .then(() => this.sync())
   }

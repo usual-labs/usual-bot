@@ -56,7 +56,7 @@ export function BrowserView({ contact, browser, thread, isOnline, onClose }: { c
   const browsing = thread !== null && isUsingTool(thread.items, thread.isRunning, (tool) => tool.startsWith('browser'))
   const pill: [string, PillTone] =
     connection.kind === 'live' ? (browsing ? [`${name} is browsing`, 'online'] : ['Watching', 'secondary']) : connection.kind === 'waiting' ? ['Browser closed', 'secondary'] : ['Not connected', 'secondary']
-  const lines = isOnline ? [] : ['Offline. The page may be out of date until the gateway is back.']
+  const lines = isOnline ? [] : ['Offline. The page may be out of date.']
 
   return (
     <div className="flex h-full flex-col bg-window">
@@ -92,7 +92,7 @@ function BrowserOverlay({ browser, name, isOnline }: { browser: BotBrowser; name
       return (
         <Overlay>
           <p className="text-[15px] font-semibold">{name}’s browser isn’t open</p>
-          <p className="opacity-75">It opens when {name} browses the web, and shows here as it does.</p>
+          <p className="opacity-75">It shows here when {name} browses the web.</p>
         </Overlay>
       )
     case 'live':

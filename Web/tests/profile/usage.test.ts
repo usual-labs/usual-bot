@@ -196,7 +196,7 @@ describe('plan limits', () => {
     expect(chatWarningText(warning, 'Forge', now)).toMatch(/^You’ve used 91% of Anthropic’s weekly limit\. It resets .+\.$/)
     expect(roomWarningText(warning, ['Forge', 'Atlas'], now)).toMatch(/^You’ve used 91% of Anthropic’s weekly limit, which Forge and Atlas run on\. It resets /)
     const usedUp = planLimitWarning(anthropic(100), 'claude-sonnet-5-5')!
-    expect(chatWarningText(usedUp, 'Forge', now)).toMatch(/^Anthropic’s weekly limit is used up\. Forge can reply again .+, or you can switch it to another model\.$/)
+    expect(chatWarningText(usedUp, 'Forge', now)).toMatch(/^Anthropic’s weekly limit is used up\. Forge can reply again .+\. Or switch its model\.$/)
     expect(roomWarningText(planLimitWarning(anthropic(100, now - 1), 'claude-sonnet-5-5')!, ['Forge'], now)).toBe('Anthropic’s weekly limit is used up, so Forge can’t reply.')
   })
 

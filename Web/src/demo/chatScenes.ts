@@ -120,7 +120,21 @@ export const forgeChat: HistoryMessage[] = [
   reply(
     `Started: the nightly job is in \`jobs/index-docs.ts\`, and the fallback has a test. The search index migration needs a database migration on staging, which I've asked for.
 
-The fallback went in with ${demoTrackedLinks.pullRequest}, and ranking exact titles first is ${demoTrackedLinks.issue}.`
+I merged ${demoTrackedLinks.pullRequest} into main, so the docs index now builds every night. The flaky search test is still open as ${demoTrackedLinks.githubIssue}, and the batch size comes from ${demoTrackedLinks.page}.
+
+Next:
+
+- Re-run the backfill on staging once ${demoTrackedLinks.openPullRequest} is reviewed.
+- Watch query times on [the search dashboard](${demoTrackedLinks.dashboard}) for a week, then switch the default.
+- Close ${demoTrackedLinks.githubIssue} if the test passes ten runs in a row.
+
+The index uses \`pages.body_tsv\`, so nothing changes for readers until then; Ivy asked for the numbers in [the search dashboard](${demoTrackedLinks.dashboard}) and ${demoTrackedLinks.longPage} before Friday.
+
+| Check | Result | Link |
+|---|---|---|
+| Index build | 4 min | ${demoTrackedLinks.pullRequest} |
+| Search test | Flaky | ${demoTrackedLinks.githubIssue} |
+| Batch size | 5,000 rows | ${demoTrackedLinks.page} |`
   ),
   user(`Add the search index migration and run it on staging.\n\n@file:${demoDocuments.specPath}`),
   tool('write_file', 'migrations/0042_search_index.sql'),

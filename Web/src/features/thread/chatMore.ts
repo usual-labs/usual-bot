@@ -1,10 +1,11 @@
 /**
- * Port of the chat-handling items in ThreadPane.swift's `moreMenu` and RoomPane.swift's iPhone More
- * menu, for the phone's ⋯: Copy Link and Export Chat… (Bot Chats only), then Find in Chat (or Room)
- * once the conversation has loaded. Go To… (the chat outline) isn't on the web.
+ * Port of `ChatMoreItems` and `ChatCopyItems` in ThreadPane.swift and RoomPane.swift's iPhone More
+ * menu: what a chat's menus hold about the chat itself. `useChatMoreEntries` is the phone's ⋯ after
+ * View Profile and Voice Call; a wide page's menu on the name is ChatHeader.tsx's.
  */
-import { AppWindow, Link, type LucideIcon, Search, Share } from 'lucide-react'
+import { AppWindow, Link, type LucideIcon, Search, Share, ShieldCheck } from 'lucide-react'
 import { type MenuEntry, separator } from '@/components/menu'
+import { alertMenuEntries } from '@/features/notifications/ChatAlertsControls'
 import { chatLinkEntries, copyChatLink, openChatWindow } from '@/features/shell/chatLinks'
 import type { ShellUI } from '@/features/shell/ShellContext'
 import { type ChatFinder, useLoadedFinder } from '@/features/thread/chatFinder'
@@ -14,13 +15,20 @@ import { offersExport } from '@/model/chat/chatExport'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 
-export function useChatMoreEntries(shell: ShellUI, gateway: GatewayModel, contact: Contact, thread: ChatThread | null): () => MenuEntry[] {
+/** Open in New Window (wide only), Copy Link and Export Chat (Bot Chats only): `ChatCopyItems`. */
+export function chatCopyEntries(shell: ShellUI, gateway: GatewayModel, contact: Contact, thread: ChatThread | null): MenuEntry[] {
+  const entries: MenuEntry[] = [...chatLinkEntries(gateway.id, contact.id)]
+  if (contact.kind === 'agent' && offersExport(gateway, thread)) {
+    entries.push({ kind: 'item', label: 'Export Chat', icon: Share, onSelect: () => askExportChat(shell, gateway, contact, thread) })
+  }
+  return entries
+}
+
+export function useChatMoreEntries(shell: ShellUI, gateway: GatewayModel, contact: Contact, thread: ChatThread | null, openAllowed: () => void): () => MenuEntry[] {
   const finder = useLoadedFinder(contact.id)
   return () => {
-    const entries: MenuEntry[] = [...chatLinkEntries(gateway.id, contact.id)]
-    if (contact.kind === 'agent' && offersExport(gateway, thread)) {
-      entries.push({ kind: 'item', label: 'Export Chat…', icon: Share, onSelect: () => askExportChat(shell, gateway, contact, thread) })
-    }
+    const entries: MenuEntry[] = [...alertMenuEntries(gateway, contact), ...chatCopyEntries(shell, gateway, contact, thread)]
+    if (contact.kind === 'agent' && thread) entries.push({ kind: 'item', label: allowedTitle, icon: ShieldCheck, onSelect: openAllowed })
     if (finder) {
       entries.push(separator, { kind: 'item', label: findTitle(contact), icon: Search, onSelect: () => openAfterMenu(finder) })
     }
@@ -28,12 +36,15 @@ export function useChatMoreEntries(shell: ShellUI, gateway: GatewayModel, contac
   }
 }
 
+/** What a Bot may do without asking, a page of its profile. */
+export const allowedTitle = 'What You’ve Allowed'
+
 function findTitle(contact: Contact): string {
   return contact.kind === 'room' ? 'Find in Room' : 'Find in Chat'
 }
 
 /** A menu or the palette gives focus back to what had it once it has gone, after its closing animation: the find field takes it after that. */
-function openAfterMenu(finder: ChatFinder) {
+export function openAfterMenu(finder: ChatFinder) {
   let frames = 0
   const wait = () => {
     // A second at most, in case something else stays open.
@@ -66,7 +77,7 @@ export function paletteChatActions(
   if (!contact) return []
   const actions: PaletteChatAction[] = []
   if (contact.kind === 'agent' && offersExport(gateway, thread)) {
-    actions.push({ id: 'export-chat', title: 'Export Chat…', icon: Share, keys: options.exportKeys, run: () => askExportChat(shell, gateway, contact, thread) })
+    actions.push({ id: 'export-chat', title: 'Export Chat', icon: Share, keys: options.exportKeys, run: () => askExportChat(shell, gateway, contact, thread) })
   }
   if (finder) actions.push({ id: 'find-in-chat', title: findTitle(contact), icon: Search, keys: options.findKeys, run: () => openAfterMenu(finder) })
   if (options.wide) actions.push({ id: 'open-window', title: 'Open in New Window', icon: AppWindow, run: () => openChatWindow(gateway.id, contact.id) })

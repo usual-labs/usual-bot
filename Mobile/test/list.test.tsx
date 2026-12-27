@@ -16,7 +16,7 @@ beforeEach(() => {
 })
 afterEach(() => app.stop())
 
-const labels = (entries: MenuEntry[]): string[] => entries.flatMap((entry) => (entry.kind === 'separator' ? [] : [entry.label]))
+const labels = (entries: MenuEntry[]): string[] => entries.flatMap((entry) => ('label' in entry ? [entry.label] : []))
 const menuOf = (id: string) => rowMenuEntries({ gateway: app.active!, contact: app.active!.sidebarContacts.find((contact) => contact.id === id)!, pinned: [], newSection: () => {}, failed: () => {}, removed: () => {} })
 
 it('has the pinned chats, the sections with their chats, and the snoozed one folded', async () => {

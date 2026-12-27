@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Chat/ChatThread.swift (its state and what the app model and the sidebar read)
- * and ChatThread+ReadState.swift (Mark as Unread, Mark as Read, reads from other devices).
+ * Port of HermesKit/Chat/ChatThread.swift: its state and what the app model and the sidebar read.
  *
  * One Bot's chat: its transcript, whether a turn is running, what it needs from you, and the actions
  * you can take. The app model makes one per Bot that has a chat (`GatewayModel.thread`), keeps it
@@ -9,7 +8,7 @@
  *
  * The Swift's extensions are mixins here, one file each (`threadOpening.ts`, `threadEvents.ts`,
  * `threadSending.ts`, `threadQueue.ts`, `threadEdit.ts`, `threadGoal.ts`, `threadSideWork.ts`,
- * `threadCommands.ts`, `threadPrompts.ts`, `threadConnections.ts`, `threadDemo.ts`), merged into
+ * `threadCommands.ts`, `threadPrompts.ts`, `threadReadState.ts`, `threadRestart.ts` and so on), merged into
  * this class below. Their methods take `this: ChatThread`, so what they share is public here.
  *
  * Views read `state` (the transcript, `ThreadState`) and the lists beside it, and re-render on
@@ -27,7 +26,7 @@ import type { ConnectionCard } from '@/model/chat/connectionRequest'
 import type { Goal } from '@/model/chat/goal'
 import type { ApprovalPrompt, ClarifyPrompt, SecretPrompt, VaultPrompt } from '@/model/chat/prompts'
 import { type BackgroundTask, cachedQueued, type QueuedMessage, type SideQuestion } from '@/model/chat/queuedMessage'
-import { findReturnPoint, type NewLine, NewLineKeeper, type ReadableItem, type ReturnPoint, returnPointFor } from '@/model/chat/readState'
+import { type NewLine, NewLineKeeper, type ReadableItem, type ReturnPoint } from '@/model/chat/readState'
 import { emptySummary, sameSummary, type SidebarSummary } from '@/model/chat/sidebarSummary'
 import type { SlashCommand } from '@/model/chat/slashCommand'
 import { summarizeState } from '@/model/chat/summary'
@@ -46,11 +45,13 @@ import { ThreadOpening } from '@/model/chat/threadOpening'
 import { ThreadOutbox } from '@/model/chat/threadOutbox'
 import { ThreadPrompts } from '@/model/chat/threadPrompts'
 import { ThreadQueue } from '@/model/chat/threadQueue'
+import { ThreadReadState } from '@/model/chat/threadReadState'
+import { ThreadRestart } from '@/model/chat/threadRestart'
 import { ThreadSending } from '@/model/chat/threadSending'
 import { ThreadSideWork } from '@/model/chat/threadSideWork'
 import { applyMixins, type DemoThreadState, StreamSignal, type ThreadContext, type ThreadPhase } from '@/model/chat/threadContext'
 import { type BackgroundResult, ThreadState } from '@/model/chat/threadState'
-import { type HistoryMessage, itemText } from '@/model/chat/transcriptItem'
+import type { HistoryMessage } from '@/model/chat/transcriptItem'
 import type { Activity } from '@/model/contact'
 import { Observable } from '@/model/observable'
 
@@ -59,6 +60,8 @@ export { type DemoThreadState, StreamSignal, type ThreadContext, type ThreadPhas
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ChatThread
   extends ThreadOpening,
+    ThreadReadState,
+    ThreadRestart,
     ThreadEvents,
     ThreadSending,
     ThreadQueue,
@@ -239,10 +242,23 @@ export class ChatThread extends Observable {
   /** @internal The stored session `allowedInChat` was chosen in. */ allowedSession: string | null = null
   /** @internal */ retryTimer: ReturnType<typeof setTimeout> | null = null
 
-  /** Where the NEW line goes. */
-  protected newLines = new NewLineKeeper()
+  /** How many messages you've sent here, counted once each by `noteSent()` whichever way they went. The iPhone taps for each. */
+  sends = 0
+  /** The messages you sent that the outbox kept to send later. What it takes back after a reload (`restoreOutbox`) isn't counted. */
+  heldByYou = 0
+  /** When `/restart` last said replies were running (ms), so the next one goes ahead. */
+  restartArmedAt: number | null = null
+  /** The load that settles an opening places the NEW line, and counts in `lineLoads` (`placeLineAfterLoad`). iPhone sets it: the Mac and the web open at the end of what they have. */
+  placesLineAfterLoad = false
+  /** Loads that left the chat on screen with a NEW line. iPhone opens at the line after each. */
+  lineLoads = 0
+
+  /** @internal The read time the chat had as it came on screen, kept for the load that settles its opening; infinite with none, so nothing in that load is newer. */
+  readBeforeLoad: number | null = null
+  /** @internal Where the NEW line goes. */
+  readonly newLines = new NewLineKeeper()
+  /** @internal */ readable: { items: ThreadState['items']; list: ReadableItem[] } | null = null
   private visible = false
-  private readable: { items: ThreadState['items']; list: ReadableItem[] } | null = null
   private told = ''
 
   constructor(
@@ -274,11 +290,6 @@ export class ChatThread extends Observable {
 
   get newLine(): NewLine | null {
     return this.newLines.line
-  }
-
-  /** Marked unread, here or on another device: shown unread, with no count unless replies came. */
-  get isMarkedUnread(): boolean {
-    return this.markedUnreadAt !== null
   }
 
   /** Waiting on you: an approval, a question, a secret, a vault prompt or an app to connect. */
@@ -336,10 +347,7 @@ export class ChatThread extends Observable {
   set isVisible(visible: boolean) {
     const was = this.visible
     this.visible = visible
-    if (!visible) return
-    if (!was) this.newLines.cameOnScreen(this.unreadCount, this.lastViewed)
-    this.markViewed()
-    this.comeBackInDemo()
+    this.visibilityChanged(was)
   }
 
   /** Attached and loaded, so messages can be sent. */
@@ -377,15 +385,6 @@ export class ChatThread extends Observable {
   /** A request from the gateway for this chat's session (approval, question, secret, vault prompt). True when it's shown. */
   receive(request: ServerRequest): boolean {
     return this.receiveRequest(request)
-  }
-
-  /** The transcript as read state sees it. */
-  readableItems(): ReadableItem[] {
-    const items = this.state.items
-    if (this.readable?.items !== items) {
-      this.readable = { items, list: items.map((item) => ({ id: item.id, kind: item.content.kind, text: itemText(item.content), date: item.date })) }
-    }
-    return this.readable.list
   }
 
   /** What the offline copy keeps: the last messages, held messages, side work and the goal. Never prompts or secrets. */
@@ -433,83 +432,27 @@ export class ChatThread extends Observable {
     this.changed()
   }
 
+  /** You sent a message here. */
+  noteSent() {
+    this.sends += 1
+  }
+
+  /** A voice call in this chat came up and lasted `seconds`: its line in the chat, which only this browser keeps. */
+  addVoiceCall(seconds: number) {
+    this.state.addVoiceCall(seconds)
+    this.update()
+  }
+
+  /** A notice whose words name a command or a helper's task in the Advanced view only. */
+  viewNotice(simple: string, advanced: string) {
+    this.state.addViewNotice(simple, advanced)
+    this.update()
+  }
+
   /** A notice in the transcript, and the views told. */
   notice(text: string) {
     this.state.addNotice(text)
     this.update()
-  }
-
-  // MARK: - Read state (ChatThread+ReadState.swift)
-
-  /** When the newest message that counts as unread arrived: a reply or a background task's answer. */
-  get newestUnreadable(): number | null {
-    const items = this.readableItems()
-    for (let index = items.length - 1; index >= 0; index--) {
-      if (items[index].kind === 'assistant' || items[index].kind === 'background') return items[index].date ?? null
-    }
-    return null
-  }
-
-  /** Mark as Unread. Stays until you open the chat again, even while it's on screen, and opening it goes back to `item` in this browser. */
-  markUnread(item?: ReadableItem | null) {
-    this.markedUnreadAt = Date.now()
-    this.returnPoint = returnPointFor(item)
-    this.sidebarChanged()
-  }
-
-  /** Mark as Read: nothing in the chat counts as unread any more, here or, through the gateway, on your other devices. */
-  markRead() {
-    this.markedUnreadAt = null
-    this.returnPoint = null
-    this.markViewed()
-  }
-
-  /** The chat was opened: a mark goes, and the message it was marked from, if it's still there, is where to show. */
-  opened(): ReadableItem['id'] | null {
-    const target = this.returnPoint ? findReturnPoint(this.returnPoint, this.readableItems()) : null
-    this.newLines.opened(target === null ? null : this.returnPoint)
-    this.returnPoint = null
-    if (this.isMarkedUnread) {
-      this.markedUnreadAt = null
-      if (this.isVisible) this.markViewed()
-      else this.sidebarChanged()
-    } else {
-      this.changed()
-    }
-    return target
-  }
-
-  /** A chat marked unread stays so while on screen; opening it again (`opened`) reads it. */
-  markViewed() {
-    this.lastViewed = Date.now()
-    this.unreadCount = 0
-    if (!this.isMarkedUnread) this.context.wasRead()
-    this.sidebarChanged()
-  }
-
-  /** The gateway's read time is 0: marked unread on another device. Leaves the count alone, as Hermes gives none. */
-  adoptUnread() {
-    this.unreadOnGateway = true
-    if (this.markedUnreadAt === null) {
-      this.markedUnreadAt = Date.now()
-      this.sidebarChanged()
-    }
-  }
-
-  /** The chat was read up to `date` (ms) on another device: what came before it stops counting as unread here, and a mark made before then goes. */
-  adoptRead(date: number) {
-    this.unreadOnGateway = false
-    this.readOnGateway = Math.max(this.readOnGateway ?? 0, date)
-    if (this.markedUnreadAt !== null && date > this.markedUnreadAt) {
-      this.markedUnreadAt = null
-      this.returnPoint = null
-    }
-    if (date > (this.lastViewed ?? 0)) {
-      this.lastViewed = date
-      const newer = this.readableItems().filter((item) => ['assistant', 'background', 'routine'].includes(item.kind) && (item.date ?? 0) > date)
-      this.unreadCount = Math.min(this.unreadCount, newer.length)
-    }
-    this.sidebarChanged()
   }
 
   /** Sets what the sidebar shows, telling it only when that changed. */
@@ -519,8 +462,8 @@ export class ChatThread extends Observable {
     this.sidebarChanged()
   }
 
-  /** Something the sidebar shows changed: this chat's views and the sidebar hear it. */
-  protected sidebarChanged() {
+  /** @internal Something the sidebar shows changed: this chat's views and the sidebar hear it. */
+  sidebarChanged() {
     this.changed()
     this.context.sidebarChanged()
   }
@@ -538,6 +481,8 @@ export class ChatThread extends Observable {
 
 applyMixins(ChatThread, [
   ThreadOpening,
+  ThreadReadState,
+  ThreadRestart,
   ThreadEvents,
   ThreadSending,
   ThreadQueue,

@@ -5,7 +5,7 @@
 import { parseWidgetDirective, widgetSentWords } from '@/model/chat/widgetDirective'
 
 /** Inline Markdown's words: bold and code as plain words, links and images by their text. */
-function inlineWords(line: string): string {
+export function inlineWords(line: string): string {
   return line
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')

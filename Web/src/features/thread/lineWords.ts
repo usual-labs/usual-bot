@@ -4,29 +4,14 @@
  */
 import type { BotAnswer, BotAsk } from '@/model/chat/botTalk'
 import type { Helper } from '@/model/chat/liveActivity'
-import type { HelperReport, ProcessReport } from '@/model/chat/resultReports'
+import { type HelperReport, type ProcessReport, processOutcomeTitle } from '@/model/chat/resultReports'
 import { doing, duration } from '@/features/thread/activitySummary'
 
 const listFormat = new Intl.ListFormat(undefined, { type: 'conjunction' })
 
-function processOutcome(report: ProcessReport): string {
-  switch (report.outcome) {
-    case 'finished':
-      return 'Background command finished'
-    case 'failed':
-      return report.exitCode !== null ? `Background command failed with exit code ${report.exitCode}` : 'Background command failed'
-    case 'stopped':
-      return 'Background command stopped'
-    case 'matched':
-      return 'Background command printed what it watches for'
-    case 'running':
-      return 'Background command still running'
-  }
-}
-
 /** How a background command ended and what it was. Hermes's own title is the whole command, which for a shell loop filled the line with code. */
 export function processTitle(report: ProcessReport): string {
-  return [processOutcome(report), report.command.split('\n')[0] ?? ''].filter(Boolean).join(' · ')
+  return [processOutcomeTitle(report.outcome, report.exitCode), report.command.split('\n')[0] ?? ''].filter(Boolean).join(' · ')
 }
 
 /** How many helpers, and how long. */

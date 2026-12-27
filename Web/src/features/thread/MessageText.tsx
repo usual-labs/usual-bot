@@ -20,10 +20,14 @@ import { InlineWidget } from '@/features/thread/InlineWidget'
 import { MediaView } from '@/features/thread/Media'
 import { messageBlocks, namedFiles } from '@/features/thread/markdownBlocks'
 import { withMath } from '@/features/thread/mathText'
+import { LookedUpLinks } from '@/features/thread/LinkState'
+import { ReplyLink } from '@/features/thread/ReplyLink'
+import { trackedIn } from '@/features/thread/replyLinks'
 import { ReplyTable } from '@/features/thread/ReplyTable'
 import { decodedPath, linkParts, safeLink } from '@/features/thread/textLinks'
 import { cn } from '@/lib/utils'
 import { type DetectedItem, detected, detectedParts } from '@/model/chat/detectedText'
+import { trackedKey } from '@/model/chat/trackedLink'
 
 // Single dollars stay money: "$5 to $10" is a price far more often than maths in a chat. The
 // Mac's own rules for `$…$`, `\(…\)` and `\[…\]` rewrite those into `$$` first (`withMath`).
@@ -32,11 +36,7 @@ const math = createMathPlugin({ singleDollarTextMath: false })
 function Link({ href, children }: ComponentProps<'a'>) {
   const safe = safeLink(href)
   if (!safe) return <span>{children}</span>
-  return (
-    <a href={safe} target="_blank" rel="noopener noreferrer" className="text-ink">
-      {children}
-    </a>
-  )
+  return <ReplyLink href={safe}>{children}</ReplyLink>
 }
 
 /**
@@ -104,6 +104,7 @@ export const MessageBody = memo(function MessageBody({ text, place, spokenTexts,
   const blocks = messageBlocks(text)
   // Not while it's still being written: the words change on every word that comes in.
   const items = detects ? detected(text, said) : noItems
+  const lookups = useMemo(() => new Set(trackedIn(text).map((item) => trackedKey(item.link))), [text])
   const shown = new Set(blocks.flatMap((block) => (block.kind === 'media' ? [block.path] : [])))
   const parts: ReactNode[] = []
   blocks.forEach((block, index) => {
@@ -120,13 +121,17 @@ export const MessageBody = memo(function MessageBody({ text, place, spokenTexts,
       parts.push(<InlineWidget key={`w${index}${block.directive.file}`} directive={block.directive} place={place} />)
     }
   })
-  return <div className="flex min-w-0 flex-col gap-2">{parts.length > 0 ? parts : <Fragment />}</div>
+  return (
+    <LookedUpLinks.Provider value={lookups}>
+      <div className="flex min-w-0 flex-col gap-2">{parts.length > 0 ? parts : <Fragment />}</div>
+    </LookedUpLinks.Provider>
+  )
 })
 
 /** Your own words: plain, with the addresses in them as links, and with what `items` finds in them to click. */
 export function PlainText({ text, items = noItems }: { text: string; items?: readonly DetectedItem[] }) {
   return (
-    <span className="whitespace-pre-wrap">
+    <span data-find-text="" className="whitespace-pre-wrap">
       {linkParts(text).map((part, index) =>
         part.kind === 'text' ? (
           items.length === 0 ? (

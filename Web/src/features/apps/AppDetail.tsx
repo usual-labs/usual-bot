@@ -61,9 +61,9 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
           <p className="break-all select-text">{server.url ?? [server.command ?? '', ...server.args].join(' ')}</p>
           {server.plugin &&
             (switches ? (
-              <p>Comes with the {server.plugin} plugin. Only its tools can be switched here.</p>
+              <p>From the {server.plugin} plugin. Only its tools can be switched here.</p>
             ) : (
-              <p>Comes with the {server.plugin} plugin, so it can’t be changed or removed here.</p>
+              <p>From the {server.plugin} plugin, so it can’t be changed or removed here.</p>
             ))}
         </div>
       </div>
@@ -114,7 +114,7 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
         <AlertDialogContent className="bg-floating">
           <AlertDialogHeader>
             <AlertDialogTitle>Remove “{server.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>{agentName} loses its tools. A key or sign-in saved for it stays on the gateway.</AlertDialogDescription>
+            <AlertDialogDescription>{agentName} loses its tools. Its keys and sign-in stay on the gateway.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -184,7 +184,7 @@ function SignIn({ list, server }: { list: MCPServerList; server: MCPServer }) {
       )}
       {state?.kind === 'waiting' && (
         <>
-          <p className="text-ink">Finish signing in on the page that opened in your browser, then come back here. This updates on its own.</p>
+          <p className="text-ink">Finish signing in in your browser. This updates on its own.</p>
           <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => void cancelSignIn(list, server)}>
             Cancel Sign-In
           </Button>
@@ -199,12 +199,12 @@ function SignIn({ list, server }: { list: MCPServerList; server: MCPServer }) {
       {!state &&
         (list.checks.get(server.name)?.kind === 'passed' ? (
           <>
-            <p className="text-secondary-ink">Signed in. The gateway keeps the sign-in, not this device.</p>
+            <p className="text-secondary-ink">Signed in. The sign-in stays on the gateway.</p>
             {button('Sign In Again')}
           </>
         ) : (
           <>
-            <p className="text-secondary-ink">{server.name} asks you to sign in with its provider. The gateway keeps the sign-in, not this device.</p>
+            <p className="text-secondary-ink">{server.name} needs you to sign in. The sign-in stays on the gateway.</p>
             {button('Sign In')}
           </>
         ))}

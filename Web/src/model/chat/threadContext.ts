@@ -8,6 +8,7 @@ import type { Link } from '@/gateway/link'
 import type { AgentAlert } from '@/model/chat/cachedThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
 import type { SidebarSummary } from '@/model/chat/sidebarSummary'
+import type { HermesRestarter } from '@/model/chat/threadRestart'
 import { Observable } from '@/model/observable'
 
 /** What a chat gets from its gateway's model. Made by `GatewayModel`; tests make their own. */
@@ -41,6 +42,8 @@ export interface ThreadContext {
   gatewayAddress?(): string
   /** What waits to send changed, for this browser to keep beside the drafts (`threadOutbox.ts`). */
   outboxChanged?(outbox: QueuedMessage[]): void
+  /** How `/restart` restarts Hermes (`threadRestart.ts`). */
+  restarter?(): HermesRestarter | null
 }
 
 export type ThreadPhase = 'loading' | 'ready' | 'failed'

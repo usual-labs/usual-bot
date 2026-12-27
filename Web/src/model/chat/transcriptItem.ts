@@ -20,6 +20,8 @@ export type Content =
   | { kind: 'activity'; steps: ToolStep[] }
   /** A centred system line, e.g. "Stopped" or an error. */
   | { kind: 'notice'; text: string }
+  /** A notice that names a command or a helper's goal: the Simple view shows `simple`, which names neither, and the Advanced view `advanced`. */
+  | { kind: 'viewNotice'; simple: string; advanced: string }
   /** What a background task (`/bg`) came back with: the task you gave and the Bot's answer. */
   | { kind: 'background'; task: string; result: string }
   /** What a Hermes command printed, laid out for a terminal (tables, aligned columns). */
@@ -40,6 +42,8 @@ export type Content =
   | { kind: 'pluginCard'; plugin: string; text: string }
   /** Approvals you answered in a turn, folded into one line (`answeredApproval.ts`). */
   | { kind: 'approvals'; answers: AnsweredApproval[] }
+  /** A voice call in this chat that came up, and how long it was: drawn by the app and kept only here and in the offline copy. The gateway never hears of it. */
+  | { kind: 'voiceCall'; seconds: number }
 
 export type ContentKind = Content['kind']
 

@@ -35,7 +35,7 @@ export function FoldedRow({
   spoken,
   children
 }: {
-  /** What a screen reader says for the line, when `label` isn't plain words (the working row's status). */
+  /** What a screen reader says for the line, when `label` isn't plain words (a running line shows none). */
   spoken?: string
   /** Before the label; none when the label brings its own, as the working avatar does. */
   icon?: LucideIcon
@@ -142,8 +142,8 @@ export function ActivityLine({ steps, agentName, working }: { steps: readonly To
       icon={now ? undefined : stepsSymbol(steps)}
       danger={failed}
       openByDefault={now !== null}
-      label={now ? <WorkingRow words={now} /> : activityLine(steps, agentName)}
-      // A button's name skips the status inside it, so the working words are said here too.
+      // The chat's name says what it's doing; a screen reader hears it here too.
+      label={now ? null : activityLine(steps, agentName)}
       spoken={now ? `${agentName}: ${now.spoken ?? now.text}` : undefined}
     >
       {shown.length < steps.length && <p className="text-[12.5px] text-secondary-ink">{steps.length - shown.length} earlier steps</p>}

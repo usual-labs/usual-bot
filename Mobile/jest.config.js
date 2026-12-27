@@ -7,6 +7,8 @@ module.exports = {
   preset: 'jest-expo/ios',
   roots: ['<rootDir>/test'],
   setupFiles: ['<rootDir>/node_modules/react-native-gesture-handler/jestSetup.js', '<rootDir>/test/setup.js'],
+  setupFilesAfterEnv: ['<rootDir>/test/waits.js'],
+  testTimeout: 30_000,
   resolver: '<rootDir>/test/resolver.js',
   // The same places metro.config.js says. The phone's own files are the resolver's to give.
   moduleNameMapper: {

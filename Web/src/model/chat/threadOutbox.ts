@@ -101,7 +101,7 @@ export class ThreadOutbox {
       // Commands run when you send them, so they don't wait in line.
       if (this.canSend) return false
       this.prefill = text
-      this.notice('Commands need the gateway, so this one is back in the box. Send it once you’re connected.')
+      this.notice('Commands need a connection. It’s back in the message box.')
       return true
     }
     this.sendWhenAble(text)
@@ -116,6 +116,7 @@ export class ThreadOutbox {
   sendWhenAble(this: ChatThread, text: string): string {
     const message = queuedMessage(uuid(), text, { outbox: 'waiting' })
     this.queue = [...this.queue, message]
+    this.heldByYou += 1
     // Something new from you: what Stop held back goes again, before it.
     this.outboxPaused = false
     this.update()

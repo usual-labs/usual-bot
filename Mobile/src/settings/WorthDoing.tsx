@@ -1,10 +1,12 @@
 /** One thing worth doing on the gateway, with its one button: Settings › Gateway and "You're in". The two that are lists open one. */
 import { useState } from 'react'
 import { ActivityIndicator } from 'react-native'
-import { worthDoingLine, worthDoingTitle } from '@/features/settings/gateway/WorthDoingRow'
-import { describeError } from '@/gateway/errors'
+import { draftForMainBot } from '@/features/askHermes/draftForMainBot'
+import { hasSecretTool } from '@/features/askHermes/secretTool'
+import { updatesWaiting, worthDoingLine } from '@/features/settings/gateway/WorthDoingRow'
 import { gatewayCheckup, type WorthDoing } from '@/model/checkup/GatewayCheckup'
 import { updateCanCancel } from '@/model/checkup/hermesUpdate'
+import { needsYouMessage, needsYouTitle } from '@/model/checkup/needsYou'
 import { type PluginUpdateRow, shortVersion } from '@/model/checkup/pluginUpdates'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
@@ -13,6 +15,7 @@ import { confirm } from '../kit/dialogs'
 import { DoneMark, RowButton, Said, type Tone } from '../kit/more'
 import { usePages } from '../kit/pages'
 import { Group, Note, PageScroll, Row } from '../kit/rows'
+import { askToRestart } from './restart'
 
 export const pluginQuestion = (isUpdate: boolean) => ({
   title: isUpdate ? 'Update the Usual Bot plugin?' : 'Install the Usual Bot plugin?',
@@ -25,7 +28,7 @@ export function WorthDoingRow({ gateway, row, name }: { gateway: GatewayModel; r
   const { push } = usePages()
   const [isAsking, setAsking] = useState(false)
   const line = worthDoingLine(checkup, row)
-  const title = worthDoingTitle(checkup, row)
+  const title = needsYouTitle(row, (profile) => checkup.botName(profile), updatesWaiting(checkup))
 
   if (row.kind === 'configProblems' || row.kind === 'pluginUpdates') {
     const isConfig = row.kind === 'configProblems'
@@ -38,15 +41,27 @@ export function WorthDoingRow({ gateway, row, name }: { gateway: GatewayModel; r
     return <Row label={title} detail={line && <Said tone={line[1]}>{line[0]}</Said>} opens onPress={open} />
   }
 
-  const progress = row.kind === 'notifications' ? checkup.pluginProgress : checkup.updateProgress
-  const start = async () => {
-    if (row.kind === 'notifications') {
-      if (!(await confirm(pluginQuestion(row.isUpdate)))) return
-      watch('plugin.install', { update: row.isUpdate })
-      await checkup.installThePlugin()
-      watch('plugin.install_end', { how: checkup.pluginProgress?.kind })
-      return
+  const detail = line && <Said tone={line[1]}>{line[0]}</Said>
+  const button = (verb: string, run: () => unknown) => <RowButton title={verb} label={`${verb}: ${title}`} disabled={!checkup.isOnline} onPress={() => void run()} />
+
+  if (row.kind === 'pluginRestart') return <Row label={title} detail={detail} isBusy={checkup.isRestarting} trailing={!checkup.isRestarting && checkup.canRestart ? button('Restart', () => askToRestart(checkup)) : <></>} />
+
+  if (row.kind !== 'hermesUpdate') {
+    const progress = row.kind === 'usualPluginUpdate' ? null : checkup.pluginProgress
+    const isRunning = progress?.kind === 'installing' || progress?.kind === 'restarting'
+    const isDone = progress?.kind === 'done' || progress?.kind === 'needsRestart'
+    // Nothing runs, and nothing goes: the message waits in the main Bot's box for you.
+    const draft = () => {
+      const message = needsYouMessage(row, checkup, hasSecretTool(gateway.plugin))
+      if (message === null) return
+      watch('worth_doing.drafted', { row: row.kind })
+      draftForMainBot(gateway, message)
     }
+    return <Row label={title} detail={detail} isBusy={isRunning} trailing={isRunning ? <></> : isDone ? <DoneMark /> : button(row.kind === 'usualPluginUpdate' ? 'Update' : 'Fix', draft)} />
+  }
+
+  const progress = checkup.updateProgress
+  const start = async () => {
     // What stops is part of the question, so it's read first.
     setAsking(true)
     const running = await checkup.runningWork()
@@ -57,16 +72,14 @@ export function WorthDoingRow({ gateway, row, name }: { gateway: GatewayModel; r
     checkup.dismissUpdateProgress()
     checkup.startUpdate()
   }
-  const verb = progress?.kind === 'failed' ? 'Try Again' : row.kind === 'notifications' && !row.isUpdate ? 'Install' : 'Update'
-  const isDone = progress?.kind === 'done' || progress?.kind === 'needsRestart'
-  const canCancel = row.kind === 'hermesUpdate' && updateCanCancel(checkup.updateProgress)
+  const isDone = progress?.kind === 'done'
   const isRunning = isAsking || (progress !== null && !isDone && progress.kind !== 'failed' && progress.kind !== 'cancelled')
   return (
     <Row
       label={title}
-      detail={line && <Said tone={line[1]}>{line[0]}</Said>}
+      detail={detail}
       isBusy={isRunning}
-      trailing={canCancel ? <RowButton title="Cancel" label="Cancel the update" onPress={() => void checkup.cancelUpdate()} /> : isDone ? <DoneMark /> : isRunning ? <></> : <RowButton title={verb} label={`${verb}: ${title}`} disabled={!checkup.isOnline} onPress={() => void start()} />}
+      trailing={updateCanCancel(progress) ? <RowButton title="Cancel" label="Cancel the update" onPress={() => void checkup.cancelUpdate()} /> : isDone ? <DoneMark /> : isRunning ? <></> : button(progress?.kind === 'failed' ? 'Try Again' : 'Update', start)}
     />
   )
 }
@@ -75,22 +88,11 @@ export function WorthDoingRow({ gateway, row, name }: { gateway: GatewayModel; r
 function PluginUpdates({ gateway }: { gateway: GatewayModel }) {
   const checkup = useModel(gatewayCheckup(gateway))
   const plugins = useModel(checkup.plugins)
-  const [restart, setRestart] = useState<{ isRunning: boolean; problem?: string; isElsewhere?: boolean }>({ isRunning: false })
   const waiting = plugins.waiting.length
   const updateAll = async () => {
     if (!(await confirm({ title: `Update ${waiting} plugins?`, message: 'Hermes updates each from where it came, one at a time.', action: 'Update All' }))) return
     watch('plugins.update_all', { count: waiting })
     await plugins.updateAll()
-  }
-  const restartHermes = async () => {
-    if (!(await confirm({ title: 'Restart Hermes?', message: 'Bots stop answering for a moment while it restarts.', action: 'Restart' }))) return
-    setRestart({ isRunning: true })
-    try {
-      // `false`: this Hermes can't be restarted from here.
-      setRestart({ isRunning: false, isElsewhere: !(await checkup.restartHermes()) })
-    } catch (error) {
-      setRestart({ isRunning: false, problem: `Hermes didn’t restart. ${describeError(error)}` })
-    }
   }
   return (
     <PageScroll>
@@ -103,8 +105,8 @@ function PluginUpdates({ gateway }: { gateway: GatewayModel }) {
       </Group>
       {plugins.needsRestart && (
         <Group>
-          <Note tone={restart.problem ? 'danger' : restart.isRunning ? 'secondary' : 'needsYou'}>{restart.isRunning ? 'Restarting Hermes…' : (restart.problem ?? (restart.isElsewhere ? 'Restart Hermes where it runs to finish.' : 'Restart Hermes to finish.'))}</Note>
-          {!restart.isElsewhere && <Row label="Restart Hermes…" tone="accent" isBusy={restart.isRunning} disabled={restart.isRunning || !checkup.isOnline} onPress={() => void restartHermes()} />}
+          <Note tone={checkup.isRestarting ? 'secondary' : checkup.restartProblem ? 'danger' : 'needsYou'}>{checkup.isRestarting ? 'Restarting Hermes…' : (checkup.restartProblem ?? (checkup.canRestart ? 'Restart Hermes to finish.' : 'Restart Hermes where it runs to finish.'))}</Note>
+          {checkup.canRestart && <Row label="Restart Hermes…" tone="accent" isBusy={checkup.isRestarting} disabled={checkup.isRestarting || !checkup.isOnline} onPress={() => void askToRestart(checkup)} />}
         </Group>
       )}
     </PageScroll>

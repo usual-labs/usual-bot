@@ -11,7 +11,7 @@
  */
 import { gatewayFetch } from '@/api'
 import { displayAddress } from '@/gateway/errors'
-import { gatewayHTTP, type GatewayHTTP } from '@/gateway/http'
+import { gatewayHTTP, type GatewayHTTP, GatewayHTTPFailure } from '@/gateway/http'
 import { desktop } from '@/lib/desktop'
 import { idleSeconds } from '@/lib/idle'
 import type { AppModel } from '@/model/AppModel'
@@ -358,7 +358,13 @@ export function pluginPresence(model: GatewayModel): PresenceSender {
       }
       const http = model.onlineLink ? model.http : null
       if (!http) throw new Error('offline')
-      await http(path, { method: 'PUT', body })
+      try {
+        await http(path, { method: 'PUT', body })
+        model.plugin.reported(null)
+      } catch (error) {
+        if (error instanceof GatewayHTTPFailure) model.plugin.reported(error.status)
+        throw error
+      }
     }
   }
 }

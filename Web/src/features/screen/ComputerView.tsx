@@ -61,12 +61,12 @@ export function ComputerView({ contact, screen, thread, isOnline, onClose }: { c
 
   // What's worth knowing under the bar, most pressing first.
   const lines: string[] = []
-  if (!isOnline) lines.push('Offline. The screen may be out of date until the gateway is back.')
+  if (!isOnline) lines.push('Offline. The screen may be out of date.')
   if (screen.notice) lines.push(screen.notice)
   if (screen.lease?.holder === 'human' && screen.lease.reason) lines.push(`${name} asked: ${screen.lease.reason}`)
   if (control === 'you') {
-    if (thread?.isRunning) lines.push(`${name} waits to use the computer until you hand it back.`)
-    if (screen.isUnencrypted) lines.push('This gateway’s connection isn’t encrypted, so others on your network could see what you type.')
+    if (thread?.isRunning) lines.push(`${name} waits until you hand it back.`)
+    if (screen.isUnencrypted) lines.push('Not encrypted, so others on your network could see what you type.')
   }
 
   const running = status?.running === true && screen.hasScreen
@@ -90,7 +90,7 @@ export function ComputerView({ contact, screen, thread, isOnline, onClose }: { c
         )}
         {running &&
           (control === 'you' ? (
-            <Button type="button" variant="outline" size="sm" disabled={screen.isBusy || !isOnline} onClick={() => void screen.handBack()} title={`Gives control of the computer back to ${name}`}>
+            <Button type="button" variant="outline" size="sm" disabled={screen.isBusy || !isOnline} onClick={() => void screen.handBack()} title={`Gives the computer back to ${name}`}>
               Hand Back
             </Button>
           ) : (
@@ -99,7 +99,7 @@ export function ComputerView({ contact, screen, thread, isOnline, onClose }: { c
               size="sm"
               disabled={screen.isBusy || !isOnline || screen.connection.kind !== 'live'}
               onClick={() => void screen.takeOver()}
-              title={`Lets you use the computer; ${name} waits until you hand it back`}
+              title="Lets you use the computer until you hand it back"
             >
               Take Over
             </Button>
@@ -110,7 +110,7 @@ export function ComputerView({ contact, screen, thread, isOnline, onClose }: { c
       ) : status && !status.running ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
           <h3 className="text-[15px] font-semibold text-ink">The computer is off</h3>
-          <p className="max-w-sm text-[13px] text-secondary-ink">{status.blocker ?? `Turn it on to watch what ${name} does, and take over when it needs you.`}</p>
+          <p className="max-w-sm text-[13px] text-secondary-ink">{status.blocker ?? `Turn it on to watch ${name} and take over when it needs you.`}</p>
           <Button type="button" disabled={screen.isBusy || !!status.blocker || !isOnline} onClick={() => void screen.start()}>
             Turn On
           </Button>

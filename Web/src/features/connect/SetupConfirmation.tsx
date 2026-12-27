@@ -40,10 +40,10 @@ export function setupLines(choice: SetupChoice, setup: GatewaySetup): string[] {
     case 'inUse':
       return [thisDevice ? `Usual Bot is already connected to ${address}.` : `This page is already connected to ${address}.`]
     case 'full':
-      return ['Usual Bot connects to two gateways at most. Sign out of one in Settings first.']
+      return ['Two gateways at most. Sign out of one in Settings first.']
     case 'add': {
       const lines = [`${address}. You’ll sign in to it next.`]
-      if (isUnencrypted(setup)) lines.push('It uses plain http, so others on the same network could read what you send. Add it only if you trust this network.')
+      if (isUnencrypted(setup)) lines.push('It uses plain http: others on this network could read what you send. Add it only on a network you trust.')
       if (setup.name) lines.push(`The code calls it “${setup.name}”, the name it will have here.`)
       return lines
     }

@@ -108,7 +108,7 @@ describe('a chat on the canonical gateway', () => {
     await until(() => thread.state.items.some((item) => item.content.kind === 'notice'), 'the notice')
     expect(thread.state.items[thread.state.items.length - 1].content).toEqual({
       kind: 'notice',
-      text: 'Hermes couldn’t confirm the Bot took in your message. If the reply misses it, send it again.'
+      text: 'The Bot may have missed your message. If its reply ignores it, send it again.'
     })
     expect(gateway.sent).toHaveLength(2)
   })
