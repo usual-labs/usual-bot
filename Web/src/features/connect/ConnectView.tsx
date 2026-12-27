@@ -9,7 +9,8 @@
  *
  * From the Welcome (FirstRunFlow) it has Back and a line about the way in chosen (`note`). A setup
  * code said yes to (`setup`) skips the address: it's added, with the code's name, at once. A failed
- * sign-in shows its `UB-SIGNIN-…` code with Report a Problem.
+ * sign-in shows its `UB-SIGNIN-…` code with Report a Problem. In Usual Bot Desktop the Hermes on
+ * this Mac is offered first, when one answers (`ThisMac.tsx`).
  */
 import type { AppInfo, GatewaySummary, SignInProvider } from '@shared/api'
 import { ChevronLeft, ExternalLink, Loader2, X } from 'lucide-react'
@@ -21,7 +22,9 @@ import { Label } from '@/components/ui/label'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
 import { type ErrorCode, signInCode } from '@/model/report/errorCode'
-import type { GatewaySetup } from '@/model/setup/gatewaySetup'
+import { HermesHereRow, useHermesHere } from '@/features/connect/ThisMac'
+import { useApp } from '@/model/react'
+import { type GatewaySetup, gatewaySetups, setupChoice, setupWords } from '@/model/setup/gatewaySetup'
 import hermesMark from '@artwork/hermes-mark.png'
 import { isDesktop, newTab } from '@/lib/desktop'
 
@@ -69,6 +72,8 @@ export function ConnectView({
   const [problem, setProblem] = useState<string | null>(null)
   const [problemCode, setProblemCode] = useState<ErrorCode | null>(null)
   const signedOut = info.gateways.filter((item) => !item.signedIn)
+  const app = useApp()
+  const here = useHermesHere()
 
   useEffect(() => {
     if (!gateway) return
@@ -105,13 +110,26 @@ export function ConnectView({
     setProblemCode(null)
   }
 
+  /** One the server had already is given back as it is: going back must not forget that one. */
+  const add = async (request: { address: string; name?: string }) => {
+    const next = await api.addGateway(request)
+    choose(next, !info.gateways.some((item) => item.id === next.id))
+  }
+  const connectHere = (address: string) => {
+    if (app.isDemo) return gatewaySetups(app).showProblem(setupWords.demo)
+    // One you're signed in to already is switched to, as with its setup code.
+    const choice = setupChoice(app, { address, name: null })
+    if (choice.kind === 'switchTo') return app.switchTo(choice.id)
+    void run(() => add({ address }))
+  }
+
   // A setup code said yes to: its address is added at once, under the code's name.
   const usedSetup = useRef(false)
   useEffect(() => {
     if (!setup || usedSetup.current || given) return
     usedSetup.current = true
     onSetupUsed?.()
-    void run(async () => choose(await api.addGateway({ address: setup.address, name: setup.name ?? undefined }), true))
+    void run(() => add({ address: setup.address, name: setup.name ?? undefined }))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the code this screen opened with
   }, [setup])
 
@@ -153,6 +171,7 @@ export function ConnectView({
         <div className="rounded-card bg-surface p-5 shadow-float">
           {!gateway ? (
             <div className="grid gap-4">
+              {here && <HermesHereRow here={here} disabled={busy} onConnect={() => connectHere(here.address)} />}
               {signedOut.length > 0 && (
                 <section aria-label="Signed out" className="grid gap-2">
                   <p className="text-[12.5px] text-secondary-ink">{isDesktop ? 'Signed out on this Mac.' : 'Signed out on this server.'} Choose one to sign in again.</p>
@@ -185,10 +204,10 @@ export function ConnectView({
                 className="grid gap-3"
                 onSubmit={(event) => {
                   event.preventDefault()
-                  void run(async () => choose(await api.addGateway({ address }), true))
+                  void run(() => add({ address }))
                 }}
               >
-                <Label htmlFor="address">Gateway address</Label>
+                <Label htmlFor="address">{here ? 'Or type its address' : 'Gateway address'}</Label>
                 <Input
                   id="address"
                   autoFocus

@@ -111,6 +111,17 @@ export interface DesktopAbout {
   device: string
 }
 
+/** A Hermes answering on this Mac at 127.0.0.1, and what it said about itself without a sign-in. */
+export interface HermesHere {
+  /** `http://127.0.0.1:9120`. */
+  address: string
+  version: string
+  /** Off, it serves only its own page on its own machine. */
+  signInRequired: boolean
+  /** It offers the sign-in for apps that Usual Bot uses. */
+  canSignIn: boolean
+}
+
 /** What the traffic lights cover of the page's top left, in the page's pixels at its zoom. */
 export interface DesktopTitleBar {
   /** Keep the sidebar's buttons right of this. */
@@ -157,6 +168,8 @@ export interface DesktopBridge {
     isInstalled(): Promise<boolean>
     openSettings(): void
   }
+  /** The Hermes running on this Mac; `null` when none answers. An app from before it has none. */
+  hermesHere?(): Promise<HermesHere | null>
   /** Hands a file on the page to the Mac. An app from before this has none. */
   readonly files?: {
     /** The Mac's Share menu, at the pointer. */

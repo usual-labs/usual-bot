@@ -96,6 +96,7 @@ const bridge: DesktopBridge = {
     isInstalled: () => ipcRenderer.invoke('desktop:hermes-app'),
     openSettings: () => ipcRenderer.send('desktop:hermes-settings')
   },
+  hermesHere: () => ipcRenderer.invoke('desktop:hermes-here'),
   files: {
     share: (name, data) => ipcRenderer.send('desktop:share-file', { name, data }),
     openInPreview: (name, data) => ipcRenderer.send('desktop:open-in-preview', { name, data }),
