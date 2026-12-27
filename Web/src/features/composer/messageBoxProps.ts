@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import type { ApprovalKeys } from '@/features/composer/approvalKeys'
 import type { Prefill } from '@/features/composer/boxHooks'
+import type { AttachmentIntake } from '@/features/composer/attachments'
 import type { Mention } from '@/features/composer/slash'
 import type { Attachment } from '@/model/chat/attachment'
 import type { SlashCommand } from '@/model/chat/slashCommand'
@@ -11,6 +12,13 @@ import type { DraftQuote } from '@/model/drafts'
 export interface AttachmentSending {
   attachments: Attachment[]
   add: (files: Attachment[]) => void
+  /** What a paste gave, read, with why the rest of it isn't attached. */
+  take: (intake: AttachmentIntake) => void
+  /** Why what was dropped or pasted last isn't attached; `clearNotice` puts it away. */
+  notice: string | null
+  clearNotice: () => void
+  /** The most any one file may take: a room takes less than a chat. */
+  fileLimit?: number
   remove: (attachment: Attachment) => void
   /** A file changed in the box: a long paste you edited. */
   update: (attachment: Attachment) => void

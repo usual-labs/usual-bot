@@ -10,8 +10,11 @@
  * numbers can be minutes old, and a fallback model may still answer.
  */
 import { OctagonX, TriangleAlert, X } from 'lucide-react'
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { ModelListPopover } from '@/features/composer/ModelListPopover'
 import { local } from '@/lib/storage'
+import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
@@ -108,8 +111,13 @@ export function usePlanLimitShown(warning: PlanLimitWarning | null): boolean {
   return isUsedUp(warning.limit) || !String(keys).split('\n').includes(warning.dismissKey)
 }
 
-/** The strip itself, for a chat (`chatWarningText`) or a room (`roomWarningText`). */
-export function PlanLimitNotice({ warning, text }: { warning: PlanLimitWarning; text: string }) {
+/**
+ * The strip itself, for a chat (`chatWarningText`) or a room (`roomWarningText`). In a chat with a
+ * model to switch, Switch Model at its end, and its text, open the model list, hung from the
+ * button; a room's has neither, its Bots having no one model.
+ */
+export function PlanLimitNotice({ warning, text, switching = null }: { warning: PlanLimitWarning; text: string; switching?: { thread: ChatThread; contact: Contact } | null }) {
+  const [listOpen, setListOpen] = useState(false)
   const shown = usePlanLimitShown(warning)
   const usedUp = isUsedUp(warning.limit)
   if (!shown) return null
@@ -117,16 +125,36 @@ export function PlanLimitNotice({ warning, text }: { warning: PlanLimitWarning; 
   return (
     <div className="flex items-start gap-2 rounded-[18px] border border-border bg-floating py-2 pr-2 pl-3.5 shadow-float" role="status">
       <Icon className={`mt-0.5 size-3.5 shrink-0 ${usedUp ? 'text-danger' : 'text-needs-you-ink'}`} aria-hidden="true" />
-      <p className="flex-1 text-[12.5px] text-ink">{text}</p>
+      {/* A click on the words opens the list too; the button after them says so to a screen reader. */}
+      <p className={`flex-1 text-[12.5px] text-ink ${switching ? 'cursor-pointer' : ''}`} onClick={switching ? () => setListOpen(true) : undefined}>
+        {text}
+      </p>
+      {switching && (
+        <ModelListPopover thread={switching.thread} contact={switching.contact} open={listOpen} onOpenChange={setListOpen}>
+          <button
+            type="button"
+            aria-description="Shows the models you can switch this chat to"
+            onClick={() => setListOpen(true)}
+            className={`shrink-0 cursor-pointer rounded-md text-[12.5px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 ${usedUp ? 'mr-1.5' : ''}`}
+          >
+            Switch Model
+          </button>
+        </ModelListPopover>
+      )}
       {!usedUp && (
-        <button
-          type="button"
-          aria-label="Hide this warning"
-          className="grid size-[22px] shrink-0 cursor-pointer place-items-center rounded-full text-secondary-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          onClick={() => dismiss(warning.dismissKey)}
-        >
-          <X className="size-3" aria-hidden="true" />
-        </button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              aria-label="Hide this warning"
+              className="grid size-[22px] shrink-0 cursor-pointer place-items-center rounded-full text-secondary-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              onClick={() => dismiss(warning.dismissKey)}
+            >
+              <X className="size-3" aria-hidden="true" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top">Hide</TooltipContent>
+        </Tooltip>
       )}
     </div>
   )

@@ -4,10 +4,9 @@
  * area), so dropping on the sidebar or a side panel does nothing.
  */
 import { useEffect, useRef, useState } from 'react'
-import { attachmentsFrom, carriesFiles, droppedFiles } from '@/features/composer/attachments'
-import type { Attachment } from '@/model/chat/attachment'
+import { type AttachmentIntake, carriesFiles, droppedFiles, takeIn } from '@/features/composer/attachments'
 
-export function ChatDropZone({ enabled, onDrop }: { enabled: boolean; onDrop: (files: Attachment[]) => void }) {
+export function ChatDropZone({ enabled, limit, onDrop }: { enabled: boolean; limit?: number; onDrop: (intake: AttachmentIntake) => void }) {
   const anchor = useRef<HTMLSpanElement>(null)
   const [area, setArea] = useState<DOMRect | null>(null)
   const latest = useRef(onDrop)
@@ -40,8 +39,10 @@ export function ChatDropZone({ enabled, onDrop }: { enabled: boolean; onDrop: (f
       event.preventDefault()
       depth = 0
       setArea(null)
-      const files = droppedFiles(event.dataTransfer)
-      if (files.length) void attachmentsFrom(files).then((picked) => latest.current(picked))
+      const { files, folders } = droppedFiles(event.dataTransfer)
+      // To the chat it was dropped on, wherever you are once it's read.
+      const taking = latest.current
+      if (files.length + folders.length > 0) void takeIn(files, { folders, limit }).then((intake) => taking(intake))
     }
     chat.addEventListener('dragenter', enter)
     chat.addEventListener('dragover', over)
@@ -54,7 +55,7 @@ export function ChatDropZone({ enabled, onDrop }: { enabled: boolean; onDrop: (f
       chat.removeEventListener('drop', drop)
       setArea(null)
     }
-  }, [enabled])
+  }, [enabled, limit])
   return (
     <>
       <span ref={anchor} hidden />

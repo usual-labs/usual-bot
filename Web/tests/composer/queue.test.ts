@@ -26,8 +26,8 @@ describe('the queue', () => {
   it('offers Send Now to steer with words, not with files a running reply can’t take', () => {
     const thread = ops()
     const [words, withFile] = thread.queue
-    expect(queuedRowState(thread, words)).toMatchObject({ ready: true, canEdit: true, canSendNow: true, canRemove: true, sendNowHint: 'Steers the reply that’s running' })
-    expect(queuedRowState(thread, withFile)).toMatchObject({ canEdit: true, canSendNow: false, sendNowHint: 'A running reply can’t take files' })
+    expect(queuedRowState(thread, words)).toMatchObject({ ready: true, canEdit: true, canSendNow: true, canRemove: true, sendNowHint: 'Steers the reply that’s running', sendNowOff: null })
+    expect(queuedRowState(thread, withFile)).toMatchObject({ canEdit: true, canSendNow: false, sendNowHint: 'A running reply can’t take files', sendNowOff: 'Sends when the reply ends. A running reply can’t take files.' })
     expect(queuedLabel(withFile)).toBe('Queued message: When both are done, write up what to delete and what to keep., with retention-policy.md')
   })
 

@@ -11,7 +11,7 @@ import { useComposerState } from '@/features/composer/composerState'
 import { BarSlot } from '@/features/composer/ComposerBars'
 import { ConnectionNotice } from '@/features/composer/ConnectionNotice'
 import { MessageBox } from '@/features/composer/MessageBox'
-import { pageSelection, selectionQuote } from '@/features/composer/selectionReply'
+import { ReplyToWords } from '@/features/composer/ReplyToWords'
 import { roomSkillCommands, type Mention } from '@/features/composer/slash'
 import { useShell } from '@/features/shell/ShellContext'
 import { useShortcut } from '@/features/shell/useShortcuts'
@@ -21,7 +21,7 @@ import type { DraftEntry } from '@/model/drafts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { useDraft, useGateway, useRoom } from '@/model/react'
-import { sendWithFiles, takesFiles } from '@/model/rooms/roomFiles'
+import { maxRoomFileBytes, sendWithFiles, takesFiles } from '@/model/rooms/roomFiles'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 import type { SkillList } from '@/model/skills/SkillList'
 
@@ -78,12 +78,6 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
   })
 
   useShortcut('stopReply', () => room.stop(), working)
-  useShortcut('replyToSelection', () => {
-    // A room's rows say whose they are; words from elsewhere aren't a reply to anyone.
-    const quote = selectionQuote(pageSelection(), { fallbackAuthor: null })
-    if (!quote) return false
-    composer.reply(gateway.drafts, quote)
-  })
 
   const approval = room.approvals[0]
   const placeholder = approval ? approvalPlaceholder : (room.settings?.routing ?? 'everyone') === 'everyone' ? 'Ask everyone, or @ one Bot' : 'Ask the room, or @ one Bot'
@@ -101,7 +95,9 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
   const attaches = takesFiles(room)
   return (
     <>
-      {attaches && <ChatDropZone enabled onDrop={(files) => composer.addAttachments(files)} />}
+      {attaches && <ChatDropZone enabled limit={maxRoomFileBytes} onDrop={(intake) => composer.take(intake)} />}
+      {/* A room's rows say whose they are; words from elsewhere aren't a reply to anyone. */}
+      <ReplyToWords composer={composer} drafts={gateway.drafts} author={null} />
       {/* Stacked on a phone too, as RoomPane.swift keeps them: a room has only these two. */}
       <BarSlot>
         <ConnectionNotice state={gateway.linkState} subject={contact.name} asOf={null} onRetry={() => gateway.reconnect()} />
@@ -125,6 +121,10 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
             ? {
                 attachments: composer.attachments,
                 add: (files) => composer.addAttachments(files),
+                take: (intake) => composer.take(intake),
+                notice: composer.notice,
+                clearNotice: () => composer.setNotice(null),
+                fileLimit: maxRoomFileBytes,
                 remove: (attachment) => composer.removeAttachment(attachment.id),
                 update: (attachment) => composer.replaceAttachment(attachment),
                 canSend: room.canSend,

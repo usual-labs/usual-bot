@@ -5,6 +5,8 @@
  */
 import { uuid } from '@/gateway/json'
 import { type Attachment, attachmentKind, sizeLimit } from '@/model/chat/attachment'
+import { attachmentNotice, type AttachmentProblem } from '@/model/chat/attachmentNotice'
+import { watch } from '@/model/watch/watch'
 
 /** The parts of a `DataTransfer` (clipboard or drop) read here, so tests can hand one over. */
 export interface Transfer {
@@ -49,9 +51,24 @@ export function carriesFiles(transfer: Pick<Transfer, 'types'> | null): boolean 
   return !!transfer && transfer.types.includes('Files')
 }
 
-/** What was dropped: the files, in order. Folders arrive as empty, typeless entries and are skipped. */
-export function droppedFiles(transfer: Transfer): File[] {
-  return Array.from(transfer.files).filter((file) => file.type !== '' || file.size > 0 || /\.[^./]+$/.test(file.name))
+/**
+ * What was dropped: the files, in order, and the names of folders among them. The browser says which
+ * are folders only while the drop happens; one that can't gives them as empty, typeless entries.
+ */
+export function droppedFiles(transfer: Transfer & { items?: ArrayLike<Pick<DataTransferItem, 'kind' | 'webkitGetAsEntry'>> }): { files: File[]; folders: string[] } {
+  const entries = Array.from(transfer.items ?? [])
+    .filter((item) => item.kind === 'file')
+    .map((item) => item.webkitGetAsEntry?.() ?? null)
+  const files: File[] = []
+  const folders: string[] = []
+  Array.from(transfer.files).forEach((file, index) => {
+    // One entry per file, in the same order.
+    const entry = entries.length === transfer.files.length ? entries[index] : null
+    const isFolder = entry ? entry.isDirectory : file.type === '' && file.size === 0 && !/\.[^./]+$/.test(file.name)
+    if (isFolder) folders.push(file.name)
+    else files.push(file)
+  })
+  return { files, folders }
 }
 
 /**
@@ -104,6 +121,44 @@ export async function attachmentsFrom(files: readonly File[], pasted = false): P
       return { id: uuid(), name, data }
     })
   )
+}
+
+/** What a drop or a paste added, and why the rest of it wasn't. */
+export interface AttachmentIntake {
+  attachments: Attachment[]
+  notice: string | null
+}
+
+/**
+ * Reads what was dropped or pasted, at once and whole: a screenshot dragged from macOS's floating
+ * thumbnail is a file the system deletes as soon as the drop is over, so reading it when the message
+ * goes would find nothing. A file over the limit isn't read at all: a screen recording can be
+ * gigabytes. `limit` is the most any one file may take there (a room takes less than a chat).
+ */
+export async function takeIn(files: readonly File[], { folders = [], pasted = false, limit = Infinity }: { folders?: readonly string[]; pasted?: boolean; limit?: number } = {}): Promise<AttachmentIntake> {
+  const problems: AttachmentProblem[] = folders.map((name) => ({ name, reason: { kind: 'folder' } }))
+  const read = await Promise.all(
+    files.map(async (file): Promise<Attachment | AttachmentProblem> => {
+      const name = attachmentName(file, pasted)
+      const most = Math.min(limit, sizeLimit({ name }))
+      if (file.size > most) return { name, reason: { kind: 'tooLarge', limit: most } }
+      try {
+        const kept = new File([await file.arrayBuffer()], file.name, { type: file.type })
+        const [attachment] = await attachmentsFrom([kept], pasted)
+        const room = Math.min(limit, sizeLimit(attachment))
+        return attachment.data.size > room ? { name, reason: { kind: 'tooLarge', limit: room } } : attachment
+      } catch {
+        return { name, reason: { kind: 'unreadable' } }
+      }
+    })
+  )
+  const attachments: Attachment[] = []
+  for (const each of read) {
+    if ('reason' in each) problems.push(each)
+    else attachments.push(each)
+  }
+  watch('attach.read', { attached: attachments.length, failed: problems.map((problem) => problem.reason.kind).join(',') || 'none' })
+  return { attachments, notice: attachmentNotice(problems) }
 }
 
 /** "Over the 25 MB limit", for a file the gateway would refuse; `null` when it fits. */

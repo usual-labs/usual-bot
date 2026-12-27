@@ -8,6 +8,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
 import { composerState, useComposerState } from '@/features/composer/composerState'
+import { selectedRange } from '@/features/composer/selectionReply'
 import { quoted, quoteOfMessage, quoteOfSelection } from '@/features/composer/quotes'
 import type { ViewedFile } from '@/features/files/fileSource'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
@@ -306,7 +307,7 @@ function useChatActions(gateway: GatewayModel, contact: Contact, thread: ChatThr
       },
       quote: (item, words) => {
         const author = quoted(item, name)?.author ?? name
-        composer().reply(gateway.drafts, quoteOfSelection(author, words))
+        composer().replyToWords({ quote: quoteOfSelection(author, words), range: selectedRange() })
       },
       canEdit: (item) => item.content.kind === 'user',
       canRetry: (item) => item.id === thread.retryReply?.id,

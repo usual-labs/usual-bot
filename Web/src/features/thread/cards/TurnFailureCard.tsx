@@ -10,9 +10,8 @@
  */
 import { Clock, CreditCard, Cpu, TextQuote, TriangleAlert, UserX, X, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { ModelList, useModelPicking } from '@/features/composer/ModelPicker'
+import { ModelListPopover } from '@/features/composer/ModelListPopover'
 import { ModelSetupSheet } from '@/features/setup/ModelSettings'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Contact } from '@/model/contact'
@@ -194,26 +193,11 @@ function ActionButton({ thread, action, contact, page, models, online, carryOn, 
 
 function SwitchModel({ thread, contact, disabled }: { thread: ChatThread; contact: Contact; disabled: boolean }) {
   const [open, setOpen] = useState(false)
-  const picking = useModelPicking(thread)
   return (
-    <>
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next)
-          if (next) void thread.loadModels()
-        }}
-      >
-        <PopoverTrigger asChild>
-          <CardButton prominent disabled={disabled || thread.model === null}>
-            Switch Model
-          </CardButton>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-[300px] overflow-hidden bg-floating p-0 shadow-float">
-          <ModelList thread={thread} agentName={contact.name} agentDefault={contact.details} picking={picking} dismiss={() => setOpen(false)} phone={false} />
-        </PopoverContent>
-      </Popover>
-      {picking.alerts}
-    </>
+    <ModelListPopover thread={thread} contact={contact} open={open} onOpenChange={setOpen}>
+      <CardButton prominent disabled={disabled || thread.model === null} onClick={() => setOpen(true)}>
+        Switch Model
+      </CardButton>
+    </ModelListPopover>
   )
 }

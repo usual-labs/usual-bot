@@ -127,6 +127,10 @@
 }
 
 /* Find's phrase (findMarks.ts): faint in the messages it's in, bright in the one shown. */
+/* Words you're replying to, while the field for it has the keyboard (ReplyToWords). */
+::highlight(reply-words) {
+  background-color: color-mix(in srgb, Highlight 55%, transparent);
+}
 ::highlight(find-match) {
   background-color: var(--find-match);
 }

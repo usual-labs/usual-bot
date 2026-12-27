@@ -14,6 +14,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Reveal } from '@/components/Reveal'
 import { approvalKeyChoice } from '@/features/composer/approvalKeys'
 import { AttachButton, AttachmentChips } from '@/features/composer/AttachmentChips'
+import { AttachmentProblemLine } from '@/features/composer/AttachmentTile'
 import { expandsAfterLines, useBoxFocus, useGrowingField, usePastedFiles, usePrefill } from '@/features/composer/boxHooks'
 import { cornerButtons, SendButtons } from '@/features/composer/ComposerButtons'
 import { DraftEditor, ExpandDraftButton } from '@/features/composer/DraftEditor'
@@ -110,7 +111,7 @@ export function MessageBox(props: MessageBoxProps) {
   }, [text])
   useBoxFocus(field, { phone, conversation: props.conversation, quoteCount: quotes.length, focusRequests: props.focusRequests, cursorToEnd: () => field.current?.setSelectionRange(text.length, text.length) })
   usePrefill(field, props.prefill, text, replaceText)
-  usePastedFiles(field, attaching?.add)
+  usePastedFiles(field, attaching?.take, attaching?.fileLimit)
 
   const shownMenuText = menuText(text)
   useEffect(() => {
@@ -333,7 +334,9 @@ export function MessageBox(props: MessageBoxProps) {
           {quotes.length > 0 && <QuoteChips quotes={quotes} onChange={props.onQuotes} focusBox={focus} />}
           {editing && <ReplyChip text={editing.label} cancelLabel="Stop editing" onCancel={() => (editing.stop(), focus())} />}
           {chips}
-          {hasAttachments && props.isRunning && !pastesAsText && (
+          {attaching?.notice ? (
+            <AttachmentProblemLine text={attaching.notice} onDismiss={attaching.clearNotice} />
+          ) : hasAttachments && props.isRunning && !pastesAsText && (
             // Files can't join a running reply: they wait in the queue with the message, or, with no queue, for the reply to end.
             <p className="px-2 text-[12px] text-secondary-ink">{props.queue ? 'Queued with your message until the reply ends.' : 'Files go when the reply ends. Stop it to send now.'}</p>
           )}

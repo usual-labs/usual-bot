@@ -16,6 +16,7 @@ import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { announce } from '@/components/announce'
 import { RoomAvatar } from '@/components/avatar/AgentAvatar'
 import { composerState } from '@/features/composer/composerState'
+import { selectedRange } from '@/features/composer/selectionReply'
 import { quoteOfMessage, quoteOfSelection } from '@/features/composer/quotes'
 import type { ViewedFile } from '@/features/files/fileSource'
 import { memberColor } from '@/features/rooms/memberColor'
@@ -327,7 +328,7 @@ function useRoomActions(gateway: GatewayModel, contact: Contact, room: RoomThrea
       // As a reply: words from a member's message address that member.
       quote: (item, words) => {
         const { author, mention } = sender(item)
-        composer().reply(gateway.drafts, quoteOfSelection(author, words, mention))
+        composer().replyToWords({ quote: quoteOfSelection(author, words, mention), range: selectedRange() })
       },
       canEdit: never,
       canRetry: never,
