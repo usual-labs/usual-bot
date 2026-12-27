@@ -30,7 +30,6 @@ describe('the demo', () => {
     expect(blocks.map((block) => block.contacts.map((contact) => contact.id))).toEqual([['atlas', 'scribe'], ['forge'], ['ops', 'ledger'], ['room:launch', 'scout']])
     const tutor = work.sidebarContacts.find((contact) => contact.id === 'tutor')!
     expect(tutor.snoozedUntil).toBeGreaterThan(Date.now())
-    expect(tutor.pausedSince).toBeLessThan(Date.now())
     expect(alertsOf(work).alerts('atlas').muted).toBe(true)
     expect(alertsOf(work).allows('ledger', true)).toBe(false)
     expect(work.room('room:launch')?.members.map((member) => member.profile)).toEqual(['forge', 'atlas', 'scribe'])

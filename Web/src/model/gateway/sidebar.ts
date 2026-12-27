@@ -10,13 +10,11 @@ import { steerPreview } from '@/model/chat/gatewayTurn'
 import { isHiddenPreview } from '@/model/chat/sidebarSummary'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { pausesOf } from '@/model/bots/pauses'
 import { snoozesOf } from '@/model/sidebar/snoozes'
 
 export function sidebarContacts(model: GatewayModel): Contact[] {
   const routinesRunning = model.runningRoutineProfiles
   const snoozes = snoozesOf(model)
-  const pauses = pausesOf(model)
   return model.contacts.map((listed) => {
     const contact = { ...model.sections.placed(listed) }
     const thread = model.threads.get(contact.id)
@@ -56,8 +54,6 @@ export function sidebarContacts(model: GatewayModel): Contact[] {
     if (snoozedUntil !== undefined && contact.activity !== 'needsYou') contact.snoozedUntil = snoozedUntil
     const returnedAt = snoozes.returned.get(contact.id)
     if (returnedAt !== undefined) contact.returnedAt = returnedAt
-    const pause = contact.kind === 'agent' ? pauses.pause(contact.id) : undefined
-    if (pause) contact.pausedSince = pause.since
     return contact
   })
 }

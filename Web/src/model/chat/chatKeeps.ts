@@ -39,8 +39,6 @@ export class ChatKeeps extends Observable {
   constructor(private readonly gatewayId: string | null) {
     super()
     this.pinsByChat = readMap(gatewayId === null ? null : pinsKey(gatewayId))
-    // Left by versions that had New Chat.
-    if (gatewayId !== null) local.set(`earlierChats.${gatewayId}`, null)
   }
 
   /** The messages pinned in a chat or room, in the order you pinned them. */

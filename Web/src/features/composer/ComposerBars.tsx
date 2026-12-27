@@ -14,8 +14,8 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * A bar's place, by kind. Phone: something waiting on you, then the connection, paused, running
- * work, and last the notices. Wide: the order the stack has always had, Stop's failure beside the
+ * A bar's place, by kind. Phone: something waiting on you, then the connection, running work,
+ * and last the notices. Wide: the order the stack has always had, Stop's failure beside the
  * Stop button it's about. A side question waits near the top once it has an answer to read.
  */
 const phoneRank: Record<string, number> = {
@@ -23,31 +23,29 @@ const phoneRank: Record<string, number> = {
   stopFailed: 1,
   sideQuestionAnswered: 2,
   connection: 3,
-  paused: 4,
-  queue: 5,
-  backgroundTasks: 6,
-  goal: 7,
-  processes: 8,
-  branches: 9,
-  sideQuestions: 10,
-  planLimit: 11,
-  allowed: 12
+  queue: 4,
+  backgroundTasks: 5,
+  goal: 6,
+  processes: 7,
+  branches: 8,
+  sideQuestions: 9,
+  planLimit: 10,
+  allowed: 11
 }
 
 const wideRank: Record<string, number> = {
   computerAsk: 0,
   connection: 1,
-  paused: 2,
-  planLimit: 3,
-  goal: 4,
-  backgroundTasks: 5,
-  processes: 6,
-  branches: 7,
-  sideQuestions: 8,
-  sideQuestionAnswered: 8,
-  queue: 9,
-  stopFailed: 10,
-  allowed: 11
+  planLimit: 2,
+  goal: 3,
+  backgroundTasks: 4,
+  processes: 5,
+  branches: 6,
+  sideQuestions: 7,
+  sideQuestionAnswered: 7,
+  queue: 8,
+  stopFailed: 9,
+  allowed: 10
 }
 
 export interface ComposerBar {

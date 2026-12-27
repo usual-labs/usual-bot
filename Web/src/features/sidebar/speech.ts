@@ -42,13 +42,11 @@ export function sectionSpeech(block: SidebarBlock, isFolded: boolean): string {
 
 /**
  * The row's second line: its newest message, or "Working…" while a first reply is on its way. A
- * snoozed chat says until when, and a paused Bot says so, unless it's answering you: a message
- * still reaches a paused Bot. A command running in the background says so, in its own words only
+ * snoozed chat says until when. A command running in the background says so, in its own words only
  * in the Advanced view.
  */
 export function previewText(contact: Contact, advanced = false, now = Date.now()): string {
   if (contact.snoozedUntil !== undefined) return snoozedLine(contact.snoozedUntil, now)
-  if (contact.pausedSince !== undefined && contact.activity !== 'working') return contact.preview ? `Paused · ${contact.preview}` : 'Paused'
   if (contact.backgroundWork) return advanced ? contact.backgroundWork : processesPlainSummary
   if (contact.activity === 'working' && !contact.preview) return 'Working…'
   return contact.preview ?? ''

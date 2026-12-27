@@ -1,5 +1,5 @@
 /**
- * The sidebar's Waiting on you, Snoozed list, Unread filter and a paused Bot, in demo mode.
+ * The sidebar's Waiting on you, Snoozed list, and Unread filter, in demo mode.
  */
 import { expect, type Page, test } from '@playwright/test'
 
@@ -20,15 +20,11 @@ test('answers an approval from Waiting on you', async ({ page }) => {
   await expect(sheet).toHaveCount(0)
 })
 
-test('unfolds the Snoozed list, and shows a paused Bot with Resume', async ({ page }) => {
+test('unfolds the Snoozed list, and opens a chat in it', async ({ page }) => {
   await page.goto('/g/demo-work/c/ops')
   await sidebar(page).getByRole('button', { name: /^Snoozed, / }).click()
   await row(page, 'Tutor').click()
   await expect(page).toHaveURL(/\/c\/tutor$/)
-  const bar = page.getByRole('status').filter({ hasText: 'Tutor is paused.' })
-  await expect(bar).toBeVisible()
-  await bar.getByRole('button', { name: 'Resume Tutor' }).click()
-  await expect(bar).toHaveCount(0)
 })
 
 test('keeps only unread chats with the Unread filter', async ({ page }) => {

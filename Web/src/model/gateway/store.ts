@@ -75,6 +75,8 @@ export class GatewayStore {
   start() {
     const sections = this.model.sections
     const id = this.model.id
+    // Left by versions that had New Chat and pausing Bots.
+    for (const key of [`earlierChats.${id}`, `botPauses.${id}`]) local.set(key, null)
     const folded = local.getJSON<unknown>(GatewayStore.foldedKey(id), [])
     sections.folded = new Set(Array.isArray(folded) ? folded.filter((item): item is string => typeof item === 'string') : [])
     sections.onFoldedChange = (ids) => local.setJSON(GatewayStore.foldedKey(id), ids.length ? ids : undefined)

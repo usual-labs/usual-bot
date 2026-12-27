@@ -68,8 +68,6 @@ export interface Contact {
   snoozedUntil?: number
   /** When a snooze ended, which puts the chat at the top until something newer comes. */
   returnedAt?: number
-  /** Paused since then (`BotPauses`). Not kept with the roster. */
-  pausedSince?: number
 }
 
 /** A contact with the defaults the Swift initializer gives. */
