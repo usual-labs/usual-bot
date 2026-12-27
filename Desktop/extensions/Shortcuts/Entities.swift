@@ -36,7 +36,8 @@ private func roster() throws -> (Roster, Place) {
         throw ShortcutFailure(String(localized: "Open Usual Bot Desktop once, then try again."))
     }
     guard roster.signedIn else {
-        throw ShortcutFailure(String(localized: "Usual Bot Desktop isn’t signed in. Open it and sign in, then try again."))
+        throw ShortcutFailure(
+            String(localized: "Usual Bot Desktop isn’t signed in. Open it and sign in, then try again."))
     }
     return (roster, Place(roster))
 }
