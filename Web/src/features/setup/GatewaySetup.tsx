@@ -1,30 +1,29 @@
 /**
  * Port of UsualUI/Settings/GatewaySettings.swift's setup entries and AskHermesSheet.swift's
- * `AskHermesSection`: what powers Hermes, its messaging apps, Ask Hermes and Bring Over, each in a
- * section of its own on the Gateway page. Models and Messaging apps open a page in place of the
- * Gateway page, as on the Mac (its settings pane has no navigation stack). The page is the address's
- * `?page=`, replaced rather than pushed: Settings' close goes back one entry, to where it opened from.
+ * `AskHermesSection`: what powers Hermes, Ask Hermes and Bring Over, each in a section of its own
+ * on the Gateway page. Models and keys opens a page in place of the Gateway page, as on the Mac (its
+ * settings pane has no navigation stack). The page is the address's `?page=`, replaced rather than
+ * pushed: Settings' close goes back one entry, to where it opened from.
  */
 import { ChevronLeft } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { askHermes } from '@/features/askHermes/askHermes'
 import { BringOverSection } from '@/features/bringOver/BringOverHost'
-import { MessagingAppsEntry, MessagingAppsSections } from '@/features/setup/MessagingApps'
 import { ModelSections, ModelSettingsEntry } from '@/features/setup/ModelSettings'
 import { SettingsSection } from '@/features/settings/parts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { modelSetup } from '@/model/setup/modelSetup'
 
-export type GatewaySubpage = 'models' | 'messaging'
+export type GatewaySubpage = 'models'
 
 /** The page shown in place of the Gateway page, and how to open or leave it. */
 export function useGatewaySubpage(): { page: GatewaySubpage | null; open: (page: GatewaySubpage | null) => void } {
   const location = useLocation()
   const navigate = useNavigate()
   const named = new URLSearchParams(location.search).get('page')
-  const page = named === 'models' || named === 'messaging' ? named : null
+  const page = named === 'models' ? named : null
   const open = (next: GatewaySubpage | null) => {
     const search = new URLSearchParams(location.search)
     if (next) search.set('page', next)
@@ -43,8 +42,6 @@ export function GatewaySetupSections({ gateway, open }: { gateway: GatewayModel;
     <>
       {/* What powers Hermes: one row, its page behind it. */}
       <ModelSettingsEntry setup={modelSetup(gateway)} online={online} open={() => open('models')} />
-      {/* Telegram and the rest, and who asks to message the Bots there. */}
-      <MessagingAppsEntry gateway={gateway} online={online} open={() => open('messaging')} />
       <SettingsSection title="Ask Hermes" footer="Your main Bot sets up what Usual Bot has no screen for.">
         <button
           type="button"
@@ -59,7 +56,7 @@ export function GatewaySetupSections({ gateway, open }: { gateway: GatewayModel;
   )
 }
 
-/** Models and keys or Messaging apps, with the way back to the Gateway page. */
+/** Models and keys, with the way back to the Gateway page. */
 export function GatewaySubpageView({ page, gateway, backLabel, close }: { page: GatewaySubpage; gateway: GatewayModel; backLabel: string; close: () => void }) {
   useModel(gateway)
   const online = gateway.linkState.kind === 'online'
@@ -78,9 +75,9 @@ export function GatewaySubpageView({ page, gateway, backLabel, close }: { page: 
           <ChevronLeft aria-hidden="true" className="size-4" />
           {backLabel}
         </button>
-        <h2 className="mt-2 px-1 text-[20px] font-semibold text-ink">{page === 'models' ? 'Models and keys' : 'Messaging apps'}</h2>
+        <h2 className="mt-2 px-1 text-[20px] font-semibold text-ink">Models and keys</h2>
       </div>
-      {page === 'models' ? <ModelSections setup={modelSetup(gateway)} online={online} /> : <MessagingAppsSections gateway={gateway} online={online} />}
+      <ModelSections setup={modelSetup(gateway)} online={online} />
     </div>
   )
 }

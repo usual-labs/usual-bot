@@ -1,7 +1,6 @@
 /**
- * Hermes setup in demo mode: Settings › Gateway's Models and keys, Messaging apps, Ask Hermes
- * and Bring Over, on the Home gateway, whose main Bot does what the app has no screen for. A reply
- * that failed for a provider's sign-in opens Models and keys too.
+ * Hermes setup in demo mode: Settings › Gateway's Models and keys, Ask Hermes and Bring Over, on
+ * the Home gateway, whose main Bot does what the app has no screen for. A reply that failed for a provider's sign-in opens Models and keys too.
  */
 import { expect, type Page, test } from '@playwright/test'
 
@@ -22,21 +21,11 @@ async function connectionSettings(page: Page) {
 test.describe('wide page', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('approves someone on Messaging apps and shows the model in use', async ({ page }) => {
+  test('opens Models and keys in place of the Gateway page, and shows the model in use', async ({ page }) => {
     const settings = await connectionSettings(page)
-    await settings.getByRole('button', { name: /^Messaging apps/ }).click()
-    await expect(page).toHaveURL(/\/settings\/gateway\?page=messaging$/)
-    await expect(settings.getByRole('heading', { name: 'Messaging apps' })).toBeVisible()
-    const waiting = settings.getByRole('region', { name: 'Waiting for your OK' })
-    await waiting.getByRole('button', { name: 'Approve Mira Jansen' }).click()
-    await expect(settings.getByRole('region', { name: 'Allowed people' }).getByText('Mira Jansen')).toBeVisible()
-    await expect(waiting).toBeHidden()
-    await expect(settings.getByRole('region', { name: 'Your apps' }).getByText('Discord')).toBeVisible()
-
-    // Back to the Gateway page, then Models and keys in its place.
-    await settings.getByRole('button', { name: 'Gateway' }).first().click()
-    await expect(page).toHaveURL(/\/settings\/gateway$/)
+    await expect(settings.getByRole('button', { name: /^Messaging apps/ })).toHaveCount(0)
     await settings.getByRole('button', { name: /^Model\b/ }).click()
+    await expect(page).toHaveURL(/\/settings\/gateway\?page=models$/)
     await expect(settings.getByRole('heading', { name: 'Models and keys' })).toBeVisible()
     await expect(settings.getByText('Free trial')).toBeVisible()
     // Close goes back to the chat, not to the Gateway page.
@@ -94,11 +83,10 @@ test.describe('wide page', () => {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-  test('opens Messaging apps in place of the Gateway page, and comes back', async ({ page }) => {
+  test('opens Models and keys in place of the Gateway page, and comes back', async ({ page }) => {
     await page.goto('/settings/gateway')
-    await page.getByRole('button', { name: /^Messaging apps/ }).click()
-    await expect(page.getByRole('heading', { name: 'Messaging apps' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Connect Telegram' })).toBeVisible()
+    await page.getByRole('button', { name: /^Model\b/ }).click()
+    await expect(page.getByRole('heading', { name: 'Models and keys' })).toBeVisible()
     await page.getByRole('button', { name: 'Gateway' }).click()
     await expect(page).toHaveURL(/\/settings\/gateway$/)
   })

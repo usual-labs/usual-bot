@@ -62,7 +62,7 @@ surface. Why it's built this way is in [docs/agents/web.md](../docs/agents/web.m
 - Per browser (`src/lib/storage.ts`; IndexedDB for the offline copy, `src/model/offline/`): the
   gateway in use, the last chat on each, folded sections, appearance, Simple or Advanced, sidebar
   width, dictation choice, drafts, offline copy, notification choices, pinned messages and earlier
-  chats, snoozes, the Unread filter, people denied on a messaging app, a Bring Over under way.
+  chats, snoozes, the Unread filter, a Bring Over under way.
   `GatewayStore.wipe` deletes a gateway's when it's signed out, here or in another browser: a new
   per-gateway key registers with `GatewayStore.onWipe`.
 
