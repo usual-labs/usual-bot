@@ -23,6 +23,8 @@ export const lightTheme = {
   accent: '#1f5fd6',
   danger: '#b42318',
   online: '#1fa971',
+  /** How many things are worth doing on the gateway, in black on it. */
+  worthDoing: '#e09b00',
   /** Under white words: the way back to a call, and End. */
   call: '#0f7a4f',
   callEnd: '#b42318',
@@ -36,6 +38,10 @@ export const lightTheme = {
   /** What a jump went to, and what Find matched. */
   foundFill: '#fff3bf',
   foundBorder: '#f2c94c',
+  /** Find's phrase: in the message shown, with its own ink, and in the others. */
+  findCurrent: '#ffc21a',
+  findInk: '#111111',
+  findMatch: 'rgba(255, 194, 26, 0.35)',
   /** A merged pull request or a done issue, and one in progress. */
   merged: '#8250df',
   openLink: '#1a7f37',
@@ -61,6 +67,7 @@ export const darkTheme: typeof lightTheme = {
   accent: '#5b95f5',
   danger: '#f97066',
   online: '#1fa971',
+  worthDoing: '#f5c36b',
   call: '#0f7a4f',
   callEnd: '#b42318',
   group: '#1c1c1c',
@@ -70,6 +77,9 @@ export const darkTheme: typeof lightTheme = {
   pin: '#ff9230',
   foundFill: '#3d3410',
   foundBorder: '#8a7320',
+  findCurrent: '#f5c542',
+  findInk: '#111111',
+  findMatch: 'rgba(245, 197, 66, 0.18)',
   merged: '#a371f7',
   openLink: '#1fa971',
   inProgress: '#f5c36b'

@@ -32,7 +32,7 @@ enum Letters {
           }
           line += width(part)
           // A word can go on from one look into the next: `**12**ms`.
-          for (place, piece) in part.split(whereSeparator: \.isWhitespace, omittingEmptySubsequences: false).enumerated() {
+          for (place, piece) in part.split(omittingEmptySubsequences: false, whereSeparator: \.isWhitespace).enumerated() {
             if place > 0 {
               longest = max(longest, word)
               word = 0

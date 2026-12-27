@@ -4,7 +4,7 @@
  */
 import { useHeaderHeight } from '@react-navigation/elements'
 import * as Haptics from 'expo-haptics'
-import { memo, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, memo, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { type AccessibilityActionEvent, FlatList, PixelRatio, Pressable, ScrollView, StyleSheet, Text as Plain, useWindowDimensions, View } from 'react-native'
 import { GestureDetector, usePinchGesture } from 'react-native-gesture-handler'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -13,6 +13,7 @@ import { announce } from '@/components/announce'
 import { columnName, nextSort, sortedOrder, tableCSV, type TableCell, tableHTML, tableMarkdown, type TableModel, type TableSort, tableZoomHome, tableZooms } from '@/features/thread/tableTools'
 import { trackedIn } from '@/features/thread/replyLinks'
 import { type DetectedItem, detectedParts } from '@/model/chat/detectedText'
+import { phraseRanges } from '@/model/search/findPhrase'
 import { watch } from '@/model/watch/watch'
 import { type MeasuredRun, native } from '../../modules/phone-parts'
 import { Files, type FileSource } from '../files/source'
@@ -21,6 +22,7 @@ import { openSheet } from '../kit/pages'
 import { icon } from '../kit/symbols'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
+import { foundLook, markedText, useFound } from './found'
 import { Hold } from './hold'
 import { linkLook, type LinkStates, useLinkStates } from './linkLook'
 import { iconRoom, LinkWords } from './LinkWords'
@@ -114,23 +116,34 @@ const Cells = memo(function Cells({ grid, row, isLast }: { grid: Grid; row: numb
 function Cell({ drawn, cell, items, letters, isHeader, ink, align }: { drawn: DrawnCells[number]; cell: TableCell; items: readonly DetectedItem[]; letters: Letters; isHeader: boolean; ink: string; align: 'left' | 'center' | 'right' }) {
   const theme = useTheme()
   const source = useContext(Files)
+  const found = useFound()
   if (!drawn) return <Text text={cell.markdown} items={items} letters={letters} />
+  const ranges = found ? phraseRanges(found.phrase, drawn.map(({ run }) => run.text).join('')) : []
+  const mark = found && foundLook(found, theme)
+  let at = 0
+  /** The next words, marked where Find's phrase is in them. */
+  const next = (words: string) => {
+    at += words.length
+    return markedText(words, at - words.length, ranges, mark)
+  }
   return (
     <Plain style={{ fontSize: letters.size, lineHeight: letters.line, color: ink, textAlign: align, fontWeight: isHeader ? '600' : '400' }}>
       {drawn.map(({ run, link }, index) => {
         const look = [run.isBold && styles.bold, run.isItalic && styles.italic, run.isStruck && styles.struck, run.isCode && { fontFamily: 'ui-monospace', fontSize: letters.size * 0.9, color: theme.codeInk, backgroundColor: theme.codeChip }]
-        if (run.href !== undefined) return <LinkWords key={index} href={run.href} words={run.text} look={link} size={letters.size} style={look} />
+        // A shortened one is marked whole: what was found may not show in it.
+        if (run.href !== undefined) return <LinkWords key={index} href={run.href} words={run.text} look={link} size={letters.size} style={next(run.text) === run.text ? look : [...look, mark]} />
         return (
           <Plain key={index} style={look}>
-            {detectedParts(run.text, items).map((piece, at) =>
-              piece.item === null ? (
-                piece.text
+            {detectedParts(run.text, items).map((piece, place) => {
+              const words = next(piece.text)
+              return piece.item === null ? (
+                <Fragment key={place}>{words}</Fragment>
               ) : (
-                <Plain key={at} onPress={() => showDetected(items[piece.item!]!, source)} accessibilityRole="button" style={styles.line}>
-                  {piece.text}
+                <Plain key={place} onPress={() => showDetected(items[piece.item!]!, source)} accessibilityRole="button" style={styles.line}>
+                  {words}
                 </Plain>
               )
-            )}
+            })}
           </Plain>
         )
       })}

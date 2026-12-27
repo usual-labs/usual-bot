@@ -4,7 +4,7 @@
  * can have the same name.
  */
 import { Directory, File, Paths } from 'expo-file-system'
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { extensionOf } from '@/features/files/fileKind'
 import { describeError } from '@/gateway/errors'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
@@ -81,5 +81,12 @@ export function useFile(path: string, wanted: boolean): { phase: FilePhase; retr
     // The source is made again as the chat changes; what names the file is these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, wanted, attempt, source?.gatewayId, source?.profile])
+  // Back online, one that failed is asked for again.
+  const isOnline = source?.isOnline ?? false
+  const failedBefore = useRef(false)
+  failedBefore.current = phase.kind === 'failed'
+  useEffect(() => {
+    if (isOnline && failedBefore.current) setAttempt((value) => value + 1)
+  }, [isOnline])
   return { phase, retry: () => setAttempt((value) => value + 1) }
 }

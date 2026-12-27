@@ -9,6 +9,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { emptyListText, linkStatusText, offersTryAgain } from '@/gateway/linkStatus'
 import { contactMatches } from '@/features/sidebar/chatOrder'
+import { useWorthDoingCount } from '@/features/settings/gateway/WorthDoingRow'
 import { rowMenuEntries } from '@/features/sidebar/rowMenu'
 import { filterEntries } from '@/features/sidebar/SidebarFilter'
 import { sectionSpeech } from '@/features/sidebar/speech'
@@ -222,15 +223,23 @@ function NoChats({ gateway }: { gateway: GatewayModel }) {
   )
 }
 
-/** The gear, with how the connection is on it. */
+/** The gear, with how the connection is on it and how many things are worth doing on the gateway. */
 function SettingsButton({ gateway, onPress }: { gateway: GatewayModel | null; onPress: () => void }) {
   const theme = useTheme()
   const state = gateway?.linkState
+  const worthDoing = useWorthDoingCount(gateway)
   const color = !state || state.kind === 'online' ? theme.online : state.kind === 'connecting' ? theme.needsYouInk : theme.danger
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Settings" accessibilityValue={{ text: state && linkStatusText(state) }} hitSlop={8} style={styles.top}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Settings" accessibilityValue={{ text: [state && linkStatusText(state), worthDoing > 0 && `${worthDoing} worth doing`].filter(Boolean).join(', ') }} hitSlop={8} style={styles.top}>
       <Symbol name="gearshape" size={22} color={theme.ink} />
       <View style={[styles.link, { backgroundColor: color, borderColor: theme.pane }]} />
+      {worthDoing > 0 && (
+        <View style={[styles.worth, { backgroundColor: theme.worthDoing }]}>
+          <Text style={styles.worthWords} allowFontScaling={false}>
+            {worthDoing > 99 ? '99+' : worthDoing}
+          </Text>
+        </View>
+      )}
     </Pressable>
   )
 }
@@ -268,5 +277,7 @@ const styles = StyleSheet.create({
   pillWords: { color: '#ffffff', fontSize: 14, fontWeight: '600' },
   tops: { flexDirection: 'row', gap: 6 },
   top: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  worth: { position: 'absolute', right: -1, top: 0, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
+  worthWords: { color: '#111111', fontSize: 11, fontWeight: '600', fontVariant: ['tabular-nums'] },
   link: { position: 'absolute', right: 3, bottom: 3, width: 10, height: 10, borderRadius: 5, borderWidth: 2 }
 })

@@ -19,17 +19,17 @@ export interface ShownPicture {
   show: (() => void) | null
 }
 
-const galleries = new Map<number, { pictures: ShownPicture[]; start: number }>()
+const galleries = new Map<number, { pictures: ShownPicture[]; start: number; isPile: boolean }>()
 let next = 1
 
 export const galleryOf = (id: number) => galleries.get(id)
 
-export function showPictures(pictures: ShownPicture[], start: number) {
+export function showPictures(pictures: ShownPicture[], start: number, isPile = false) {
   if (!navigation.isReady()) return
   // The one before has gone.
   galleries.clear()
   const id = next++
-  galleries.set(id, { pictures, start })
+  galleries.set(id, { pictures, start, isPile })
   watch('pictures.opened', { count: pictures.length })
   navigation.navigate('Pictures', { id })
 }
@@ -52,10 +52,10 @@ export function showChatPictures({ path, ...shown }: Shown & { path: string }) {
 
 /** Only a pile's pictures, each as the chat has it. */
 export function showPile({ paths, ...shown }: Shown & { paths: readonly string[] }) {
-  show(pilePictures(picturesIn(shown.items, shown.memberOf), paths, shown.profile), 0, shown)
+  show(pilePictures(picturesIn(shown.items, shown.memberOf), paths, shown.profile), 0, shown, true)
 }
 
-function show(pictures: readonly ChatPicture[], start: number, { source, name, go }: Shown) {
+function show(pictures: readonly ChatPicture[], start: number, { source, name, go }: Shown, isPile = false) {
   showPictures(
     pictures.map((picture, index) => {
       const own = { ...source, profile: picture.profile ?? source.profile }
@@ -69,6 +69,7 @@ function show(pictures: readonly ChatPicture[], start: number, { source, name, g
         show: picture.itemId === null ? null : () => go(picture.itemId!)
       }
     }),
-    start
+    start,
+    isPile
   )
 }

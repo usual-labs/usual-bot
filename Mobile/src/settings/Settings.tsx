@@ -105,7 +105,7 @@ function GatewayMark({ gateway, hasNews }: { gateway: GatewayModel | null; hasNe
     <View style={[styles.mark, { backgroundColor: theme.selection }]} accessible={worthDoing > 0} accessibilityLabel={worthDoing > 0 ? 'Something is worth doing there' : undefined}>
       <Symbol name="server.rack" size={20} color={theme.ink} />
       {color && <View style={[dot, { backgroundColor: color, bottom: -1 }]} />}
-      {(worthDoing > 0 || hasNews) && <View style={[dot, { backgroundColor: theme.accent, top: -1 }]} />}
+      {(worthDoing > 0 || hasNews) && <View style={[dot, { backgroundColor: worthDoing > 0 ? theme.worthDoing : theme.accent, top: -1 }]} />}
     </View>
   )
 }

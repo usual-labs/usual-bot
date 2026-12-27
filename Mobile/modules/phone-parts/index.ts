@@ -61,8 +61,10 @@ declare class PhoneParts extends NativeModule<{ onCode: (code: { text: string })
   /** One of Apple's symbols in black, a square file of `side` points. */
   drawSymbol(name: string, side: number, isBold: boolean): Promise<string>
   copyTable(html: string, tabs: string, markdown: string): Promise<void>
-  /** How loud each of `bars` parts is, from 0 to 1. */
-  waveform(uri: string, bars: number): Promise<{ seconds: number; levels: number[] }>
+  /** How long it is, and how loud each of `bars` parts is, from 0 to 1. Nothing when this iPhone can't play it. */
+  soundOf(uri: string, bars: number): Promise<{ seconds: number; levels: number[] } | null>
+  /** How long it is, its shape, and a picture of its first moments. */
+  videoOf(uri: string): Promise<{ seconds: number; width: number; height: number; picture?: string } | null>
   /** Calendar's own new-event sheet. Times are milliseconds since 1970. */
   addEvent(event: { title: string; start: number; end: number; isAllDay: boolean; timeZone?: string }): Promise<void>
   setQuickActions(actions: QuickAction[]): Promise<void>

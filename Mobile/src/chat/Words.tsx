@@ -23,6 +23,7 @@ import { icon } from '../kit/symbols'
 import { openFile } from '../navigation'
 import { useTheme } from '../theme'
 import { Diagram } from './Diagram'
+import { foundLook, markFound, useFound } from './found'
 import { useHold } from './hold'
 import { JSONBlock } from './JSONBlock'
 import { holdLink, linkLook, openLink, useLinkIcons, useLinkStates } from './linkLook'
@@ -33,6 +34,7 @@ import { Table } from './Table'
 import { piecesOf } from './tables'
 
 const none: readonly DetectedItem[] = []
+const marks = { highlight: true }
 
 /** What Markdown itself doesn't draw. A picture from the web is a link to it: showing it would tell that site you read this. */
 const renderers: MarkdownRenderers = {
@@ -118,11 +120,14 @@ export function Text({ text, items = none, isWriting = false, selects = false, q
     [found, source]
   )
   const pressLong = useCallback(({ url }: { url: string }) => (safeLink(url) && !found?.byWords.has(url) ? holdLink(url) : hold?.()), [found, hold])
+  const mark = useFound()
+  const marked = useMemo(() => (mark ? markFound(text, mark.phrase) : text), [text, mark])
   const resolve = useCallback(async ({ url }: { url: string }) => (url.startsWith('/') && source ? pictureOf(source, decodedPath(url)) : { uri: '' }), [source])
   return (
     <EnrichedMarkdownText
-      markdown={text}
-      markdownStyle={style}
+      markdown={marked}
+      markdownStyle={mark ? { ...style, highlight: { color: theme.ink, ...foundLook(mark, theme) } } : style}
+      md4cFlags={mark ? marks : undefined}
       flavor="github"
       selectable={selects}
       enableLinkPreview={selects}

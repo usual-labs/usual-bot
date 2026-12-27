@@ -105,7 +105,8 @@ public final class PhonePartsModule: Module {
     }.runOnQueue(.main)
 
     // A recording's length and how loud each part is, from 0 to 1.
-    AsyncFunction("waveform") { (file: URL, bars: Int) throws -> [String: Any] in try Waveform.read(file, bars: bars) }
+    AsyncFunction("soundOf") { (file: URL, bars: Int) async -> [String: Any]? in await Playable.sound(file, bars: bars) }
+    AsyncFunction("videoOf") { (file: URL) async -> [String: Any]? in await Playable.video(file) }
 
     // MARK: The rest of the phone
 
@@ -189,30 +190,6 @@ private final class PictureSaver: NSObject {
     } else {
       done.resume()
     }
-  }
-}
-
-private enum Waveform {
-  static func read(_ url: URL, bars: Int) throws -> [String: Any] {
-    let file = try AVAudioFile(forReading: url)
-    let format = file.processingFormat
-    let seconds = Double(file.length) / format.sampleRate
-    let count = max(1, bars)
-    let step = max(1, Int(file.length) / count)
-    guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(min(step, 1 << 16))) else {
-      return ["seconds": seconds, "levels": [Double]()]
-    }
-    var levels: [Double] = []
-    for bar in 0..<count where bar * step < Int(file.length) {
-      file.framePosition = AVAudioFramePosition(bar * step)
-      try file.read(into: buffer, frameCount: AVAudioFrameCount(min(step, 1 << 16)))
-      guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { continue }
-      var sum: Float = 0
-      for index in 0..<Int(buffer.frameLength) { sum += samples[index] * samples[index] }
-      levels.append(Double((sum / Float(buffer.frameLength)).squareRoot()))
-    }
-    let loudest = levels.max() ?? 0
-    return ["seconds": seconds, "levels": loudest > 0 ? levels.map { $0 / loudest } : levels]
   }
 }
 
