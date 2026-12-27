@@ -164,10 +164,6 @@ user, but not encrypted: treat the volume like a password store. Removing a gate
 deletes its sign-in. Passwords you add to a Bot's Vault pass through the server on their way to the
 gateway; it doesn't keep them.
 
-Link previews in replies are fetched by the server, so the sites see the server's address, not
-yours. It fetches only pages on the public internet. Turn them off in Settings › General › Show
-link previews.
-
 Each browser keeps its own appearance, drafts, notification choices, pinned messages, snoozed chats
 and an offline copy of your chats, so you can read them while the gateway is away. Signing out of a
 gateway removes them. A Bot's pause and each chat's notifications are kept on your gateway, so every

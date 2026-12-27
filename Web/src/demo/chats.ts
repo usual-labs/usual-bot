@@ -11,7 +11,7 @@
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { atlasChat, dated, diskTurn, forgeChat, heldQueueChat, heldQueueMessages, ledgerEarlier, opsChat, pricingReply, voiceMemoTurn, homeChats } from '@/demo/chatScenes'
-import { addDemoSources, richRepliesTurn, tappableTextTurn } from '@/demo/richReplies'
+import { richRepliesTurn, tappableTextTurn } from '@/demo/richReplies'
 import { demoDocuments, demoMedia } from '@/demo/media'
 import { picturesTurn } from '@/demo/pictures'
 import { demoProviders } from '@/demo/profileUsage'
@@ -120,12 +120,10 @@ function showWork(model: GatewayModel, context: DemoContext) {
   const thread = (id: string) => model.thread(id)
 
   // Atlas's question was yesterday and its answer today, so both date labels show.
-  // Before it, a reply with a diagram, maths, JSON and links, and the pages its searches found (richReplies.ts).
+  // Before it, a reply with a diagram, maths, JSON and links (richReplies.ts).
   showChat(
     thread('atlas'),
-    [...dated(richRepliesTurn, ago(1440 + 60), ago(1440 + 52)), ...dated(atlasChat.slice(0, 5), ago(1440 + 20), ago(1440 + 14)), ...dated(atlasChat.slice(5), ago(16), ago(14))],
-    // History keeps what a search was for, not what it found.
-    addDemoSources
+    [...dated(richRepliesTurn, ago(1440 + 60), ago(1440 + 52)), ...dated(atlasChat.slice(0, 5), ago(1440 + 20), ago(1440 + 14)), ...dated(atlasChat.slice(5), ago(16), ago(14))]
   )
   thread('atlas').sideQuestions = [
     {

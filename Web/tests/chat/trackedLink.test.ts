@@ -1,12 +1,12 @@
 /**
  * Port of HermesKitTests/TrackedLinkTests.swift and UsualUITests/TrackedLinkRowTests.swift
- * (src/model/chat/trackedLink.ts, trackedLinkStore.ts, src/features/thread/linkPreviews.ts): GitHub
+ * (src/model/chat/trackedLink.ts, trackedLinkStore.ts, src/features/thread/replyLinks.ts): GitHub
  * pull-request and Linear issue links, Hermes 1.0's answers for them, and which of a reply's links
  * get a state chip and which a page card.
  */
 import { describe, expect, it } from 'vitest'
 import { ApiFailure } from '@/api'
-import { foundLinks, replyLinks } from '@/features/thread/linkPreviews'
+import { replyLinks, trackedIn } from '@/features/thread/replyLinks'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { readTrackedStatus, spokenTracked, type TrackedLink, trackedLabel, trackedLink, trackedPath } from '@/model/chat/trackedLink'
 import { failedFor, freshFor, TrackedLinkStore } from '@/model/chat/trackedLinkStore'
@@ -173,22 +173,18 @@ describe('a reply’s links', () => {
   it('split pull requests and issues from pages', () => {
     const reply =
       'Merged in https://github.com/acme/web/pull/12, see [the issue](https://linear.app/acme/issue/ENG-4) and [the docs](https://docs.example.com/search). Again: https://github.com/acme/web/pull/12/files.'
-    const found = foundLinks(reply)
-    expect(found.tracked.map((item) => item.link)).toEqual([
+    expect(trackedIn(reply).map((item) => item.link)).toEqual([
       { kind: 'pullRequest', owner: 'acme', repo: 'web', number: 12 },
       { kind: 'linearIssue', workspace: 'acme', identifier: 'ENG-4' }
     ])
-    expect(found.pages).toEqual(['https://docs.example.com/search'])
   })
 
   it('keep at most six chips', () => {
     const pulls = Array.from({ length: 8 }, (_, index) => `https://github.com/acme/web/pull/${index + 1}`).join(' ')
-    const found = foundLinks(`${pulls} and https://docs.example.com/a`)
-    expect(found.tracked.length).toBe(6)
-    expect(found.pages).toEqual(['https://docs.example.com/a'])
+    expect(trackedIn(pulls)).toHaveLength(6)
   })
 
-  it('come from the words and tables, not code, pictures or Sources', () => {
+  it('come from the words and tables, not code or pictures', () => {
     const reply = [
       'See www.example.org/a and <https://example.net/b>.',
       '![chart](https://img.example.com/c.png) `https://code.example.com/d`',
@@ -200,7 +196,6 @@ describe('a reply’s links', () => {
       '| Docs | [docs](https://docs.example.com/f) |',
       'MEDIA:https://media.example.com/g.png'
     ].join('\n')
-    expect(replyLinks(reply, new Set(), 10)).toEqual(['https://www.example.org/a', 'https://example.net/b', 'https://docs.example.com/f'])
-    expect(replyLinks(reply, new Set(['https://example.net/b']), 10)).toEqual(['https://www.example.org/a', 'https://docs.example.com/f'])
+    expect(replyLinks(reply)).toEqual(['https://www.example.org/a', 'https://example.net/b', 'https://docs.example.com/f'])
   })
 })

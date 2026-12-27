@@ -119,9 +119,6 @@ way:
   dropping the trace's events first, else the report is copied.
 - **Back Up** downloads the archive (no save panel), and **Restore** uploads through
   `/api/files/upload-stream`, up to 100 MB, deleting the upload even when Hermes refuses it.
-- **Link previews** are fetched by our server, since the page can't read other sites, so the sites
-  see the server's address. It fetches public pages only (`server/linkPreview.ts`): our server may
-  sit inside a tailnet or a home network. Settings › General turns previews off per browser.
 - **Voice notes** are what the browser records (Opus in `.weba` or `.ogg`), not `.m4a`.
 - **Scan** is a camera photo on a phone, with no page detection or cropping. **A picture of the
   screen** goes through `getDisplayMedia`, so the browser asks each time; not on phones.
@@ -212,8 +209,7 @@ and Notifications sections.
   (`setAppBadge`), which only an installed app shows. Nor its shortcuts and Share Target.
 - What the December 2026 port brought from the apps ran live in headless Chromium through the dev
   server, against throwaway gateways. On Hermes 0.23.1: the Welcome and You're In, the checkup's
-  plugin row, Models and keys, Messaging, the Plugins card, a reply's diagram, link preview and
-  date, Find, pins, Export Chat, the profile with its Allowed page and thinking levels, Back Up
+  plugin row, Models and keys, Messaging, the Plugins card, a reply's diagram and date, Find, pins, Export Chat, the profile with its Allowed page and thinking levels, Back Up
   hidden and Restore offered by their probes, Routines without an Inbox, Pause and Resume, New
   Chat… with Earlier Chats, the outbox across a cut socket, a voice note on a gateway without
   speech-to-text, and the phone layout. On Hermes 1.0.3 in Docker, added as a second gateway and

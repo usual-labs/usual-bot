@@ -47,7 +47,7 @@ import { useShell } from '@/features/shell/ShellContext'
 import '@/features/profile/EarlierChatsSection'
 import { NewChatLine } from '@/features/thread/NewChat'
 import { useExportShortcut } from '@/features/thread/ExportChatSheet'
-import { cardsIndex, isToolActivity, joins, type Row, shownItem, sourcesOf, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, isToolActivity, joins, type Row, shownItem, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
 
 /** Who a message is from and its words, for Reply's quote; `null` for lines that aren't messages. */
 function quoted(item: TranscriptItem, agentName: string): { author: string; text: string } | null {
@@ -238,7 +238,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
               <TurnFailureCard gateway={gateway} thread={thread} failure={failure} contact={contact} />
             ) : (
               <div className={cn('transition-opacity duration-150', editing !== null && item.id > editing && 'opacity-40')}>
-                <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} sources={sourcesOf(items, row.index)} writing={running && isLast} working={isLast ? working : null} />
+                <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} writing={running && isLast} working={isLast ? working : null} />
                 {time && <ReplyTimeLine time={time} />}
               </div>
             )}

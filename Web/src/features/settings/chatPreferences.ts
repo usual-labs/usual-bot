@@ -18,9 +18,7 @@ export const chatPreferenceKeys = {
   /** Off: a routine's result folds into one line you click to read (`RoutineLine`). */
   showsRoutineResults: 'showRoutineResults',
   /** On: ⌘Return (Ctrl+Return off a Mac) sends and Return adds a line. The Mac's only. */
-  commandReturnToSend: 'commandReturnToSend',
-  /** Off: replies show no cards for the pages they link to (`LinkPreviewRow`). On by default, as on the Mac. */
-  showsLinkPreviews: 'linkPreviews'
+  commandReturnToSend: 'commandReturnToSend'
 } as const
 
 export type ChatPreference = keyof typeof chatPreferenceKeys
@@ -37,10 +35,6 @@ export class ChatPreferences extends Observable {
 
   get showsRoutineResults(): boolean {
     return local.get(chatPreferenceKeys.showsRoutineResults) !== '0'
-  }
-
-  get showsLinkPreviews(): boolean {
-    return local.get(chatPreferenceKeys.showsLinkPreviews) !== '0'
   }
 
   get commandReturnToSend(): boolean {

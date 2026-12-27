@@ -4,7 +4,6 @@
  * demo's short conversations, as the gateway sends a chat's history. All made up.
  */
 import { demoDocuments, demoMedia } from '@/demo/media'
-import { limitsSearch, pricingSearch } from '@/demo/richReplies'
 import { demoTrackedLinks } from '@/model/chat/trackedLink'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
 
@@ -55,9 +54,9 @@ The first 2,000 queries came back in **under 40 ms** at p95.`
 /** Atlas compares vector databases, asks Forge to start, and a routine posts in the chat. The first five are from yesterday. */
 export const atlasChat: HistoryMessage[] = [
   user('Compare the three vector databases we shortlisted for docs search and pick one.'),
-  tool('web_search', 'pgvector vs Qdrant vs Turbopuffer pricing', { toolCallId: pricingSearch }),
+  tool('web_search', 'pgvector vs Qdrant vs Turbopuffer pricing', { toolCallId: 'demo-search-pricing' }),
   tool('read_file', 'docs/search/requirements.md'),
-  tool('web_search', 'Turbopuffer namespace limits', { toolCallId: limitsSearch }),
+  tool('web_search', 'Turbopuffer namespace limits', { toolCallId: 'demo-search-limits' }),
   tool('delegate_task', '3 helpers'),
   // Helpers' results, as Hermes stores them: one notice for the batch, one block a task.
   user(atlasHelpers, { displayKind: 'async_delegation_complete', displayText: 'Subagent Tasks Completed: Price pgvector on our Postgres (3 tasks)' }),
