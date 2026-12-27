@@ -40,6 +40,8 @@ export interface ThreadContext {
   http?(): GatewayHTTP | null
   /** The gateway's address, for a page of Hermes's own Webapp (`threadFailures.ts`). */
   gatewayAddress?(): string
+  /** You sent a message here. */
+  sent?(): void
   /** What waits to send changed, for this browser to keep beside the drafts (`threadOutbox.ts`). */
   outboxChanged?(outbox: QueuedMessage[]): void
   /** How `/restart` restarts Hermes (`threadRestart.ts`). */

@@ -45,6 +45,8 @@ export interface GatewayModelEvents {
   agentMoved: { from: string; to: string }
   /** A Bot that's gone: whatever a feature keeps for it can go. */
   agentForgotten: string
+  /** You sent a message to a chat or room (its ID), however it went. */
+  sent: string
   /** The link came up (again). */
   online: undefined
   rosterRead: undefined

@@ -32,6 +32,7 @@ export function chatContext(model: GatewayModel, id: string): ThreadContext {
     chatOpened: (session) => {
       if (!model.isDemo && model.http) void noteChat(model.http, session)
     },
+    sent: () => model.events.emit('sent', id),
     outboxChanged: (outbox) => model.drafts.setOutbox(id, outbox),
     isUnencrypted: () => promptsUnencrypted(page.reached, model.summary.address),
     gatewayAddress: () => model.summary.address,
@@ -57,7 +58,8 @@ export function roomContext(model: GatewayModel, id: string): RoomContext {
     link: () => model.onlineLink,
     sidebarChanged: () => model.sidebarChanged(),
     alert: (alert) => model.heard(alert, id),
-    alertWithdrawn: (alertId) => model.events.emit('alertWithdrawn', alertId)
+    alertWithdrawn: (alertId) => model.events.emit('alertWithdrawn', alertId),
+    sent: () => model.events.emit('sent', id)
   }
 }
 
