@@ -20,6 +20,7 @@ import { pauseMenuEntries } from '@/features/pause/Pausing'
 import { snoozeLengths, snoozeEnd, snoozesOf } from '@/model/sidebar/snoozes'
 import { snoozeChoice, snoozedUntilWords } from '@/model/sidebar/snoozeWording'
 import { markRoomRead } from '@/model/sidebar/unread'
+import { isDesktop } from '@/lib/desktop'
 
 export interface RowMenuContext {
   gateway: GatewayModel
@@ -135,7 +136,7 @@ function snoozeEntries({ gateway, contact }: RowMenuContext): MenuEntry[] {
           })
         ),
         separator,
-        { kind: 'note', label: 'Snoozes stay in this browser' }
+        { kind: 'note', label: isDesktop ? 'Snoozes stay on this Mac' : 'Snoozes stay in this browser' }
       ]
     }
   ]

@@ -32,6 +32,7 @@ import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { type LibraryContents, type LibraryItem, type LibraryKind, libraryContents, libraryHost, libraryMatches, libraryRevision } from '@/model/library/library'
 import { useModel } from '@/model/observable'
+import { isDesktop } from '@/lib/desktop'
 
 export function openLibrary(shell: ShellUI, gateway: GatewayModel) {
   shell.showDialog((close) => <LibraryView gateway={gateway} close={close} />)
@@ -256,11 +257,12 @@ function useLibrary(gateway: GatewayModel): LibraryContents | null {
 
 /** What isn't here: everything older while offline, or the chats not loaded in full. */
 function libraryNote(contents: LibraryContents, chat: string, names: Map<string, Contact>): string | null {
-  if (contents.isOffline) return 'Not connected, so this shows only what’s in this browser. Older files and links come back when you’re online.'
+  const here = isDesktop ? 'on this Mac' : 'in this browser'
+  if (contents.isOffline) return `Not connected, so this shows only what’s ${here}. Older files and links come back when you’re online.`
   const partial = contents.partial.filter((id) => chat === 'all' || id === chat).flatMap((id) => names.get(id)?.name ?? [])
   if (partial.length === 0) return null
   const list = new Intl.ListFormat(undefined, { type: 'conjunction' }).format(partial)
-  return `Older messages in ${list} aren’t loaded in this browser yet, so their older files and links aren’t here.`
+  return `Older messages in ${list} aren’t loaded ${here} yet, so their older files and links aren’t here.`
 }
 
 function Empty({ listed, searching, query }: { listed: boolean; searching: boolean; query: string }) {

@@ -24,6 +24,7 @@ import { firstRun, type FirstRunPath } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
 import hermesMark from '@artwork/hermes-mark.png'
+import { isDesktop, newTab } from '@/lib/desktop'
 
 export const firstRunLinks = {
   hermesDownload: 'https://hermes-agent.nousresearch.com/desktop',
@@ -154,7 +155,7 @@ function RowLink({ title, line, href, onClick }: { title: string; line: string; 
     <a className={rowClass} href={href} target="_blank" rel="noreferrer" onClick={onClick}>
       <RowText title={title} line={line} />
       <ExternalLink aria-hidden="true" className="size-4 shrink-0 text-secondary-ink" />
-      <span className="sr-only">(opens in a new tab)</span>
+      <span className="sr-only">({`opens ${newTab}`})</span>
     </a>
   )
 }
@@ -166,7 +167,7 @@ function Independent() {
 function WelcomeView({ app, choose }: { app: AppModel; choose: (path: FirstRunPath) => void }) {
   return (
     <Screen>
-      <Heading title="Usual Bot" line="Your AI Bots, in your browser, on Mac and on iPhone." mark />
+      <Heading title="Usual Bot" line={isDesktop ? 'Your AI Bots, on this Mac and on iPhone.' : 'Your AI Bots, in your browser, on Mac and on iPhone.'} mark />
       <Group title="How are you starting?">
         <RowButton title="I use Hermes" line="Connect to it" onClick={() => choose('hermes')} />
         <RowButton title="I’m moving from another bot" line="OpenClaw, Grok Bot, OpenBot…" onClick={() => choose('moving')} />
@@ -191,7 +192,11 @@ function GetHermesView({ back, enterAddress }: { back: () => void; enterAddress:
   }, [copied])
   return (
     <Screen>
-      <Heading title="Get Hermes" line="Your Bots run on Hermes, a free app from Nous Research. A browser can’t install it: it runs on a computer, and this page talks to it." back={back} />
+      <Heading title="Get Hermes" line={
+          isDesktop
+            ? 'Your Bots run on Hermes, a free app from Nous Research. It runs on a computer, this Mac or another, and Usual Bot talks to it.'
+            : 'Your Bots run on Hermes, a free app from Nous Research. A browser can’t install it: it runs on a computer, and this page talks to it.'
+        } back={back} />
       <Group title="On your computer">
         <div className="flex min-h-[60px] items-center gap-3 px-4 py-2.5">
           <StepNumber value={1} />
@@ -199,7 +204,7 @@ function GetHermesView({ back, enterAddress }: { back: () => void; enterAddress:
           <Button asChild size="sm">
             <a href={firstRunLinks.hermesDownload} target="_blank" rel="noreferrer">
               Download
-              <span className="sr-only">(opens in a new tab)</span>
+              <span className="sr-only">({`opens ${newTab}`})</span>
             </a>
           </Button>
         </div>
@@ -241,7 +246,11 @@ function GetHermesView({ back, enterAddress }: { back: () => void; enterAddress:
           }}
         />
       </Group>
-      <p className="text-center text-[12.5px] text-secondary-ink">The Usual Bot server this page comes from connects to Hermes, so it needs to reach it: on the same computer, your network or Tailscale.</p>
+      <p className="text-center text-[12.5px] text-secondary-ink">
+        {isDesktop
+          ? 'Usual Bot connects to Hermes from this Mac, so it needs to reach it: on this Mac, your network or Tailscale.'
+          : 'The Usual Bot server this page comes from connects to Hermes, so it needs to reach it: on the same computer, your network or Tailscale.'}
+      </p>
       <Independent />
     </Screen>
   )

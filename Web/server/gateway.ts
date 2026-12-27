@@ -1,5 +1,6 @@
 import type { SignInProvider } from '../shared/api.js'
 import { passProvider, renewPass } from './cloud.js'
+import { isDesktop } from './desktop.js'
 import { pkcePair } from './pkce.js'
 import type { SavedGateway, StateStore, Tokens } from './state.js'
 
@@ -63,7 +64,7 @@ export class GatewaySession {
 
   async saved(): Promise<SavedGateway> {
     const gateway = (await this.store.read()).gateways.find((item) => item.id === this.id)
-    if (!gateway) throw new GatewayError(404, 'unknown_gateway', 'That gateway isn’t on this server any more.')
+    if (!gateway) throw new GatewayError(404, 'unknown_gateway', isDesktop ? 'That gateway isn’t in Usual Bot any more.' : 'That gateway isn’t on this server any more.')
     return gateway
   }
 
@@ -246,7 +247,7 @@ export class GatewaySession {
       throw new GatewayError(
         502,
         'unreachable',
-        `Couldn’t reach the gateway at ${(await this.saved()).address}. Check that it’s running and that this server can reach it (on a tailnet, Tailscale has to be on here).`
+        `Couldn’t reach the gateway at ${(await this.saved()).address}. Check that it’s running and that ${isDesktop ? 'this Mac can reach it (on a tailnet, Tailscale has to be on)' : 'this server can reach it (on a tailnet, Tailscale has to be on here)'}.`
       )
     }
   }

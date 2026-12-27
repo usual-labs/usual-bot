@@ -255,3 +255,62 @@
   --color-terminal-selected-tab: var(--terminal-selected-tab);
   --color-terminal-failed: var(--terminal-failed);
 }
+
+/*
+ * Usual Bot Desktop (Desktop/): its window has no title bar. The traffic lights sit in the sidebar's
+ * empty top left, the top of the window moves it (`.desktop-titlebar`, and the sidebar's and the
+ * chat's top rows), and what can be clicked there still clicks. `html.desktop-app` is set only there.
+ */
+.desktop-app .desktop-titlebar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 28px;
+  /* Clicks pass through to the page; the window server still sees the region to drag. */
+  pointer-events: none;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.desktop-app .desktop-drag {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.desktop-app :is(button, a, input, textarea, select, [role='button'], [role='tab'], [role='menuitem'], [data-no-drag]) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+/*
+ * Anything that reaches the window's top left keeps the lights' room clear, as the sidebar's top
+ * row does. Wide, a bar along the top starts right of the lights (`.desktop-lights-row`). The
+ * phone's layout starts below them instead, the page and every full-window view over it
+ * (`.desktop-lights-below`): there's no room beside them. Both move with the zoom.
+ */
+@media (min-width: 700px) {
+  .desktop-app .desktop-lights-row {
+    padding-left: var(--desktop-lights-left, 90px);
+  }
+}
+@media (max-width: 699.98px) {
+  .desktop-app #root,
+  .desktop-app .desktop-lights-below {
+    padding-top: var(--desktop-lights-top, 38px);
+  }
+}
+
+/*
+ * A Bot at work costs what Chromium's 60 frames a second cost, however small the ring or spinner:
+ * 8–12% of a core on a Mac. Any motion costs most of that, even stepped or a few frames a second,
+ * so in a window you aren't using (behind others, another app in front) the loops hold still: the
+ * working ring as a steady halo, spinners where they are. A new message or toast still comes in.
+ * In a hidden one everything waits, and picks up on return. In front, they move again.
+ */
+.page-hidden *,
+.page-hidden *::before,
+.page-hidden *::after,
+.window-inactive :is(.working-pulse, [class*='animate-spin'], [class*='animate-pulse']) {
+  animation-play-state: paused !important;
+}
+:is(.page-hidden, .window-inactive) .working-pulse {
+  animation: none !important;
+  transform: scale(1.7);
+  opacity: 0.3;
+}

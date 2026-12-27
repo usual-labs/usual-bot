@@ -14,6 +14,7 @@ import { describeError } from '@/gateway/errors'
 import { ChatAlertsSettings } from '@/features/notifications/ChatAlertsControls'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { SettingsActions, SettingsNote, SettingsSection, SettingsToggle, SettingsValue } from '@/features/settings/parts'
+import { isDesktop } from '@/lib/desktop'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { notificationCenter } from '@/model/notifications/center'
 import type { NotificationChoices } from '@/model/notifications/choices'
@@ -32,7 +33,7 @@ export function NotificationSettings() {
 
   return (
     <div className="flex flex-col gap-6">
-      {blocked && (
+      {blocked && !isDesktop && (
         <SettingsSection title="Notifications are off">
           <SettingsNote tone="ink" role="alert">
             Notifications are blocked for this site. Allow them in your browser’s settings for this site (the icon beside the address), or none of the alerts below can appear outside this tab.
@@ -40,12 +41,18 @@ export function NotificationSettings() {
         </SettingsSection>
       )}
       <AlertsSection choices={choices} />
-      {gateway && device && <PushSection gateway={gateway} device={device} choices={choices} />}
+      {isDesktop ? <DesktopSection /> : gateway && device && <PushSection gateway={gateway} device={device} choices={choices} />}
       {gateway && <ChatAlertsSettings gateway={gateway} />}
-      <SettingsSection title="Browser permission">
-        <SettingsValue label="Notifications">{permissionLabel(device)}</SettingsValue>
-      </SettingsSection>
-      <p className="px-1 text-[12px] leading-snug text-secondary-ink">Your browser’s and your system’s notification settings, and Focus, can also silence alerts.</p>
+      {!isDesktop && (
+        <SettingsSection title="Browser permission">
+          <SettingsValue label="Notifications">{permissionLabel(device)}</SettingsValue>
+        </SettingsSection>
+      )}
+      <p className="px-1 text-[12px] leading-snug text-secondary-ink">
+        {isDesktop
+          ? 'Your Mac’s notification settings for Usual Bot Desktop, and Focus, can also silence alerts.'
+          : 'Your browser’s and your system’s notification settings, and Focus, can also silence alerts.'}
+      </p>
     </div>
   )
 }
@@ -62,7 +69,7 @@ function AlertsSection({ choices }: { choices: NotificationChoices }) {
   return (
     <SettingsSection
       title="Alerts"
-      footer="Alerts appear unless you’re reading that chat. While Usual Bot is in front, they show inside the page. Hiding previews keeps what Bots say and ask for out of new notifications."
+      footer={`Alerts appear unless you’re reading that chat. While Usual Bot is in front, they show inside the ${isDesktop ? 'window' : 'page'}. Hiding previews keeps what Bots say and ask for out of new notifications.`}
     >
       <SettingsToggle label="Messages and replies" checked={choices.get('messages')} onChange={(on) => choices.set('messages', on)} />
       <SettingsToggle label="When a Bot needs you" checked={choices.get('needsYou')} onChange={(on) => choices.set('needsYou', on)} />
@@ -225,6 +232,17 @@ function PushSection({ gateway, device, choices }: { gateway: GatewayModel; devi
           {problem}
         </SettingsNote>
       )}
+    </SettingsSection>
+  )
+}
+
+/** Usual Bot Desktop has no Web Push (Electron has no push service): what it does instead. */
+function DesktopSection() {
+  return (
+    <SettingsSection title="Usual Bot Desktop">
+      <SettingsNote tone="ink">
+        Usual Bot Desktop shows these alerts as Mac notifications while it’s running, also with its window closed. Once you quit it, nothing reaches this Mac through it. To be notified then, use the Mac or iPhone app, or Usual Bot in a browser with notifications on.
+      </SettingsNote>
     </SettingsSection>
   )
 }

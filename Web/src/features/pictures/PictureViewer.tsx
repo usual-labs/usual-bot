@@ -146,7 +146,8 @@ function PictureViewer({ showing, close }: { showing: PictureShowing; close: () 
         <MediaContext.Provider value={pictureSource}>
           <PictureStage key={picture.id} picture={picture} zoom={zoom} setZoom={setZoom} onBlob={setBlob} step={step} close={close} label={spokenPicture(picture, index, pictures.length, chatName)} />
         </MediaContext.Provider>
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-3 bg-gradient-to-b from-black/55 to-transparent px-4 pt-3 pb-5">
+        {/* Clear of Usual Bot Desktop's traffic lights: beside them, or below them on the phone's layout. */}
+        <div className="desktop-lights-row desktop-lights-below desktop-drag pointer-events-none absolute inset-x-0 top-0 flex items-center gap-3 bg-gradient-to-b from-black/55 to-transparent px-4 pt-3 pb-5">
           <DialogClose aria-label="Close" title="Close" className={cn(glass, 'pointer-events-auto')}>
             <X className="size-4" aria-hidden="true" />
           </DialogClose>

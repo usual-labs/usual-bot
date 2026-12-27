@@ -12,6 +12,7 @@
 import { gatewayFetch } from '@/api'
 import { displayAddress } from '@/gateway/errors'
 import { gatewayHTTP, type GatewayHTTP } from '@/gateway/http'
+import { desktop } from '@/lib/desktop'
 import { idleSeconds } from '@/lib/idle'
 import type { AppModel } from '@/model/AppModel'
 import type { AgentAlert } from '@/model/chat/cachedThread'
@@ -25,6 +26,7 @@ import { setTitleBadge } from '@/model/notifications/pageTitle'
 import { type PresenceInputs, type PresenceSender, PresenceReporter, presenceOf } from '@/model/notifications/presence'
 import { browserPush, type PushPlatform } from '@/model/notifications/platform'
 import { forgetBrowser, PushDevice } from '@/model/notifications/PushDevice'
+import { desktopPush, desktopShelf } from '@/model/notifications/desktop'
 import { aboutChat, browserShelf, gatewaysShown, type NotificationShelf } from '@/model/notifications/shelf'
 import { alertsOf } from '@/model/notifications/alertRules'
 import { actionsFor, answerWhenLoaded, askFor, maxActions, notAnswerable, type NotificationOutcome, outcomeWords, parsePendingAnswer, parseResponse } from '@/model/notifications/answers'
@@ -105,7 +107,10 @@ export class NotificationCenter extends Observable {
       window.addEventListener('focus', front)
       window.addEventListener('pagehide', leaving)
       navigator.serviceWorker?.addEventListener('message', message)
+      // Usual Bot Desktop's notifications say they were clicked through the app, not a service worker.
+      const offDesktop = desktop?.onNotificationClick((data) => this.workerSaid({ type: 'usualbot:open', gateway: data.gateway as string | null, chat: data.chat as string | null }))
       this.offs.push(() => {
+        offDesktop?.()
         document.removeEventListener('visibilitychange', front)
         window.removeEventListener('focus', front)
         window.removeEventListener('pagehide', leaving)
@@ -212,7 +217,8 @@ export class NotificationCenter extends Observable {
     if (count !== this.lastBadge) {
       this.lastBadge = count
       const nav = typeof navigator === 'undefined' ? null : (navigator as Navigator & { setAppBadge?: (count?: number) => Promise<void>; clearAppBadge?: () => Promise<void> })
-      if (count > 0) void nav?.setAppBadge?.(count).catch(() => undefined)
+      if (desktop) desktop.setBadge(count)
+      else if (count > 0) void nav?.setAppBadge?.(count).catch(() => undefined)
       else void nav?.clearAppBadge?.().catch(() => undefined)
     }
     const state = { badge: count, names: Object.fromEntries(this.app.gateways.map((gateway) => [gateway.id, gateway.name || displayAddress(gateway.address)])) }
@@ -235,7 +241,8 @@ export class NotificationCenter extends Observable {
         this.device?.gatewayId === gatewayId &&
         !this.device.isDemo &&
         this.device.pushesNow(presenceOf({ visible: null, focused: this.model?.isFocused ?? false, idleSeconds: idleSeconds() }).active),
-      pageVisible: typeof document === 'undefined' || document.visibilityState === 'visible',
+      // Usual Bot Desktop's window can show behind another app: it notifies as the Mac app does, unless it's in front.
+      pageVisible: typeof document === 'undefined' || (document.visibilityState === 'visible' && (!desktop || document.hasFocus())),
       canNotify: this.platform.permission() === 'granted'
     })
     if (way === 'none') return
@@ -362,7 +369,7 @@ const centers = new WeakMap<AppModel, NotificationCenter>()
 export function notificationCenter(app: AppModel): NotificationCenter {
   let center = centers.get(app)
   if (!center) {
-    center = new NotificationCenter(app)
+    center = new NotificationCenter(app, desktop ? { platform: desktopPush, shelf: desktopShelf(desktop) } : {})
     centers.set(app, center)
     center.start()
   }

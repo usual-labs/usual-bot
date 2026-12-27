@@ -87,6 +87,18 @@ export function newChatUnavailable(model: GatewayModel, thread: ChatThread, agen
 }
 
 /**
+ * What File ▸ New Chat… (⌥⌘N in Usual Bot Desktop) does for the chat on screen: ask to start
+ * over, or say why it can't now, where the Mac app dims the item. `null` with no Bot Chat on screen.
+ */
+export function newChatRequest(model: GatewayModel, contactId: string | null): { contact: Contact; thread: ChatThread } | { reason: string } | null {
+  const contact = contactId ? model.contact(contactId) : undefined
+  const thread = contact?.kind === 'agent' ? model.existingThread(contact.id) : null
+  if (!contact || !offersNewChat(contact, thread)) return null
+  const reason = newChatUnavailable(model, thread, contact.name)
+  return reason === null ? { contact, thread } : { reason }
+}
+
+/**
  * Retires the chat on the gateway and opens the Bot's new one. The Bot no longer sees what was
  * said; this browser keeps the old chat, readable from the profile. Throws `FreshChatError` with the
  * reason when it can't start now, as when the Bot got busy between asking and confirming.

@@ -1,0 +1,68 @@
+/**
+ * The contract between the page and Usual Bot Desktop (`Desktop/`, an experiment): the Electron
+ * app runs our server inside itself and shows the page in its own window. Its preload script hands
+ * the page `window.usualBotDesktop`; in a browser there's none and nothing here is used.
+ */
+
+/** The cookie the app's window sends with every request; the server refuses anything without it. */
+export const desktopCookie = 'usualbot_desktop'
+
+/** The server's messages with the app over Electron's `parentPort` (`server/desktop.ts`). */
+export type DesktopServerMessage =
+  /** Server to app: listening on this loopback port. */
+  | { type: 'listening'; port: number }
+  /** Server to app: encrypt or decrypt the state file's text with the Keychain (`safeStorage`). */
+  | { type: 'seal' | 'open'; id: number; text: string }
+  /** App to server: the launch's secret, before any request can arrive. */
+  | { type: 'secret'; secret: string }
+  /** App to server: the answer to `seal` or `open`; a failure says whether the Keychain gave no key. */
+  | { type: 'sealed' | 'opened'; id: number; text?: string; error?: string; reason?: 'denied' | 'unreadable' }
+
+/** What the page shows as a notification of its own (`NotificationShelf.show`). */
+export interface DesktopNotification {
+  title: string
+  body: string
+  tag: string
+  silent: boolean
+  /** `NotificationData`: the chat it opens, and what takes it down once read. */
+  data: Record<string, unknown>
+}
+
+export interface ShownDesktopNotification {
+  tag: string
+  data: Record<string, unknown>
+}
+
+/** What the menu bar asks the page to do: a shortcut ID from `keyboard.ts`. */
+export type DesktopCommand = string
+
+/** What the traffic lights cover of the page's top left, in the page's pixels at its zoom. */
+export interface DesktopTitleBar {
+  /** Keep the sidebar's buttons right of this. */
+  left: number
+  /** Keep content that starts at the very top (the phone's layout) below this. */
+  top: number
+}
+
+/** `window.usualBotDesktop`, from Desktop/src/preload.ts. */
+export interface DesktopBridge {
+  readonly version: 1
+  /** A menu item was picked. Returns a function that stops listening. */
+  onCommand(handler: (command: DesktopCommand) => void): () => void
+  /** The Dock icon's count; 0 takes it away. */
+  setBadge(count: number): void
+  /** Settings › Appearance, so the window's own parts (title bar, menus) match. */
+  setAppearance(choice: 'system' | 'light' | 'dark'): void
+  notify(notification: DesktopNotification): void
+  shownNotifications(): Promise<ShownDesktopNotification[]>
+  closeNotification(tag: string): void
+  /** A notification was clicked: its `data`. */
+  onNotificationClick(handler: (data: Record<string, unknown>) => void): () => void
+  /** The traffic lights' room, after each load and zoom change. */
+  onTitleBar(handler: (room: DesktopTitleBar) => void): () => void
+  /** Whether the app is waiting on the Keychain (macOS may be asking for the Mac's password). */
+  keychainWaiting(): Promise<boolean>
+  onKeychainWaiting(handler: (waiting: boolean) => void): () => void
+  /** Quits and opens the app again: the Keychain is asked again only in a new launch. */
+  relaunch(): void
+}

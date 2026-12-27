@@ -12,6 +12,7 @@ import { SettingsActions, SettingsNote, SettingsPicker, SettingsRow, SettingsSec
 import { useModel } from '@/model/observable'
 import type { ModelAccount, ModelChoice, ModelKey, ModelSetup, SignIn } from '@/model/setup/modelSetup'
 import { cancelSignIn, finishSignIn, removeKey, saveKey, signIn, signOut } from '@/model/setup/modelSetupChanges'
+import { newTab } from '@/lib/desktop'
 
 /** Opens a provider's page in a new tab, as the Mac opens it in the browser. */
 export function openPage(page: string) {
@@ -176,7 +177,7 @@ function AccountRow({ setup, account, online }: { setup: ModelSetup; account: Mo
 
 function SignInButton({ title, account, online, onClick }: { title: string; account: ModelAccount; online: boolean; onClick: () => void }) {
   return (
-    <Button type="button" variant="outline" size="sm" disabled={!online} aria-description={`Opens ${account.name} in a new tab`} onClick={onClick}>
+    <Button type="button" variant="outline" size="sm" disabled={!online} aria-description={`Opens ${account.name} ${newTab}`} onClick={onClick}>
       {title}
     </Button>
   )

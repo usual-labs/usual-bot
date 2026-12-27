@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { desktop } from '@/lib/desktop'
 import { local } from '@/lib/storage'
 
 /** Appearance is a per-browser choice (Settings › Appearance), like the Mac's. */
@@ -29,6 +30,8 @@ export function apply() {
   // The window's colour from the tokens in styles.css, read once `.dark` is on or off.
   const windowColour = getComputedStyle(document.documentElement).getPropertyValue('--window').trim()
   if (windowColour) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', windowColour)
+  // Usual Bot Desktop's own parts (menus, the title bar's lights) follow the same choice.
+  desktop?.setAppearance(appearance())
   listeners.forEach((listener) => listener())
 }
 

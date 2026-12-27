@@ -12,6 +12,7 @@ import { chatKeeps } from '@/model/chat/chatKeeps'
 import type { PinnedMessage } from '@/model/chat/pinnedMessage'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
+import { isDesktop } from '@/lib/desktop'
 
 /** A bar in the margin beside a message Find matched: solid for the one shown, paler for the rest. Its own component, so a new query redraws these and not the messages. */
 export function FindMarkBar({ item }: { item: number }) {
@@ -122,7 +123,7 @@ function FindBar({ finder, isRoom, partial }: { finder: ChatFinder; isRoom: bool
           Done
         </button>
       </div>
-      {partial && <p className="rounded-full bg-floating/90 px-2.5 py-0.5 text-[11.5px] text-secondary-ink">Finds only the messages loaded in this browser.</p>}
+      {partial && <p className="rounded-full bg-floating/90 px-2.5 py-0.5 text-[11.5px] text-secondary-ink">Finds only the messages loaded {isDesktop ? 'on this Mac' : 'in this browser'}.</p>}
     </div>
   )
 }

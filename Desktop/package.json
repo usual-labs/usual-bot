@@ -1,0 +1,38 @@
+{
+  "name": "usual-bot-desktop",
+  "productName": "Usual Bot Desktop",
+  "description": "Usual Bot for the web in a Mac window: an experiment.",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "out/Desktop/src/main.js",
+  "packageManager": "pnpm@8.14.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "node scripts/dev.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "tsc -p tsconfig.json && node --test \"out/Desktop/test/**/*.test.js\"",
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "smoke": "node scripts/smoke.mjs",
+    "package": "node scripts/package.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "hono": "4.13.23",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.11",
+    "electron": "45.7.0",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

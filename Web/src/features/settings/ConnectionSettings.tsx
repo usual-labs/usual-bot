@@ -29,6 +29,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { notificationCenter } from '@/model/notifications/center'
 import { useModel } from '@/model/observable'
 import { useActiveGateway, useApp } from '@/model/react'
+import { isDesktop } from '@/lib/desktop'
 
 /** What the gateway's status row says, as `connectionStatus` words it. */
 export function connectionStatus(gateway: GatewayModel): string {
@@ -140,14 +141,14 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
     <>
       <SettingsSection
         title="Connection"
-        footer={app.gateways.length > 1 ? 'Its name is the same in every browser that uses this Usual Bot server. Its notifications are for this browser only.' : undefined}
+        footer={app.gateways.length > 1 ? (isDesktop ? 'Its notifications are for this Mac only.' : 'Its name is the same in every browser that uses this Usual Bot server. Its notifications are for this browser only.') : undefined}
       >
         <NameRow app={app} summary={summary} />
         <SettingsToggle
           label="Notifications"
           checked={notifies}
           onChange={(on) => void (device ? (on ? device.turnOn() : device.turnOff()) : choices.setNotifies(gateway.id, on))}
-          note={notifies ? undefined : 'This gateway doesn’t notify this browser, here or with it closed.'}
+          note={notifies ? undefined : isDesktop ? 'This gateway doesn’t notify this Mac.' : 'This gateway doesn’t notify this browser, here or with it closed.'}
         />
         {needsUpdate && notifies && <SettingsNote>Update the Usual Bot plugin on this gateway so its notifications open the right chat.</SettingsNote>}
         <SettingsValue label="Address">{summary.address}</SettingsValue>

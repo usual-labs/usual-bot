@@ -17,10 +17,11 @@ import { widgetFrameHTML, widgetFramePath, widgetFramePolicy } from '../shared/w
 import { isAllowedGateway, normalizeAddress } from './address.js'
 import { type AddCloudMachine, addCloudMachine, newGatewayName } from './cloud.js'
 import { config } from './config.js'
+import { carriesSecret, isDesktop } from './desktop.js'
 import { GatewayError, GatewaySession } from './gateway.js'
 import { PreviewRefused, sharedLinkPreview } from './linkPreview.js'
 import { contentSecurityPolicy, gatewayPathAllowed, refusal } from './security.js'
-import type { SavedGateway, StateStore } from './state.js'
+import { CodecError, type SavedGateway, StateLocked, type StateStore } from './state.js'
 import { update } from './updates.js'
 
 /** Headers that never pass between the page and a gateway in either direction. */
@@ -62,6 +63,9 @@ export function createApp(store: StateStore) {
     if (!c.res.headers.has('Content-Security-Policy')) c.header('Content-Security-Policy', contentSecurityPolicy)
   })
 
+  // In Usual Bot Desktop, only the app's own window, which carries this launch's secret (server/desktop.ts).
+  if (isDesktop) app.use('*', async (c, next) => (carriesSecret(c.req.header('cookie')) ? next() : c.text('Usual Bot Desktop answers only its own window.', 403)))
+
   app.use('/api/*', async (c, next) => {
     const reason = refusal(
       { host: c.req.header('host'), origin: c.req.header('origin'), secFetchSite: c.req.header('sec-fetch-site') },
@@ -75,8 +79,12 @@ export function createApp(store: StateStore) {
 
   app.onError((error, c) => {
     if (error instanceof GatewayError) return c.json({ error: error.code, message: error.message }, error.status as ContentfulStatusCode)
+    // Usual Bot Desktop's Keychain (server/state.ts): the page shows what to do (SavedSignInLocked).
+    if (error instanceof StateLocked) return c.json({ error: 'locked', message: error.message }, 423)
+    if (error instanceof CodecError)
+      return c.json({ error: 'keychain', message: error.reason === 'denied' ? 'macOS didn’t let Usual Bot use its key in your Keychain, so this can’t be saved. Quit Usual Bot and open it again to be asked again.' : error.message }, 503)
     console.error('[usual-bot-web]', error instanceof Error ? error.message : error)
-    return c.json({ error: 'internal', message: 'Something went wrong on the server. Try again; if it keeps happening, check its log.' }, 500)
+    return c.json({ error: 'internal', message: isDesktop ? 'Something went wrong in Usual Bot. Try again; if it keeps happening, quit it and open it again.' : 'Something went wrong on the server. Try again; if it keeps happening, check its log.' }, 500)
   })
 
   const summary = (gateway: SavedGateway): GatewaySummary => ({
@@ -115,15 +123,23 @@ export function createApp(store: StateStore) {
   })
 
   app.get('/api/app', async (c) => {
-    const state = await store.read()
+    const locked = await store.locked()
     const info: AppInfo = {
       build: config.build,
       demo: config.demo,
-      gateways: state.gateways.map(summary),
+      gateways: locked ? [] : (await store.read()).gateways.map(summary),
       update: update(),
       allowedGateways: config.allowedGateways
     }
+    if (locked) info.locked = locked
     return c.json(info)
+  })
+
+  // Usual Bot Desktop, after saved sign-ins that couldn't be opened: sign in again, keeping the old file.
+  app.post('/api/saved-sign-ins/start-over', async (c) => {
+    if (!(await store.locked())) return c.json({ error: 'not_locked', message: 'The saved sign-ins are open already.' }, 409)
+    await store.startOver()
+    return c.json({ ok: true })
   })
 
   app.post('/api/gateways', async (c) => {
@@ -157,7 +173,7 @@ export function createApp(store: StateStore) {
       if (gateway && name?.trim()) gateway.name = name.trim()
       return gateway
     })
-    return result ? c.json(summary(result)) : c.json({ error: 'unknown_gateway', message: 'That gateway isn’t on this server any more.' }, 404)
+    return result ? c.json(summary(result)) : c.json({ error: 'unknown_gateway', message: isDesktop ? 'That gateway isn’t in Usual Bot any more.' : 'That gateway isn’t on this server any more.' }, 404)
   })
 
   app.delete('/api/gateways/:id', async (c) => {
@@ -212,7 +228,7 @@ export function createApp(store: StateStore) {
   app.put('/api/gateways/:id/shared', async (c) => {
     const body = await c.req.json<SharedSettings>().catch(() => null)
     if (!body || typeof body !== 'object' || Array.isArray(body) || JSON.stringify(body).length > 256_000) {
-      return c.json({ error: 'bad_settings', message: 'Those settings aren’t in a form this server keeps. Reload the page and try again.' }, 400)
+      return c.json({ error: 'bad_settings', message: isDesktop ? 'Those settings aren’t in a form Usual Bot keeps. Try again.' : 'Those settings aren’t in a form this server keeps. Reload the page and try again.' }, 400)
     }
     const id = c.req.param('id')
     await store.update((state) => {
