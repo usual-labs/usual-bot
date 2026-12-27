@@ -101,6 +101,11 @@ export class NotificationChoices extends Observable {
     return made
   }
 
+  /** One the device got elsewhere: the phone's is its place at the relay. */
+  keepDeviceId(gatewayId: string, id: string) {
+    this.store.set(deviceKey(gatewayId), id)
+  }
+
   /** The ID without making one: `null` when this browser never had one with the gateway. */
   knownDeviceId(gatewayId: string): string | null {
     return this.store.get(deviceKey(gatewayId))

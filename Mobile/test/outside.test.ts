@@ -1,8 +1,10 @@
 /** What comes from outside the app's screens: the share sheet, Siri, a notification's buttons, a Bot asking for the phone's calendar. */
 import '../src/phone/globals'
+import { AppState } from 'react-native'
 import type { Work } from '../modules/notification-answers'
 import type { SharedItem } from '../modules/share-box'
 import { runningApp, stopApp } from '../src/brain'
+import { calls } from '../src/call/current'
 import { api } from '../src/phone/api'
 import { phoneAccess } from '../src/phone/access'
 import { isTailnetHost } from '../src/phone/tailnet'
@@ -67,15 +69,30 @@ const until = async (what: string, done: () => boolean, ms = 8_000) => {
   for (const start = Date.now(); !done(); await new Promise((resolve) => setTimeout(resolve, 10))) if (Date.now() - start > ms) throw new Error(`Timed out: ${what}`)
 }
 const open = async () => {
-  const app = await runningApp()
+  const app = (current = await runningApp())
   await until('the chat', () => app.active!.existingThread('scout')?.canSend === true)
   return app
 }
 const sent = () => gateway.called('prompt.submit').map((call) => call.params.text)
 const shared = (fields: Partial<SharedItem>): SharedItem => ({ id: 'one', gateway: gatewayId, chat: 'scout', name: 'Scout', text: '', files: [], lost: 0, opened: 1, sent: 2, memoryMB: 40, ...fields })
+const planning = () => ({ id: 'planning', name: 'Planning', members: [{ member_id: 'scout', profile: 'scout', display_name: 'Scout', handle: 'scout' }], events: [] as object[] })
 const work = (kind: string, fields: Record<string, string>): Work => ({ id: `work-${kind}`, kind, at: Date.now(), until: Date.now() + 25_000, fields: { gateway: gatewayId, chat: 'scout', name: 'Scout', ...fields } })
 
+const runningRoom = () => current?.active?.room('room:planning') ?? null
+let current: Awaited<ReturnType<typeof runningApp>> | null = null
+
 describe('the share sheet', () => {
+  it('sends to a room', async () => {
+    gateway.room = planning()
+    const app = await open()
+    await until('the room', () => runningRoom()?.phase === 'ready')
+    mockShared.push(shared({ chat: 'room:planning', name: 'Planning', text: 'https://example.com' }))
+    await takeShared(app)
+    expect(gateway.called('groups.send').map(({ params }) => (params.payload as { text: string }).text)).toEqual(['https://example.com'])
+    expect(mockAlert).not.toHaveBeenCalled()
+  })
+
+
   it('sends what you shared once', async () => {
     const app = await open()
     mockShared.push(shared({ text: 'https://example.com' }))
@@ -96,8 +113,41 @@ describe('the share sheet', () => {
 
 describe('Siri and Shortcuts', () => {
   it('sends a message, starting the app for it', async () => {
-    expect(await doWork(work('message', { text: 'On my way' }))).toEqual({})
+    expect(await doWork(work('message', { text: 'On my way' }))).toEqual({ said: 'sent' })
     expect(sent()).toEqual(['On my way'])
+  })
+
+  it('sends one to a room, and puts it in the room’s message box when the room can’t take it', async () => {
+    gateway.room = planning()
+    const inRoom = (text: string) => doWork(work('message', { chat: 'room:planning', name: 'Planning', text }))
+    expect(await inRoom('Lunch?')).toEqual({ said: 'sent' })
+    expect(gateway.called('groups.send').map(({ params }) => (params.payload as { text: string }).text)).toEqual(['Lunch?'])
+
+    gateway.roomTakes = false
+    await expect(inRoom('Dinner?')).rejects.toThrow('The gateway didn’t take it. It’s in the room’s message box.')
+    const { drafts } = (await runningApp()).active!
+    expect(drafts.text('room:planning')).toBe('Dinner?')
+    drafts.setText('room:planning', '')
+  })
+
+  it('offers every Bot’s routines and runs the one you chose, or says why not', async () => {
+    gateway.jobs = [{ id: 'j1', name: 'Morning brief' }, { id: 'j2', name: 'Backup', refuses: 'The disk is full.' }]
+    expect(JSON.parse((await doWork(work('routines', {}))).routines!)).toEqual([
+      { gateway: gatewayId, bot: 'scout', botName: 'Scout', id: 'j1', name: 'Morning brief' },
+      { gateway: gatewayId, bot: 'scout', botName: 'Scout', id: 'j2', name: 'Backup' }
+    ])
+    expect(await doWork(work('runRoutine', { bot: 'scout', routine: 'j1' }))).toEqual({ name: 'Morning brief' })
+    expect(gateway.requests.filter((request) => request.endsWith('/trigger'))).toEqual(['POST /api/cron/jobs/j1/trigger'])
+    await expect(doWork(work('runRoutine', { bot: 'scout', routine: 'j2' }))).rejects.toThrow(/disk is full/)
+    await expect(doWork(work('runRoutine', { bot: 'scout', routine: 'gone' }))).rejects.toThrow(/Choose another one/)
+  })
+
+  it('starts no call with a room, or a Bot that’s gone', async () => {
+    gateway.room = planning()
+    await open()
+    await until('the room', () => runningRoom() !== null)
+    for (const chat of ['room:planning', 'gone']) await expect(doWork(work('call', { chat }))).rejects.toThrow(/Choose another one/)
+    expect(calls.current).toBeNull()
   })
 
   it('says a long answer is still coming, rather than wait past iOS’s patience', async () => {
@@ -117,6 +167,37 @@ describe('Siri and Shortcuts', () => {
     // Already answered: it says so, and doesn't answer again.
     await expect(doWork(work('respond', { prompt, picked: 'deny' }))).rejects.toThrow(/isn’t waiting on this any more/)
     expect(gateway.called('approval.respond')).toHaveLength(1)
+  })
+})
+
+describe('while you’re away', () => {
+  // The app's own idea of being on screen follows what iOS says.
+  const leave = () => act((AppState.addEventListener as jest.Mock).mock.calls.filter(([kind]) => kind === 'change').map(([, hear]) => hear as (state: string) => void))
+  const act = (hear: Array<(state: string) => void>) => ({ away: () => hear.forEach((tell) => tell('background')), back: () => hear.forEach((tell) => tell('active')) })
+
+  it('looks at everything when iOS wakes the app, and not while you’re in it', async () => {
+    gateway.room = planning()
+    const app = await open()
+    const read = () => gateway.called('profiles.list').length
+    const before = read()
+    await doWork(work('checkIn', {}))
+    expect(read()).toBe(before)
+
+    const screen = leave()
+    screen.away()
+    await doWork(work('checkIn', {}))
+    expect(read()).toBeGreaterThanOrEqual(before + 2)
+    expect(app.active!.room('room:planning')?.phase).toBe('ready')
+    screen.back()
+  }, 20_000)
+
+  it('has a chat loaded when a push names it', async () => {
+    await runningApp()
+    const screen = leave()
+    screen.away()
+    await doWork(work('woken', {}))
+    expect((await runningApp()).active!.existingThread('scout')?.isAttached).toBe(true)
+    screen.back()
   })
 })
 

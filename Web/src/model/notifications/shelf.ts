@@ -18,6 +18,8 @@ export interface NotificationData {
   kind?: string
   /** The page's own alert's ID, so it can be taken back (`alertWithdrawn`). */
   alertId?: string
+  /** The Bot that spoke, in a room. */
+  sender?: string
   /** The request it can answer, and how (answers.ts). */
   prompt?: string | null
   ask?: NotificationAsk | null

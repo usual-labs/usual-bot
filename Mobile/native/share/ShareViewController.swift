@@ -1,3 +1,4 @@
+import Intents
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -10,7 +11,7 @@ final class ShareViewController: UIViewController {
     let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
     let host = UIHostingController(
       rootView: ShareScreen(
-        bots: SharedBots.read(), load: { await Shared.load(providers) }, openApp: { [weak self] in await self?.openApp() ?? false },
+        bots: SharedBots.read(), asked: (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier, load: { await Shared.load(providers) }, openApp: { [weak self] in await self?.openApp() ?? false },
         done: { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) },
         cancel: { [weak self] in self?.extensionContext?.cancelRequest(withError: CocoaError(.userCancelled)) }))
     addChild(host)
@@ -91,6 +92,8 @@ private struct Shared {
 
 private struct ShareScreen: View {
   let bots: [SharedBot]
+  /// The chat you chose in the share sheet's top row, as `<gateway>/<chat>` (`suggestions.ts`).
+  let asked: String?
   let load: () async -> Shared
   let openApp: () async -> Bool
   let done: () -> Void
@@ -134,6 +137,7 @@ private struct ShareScreen: View {
       }
     }
     .task {
+      chosen = bots.first { "\($0.gateway)/\($0.id)" == asked }
       let found = await load()
       shared = found
       text = found.text

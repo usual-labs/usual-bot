@@ -1,4 +1,4 @@
-/** Tells the share sheet and Siri which Bots there are, as the app last knew them. */
+/** Tells the share sheet and Siri which Bots and rooms there are, as the app last knew them. */
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { displayAddress } from '@/gateway/errors'
@@ -32,7 +32,7 @@ export function shareKnownBots(app: AppModel) {
 async function tell(app: AppModel, gateway: GatewayModel) {
   if (gateway.contacts.length === 0) return
   const known = local.getJSON<Record<string, KnownBot[]>>(key, {})
-  known[gateway.id] = gateway.orderedContacts.filter((contact) => contact.kind === 'agent').map(({ id, name }) => ({ gateway: gateway.id, gatewayName: gateway.summary.name || displayAddress(gateway.summary.address), id, name }))
+  known[gateway.id] = gateway.orderedContacts.map(({ id, name, kind }) => ({ gateway: gateway.id, gatewayName: gateway.summary.name || displayAddress(gateway.summary.address), id, name, isRoom: kind === 'room' }))
   // A gateway you left takes its Bots with it.
   const here = new Set(app.gateways.map(({ id }) => id))
   for (const id of Object.keys(known)) if (!here.has(id)) delete known[id]

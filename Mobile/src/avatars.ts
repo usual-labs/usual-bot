@@ -66,11 +66,11 @@ export function avatarPicture(id: string): number {
   return characterPicture(avatarStyle(id).character)
 }
 
-/** The same picture as a file, for what isn't drawn by the app: its notifications. */
-export async function avatarFile(id: string): Promise<string> {
-  const { uri } = Image.resolveAssetSource(avatarPicture(id))!
+/** One of the app's own pictures as a file: `name` for what it's saved as when the app runs from a Mac. */
+export async function assetFile(picture: number, name: string): Promise<string> {
+  const { uri } = Image.resolveAssetSource(picture)!
   if (uri.startsWith('file:')) return uri
   const folder = new Directory(Paths.cache, 'avatars')
   folder.create({ idempotent: true, intermediates: true })
-  return (await File.downloadFileAsync(uri, new File(folder, `${encodeURIComponent(id)}.png`), { idempotent: true })).uri
+  return (await File.downloadFileAsync(uri, new File(folder, `${encodeURIComponent(name)}.png`), { idempotent: true })).uri
 }

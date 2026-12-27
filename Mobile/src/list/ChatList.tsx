@@ -30,6 +30,7 @@ import { useTheme } from '../theme'
 import { useNewScreens } from '../updates'
 import { noteOpening } from '../watch/opening'
 import { ChatRow } from './ChatRow'
+import { CrashCard } from './CrashCard'
 import { renameSection, sectionMenu } from './menus'
 import { MessageResults } from './MessageResults'
 import { newEntries } from './newEntries'
@@ -128,6 +129,7 @@ function Chats({ gateway, query }: { gateway: GatewayModel; query: string }) {
         ListHeaderComponent={
           isSearching ? undefined : (
             <>
+              {!gateway.isDemo && <CrashCard />}
               <WaitingEntry gateway={gateway} />
               {isFiltering && kept.length > 0 && <FilterBar />}
             </>

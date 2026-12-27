@@ -9,6 +9,14 @@ export class FakeGateway {
   isRevoked: boolean
   /** Bots besides Scout, by profile. Opening one takes a request, and fails. */
   others: string[]
+  /** A room of its own, with what was said in it. */
+  room: { id: string; name: string; members: object[]; events: object[] } | null
+  /** Its service runs. */
+  roomRuns: boolean
+  /** It takes what's said. */
+  roomTakes: boolean
+  /** Scout's routines, as Hermes lists them. */
+  jobs: Array<{ id: string; name: string; refuses?: string }>
   http(method: string, url: URL, headers: Record<string, string>, body: string): { status: number; headers: Record<string, string | string[]>; body: string }
   connect(tell: (frame: Record<string, unknown>) => void): (frame: Record<string, unknown>) => void
   called(method: string): Array<{ method: string; params: Record<string, unknown> }>

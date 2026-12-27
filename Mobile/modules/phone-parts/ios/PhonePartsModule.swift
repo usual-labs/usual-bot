@@ -29,6 +29,23 @@ struct MessagedRecord: Record {
   @Field var picture: URL?
 }
 
+/// One round picture among those drawn together. Lengths are parts of the whole's side.
+struct FaceRecord: Record {
+  /// A file, or a `data:` address.
+  @Field var picture: String = ""
+  /// `#RRGGBB`, behind it.
+  @Field var ground: String = "#FFFFFF"
+  @Field var side: Double = 1
+  @Field var left: Double = 0
+  @Field var top: Double = 0
+  /// How much of its circle the picture fills, and how far from the middle, as parts of the circle.
+  @Field var zoom: Double = 1
+  @Field var right: Double = 0
+  @Field var down: Double = 0
+  /// Cut out of what's under it, this wide.
+  @Field var gap: Double = 0
+}
+
 struct PhonePartsFailure: Error, LocalizedError {
   let words: String
   var errorDescription: String? { words }
@@ -70,6 +87,11 @@ public final class PhonePartsModule: Module {
       guard let picture = UIImage(data: try Data(contentsOf: file)) else { throw PhonePartsFailure(words: "This picture can’t be copied.") }
       UIPasteboard.general.image = picture
     }.runOnQueue(.main)
+
+    // A Bot's or a room's picture as the app shows it, as a file: iOS takes one for a notification, a widget and the share sheet.
+    AsyncFunction("drawFaces") { (faces: [FaceRecord], side: Double, name: String) throws -> String in
+      try Faces.draw(faces, side: side, name: name).absoluteString
+    }
 
     // A recording's length and how loud each part is, from 0 to 1.
     AsyncFunction("waveform") { (file: URL, bars: Int) throws -> [String: Any] in try Waveform.read(file, bars: bars) }

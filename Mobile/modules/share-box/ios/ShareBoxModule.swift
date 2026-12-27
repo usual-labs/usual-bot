@@ -25,6 +25,7 @@ struct BotRecord: Record {
   @Field var gatewayName: String = ""
   @Field var id: String = ""
   @Field var name: String = ""
+  @Field var isRoom: Bool = false
 }
 
 /// What `index.ts` calls.
@@ -33,7 +34,7 @@ public final class ShareBoxModule: Module {
     Name("ShareBox")
 
     AsyncFunction("keepBots") { (bots: [BotRecord]) -> Bool in
-      let changed = SharedBots.write(bots.map { SharedBot(gateway: $0.gateway, gatewayName: $0.gatewayName, id: $0.id, name: $0.name) })
+      let changed = SharedBots.write(bots.map { SharedBot(gateway: $0.gateway, gatewayName: $0.gatewayName, id: $0.id, name: $0.name, isRoom: $0.isRoom) })
       if changed, let names = NSClassFromString("TrialShortcutNames") as? NSObject.Type {
         DispatchQueue.main.async { _ = names.perform(NSSelectorFromString("refresh")) }
       }
@@ -41,16 +42,18 @@ public final class ShareBoxModule: Module {
     }
 
     // Who waits and who works, for the widgets, which are drawn again only when that changed. `pictures`
-    // are files by Bot, of every Bot there is.
-    AsyncFunction("keepGlance") { (glance: GlanceRecord, pictures: [String: URL]) -> Bool in
+    // are files by Bot, of every Bot there is: for light and for dark.
+    AsyncFunction("keepGlance") { (glance: GlanceRecord, pictures: [String: [URL]]) -> Bool in
       let store = GlanceStore()
       let new = Glance(
         isSignedIn: glance.isSignedIn, isOnline: glance.isOnline, waiting: glance.waiting.map(\.chat), working: glance.working.map(\.chat))
       var changed = !new.sameContent(as: store.read()) && store.write(new)
       store.keepPictures(of: Set(pictures.keys))
-      for (id, file) in pictures {
-        guard let picture = UIImage(contentsOfFile: file.path)?.preparingThumbnail(of: CGSize(width: 78, height: 78))?.pngData() else { continue }
-        if store.writePicture(picture, for: id) { changed = true }
+      for (id, files) in pictures {
+        for (file, dark) in zip(files, [false, true]) {
+          guard let picture = UIImage(contentsOfFile: file.path)?.preparingThumbnail(of: CGSize(width: 78, height: 78))?.pngData() else { continue }
+          if store.writePicture(picture, for: id, dark: dark) { changed = true }
+        }
       }
       if changed { WidgetCenter.shared.reloadAllTimelines() }
       return changed

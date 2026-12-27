@@ -9,6 +9,9 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { notAnswerable } from '@/model/notifications/answers'
 import { type AnswerSteps, native, type TypedAnswer } from '../modules/notification-answers'
 import { runningApp } from './brain'
+import { sendInRoom } from './outside/rooms'
+import { noteMessaged } from './outside/suggestions'
+import { until } from './outside/until'
 
 /** When this code began to run, near enough. */
 const codeAt = Date.now()
@@ -18,7 +21,8 @@ const limitMs = 22_000
 const restoreMs = 3_000
 const pollMs = 25
 
-export type AnswerOutcome = { kind: 'sent' } | { kind: 'kept' } | { kind: 'failed'; reason: string }
+/** `isQueued`: the Bot was replying, so it's next. `kept` goes the next time the app is open. */
+export type AnswerOutcome = { kind: 'sent'; isQueued?: boolean } | { kind: 'kept' } | { kind: 'failed'; reason: string }
 
 /** Takes the answers that wait now, and those to come. */
 export function hearAnswers() {
@@ -53,13 +57,15 @@ export async function sendAnswer(typed: TypedAnswer, steps: AnswerSteps): Promis
     gateway.drafts.save()
     return { kind: 'failed', reason: 'Commands go from the chat, so this one is in its message box.' }
   }
-  const outcome = await gateway.answerFirst(typed.chat, () => sendIn(gateway, typed.chat, text, deadline, steps))
+  const isRoom = typed.chat.startsWith('room:')
+  const outcome = isRoom ? await sendInRoom(gateway, typed.chat, text, [], deadline) : await gateway.answerFirst(typed.chat, () => sendIn(gateway, typed.chat, text, deadline, steps))
   gateway.saveNow()
+  if (outcome.kind !== 'failed') void noteMessaged(gateway, typed.chat)
   return outcome
 }
 
 async function sendIn(gateway: GatewayModel, chat: string, text: string, deadline: number, steps: AnswerSteps): Promise<AnswerOutcome> {
-  await until(() => gateway.contact(chat) !== undefined, Math.min(deadline, Date.now() + restoreMs))
+  await until(() => gateway.contact(chat) !== undefined, Math.min(deadline, Date.now() + restoreMs), pollMs)
   const thread = gateway.thread(chat)
   const id = thread.sendWhenAble(text)
   steps.kept = Date.now()
@@ -71,18 +77,18 @@ async function sendIn(gateway: GatewayModel, chat: string, text: string, deadlin
     if (gateway.onlineLink) steps.connected ??= Date.now()
     if (gateway.onlineLink && thread.canSend) steps.ready ??= Date.now()
     else if (gateway.onlineLink && contact && !thread.isOpening) gateway.openThread(contact)
-    outcome = howItWent(thread, id)
+    outcome = howItWent(thread, id, text)
     return outcome !== null
-  }, deadline)
+  }, deadline, pollMs)
   if (outcome === null) return { kind: 'kept' }
   steps.taken = Date.now()
   return outcome
 }
 
 /** `null` while it still waits or is on its way. */
-function howItWent(thread: ChatThread, id: string): AnswerOutcome | null {
+function howItWent(thread: ChatThread, id: string, text: string): AnswerOutcome | null {
   const message = thread.outbox.find((item) => item.id === id)
-  if (!message) return { kind: 'sent' }
+  if (!message) return { kind: 'sent', isQueued: thread.queuedOnGateway.some((item) => item.text === text) }
   const status = thread.outboxStatus(message)
   if (status?.kind === 'notSent') return { kind: 'failed', reason: status.reason }
   if (status?.kind === 'waitingBehind') return { kind: 'failed', reason: 'An earlier message in the chat didn’t go, and this one waits behind it.' }
@@ -96,7 +102,3 @@ export function outcomeWords(outcome: AnswerOutcome, name: string, tookMs: numbe
 }
 
 export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
-
-async function until(done: () => boolean, deadline: number) {
-  while (!done() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, pollMs))
-}

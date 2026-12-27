@@ -39,8 +39,8 @@ final class RealPush {
     for continuation in waiting { continuation.resume(with: result) }
   }
 
-  /// A push that came with the app closed or asleep. A Bot asking this phone for something starts the
-  /// app's code, with no window; the rest is for the log.
+  /// A push that came with the app closed or asleep, which starts the app's code with no window: for a
+  /// Bot asking this phone for something, or to load the chat a message is in before you tap.
   func woke(_ info: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
     let opened = (info["s"] as? String).flatMap(Self.open)
     let kind = opened?["kind"] as? String ?? info["kind"] as? String ?? "other"
@@ -52,7 +52,9 @@ final class RealPush {
     case "read", "settled":
       return await takeDown(opened ?? [:]) ? .newData : .noData
     default:
-      return .noData
+      guard let chat = opened?["chat"] as? String, UIApplication.shared.applicationState == .background else { return .noData }
+      _ = try? await AppCode.shared.run("woken", ["gateway": opened?["gateway"] as? String ?? "", "chat": chat], within: 25)
+      return .newData
     }
   }
 
@@ -145,16 +147,18 @@ public final class RealPushModule: Module {
 
     AsyncFunction("keep") { (account: String, text: String?) -> Bool in PushKeychain.write(account, text) }
 
-    // The Bot's picture for its notifications, which the extension lays out in a folder (`PictureFolder.swift`).
-    AsyncFunction("keepPicture") { (gateway: String, bot: String, picture: URL) throws -> Bool in
-      let kept = try JSONEncoder().encode(KeptPicture(gateway: gateway, bot: bot, png: Data(contentsOf: picture)))
+    // The Bots' pictures for their notifications, which the extension lays out in a folder (`PictureFolder.swift`).
+    AsyncFunction("keepPictures") { (gateway: String, pictures: [String: URL]) throws -> Bool in
+      let small = pictures.compactMapValues {
+        UIImage(contentsOfFile: $0.path)?.preparingThumbnail(of: CGSize(width: 64, height: 64))?.pngData()
+      }
+      let kept = try JSONEncoder().encode(KeptPictures(gateway: gateway, pictures: small))
       return PushKeychain.write("picture", String(decoding: kept, as: UTF8.self))
     }
   }
 }
 
-private struct KeptPicture: Encodable {
+private struct KeptPictures: Encodable {
   let gateway: String
-  let bot: String
-  let png: Data
+  let pictures: [String: Data]
 }

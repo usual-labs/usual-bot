@@ -68,6 +68,8 @@ export const darkTheme: typeof light = {
 
 export type Theme = typeof light
 
+export const colors = (dark: boolean): Theme => (dark ? darkTheme : light)
+
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? darkTheme : light
+  return colors(useColorScheme() === 'dark')
 }

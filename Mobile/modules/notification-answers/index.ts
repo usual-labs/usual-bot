@@ -62,12 +62,17 @@ export interface OwnNote {
   body: string
   isSilent: boolean
   /** What can be answered on it. */
-  category?: 'usualbot.message' | 'usualbot.approval' | 'usualbot.approval.deny'
+  category?: 'usualbot.message' | 'usualbot.approval' | 'usualbot.approval.deny' | 'usualbot.question'
+  /** A question's, when they fit as buttons. */
+  choices?: string[]
   gateway: string
   chat: string
+  /** The chat's. */
+  name: string
   prompt?: string
   kind?: string
-  /** The Bot's picture, a file. */
+  /** The Bot that says it and its picture, a file: for a message. */
+  sender?: string
   picture?: string
 }
 

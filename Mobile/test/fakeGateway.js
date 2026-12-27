@@ -2,6 +2,7 @@
  * A gateway with one Bot, for the phone's tests: it takes a username and password as Hermes does,
  * and answers one message with a recorded turn that asks before it runs a command.
  */
+const { createHash } = require('node:crypto')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
 
@@ -26,6 +27,12 @@ class FakeGateway {
   isRevoked = false
   /** Bots besides Scout, by profile. Opening one takes a request, and fails. */
   others = []
+  /** A room of its own, by ID, with what was said in it. Its service may be stopped, or refuse what's said. */
+  room = null
+  roomRuns = true
+  roomTakes = true
+  /** Scout's routines, as Hermes lists them. */
+  jobs = []
 
   /** The answer to a request: `{ status, headers, body }`. */
   http(method, url, headers, body) {
@@ -49,8 +56,13 @@ class FakeGateway {
         return json({ detail: 'revoked' }, 401)
       case '/api/auth/ws-ticket':
         return headers.authorization === 'Bearer access' && !this.isRevoked ? json({ ticket: 'ticket' }) : json({ detail: 'sign in' }, 401)
-      default:
+      case '/api/cron/jobs':
+        return json(url.searchParams.get('profile') === 'scout' ? this.jobs : [])
+      default: {
+        const job = this.jobs.find(({ id }) => url.pathname === `/api/cron/jobs/${id}/trigger`)
+        if (job) return job.refuses ? json({ detail: job.refuses }, 400) : json(job)
         return json({ detail: 'Not Found' }, 404)
+      }
     }
   }
 
@@ -80,6 +92,19 @@ class FakeGateway {
         case 'approval.respond':
           reply(answerTo(method))
           return events.slice(asking + 1).forEach(tell)
+        case 'groups.list':
+          return reply({ rooms: this.room ? [{ room_id: this.room.id, name: this.room.name, members: this.room.members, latest_seq: this.room.events.length, updated_at: 1_700_000_000 }] : [] })
+        case 'groups.capabilities':
+          return reply({ methods: ['groups.send', 'groups.log', 'groups.state'] })
+        case 'groups.log':
+          return reply({ events: this.room.events.filter(({ seq }) => seq > params.since_seq), has_more: false })
+        case 'groups.state':
+          return reply({ room: { room_id: this.room.id, members: this.room.members, revision: 1 }, change_events: true, ...(this.roomRuns ? { driver_status: { running: true, member_activity: [], pending_actions: [] } } : {}) })
+        case 'groups.send':
+          if (!this.roomTakes) return tell({ jsonrpc: '2.0', id, error: { code: 4000, message: 'the room is full' } })
+          // Hermes files what you say under this name.
+          this.room.events.push({ seq: this.room.events.length + 1, event_id: `user:${createHash('sha256').update(params.event_id).digest('hex')}`, kind: 'message.user', actor: { kind: 'user', id: 'me' }, payload: params.payload, created_at: 1_700_000_000 })
+          return reply({ ok: true })
         default:
           return tell({ jsonrpc: '2.0', id, error: { code: -32601, message: `unknown method: ${method}` } })
       }

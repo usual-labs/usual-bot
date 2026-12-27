@@ -27,6 +27,7 @@ import { type PresenceInputs, type PresenceSender, PresenceReporter, presenceOf 
 import { browserPush, type PushPlatform } from '@/model/notifications/platform'
 import { forgetBrowser, PushDevice } from '@/model/notifications/PushDevice'
 import { desktopPush, desktopShelf } from '@/model/notifications/desktop'
+import { type NotificationHome, pageHome, type WorkerMessage } from '@/model/notifications/home'
 import { aboutChat, browserShelf, gatewaysShown, type NotificationShelf } from '@/model/notifications/shelf'
 import { alertsOf } from '@/model/notifications/alertRules'
 import { actionsFor, answerWhenLoaded, askFor, maxActions, notAnswerable, type NotificationOutcome, outcomeWords, parsePendingAnswer, parseResponse } from '@/model/notifications/answers'
@@ -48,18 +49,12 @@ export interface NotificationCenterOptions {
   choices?: NotificationChoices
   platform?: PushPlatform
   shelf?: NotificationShelf
+  home?: NotificationHome
   presenceSender?: (model: GatewayModel) => PresenceSender
   presenceIntervalMs?: number
 }
 
-/** What a page says to the service worker, and back (sw.js). */
-export interface WorkerMessage {
-  type: 'usualbot:open' | 'usualbot:pushed' | 'usualbot:push' | 'usualbot:answer'
-  gateway?: string | null
-  chat?: string | null
-  /** What was picked on a notification, for `usualbot:answer` (answers.ts `NotificationResponse`). */
-  response?: unknown
-}
+export type { WorkerMessage }
 
 export class NotificationCenter extends Observable {
   readonly events = new Emitter<NotificationCenterEvents>()
@@ -68,6 +63,7 @@ export class NotificationCenter extends Observable {
   readonly choices: NotificationChoices
   private readonly platform: PushPlatform
   private readonly shelf: NotificationShelf
+  private readonly home: NotificationHome
   private readonly presenceSender: (model: GatewayModel) => PresenceSender
   private model: GatewayModel | null = null
   private presence: PresenceReporter | null = null
@@ -86,6 +82,7 @@ export class NotificationCenter extends Observable {
     this.choices = options.choices ?? notificationChoices
     this.platform = options.platform ?? browserPush
     this.shelf = options.shelf ?? browserShelf
+    this.home = options.home ?? pageHome
     this.presenceSender = options.presenceSender ?? pluginPresence
   }
 
@@ -99,24 +96,7 @@ export class NotificationCenter extends Observable {
       this.choices.subscribe(() => this.choicesChanged()),
       app.subscribe(() => this.schedule())
     )
-    if (typeof window !== 'undefined') {
-      const front = () => this.cameToFront()
-      const leaving = () => this.presence?.leave()
-      const message = (event: MessageEvent) => this.workerSaid(event.data as WorkerMessage)
-      document.addEventListener('visibilitychange', front)
-      window.addEventListener('focus', front)
-      window.addEventListener('pagehide', leaving)
-      navigator.serviceWorker?.addEventListener('message', message)
-      // Usual Bot Desktop's notifications say they were clicked through the app, not a service worker.
-      const offDesktop = desktop?.onNotificationClick((data) => this.workerSaid({ type: 'usualbot:open', gateway: data.gateway as string | null, chat: data.chat as string | null }))
-      this.offs.push(() => {
-        offDesktop?.()
-        document.removeEventListener('visibilitychange', front)
-        window.removeEventListener('focus', front)
-        window.removeEventListener('pagehide', leaving)
-        navigator.serviceWorker?.removeEventListener('message', message)
-      })
-    }
+    this.offs.push(this.home.listen({ front: () => this.cameToFront(), leaving: () => this.presence?.leave(), said: (message) => this.workerSaid(message) }))
     this.follow(app.active)
     void this.lookForNews()
     void this.takeKeptAnswer()
@@ -189,7 +169,11 @@ export class NotificationCenter extends Observable {
 
   private modelChanged() {
     const model = this.model
-    if (!model) return
+    if (!model) {
+      // Signed out of the last one: nothing is unread any more.
+      if (this.app.gateways.length === 0 && this.lastBadge !== 0) this.showBadge(0, null)
+      return
+    }
     const presence = presenceOf({ visible: model.visibleContactId, focused: model.isFocused, idleSeconds: 0 })
     const key = JSON.stringify(presence)
     if (key !== this.lastPresence) {
@@ -213,14 +197,7 @@ export class NotificationCenter extends Observable {
     if (count === null) return
     const rules = alertsOf(model)
     // What waits on you leads the title, unless it's all in the chat on screen.
-    setTitleBadge(count, waitingLead(model, (id) => rules.allows(id, true)))
-    if (count !== this.lastBadge) {
-      this.lastBadge = count
-      const nav = typeof navigator === 'undefined' ? null : (navigator as Navigator & { setAppBadge?: (count?: number) => Promise<void>; clearAppBadge?: () => Promise<void> })
-      if (desktop) desktop.setBadge(count)
-      else if (count > 0) void nav?.setAppBadge?.(count).catch(() => undefined)
-      else void nav?.clearAppBadge?.().catch(() => undefined)
-    }
+    this.showBadge(count, waitingLead(model, (id) => rules.allows(id, true)))
     const state = { badge: count, names: Object.fromEntries(this.app.gateways.map((gateway) => [gateway.id, gateway.name || displayAddress(gateway.address)])) }
     const json = JSON.stringify(state)
     if (json !== this.lastRemembered && !model.isDemo) {
@@ -229,20 +206,28 @@ export class NotificationCenter extends Observable {
     }
   }
 
+  private showBadge(count: number, lead: string | null) {
+    setTitleBadge(count, lead)
+    if (count === this.lastBadge) return
+    this.lastBadge = count
+    this.home.setBadge(count)
+  }
+
   // MARK: - Alerts (`heard`, `clear`)
 
   private async heard(gatewayId: string, contact: Contact, alert: AgentAlert) {
+    if (this.home.hears?.(gatewayId, contact.id) === false) return
     const way = alertWay({
       kind: alert.kind,
       wanted: this.choices.isWanted(alert.kind),
       notifies: this.choices.notifies(gatewayId),
       muted: this.model?.id === gatewayId && !alertsOf(this.model).allows(contact.id, alert.kind === 'needsYou'),
       pushActive:
-        this.device?.gatewayId === gatewayId &&
-        !this.device.isDemo &&
-        this.device.pushesNow(presenceOf({ visible: null, focused: this.model?.isFocused ?? false, idleSeconds: idleSeconds() }).active),
-      // Usual Bot Desktop's window can show behind another app: it notifies as the Mac app does, unless it's in front.
-      pageVisible: typeof document === 'undefined' || (document.visibilityState === 'visible' && (!desktop || document.hasFocus())),
+        this.home.isPushed?.(gatewayId, contact.id) === true ||
+        (this.device?.gatewayId === gatewayId &&
+          !this.device.isDemo &&
+          this.device.pushesNow(presenceOf({ visible: null, focused: this.model?.isFocused ?? false, idleSeconds: idleSeconds() }).active)),
+      pageVisible: this.home.isInFront(),
       canNotify: this.platform.permission() === 'granted'
     })
     if (way === 'none') return
@@ -260,7 +245,7 @@ export class NotificationCenter extends Observable {
       body: named ? `${named} · ${words.body}` : words.body,
       tag: chatTag(gatewayId, contact.id),
       silent: !this.choices.get('sound'),
-      data: { gateway: gatewayId, chat: contact.id, kind: alert.kind, alertId: alert.id, ...(ask ? { prompt: alert.id, ask } : {}) },
+      data: { gateway: gatewayId, chat: contact.id, kind: alert.kind, alertId: alert.id, ...(alert.sender ? { sender: alert.sender } : {}), ...(ask ? { prompt: alert.id, ask } : {}) },
       ...(ask ? { actions: actionsFor(ask, maxActions()) } : {})
     })
   }
@@ -318,7 +303,10 @@ export class NotificationCenter extends Observable {
   /** Back to the tab: the chat on screen is read, so its notifications go, and permission may have changed in the browser's settings. */
   private cameToFront() {
     const model = this.model
-    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+    if (!this.home.isShowing()) return
+    // Pushes that came while you were away counted on from the last number set here.
+    this.lastBadge = null
+    this.schedule()
     if (model?.visibleContactId && model.isShown(model.visibleContactId)) void this.clear(model.id, model.visibleContactId)
     else void this.lookForNews()
     if (this.device && !this.device.isDemo && this.platform.permission() !== this.device.permission) void this.device.refresh()

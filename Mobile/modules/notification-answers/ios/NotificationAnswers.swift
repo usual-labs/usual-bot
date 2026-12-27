@@ -72,6 +72,7 @@ final class NotificationAnswers: NSObject {
     center.getNotificationCategories { known in
       let ours: [(String, [UNNotificationAction])] = [
         (Self.category, [action]), ("usualbot.message", [action]), ("usualbot.approval", [allow, deny]), ("usualbot.approval.deny", [deny]),
+        ("usualbot.question", [QuestionButtons.answer]),
       ]
       let questions = known.filter { $0.identifier.hasPrefix("usualbot.question.") }
       center.setNotificationCategories(
@@ -173,6 +174,7 @@ extension NotificationAnswers: UNUserNotificationCenterDelegate {
     guard let typed = response as? UNTextInputNotificationResponse, typed.actionIdentifier == Self.reply else {
       let prompt = info["prompt"] as? String
       let choices = info["choices"] as? [String]
+      let text = (response as? UNTextInputNotificationResponse)?.userText
       DispatchQueue.main.async {
         if picked == UNNotificationDefaultActionIdentifier {
           self.tapped = ["gateway": gateway, "chat": chat, "name": name]
@@ -181,8 +183,10 @@ extension NotificationAnswers: UNUserNotificationCenterDelegate {
         }
         guard let prompt, picked != UNNotificationDismissActionIdentifier else { return completionHandler() }
         var fields = ["gateway": gateway, "chat": chat, "name": name, "prompt": prompt, "picked": picked]
-        if let index = Int(picked.replacingOccurrences(of: "choice.", with: "")), let choice = choices?[index] { fields["shown"] = choice }
-        nonisolated(unsafe) let info = info
+        if let index = Int(picked.replacingOccurrences(of: "choice.", with: "")), let choices, choices.indices.contains(index) {
+          fields["shown"] = choices[index]
+        }
+        if let text { fields["text"] = text }
         Task {
           do {
             _ = try await AppCode.shared.run("respond", fields, within: 25)

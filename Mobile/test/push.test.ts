@@ -1,23 +1,25 @@
 /** Real notifications for one Bot: this phone hears about that Bot only, and the other devices about the rest. */
 import '../src/phone/globals'
 import { runningApp, stopApp } from '../src/brain'
+import { notificationChoices } from '@/model/notifications/choices'
 import { api } from '../src/phone/api'
-import { push } from '../src/push/push'
+import { every, push } from '../src/push/push'
 import { FakeGateway } from './fakeGateway'
 import { installGateway } from './network'
 
 const mockKept = new Map<string, string>()
-jest.mock('../modules/notification-answers', () => ({ native: { allow: async () => true, addListener: () => ({ remove: () => {} }) } }))
+jest.mock('../modules/notification-answers', () => ({ native: { allow: async () => true, permission: async () => 'authorized', shown: async () => [], show: async () => {}, remove: async () => {}, reading: async () => {}, addListener: () => ({ remove: () => {} }) } }))
 jest.mock('../modules/notification-answers/push', () => ({
   realPush: {
     environment: () => 'sandbox',
     register: async () => 'ab'.repeat(32),
     kept: async (account: string) => mockKept.get(account) ?? null,
     keep: async (account: string, text: string) => Boolean(mockKept.set(account, text)),
-    keepPicture: async () => true
+    keepPictures: async (_gateway: string, pictures: object) => Boolean((mockPictures = Object.keys(pictures)))
   }
 }))
-jest.mock('../src/avatars', () => ({ avatarFile: async () => 'picture.png' }))
+let mockPictures: string[] = []
+jest.mock('../src/outside/pictures', () => ({ drawnPicture: async () => 'picture.png', tintHex: () => '#000000' }))
 
 interface Device {
   id: string
@@ -78,6 +80,41 @@ it('tells this phone about the chosen Bot only, and the others about all but it,
 
   await push.turnOff()
   expect([push.phase, push.bot]).toEqual(['off', null])
+  expect(muted()).toEqual({ mac: [], iphone: ['room:planning'] })
+})
+
+it('tells this phone about every chat once it’s the only app, but not what you turned off', async () => {
+  const app = await open()
+  const { id } = app.active!
+  await push.turnOn('scout')
+  expect([push.hears(id, 'scout'), push.hears(id, 'ada')]).toEqual([true, false])
+  expect(mockPictures).toEqual(['scout'])
+
+  await push.turnOn(every)
+  // The Mac hears about Scout again: nothing is this phone's alone.
+  expect(muted()).toEqual({ mac: [], iphone: ['room:planning'], trial: [] })
+  expect([push.hears(id, 'scout'), push.hears(id, 'ada')]).toEqual([true, true])
+  expect(mockPictures.sort()).toEqual(['ada', 'max', 'scout'])
+  await push.turnOff()
+})
+
+it('tells the gateway when you choose otherwise, and hides what Bots say', async () => {
+  const app = await open()
+  await push.turnOn('scout')
+  expect(devices.get('trial')).toMatchObject({ previews: true })
+  notificationChoices.set('previews', false)
+  await until('the choice', () => (devices.get('trial') as { previews?: boolean }).previews === false)
+  notificationChoices.set('previews', true)
+  await until('the choice back', () => (devices.get('trial') as { previews?: boolean }).previews === true)
+  expect(app.active!.onlineLink).not.toBeNull()
+  await push.turnOff()
+})
+
+it('hands the Bot back to your other devices when you sign out', async () => {
+  const app = await open()
+  await push.turnOn('scout')
+  await app.signOut(app.active!.id)
+  await until('the others to hear again', () => !devices.get('mac')!.muted.includes('scout'))
   expect(muted()).toEqual({ mac: [], iphone: ['room:planning'] })
 })
 

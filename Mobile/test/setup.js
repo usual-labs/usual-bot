@@ -98,6 +98,12 @@ jest.mock('expo-file-system', () => {
       this.path = at(parts)
     }
     create() {}
+    get exists() {
+      return this.list().length > 0
+    }
+    delete() {
+      for (const file of this.list()) file.delete()
+    }
     list() {
       return [...global.phoneKeeps.files.keys()].filter((path) => path.startsWith(`${this.path}/`)).map((path) => new File(path))
     }

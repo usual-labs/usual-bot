@@ -2,7 +2,9 @@
  * Stands in for `@/lib/desktop` and the server's `desktop.ts`: here it's the phone that dials the
  * gateway, and there's no Mac window around it.
  */
-export const desktop = null
+import type { DesktopBridge } from '@shared/desktop'
+
+export const desktop = null as DesktopBridge | null
 export const isDesktop = false
 export const thisDevice: string | null = 'this iPhone'
 export const newTab = 'in Safari'

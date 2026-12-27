@@ -5,6 +5,7 @@ export interface KnownBot {
   gatewayName: string
   id: string
   name: string
+  isRoom: boolean
 }
 
 /** What the share sheet left for a Bot. Times are milliseconds since 1970. */
@@ -42,11 +43,11 @@ export interface Glance {
 }
 
 declare class ShareBox extends NativeModule<Record<never, never>> {
-  /** The Bots the share sheet and Siri offer. `true` when they changed. */
+  /** The Bots and rooms the share sheet and Siri offer. `true` when they changed. */
   keepBots(bots: KnownBot[]): Promise<boolean>
   take(): Promise<SharedItem[]>
-  /** What the widgets show, and every Bot's picture as a file. `true` when it changed. */
-  keepGlance(glance: Glance, pictures: Record<string, string>): Promise<boolean>
+  /** What the widgets show, and every Bot's picture as files, for light and for dark. `true` when it changed. */
+  keepGlance(glance: Glance, pictures: Record<string, [light: string, dark: string]>): Promise<boolean>
 }
 
 /** `null` in the tests, and in a build from before it was added. */

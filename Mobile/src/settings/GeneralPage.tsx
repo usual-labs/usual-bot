@@ -11,13 +11,16 @@ import { type BrowserPicture, saveBrowserPicture, savedBrowserPicture } from '@/
 import { watch } from '@/model/watch/watch'
 import { BotAvatar } from '../kit/Avatar'
 import { RowButton } from '../kit/more'
+import { usePages } from '../kit/pages'
 import { Foot, Group, Note, PageScroll, Picker, Row, Toggle } from '../kit/rows'
 import { appearance, type Look, setAppearance } from '../phone/appearance'
+import { diagnosticsPage } from './DiagnosticsPage'
 import { viewRows } from './viewChoice'
 
 export function GeneralPage() {
   const gateway = useActiveGateway()
   const preferences = useChatPreferences()
+  const { push } = usePages()
   const [look, setLook] = useState<Look>(appearance)
   const [picture, setPicture] = useState(savedBrowserPicture)
   const keep = (next: BrowserPicture) => {
@@ -68,6 +71,9 @@ export function GeneralPage() {
           ]}
           onChange={(density) => keep({ ...picture, density: density === '2' ? 2 : 1 })}
         />
+      </Group>
+      <Group>
+        <Row label="Diagnostics" symbol="stethoscope" opens onPress={() => push(diagnosticsPage)} />
       </Group>
     </PageScroll>
   )

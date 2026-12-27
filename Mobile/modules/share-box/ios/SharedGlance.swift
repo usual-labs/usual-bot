@@ -76,16 +76,18 @@ public struct GlanceStore: Sendable {
     (try? JSONEncoder().encode(glance)).map { SharedKeychain.write(Self.account, $0) } ?? false
   }
 
-  public func picture(for id: String, dark: Bool) -> Data? { SharedKeychain.read("glance.picture.\(id)") }
+  private static func account(_ id: String, dark: Bool) -> String { "glance.picture.\(dark ? "dark" : "light").\(id)" }
+
+  public func picture(for id: String, dark: Bool) -> Data? { SharedKeychain.read(Self.account(id, dark: dark)) }
 
   /// Only when it's another one than before.
-  public func writePicture(_ png: Data, for id: String) -> Bool {
-    picture(for: id, dark: false) != png && SharedKeychain.write("glance.picture.\(id)", png)
+  public func writePicture(_ png: Data, for id: String, dark: Bool) -> Bool {
+    picture(for: id, dark: dark) != png && SharedKeychain.write(Self.account(id, dark: dark), png)
   }
 
   public func keepPictures(of ids: Set<String>) {
-    let start = "glance.picture."
-    for account in SharedKeychain.accounts() where account.hasPrefix(start) && !ids.contains(String(account.dropFirst(start.count))) {
+    let kept = Set(ids.flatMap { [Self.account($0, dark: false), Self.account($0, dark: true)] })
+    for account in SharedKeychain.accounts() where account.hasPrefix("glance.picture.") && !kept.contains(account) {
       SharedKeychain.delete(account)
     }
   }

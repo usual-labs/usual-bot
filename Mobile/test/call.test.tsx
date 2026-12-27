@@ -1,9 +1,11 @@
 import '../src/phone/globals'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { AppState } from 'react-native'
 import type { AppModel } from '@/model/AppModel'
 import type { CallThread } from '@/model/voice/callThread'
 import App from '../App'
 import { startDemo } from '../src/brain'
+import { callWhenFree } from '../src/call/asked'
 import { calls } from '../src/call/current'
 import { OnDeviceCall } from '../src/call/onDeviceCall'
 import { PageCall } from '../src/call/pageCall'
@@ -39,6 +41,30 @@ describe('a call in the message box', () => {
     expect(calls.current).toBeNull()
     expect(screen.queryByLabelText('End call')).toBeNull()
     await waitFor(() => expect(screen.getByText(/^Voice call · 0:0\d$/)).toBeTruthy())
+  })
+})
+
+describe('a call Siri was asked for', () => {
+  it('starts once you’re in the chat and it isn’t replying, and is dropped for a newer one', async () => {
+    const app = startDemo()
+    await render(<App app={app} />)
+    const gateway = app.active!
+    const scribe = gateway.thread('scribe')
+    for (const [, hear] of (AppState.addEventListener as jest.Mock).mock.calls as Array<[string, (state: string) => void]>) hear('active')
+    await act(async () => void callWhenFree(gateway, 'tutor'))
+    await act(async () => void callWhenFree(gateway, 'scribe'))
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    // The list is on screen, not the chat.
+    expect(calls.current).toBeNull()
+
+    scribe.state.isRunning = true
+    await act(async () => gateway.requestChat('scribe'))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 600)))
+    expect(calls.current).toBeNull()
+    scribe.state.isRunning = false
+    await waitFor(() => expect(calls.current?.chat).toBe('scribe'), { timeout: 2_000 })
+    await act(async () => calls.hangUp())
+    app.stop()
   })
 })
 

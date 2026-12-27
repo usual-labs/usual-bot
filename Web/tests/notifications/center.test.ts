@@ -9,12 +9,13 @@ import type { AgentAlert } from '@/model/chat/cachedThread'
 import { memoryStore, NotificationChoices } from '@/model/notifications/choices'
 import { NotificationCenter } from '@/model/notifications/center'
 import { alertsOf } from '@/model/notifications/alertRules'
+import { type NotificationHome, pageHome } from '@/model/notifications/home'
 import type { PushPlatform } from '@/model/notifications/platform'
 import type { NotificationShelf, ShownNotification } from '@/model/notifications/shelf'
 
 const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [], allowedGateways: [] }
 
-function setUp() {
+function setUp(home?: Partial<NotificationHome>) {
   const app = createDemoApp(info, new URLSearchParams())
   app.start()
   const posted: Array<{ title: string; body: string; tag: string; silent: boolean; data: ShownNotification['data'] }> = []
@@ -37,7 +38,7 @@ function setUp() {
     deviceName: () => 'Chrome on Mac'
   }
   const choices = new NotificationChoices(memoryStore())
-  const center = new NotificationCenter(app, { choices, platform, shelf, presenceSender: () => ({ send: async () => undefined }) })
+  const center = new NotificationCenter(app, { choices, platform, shelf, ...(home ? { home: { ...pageHome, ...home } } : {}), presenceSender: () => ({ send: async () => undefined }) })
   center.start()
   const inTab: string[] = []
   center.events.on('inTab', ({ words }) => inTab.push(words.title))
@@ -93,6 +94,27 @@ describe('NotificationCenter', () => {
     app.events.emit('alertsCleared', { gatewayId: model.id, contactId: 'scribe' })
     await settle()
     expect(showing).toEqual([])
+  })
+
+  it('keeps to the chats its place lets it speak of, and leaves alone what’s pushed there', async () => {
+    const { posted, inTab, say } = setUp({ isInFront: () => false, hears: (_, chat) => chat !== 'forge', isPushed: (_, chat) => chat === 'tutor' })
+    say('forge', { id: '7', kind: 'message', preview: 'Hi' })
+    say('tutor', { id: '8', kind: 'message', preview: 'Hi' })
+    say('scribe', { id: '9', kind: 'message', preview: 'Hi' })
+    await settle()
+    expect([posted.map(({ data }) => data?.chat), inTab]).toEqual([['scribe'], []])
+  })
+
+  it('takes the number off the icon once you’ve signed out everywhere', async () => {
+    const badges: number[] = []
+    const { app } = setUp({ setBadge: (count) => badges.push(count) })
+    await settle()
+    expect(badges.at(-1)).toBeGreaterThan(0)
+    app.gateways = []
+    app.active = null
+    app.events.emit('activeChanged', null)
+    await settle()
+    expect(badges.at(-1)).toBe(0)
   })
 
   it('shows this browser signed up in the demo, without sending anything', () => {

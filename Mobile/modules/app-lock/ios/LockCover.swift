@@ -102,6 +102,15 @@ final class LockCover {
   }
 }
 
+/// For what shows a Bot's words without the app: Siri and Shortcuts.
+@MainActor
+public enum AppLockState {
+  public static func isLocked() -> Bool {
+    LockCover.shared.lock.refresh()
+    return LockCover.shared.lock.isLocked
+  }
+}
+
 /// The app's mark and Unlock, nothing of the chats.
 private struct Cover: View {
   let lock: AppLock

@@ -9,6 +9,7 @@ public struct SharedBot: Codable, Hashable, Sendable {
   public let gatewayName: String
   public let id: String
   public let name: String
+  public let isRoom: Bool
 }
 
 /// Something shared to a Bot, waiting for the app to send it.

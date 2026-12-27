@@ -5,6 +5,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { gatewaySetup, gatewaySetups, SetupProblem } from '@/model/setup/gatewaySetup'
 import { watch } from '@/model/watch/watch'
 import { native as notifications } from '../modules/notification-answers'
+import { native as parts } from '../modules/phone-parts'
 import { sayProblem } from './kit/dialogs'
 import { type AppLink, linkTag, readLink } from './linkText'
 import { openNewMessage } from './list/NewMessage'
@@ -90,11 +91,17 @@ export function hearLinks(app: AppModel): () => void {
     watch('notification.tapped', { here: chat.gateway === app.active?.id })
     await openChatLink(app, { kind: 'chat', chat: chat.chat, text: null, gateway: chat.gateway, message: null, name: chat.name })
   }
+  const picked = async () => {
+    const link = await parts?.takeQuickAction?.()
+    if (link) await openLink(app, link)
+  }
+  void picked()
   void Linking.getInitialURL().then((link) => (link ? openLink(app, link) : undefined))
   void tapped()
   void takeShared(app)
   const listeners = [
     ...(notifications ? [notifications.addListener('onTap', () => void tapped())] : []),
+    ...(parts ? [parts.addListener('onQuickAction', () => void picked())] : []),
     Linking.addEventListener('url', ({ url }) => void openLink(app, url)),
     AppState.addEventListener('change', (state) => state === 'active' && void takeShared(app))
   ]

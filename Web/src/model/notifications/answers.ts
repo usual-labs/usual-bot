@@ -7,7 +7,8 @@
  * if none is; the tab answers in the chat, as the card there would.
  *
  * Browsers have no typed reply on a notification (nothing like the apps' text field), so Reply on
- * a message and a question's typed answer open the chat instead.
+ * a message and a question's typed answer open the chat instead. The phone's app has both
+ * (`Mobile/src/work.ts`, `answers.ts`).
  *
  * A request the chat doesn't show is never answered: the gateway settles a request on any answer,
  * for every app (canonical-protocol.md › Never answer a request the app doesn't show).
@@ -26,6 +27,8 @@ export type NotificationResponse =
   | { kind: 'approve'; prompt: string; choice: Extract<ApprovalChoice, 'once' | 'deny'> }
   /** The choice at `index` of the question `prompt`, as its button said (`shown`). */
   | { kind: 'pick'; prompt: string; index: number; shown: string | null }
+  /** An answer of your own to the question `prompt`, where a notification takes words. */
+  | { kind: 'write'; prompt: string; text: string }
 
 export type NotificationOutcome = { kind: 'done' } | { kind: 'settled' } | { kind: 'failed'; reason: string }
 
@@ -92,6 +95,7 @@ export function parseResponse(value: unknown): NotificationResponse | null {
   if (fields.kind === 'pick' && Number.isInteger(fields.index) && (fields.index as number) >= 0) {
     return { kind: 'pick', prompt: fields.prompt, index: fields.index as number, shown: typeof fields.shown === 'string' ? fields.shown : null }
   }
+  if (fields.kind === 'write' && typeof fields.text === 'string' && fields.text.trim()) return { kind: 'write', prompt: fields.prompt, text: fields.text.trim() }
   return null
 }
 
@@ -114,9 +118,14 @@ export function answerInThread(thread: ChatThread, response: NotificationRespons
   const prompt = thread.questions.find((item) => item.id === response.prompt)
   if (!prompt) return { kind: 'settled' }
   const question = prompt.questions.length === 1 ? prompt.questions[0] : null
+  if (response.kind === 'write' && question) {
+    if (!thread.answersGo) return failed(offline)
+    thread.answerQuestion(prompt, { [question.id]: [response.text] })
+    return { kind: 'done' }
+  }
   // A question that changed since doesn't take an answer meant for another.
-  const choice = question && !question.allowsMultiple ? question.choices[response.index] : undefined
-  if (!question || choice === undefined || (response.shown !== null && choice !== response.shown)) return failed('The question changed. Open the chat to answer it.')
+  const choice = response.kind === 'pick' && question && !question.allowsMultiple ? question.choices[response.index] : undefined
+  if (response.kind !== 'pick' || !question || choice === undefined || (response.shown !== null && choice !== response.shown)) return failed('The question changed. Open the chat to answer it.')
   if (!thread.answersGo) return failed(offline)
   thread.answerQuestion(prompt, { [question.id]: [choice] })
   return { kind: 'done' }

@@ -111,6 +111,15 @@ describe('answering in the chat', () => {
     expect(model.thread('scribe').questions).toEqual([])
   })
 
+  it('takes an answer of your own, where a notification has a field for one', async () => {
+    const { model } = setUp()
+    const answers = vi.spyOn(model.thread('scribe'), 'answerQuestion')
+    expect(await answerWhenLoaded(model, 'scribe', { kind: 'write', prompt: 'demo-question', text: 'Neither, ask Forge' }, quick)).toEqual({ kind: 'done' })
+    expect(answers.mock.calls[0]![0].id).toBe('demo-question')
+    expect(Object.values(answers.mock.calls[0]![1])).toEqual([['Neither, ask Forge']])
+    expect(await answerWhenLoaded(model, 'scribe', { kind: 'write', prompt: 'demo-question', text: 'Again' }, quick)).toEqual({ kind: 'settled' })
+  })
+
   it('answers nothing in a room, or from another gateway', async () => {
     const { app, model } = setUp()
     expect(await answerWhenLoaded(model, 'room:launch', allowOnce, quick)).toEqual({ kind: 'failed', reason: 'Open the room to answer.' })
@@ -123,6 +132,8 @@ describe('answering in the chat', () => {
     expect(parseResponse({ kind: 'approve', prompt: 'p', choice: 'always' })).toBeNull()
     expect(parseResponse({ kind: 'pick', prompt: 'p', index: -1 })).toBeNull()
     expect(parseResponse({ kind: 'pick', prompt: 'p', index: 2 })).toEqual({ kind: 'pick', prompt: 'p', index: 2, shown: null })
+    expect(parseResponse({ kind: 'write', prompt: 'p', text: '  ' })).toBeNull()
+    expect(parseResponse({ kind: 'write', prompt: 'p', text: ' Yes ' })).toEqual({ kind: 'write', prompt: 'p', text: 'Yes' })
     const now = Date.now()
     expect(parsePendingAnswer({ gateway: 'gw', chat: 'forge', response: allowOnce, at: now - 1_000 }, now)).not.toBeNull()
     expect(parsePendingAnswer({ gateway: 'gw', chat: 'forge', response: allowOnce, at: now - 120_000 }, now)).toBeNull()

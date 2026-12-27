@@ -26,6 +26,7 @@ import { calls } from '../call/current'
 import { sayProblem } from '../kit/dialogs'
 import { Menu, type MenuEntry } from '../kit/Menu'
 import { icon } from '../kit/symbols'
+import { noteMessaged } from '../outside/suggestions'
 import { QuoteChips } from '../QuoteChips'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
@@ -217,6 +218,7 @@ export function Box(props: BoxProps) {
     const message = quotedMessage(box.quotes, typed)
     const closes = !keepsKeyboard && Keyboard.isVisible()
     const send = (words: string) => (queueing && box.queue ? box.queue(words) : box.send(words))
+    if (!box.editing) void noteMessaged(gateway, chat)
     watch('send.tap', { characters: message.length, files: going.length, quotes: box.quotes.length, running: box.isRunning, holds: !box.canSend, queued: queueing, edits: box.editing != null })
     if (box.files && going.length > 0 && !box.editing) {
       if (pastesGoAsText(going, box.isRunning, box.files.canSend)) {

@@ -22,6 +22,7 @@ import { NotificationTest } from './src/NotificationTest'
 import { followChatRequests, hearLinks, openChatOf } from './src/links'
 import { MovingScreen } from './src/moving/MovingScreen'
 import { chatOnScreen, navigation, screensReady } from './src/navigation'
+import { crashReports } from './src/outside/crashReports'
 import { noteTouch } from './src/phone/idle'
 import { BrowserScreen } from './src/screen/BrowserScreen'
 import { ComputerScreen } from './src/screen/ComputerScreen'
@@ -43,6 +44,7 @@ export default function App({ app: given }: { app?: AppModel }) {
     runningApp().then(setApp, (error: unknown) => setProblem(error instanceof Error ? error.message : String(error)))
   }, [])
   useEffect(() => {
+    crashReports.opening()
     if (!given) start()
   }, [given, start])
   const showDemo = async (shows: boolean) => {
@@ -88,6 +90,7 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
   const theme = useTheme()
   const base = useColorScheme() === 'dark' ? DarkTheme : DefaultTheme
   const [onScreen, setOnScreen] = useState<{ name: string; chat: string | null }>({ name: 'Chats', chat: null })
+  useEffect(() => crashReports.opened(), [])
   useEffect(() => followChatRequests(app), [app])
   useEffect(() => (app.isDemo ? undefined : hearLinks(app)), [app])
   // Whatever is on screen: a call goes on while you change gateways.

@@ -1,16 +1,26 @@
-/** What Siri, Shortcuts (`native/app`), a notification's buttons and a push that woke the app ask for, done with no screen open. */
+/** What Siri, Shortcuts (`native/app`), a notification's buttons, a push and iOS itself wake the app for, done with no screen open. */
 import { itemText } from '@/model/chat/transcriptItem'
+import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { answerTiming, answerWhenLoaded, notAnswerable, outcomeWords, parseResponse } from '@/model/notifications/answers'
 import { lastReply } from '@/model/voice/pushToTalk'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { native, type Work } from '../modules/notification-answers'
 import { sendAnswer } from './answers'
 import { runningApp } from './brain'
+import { callWhenFree } from './call/asked'
+import { openChat } from './navigation'
+import { settleOutside } from './outside'
+import { checkIn, warmUp } from './outside/background'
+import { until } from './outside/until'
 import { phoneAccess } from './phone/access'
 import { trials } from './trials/trials'
 
 /** Kept back from what iOS gives, for saying how it went. */
 const spareMs = 1_500
+/** An app that just started is still reading its saved chats. */
+const restoreMs = 3_000
+const connectMs = 15_000
+const refusalMs = 3_000
 
 /** Words for Siri to say when it can't do it. */
 class CantDo extends Error {}
@@ -47,26 +57,101 @@ export async function doWork(work: Work): Promise<Record<string, string>> {
     return {}
   }
   const { gateway = '', chat = '', name = '', text = '' } = work.fields
-  if (work.kind === 'respond') {
-    await respond(work)
-    return {}
+  const deadline = work.until - spareMs
+  switch (work.kind) {
+    case 'checkIn':
+    case 'woken': {
+      const app = await runningApp()
+      await (work.kind === 'checkIn' ? checkIn(app, deadline) : warmUp(app, gateway, chat, deadline))
+      await settleOutside()
+      return {}
+    }
+    case 'respond':
+      await respond(work)
+      return {}
+    case 'call':
+      await startCall(gateway, chat, name)
+      return {}
+    case 'routines':
+      return { routines: JSON.stringify(await routines(deadline)) }
+    case 'runRoutine':
+      return { name: await runRoutine(work.fields, deadline) }
   }
   const outcome = await sendAnswer({ id: work.id, gateway, chat, name, text, at: work.at, since: work.at }, {})
   if (outcome.kind === 'failed') throw new CantDo(outcome.reason)
   if (outcome.kind === 'kept') throw new CantDo('Usual Bot couldn’t reach your gateway in time. Your message goes when you next open the app.')
-  if (work.kind === 'message') return {}
-  return { answer: (await reply(chat, text.trim(), work.until - spareMs)) ?? `${name} is still working on it. The answer will be in the chat.` }
+  if (work.kind === 'message') return { said: outcome.isQueued ? 'queued' : 'sent' }
+  return { answer: (await reply(chat, text.trim(), deadline)) ?? `${name} is still working on it. The answer will be in the chat.` }
 }
 
-/** Allow Once, Deny or a question's choice, picked on a notification. */
-async function respond({ fields, until }: Work) {
+/** The gateway it was chosen on, once it's the one in use. */
+async function gatewayOf(id: string) {
   const app = await runningApp()
-  const { gateway = '', chat = '', name = '', prompt = '', picked = '', shown } = fields
-  const refusal = notAnswerable(app, gateway)
+  const refusal = notAnswerable(app, id)
   if (refusal) throw new CantDo(refusal)
-  const response = parseResponse(picked.startsWith('choice.') ? { kind: 'pick', prompt, index: Number(picked.slice('choice.'.length)), shown } : { kind: 'approve', prompt, choice: picked === 'allow' ? 'once' : picked })
+  return app.active!
+}
+
+async function startCall(gatewayId: string, chat: string, name: string) {
+  const gateway = await gatewayOf(gatewayId)
+  await until(() => gateway.contacts.length > 0, Date.now() + restoreMs)
+  const bot = gateway.contact(chat)
+  if (bot?.kind !== 'agent') throw new CantDo('That Bot isn’t on this gateway any more. Choose another one.')
+  openChat(chat, bot.name || name)
+  void callWhenFree(gateway, chat)
+}
+
+/** One of a Bot's, for Siri to offer. */
+interface OfferedRoutine {
+  gateway: string
+  bot: string
+  botName: string
+  id: string
+  name: string
+}
+
+async function routines(deadline: number): Promise<OfferedRoutine[]> {
+  const gateway = (await runningApp()).active
+  if (!gateway) throw new CantDo('Usual Bot isn’t signed in. Open it and sign in, then try again.')
+  await until(() => gateway.onlineLink !== null && gateway.contacts.length > 0, Math.min(deadline, Date.now() + connectMs))
+  const bots = gateway.orderedContacts.filter(({ kind }) => kind === 'agent')
+  const lists = bots.map((bot) => ({ bot, list: profileFeatures(gateway).routines(bot) }))
+  // One that doesn't answer in time offers what it had.
+  const read = Promise.all(lists.map(({ list }) => list.refresh()))
+  await Promise.race([read, new Promise((resolve) => setTimeout(resolve, Math.max(0, deadline - Date.now())))])
+  return lists.flatMap(({ bot, list }) => list.routines.map(({ id, name }) => ({ gateway: gateway.id, bot: bot.id, botName: bot.name, id, name })))
+}
+
+/** Starts it, as Run Now does: the gateway answers only when the run ends, so this waits just long enough for a refusal. */
+async function runRoutine({ gateway: gatewayId = '', bot: botId = '', routine: id = '' }: Record<string, string>, deadline: number): Promise<string> {
+  const gateway = await gatewayOf(gatewayId)
+  if (!(await until(() => gateway.onlineLink !== null, Math.min(deadline, Date.now() + connectMs)))) throw new CantDo('Usual Bot couldn’t reach your gateway, so nothing was started.')
+  const bot = gateway.contact(botId)
+  if (!bot) throw new CantDo('That Bot isn’t on this gateway any more. Choose another one.')
+  const list = profileFeatures(gateway).routines(bot)
+  if (!list.routine(id)) await list.refresh()
+  const routine = list.routine(id)
+  if (!routine) throw new CantDo('That routine isn’t on this gateway any more. Choose another one.')
+  list.runNow(routine)
+  await until(() => !list.running.has(id), Math.min(deadline, Date.now() + refusalMs))
+  const outcome = list.outcomes.get(id)
+  if (outcome && !outcome.succeeded) throw new CantDo(outcome.message)
+  return routine.name
+}
+
+/** Allow Once, Deny, a question's choice or your own words, given on a notification. */
+async function respond({ fields, until: limit }: Work) {
+  const { gateway: gatewayId = '', chat = '', name = '', prompt = '', picked = '', shown, text } = fields
+  const gateway = await gatewayOf(gatewayId)
+  const response = parseResponse(
+    picked.startsWith('choice.')
+      ? { kind: 'pick', prompt, index: Number(picked.slice('choice.'.length)), shown }
+      : picked === 'answer'
+        ? { kind: 'write', prompt, text }
+        : { kind: 'approve', prompt, choice: picked === 'allow' ? 'once' : picked }
+  )
   if (!response) throw new CantDo('Open the chat to answer it.')
-  const outcome = await app.active!.answerFirst(chat, () => answerWhenLoaded(app.active!, chat, response, { ...answerTiming, limitMs: until - Date.now() - spareMs }))
+  const outcome = await gateway.answerFirst(chat, () => answerWhenLoaded(gateway, chat, response, { ...answerTiming, limitMs: limit - Date.now() - spareMs }))
   watch('notification.answered', { kind: response.kind, how: outcome.kind })
   const words = outcomeWords(outcome, name)
   if (words) throw new CantDo(words.body)

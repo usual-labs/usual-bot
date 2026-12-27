@@ -5,7 +5,7 @@ import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
 import { seconds } from './answers'
 import { Button } from './Controls'
-import { push } from './push/push'
+import { every, push } from './push/push'
 import { useTheme } from './theme'
 
 const delays = [
@@ -81,14 +81,16 @@ function RealPush({ chosen, nameOf }: { chosen: { id: string; name: string } | n
   const { phase, problem, missing, isAvailable, bot } = useModel(push)
   const small = { color: theme.secondary, ...styles.small }
   const isWorking = phase === 'working'
+  const isEvery = bot === every
   return (
     <View style={styles.real}>
       <Text style={[styles.words, styles.heading, { color: theme.ink }]} accessibilityRole="header">
         Real Notifications
       </Text>
       {!isAvailable && <Text style={small}>Not yet. They wait for {missing.join(' and ')}.</Text>}
-      {isAvailable && <Text style={small}>{bot ? `On for ${nameOf(bot)} only. Your other devices and Usual Bot stay quiet about it until you turn this off.` : 'For the Bot you chose above, and no other. Usual Bot stays quiet about that Bot, and keeps telling you about the rest.'}</Text>}
+      {isAvailable && <Text style={small}>{isEvery ? 'On for every Bot and room. Usual Bot tells you about them too, so turn its notifications off in iOS’s Settings, or each comes twice.' : bot ? `On for ${nameOf(bot)} only. Your other devices and Usual Bot stay quiet about it until you turn this off.` : 'For the Bot you chose above, and no other. Usual Bot stays quiet about that Bot, and keeps telling you about the rest.'}</Text>}
       {isAvailable && !bot && chosen && <Button title={isWorking ? 'Turning On…' : `Turn On for ${chosen.name}`} disabled={isWorking} onPress={() => void push.turnOn(chosen.id)} />}
+      {isAvailable && !isEvery && <Button title="Turn On for Every Bot and Room" disabled={isWorking} onPress={() => void push.turnOn(every)} />}
       {bot && phase === 'failed' && <Button title="Try Again" onPress={() => void push.turnOn(bot)} />}
       {bot && phase === 'on' && <Button title="Send a Test" onPress={() => void push.test()} />}
       {bot && <Button title="Turn Off" disabled={isWorking} onPress={() => void push.turnOff()} />}

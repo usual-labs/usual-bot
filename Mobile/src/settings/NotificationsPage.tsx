@@ -1,18 +1,22 @@
 /** Settings › Notifications: whether iOS shows them and what they're about. Each chat's own level is in `ChatLevels.tsx`. */
-import { useEffect, useState } from 'react'
-import { AppState, Linking } from 'react-native'
+import { useEffect } from 'react'
+import { Linking } from 'react-native'
 import { notificationChoices } from '@/model/notifications/choices'
 import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
 import { watch } from '@/model/watch/watch'
-import { native } from '../../modules/notification-answers'
 import { Foot, Group, PageScroll, Row, Toggle } from '../kit/rows'
+import { navigation } from '../navigation'
+import { permission } from '../outside/permission'
+import { every, push } from '../push/push'
 import { ChatLevels } from './ChatLevels'
 
 export function NotificationsPage() {
   const gateway = useActiveGateway()
   const choices = useModel(notificationChoices)
-  const { permission, allow } = usePermission()
+  const { state } = useModel(permission)
+  const { bot } = useModel(push)
+  useEffect(() => void permission.read(), [])
   const toggle = (choice: 'messages' | 'needsYou' | 'tasks' | 'sound' | 'previews', label: string, detail?: string) => (
     <Toggle
       label={label}
@@ -25,17 +29,27 @@ export function NotificationsPage() {
       }}
     />
   )
+  const chooseBot = () => {
+    // The sheet goes first: that screen is one of the app's own, under it.
+    navigation.navigate('Chats', undefined, { pop: true })
+    navigation.navigate('NotificationTest')
+  }
   return (
     <PageScroll>
-      {permission === 'denied' && (
+      {state === 'denied' && (
         <Group>
           <Row label="Notifications are off" detail="Turn them on for Usual Bot in Settings." symbol="bell.slash" tone="needsYou" />
           <Row label="Open Settings" tone="accent" onPress={() => void Linking.openSettings()} />
         </Group>
       )}
-      {permission === 'notDetermined' && (
+      {state === 'notDetermined' && (
         <Group footer="iOS asks you once.">
-          <Row label="Allow Notifications" tone="accent" onPress={() => void allow()} />
+          <Row label="Allow Notifications" tone="accent" onPress={() => void permission.ask()} />
+        </Group>
+      )}
+      {gateway && !gateway.isDemo && bot !== every && (
+        <Group footer="Until this app replaces Usual Bot, that one tells you about the rest, so nothing comes twice.">
+          <Row label="Notifies about" value={bot ? (gateway.contact(bot)?.name ?? bot) : 'No Bot yet'} onPress={chooseBot} opens />
         </Group>
       )}
       <Group title="Alerts">
@@ -49,21 +63,4 @@ export function NotificationsPage() {
       <Foot>Focus and system settings can also silence alerts.</Foot>
     </PageScroll>
   )
-}
-
-/** iOS's own answer, read again when you come back from its Settings. */
-function usePermission() {
-  const [permission, setPermission] = useState<'notDetermined' | 'denied' | 'authorized' | null>(null)
-  useEffect(() => {
-    const read = () => void native?.permission().then(setPermission)
-    read()
-    const listener = AppState.addEventListener('change', (state) => state === 'active' && read())
-    return () => listener.remove()
-  }, [])
-  const allow = async () => {
-    const isOn = await native?.allow()
-    watch('notifications.asked', { ok: isOn })
-    if (native) setPermission(await native.permission())
-  }
-  return { permission, allow }
 }

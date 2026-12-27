@@ -13,6 +13,8 @@ import { traceApp } from '@/model/report/trace'
 import { watchApp } from '@/model/watch/gatewayWatch'
 import { stopwatch, watch } from '@/model/watch/watch'
 import { shareKnownBots } from './knownBots'
+import { followOutside } from './outside'
+import { crashReports } from './outside/crashReports'
 import { phoneAccess } from './phone/access'
 import { api, session, socketURL } from './phone/api'
 import { GatewaySocket } from './phone/GatewaySocket'
@@ -35,15 +37,18 @@ async function startApp(): Promise<AppModel> {
   watchApp(app)
   traceApp(app)
   shareKnownBots(app)
+  crashReports.start()
   phoneAccess.listen(app)
   push.listen(app)
   followSignIns(app)
   app.start()
+  leaveOutside = followOutside(app)
   watch('app.brain', { ms: ms() })
   return app
 }
 
 let running: Promise<AppModel> | null = null
+let leaveOutside: (() => void) | null = null
 
 /** The one app this process runs: its screens and an answer from a notification share it, whichever comes first. */
 export function runningApp(): Promise<AppModel> {
@@ -58,6 +63,8 @@ export function runningApp(): Promise<AppModel> {
 export async function stopApp() {
   const app = await running?.catch(() => null)
   running = null
+  leaveOutside?.()
+  leaveOutside = null
   app?.stop()
 }
 

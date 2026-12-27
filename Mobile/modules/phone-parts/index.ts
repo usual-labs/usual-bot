@@ -18,6 +18,23 @@ export interface QuickAction {
   link: string
 }
 
+/** One round picture among those drawn together. Lengths are parts of the whole's side. */
+export interface Face {
+  /** A file, or a `data:` address. */
+  picture: string
+  /** `#RRGGBB`, behind it. */
+  ground: string
+  side?: number
+  left?: number
+  top?: number
+  /** How much of its circle the picture fills, and how far from the middle, as parts of the circle. */
+  zoom?: number
+  right?: number
+  down?: number
+  /** Cut out of what's under it, this wide. */
+  gap?: number
+}
+
 declare class PhoneParts extends NativeModule<{ onCode: (code: { text: string }) => void; onQuickAction: () => void }> {
   canScanDocuments(): Promise<boolean>
   canScanCodes(): Promise<boolean>
@@ -29,6 +46,8 @@ declare class PhoneParts extends NativeModule<{ onCode: (code: { text: string })
   closeScanner(): Promise<void>
   savePicture(uri: string): Promise<void>
   copyPicture(uri: string): Promise<void>
+  /** Draws them into one picture of `side` pixels, a file. */
+  drawFaces(faces: Face[], side: number, name: string): Promise<string>
   /** How loud each of `bars` parts is, from 0 to 1. */
   waveform(uri: string, bars: number): Promise<{ seconds: number; levels: number[] }>
   /** Calendar's own new-event sheet. Times are milliseconds since 1970. */
