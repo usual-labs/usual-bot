@@ -89,7 +89,6 @@ const parts: Array<[string, string]> = [
   ['Streamdown and its math plugin', 'Apache-2.0'],
   ['Shiki', 'MIT'],
   ['KaTeX', 'MIT'],
-  ['use-stick-to-bottom', 'MIT'],
   ['TanStack Virtual', 'MIT'],
   ['dnd kit', 'MIT'],
   ['xterm.js', 'MIT'],

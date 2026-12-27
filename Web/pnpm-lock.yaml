@@ -142,9 +142,6 @@ devDependencies:
   typescript-eslint:
     specifier: 8.74.0
     version: 8.74.0(eslint@10.16.0)(typescript@6.0.3)
-  use-stick-to-bottom:
-    specifier: 1.1.6
-    version: 1.1.6(react@19.3.0)
   vite:
     specifier: 8.3.4
     version: 8.3.4(@types/node@26.6.11)(tsx@4.23.15)
@@ -5860,14 +5857,6 @@ packages:
       detect-node-es: 1.1.0
       react: 19.3.0
       tslib: 2.9.1
-    dev: true
-
-  /use-stick-to-bottom@1.1.6(react@19.3.0):
-    resolution: {integrity: sha512-z3Up8jYQGTkUCsGBnwg6/wj70KgXoW5Kz1AAc1j8MtQuYMBo6ZsdhrIXoegxa7gaMMilgQYyTohTrt3p94jHog==}
-    peerDependencies:
-      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-    dependencies:
-      react: 19.3.0
     dev: true
 
   /vfile-location@5.0.4:

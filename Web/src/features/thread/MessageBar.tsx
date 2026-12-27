@@ -53,6 +53,8 @@ export function MessageBar({
       className={cn(
         // It goes a moment after the pointer leaves, so the pointer can cross the gap to it.
         'message-bar flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity delay-250 duration-120 group-hover/message:opacity-100 group-hover/message:delay-0 focus-within:opacity-100 focus-within:delay-0 has-[[data-state=open]]:opacity-100',
+        // The times a swipe shows would lie over it.
+        'group-data-[times]/conversation:invisible',
         // The first icon stands on the words' edge; the bar's bottom clears the next message (`Theme.replyBarClearance`).
         isMine ? 'h-7 w-[164px] justify-end' : '-mb-0.5 -ml-[7px] mt-[7.5px] h-5'
       )}

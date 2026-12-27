@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { allExchanges } from '@/model/chat/botTalk'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
-import { cardsIndex, isToolActivity, joins, newestPage, showingEarlier, transcriptRows, unansweredFailures, windowFirst, windowPage, windowStart, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, isToolActivity, joins, transcriptRows, unansweredFailures, workingWords } from '@/features/thread/transcriptRows'
 
 const item = (id: number, content: Content = { kind: 'assistant', text: String(id) }): TranscriptItem => ({ id, content, rowId: null, reactions: [], date: null })
 const items = (ids: number[]) => ids.map((id) => item(id))
@@ -34,6 +34,10 @@ describe('cards', () => {
     expect(cardsIndex(items([0, 7, 1, 2]), 1)).toBe(3)
     expect(cardsIndex(items([4, 5]), 1)).toBe(0)
     expect(cardsIndex(items([0, 1]), -1)).toBe(0)
+  })
+
+  it('go with the end when the newest messages aren’t shown', () => {
+    expect(ids(transcriptRows(items(range(0, 40)), 40, 10, [], true, new Set(), 13))).toEqual([10, 11, 12])
   })
 
   it('stay when the window starts after them', () => {
@@ -103,43 +107,6 @@ describe('hidden tool activity', () => {
   })
 })
 
-describe('the window of built messages', () => {
-  it('opens a long conversation on its newest page', () => {
-    const list = items(range(0, 100))
-    expect(windowStart(list, newestPage(list))).toBe(100 - windowFirst)
-    const short = items(range(0, 10))
-    expect(windowStart(short, newestPage(short))).toBe(0)
-  })
-
-  it('doesn’t push the top messages out as new ones come', () => {
-    const first = newestPage(items(range(0, 100)))
-    expect(windowStart(items(range(0, 130)), first)).toBe(100 - windowFirst)
-  })
-
-  it('adds pages scrolling up until the first message', () => {
-    const list = items(range(0, windowFirst + windowPage + 3))
-    let first = newestPage(list)
-    expect(windowStart(list, first)).toBe(windowPage + 3)
-    first = showingEarlier(list, first)
-    expect(windowStart(list, first)).toBe(3)
-    first = showingEarlier(list, first)
-    expect(windowStart(list, first)).toBe(0)
-    expect(showingEarlier(list, first)).toBeNull()
-  })
-
-  it('keeps a message a search jumped to shown', () => {
-    const list = items(range(0, 100))
-    const first = newestPage(list)
-    expect(windowStart(list, first, 12)).toBe(12)
-    expect(windowStart(list, showingEarlier(list, first, windowPage, 12), 12)).toBe(Math.max(12 - windowPage, 0))
-  })
-
-  it('starts at the next message when the first one shown is undone', () => {
-    const first = newestPage(items(range(0, windowFirst + 10)))
-    expect(first).toBe(10)
-    expect(windowStart(items([...range(0, 10), 11, 12]), first)).toBe(10)
-  })
-})
 
 describe('workingWords', () => {
   it('says Typing once the words come in, and Working for anything before', () => {

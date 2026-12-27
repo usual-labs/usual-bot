@@ -15,6 +15,7 @@ import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { allExchanges } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { newLineItem } from '@/model/chat/readState'
+import type { WindowRows } from '@/model/chat/transcriptWindow'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
@@ -120,6 +121,11 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const exchanges = useMemo(() => allExchanges(items), [items])
   const keptFailures = useMemo(() => unansweredFailures(items, running), [items, running])
   const datedItems = useMemo(() => (showsTools ? items : items.filter((item) => !isHidden(item, false, keptFailures))), [items, showsTools, keptFailures])
+  /** What makes a row, for how much of the chat is built: a folded exchange is one, and hidden tool lines none. */
+  const counts = useMemo<WindowRows>(
+    () => ({ exchanges, shown: (index) => { const inside = exchanges.find((exchange) => exchange.start <= index && index < exchange.end); return inside ? inside.start === index : !isHidden(items[index], showsTools, keptFailures) } }),
+    [exchanges, items, showsTools, keptFailures]
+  )
   const readable = thread.readableItems()
   const newLineValue = thread.newLine ? newLineItem(thread.newLine, readable) : null
   const newLine = newLineValue === null ? null : Number(newLineValue)
@@ -250,7 +256,8 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                 <Transcript
                   items={items}
                   load={load}
-                  rows={(start) => [...transcriptRows(items, cardsAt, start, exchanges, showsTools, keptFailures), ...(outbox.length > 0 ? [{ kind: 'outbox', id: -3 } as const] : [])]}
+                  rows={(start, until) => [...transcriptRows(items, cardsAt, start, exchanges, showsTools, keptFailures, until), ...(outbox.length > 0 && until === null ? [{ kind: 'outbox', id: -3 } as const] : [])]}
+                  counts={counts}
                   renderRow={renderRow}
                   datedItems={datedItems}
                   newLine={newLine}
@@ -263,6 +270,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                   }}
                   arrival={arrival}
                   sent={sent}
+                  onShowDetails={navigation.toggleDetails}
                   received={received}
                   header={header}
                   label={`Conversation with ${agentName}`}

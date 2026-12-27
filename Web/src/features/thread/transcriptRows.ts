@@ -1,6 +1,6 @@
 /**
  * Port of the row logic in UsualUI/Thread/TranscriptView.swift (`rows`, `joins`, `cardsIndex`,
- * `shown`, `spokenTexts`), Bubbles.swift's `WorkingRow.words`, TranscriptWindow.swift and
+ * `shown`, `spokenTexts`), Bubbles.swift's `WorkingRow.words` and
  * WidgetSuccession.swift: what a conversation shows, in order, without the views.
  */
 import type { BotExchange } from '@/model/chat/botTalk'
@@ -76,12 +76,13 @@ export function isHidden(item: TranscriptItem, showingTools: boolean, kept: Read
  * The items from `start` in order with the cards at `split`, each of `exchanges` as one row. What's
  * live follows the newest message, so it sits above cards nothing has followed yet. The cards show
  * wherever they sit, after the whole of an exchange they came in. Without `showingTools`, tool
- * activity outside an exchange gets no row.
+ * activity outside an exchange gets no row. `until` ends them short of the newest (a jump far up,
+ * `TranscriptWindow`), without what goes with the newest: what's live and the cards.
  */
-export function transcriptRows(items: readonly TranscriptItem[], split: number, start = 0, exchanges: readonly BotExchange[] = [], showingTools = true, kept: ReadonlySet<number> = noneKept): Row[] {
+export function transcriptRows(items: readonly TranscriptItem[], split: number, start = 0, exchanges: readonly BotExchange[] = [], showingTools = true, kept: ReadonlySet<number> = noneKept, until: number | null = null): Row[] {
   const rows: Row[] = []
   let index = 0
-  while (index < items.length) {
+  while (index < (until ?? items.length)) {
     const exchange = exchanges.find((found) => found.start === index && found.end > found.start)
     if (exchange) {
       rows.push({ kind: 'exchange', exchange, id: items[index].id })
@@ -91,6 +92,7 @@ export function transcriptRows(items: readonly TranscriptItem[], split: number, 
       index += 1
     }
   }
+  if (until !== null) return rows.filter((row) => (rangeOf(row)?.[1] ?? 0) > start)
   const cut = rows.findIndex((row) => (rangeOf(row)?.[0] ?? 0) >= split)
   const live: Row = { kind: 'live', id: -1 }
   const cards: Row = { kind: 'cards', id: -2 }
@@ -148,42 +150,6 @@ export interface WorkingWords {
 /** What a running reply shows: "Typing" or "Working" (`replyWords`). */
 export function workingWords(state: Parameters<typeof replyWords>[0]): WorkingWords {
   return replyWords(state)
-}
-
-/**
- * The part of a long conversation that's built. A conversation shows its newest messages and adds
- * earlier ones as you scroll up to them, so a chat of a few hundred opens at once.
- */
-export const windowFirst = 12
-export const windowPage = 30
-
-/** Where the shown items start. `firstId` is the earliest item shown (`null`: the newest page); `target` stays in view, such as one a search jumped to. */
-export function windowStart(items: readonly TranscriptItem[], firstId: number | null, target: number | null = null): number {
-  const newest = Math.max(items.length - windowFirst, 0)
-  let start = newest
-  if (firstId !== null) {
-    // Undo can remove the first item shown; the one after it takes its place.
-    const exact = items.findIndex((item) => item.id === firstId)
-    const after = items.findIndex((item) => item.id > firstId)
-    start = exact >= 0 ? exact : after >= 0 ? after : newest
-  }
-  if (target !== null) {
-    const index = items.findIndex((item) => item.id === target)
-    if (index >= 0) start = Math.min(start, index)
-  }
-  return start
-}
-
-/** The first item ID after adding `count` earlier items; `null` when there are none left to add. */
-export function showingEarlier(items: readonly TranscriptItem[], firstId: number | null, count = windowPage, target: number | null = null): number | null {
-  const start = windowStart(items, firstId, target)
-  if (start <= 0) return null
-  return items[Math.max(start - count, 0)].id
-}
-
-/** Back to the newest page, held there so messages arriving at the end don't push the top ones out from under the reader. */
-export function newestPage(items: readonly TranscriptItem[]): number | null {
-  return items.length === 0 ? null : items[Math.max(items.length - windowFirst, 0)].id
 }
 
 /**
