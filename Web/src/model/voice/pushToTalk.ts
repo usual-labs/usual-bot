@@ -200,7 +200,7 @@ export class PushToTalk extends Observable {
 
   private ready(model: GatewayModel, contact: Contact): 'ready' | 'holds' | 'opening' {
     const roomId = roomIdOf(contact.id)
-    if (roomId !== null) return model.room(roomId)?.canSend ? 'ready' : 'opening'
+    if (roomId !== null) return model.room(contact.id)?.canSend ? 'ready' : 'opening'
     const thread = model.thread(contact)
     if (thread.canSend) return 'ready'
     // Offline, speech waits in the chat as a typed message does (`threadOutbox.ts`).
@@ -212,7 +212,7 @@ export class PushToTalk extends Observable {
     switch (this.ready(model, contact)) {
       case 'ready':
         if (roomId !== null) {
-          model.room(roomId)?.send(message)
+          model.room(contact.id)?.send(message)
         } else {
           const thread = model.thread(contact)
           const start = thread.state.items.length

@@ -33,7 +33,7 @@ function setUp({ recipient = '', inCall = false, heard = 'check the backups' } =
   const work = app.active!
   const microphone = new FakeMicrophone()
   const sockets = socketFactory()
-  const http = fakeHTTP({ 'POST /api/audio/transcribe?profile=tutor': () => ({ transcript: heard }), 'POST /api/audio/transcribe?profile=forge': () => ({ transcript: heard }) })
+  const http = fakeHTTP({ 'POST /api/audio/transcribe?profile=tutor': () => ({ transcript: heard }), 'POST /api/audio/transcribe?profile=forge': () => ({ transcript: heard }), 'POST /api/audio/transcribe': () => ({ transcript: heard }) })
   const transcriber = new GatewayTranscriber({ gatewayId: 'gw', http: () => http, makeSocket: sockets })
   const dictation = new Dictation(
     () => transcriber,
@@ -62,6 +62,16 @@ const userTexts = (items: readonly TranscriptItem[]) => items.flatMap((item) => 
 describe('push to talk', () => {
   afterEach(() => {
     for (const dictation of Dictation.active) dictation.cancel()
+  })
+
+  it('sends what it heard to a room', async () => {
+    const { work, talk, hold } = setUp()
+    const contact = work.contacts.find(({ kind }) => kind === 'room')!
+    const send = vi.spyOn(work.room(contact.id)!, 'send')
+    work.visibleContactId = contact.id
+    await hold(1)
+    await vi.waitFor(() => expect(talk.phase).toEqual({ kind: 'sent', note: `Sent to ${contact.name}` }))
+    expect(send).toHaveBeenCalledWith('check the backups')
   })
 
   it('sends what it heard to the chat on screen when Settings leaves it to that', async () => {
