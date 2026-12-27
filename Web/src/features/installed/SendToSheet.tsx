@@ -27,10 +27,23 @@ export async function putInChat(gateway: GatewayModel, contact: Contact, item: S
   composer.requestFocus()
 }
 
-export function SendToSheet({ gateway, item, open, close }: { gateway: GatewayModel; item: SharedItem | null; open: (id: string) => void; close: () => void }) {
+export function SendToSheet({
+  gateway,
+  item,
+  why = null,
+  open,
+  close
+}: {
+  gateway: GatewayModel
+  item: SharedItem | null
+  /** Why it isn't in the chat it was for. */
+  why?: string | null
+  open: (id: string) => void
+  close: () => void
+}) {
   useModel(gateway)
   const [query, setQuery] = useState('')
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(why)
   const contacts = gateway.orderedContacts.filter((contact) => !query.trim() || contactMatches(contact, query))
   const pick = (contact: Contact) => {
     const refusal = shareRefusal(item, contact)

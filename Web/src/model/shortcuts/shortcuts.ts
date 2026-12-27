@@ -107,10 +107,10 @@ function words(text: string): string {
 }
 
 /** Sends `text` to a Bot or room, as the message box would. */
-export async function sendFromShortcut(app: ShortcutApp, ask: { text: string; chat: string; gateway: string | null }): Promise<{ name: string; delivery: ShortcutDelivery }> {
+export async function sendFromShortcut(app: ShortcutApp, ask: { text: string; chat: string; gateway: string | null }, withinMs = connectMs): Promise<{ name: string; delivery: ShortcutDelivery }> {
   const text = words(ask.text)
   const gateway = shortcutGateway(app, ask.gateway)
-  const contact = await opened(gateway, ask.chat, Date.now() + connectMs)
+  const contact = await opened(gateway, ask.chat, Date.now() + withinMs)
   const { name } = contact
   if (contact.kind !== 'agent') {
     if (!(await gateway.room(contact.id)?.post(text))) throw new ShortcutProblem(shortcutWords.chatUnavailable(name, 'It’s back in the message box.'))
@@ -188,9 +188,9 @@ export interface ShortcutRoutine {
 }
 
 /** Every Bot's routines, read from the gateway, for choosing one in Shortcuts. */
-export async function routinesForShortcut(app: ShortcutApp): Promise<ShortcutRoutine[]> {
+export async function routinesForShortcut(app: ShortcutApp, withinMs = connectMs): Promise<ShortcutRoutine[]> {
   const gateway = shortcutGateway(app, null)
-  await connected(gateway, Date.now() + connectMs)
+  await connected(gateway, Date.now() + withinMs)
   const bots = gateway.orderedContacts.filter(({ kind }) => kind === 'agent')
   const features = profileFeatures(gateway)
   await Promise.all(bots.map((bot) => features.routines(bot).refresh()))
@@ -202,10 +202,10 @@ export async function routinesForShortcut(app: ShortcutApp): Promise<ShortcutRou
  * minutes, so this waits a few seconds for a quick refusal and then leaves it running. Answers with
  * the routine's name.
  */
-export async function runRoutineFromShortcut(app: ShortcutApp, ask: { routine: string; chat: string; gateway: string | null }, refusalMs = 3_000): Promise<string> {
+export async function runRoutineFromShortcut(app: ShortcutApp, ask: { routine: string; chat: string; gateway: string | null }, withinMs = connectMs, refusalMs = 3_000): Promise<string> {
   const gateway = shortcutGateway(app, ask.gateway)
   // Offline it would only claim to have started it: say why instead.
-  await connected(gateway, Date.now() + connectMs)
+  await connected(gateway, Date.now() + withinMs)
   const bot = gateway.contact(gateway.currentId(ask.chat))
   if (!bot) throw new ShortcutProblem(shortcutWords.noSuchChat)
   const list = profileFeatures(gateway).routines(bot)

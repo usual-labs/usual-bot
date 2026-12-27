@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it, mock } from 'node:test'
@@ -7,6 +7,8 @@ import { bundledFrom } from '../src/bundled.js'
 import { glanceFrom, waitingItems, widgetGlance } from '../src/mac/glance.js'
 import { HelperLines } from '../src/mac/helperLines.js'
 import { HoldTimer } from '../src/mac/holdTimer.js'
+import { prepareAsks, takeAsks, writeAnswer } from '../src/mac/asks.js'
+import { rosterFrom, writePictures } from '../src/mac/roster.js'
 import { LinkQueue, openedLink, takeIncoming } from '../src/mac/incoming.js'
 import { RunsFile } from '../src/trials/runsFile.js'
 
@@ -97,7 +99,8 @@ describe('the menu bar item’s rows', () => {
     assert.equal(waiting([{ ...row, action: 'delete' }]).waiting[0]?.action, 'open')
   })
   it('leave what a Bot wants to run out of the widget’s file', () => {
-    assert.deepEqual(widgetGlance(waiting([row])).waiting, [{ path: '/g/a/c/b', name: 'Forge', title: 'Forge wants to run a command' }])
+    assert.deepEqual(widgetGlance(waiting([row])).waiting, [{ chat: '', path: '/g/a/c/b', name: 'Forge', title: 'Forge wants to run a command', count: 1 }])
+    assert.equal(widgetGlance(waiting([{ ...row, chat: 'forge' }, { ...row, id: 'ask/2' }])).waiting[0]?.count, 2)
   })
 })
 
@@ -111,11 +114,11 @@ describe('what the extensions left', () => {
   it('is taken once, with its files', () => {
     const root = folder()
     try {
-      leave(root, 'one', { from: 'share', text: 'Read this', files: ['a.txt'] }, { 'a.txt': 'hello' })
+      leave(root, 'one', { text: 'Read this', files: ['a.txt'], to: { chat: 'forge', name: 'Forge', gateway: 'home' } }, { 'a.txt': 'hello' })
       const [item] = takeIncoming(root)
       assert.equal(item?.text, 'Read this')
       assert.equal(new TextDecoder().decode(item?.files[0]?.data), 'hello')
-      assert.equal(item?.bot, null)
+      assert.deepEqual(item?.to, { chat: 'forge', name: 'Forge', gateway: 'home' })
       assert.deepEqual(takeIncoming(root), [])
       assert.ok(!existsSync(join(root, 'one')))
     } finally {
@@ -127,10 +130,10 @@ describe('what the extensions left', () => {
     try {
       mkdirSync(join(root, 'writing'))
       leave(root, 'broken', '{')
-      leave(root, 'outside', { from: 'share', text: 'x', files: ['../../secret', '.hidden'] })
-      leave(root, 'old', { from: 'shortcut', text: 'late', bot: 'Forge' })
+      leave(root, 'outside', { text: 'x', to: { chat: 'forge' }, files: ['../../secret', '.hidden'] })
+      leave(root, 'old', { text: 'late' })
       utimesSync(join(root, 'old', 'item.json'), 1, 1)
-      assert.deepEqual(takeIncoming(root), [{ from: 'share', text: 'x', files: [], bot: null }])
+      assert.deepEqual(takeIncoming(root), [{ text: 'x', files: [], to: null }])
       assert.ok(existsSync(join(root, 'writing')))
       assert.ok(!existsSync(join(root, 'old')))
     } finally {
@@ -164,6 +167,63 @@ describe('the trials’ file', () => {
       assert.ok(!file.write('[1'))
       assert.ok(!file.write(3))
       assert.equal(file.read(), '[{"key":"a"}]')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('what Shortcuts asks', () => {
+  const id = '6B29FC40-CA47-1067-B31D-00DD010662DA'
+  const within = (use: (root: string) => void) => {
+    const root = mkdtempSync(join(tmpdir(), 'usual-bot-asks-'))
+    try {
+      prepareAsks(root, 0)
+      use(root)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  }
+  it('is taken once, and answered where the extension waits', () => {
+    within((root) => {
+      writeFileSync(join(root, 'Asks', `${id}.json`), JSON.stringify({ do: 'message', gateway: 'home', chat: 'forge', text: 'Hello', until: 20 }))
+      assert.deepEqual(takeAsks(root, 10_000), [{ id, do: 'message', gateway: 'home', chat: 'forge', text: 'Hello', routine: '', until: 20_000 }])
+      assert.deepEqual(takeAsks(root, 10_000), [])
+      writeAnswer(root, id, { words: 'Sent to Forge.' })
+      assert.deepEqual(JSON.parse(readFileSync(join(root, 'Answers', `${id}.json`), 'utf8')), { words: 'Sent to Forge.' })
+      writeAnswer(root, '../../elsewhere', { words: '' })
+      assert.deepEqual(readdirSync(root).sort(), ['Answers', 'Asks'])
+    })
+  })
+  it('isn’t done late, or when it isn’t one', () => {
+    within((root) => {
+      writeFileSync(join(root, 'Asks', `${id}.json`), JSON.stringify({ do: 'message', chat: 'forge', text: 'Late', until: 5 }))
+      writeFileSync(join(root, 'Asks', `${id.replace('6', '7')}.json`), JSON.stringify({ do: 'deleteEverything', until: 50 }))
+      writeFileSync(join(root, 'Asks', 'other.json'), '{}')
+      assert.deepEqual(takeAsks(root, 10_000), [])
+    })
+  })
+})
+
+describe('who there is, for the extensions', () => {
+  it('is checked before it’s written', () => {
+    assert.deepEqual(rosterFrom(null), { signedIn: false, gateway: '', gatewayName: null, chats: [], often: [] })
+    assert.deepEqual(rosterFrom({ signedIn: true, gateway: 'home', chats: [{ id: 'forge', name: 'Forge', tint: 'url(x)' }, { id: '' }, null], often: ['forge', 3] }), {
+      signedIn: true,
+      gateway: 'home',
+      gatewayName: null,
+      chats: [{ id: 'forge', name: 'Forge', isRoom: false, tint: '#808080' }],
+      often: ['forge']
+    })
+  })
+  it('has pictures under names that stay in the folder, and drops a gone Bot’s', () => {
+    const root = mkdtempSync(join(tmpdir(), 'usual-bot-roster-'))
+    try {
+      const picture = `data:image/png;base64,${Buffer.from('png').toString('base64')}`
+      assert.equal(writePictures(root, { '../x': { light: picture, dark: picture }, forge: { light: picture, dark: 'data:text/html,no' } }), 3)
+      assert.deepEqual(readdirSync(join(root, 'Pictures')).sort(), ['_2e_2e_2fx-dark.png', '_2e_2e_2fx-light.png', 'forge-light.png'])
+      writePictures(root, { forge: { light: picture, dark: picture } })
+      assert.deepEqual(readdirSync(join(root, 'Pictures')).sort(), ['forge-dark.png', 'forge-light.png'])
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

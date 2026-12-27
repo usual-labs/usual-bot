@@ -28,11 +28,11 @@ export function panelState(app: AppModel): PanelState {
       picture: gateway.pictures.url(contact.id)
     })),
     waiting: sidebarWaitingRows(gateway, chatPreferences.advancedView).map((row) => handedRow(row, path(row.contact.id))),
-    working: contacts.filter((contact) => contact.activity === 'working').map((contact) => ({ path: path(contact.id), name: contact.name, title: `${contact.name} is working` }))
+    working: contacts.filter((contact) => contact.activity === 'working').map((contact) => ({ chat: contact.id, path: path(contact.id), name: contact.name, title: `${contact.name} is working` }))
   }
 }
 
-const handedRow = ({ id, contact, title, detail, action }: WaitingRow, path: string): DesktopWaitingRow => ({ id, path, name: contact.name, title, ...(detail && { detail }), action: action.kind })
+const handedRow = ({ id, contact, title, detail, action }: WaitingRow, path: string): DesktopWaitingRow => ({ id, chat: contact.id, path, name: contact.name, title, ...(detail && { detail }), action: action.kind })
 
 export const glanceOf = ({ signedIn, online, waiting, working }: PanelState): DesktopGlance => ({ signedIn, online, waiting, working })
 

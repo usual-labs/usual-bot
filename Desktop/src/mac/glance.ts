@@ -13,7 +13,7 @@ export function glanceFrom(raw: unknown): DesktopGlance {
       const { path, name, title } = said
       // A page's own address only: it's opened as one later.
       if (typeof path !== 'string' || !/^\/(?!\/)/.test(path) || typeof name !== 'string' || typeof title !== 'string') return []
-      return [{ path, name: name.slice(0, 100), title: title.slice(0, 200), ...more(said) } as Row]
+      return [{ ...(typeof said.chat === 'string' && { chat: said.chat }), path, name: name.slice(0, 100), title: title.slice(0, 200), ...more(said) } as Row]
     })
   return {
     signedIn: signedIn === true,
@@ -27,9 +27,15 @@ export function glanceFrom(raw: unknown): DesktopGlance {
   }
 }
 
-/** What the widget's file holds: names and lines, never what a Bot asked to run. */
+/** What the widget's file holds: names and lines, never what a Bot asked to run. A chat that waits on you twice is one row that says so. */
 export function widgetGlance({ signedIn, online, waiting, working }: DesktopGlance) {
-  return { signedIn, online, waiting: waiting.map(({ path, name, title }) => ({ path, name, title })), working }
+  const rows = new Map<string, { chat: string; path: string; name: string; title: string; count: number }>()
+  for (const { chat = '', path, name, title } of waiting) {
+    const row = rows.get(path)
+    if (row) row.count += 1
+    else rows.set(path, { chat, path, name, title, count: 1 })
+  }
+  return { signedIn, online, waiting: [...rows.values()], working: working.map(({ chat = '', path, name, title }) => ({ chat, path, name, title, count: 0 })) }
 }
 
 /** The menu lists this many rows; the ⌥Space panel has the rest. */

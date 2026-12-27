@@ -66,7 +66,7 @@ const mostBytes = 50 * 1024 * 1024
 const mostText = 10_000
 
 /**
- * What the Share menu and Shortcuts left for the app in the folder it shares with its extensions
+ * What the Share menu left for the app in the folder it shares with its extensions
  * (Desktop/extensions): a folder each, with `item.json` written last and the files beside it. Each
  * is taken once.
  */
@@ -113,7 +113,9 @@ function read(path: string): DesktopIncoming | null {
       return [{ name, data: new Uint8Array(readFileSync(join(path, name))) }]
     })
     if (text.trim() === '' && files.length === 0) return null
-    return { from: raw.from === 'shortcut' ? 'shortcut' : 'share', text, files, bot: typeof raw.bot === 'string' && raw.bot !== '' ? raw.bot : null }
+    const to = (raw.to ?? null) as Partial<NonNullable<DesktopIncoming['to']>> | null
+    const isPicked = typeof to?.chat === 'string' && typeof to.gateway === 'string'
+    return { text, files, to: isPicked ? { chat: to.chat!, gateway: to.gateway!, name: typeof to.name === 'string' ? to.name : 'That chat' } : null }
   } catch {
     return null
   }

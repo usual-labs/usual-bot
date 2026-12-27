@@ -104,8 +104,8 @@ describe('A shortcut', () => {
     const routines = await soon(routinesForShortcut(app))
     expect(routines.length).toBeGreaterThan(0)
     const [first] = routines
-    expect(await soon(runRoutineFromShortcut(app, { routine: first.id, chat: first.bot, gateway: 'demo-work' }, 100))).toBe(first.name)
-    await expect(soon(runRoutineFromShortcut(app, { routine: 'gone', chat: first.bot, gateway: null }, 100))).rejects.toThrow(shortcutWords.noSuchRoutine)
+    expect(await soon(runRoutineFromShortcut(app, { routine: first.id, chat: first.bot, gateway: 'demo-work' }, 1_000, 100))).toBe(first.name)
+    await expect(soon(runRoutineFromShortcut(app, { routine: 'gone', chat: first.bot, gateway: null }, 1_000, 100))).rejects.toThrow(shortcutWords.noSuchRoutine)
     app.stop()
   })
 })

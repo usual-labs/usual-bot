@@ -5,6 +5,7 @@
  */
 import { local } from '@/lib/storage'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { GatewayStore } from '@/model/gateway/store'
 
 const halfLifeMs = 14 * 24 * 3_600_000
 /** Below this (one message about two months ago) a chat isn't one you message. */
@@ -59,7 +60,4 @@ export function followRanking(gateway: GatewayModel): () => void {
   return () => stops.forEach((stop) => stop())
 }
 
-/** Signed out of it. */
-export function forgetRanking(gatewayId: string) {
-  local.set(key(gatewayId), null)
-}
+GatewayStore.onWipe((gatewayId) => local.set(key(gatewayId), null))

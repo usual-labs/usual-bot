@@ -5,13 +5,17 @@
  */
 import { chatPreferences } from '@/features/settings/chatPreferences'
 import { openOwnLink } from '@/features/shell/appLinks'
+import { answerAsk } from '@/features/trials/asks'
 import { openDesk } from '@/features/trials/desk'
 import { answerWaiting, glanceOf, panelState } from '@/features/trials/glance'
-import { deliver, QuickChat } from '@/features/trials/quickChat'
+import { QuickChat } from '@/features/trials/quickChat'
+import { looksOf, picturesOf, rosterOf } from '@/features/trials/roster'
+import { deliverShared } from '@/features/trials/sharedDelivery'
 import { matchTalkKeys, talkKey } from '@/features/trials/talkKeys'
 import type { AppModel } from '@/model/AppModel'
 import type { Observable } from '@/model/observable'
 import type { SharedItem } from '@/model/share/shared'
+import { followRanking } from '@/model/share/shareRanking'
 import { PushToTalk } from '@/model/voice/pushToTalk'
 import { pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 import { readAloudModel } from '@/model/voice/readAloud'
@@ -52,8 +56,8 @@ export interface MainDeskParts {
   bridge: DesktopTrials
   app: AppModel
   navigate: (path: string) => void
-  /** Shared without saying who to: the person picks. */
-  choose: (item: SharedItem) => void
+  /** Shared without saying who to, or to a chat that's gone (`problem` says so): the person picks. */
+  choose: (item: SharedItem, problem?: string) => void
 }
 
 /** Returns the way to stop. */
@@ -70,6 +74,7 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
     if (telling) clearTimeout(telling)
     telling = null
     followWaiting()
+    tellRoster()
     const panel = panelState(app)
     const glance = JSON.stringify(glanceOf(panel))
     if (glance !== glanceBefore) {
@@ -100,7 +105,7 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
   const follow = () => {
     followed.forEach((stop) => stop())
     active = app.active
-    followed = active ? [active.subscribe(tellSoon), active.pictures.subscribe(tellSoon)] : []
+    followed = active ? [active.subscribe(tellSoon), active.pictures.subscribe(tellSoon), followRanking(active)] : []
   }
   follow()
   stops.push(
@@ -138,15 +143,33 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
     () => app.active,
     (message) => desk.say(message)
   )
-  const incoming = ({ text, files, bot }: DesktopIncoming) => {
-    const wanted = bot?.trim().toLocaleLowerCase()
-    const contact = wanted ? app.active?.orderedContacts.find((candidate) => candidate.id === bot || candidate.name.toLocaleLowerCase() === wanted) : undefined
-    const all = files.map(({ name, data }) => new File([data as BlobPart], name))
-    watch('incoming.goes', { to: contact ? 'bot' : 'choose' })
+  const open = (path: string) => bridge.open(path)
+  const incoming = (item: DesktopIncoming) => {
+    watch('incoming.goes', { to: item.to ? 'chat' : 'choose' })
     // Sending still works while the app is locked, as it shows nothing.
-    if (contact && app.active) return void deliver(app.active, contact, text, all, () => undefined)
-    choose({ text, files: all })
-    bridge.open(location.pathname + location.search)
+    void deliverShared(item, { app, choose, open }, location.pathname + location.search)
+  }
+  if (bridge.onAsk) stops.push(bridge.onAsk((ask) => void answerAsk(ask, { app, open }).then((answer) => bridge.answerAsk?.(ask.id, answer))))
+
+  // Who there is, for the extensions
+  let rosterBefore = ''
+  let looksBefore = ''
+  let drawing = Promise.resolve()
+  const tellRoster = () => {
+    const roster = rosterOf(app)
+    const said = JSON.stringify(roster)
+    if (roster && said !== rosterBefore) {
+      rosterBefore = said
+      bridge.setRoster?.(roster)
+    }
+    const looks = looksOf(app)
+    if (!bridge.setPictures || looks === looksBefore || !roster) return
+    looksBefore = looks
+    // One pass at a time, and only the last one's pictures.
+    drawing = drawing.then(async () => {
+      const pictures = await picturesOf(app)
+      if (looks === looksBefore && !over) bridge.setPictures?.(pictures)
+    })
   }
 
   // The trials

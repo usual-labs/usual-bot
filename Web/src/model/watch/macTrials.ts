@@ -51,9 +51,9 @@ export const macTrials: Trial[] = [
     steps: [
       'Close every window. Usual Bot stays in the menu bar. Have a Bot finish something, and click the alert.',
       'Turn on Open at Login below, then log out and in again.',
-      'In Safari, choose Share, then Usual Bot Desktop. Turn it on under Edit Extensions the first time.',
+      'In Safari, choose Share, then Usual Bot Desktop, pick a Bot and send. Turn it on under Edit Extensions the first time.',
       'Right-click the desktop, choose Edit Widgets, and add Usual Bot Desktop’s.',
-      'In Shortcuts, search for “Message a Bot” and run it with a message and a Bot’s name.'
+      'In Shortcuts, search for “Usual Bot Desktop”. Run Message a Bot, then Ask a Bot.'
     ],
     passes: 'Every alert came and opened the right chat. The share and the shortcut arrived in the right place within two seconds, and the widget changed within a minute.'
   },
