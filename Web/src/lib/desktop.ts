@@ -4,11 +4,18 @@
  * every use here is behind `desktop !== null` and the web is unchanged.
  */
 import type { DesktopBridge, DesktopTitleBar } from '@shared/desktop'
+import type { DesktopTrials } from '@shared/desktopTrials'
 
 export const desktop: DesktopBridge | null =
   typeof window === 'undefined' ? null : ((window as { usualBotDesktop?: DesktopBridge }).usualBotDesktop ?? null)
 
 export const isDesktop = desktop !== null
+
+/** The trials' part of the bridge (`shared/desktopTrials.ts`): the log, the Trials window, the ⌥Space panel and the rest. */
+export const desktopTrials: DesktopTrials | null = desktop?.trials ?? null
+
+/** A window of the app's with a page of its own (features/trials/DesktopWindow.tsx) instead of the chats. */
+export const isDesktopExtraWindow = desktopTrials !== null && ['trials', 'quick', 'talk'].includes(desktopTrials.window)
 
 /** The device that dials the gateway, when it's the one in front of you; `null` when a Usual Bot server elsewhere does. */
 export const thisDevice: string | null = isDesktop ? 'this Mac' : null
