@@ -5,6 +5,7 @@
  */
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { DesktopBridge } from '../../Web/shared/desktop.js'
+import type { DesktopTrials, DesktopWindowKind } from '../../Web/shared/desktopTrials.js'
 
 function listen<T>(channel: string, handler: (value: T) => void): () => void {
   const listener = (_event: IpcRendererEvent, value: T) => handler(value)
@@ -12,6 +13,43 @@ function listen<T>(channel: string, handler: (value: T) => void): () => void {
   return () => {
     ipcRenderer.removeListener(channel, listener)
   }
+}
+
+/** The app says which window this is as it makes it (windows.ts): a sandboxed preload can read that before the page runs. */
+const kind = (process.argv.find((argument) => argument.startsWith('--usual-window='))?.slice('--usual-window='.length) ?? 'main') as DesktopWindowKind
+
+const trials: DesktopTrials = {
+  window: kind,
+  log: (lines) => ipcRenderer.send('desktop:log', lines),
+  onLines: (handler) => listen('desktop:lines', handler),
+  showLog: () => ipcRenderer.send('desktop:show-log'),
+  readRuns: () => ipcRenderer.invoke('desktop:read-runs'),
+  writeRuns: (text) => ipcRenderer.send('desktop:write-runs', text),
+  setRunning: (trial) => ipcRenderer.send('desktop:running', trial),
+  onMark: (handler) => listen('desktop:mark', handler),
+  onPanel: (handler) => listen('desktop:panel', handler),
+  panelDrawn: () => ipcRenderer.send('desktop:panel-drawn'),
+  closePanel: () => ipcRenderer.send('desktop:panel-close'),
+  sizePanel: (height) => ipcRenderer.send('desktop:panel-size', height),
+  grab: (what) => ipcRenderer.invoke('desktop:grab', what),
+  allow: (permission) => ipcRenderer.invoke('desktop:allow', permission),
+  open: (path) => ipcRenderer.send('desktop:open', path),
+  onOpen: (handler) => listen('desktop:open', handler),
+  chooseTalkKey: (key) => ipcRenderer.invoke('desktop:talk-key', key),
+  onTalk: (handler) => listen('desktop:talk', handler),
+  setTalking: (on) => ipcRenderer.send('desktop:talking', on),
+  setGlance: (glance) => ipcRenderer.send('desktop:glance', glance),
+  onIncoming: (handler) => {
+    const stop = listen('desktop:incoming', handler)
+    ipcRenderer.send('desktop:incoming-ready')
+    return stop
+  },
+  extras: () => ipcRenderer.invoke('desktop:extras'),
+  setOpensAtLogin: (on) => ipcRenderer.invoke('desktop:login', on),
+  update: () => ipcRenderer.invoke('desktop:update'),
+  checkForUpdate: () => ipcRenderer.send('desktop:update-check'),
+  installUpdate: () => ipcRenderer.send('desktop:update-install'),
+  onUpdate: (handler) => listen('desktop:update', handler)
 }
 
 const bridge: DesktopBridge = {
@@ -26,7 +64,8 @@ const bridge: DesktopBridge = {
   onTitleBar: (handler) => listen('desktop:title-bar', handler),
   keychainWaiting: () => ipcRenderer.invoke('desktop:keychain-waiting'),
   onKeychainWaiting: (handler) => listen('desktop:keychain-waiting', handler),
-  relaunch: () => ipcRenderer.send('desktop:relaunch')
+  relaunch: () => ipcRenderer.send('desktop:relaunch'),
+  trials
 }
 
 contextBridge.exposeInMainWorld('usualBotDesktop', bridge)

@@ -4,6 +4,8 @@ import { addContextMenu } from './contextMenu.js'
 import { destinationOf, navigationOf } from './policy.js'
 import type { SettingsFile } from './settings.js'
 import { lightsPosition, titleBarRoom } from './titleBar.js'
+import type { DesktopWindowKind } from '../../Web/shared/desktopTrials.js'
+import { watchWindow } from './watch/watchApp.js'
 import { nearestStep, zoomedIn, zoomedOut } from './zoom.js'
 
 /** The window's colour before the page draws: `--window` in Web/src/styles.css, so nothing flashes white. */
@@ -11,6 +13,7 @@ const background = { light: '#f5f5f5', dark: '#101010' }
 
 /** The Mac app's chat windows open at 620 by 760 (Web/src/features/shell/chatLinks.ts). */
 const chatSize = { width: 620, height: 760 }
+const trialsSize = { width: 640, height: 780 }
 
 export interface WindowsOptions {
   origin: string
@@ -30,10 +33,13 @@ export class Windows {
   main: BrowserWindow | null = null
   quitting = false
   private readonly chats = new Set<BrowserWindow>()
+  private trials: BrowserWindow | null = null
+  /** The ⌥Space panel and push to talk's pill, made elsewhere (mac/panel.ts). */
+  private readonly panels = new Map<number, DesktopWindowKind>()
 
   constructor(private readonly options: WindowsOptions) {}
 
-  private make(bounds: Partial<Electron.Rectangle>, url: string): BrowserWindow {
+  private make(bounds: Partial<Electron.Rectangle>, url: string, kind: DesktopWindowKind): BrowserWindow {
     const window = new BrowserWindow({
       ...bounds,
       minWidth: minimumSize.width,
@@ -51,11 +57,24 @@ export class Windows {
         sandbox: true,
         nodeIntegration: false,
         spellcheck: true,
+        additionalArguments: [`--usual-window=${kind}`],
         // Throttled while hidden, minimised or covered: the page reads as hidden and stops drawing.
         // Replies and alerts arrive on the socket, which throttling doesn't hold up.
         backgroundThrottling: !this.options.painting
       }
     })
+    watchWindow(window, kind)
+    this.guard(window)
+    const contents = window.webContents
+    contents.on('did-finish-load', () => this.applyZoom(window))
+    addContextMenu(contents, this.options.origin)
+    if (!this.options.hidden) window.once('ready-to-show', () => window.show())
+    void window.loadURL(url)
+    return window
+  }
+
+  /** Where a window of the app's may go (policy.ts): nowhere but the app's own page. */
+  guard(window: BrowserWindow) {
     const contents = window.webContents
     const { origin } = this.options
     contents.setWindowOpenHandler(({ url: target }) => {
@@ -72,19 +91,31 @@ export class Windows {
     }
     contents.on('will-navigate', (event) => guard(event, event.url))
     contents.on('will-redirect', (event) => guard(event, event.url))
-    contents.on('did-finish-load', () => this.applyZoom(window))
     contents.on('preload-error', (_event, path, error) => console.error(`[usual-bot-desktop] The bridge (${path}) failed:`, error.message))
-    addContextMenu(contents, origin)
-    if (!this.options.hidden) window.once('ready-to-show', () => window.show())
-    void window.loadURL(url)
-    return window
+  }
+
+  /** Says which window a page is in, for the log. */
+  kindOf(contents: Electron.WebContents): DesktopWindowKind | null {
+    if (contents === this.main?.webContents) return 'main'
+    if (contents === this.trials?.webContents) return 'trials'
+    return this.panels.get(contents.id) ?? ([...this.chats].some((window) => !window.isDestroyed() && window.webContents === contents) ? 'chat' : null)
+  }
+
+  addPanel(window: BrowserWindow, kind: DesktopWindowKind) {
+    const { id } = window.webContents
+    this.panels.set(id, kind)
+    window.on('closed', () => this.panels.delete(id))
+  }
+
+  get mainContents(): Electron.WebContents | null {
+    return this.main && !this.main.isDestroyed() ? this.main.webContents : null
   }
 
   createMain(): BrowserWindow {
     const saved = this.options.settings.get()
     const screens = screen.getAllDisplays().map((display) => display.workArea)
     const bounds = restoredBounds(saved.bounds, screens) ?? defaultSize
-    const window = this.make(bounds, `${this.options.origin}/`)
+    const window = this.make(bounds, `${this.options.origin}/`, 'main')
     if (saved.maximized && !this.options.hidden) window.once('ready-to-show', () => window.maximize())
     const remember = () => {
       if (window.isDestroyed() || window.isMinimized() || window.isFullScreen()) return
@@ -112,9 +143,17 @@ export class Windows {
   /** Open in New Window: the chat in a window of its own, on the same server. */
   openChat(url: string, from: BrowserWindow | null) {
     const [x, y] = from && !from.isDestroyed() ? from.getPosition() : [undefined, undefined]
-    const window = this.make({ ...chatSize, ...(x !== undefined && y !== undefined ? { x: x + 60, y: y + 60 } : {}) }, url)
+    const window = this.make({ ...chatSize, ...(x !== undefined && y !== undefined ? { x: x + 60, y: y + 60 } : {}) }, url, 'chat')
     this.chats.add(window)
     window.on('closed', () => this.chats.delete(window))
+  }
+
+  /** View ▸ Trials: what to try, and what was measured (Web/src/features/trials). */
+  openTrials() {
+    if (this.trials && !this.trials.isDestroyed()) return void this.reveal(this.trials)
+    const window = this.make(trialsSize, `${this.options.origin}/?window=trials`, 'trials')
+    this.trials = window
+    window.on('closed', () => (this.trials = null))
   }
 
   /** The window in front, or the main one, shown; never in the smoke test. */
@@ -130,12 +169,14 @@ export class Windows {
 
   /** Where a menu item acts: the window in front, else the main one. */
   front(): BrowserWindow | null {
-    return BrowserWindow.getFocusedWindow() ?? this.main
+    const focused = BrowserWindow.getFocusedWindow()
+    // The Trials window has no chats, and the panel isn't a place for a menu's command.
+    return focused && focused !== this.trials && !this.panels.has(focused.webContents.id) ? focused : this.main
   }
 
   /** Every window's page again, as when the screens come from another server. */
   reload() {
-    for (const window of [this.main, ...this.chats]) if (window && !window.isDestroyed()) window.webContents.reloadIgnoringCache()
+    for (const window of [this.main, this.trials, ...this.chats]) if (window && !window.isDestroyed()) window.webContents.reloadIgnoringCache()
   }
 
   sendCommand(command: string) {
@@ -149,7 +190,7 @@ export class Windows {
   setZoom(change: 'in' | 'out' | 'reset') {
     const zoom = change === 'in' ? zoomedIn(this.zoom) : change === 'out' ? zoomedOut(this.zoom) : 1
     this.options.settings.set({ zoom })
-    for (const window of BrowserWindow.getAllWindows()) this.applyZoom(window)
+    for (const window of [this.main, this.trials, ...this.chats]) if (window && !window.isDestroyed()) this.applyZoom(window)
   }
 
   /** The page's zoom, and the traffic lights moved to match it (titleBar.ts). */

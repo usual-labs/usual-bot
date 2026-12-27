@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, type IpcMainEvent, type IpcMainInvokeEvent, nativeTheme, Notification } from 'electron'
 import type { ShownDesktopNotification } from '../../Web/shared/desktop.js'
+import { stopwatch, watch } from '../../Web/src/model/watch/watch.js'
 import type { Keychain } from './keychain.js'
 import { notificationFrom } from './notificationData.js'
 import { isOwn } from './policy.js'
@@ -48,7 +49,11 @@ export function startBridge(options: BridgeOptions) {
     const window = BrowserWindow.fromWebContents(event.sender)
     const notification = new Notification({ title: note.title, body: note.body, silent: note.silent })
     const entry: Shown = { notification, data: note.data, window }
+    const ms = stopwatch()
+    notification.on('show', () => watch('alert.shown', { ms: ms(), windows: BrowserWindow.getAllWindows().filter((other) => other.isVisible()).length }))
+    notification.on('failed', () => watch('problem.alert', { ms: ms() }))
     notification.on('click', () => {
+      watch('alert.clicked', { after_ms: ms() })
       shown.delete(note.tag)
       const target = options.reveal(entry.window && !entry.window.isDestroyed() ? entry.window : null)
       target?.webContents.send('desktop:notification-click', entry.data)

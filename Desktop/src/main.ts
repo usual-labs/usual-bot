@@ -3,22 +3,35 @@
  * client's own server on a loopback port, lets only its own window reach it, and shows the page.
  * docs/agents/desktop.md has the why and the traps.
  */
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, safeStorage, session } from 'electron'
+import { stopwatch, watch } from '../../Web/src/model/watch/watch.js'
+import { readBundled } from './bundled.js'
 import { desktopCookie } from './cookie.js'
 import { startBridge } from './bridge.js'
 import { launchFrom } from './env.js'
 import { openFrontDoor } from './frontDoor.js'
+import { PageIPC } from './fromPage.js'
 import { Keychain } from './keychain.js'
+import { startMac } from './mac/start.js'
 import { buildMenu } from './menu.js'
 import { recentPages } from './pageAddress.js'
 import { askForPage } from './pagePrompt.js'
 import { grantPagePermissions } from './permissions.js'
 import { type RunningServer, startServer, webBuilt } from './server.js'
 import { SettingsFile } from './settings.js'
+import { TrialsDesk } from './trials/desk.js'
+import { RunsFile } from './trials/runsFile.js'
+import { Updates } from './updates.js'
+import { type LogFile } from './watch/logFile.js'
+import { startPageLog } from './watch/pageLog.js'
+import { sinceLaunch, startLog, startSamples, watchPower } from './watch/watchApp.js'
 import { Windows } from './windows.js'
 
+const bundled = readBundled(app.getAppPath())
 const launch = launchFrom(process.env)
+if (bundled.demo) launch.demo = true
 
 // Each kind of run keeps everything apart: the page's storage, the server's sign-ins, the window's
 // place and the one-instance lock. A demo never sees real sign-ins.
@@ -28,13 +41,18 @@ else if (launch.demo) app.setPath('userData', join(app.getPath('appData'), 'Usua
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  void run()
+  // Each kind of run has its own logs too: a demo's never mix with a real day's, and the smoke test
+  // leaves none in ~/Library.
+  const logs = launch.dataDir ? join(launch.dataDir, 'Logs') : join(homedir(), 'Library', 'Logs', 'Usual Bot Desktop', ...(launch.demo ? ['Demo'] : []))
+  void run(startLog(logs))
 }
 
-async function run() {
+async function run(log: LogFile) {
   // Out of the Dock and never in front: the smoke test runs while you work.
   if (launch.hidden) app.dock?.hide()
   await app.whenReady()
+  watch('start.ready', { ms: sinceLaunch() })
+  watchPower()
   if (launch.hidden) app.setActivationPolicy('accessory')
   app.setAboutPanelOptions({
     applicationName: 'Usual Bot Desktop',
@@ -56,6 +74,7 @@ async function run() {
           for (const window of BrowserWindow.getAllWindows()) window.webContents.send('desktop:keychain-waiting', waiting)
         })
   let server: RunningServer
+  const serverMs = stopwatch()
   try {
     server = await startServer({
       webDir,
@@ -63,6 +82,7 @@ async function run() {
       demo: launch.demo,
       keychain,
       onExit: (code) => {
+        watch('server.exit', { code, quitting: windows.current?.quitting ?? false })
         if (windows.current?.quitting) return
         fail(`Usual Bot Desktop’s server stopped (exit code ${code}). Open the app again.`)
       }
@@ -70,6 +90,7 @@ async function run() {
   } catch (error) {
     return fail(error instanceof Error ? error.message : String(error))
   }
+  watch('start.server', { ms: serverMs(), at_ms: sinceLaunch() })
 
   // The windows load the front door, which passes the API to the server and may take the screens from another.
   const settings = new SettingsFile(join(app.getPath('userData'), 'desktop.json'))
@@ -81,14 +102,34 @@ async function run() {
   await ownSession.cookies.set({ url: door.origin, name: desktopCookie, value: server.secret, httpOnly: true, sameSite: 'strict' })
   grantPagePermissions(ownSession, door.origin)
 
-  const all = new Windows({ origin: door.origin, preload: join(import.meta.dirname, 'preload.cjs'), settings, hidden: launch.hidden, painting: launch.painting })
+  const preload = join(import.meta.dirname, 'preload.cjs')
+  const all = new Windows({ origin: door.origin, preload, settings, hidden: launch.hidden, painting: launch.painting })
   windows.current = all
+  const ipc = new PageIPC(door.origin)
+  startPageLog(ipc, log, (contents) => all.kindOf(contents), () => all.mainContents)
+  let trials: TrialsDesk | null = null
+  const mac = startMac({ windows: all, settings, ipc, bundled, origin: door.origin, preload, trials: () => trials, quiet: launch.hidden })
+  trials = new TrialsDesk(ipc, new RunsFile(join(app.getPath('userData'), 'trials.json')), () => all.mainContents, mac.refresh, !launch.hidden)
+  const updates = new Updates(
+    ipc,
+    bundled,
+    (update) => {
+      for (const window of BrowserWindow.getAllWindows()) window.webContents.send('desktop:update', update)
+    },
+    () => (all.quitting = true)
+  )
   startBridge({ origin: door.origin, hidden: launch.hidden, keychain, reveal: (window) => all.reveal(window) })
   const showMenu = () =>
     buildMenu(all, {
       current: door.page,
       recent: settings.get().pages ?? [],
       choose: loadScreensFrom,
+      showTrials: () => all.openTrials(),
+      showPanel: () => mac.panel.show(),
+      checkForUpdate: () => {
+        updates.check()
+        all.openTrials()
+      },
       ask: () => void askForPage(all.front(), door.page ?? settings.get().pages?.[0] ?? '').then((address) => address !== null && loadScreensFrom(address))
     })
   const loadScreensFrom = (page: string | null) => {
@@ -99,6 +140,7 @@ async function run() {
   }
   showMenu()
   all.createMain()
+  startSamples()
 
   app.on('second-instance', () => all.reveal())
   app.on('activate', () => all.reveal())
@@ -120,6 +162,7 @@ async function run() {
 }
 
 function fail(message: string) {
+  watch('problem.start', { ms: sinceLaunch() })
   console.error(`[usual-bot-desktop] ${message}`)
   if (!launch.hidden) dialog.showErrorBox('Usual Bot Desktop can’t start', message)
   app.exit(1)

@@ -1,5 +1,6 @@
 import { app, Menu, type MenuItemConstructorOptions, shell } from 'electron'
 import { type PageCommandId, pageCommands } from './commands.js'
+import { watch } from '../../Web/src/model/watch/watch.js'
 import type { Windows } from './windows.js'
 
 /** Usual Bot's guide, as Help ▸ Usual Bot Help opens it in the Mac app. */
@@ -11,6 +12,9 @@ export interface PageChoices {
   recent: readonly string[]
   choose: (page: string | null) => void
   ask: () => void
+  showTrials: () => void
+  showPanel: () => void
+  checkForUpdate: () => void
 }
 
 /** The Mac's menu bar. Items that act on the page show the page's keys; Electron's roles do the rest. */
@@ -27,7 +31,10 @@ export function buildMenu(windows: Windows, pages: PageChoices) {
     accelerator: pageCommands[id].accelerator,
     // The page hears the key itself (commands.ts); the menu only shows it.
     registerAccelerator: false,
-    click: () => windows.sendCommand(id)
+    click: () => {
+      watch('menu.picked', { item: id })
+      windows.sendCommand(id)
+    }
   })
   const history = (direction: 'back' | 'forward', label: string, accelerator: string): MenuItemConstructorOptions => ({
     label,
@@ -44,6 +51,7 @@ export function buildMenu(windows: Windows, pages: PageChoices) {
       label: app.name,
       submenu: [
         { role: 'about' },
+        { label: 'Check for Updates…', click: pages.checkForUpdate },
         { type: 'separator' },
         page('settings'),
         { type: 'separator' },
@@ -58,7 +66,7 @@ export function buildMenu(windows: Windows, pages: PageChoices) {
     },
     {
       label: 'File',
-      submenu: [page('newBot'), page('newRoom'), { type: 'separator' }, page('openInNewWindow'), { type: 'separator' }, page('exportChat'), { type: 'separator' }, { role: 'close' }]
+      submenu: [page('newBot'), page('newRoom'), { label: 'Quick Message', click: pages.showPanel }, { type: 'separator' }, page('openInNewWindow'), { type: 'separator' }, page('exportChat'), { type: 'separator' }, { role: 'close' }]
     },
     {
       label: 'Edit',
@@ -125,7 +133,7 @@ export function buildMenu(windows: Windows, pages: PageChoices) {
     { role: 'windowMenu' },
     {
       role: 'help',
-      submenu: [{ label: 'Usual Bot Help', click: () => void shell.openExternal(guide) }, page('keyboardShortcuts')]
+      submenu: [{ label: 'Usual Bot Help', click: () => void shell.openExternal(guide) }, page('keyboardShortcuts'), { type: 'separator' }, { label: 'Trials', click: pages.showTrials }]
     }
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))

@@ -12,6 +12,9 @@ export interface DesktopSettings {
   /** The server the screens come from, while it isn't the app itself, and those chosen before. */
   page?: string | null
   pages?: string[]
+  /** Push to talk's key in other apps, and the permissions macOS was already asked for (mac/). */
+  talkKey?: string | null
+  asked?: string[]
 }
 
 export class SettingsFile {

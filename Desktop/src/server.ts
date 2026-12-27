@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { utilityProcess, type UtilityProcess } from 'electron'
 import { type Keychain, KeychainError } from './keychain.js'
 import type { DesktopServerMessage } from '../../Web/shared/desktop.js'
+import { watch } from '../../Web/src/model/watch/watch.js'
+import { printed } from './watch/logFile.js'
 
 /**
  * The web client's own server (Web/server, as built into `dist-server`), run unchanged in an
@@ -52,8 +54,18 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
     cwd: options.webDir,
     env,
     serviceName: 'Usual Bot Desktop Server',
-    stdio: 'inherit'
+    stdio: 'pipe'
   })
+  // Still in the terminal, as before, and in the trials' log without its addresses.
+  for (const [name, stream, terminal] of [
+    ['server.out', child.stdout, process.stdout],
+    ['server.err', child.stderr, process.stderr]
+  ] as const) {
+    stream?.on('data', (data: Buffer) => {
+      terminal.write(data)
+      for (const words of printed(data.toString())) watch(name, { words })
+    })
+  }
 
   return new Promise((resolve, reject) => {
     let listening = false

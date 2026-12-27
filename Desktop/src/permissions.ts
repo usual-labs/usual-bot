@@ -1,4 +1,5 @@
 import { desktopCapturer, type Session, systemPreferences } from 'electron'
+import { stopwatch, watch } from '../../Web/src/model/watch/watch.js'
 import { permits } from './policy.js'
 
 /**
@@ -8,13 +9,18 @@ import { permits } from './policy.js'
  */
 export function grantPagePermissions(session: Session, origin: string) {
   session.setPermissionRequestHandler((_contents, permission, callback, details) => {
-    if (!permits(permission, details.requestingUrl, origin)) return callback(false)
-    if (permission !== 'media') return callback(true)
+    const ms = stopwatch()
+    const answer = (allowed: boolean, kinds: string | null = null) => {
+      watch('permission.page', { what: permission, kinds, allowed, ms: ms() })
+      callback(allowed)
+    }
+    if (!permits(permission, details.requestingUrl, origin)) return answer(false)
+    if (permission !== 'media') return answer(true)
     const types = 'mediaTypes' in details ? (details.mediaTypes ?? []) : []
     const asks = [...(types.includes('audio') ? (['microphone'] as const) : []), ...(types.includes('video') ? (['camera'] as const) : [])]
     void Promise.all(asks.map((kind) => (systemPreferences.getMediaAccessStatus(kind) === 'granted' ? true : systemPreferences.askForMediaAccess(kind)))).then(
-      (answers) => callback(answers.every(Boolean)),
-      () => callback(false)
+      (answers) => answer(answers.every(Boolean), asks.join('+')),
+      () => answer(false, asks.join('+'))
     )
   })
   session.setPermissionCheckHandler((_contents, permission, requestingOrigin) => permits(permission, requestingOrigin, origin))
@@ -24,8 +30,14 @@ export function grantPagePermissions(session: Session, origin: string) {
     (request, callback) => {
       if (!permits('display-capture', request.securityOrigin || request.frame?.url || '', origin)) return callback({})
       desktopCapturer.getSources({ types: ['screen'] }).then(
-        (sources) => callback(sources[0] ? { video: sources[0] } : {}),
-        () => callback({})
+        (sources) => {
+          watch('permission.screen', { sources: sources.length })
+          callback(sources[0] ? { video: sources[0] } : {})
+        },
+        () => {
+          watch('permission.screen', { sources: 0, failed: true })
+          callback({})
+        }
       )
     },
     { useSystemPicker: true }

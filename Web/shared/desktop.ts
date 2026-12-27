@@ -4,6 +4,8 @@
  * the page `window.usualBotDesktop`; in a browser there's none and nothing here is used.
  */
 
+import type { DesktopTrials } from './desktopTrials.js'
+
 /** The cookie the app's window sends with every request; the server refuses anything without it. */
 export const desktopCookie = 'usualbot_desktop'
 
@@ -65,4 +67,6 @@ export interface DesktopBridge {
   onKeychainWaiting(handler: (waiting: boolean) => void): () => void
   /** Quits and opens the app again: the Keychain is asked again only in a new launch. */
   relaunch(): void
+  /** What the trials need (`desktopTrials.ts`). An app from before them has none. */
+  readonly trials?: DesktopTrials
 }
