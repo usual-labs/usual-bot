@@ -42,6 +42,7 @@ itself, to try answering with the app closed.
   time the app is open, under the same ID, so never twice.
 - **An answer goes to the gateway before the roster and the other Bots' chats** (`GatewayModel.answerFirst`):
   the gateway takes one request at a time. With many Bots, the first real answer took 7.8 s, 7.3 of them after it had connected.
+  The first one sent this way took 1.6 s (to another Bot).
 - **The answers have a small native module of their own** (`modules/notification-answers`), because the
   app's code has to start with no window open. The phone notes when each step happened, without what
   was typed: the test's screen lists them, and `Documents/answers.json` has them for a Mac.
@@ -84,5 +85,6 @@ reply to a Bot's message yet, only to yours). The swipe to reply has been driven
 
 Answering a notification with the app closed was driven on that iPhone in the background, by a build that
 pretended the answer had arrived: with a window first, a window late and none, each sent in 0.5 to 2 s
-to the fake gateway. Not checked by us: a real notification, with the phone locked, after a restart, or
-after the app was asleep for a long time.
+to the fake gateway. Two real notifications have been answered with the app closed, on a real gateway, and
+both arrived. Not checked: after a restart, or after the app was asleep for a long time. Whether
+the phone was locked isn't recorded.
