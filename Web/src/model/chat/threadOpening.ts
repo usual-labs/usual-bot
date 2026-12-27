@@ -149,13 +149,13 @@ export class ThreadOpening {
       return false
     }
     this.forcesFullOpen = false
+    // What was written meanwhile goes before this chat's own questions: the gateway answers in order.
+    this.flushOutbox()
     this.recoverMissed(true, true)
     this.checkProcesses()
     this.checkHelpers()
     this.checkBranchesOnAttach()
     this.update()
-    // Once the attach is done and the chat ready: what was written meanwhile goes.
-    queueMicrotask(() => this.flushOutbox())
     return true
   }
 
@@ -239,13 +239,13 @@ export class ThreadOpening {
       for (const event of early) if ((event.seq ?? 0) > opened.lastSequence) this.apply(event)
       endReplay(this.state)
     }
+    // What was written meanwhile goes before this chat's own questions: the gateway answers in order.
+    this.flushOutbox()
     this.recoverMissed(rejoined)
     this.checkProcesses()
     this.checkHelpers()
     this.checkBranchesOnAttach()
     this.update()
-    // Once the attach is done and the chat ready: what was written meanwhile goes.
-    queueMicrotask(() => this.flushOutbox())
   }
 
   /** Shows the gateway's copy of the transcript in place of the one on screen. */

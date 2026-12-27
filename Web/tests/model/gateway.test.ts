@@ -73,6 +73,45 @@ describe('the gateway model', () => {
     expect(opened()).toEqual([1, 1, 1, 1])
   })
 
+  it('sends an answer given away from the app before the roster and the other chats', async () => {
+    const { model, link } = setUp([profile('a'), profile('b')])
+    await online(model, link)
+    const opens = () => ['a', 'b'].map((id) => thread(model, id).opens)
+    expect(opens()).toEqual([1, 1])
+    for (const id of ['a', 'b']) thread(model, id).attach(`s${id}`)
+    link.set('reconnecting', null)
+    link.sent.length = 0
+
+    let sent = () => {}
+    const answered = model.answerFirst('b', () => new Promise<void>((resolve) => (sent = resolve)))
+    link.set('online', null)
+    await settle()
+    thread(model, 'b').attach('sb2')
+    await settle()
+    expect(opens()).toEqual([1, 2])
+    expect(link.sent.filter((call) => call.method === 'profiles.list')).toEqual([])
+
+    sent()
+    await answered
+    await vi.waitFor(() => expect(link.sent.some((call) => call.method === 'profiles.list')).toBe(true))
+    expect(opens()).toEqual([2, 2])
+  })
+
+  it('asks for a chat the gateway refused again only once it has read the roster', async () => {
+    const { model, link } = setUp([profile('a'), profile('b'), profile('c')])
+    await online(model, link)
+    const opens = () => ['a', 'b', 'c'].map((id) => model.existingThread(id) && thread(model, id).opens)
+    expect(opens()).toEqual([1, 1, null])
+    thread(model, 'a').refuse()
+    // The one behind it gets its turn, and the refused one isn't asked for at once.
+    expect(opens()).toEqual([1, 1, 1])
+    thread(model, 'c').attach('sc')
+    expect(opens()).toEqual([1, 1, 1])
+    // What a roster read ends with.
+    model.attachChats()
+    expect(opens()).toEqual([2, 1, 1])
+  })
+
   it('hands events to the chat whose session they belong to, and keeps early ones while a chat opens', async () => {
     const { model, link } = setUp()
     await online(model, link)

@@ -61,6 +61,8 @@ export class RosterClock {
 /** Reads the roster now and then while the link `connection` is up, as the Mac's `stayConnected` does. */
 export async function readRosterWhileOnline(model: GatewayModel, connection: number) {
   let first = true
+  // An answer goes first, unless it's to a Bot only this can tell us of.
+  if (model.answering && model.contact(model.answering.id)) await model.answering.done
   while (model.connection === connection) {
     const link = model.onlineLink
     if (!link) return
@@ -112,7 +114,7 @@ export async function refreshRoster(model: GatewayModel, rpc: RPC) {
   const hidden = model.rosterHolds.hidden(all, new Set(rows.filter(isHiddenRow).map((row) => row.name)))
   // Each picture is a request on the gateway's one-at-a-time lane: they wait for the chat you're
   // waiting on, and the next roster read sends them. The offline copy shows the old ones.
-  if (!model.visibleChatIsOpening) model.pictures.refresh(all, rpc, model.connection)
+  if (!model.awaitedChatIsBusy) model.pictures.refresh(all, rpc, model.connection)
   const agents = all.filter((contact) => !hidden.has(contact.id))
   const rooms = (await refreshRooms(model, rpc)) ?? model.contacts.filter((contact) => contact.kind !== 'agent')
   model.adoptRoster(agents, all.filter((contact) => hidden.has(contact.id)), rooms)

@@ -165,6 +165,13 @@ export class TestThread extends ChatThread {
     this.context.openEnded()
   }
 
+  /** The gateway says no, as for a Bot that's gone. */
+  refuse() {
+    this.opening = false
+    this.phase = 'failed'
+    this.context.openEnded()
+  }
+
   summarize(summary: Partial<SidebarSummary>) {
     this.summaryChanged({ ...emptySummary, ...summary })
   }

@@ -74,6 +74,8 @@ export class GatewayModel extends Observable {
   runningRoutineProfiles = new Set<string>()
   /** The chat or room on screen (`setVisibleContact`). Its replies don't count as unread. */
   visibleContactId: string | null = null
+  /** @internal The answer under way (`answerFirst`). */
+  answering: { id: string; done: Promise<void> } | null = null
   /** A chat to open, from a notification or a Bot renamed while on screen. The view takes it (`takeRequest`). */
   requestedContactId: string | null = null
   /** The tab is showing: the chat on screen counts as read. */
@@ -332,20 +334,42 @@ export class GatewayModel extends Observable {
     this.thread(contact).open(contact.chatId)
   }
 
-  /** The chat on screen is still loading: other requests wait, as the gateway answers in order. */
-  get visibleChatIsOpening(): boolean {
-    return this.visibleContactId !== null && this.threads.get(this.visibleContactId)?.isOpening === true
+  /** The chat you're waiting on: one you're answering from its notification (`answerFirst`), else the one on screen. */
+  get awaitedChatId(): string | null {
+    return this.answering?.id ?? this.visibleContactId
   }
 
-  /** Opens the chat on screen from what the last roster said, before this link reads it again. */
-  attachVisibleChat() {
-    const visible = this.contacts.find((contact) => contact.id === this.visibleContactId)
-    if (visible?.kind === 'agent' && visible.chatId) this.openThread(visible)
+  /** That chat is still loading, or its answer hasn't gone: other requests wait, as the gateway answers in order. */
+  get awaitedChatIsBusy(): boolean {
+    return this.answering !== null || (this.visibleContactId !== null && this.threads.get(this.visibleContactId)?.isOpening === true)
   }
 
-  /** Keeps every Bot's existing Bot Chat attached, the chat on screen first (`attachChats` beside this file). */
-  attachChats() {
-    attachChats(this)
+  /**
+   * Answers in the chat `id` with nothing on screen, before the roster and the other chats: iOS gives
+   * an answer from a notification half a minute, and with many Bots those take most of it.
+   */
+  async answerFirst<T>(id: string, answer: () => Promise<T>): Promise<T> {
+    let finished = () => {}
+    const mine = { id, done: new Promise<void>((resolve) => (finished = resolve)) }
+    this.answering = mine
+    try {
+      return await answer()
+    } finally {
+      if (this.answering === mine) this.answering = null
+      finished()
+      this.attachChats()
+    }
+  }
+
+  /** Opens the chat you're waiting on from what the last roster said, before this link reads it again. */
+  attachAwaitedChat() {
+    const awaited = this.contacts.find((contact) => contact.id === this.awaitedChatId)
+    if (awaited?.kind === 'agent' && awaited.chatId) this.openThread(awaited)
+  }
+
+  /** Keeps every Bot's existing Bot Chat attached, the one you're waiting on first (`attachChats` in `chats.ts`). */
+  attachChats(afterOpening = false) {
+    attachChats(this, afterOpening)
   }
 
   /**

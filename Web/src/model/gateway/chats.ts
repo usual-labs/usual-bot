@@ -23,7 +23,7 @@ export function chatContext(model: GatewayModel, id: string): ThreadContext {
       return contact ? profileOf(contact) : id
     },
     wasRead: () => model.readSync.markRead(id),
-    openEnded: () => model.attachChats(),
+    openEnded: () => model.attachChats(true),
     earlyEvents: (session) => model.earlyEvents.take(session),
     sidebarChanged: () => model.sidebarChanged(),
     alert: (alert) => model.heard(alert, id),
@@ -61,23 +61,27 @@ export function roomContext(model: GatewayModel, id: string): RoomContext {
 
 /**
  * Keeps every Bot's existing Bot Chat attached, so its approvals reach this page and the sidebar
- * shows when it's working. Bots without one get one only when you open them. The chat on screen
- * opens first and the rest after it, `backgroundOpens` at a time: the gateway answers a socket's
+ * shows when it's working. Bots without one get one only when you open them. The chat you're waiting
+ * on opens first and the rest after it, `backgroundOpens` at a time: the gateway answers a socket's
  * requests one by one and each open builds an agent, so opening every chat together left the last
  * ones, and the roster read behind them, past their timeout.
+ *
+ * `afterOpening`: an opening just ended. One the gateway refused is left until the roster is read
+ * again: asked for at once, it fails at once, over and over, and the chats behind it never open.
  */
-export function attachChats(model: GatewayModel) {
+export function attachChats(model: GatewayModel, afterOpening: boolean) {
   if (!model.onlineLink) return
+  const mayOpen = (id: string) => !afterOpening || model.threads.get(id)?.phase !== 'failed'
   const chats = model.contacts.filter((contact) => contact.kind === 'agent' && (contact.chatId !== undefined || model.threads.has(contact.id)))
-  const visible = chats.find((contact) => contact.id === model.visibleContactId)
-  if (visible) model.openThread(visible)
-  // The rest start once it's done (`openEnded`), so it isn't queued behind them.
-  if (model.visibleChatIsOpening) return
-  const others = chats.filter((contact) => contact.id !== model.visibleContactId)
+  const awaited = chats.find((contact) => contact.id === model.awaitedChatId)
+  if (awaited && mayOpen(awaited.id)) model.openThread(awaited)
+  // The rest start once it's done (`openEnded`, `answerFirst`), so it isn't queued behind them.
+  if (model.awaitedChatIsBusy) return
+  const others = chats.filter((contact) => contact.id !== model.awaitedChatId)
   let opening = others.filter((contact) => model.threads.get(contact.id)?.isOpening).length
   for (const contact of others) {
     if (opening >= backgroundOpens) break
-    if (!model.thread(contact).needsOpening) continue
+    if (!mayOpen(contact.id) || !model.thread(contact).needsOpening) continue
     model.openThread(contact)
     opening++
   }

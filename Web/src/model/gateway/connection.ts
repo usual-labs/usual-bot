@@ -34,8 +34,8 @@ export class LinkFollower {
     for (const thread of model.threads.values()) thread.detach()
     model.activity.reset()
     model.readSync.reconnected()
-    // The chat on screen is what you're waiting for: it doesn't wait for the plugin or the roster, the slowest read.
-    model.attachVisibleChat()
+    // The chat you're waiting on doesn't wait for the plugin or the roster, the slowest read.
+    model.attachAwaitedChat()
     if (model.http) void model.plugin.refresh(model.http)
     void model.store.loadShared()
     void readRosterWhileOnline(model, connection)
