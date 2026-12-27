@@ -5,9 +5,9 @@
  */
 import { errorWords } from '@/gateway/errors'
 import type { Link } from '@/gateway/link'
+import { installUsualPluginInto } from '@/model/checkup/usualPluginInstall'
 import { type Contact, makeContact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { installPlugin } from '@/model/plugin'
 import { BotMetaWrite } from '@/model/roster/botMetaWrite'
 import { type BotName, botNameProblem } from '@/model/roster/botName'
 import { BotProfiles } from '@/model/bots/botProfiles'
@@ -90,7 +90,7 @@ export function listNewBot(model: GatewayModel, contact: Contact) {
  */
 export async function installPluginInto(model: GatewayModel, profile: string, rpc: Link) {
   if (model.plugin.phase !== 'ready' || model.plugin.needsUpdate) return
-  await installPlugin(rpc, [profile]).catch(() => undefined)
+  if (model.http) await installUsualPluginInto(rpc, model.http, [profile]).catch(() => undefined)
 }
 
 /** Renames a Bot everywhere it shows, in every app. Only its name changes: its profile, and so its chats, routines and settings, stay as they are. */

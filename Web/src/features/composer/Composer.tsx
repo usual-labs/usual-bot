@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { isPasted } from '@/model/chat/pastedText'
 import { needsConfirmation } from '@/model/chat/threadEdit'
+import { isRestartCommand } from '@/model/chat/threadRestart'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { Contact } from '@/model/contact'
 import type { DraftEntry } from '@/model/drafts'
@@ -120,14 +121,14 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
   const send = (text: string) => {
     if (!edited) {
       composer.stopEditing()
-      return thread.send(text)
+      return thread.sendFromBox(text)
     }
     const cost = thread.canRewind ? thread.rewindCost(edited) : null
     if (!cost) {
       if (edited.id === thread.lastSent?.id) {
         // A reply that started meanwhile can't be undone under it; the text goes as a new message.
         composer.stopEditing()
-        thread.send(text)
+        thread.sendFromBox(text)
       } else {
         // Steering the reply with words meant for an earlier point would make no sense: the edit
         // waits, and the box says for what.
@@ -219,7 +220,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
         prefill={{ text: thread.prefill, take: () => (thread.prefill = null), ahead: !editing }}
         opensForTyping
         // An edit replaces the message and what follows it; it isn't one to queue.
-        queue={thread.canQueue && !editing ? (text) => thread.enqueue(text) : null}
+        queue={thread.canQueue && !editing ? (text) => (isRestartCommand(text) ? thread.sendFromBox(text) : thread.enqueue(text)) : null}
         send={send}
         stop={() => thread.stop()}
         focusRequests={composer.focusRequests}

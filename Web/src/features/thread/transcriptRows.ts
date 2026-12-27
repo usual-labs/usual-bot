@@ -4,7 +4,7 @@
  * WidgetSuccession.swift: what a conversation shows, in order, without the views.
  */
 import type { BotExchange } from '@/model/chat/botTalk'
-import { parseHelperReport } from '@/model/chat/resultReports'
+import { parseHelperReport, parseProcessReport } from '@/model/chat/resultReports'
 import { deliveredSpeech, speechTranscripts } from '@/model/chat/spokenAudio'
 import type { ThreadState } from '@/model/chat/threadState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
@@ -29,17 +29,48 @@ function rangeOf(row: Row): [number, number] | null {
   return null
 }
 
+/** How Hermes starts a background process's notice (`format_process_notification`), for every outcome. The watch notices are about a process too. */
+const processNoticeStarts = ['Background process ', 'Watch patterns disabled for process ', 'Watch-pattern overflow:', 'Watch-pattern notifications resumed.']
+
+/** Also a notice in a shape `parseProcessReport` doesn't read: one stored as `internal_notification` keeps its brackets. */
+function isProcessNotice(detail: string): boolean {
+  const text = detail.startsWith('[IMPORTANT: ') ? detail.slice('[IMPORTANT: '.length) : detail.startsWith('[') ? detail.slice(1) : detail
+  return processNoticeStarts.some((start) => text.startsWith(start))
+}
+
 /**
- * A line about the Bot's tools, which Settings can hide: tool calls, a turn's progress, and helpers'
- * reports. A background command ending stays (ToolActivity.swift): it can end hours after the reply
- * that started it, and the bar above the message box said it was running.
+ * Port of ToolActivity.swift: what a Bot did on the way to a reply rather than said, which only the
+ * Advanced view shows: tool steps, its to-do list and helpers, the approvals you answered, and
+ * Hermes's notices about a background command or helpers. A command's notice holds the command and
+ * its raw output, and the Bot's reply usually says what happened.
  */
 export function isToolActivity(item: TranscriptItem): boolean {
   const content = item.content
-  // Answered approvals go with the tools: what the Bot did on the way (Simple hides them).
   if (content.kind === 'activity' || content.kind === 'progress' || content.kind === 'approvals') return true
-  if (content.kind === 'result') return parseHelperReport(content.detail) !== null
+  if (content.kind === 'result') return isProcessNotice(content.detail) || parseHelperReport(content.detail) !== null
   return false
+}
+
+/**
+ * Background commands that failed with no reply after them: the Simple view keeps each as one plain
+ * line (`ResultLine`), as Hermes can end a notice's turn without the Bot saying anything. One whose
+ * turn is still `running` waits, as its reply may be coming.
+ */
+export function unansweredFailures(items: readonly TranscriptItem[], running: boolean): ReadonlySet<number> {
+  const kept = new Set<number>()
+  items.forEach((item, index) => {
+    if (item.content.kind !== 'result' || parseProcessReport(item.content.detail)?.outcome !== 'failed') return
+    const next = items.slice(index + 1).find((later) => !isToolActivity(later))
+    if (next ? next.content.kind !== 'assistant' : !running) kept.add(item.id)
+  })
+  return kept.size === 0 ? noneKept : kept
+}
+
+const noneKept: ReadonlySet<number> = new Set()
+
+/** Whether a view leaves this out: tool activity in the Simple view, unless it's `kept` (`unansweredFailures`). */
+export function isHidden(item: TranscriptItem, showingTools: boolean, kept: ReadonlySet<number> = noneKept): boolean {
+  return !showingTools && isToolActivity(item) && !kept.has(item.id)
 }
 
 /**
@@ -48,7 +79,7 @@ export function isToolActivity(item: TranscriptItem): boolean {
  * wherever they sit, after the whole of an exchange they came in. Without `showingTools`, tool
  * activity outside an exchange gets no row.
  */
-export function transcriptRows(items: readonly TranscriptItem[], split: number, start = 0, exchanges: readonly BotExchange[] = [], showingTools = true): Row[] {
+export function transcriptRows(items: readonly TranscriptItem[], split: number, start = 0, exchanges: readonly BotExchange[] = [], showingTools = true, kept: ReadonlySet<number> = noneKept): Row[] {
   const rows: Row[] = []
   let index = 0
   while (index < items.length) {
@@ -57,7 +88,7 @@ export function transcriptRows(items: readonly TranscriptItem[], split: number, 
       rows.push({ kind: 'exchange', exchange, id: items[index].id })
       index = exchange.end
     } else {
-      if (showingTools || !isToolActivity(items[index])) rows.push({ kind: 'item', index, id: items[index].id })
+      if (!isHidden(items[index], showingTools, kept)) rows.push({ kind: 'item', index, id: items[index].id })
       index += 1
     }
   }
@@ -69,10 +100,10 @@ export function transcriptRows(items: readonly TranscriptItem[], split: number, 
 }
 
 /** Whether a reply joins the replies shown either side of it: a date between them parts them, and a hidden tool line doesn't. */
-export function joins(items: readonly TranscriptItem[], index: number, dates: ReadonlyMap<number, string>, showingTools = true): { above: boolean; below: boolean } {
+export function joins(items: readonly TranscriptItem[], index: number, dates: ReadonlyMap<number, string>, showingTools = true, kept: ReadonlySet<number> = noneKept): { above: boolean; below: boolean } {
   const isReply = (item: TranscriptItem | undefined) => item?.content.kind === 'assistant'
   if (!isReply(items[index])) return { above: false, below: false }
-  const shown = (item: TranscriptItem) => showingTools || !isToolActivity(item)
+  const shown = (item: TranscriptItem) => !isHidden(item, showingTools, kept)
   const above = items.slice(0, index).findLast(shown)
   const below = items.slice(index + 1).find(shown)
   return {

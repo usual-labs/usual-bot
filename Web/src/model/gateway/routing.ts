@@ -47,7 +47,10 @@ export function route(model: GatewayModel, event: GatewayEvent) {
     const thread = threads.find((item) => item.sessionId === session)
     if (thread) {
       thread.apply(event)
-    } else if (event.seq !== undefined && threads.some((item) => item.isOpening)) {
+    } else if (!threads.some((item) => item.isOpening)) {
+      // What came for chats that have since opened, or never will.
+      model.earlyEvents.clear()
+    } else if (event.seq !== undefined) {
       // A chat attaching knows its session only once the reply so far is read; a turn can end
       // meanwhile. Numbered events only, so the chat can tell which its snapshot already has.
       model.earlyEvents.add(session, event)

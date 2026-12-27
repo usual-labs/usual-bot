@@ -116,6 +116,7 @@ export class ThreadOutbox {
   sendWhenAble(this: ChatThread, text: string): string {
     const message = queuedMessage(uuid(), text, { outbox: 'waiting' })
     this.queue = [...this.queue, message]
+    this.heldByYou += 1
     // Something new from you: what Stop held back goes again, before it.
     this.outboxPaused = false
     this.update()

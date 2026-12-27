@@ -60,7 +60,7 @@ export function parseCommands(catalog: unknown): SlashCommand[] {
   const registryTable = field(catalog, 'commands')
   const registry = isObject(registryTable) ? registryTable : {}
   const seen = new Set<string>()
-  return pairs.flatMap((pair): SlashCommand[] => {
+  const listed = pairs.flatMap((pair): SlashCommand[] => {
     if (!Array.isArray(pair)) return []
     const name = str(pair[0])
     if (name === undefined || !name.startsWith('/') || seen.has(name)) return []
@@ -70,6 +70,9 @@ export function parseCommands(catalog: unknown): SlashCommand[] {
     if (name in registry && (str(field(registry[name], 'desktop')) !== undefined || notInMessenger.has(name))) return []
     return [{ name, description, kind: 'command' }]
   })
+  // Hermes lists `/restart` only for messaging apps' chats; Usual Bot runs it itself (`threadRestart.ts`).
+  if (!('/restart' in registry) || listed.some((command) => command.name === '/restart')) return listed
+  return [...listed, { name: '/restart', description: 'Restart Hermes', kind: 'command' }]
 }
 
 /** The menu command a message starts with, if any. */

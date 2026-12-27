@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { allExchanges } from '@/model/chat/botTalk'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
-import { cardsIndex, isToolActivity, joins, newestPage, showingEarlier, transcriptRows, windowFirst, windowPage, windowStart, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, isToolActivity, joins, newestPage, showingEarlier, transcriptRows, unansweredFailures, windowFirst, windowPage, windowStart, workingWords } from '@/features/thread/transcriptRows'
 
 const item = (id: number, content: Content = { kind: 'assistant', text: String(id) }): TranscriptItem => ({ id, content, rowId: null, reactions: [], date: null })
 const items = (ids: number[]) => ids.map((id) => item(id))
@@ -69,10 +69,26 @@ describe('hidden tool activity', () => {
     expect(ids(transcriptRows(list, 7, 0, exchanges, false))).toEqual([0, 3, 4, 5, -1, -2])
   })
 
-  it('keeps a background command’s report and other results as words', () => {
+  it('hides a background command’s report with the tools, and keeps other results', () => {
     expect(isToolActivity(item(0, { kind: 'result', title: 'Done', detail: 'The weekly report is ready.' }))).toBe(false)
     const report = '[IMPORTANT: Background process proc_1 completed normally (exit code 0).\nCommand: make test\nOutput:\nok]'
-    expect(isToolActivity(item(1, { kind: 'result', title: 'Background Process Finished', detail: report }))).toBe(false)
+    expect(isToolActivity(item(1, { kind: 'result', title: 'Background Process Finished', detail: report }))).toBe(true)
+    // A heartbeat, and Hermes's notes about watching, keep their brackets.
+    expect(isToolActivity(item(2, { kind: 'result', title: 'Note', detail: '[Background process proc_1 is still running.]' }))).toBe(true)
+    expect(isToolActivity(item(3, { kind: 'result', title: 'Note', detail: '[IMPORTANT: Watch patterns disabled for process proc_1.]' }))).toBe(true)
+  })
+
+  it('keeps a failed command no reply followed, once its turn is over', () => {
+    const failed: Content = { kind: 'result', title: 'Failed', detail: 'Background process proc_1 exited (exit code 2).\nCommand: make test\nOutput:\nno' }
+    const list = [item(0), item(1, failed)]
+    expect([...unansweredFailures(list, true)]).toEqual([])
+    const kept = unansweredFailures(list, false)
+    expect([...kept]).toEqual([1])
+    expect(ids(transcriptRows(list, 2, 0, [], false, kept))).toEqual([0, 1, -1, -2])
+    // The Bot said something about it.
+    expect([...unansweredFailures([...list, item(2)], false)]).toEqual([])
+    // You wrote next: nothing answered it.
+    expect([...unansweredFailures([...list, item(2, { kind: 'user', text: 'Hi' })], true)]).toEqual([1])
   })
 
   it('lets replies join across a hidden tool line, but not across a shown one or a date', () => {

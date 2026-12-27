@@ -10,6 +10,8 @@ import { Observable } from '@/model/observable'
 export interface AskHermesRequest {
   /** The message to start from. None opens on the list of prepared messages. */
   message?: string
+  /** `message` as it is, with no line about plans and keys added. */
+  isPrepared?: boolean
   /** What to run on the gateway's computer instead, for when the main Bot can't. */
   command?: string
 }

@@ -131,6 +131,12 @@ export class Drafts {
     this.entry(id).setText(text)
   }
 
+  /** Puts `text` after anything typed in `id`'s message box. */
+  append(id: string, text: string) {
+    const draft = this.text(id)
+    this.setText(id, draft.trim() === '' ? text : `${draft.trimEnd()}\n\n${text}`)
+  }
+
   quotes(id: string): DraftQuote[] {
     return this.entries.get(id)?.quotes ?? []
   }

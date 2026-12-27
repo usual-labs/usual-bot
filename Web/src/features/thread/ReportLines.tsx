@@ -6,11 +6,12 @@
 import { CircleCheck, CircleStop, CircleX, CircleAlert, Clock, Eye, GitBranch, MessageSquare, Reply, Send, SendHorizontal, SquareTerminal } from 'lucide-react'
 import { createContext, useContext } from 'react'
 import { type BotAnswer, type BotAsk, botDisplayName, botNamed } from '@/model/chat/botTalk'
-import { type HelperReport, type HelperTask, parseHelperReport, parseProcessReport, type ProcessReport } from '@/model/chat/resultReports'
+import { type HelperReport, type HelperTask, parseHelperReport, parseProcessReport, plainProcessFailure, type ProcessReport } from '@/model/chat/resultReports'
 import type { Contact } from '@/model/contact'
 import { CardButton } from '@/features/thread/cards/Card'
 import { duration } from '@/features/thread/activitySummary'
-import { Caption, FoldedRow, ReportPeek } from '@/features/thread/FoldedLines'
+import { useChatPreferences } from '@/features/settings/chatPreferences'
+import { Caption, FoldedRow, NoticeLine, ReportPeek } from '@/features/thread/FoldedLines'
 import { answersTitle, answerTitle, askTitle, helperTitle, processTitle } from '@/features/thread/lineWords'
 
 /** The Bots on this gateway, to name the ones a message went to or came from, and to open a chat with one. */
@@ -28,7 +29,10 @@ function useBotName(): (handle: string) => string {
 
 /** Work Hermes finished on its own, as one line with the report a click away. A background process and helpers get their own line; anything else shows its text as it came. */
 export function ResultLine({ title, detail }: { title: string; detail: string }) {
+  const { advancedView } = useChatPreferences()
   const process = parseProcessReport(detail)
+  // The Simple view shows only a failure no reply followed (`unansweredFailures`).
+  if (process?.outcome === 'failed' && !advancedView) return <NoticeLine text={plainProcessFailure} />
   if (process) return <ProcessResultLine report={process} />
   const helpers = parseHelperReport(detail)
   if (helpers) return <HelperResultLine report={helpers} />

@@ -49,8 +49,9 @@ export class ThreadFailures {
       case 'tryAgainAt':
         // It goes later, so being offline or busy now doesn't matter.
         return thread.failedMessage === null ? noMessage : null
-      case 'carryOn':
       case 'switchModel':
+        return thread.modelSwitchUnavailable
+      case 'carryOn':
         return thread.canSend ? null : 'Not connected to the gateway. Try again once it’s back.'
       default:
         return null
@@ -110,6 +111,13 @@ export class ThreadFailures {
     if (this.retryAt === null) return
     this.retryAt = null
     this.update()
+  }
+
+  /** Why this chat's model can't be switched now; `null` when it can. */
+  get modelSwitchUnavailable(): string | null {
+    const thread = this as unknown as ChatThread
+    if (!thread.model) return 'Hermes hasn’t said which model this chat uses yet.'
+    return thread.canSend ? null : 'Not connected to the gateway. Try again once it’s back.'
   }
 
   /** A turn ended: a retry waiting for a limit that's no longer on screen is let go. */

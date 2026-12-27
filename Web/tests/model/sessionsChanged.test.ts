@@ -14,7 +14,7 @@ import { FakeLink, fakeHTTP, fakeSharedStore, profile, TestThread } from './fake
 
 const bots = [makeContact({ id: 'scout', name: 'Scout', chatId: 'stored-1' }), makeContact({ id: 'ops', name: 'Ops', chatId: 'stored-2' })]
 const change = (changes: unknown[]) => sessionsReads({ profiles: [], changes }, bots)
-const reads = (chats: string[], roster: boolean, inbox: boolean) => ({ chats: new Set(chats), roster, inbox })
+const reads = (chats: string[], roster: boolean, inbox: string[]) => ({ chats: new Set(chats), roster, inboxProfiles: new Set(inbox) })
 
 describe('what a sessions.changed names', () => {
   it('reads everything on an empty change (Hermes 0.23.6) or a full refresh', () => {
@@ -25,27 +25,27 @@ describe('what a sessions.changed names', () => {
   })
 
   it('reads a changed Bot Chat and the roster', () => {
-    expect(change([{ profile: 'scout', seq: 4, session_ids: ['stored-1'] }])).toEqual(reads(['scout'], true, false))
+    expect(change([{ profile: 'scout', seq: 4, session_ids: ['stored-1'] }])).toEqual(reads(['scout'], true, []))
   })
 
   it('reads only the Inbox for another chat of a Bot', () => {
-    expect(change([{ profile: 'ops', seq: 2, session_ids: ['cron-7'] }])).toEqual(reads([], false, true))
+    expect(change([{ profile: 'ops', seq: 2, session_ids: ['cron-7'] }])).toEqual(reads([], false, ['ops']))
   })
 
   it('reads everything for a Bot whose chats were made or deleted', () => {
-    expect(change([{ profile: 'ops', seq: 3, session_ids: ['cron-8'], tree_changed: true }])).toEqual(reads(['ops'], true, true))
-    expect(change([{ profile: 'scout', seq: 5, deleted_ids: ['stored-1'], tree_changed: true }])).toEqual(reads(['scout'], true, true))
+    expect(change([{ profile: 'ops', seq: 3, session_ids: ['cron-8'], tree_changed: true }])).toEqual(reads(['ops'], true, ['ops']))
+    expect(change([{ profile: 'scout', seq: 5, deleted_ids: ['stored-1'], tree_changed: true }])).toEqual(reads(['scout'], true, ['scout']))
     // One profile in full, another named: the named one still reads only its chat.
     expect(
       change([
         { profile: 'ops', seq: 6, full_refresh: true, tree_changed: true },
         { profile: 'scout', seq: 7, session_ids: ['stored-1'] }
       ])
-    ).toEqual(reads(['ops', 'scout'], true, true))
+    ).toEqual(reads(['ops', 'scout'], true, ['ops']))
   })
 
   it('reads the roster for a Bot this page doesn’t know', () => {
-    expect(change([{ profile: 'new-bot', seq: 1, session_ids: ['s-1'] }])).toEqual(reads([], true, true))
+    expect(change([{ profile: 'new-bot', seq: 1, session_ids: ['s-1'] }])).toEqual(reads([], true, ['new-bot']))
   })
 })
 

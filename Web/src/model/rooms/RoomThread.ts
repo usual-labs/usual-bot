@@ -12,7 +12,7 @@
 import { describeError } from '@/gateway/errors'
 import { bool, field, int, rows, uuid } from '@/gateway/json'
 import type { Link } from '@/gateway/link'
-import { plainMarkdown } from '@/model/chat/agentAlert'
+import { bannerText } from '@/model/chat/notificationBanner'
 import type { CachedRoom } from '@/model/chat/cachedThread'
 import { type ApprovalChoice, shortCommand } from '@/model/chat/prompts'
 import { NewLineKeeper, type NewLine } from '@/model/chat/readState'
@@ -59,6 +59,8 @@ export class RoomThread extends RoomThreadSettings {
   unreadCount = 0
   /** When you last had the room on screen, in ms. */
   lastViewed: number | null = null
+  /** How many messages you've sent here, counted once each. The iPhone taps for each. */
+  sends = 0
   /** Whether the gateway's room service is running; rooms can't be used without it. */
   driverRunning = true
   /** The room calls the gateway takes (`groups.capabilities`'s `methods`); empty where it can't say. */
@@ -149,15 +151,35 @@ export class RoomThread extends RoomThreadSettings {
   set isVisible(visible: boolean) {
     const was = this.visible
     this.visible = visible
-    if (!visible) return
+    if (!visible) {
+      if (was) this.newLines.wentOffScreen()
+      return
+    }
     if (!was) this.newLines.cameOnScreen(this.unreadCount, this.lastViewed)
     this.markViewed()
   }
 
-  /** The room was opened: a NEW line from an earlier visit goes. */
+  /** The room was opened: a NEW line from an earlier visit goes, and unread messages, if it isn't on screen yet, place one. */
   opened() {
-    this.newLines.opened()
+    this.newLines.opened(null, this.unreadCount, this.lastViewed)
     this.changed()
+  }
+
+  /** Where opening the room goes now, whichever comes first: the view opening it or the room counting as looked at. */
+  get openingLine(): NewLine | null {
+    return this.newLines.opening(this.unreadCount, this.lastViewed)
+  }
+
+  /** Another chat or room took this one's place, or its window closed (`NewLineKeeper.left`). */
+  left() {
+    if (this.visible) return
+    this.newLines.left()
+    this.changed()
+  }
+
+  /** You sent a message here. */
+  noteSent() {
+    this.sends += 1
   }
 
   markViewed() {
@@ -286,7 +308,8 @@ export class RoomThread extends RoomThreadSettings {
     for (let index = this.state.items.length - 1; index >= 0; index--) {
       const content = this.state.items[index].content
       if (content.kind !== 'member') continue
-      this.context.alert({ id: uuid(), kind: 'message', subtitle: this.state.name(content.id), preview: plainMarkdown(content.text) })
+      const sender = this.state.anyMember(content.id)?.profile ?? content.id
+      this.context.alert({ id: uuid(), kind: 'message', subtitle: this.state.name(content.id), preview: bannerText(content.text), sender })
       return
     }
   }
@@ -358,6 +381,7 @@ export class RoomThread extends RoomThreadSettings {
     if (this.isSample && words !== '') return void postSample(this, words, [])
     const link = this.context.link()
     if (!this.canSend || words === '' || !link) return
+    this.noteSent()
     const clientId = uuid().toLowerCase()
     this.pending = [...this.pending, { id: clientId, text: words, eventId: userEventId(clientId) }]
     this.update()

@@ -21,11 +21,8 @@ export interface SessionsReads {
   chats: Set<string>
   /** The roster, which shows each Bot Chat's newest message. */
   roster: boolean
-  /**
-   * The Inbox, which lists a Bot's other chats: routines' results. The web has no Inbox yet, so
-   * nothing reads this; it's kept so the rule stays the Mac's.
-   */
-  inbox: boolean
+  /** Profiles whose Inbox may have moved: it lists a Bot's other chats, routines' results (`inbox.ts`). */
+  inboxProfiles: Set<string>
 }
 
 /**
@@ -54,7 +51,7 @@ export function sessionsChange(payload: unknown): Map<string, ProfileChange> | n
 export function sessionsReads(payload: unknown, bots: Contact[]): SessionsReads | null {
   const profiles = sessionsChange(payload)
   if (!profiles) return null
-  const reads: SessionsReads = { chats: new Set(), roster: false, inbox: false }
+  const reads: SessionsReads = { chats: new Set(), roster: false, inboxProfiles: new Set() }
   for (const [name, change] of profiles) {
     const mine = bots.filter((bot) => profileOf(bot) === name)
     const chatIds = new Set(mine.flatMap((bot) => (bot.chatId === undefined ? [] : [bot.chatId])))
@@ -62,13 +59,13 @@ export function sessionsReads(payload: unknown, bots: Contact[]): SessionsReads 
     if (change.reshaped || chatIds.size === 0) {
       for (const bot of mine) reads.chats.add(bot.id)
       reads.roster = true
-      reads.inbox = true
+      reads.inboxProfiles.add(name)
       continue
     }
     const changedChats = [...change.sessionIds].filter((id) => chatIds.has(id))
     for (const bot of mine) if (bot.chatId !== undefined && changedChats.includes(bot.chatId)) reads.chats.add(bot.id)
     reads.roster ||= changedChats.length > 0
-    reads.inbox ||= [...change.sessionIds].some((id) => !chatIds.has(id))
+    if ([...change.sessionIds].some((id) => !chatIds.has(id))) reads.inboxProfiles.add(name)
   }
   return reads
 }

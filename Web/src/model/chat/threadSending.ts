@@ -74,22 +74,32 @@ export class ThreadSending {
   /**
    * Sends a message. While the Bot works, the message steers the running turn instead. `/btw`,
    * `/bg`, `/reasoning` and the `/` menu's commands run; a message typed while one question waits
-   * answers it.
+   * answers it. `spoken` marks a call's turn `voice_turn`, as Hermes's own app does: from Hermes
+   * 1.0.3 the model's copy asks for a short reply that reads well aloud, and the chat keeps your
+   * words. Only a plain new turn carries it.
    */
-  send(this: ChatThread, raw: string) {
+  send(this: ChatThread, raw: string, spoken = false) {
+    this.dropOpening()
+    // Another message in between: a later `/restart` counts what's running again.
+    this.restartArmedAt = null
     const text = raw.trim()
     if (this.canSend) {
       const notice = leftOutNotice(text)
       if (notice !== null) return this.notice(notice)
     }
-    if (this.holdForLater(text)) return
+    if (this.holdForLater(text)) {
+      // A command offline goes back in the box instead.
+      if (!text.startsWith('/')) this.noteSent()
+      return
+    }
     // Your Stop holds the queue: this lets it go, and goes after it. Commands run as usual.
     if (this.canSend && this.queueHeldByStop && !this.state.isRunning && text !== '' && !text.startsWith('/') && !this.questionTheBoxAnswers) {
       return this.sendBehindHeld(text)
     }
     if (this.isDemo && this.canSend) {
-      if (this.runDemoGoalCommand(text)) return
+      if (this.runDemoGoalCommand(text)) return this.noteSent()
       if (text === '') return
+      this.noteSent()
       if (!this.state.isRunning) {
         this.state.sendLocally(text)
         this.update()
@@ -102,6 +112,8 @@ export class ThreadSending {
     const sessionId = this.sessionId
     const link = this.context.link()
     if (!this.canSend || text === '' || sessionId === null || !link) return
+    // Commands, side questions and answers too: what you wrote went.
+    this.noteSent()
     const question = sideQuestionIn(text)
     if (question !== null) return this.askOnTheSide(question)
     const task = backgroundTaskIn(text)
@@ -117,7 +129,7 @@ export class ThreadSending {
     if (this.state.isRunning) return this.steer(text, sessionId, link)
     this.state.sendLocally(text)
     this.update()
-    void this.submit(text, sessionId, link)
+    void this.submit(text, sessionId, link, spoken ? { voice_turn: true } : {})
   }
 
   /**
@@ -127,6 +139,8 @@ export class ThreadSending {
    * takes only text.
    */
   async sendWithAttachments(this: ChatThread, raw: string, attachments: Attachment[]): Promise<boolean> {
+    this.dropOpening()
+    this.restartArmedAt = null
     const text = raw.trim()
     if (attachments.length === 0) {
       if (!(this.canSend || this.canHold) || text === '') return false
@@ -136,6 +150,7 @@ export class ThreadSending {
     const queueing = this.state.isRunning
     if (!(queueing ? this.takesAttachments : this.canSendAttachments)) return false
     if (this.isDemo) {
+      this.noteSent()
       // No gateway to upload to: the files show by name, and queued ones wait as on one.
       if (!queueing) {
         this.sendDemo(text, attachments)
@@ -164,6 +179,7 @@ export class ThreadSending {
         }
       }
       sent.forEach((ref, index) => ref.kind === 'image' && this.sentImages.set(ref.path, attachments[index].data))
+      this.noteSent()
       // Still running once the files are up: they wait with the message. Ended meanwhile: they
       // go now, as between turns, unless your Stop holds the queue: then they go after it.
       if (queueing && this.canQueue) {
@@ -214,7 +230,7 @@ export class ThreadSending {
           await this.submit(text, sessionId, link)
         } else if (status === 'unconfirmed') {
           // Sending it again could ask the Bot twice.
-          this.notice('Hermes couldn’t confirm the Bot took in your message. If the reply misses it, send it again.')
+          this.notice('The Bot may have missed your message. If its reply ignores it, send it again.')
         }
       } catch (error) {
         this.notice(describeError(error))

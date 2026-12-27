@@ -11,6 +11,7 @@
  */
 import type { GatewaySummary } from '@shared/api'
 import { api } from '@/api'
+import { chatPreferences } from '@/features/settings/chatPreferences'
 import { errorWords } from '@/gateway/errors'
 import { type GatewayHTTP, gatewayHTTP } from '@/gateway/http'
 import { GatewayLink, type Link } from '@/gateway/link'
@@ -149,6 +150,8 @@ export class GatewayModel extends Observable {
   async start() {
     if (this.started) return
     this.started = true
+    // The Simple view leaves commands' notices out of the rows.
+    this.cleanups.push(chatPreferences.subscribe(() => this.sidebarChanged()))
     if (this.isDemo || !this.link) return
     watchIdle()
     this.cleanups.push(watchPage(this, (visible, focused) => this.pageChanged(visible, focused)))
@@ -419,9 +422,20 @@ export class GatewayModel extends Observable {
     return this.isPageVisible && id === this.visibleContactId
   }
 
+  /**
+   * Shows the chat on screen as read again, and every other as not on screen. Another chat or room
+   * taking this one's place is leaving it: its NEW line goes while it's hidden. Looking away (the
+   * page hidden, or no chat on screen) leaves the line.
+   */
   private showVisibleChat() {
-    for (const [id, thread] of this.threads) thread.isVisible = this.isShown(id)
-    for (const [id, room] of this.rooms) room.isVisible = this.isShown(id)
+    const chats: Array<[string, { isVisible: boolean; left(): void }]> = [...this.threads, ...this.rooms]
+    for (const [id, chat] of chats) {
+      const shown = this.isShown(id)
+      if (!shown && !chat.isVisible) continue
+      const leaving = chat.isVisible && !shown && this.visibleContactId !== null && this.visibleContactId !== id
+      chat.isVisible = shown
+      if (leaving) chat.left()
+    }
   }
 
   /** Tells Hermes whether you're at this page, for the chat on screen (`client.activity`). */

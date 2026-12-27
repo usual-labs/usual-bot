@@ -13,8 +13,8 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { grokBotImportMessage, isImportedAs, listed } from '@/model/bringOver/bringOverSource'
 import type { GrokBotPreview } from '@/model/bringOver/grokBotExport'
 import type { Attachment } from '@/model/chat/attachment'
+import { installUsualPluginInto } from '@/model/checkup/usualPluginInstall'
 import { type Contact, isMainBot } from '@/model/contact'
-import { installPlugin } from '@/model/plugin'
 import { mainBotState, sendToMainBot } from '@/model/mainBot'
 import { Observable } from '@/model/observable'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
@@ -135,10 +135,11 @@ export function finishBringOver(gateway: GatewayModel) {
  */
 export async function welcomeArrivals(gateway: GatewayModel, bots: Contact[]) {
   const link = gateway.onlineLink
-  if (!gateway.isDemo && link && gateway.plugin.phase === 'ready' && !gateway.plugin.needsUpdate) {
+  if (!gateway.isDemo && link && gateway.http && gateway.plugin.phase === 'ready' && !gateway.plugin.needsUpdate) {
     // In the background: Hermes clones the plugin for each, which can take a while.
-    void installPlugin(
+    void installUsualPluginInto(
       link,
+      gateway.http,
       bots.map((bot) => bot.details?.profile ?? bot.id)
     ).catch(() => undefined)
   }

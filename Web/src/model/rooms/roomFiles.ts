@@ -83,6 +83,7 @@ export async function sendWithFiles(room: RoomThread, text: string, files: Attac
   if (!room.canSend || !takesFiles(room) || !link) return false
   const cache = cacheOf(room)
   const clientId = uuid().toLowerCase()
+  room.noteSent()
   room.pending = [...room.pending, { id: clientId, text: words, eventId: userEventId(clientId), files: files.map((file) => file.name) }]
   room.update()
   try {
@@ -168,7 +169,7 @@ export function keepRoomFile(room: RoomThread, attachmentId: string, data: Blob 
   cacheOf(room).downloaded.set(attachmentId, data)
 }
 
-/** The demo has no gateway: your message shows at once, files and all, and nobody answers. */
+/** The demo has no gateway: your message shows at once, files and all, and the lead answers. */
 export async function postSample(room: RoomThread, text: string, files: Attachment[]) {
   const eventId = `demo-${uuid().toLowerCase()}`
   const cache = cacheOf(room)
@@ -189,5 +190,21 @@ export async function postSample(room: RoomThread, text: string, files: Attachme
     created_at: Date.now() / 1000
   })
   if (event) room.state.apply([event])
+  room.noteSent()
+  const member = room.settings?.leadId ?? room.state.members[0]?.id ?? 'forge'
+  const reply = parseRoomEvent({
+    seq: room.cursor + 1,
+    event_id: `demo-reply-${eventId}`,
+    kind: 'message.member',
+    actor: { kind: 'member', id: member },
+    payload: {
+      text: 'Got it. Staging is still waiting on your OK for the migration, and nothing else has moved.',
+      thread_id: eventId,
+      member_id: member,
+      discussion_event_id: eventId
+    },
+    created_at: Date.now() / 1000
+  })
+  if (reply) room.state.apply([reply])
   room.update()
 }

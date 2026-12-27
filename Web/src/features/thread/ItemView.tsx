@@ -3,7 +3,7 @@
  * Bubbles.swift's `AgentBubble`, RoutineLine.swift and BotTalkLines.swift's `BotExchangeLine`: a
  * transcript item as a conversation shows it.
  */
-import { ChevronRight, Clock, GitBranch, MessageSquare, MessagesSquare } from 'lucide-react'
+import { ChevronRight, Clock, GitBranch, MessageSquare, MessagesSquare, Phone } from 'lucide-react'
 import { memo, type ReactNode, useContext, useMemo, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { messageParts } from '@/features/composer/quotes'
@@ -11,6 +11,7 @@ import { memberColorClass, memberColorStyle, type MemberColor } from '@/features
 import { fileKind } from '@/features/files/fileKind'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { refName, splitAttachments, type AttachmentRef } from '@/model/chat/attachment'
+import { callClock, spokenClock } from '@/model/voice/callClock'
 import { type BotExchange, exchangeSteps, exchangeSummary } from '@/model/chat/botTalk'
 import { fromRoutine } from '@/model/chat/gatewayTurn'
 import { shownFileName } from '@/model/chat/pastedText'
@@ -123,6 +124,10 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
       return <ProgressLines todos={content.todos} helpers={content.helpers} />
     case 'notice':
       return <NoticeLine text={content.text} />
+    case 'viewNotice':
+      return <ViewNoticeLine simple={content.simple} advanced={content.advanced} />
+    case 'voiceCall':
+      return <VoiceCallLine seconds={content.seconds} />
     case 'result':
       return <ResultLine title={content.title} detail={content.detail} />
     case 'routine':
@@ -159,6 +164,22 @@ export const ItemView = memo(function ItemView({ item, scope, agentName, joinsAb
       )
   }
 })
+
+/** A notice with a plain form for the Simple view: switching views redraws it in the other. */
+function ViewNoticeLine({ simple, advanced }: { simple: string; advanced: string }) {
+  const { advancedView } = useChatPreferences()
+  return <NoticeLine text={advancedView ? advanced : simple} />
+}
+
+/** A call that came up in this chat, and how long it was, as a date between messages is shown. Only this app keeps it. */
+function VoiceCallLine({ seconds }: { seconds: number }) {
+  return (
+    <p role="note" aria-label={`Voice call, ${spokenClock(seconds)}`} className="flex w-full items-center justify-center gap-1.5 pt-3 text-[12px] text-secondary-ink">
+      <Phone className="size-3 fill-current" aria-hidden="true" />
+      <span aria-hidden="true">Voice call · {callClock(seconds)}</span>
+    </p>
+  )
+}
 
 function BotAskRow({ item }: { item: TranscriptItem }) {
   const waiting = useContext(WaitingAsksContext)

@@ -7,7 +7,7 @@ import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describeError } from '@/gateway/errors'
 import { field, int, nonBlank, rows, str, uuid } from '@/gateway/json'
 import { gatewayHTTP } from '@/gateway/http'
-import { plainMarkdown } from '@/model/chat/agentAlert'
+import { bannerText } from '@/model/chat/notificationBanner'
 import { splitAttachments } from '@/model/chat/attachment'
 import { parseProcesses, processTitle, sameProcesses } from '@/model/chat/backgroundProcess'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -108,7 +108,7 @@ export class ThreadSideWork {
     if (index < 0) index = this.backgroundTasks.findIndex((task) => task.id.startsWith('local-'))
     const task = index < 0 ? 'A background task' : this.backgroundTasks[index].task
     if (index >= 0) this.backgroundTasks = this.backgroundTasks.filter((_, at) => at !== index)
-    const finished = (preview: string) => this.context.alert({ id: uuid(), kind: 'taskFinished', subtitle: task, preview: plainMarkdown(preview) })
+    const finished = (preview: string) => this.context.alert({ id: uuid(), kind: 'taskFinished', subtitle: task, preview: bannerText(preview) })
     if (text.startsWith('error: ')) {
       const reason = text.slice('error: '.length)
       this.state.addNotice(`The background task “${task}” failed: ${reason}`)
@@ -167,7 +167,7 @@ export class ThreadSideWork {
     if (this.stoppingProcesses.has(id) || !process) return
     if (this.isDemo) {
       this.runningProcesses = this.runningProcesses.filter((item) => item.id !== id)
-      return this.notice(`You stopped ${processTitle(process)}`)
+      return this.viewNotice('You stopped the background task', `You stopped ${processTitle(process)}`)
     }
     const sessionId = this.sessionId
     const link = this.context.link()
@@ -176,7 +176,10 @@ export class ThreadSideWork {
     this.update()
     void link
       .request('process.kill', { session_id: sessionId, process_id: id })
-      .catch((error: unknown) => this.notice(`Couldn’t stop ${processTitle(process)}: ${describeError(error)}`))
+      .catch((error: unknown) => {
+        const reason = describeError(error)
+        this.viewNotice(`Couldn’t stop the background task: ${reason}`, `Couldn’t stop ${processTitle(process)}: ${reason}`)
+      })
       .finally(() => {
         this.stoppingProcesses = new Set([...this.stoppingProcesses].filter((item) => item !== id))
         this.update()
@@ -221,7 +224,7 @@ export class ThreadSideWork {
     if (id === undefined || ['[', 'bot:', widgetPrefix].some((prefix) => id.startsWith(prefix))) return
     if (this.sentDirectly.has(id) || this.queue.some((item) => item.id === id)) return
     if (text === undefined || this.state.hiddenPrompts.includes(text)) return
-    const itemId = this.state.insertPrompt({ role: 'user', text, reactions: [] }, start)
+    const itemId = this.state.insertPrompt({ role: 'user', text, displayKind: str(field(row, 'display_kind')), displayText: str(field(row, 'display_text')), reactions: [] }, start)
     if (itemId !== null) this.elsewherePrompt = { itemId, text }
   }
 

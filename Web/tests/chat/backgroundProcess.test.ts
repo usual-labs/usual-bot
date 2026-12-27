@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { parseProcesses, processesSummary, processRunTime, processTail, sameProcesses } from '@/model/chat/backgroundProcess'
 import { previewText } from '@/features/sidebar/speech'
 import type { Contact } from '@/model/contact'
+import { workingLine } from '@/model/gateway/sidebar'
 import { type ScriptedGateway, until } from './gateway'
 import { openChat } from './play'
 
@@ -67,8 +68,10 @@ describe('background commands', () => {
     expect(params).toEqual({ session_id: 'local-chat', process_id: 'p1', profile: 'scout' })
     await until(() => thread.stoppingProcesses.size === 0, 'Stop to finish')
     expect(gateway.sent.filter((frame) => frame.method === 'process.kill')).toHaveLength(1)
-    const notices = thread.state.items.flatMap((item) => (item.content.kind === 'notice' ? [item.content.text] : []))
-    expect(notices.some((text) => text.startsWith('Couldn’t stop sleep 600'))).toBe(true)
+    const notices = thread.state.items.flatMap((item) => (item.content.kind === 'viewNotice' ? [item.content] : []))
+    expect(notices.some((notice) => notice.advanced.startsWith('Couldn’t stop sleep 600'))).toBe(true)
+    // The Simple view never shows a command.
+    expect(notices.some((notice) => notice.simple.startsWith('Couldn’t stop the background task: '))).toBe(true)
   })
 })
 
@@ -76,8 +79,10 @@ describe('a Bot’s row while commands run', () => {
   const bot = (backgroundWork?: string): Contact => ({ id: 'forge', name: 'Forge', kind: 'agent', memberIds: [], unreadCount: 0, activity: 'working', isPinned: false, preview: 'Done.', backgroundWork })
 
   it('names the command in the Advanced view and only says it works in the Simple one', () => {
-    expect(previewText(bot('Running gh pr checks 214'), true)).toBe('Running gh pr checks 214')
-    expect(previewText(bot('Running gh pr checks 214'), false)).toBe('Running in background')
-    expect(previewText(bot(), false)).toBe('Done.')
+    const running = parseProcesses([{ session_id: 'p1', command: 'gh pr checks 214', status: 'running' }], [])
+    expect(workingLine(0, running, false, true)).toBe('Running gh pr checks 214')
+    expect(workingLine(0, running, false, false)).toBe('Running in background')
+    expect(previewText(bot('Running in background'))).toBe('Running in background')
+    expect(previewText(bot())).toBe('Done.')
   })
 })

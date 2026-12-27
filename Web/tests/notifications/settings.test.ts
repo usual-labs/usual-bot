@@ -11,7 +11,8 @@ import { pluginInstaller } from '@/features/settings/pluginInstall'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { GatewayStore } from '@/model/gateway/store'
 import { OfflineCache } from '@/model/offline/OfflineCache'
-import { installPlugin, type ProfileInstall, UsualPlugin } from '@/model/plugin'
+import { installLinked } from '@/model/checkup/usualPluginInstall'
+import { type ProfileInstall, UsualPlugin } from '@/model/plugin'
 import { FakeLink, fakeHTTP, fakeSharedStore, profile, TestThread } from '../model/fakes'
 
 const made: GatewayModel[] = []
@@ -52,13 +53,13 @@ async function onlineModel(profiles = ['default', 'scout']) {
   return { model, link, http, update: (next: string) => (version = next) }
 }
 
-describe('installPlugin', () => {
+describe('installLinked', () => {
   it('installs in each profile, says how each went, and takes out the plugins it replaces', async () => {
     const link = new FakeLink()
     manage(link, { restart: ['scout'] })
     const results: ProfileInstall[] = []
-    const restart = await installPlugin(link, ['default', 'scout'], (result) => results.push(result))
-    expect(restart).toBe(true)
+    const outcome = await installLinked(link, ['default', 'scout'], async () => null, (result) => results.push(result))
+    expect(outcome).toEqual({ restart: true, copies: true })
     expect(results).toEqual([
       { profile: 'default', ok: true, restart: false },
       { profile: 'scout', ok: true, restart: true }
@@ -77,7 +78,7 @@ describe('installPlugin', () => {
     const link = new FakeLink()
     manage(link, { failing: ['scout'] })
     const results: ProfileInstall[] = []
-    await expect(installPlugin(link, ['default', 'scout', 'writer'], (result) => results.push(result))).rejects.toThrow()
+    await expect(installLinked(link, ['default', 'scout', 'writer'], async () => null, (result) => results.push(result))).rejects.toThrow()
     expect(results.map((result) => `${result.profile}:${result.ok}`)).toEqual(['default:true', 'scout:false'])
     expect(link.sent.some((call) => call.params.profile === 'writer')).toBe(false)
   })
@@ -96,7 +97,8 @@ describe('PluginInstaller', () => {
     expect(installer.phase).toBe('finished')
     expect(installer.profiles).toEqual(['default', 'scout'])
     expect(installer.resultFor('default')).toEqual({ profile: 'default', ok: true, restart: true })
-    expect(installer.needsRestart).toBe(true)
+    // Whatever Hermes said, the row then asks for a restart.
+    expect(model.plugin.restartOwed).toBe(true)
     expect(model.plugin.needsUpdate).toBe(false)
     expect(link.sent.find((call) => call.method === 'profiles.list' && call.params.include_sessions === false)).toBeTruthy()
   })

@@ -38,6 +38,7 @@ export class ThreadQueue {
   enqueue(this: ChatThread, raw: string) {
     const text = raw.trim()
     if (!this.canQueue || text === '' || text.startsWith('/')) return this.send(text)
+    this.noteSent()
     this.enqueueItem(queuedMessage(uuid(), text))
   }
 
@@ -67,6 +68,7 @@ export class ThreadQueue {
       const sessionId = this.sessionId
       const link = this.context.link()
       if (sessionId === null || !link) return
+      this.noteSent()
       this.state.sendLocally(queuedShown(item))
       this.update()
       await this.submit(item.text, sessionId, link, queuedSubmitParams(item))

@@ -42,7 +42,7 @@ import { receivedCount } from '@/features/thread/NewMessagesPill'
 import { copyChatLink, useLinkedMessage } from '@/features/shell/chatLinks'
 import { useShell } from '@/features/shell/ShellContext'
 import { useExportShortcut } from '@/features/thread/ExportChatSheet'
-import { cardsIndex, isToolActivity, joins, type Row, shownItem, spokenTexts, transcriptRows, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, isHidden, joins, type Row, shownItem, spokenTexts, transcriptRows, unansweredFailures, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
 
 export function Conversation({ gateway, contact, thread, openFile }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; openFile: (file: ViewedFile) => void }) {
   const route = useShellRoute()
@@ -119,7 +119,8 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   // MARK: What the rows share.
 
   const exchanges = useMemo(() => allExchanges(items), [items])
-  const datedItems = useMemo(() => (showsTools ? items : items.filter((item) => !isToolActivity(item))), [items, showsTools])
+  const keptFailures = useMemo(() => unansweredFailures(items, running), [items, running])
+  const datedItems = useMemo(() => (showsTools ? items : items.filter((item) => !isHidden(item, false, keptFailures))), [items, showsTools, keptFailures])
   const readable = thread.readableItems()
   const newLineValue = thread.newLine ? newLineItem(thread.newLine, readable) : null
   const newLine = newLineValue === null ? null : Number(newLineValue)
@@ -211,7 +212,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
         const item = items[row.index]
         const date = dates.get(item.id)
         const shown = shownItem(items, row.index)
-        const joined = joins(items, row.index, dates, showsTools)
+        const joined = joins(items, row.index, dates, showsTools, keptFailures)
         const isLast = row.index === items.length - 1
         const failure = thread.state.failure
         // How long the reply took and in how many steps: what the Bot did on the way, so it goes with tool activity when Simple hides that.
@@ -255,7 +256,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                 <Transcript
                   items={items}
                   load={load}
-                  rows={(start) => [...transcriptRows(items, cardsAt, start, exchanges, showsTools), ...(outbox.length > 0 ? [{ kind: 'outbox', id: -3 } as const] : [])]}
+                  rows={(start) => [...transcriptRows(items, cardsAt, start, exchanges, showsTools, keptFailures), ...(outbox.length > 0 ? [{ kind: 'outbox', id: -3 } as const] : [])]}
                   renderRow={renderRow}
                   datedItems={datedItems}
                   newLine={newLine}

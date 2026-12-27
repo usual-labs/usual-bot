@@ -246,6 +246,7 @@ export class ThreadEdit {
       if (!before.items.slice(0, index).some((candidate) => messageKinds.includes(candidate.content.kind))) params.confirm_empty_truncate = true
       this.state.rewind(item.id)
       this.state.sendLocally(text)
+      this.noteSent()
       this.update()
       try {
         await link.request('prompt.submit', params)

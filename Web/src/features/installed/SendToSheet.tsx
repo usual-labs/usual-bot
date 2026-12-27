@@ -21,8 +21,7 @@ import { type SharedItem, shareRefusal } from '@/model/share/shared'
 export async function putInChat(gateway: GatewayModel, contact: Contact, item: SharedItem | null) {
   const composer = composerState(gateway.id, contact.id)
   if (item?.text) {
-    const draft = gateway.drafts.text(contact.id)
-    gateway.drafts.setText(contact.id, draft.trim() ? `${draft.trimEnd()}\n\n${item.text}` : item.text)
+    gateway.drafts.append(contact.id, item.text)
   }
   if (item?.files.length) composer.addAttachments(await attachmentsFrom(item.files))
   composer.requestFocus()
