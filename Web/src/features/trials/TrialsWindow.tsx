@@ -31,7 +31,8 @@ export function TrialsWindow({ bridge }: { bridge: DesktopTrials }) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="desktop-drag px-5 pb-3">
+      {/* Narrow, the page starts below the traffic lights; wide, the header starts right of them. */}
+      <header className="desktop-drag desktop-lights-row px-5 pb-3 min-[700px]:pt-3">
         <h1 className="text-[17px] font-semibold text-ink">Trials</h1>
         <p className="mt-0.5 text-[13px] text-secondary-ink">Things to try in this version of Usual Bot. While one runs, the app measures itself. Nothing leaves this Mac.</p>
       </header>

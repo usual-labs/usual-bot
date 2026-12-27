@@ -10,7 +10,7 @@ export const macTrials: Trial[] = [
     number: 3,
     title: 'A normal day in Electron',
     steps: [
-      'Use this app instead of the Mac app for a working day: read, send, search, share files, answer questions.',
+      'Use this app, packaged or from pnpm live, instead of the Mac app for a working day: read, send, search, share files, answer questions.',
       'Leave it open while you do other things, and let the Mac sleep once.',
       'Open your longest chat and scroll through it. Open it again after an hour.',
       'When something feels slow or wrong, press ⌃⌥⌘M right then, in any app.'
@@ -24,8 +24,8 @@ export const macTrials: Trial[] = [
     steps: [
       'In Safari, press ⌥Space (⌃⌥Space while the Mac app is open, as it has that key). Ask a Bot something and read the reply there. Esc closes it.',
       'Do it again over a full-screen app and on another Space.',
-      'Select some text in another app, open the panel and choose Add What’s Selected. macOS asks for Accessibility the first time.',
-      'Choose Add a Picture of Its Window. macOS asks for Screen Recording the first time, then opens Usual Bot again.',
+      'Select some text in another app, open the panel and choose “Add what’s selected”. macOS asks for Accessibility the first time.',
+      'Choose “Add a picture of its window”. The first time, macOS asks for Screen Recording and wants Usual Bot to quit and open again.',
       'Choose a key below, allow Input Monitoring, then hold the key in another app, say something and let go.',
       'Look at the menu bar item while a Bot works and while one waits on you.'
     ],
@@ -53,7 +53,7 @@ export const macTrials: Trial[] = [
       'Turn on Open at Login below, then log out and in again.',
       'In Safari, choose Share, then Usual Bot Desktop. Turn it on under Edit Extensions the first time.',
       'Right-click the desktop, choose Edit Widgets, and add Usual Bot Desktop’s.',
-      'In Shortcuts, search for “Ask a Bot” and run it with a Bot’s name.'
+      'In Shortcuts, search for “Message a Bot” and run it with a message and a Bot’s name.'
     ],
     passes: 'Every alert came and opened the right chat. The share and the shortcut arrived in the right place within two seconds, and the widget changed within a minute.'
   },
@@ -62,7 +62,7 @@ export const macTrials: Trial[] = [
     number: 13,
     title: 'Signing and updates',
     steps: [
-      'In Terminal, in the Desktop folder, run pnpm rehearse:update. It makes two small demo builds and serves the newer one on this Mac only.',
+      'In Terminal, in the Desktop folder, run pnpm rehearse:update with your certificate in USUALBOT_DESKTOP_SIGN. It makes two small demo builds and serves the newer one on this Mac only.',
       'Open the older build it names. In its menu, choose Check for Updates.',
       'When it says the update is ready, choose Restart to Update.',
       'Check that it opens again with the newer version, and that nothing asked for your password.'
