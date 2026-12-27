@@ -58,7 +58,9 @@ final class ShareViewController: NSViewController {
     /// Copies the file next to the item; it's gone once this returns.
     private func copyFile(of provider: NSItemProvider, into folder: URL, taken: [String]) async -> String? {
         let types = provider.registeredTypeIdentifiers.compactMap { UTType($0) }
-        guard let type = types.first(where: { $0.conforms(to: .image) || $0.conforms(to: .data) && $0 != .fileURL }) ?? types.first
+        guard
+            let type = types.first(where: { $0.conforms(to: .image) || $0.conforms(to: .data) && $0 != .fileURL })
+                ?? types.first
         else { return nil }
         if type == .fileURL {
             return await withCheckedContinuation { done in
@@ -80,7 +82,8 @@ final class ShareViewController: NSViewController {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         var name = url.lastPathComponent
         if let suggested, !suggested.isEmpty {
-            name = suggested.contains(".") || url.pathExtension.isEmpty ? suggested : "\(suggested).\(url.pathExtension)"
+            name =
+                suggested.contains(".") || url.pathExtension.isEmpty ? suggested : "\(suggested).\(url.pathExtension)"
         }
         name = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         // The app leaves out hidden names, and its own `item.json` can't be one of the files.
