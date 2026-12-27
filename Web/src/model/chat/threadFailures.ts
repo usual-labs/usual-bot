@@ -1,8 +1,10 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Failures.swift's failed turns (`TurnFailure`). A mixin of
- * `ChatThread`. Lost turns aren't ported here.
+ * Port of HermesKit/Chat/ChatThread+Failures.swift: what to do about a turn that ended without a
+ * whole reply (`TurnFailure`), and about one the gateway lost (`LostTurn`). A mixin of `ChatThread`.
  */
+import { describeError } from '@/gateway/errors'
 import type { ChatThread } from '@/model/chat/ChatThread'
+import type { LostTurn } from '@/model/chat/lostTurn'
 import { goalStep } from '@/model/chat/gatewayTurn'
 import { editableText } from '@/model/chat/threadEdit'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
@@ -111,6 +113,28 @@ export class ThreadFailures {
     if (this.retryAt === null) return
     this.retryAt = null
     this.update()
+  }
+
+  /** Lets go of a turn the gateway lost, so the queue behind it runs. It doesn't run it again: send it again yourself if you still want an answer. */
+  async discardLostTurn(this: ChatThread, turn: LostTurn) {
+    const without = () => this.lostTurns.filter((lost) => lost.id !== turn.id)
+    if (this.isDemo) {
+      this.lostTurns = without()
+      return this.update()
+    }
+    const sessionId = this.sessionId
+    const link = this.context.link()
+    if (sessionId === null || !link) return
+    this.discarding.add(turn.id)
+    this.lostTurns = without()
+    this.update()
+    try {
+      await link.request('prompt.resolve_unknown', { session_id: sessionId, admission_id: turn.id, ...(turn.generation === null ? {} : { execution_generation: turn.generation }) })
+    } catch (error) {
+      this.discarding.delete(turn.id)
+      this.lostTurns = [turn, ...without()]
+      this.notice(`Couldn’t discard the lost reply: ${describeError(error)}`)
+    }
   }
 
   /** Why this chat's model can't be switched now; `null` when it can. */

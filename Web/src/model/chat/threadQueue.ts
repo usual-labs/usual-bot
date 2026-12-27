@@ -10,6 +10,7 @@ import { field, rows, str, uuid } from '@/gateway/json'
 import type { Attachment, AttachmentRef } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { hiddenKind } from '@/model/chat/gatewayTurn'
+import { type LostTurn, parseLostTurn } from '@/model/chat/lostTurn'
 import {
   canEditQueued,
   isSendingQueued,
@@ -219,7 +220,14 @@ export class ThreadQueue {
     const runningField = field(info, 'running')
     const running = typeof runningField === 'boolean' ? runningField : this.state.isRunning
     const waiting: QueuedMessage[] = []
+    const lost: LostTurn[] = []
     for (const row of pending) {
+      // Lost in a restart, whoever sent it: it holds up everything behind it.
+      if (field(row, 'status') === 'unknown') {
+        const turn = parseLostTurn(row)
+        if (turn) lost.push(turn)
+        continue
+      }
       // A message being steered into the reply is listed as started; it isn't a turn.
       const id = str(field(row, 'input_id'))
       const text = str(field(row, 'text'))
@@ -238,6 +246,7 @@ export class ThreadQueue {
         else this.began(id)
       }
     }
+    this.lostTurns = lost.filter((turn) => !this.discarding.has(turn.id))
     // Held ones first: they're older. One not listed any more has gone out or been taken back,
     // unless the gateway hasn't answered for it yet.
     const listed = new Set(waiting.map((item) => item.id))

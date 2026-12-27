@@ -45,6 +45,7 @@ import { ThreadOpening } from '@/model/chat/threadOpening'
 import { ThreadOutbox } from '@/model/chat/threadOutbox'
 import { ThreadPrompts } from '@/model/chat/threadPrompts'
 import { ThreadQueue } from '@/model/chat/threadQueue'
+import type { LostTurn } from '@/model/chat/lostTurn'
 import { ThreadReadState } from '@/model/chat/threadReadState'
 import { ThreadRestart } from '@/model/chat/threadRestart'
 import { ThreadSending } from '@/model/chat/threadSending'
@@ -181,6 +182,9 @@ export class ChatThread extends Observable {
   stopFailure: string | null = null
   /** A reply was stopped while messages waited in the outbox: they don't go until you send something (`threadOutbox.ts`). */
   outboxPaused = false
+  /** Turns the gateway lost when it stopped partway through them, until they're let go (`discardLostTurn`). */
+  lostTurns: LostTurn[] = []
+  /** @internal Lost turns on their way out: the gateway's lists may still name them. */ discarding = new Set<string>()
   /** The goal the Bot is working toward by itself, as the gateway last reported it. `null` with none. */
   goal: Goal | null = null
   /** Stop, Continue or Clear is on its way to the gateway. */
