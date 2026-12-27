@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { announce } from '@/components/announce'
 import { initiallyOpen, isContainer, type JSONNode, jsonRows, opener, summary } from '@/features/thread/jsonTree'
+import { asTallAsInside } from '../kit/rows'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 
@@ -52,7 +53,7 @@ export function CodeFrame({ title, code, other, children }: { title: string; cod
           <Text style={tool}>Copy</Text>
         </Pressable>
       </View>
-      <ScrollView horizontal contentContainerStyle={styles.inside} showsHorizontalScrollIndicator={false}>
+      <ScrollView horizontal style={asTallAsInside} contentContainerStyle={styles.inside} showsHorizontalScrollIndicator={false}>
         <View>{children}</View>
       </ScrollView>
     </View>

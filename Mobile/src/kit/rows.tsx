@@ -100,6 +100,8 @@ export function Row({ label, detail, value, icon, symbol = symbolOf(icon), leadi
 
 /** React Native puts a switch at the top of its row. */
 export const middle = { alignSelf: 'center' } as const
+/** For what scrolls sideways among other things: React Native lets it take any height there is, and a table's card once came out 1,595 points tall. */
+export const asTallAsInside = { flexGrow: 0, flexShrink: 0 } as const
 
 export function Toggle({ label, detail, isOn, onChange, disabled = false }: { label: string; detail?: ReactNode; isOn: boolean; onChange: (isOn: boolean) => void; disabled?: boolean }) {
   return <Row label={label} detail={detail} disabled={disabled} trailing={<Switch style={middle} value={isOn} onValueChange={onChange} disabled={disabled} accessibilityLabel={label} />} />

@@ -13,6 +13,7 @@ import { MarkupView } from '../../modules/phone-parts'
 import { showPictures } from '../files/gallery'
 import { clock } from '../files/Playable'
 import { Ring } from '../kit/more'
+import { asTallAsInside } from '../kit/rows'
 import { openMadeFile } from '../navigation'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
@@ -27,7 +28,7 @@ export interface AttachedActions {
 
 export function AttachedFiles({ files, preparing, isSending, notes, actions }: { files: readonly PhoneAttachment[]; preparing: readonly Preparing[]; isSending: boolean; notes: VoiceNoteRecorder; actions: AttachedActions }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.row}>
+    <ScrollView horizontal style={asTallAsInside} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.row}>
       {files.map((file) => (
         <Tile key={file.id} file={file} isSending={isSending} notes={notes} actions={actions} />
       ))}

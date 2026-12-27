@@ -19,6 +19,7 @@ import { type MeasuredRun, native } from '../../modules/phone-parts'
 import { Files, type FileSource } from '../files/source'
 import type { MenuEntry } from '../kit/Menu'
 import { openSheet } from '../kit/pages'
+import { asTallAsInside } from '../kit/rows'
 import { icon } from '../kit/symbols'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
@@ -252,6 +253,7 @@ function Sideways({ fade, children }: { fade: string | null; children: ReactNode
     <View>
       <ScrollView
         horizontal
+        style={asTallAsInside}
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={32}
         onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {

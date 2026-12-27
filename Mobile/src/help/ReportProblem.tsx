@@ -9,7 +9,7 @@ import { useApp } from '@/model/react'
 import { watch } from '@/model/watch/watch'
 import { sayProblem } from '../kit/dialogs'
 import type { Page } from '../kit/pages'
-import { Foot, Group, PageScroll, Row, TextRow } from '../kit/rows'
+import { asTallAsInside, Foot, Group, PageScroll, Row, TextRow } from '../kit/rows'
 import { useTheme } from '../theme'
 import { screensFrom } from '../updates'
 import { phoneEvents } from './phoneEvents'
@@ -74,7 +74,7 @@ function ReportProblem({ code }: { code: ErrorCode | null }) {
             label={section.title}
             detail={
               section.isEvents ? (
-                <ScrollView horizontal style={[styles.events, { backgroundColor: theme.codeFill }]}>
+                <ScrollView horizontal style={[asTallAsInside, styles.events, { backgroundColor: theme.codeFill }]}>
                   <Text selectable style={[styles.mono, { color: theme.ink }]}>
                     {section.lines.join('\n')}
                   </Text>
