@@ -192,7 +192,6 @@ struct MessageRow<Content: View>: View {
                 }
         #else
             message
-                .modifier(SwipeToReplyIfAble(item: item, actions: actions))
                 // Your bubbles leave the agent's side clear, as in any messenger.
                 .padding(.leading, isMine ? 48 : 0)
                 .frame(maxWidth: .infinity, alignment: isMine ? .trailing : .leading)
@@ -224,6 +223,8 @@ struct MessageRow<Content: View>: View {
                             .presentationDragIndicator(.visible)
                     }
                 }
+                // Outside the hold, so the row's whole width swipes but only the message holds.
+                .modifier(SwipeToReplyIfAble(item: item, actions: actions))
         #endif
     }
 

@@ -90,7 +90,7 @@ final class TimeReveal {
     /// drag inside a scroll view either stops it scrolling or runs alongside it; this one makes the
     /// scrolling wait only until it's clear the finger is going sideways.
     struct SidewaysPan: UIGestureRecognizerRepresentable {
-        enum Direction { case left, right }
+        typealias Direction = PhoneSwipe.Direction
 
         let direction: Direction
         /// The finger's sideways distance, negative to the left.
@@ -130,15 +130,16 @@ final class TimeReveal {
 
         final class Coordinator: NSObject, UIGestureRecognizerDelegate {
             var direction = Direction.right
-            private var inSidewaysScroller = false
+            /// The innermost view under the finger that scrolls sideways itself: a wide table or
+            /// code block. Asked when the swipe would begin, as it may have moved since.
+            private weak var scroller: UIScrollView?
 
             func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-                // A wide table or code block scrolls sideways itself.
                 var view = touch.view
-                inSidewaysScroller = false
+                scroller = nil
                 while let current = view {
                     if let scroll = current as? UIScrollView, scroll.contentSize.width > scroll.bounds.width + 1 {
-                        inSidewaysScroller = true
+                        scroller = scroll
                         break
                     }
                     view = current.superview
@@ -147,19 +148,25 @@ final class TimeReveal {
             }
 
             func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-                guard let pan = recognizer as? UIPanGestureRecognizer, !inSidewaysScroller else { return false }
+                guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
                 let velocity = pan.velocity(in: pan.view)
-                guard abs(velocity.x) > abs(velocity.y) * 1.5 else { return false }
-                return direction == .right ? velocity.x > 0 : velocity.x < 0
+                let takes = scroller.map {
+                    PhoneSwipe.scrollerTakes(
+                        direction, contentWidth: $0.contentSize.width, width: $0.bounds.width,
+                        offset: $0.contentOffset.x, leadingInset: $0.adjustedContentInset.left)
+                }
+                let outcome = PhoneSwipe.outcome(
+                    velocity: velocity, direction: direction, scrollerTakes: takes ?? false)
+                return outcome == .begins
             }
 
-            /// The conversation's scrolling and iOS's swipe back from anywhere in the chat wait to see
-            /// whether this is a sideways swipe. The swipe back from the screen's edge doesn't.
             func gestureRecognizer(
                 _ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
             ) -> Bool {
-                other is UIPanGestureRecognizer && !(other is UIScreenEdgePanGestureRecognizer)
-                    && !(other is Recognizer)
+                PhoneSwipe.waits(
+                    otherIsPan: other is UIPanGestureRecognizer,
+                    otherIsScreenEdge: other is UIScreenEdgePanGestureRecognizer,
+                    otherIsSideways: other is Recognizer)
             }
         }
     }
@@ -177,6 +184,9 @@ final class TimeReveal {
         func body(content: Content) -> some View {
             content
                 .offset(x: pull)
+                // The row's whole width, not only the bubble's ink: beside a short bubble a swipe
+                // did nothing.
+                .background { Color.clear.contentShape(Rectangle()) }
                 // Behind the message, where it started: the message slides off it. Only while
                 // pulled, so VoiceOver doesn't find it; Reply is among the message's actions.
                 .background(alignment: .leading) {
@@ -214,7 +224,7 @@ final class TimeReveal {
         let actions: MessageActions?
 
         func body(content: Content) -> some View {
-            if let actions, item.swipesToReply {
+            if let actions, item.swipesToReplyOnPhone {
                 content.modifier(SwipeToReply { actions.reply(item) })
             } else {
                 content

@@ -182,12 +182,14 @@ struct QuotedMessage: Hashable {
 extension [QuotedMessage] {
     /// Adds a quote after the ones waiting. The same words twice are one quote, and what you said
     /// to them the second time replaces what you said the first.
-    mutating func add(_ quote: QuotedMessage) {
+    /// Says where it is now.
+    @discardableResult mutating func add(_ quote: QuotedMessage) -> Int {
         if let index = firstIndex(where: { $0.isSameQuote(as: quote) }) {
             if !quote.reply.isEmpty { self[index].note = quote.reply }
-        } else {
-            append(quote)
+            return index
         }
+        append(quote)
+        return count - 1
     }
 
     /// You answered at least one quote, so there's a message even with the box empty.
@@ -216,14 +218,21 @@ struct ReplyChip: View {
     /// Clicking the chip changes what you said; `nil` where there's nothing to change.
     var edit: (() -> Void)?
     let cancel: () -> Void
+    /// iPhone: the reply just asked for went here. Quotes left waiting from before sit above it,
+    /// so their first line read as what the swipe had quoted.
+    var lit = false
     /// While the find bar is open, Escape closes it instead.
     @Environment(\.chatFinder) private var finder
 
-    init(quote: QuotedMessage, escapes: Bool = true, edit: @escaping () -> Void, cancel: @escaping () -> Void) {
+    init(
+        quote: QuotedMessage, escapes: Bool = true, lit: Bool = false, edit: @escaping () -> Void,
+        cancel: @escaping () -> Void
+    ) {
         text = "\(quote.author): \(quote.excerpt)"
         note = quote.reply
         cancelLabel = String(localized: "Don't reply to \(quote.author)")
         self.escapes = escapes
+        self.lit = lit
         self.edit = edit
         self.cancel = cancel
     }
@@ -264,7 +273,7 @@ struct ReplyChip: View {
             .background(Theme.cardOnGlass, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Theme.cardOnGlassEdge, lineWidth: 1)
+                .strokeBorder(lit ? Theme.ink.opacity(0.7) : Theme.cardOnGlassEdge, lineWidth: lit ? 1.5 : 1)
                 .allowsHitTesting(false)
             }
         #endif
@@ -302,12 +311,32 @@ struct QuoteChips: View {
     @Binding var quotes: [QuotedMessage]
     /// The quote whose reply is open, by its place in the list.
     @State private var editing: Int?
+    @Environment(\.quoteAsk) private var ask
+    /// iPhone: the chip the latest reply went to, outlined for a moment (`ReplyChip.lit`).
+    @State private var lit: Int?
 
     var body: some View {
+        ScrollViewReader { proxy in
+            chips
+                #if os(iOS)
+                    .onChange(of: ask.count) {
+                        guard let index = ask.index else { return }
+                        lit = index
+                        withAnimation(.smooth(duration: 0.25)) { proxy.scrollTo(index) }
+                    }
+                    .task(id: lit) {
+                        guard lit != nil, (try? await Task.sleep(for: .seconds(1.5))) != nil else { return }
+                        withAnimation(.easeOut(duration: 0.3)) { lit = nil }
+                    }
+                #endif
+        }
+    }
+
+    private var chips: some View {
         ScrollView {
             VStack(spacing: 4) {
                 ForEach(Array(quotes.enumerated()), id: \.offset) { index, quote in
-                    ReplyChip(quote: quote, escapes: index == quotes.count - 1) {
+                    ReplyChip(quote: quote, escapes: index == quotes.count - 1, lit: lit == index) {
                         editing = index
                     } cancel: {
                         editing = nil

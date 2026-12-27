@@ -27,6 +27,58 @@ extension TranscriptItem {
         default: false
         }
     }
+
+    /// iPhone: also a routine's report and a background task's result, which look like the Bot's
+    /// own bubbles and have Reply in their menu. A swipe on one did nothing.
+    var swipesToReplyOnPhone: Bool {
+        switch content {
+        case .routine, .background: true
+        default: swipesToReply
+        }
+    }
+}
+
+/// iPhone's sideways swipes in a conversation (`SidewaysPan`), decided without UIKit so the tests,
+/// which run on the Mac, can check them.
+enum PhoneSwipe {
+    enum Direction { case left, right }
+
+    /// Sideways over vertical: steeper than about 34° from the horizontal is scrolling.
+    static let ratio: CGFloat = 1.5
+
+    enum Outcome: Equatable {
+        case begins
+        /// A table or code block under the finger scrolls this way itself.
+        case scroller
+        /// More up or down than sideways.
+        case angle
+        /// Sideways, the other way.
+        case direction
+    }
+
+    static func outcome(velocity: CGPoint, direction: Direction, scrollerTakes: Bool) -> Outcome {
+        if scrollerTakes { return .scroller }
+        guard abs(velocity.x) > abs(velocity.y) * ratio else { return .angle }
+        return (direction == .right ? velocity.x > 0 : velocity.x < 0) ? .begins : .direction
+    }
+
+    /// Whether a sideways scroller under the finger keeps the swipe. To the right, only while it can
+    /// scroll back towards its leading edge, as on the Mac (`TimeSwipe.hasRoom`): at that edge a
+    /// table's whole width replied to nothing. To the left (the times), whenever it's wider than it
+    /// shows.
+    static func scrollerTakes(
+        _ direction: Direction, contentWidth: CGFloat, width: CGFloat, offset: CGFloat, leadingInset: CGFloat = 0
+    ) -> Bool {
+        guard contentWidth > width + 1 else { return false }
+        return direction == .left || offset > -leadingInset + 1
+    }
+
+    /// The conversation's scrolling and iOS's swipe back from anywhere in the chat wait to see
+    /// whether a touch is a sideways swipe. The swipe back from the screen's edge doesn't, and two
+    /// sideways swipes never wait on each other.
+    static func waits(otherIsPan: Bool, otherIsScreenEdge: Bool, otherIsSideways: Bool) -> Bool {
+        otherIsPan && !otherIsScreenEdge && !otherIsSideways
+    }
 }
 
 #if os(macOS)
