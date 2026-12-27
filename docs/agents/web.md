@@ -37,8 +37,7 @@ speaks the Webapp (canonical) protocol only; the legacy dashboard socket isn't p
 ## Decisions
 
 - **Stack:** Vite, React, TypeScript, shadcn/ui (Radix, Tailwind 4, Lucide), and the chat libraries
-  Hermes's own web app uses (streamdown, shiki, TanStack Virtual, cmdk, xterm,
-  noVNC, dnd-kit). Looking like the official app is fine; the tokens come from UsualUI's
+  Hermes's own web app uses (streamdown, shiki, cmdk, xterm, noVNC, dnd-kit). Looking like the official app is fine; the tokens come from UsualUI's
   `Theme.swift`. Not Next.js: its route handlers can't take WebSocket upgrades. Not Cloudflare
   Workers for now: a Worker can't reach a tailnet or home-network gateway.
 - **One account per deployment.** No login of our own: whoever deploys it decides who can open it
@@ -126,6 +125,36 @@ way:
   Right Alt or Ctrl elsewhere, never Fn, which a page can't see.
 - **Clickable dates** download an `.ics` file, and addresses open Apple Maps on the web.
 - **The picture viewer zooms** with +, − and 0 alone: ⌘+ is the browser's own zoom.
+- **Posts on X go through our server** (`server/xPosts.ts`): the page loads nothing from other sites
+  (its CSP), so X sees the server's address. A picture on any other site stays a link, and isn't in
+  a pile of pictures.
+- **Find's marks** use the CSS Custom Highlight API over the drawn text. A browser without it shows
+  only the bar beside a match. The count is made from the messages' Markdown, without drawing them.
+- **Voices:** Settings › Voice offers the shared provider's voices only, as the page can't ask each
+  Bot's. There's no on-device speech engine, so Automatic means GPT-Live, then the gateway's.
+- **Swipes on a trackpad** are wheel events, and a page isn't told when fingers lift: a swipe ends a
+  moment after the last event (`sidewaysSwipe.ts`). They assume natural scrolling.
+- **The phone layout keeps its own dictation row**, and the computer and browser buttons in its bar.
+  It has Go To in the chat's menu in place of the outline rail, and a table stays inside its bubble.
+- **Plugins is a tab of Settings**, not a sheet, and Routines beside the chat is a sheet, not a panel.
+
+## Several pages at once
+
+The Mac app has one model for all its windows; each tab, and each chat in a window of its own, has
+its own `AppModel`, connection and memory. What has to agree goes over a `BroadcastChannel`
+(`model/gateway/otherPages.ts`): which page is in front, the chat each one shows, and when you last
+used one. So a chat read in one page isn't unread in another, and a chat's own window never
+notifies while a main page is open. Two ordinary tabs can still both alert, as before.
+
+- **A chat's own window** (`isOwn`) is the wide layout at any width, without the sidebar: style it
+  with the `phone:` and `wide:` variants, never a plain `md:`, which would give it the phone's.
+  Settings, the profile and What You've Allowed open in the main window from it.
+- **Two pages have one draft for a chat**: each writes only the chats it changed and takes in what the
+  other wrote. Saving the whole entry would undo the other page's typing.
+- **Links to a chat** (`model/links/`) are the apps' `usualbot://` ones and the page's own `/g/…`
+  addresses. Either opens in place when clicked in a message. A browser's Copy Link copies the web
+  address, the desktop app's copies the apps'. One that comes while the app is locked or signed out
+  waits (`linkInbox`).
 
 ## Traps
 
@@ -153,8 +182,22 @@ way:
   JSON.** A plugin that closes over one message's data (its links, its sources) gets another
   message's: pass the data as `[plugin, options]`.
 
-- **The transcript is virtualized**: a message off screen isn't in the page, so a browser test
-  scrolls to it before looking for it.
+- **Only part of a long chat is in the page** (`transcriptWindow.ts`): its newest 24 messages, or
+  from the first new one, and earlier ones only from Load earlier messages, never by scrolling. So a
+  test goes to an old message before looking for it, and anything that needs the whole chat (Find, Go
+  To, the outline) reads the model, not the page. The page keeps its own place while text grows
+  (`conversationScroll.ts`, with the browser's scroll anchoring off): a second thing correcting the
+  scroll moves the text under your eyes.
+
+- **Page tests run in jsdom, with no layout**: every size is 0 and nothing scrolls by itself. They
+  check what's drawn and pressed (`tests/page/openPage.tsx`), not where it lands. jsdom isn't an
+  Apple keyboard, so a shortcut there is Ctrl. There's no `@testing-library/react`.
+
+- **A dropped file is read at once.** macOS deletes a screenshot dragged from its thumbnail as soon
+  as the drop ends, so reading it later finds nothing.
+
+- **A Bot's picture for a notification is drawn by the page and kept** for the service worker, which
+  can't draw. With no page ever opened for that Bot, the notification has only the app's icon.
 
 - **The + menu puts focus back on + when it closes**, after the item's own action. An item that
   moves focus somewhere else, even later (a sheet, the box), has to stop that.
@@ -165,17 +208,17 @@ way:
 
 ## Not on the web
 
-The ⌥Space panel, the menu bar item, Built-in Tailscale, launch at login, and the connect screen's
-This Mac card and tailnet picker (our server dials, not the browser) have no web form, nor sharing
-from other apps where the browser has no Web Share Target. Dictation is the gateway's only (no
-on-device speech); Read Aloud uses the browser's voices. Push to talk can't listen from another tab
-or app, the iPhone's document scanner has no web form, and a picture of a window can't be taken
-without the browser asking. Shortcuts the browser keeps for itself (⌘N, ⌘W, ⌘T, ⌘L, ⌘F, ⇧⌘R…) get
-other keys; the shortcut sheet lists the web's. `usualbot://` links can't open the page.
+These need the Mac: Usual Bot Desktop has them, and a browser doesn't. The ⌥Space panel, the menu
+bar item, the app lock, Shortcuts, the widget, opening a file in its app or in Quick Look, a picture
+of a window without being asked, push to talk from another app or tab, launch at login, and zoom of
+the app's own (a browser has its own). [desktop.md](desktop.md) says how.
 
-Left out for now: a post on X's card (it shows as a page card), a chat's outline rail and Go To, following a quote in a room reply, the Inbox's notification, a room's "working since" and failure
-reasons, chat alerts in the room panel, stopping a routine run under way, and the profile's Pause
-and Notifications sections.
+Neither has built-in Tailscale, on-device dictation, or the connect screen's This Mac card and
+tailnet picker (our server dials, not the browser). Dictation is the gateway's; Read Aloud uses the
+browser's voices. Sharing from other apps needs a browser with Web Share Target. The iPhone's
+document scanner has no web form. Shortcuts the browser keeps for itself (⌘N, ⌘W, ⌘T, ⌘L, ⌘F, ⇧⌘R…)
+get other keys; the shortcut sheet lists the web's. A `usualbot://` link outside the page opens the
+Mac or iPhone app, never the page.
 
 ## Not verified
 
@@ -224,3 +267,9 @@ and Notifications sections.
   browser tests' roles and names. Its replies and message box ran in headless Chromium only, with
   its stand-in microphone and screen: not Safari or Firefox (copying a picture in Safari), a real
   phone, or AltGr as Push to talk on Windows.
+- What came from the Mac app after 13 December 2026 has only types, lint and tests behind it: jsdom
+  has no layout, and no browser was opened. Not seen: a trackpad's real swipes, opening at the new
+  line and following a reply with real sizes, the picture pile and viewer, the fanned table, the
+  outline rail, the call's tray and calls with a real voice on GPT-Live's newer protocol, the Reply
+  pill's place, a chat's own window at 620 px and whether a browser reuses it, video stills, and
+  whether a browser takes the drawn picture as a notification's icon.

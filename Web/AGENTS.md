@@ -23,7 +23,7 @@ surface. Why it's built this way is in [docs/agents/web.md](../docs/agents/web.m
 |---|---|
 | `src/gateway/` | The link (`GatewayLink`), the canonical protocol's routing and fences, anything about the wire |
 | `src/model/` | Domain classes ported from HermesKit (AppModel, ChatThread, RoomThread, Roster…), extending `Observable` |
-| `src/features/<area>/` | Screens and components for one area, ported from UsualUI (`shell`, `sidebar`, `thread`, `composer`, `rooms`, `profile`, `routines`, `apps`, `settings`, `setup`, `askHermes`, `bringOver`, `voice`, `terminal`, `screen`, `search`, `library`, `files`, `vault`, `pause`, `notifications`, `installed`, `report`, `usage`, `connect`) |
+| `src/features/<area>/` | Screens and components for one area, ported from UsualUI (`shell`, `sidebar`, `thread`, `composer`, `rooms`, `profile`, `routines`, `apps`, `settings`, `setup`, `askHermes`, `bringOver`, `voice`, `terminal`, `screen`, `search`, `library`, `files`, `vault`, `notifications`, `installed`, `report`, `usage`, `connect`, `lock`, `trials`: what Usual Bot Desktop has around its window, and its trials) |
 | `src/components/ui/` | shadcn/ui components, restyled with our tokens where needed |
 | `src/demo/` | Demo mode's made-up gateways and Bots (the port of `AppModel.demo()`) |
 | `src/lib/desktop.ts`, `shared/desktop.ts`, `server/desktop.ts` | Usual Bot Desktop (`../Desktop`, an experiment): the page's bridge to the Electron app and the server's guard there. Everything for it is behind `isDesktop`; see docs/agents/desktop.md |
@@ -59,8 +59,7 @@ surface. Why it's built this way is in [docs/agents/web.md](../docs/agents/web.m
 - On the server (`/api/gateways/:id/shared`, `SharedSidebar`), shared by every browser: the list
   and order of sidebar sections, the order of pinned chats, a room's section and pin. A Bot's own
   section and pin are saved on the Bot (`BotMetaWrite`). Gateways and sign-ins are the server's own.
-- On the gateway where Hermes has a place: a Bot's pause (`ui_meta['usual-bot']`, with its
-  revision) and, from plugin 0.17.0, each chat's notification level and mute (the plugin's
+- On the gateway, from plugin 0.17.0: each chat's notification level and mute (the plugin's
   `settings["alerts"]`; older plugins keep them per browser).
 - Per browser (`src/lib/storage.ts`; IndexedDB for the offline copy, `src/model/offline/`): the
   gateway in use, the last chat on each, folded sections, appearance, Simple or Advanced, sidebar

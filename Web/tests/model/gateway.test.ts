@@ -252,10 +252,10 @@ describe('the sidebar’s previews', () => {
     model.contacts = [{ ...listed, preview: notice, details: { description: 'Keeps the backups' } as Contact['details'] }]
     // The view, as a browser's storage holds it.
     const advanced = vi.spyOn(chatPreferences, 'advancedView', 'get').mockReturnValue(true)
-    chatPreferences.changed()
+    chatPreferences.set('advancedView', true)
     expect(model.sidebarContacts[0].preview).toBe('Background command finished')
     advanced.mockRestore()
-    chatPreferences.changed()
+    chatPreferences.set('advancedView', false)
     // No message read yet: the Bot's description, as for a silent reply.
     expect(model.sidebarContacts[0]).toMatchObject({ preview: 'Keeps the backups', lastActive: rosterTime })
     atlas.summarize({ line: { text: 'Backups verified.', date: rosterTime - 120_000 } })

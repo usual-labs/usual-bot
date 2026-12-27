@@ -21,4 +21,6 @@ The web client in an Electron window on the Mac. Why and how, and its traps:
 - Don't open the app in a visible window, or with a real gateway, unless the developer asks: use
   `pnpm smoke` (`USUALBOT_DESKTOP_HIDDEN=1` keeps the window from showing or taking focus).
 - New code that tests should reach goes in a module without `electron` imports.
+- The extensions build without signing or opening anything: `xcodebuild` as `scripts/native.mjs` runs
+  it. The files they share with the app are in docs/agents/desktop.md; change both sides together.
 - Pin every package to an exact version, and name new ones and why in the pull request.
