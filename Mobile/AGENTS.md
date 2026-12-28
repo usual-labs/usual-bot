@@ -155,10 +155,11 @@ moving over from today's app.
 
 On an iPhone 16 Pro (iOS 27.3, December 2026) and a real gateway: signing in, messages, an approval,
 pictures, a published update, replying with a swipe, answering two real notifications with the app
-closed (7.8 s, then 1.6 s once an answer went first; not after a restart or a long sleep), and opening
-in half a second with ten Bots listed in one. The demo's main screens have been looked at in dark mode.
+closed (7.8 s, then 1.6 s once an answer went first; not after a restart or a long sleep), opening
+in half a second with ten Bots listed in one, a Bot reading the calendar and Health, a timer, the computer by
+touch, the network gone in the middle of a reply, and a page put back after switching apps. The demo's main screens have been looked at in dark mode.
 
 Built and tested without a phone, and not yet used on one: calls with the phone locked, Siri after a
-restart, the share sheet with a large video (it has 120 MB), Tailscale after the app was away, the
-computer by touch, the camera and code scanner, making a video smaller, a hardware keyboard, light
-mode, VoiceOver, large text, Health and alarms, and real push.
+restart, the share sheet with a large video (it has 120 MB), the camera and code scanner, making a video smaller, a hardware keyboard, light
+mode, VoiceOver, large text, logging to Health, and real push: Apple's sandbox still answers `TopicDisallowed` for the
+trial's bundle ID, with a key that covers every topic.
