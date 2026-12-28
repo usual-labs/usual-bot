@@ -12,12 +12,11 @@ import type { SettingsFile } from './settings.js'
 export function countUsage(ipc: PageIPC, settings: SettingsFile, isReal: boolean) {
   const usage = new UsageCounter({
     app: 'mac',
-    version: app.getVersion(),
     store: { read: () => settings.get().usage ?? null, write: (text) => settings.set({ usage: text }) },
     async send(count) {
       try {
         const answer = await net.fetch(countsAddress, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(count) })
-        watch('usage.sent', { status: answer.status, days: count.days?.length ?? null })
+        watch('usage.sent', { status: answer.status, days: count.days.length })
         // Turned away for good: asking again with the same would only be turned away again.
         return answer.ok || answer.status === 400
       } catch (error) {

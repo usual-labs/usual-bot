@@ -4,8 +4,8 @@ CREATE TABLE IF NOT EXISTS stops (
   at INTEGER NOT NULL
 );
 
--- How many apps were on each version each day, and how many it didn't start on. Only totals: from the
--- apps whose people share anonymous usage, each counted once a day.
+-- How many apps were on each version each day, and how many it didn't start on. Only totals: each app
+-- counts once a day, as it looks for updates.
 CREATE TABLE IF NOT EXISTS counts (
   day TEXT NOT NULL,
   app TEXT NOT NULL,
@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS counts (
   PRIMARY KEY (day, app, version)
 ) WITHOUT ROWID;
 
--- How many apps used each feature each day, until it's passed on to PostHog.
+-- How many apps used each feature each day, from people who share anonymous usage, until it's passed on
+-- to PostHog.
 CREATE TABLE IF NOT EXISTS waiting (
   day TEXT NOT NULL,
   app TEXT NOT NULL,

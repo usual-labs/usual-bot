@@ -22,10 +22,9 @@ export async function versionsPage(request, env, letIn = isLetIn, now = Date.now
   if (!(await letIn(request, env))) return new Response('Not found', { status: 404 })
   const url = new URL(request.url)
   const page = async (problem = null) => {
-    const app = url.searchParams.get('app') === 'mac' ? 'mac' : 'iphone'
     const length = url.searchParams.get('days') === '30' ? 30 : 14
     const [installs, stops, { days, rows }] = await Promise.all([everyInstall(env, url), allStops(env), totals(env, length, now)])
-    return versionsHTML({ app, installs, stops, days, rows: rows.filter((row) => row.app === app), when: clock(request.cf?.timezone), problem })
+    return versionsHTML({ installs, stops, days, rows, when: clock(request.cf?.timezone), problem })
   }
 
   if (url.pathname === '/versions/stop') {

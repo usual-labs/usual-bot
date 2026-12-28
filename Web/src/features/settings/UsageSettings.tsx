@@ -23,7 +23,6 @@ export function UsageSettings() {
       </SettingsActions>
       {isOpen && (
         <>
-          <SettingsNote tone="ink">{usageWords.version}</SettingsNote>
           <SettingsNote tone="ink">{usageWords.used}</SettingsNote>
           <SettingsNote>{featureWords('mac').join(', ')}.</SettingsNote>
           <SettingsNote tone="ink">{usageWords.goes}</SettingsNote>

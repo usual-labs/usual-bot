@@ -5,7 +5,7 @@ export const style = `
 body{margin:0;background:var(--page);color:var(--body);font:400 15px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 h1,h2,p,dl,dd,ol,ul{margin:0;padding:0}ol,ul{list-style:none}h1,h2,b{color:var(--ink);font-weight:600}small{font-size:13px;color:var(--meta)}a{color:inherit}
 header,main{max-width:820px;margin:0 auto;padding:0 20px}
-header{display:flex;align-items:center;gap:10px;padding-top:32px;padding-bottom:20px}header img{display:block;border-radius:7px}h1{font-size:20px;letter-spacing:-.015em}header nav{margin-left:auto}
+header{display:flex;align-items:center;gap:10px;padding-top:32px;padding-bottom:20px}header img{display:block;border-radius:7px}h1{font-size:20px;letter-spacing:-.015em}
 main{padding-bottom:72px}
 :focus-visible{outline:2px solid light-dark(#2370cd,#84b9f3);outline-offset:2px}
 

@@ -2882,8 +2882,11 @@ read at Hermes `2bd378ed1b`.
 
 ## Shared usage (the Electron and React Native apps)
 
-- **Off until you turn it on**, one switch for versions and features (Settings › Privacy). Apple asks for
-  consent to collect usage data even when it's anonymous (guideline 5.1.1(ii)), and an easy way to take it back.
+- **Which features you use is off until you turn it on** (Settings › Privacy). Apple asks for consent to collect
+  usage data even when it's anonymous (guideline 5.1.1(ii)), and an easy way to take it back.
+- **Which version you have isn't behind the switch.** The update check has to say it, and Apple doesn't call it
+  collecting when what's sent to answer a request isn't kept. We add one to the day's total and keep nothing
+  about the phone. Anything more in that check, such as the iPhone's model, would need the switch.
 - **Totals only, with no ID.** A random ID per install would allow retention and funnels, but it's also a
   person's trail, kept by someone else. The apps count for themselves which features a day had, so what's sent
   can't be joined up.

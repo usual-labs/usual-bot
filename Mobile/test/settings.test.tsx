@@ -124,7 +124,7 @@ it('changes the view, the theme and what chats show', async () => {
   await flip('Show posts from X', true)
 })
 
-it('shares nothing until you say so, then the version at once', async () => {
+it('shares nothing until you say so, then each day’s features once it’s over', async () => {
   const post = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 204 }))
   const counted = () => post.mock.calls.filter(([address]) => address === countsAddress).map(([, options]) => JSON.parse(String(options?.body)) as object)
   await open('Privacy')
@@ -133,7 +133,12 @@ it('shares nothing until you say so, then the version at once', async () => {
   await act(async () => usage.seen())
   expect(counted()).toEqual([])
   await flip('Share anonymous usage', true)
-  expect(counted()).toEqual([{ app: 'iphone', version: 'installed' }])
+  watch('used', { feature: 'call' })
+  expect(counted()).toEqual([])
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  localStorage.setItem('usual-bot.usage', JSON.stringify({ days: { [yesterday]: ['call'] } }))
+  await act(async () => usage.seen())
+  expect(counted()).toEqual([{ app: 'iphone', days: [{ day: yesterday, features: ['call'] }] }])
   await flip('Share anonymous usage', false)
   expect(localStorage.getItem('usual-bot.usage')).toBeNull()
   await pressText('What’s Shared')

@@ -9,7 +9,7 @@ service isn't involved.
 them already or there are none for it. `/files/…` holds the code and pictures, named by their
 contents, so a phone downloads only what changed. The app sends a random install ID, as Expo's
 client does; the Worker doesn't read, keep or log it. What it keeps is which versions were stopped, and
-daily totals from people who share usage (below).
+daily totals (below).
 
 ## Publish
 
@@ -52,23 +52,32 @@ starts. To offer a stopped version again, publish it again.
   (`src/access.js`), so the page is shut when Access is missing. It's for the members of the Cloudflare
   account.
 
-## What apps share
+## Who's on what
+
+An update check says which version is running, as this service has to know what's newer. The first
+check of a day also says it's the first, and a new version that didn't start is said once
+(`Mobile/src/versionCount.ts`). That adds one to a total in D1: a row per day and version, and
+nothing about the phone. It isn't part of the switch below, because nothing leaves the phone for it
+that a check doesn't need, and nothing is kept that's the phone's. Settings › Privacy says so.
+
+Only iPhones: the Mac app doesn't look for updates yet.
+
+## Which features are used
 
 Settings › Privacy › Share anonymous usage is off until someone turns it on, on iPhone and Mac. The
-self-hosted web client has no such setting and sends nothing. While it's on, an app says once a day which version it
-has and which features were used, to `POST /count`. `Web/shared/usage.ts` is everything it can say.
+self-hosted web client has no such setting and sends nothing. While it's on, an app says once a day which
+features were used on days that are over, to `POST /count`. `Web/shared/usage.ts` is everything it can say.
 
-- **Only totals are kept** ("27 December, iPhone, Dictation: 14 apps"), a row per day in D1. A count has no ID, not even a
+- **Only totals are kept** ("27 December, iPhone, Dictation: 14 apps"). A count has no ID, not even a
   random one, and the address it came from is used only to refuse a flood. So nobody can be followed from one
   day to the next, and there are no funnels and no retention to look at.
-- **Version totals stay here**, for `/versions`. They count only people who share, so they show a
-  share of everyone and not how many there are.
-- **Feature totals go on to PostHog** every six hours, for days that are over: `app_used` and
-  `feature_used`, one event per total, with the number in `apps`. Sum that; the number of events says
-  nothing. Apps never talk to PostHog. Until there's a `POSTHOG_KEY`, totals wait in D1.
-- **Anyone can send made-up counts**, as with any open counter: it's a guide, not an audit. The limit
-  for one address is loose, too: Cloudflare refused 49 of 60 sent over one connection, and none of 80 sent
-  over a new one each.
+- **They go on to PostHog** every six hours: `app_used` and `feature_used`, one event per total, with
+  the number in `apps`. Sum that; the number of events says nothing. Apps never talk to PostHog. Until
+  there's a `POSTHOG_KEY`, totals wait in D1.
+
+**Anyone can send made-up counts** of both kinds, as with any open counter: it's a guide, not an audit. The
+limit, 10 a minute for one address, is loose: Cloudflare refused 49 of 60 sent over one connection, and none
+of 80 sent over a new one each.
 
 Tests: `node --test Services/app-updates/test/*.test.mjs`, from the top of the repository.
 

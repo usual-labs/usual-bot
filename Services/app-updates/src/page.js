@@ -5,43 +5,34 @@ import { everyVersion } from './installs.js'
 import { style } from './style.js'
 import { text } from './words.js'
 
-const nouns = { iphone: (count) => (count === 1 ? 'iPhone' : 'iPhones'), mac: (count) => (count === 1 ? 'Mac' : 'Macs') }
+const noun = (count) => (count === 1 ? 'iPhone' : 'iPhones')
 
-/** `rows` are this app's totals for `days`, and `when` writes a time where the person looking is. */
-export function versionsHTML({ app, installs, stops, days, rows, when, problem }) {
-  const noun = nouns[app]
-  const versions = app === 'iphone' ? phoneVersions(installs, when) : macVersions(rows)
+/** `rows` are the totals for `days`, and `when` writes a time where the person looking is. */
+export function versionsHTML({ installs, stops, days, rows, when, problem }) {
+  const versions = everyone(installs, when)
   const today = rows.filter(({ day }) => day === days.at(-1))
-  const parts = { app, installs, stops, days, rows, when, noun, versions, today, all: today.reduce((sum, { apps }) => sum + apps, 0) }
-  const address = (change) => `/versions?${new URLSearchParams({ app, days: String(days.length), ...change })}`
-  const tab = (value, words) => `<a href="${text(address({ app: value }))}"${value === app ? ' aria-current="page"' : ''}>${words}</a>`
-  const span = (length) => `<a href="${text(address({ days: String(length) }))}"${length === days.length ? ' aria-current="true"' : ''}>${length} days</a>`
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Versions · Usual Bot</title><link rel="icon" href="${icon}"><style>${style}</style></head><body>
-<header><img src="${icon}" alt="" width="28" height="28"><h1>Versions</h1><nav class="choice" aria-label="App">${tab('iphone', 'iPhone')}${tab('mac', 'Mac')}</nav></header>
+  const parts = { installs, stops, days, rows, when, noun, versions, today, all: today.reduce((sum, { apps }) => sum + apps, 0) }
+  const span = (length) => `<a href="/versions?days=${length}"${length === days.length ? ' aria-current="true"' : ''}>${length} days</a>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>iPhone versions · Usual Bot</title><link rel="icon" href="${icon}"><style>${style}</style></head><body>
+<header><img src="${icon}" alt="" width="28" height="28"><h1>iPhone versions</h1></header>
 <main>${problem ? `<p class="problem" role="alert">${text(problem)}</p>` : ''}
-${app === 'iphone' ? newestCard(parts) : macCard(parts)}
+${newestCard(parts)}
 <section class="panel"><div class="title"><h2>Who’s on what</h2><nav class="choice small" aria-label="Period">${span(14)}${span(30)}</nav></div>
-${rows.some(({ apps }) => apps > 0) ? chart({ ...parts, stopped: stops }) : `<div class="empty"><p>Nothing counted yet</p><small>An ${app === 'iphone' ? 'iPhone' : 'app'} shows up here once its owner turns on Share Anonymous Usage in Settings › Privacy.</small></div>`}
+${rows.some(({ apps }) => apps > 0) ? chart({ ...parts, stopped: stops }) : `<div class="empty"><p>Nothing counted yet</p><small>An iPhone counts the next time it looks for updates.</small></div>`}
 </section>
 ${history(parts)}
-${app === 'iphone' ? olderInstalls(parts) : ''}
-<footer>Counted once a day, only for people who share anonymous usage. Days are in UTC.</footer></main></body></html>`
+${olderInstalls(parts)}
+<footer>Each iPhone counts once a day, when it looks for updates. Days are in UTC.</footer></main></body></html>`
 }
 
-function phoneVersions(installs, when) {
+function everyone(installs, when) {
   return [...everyVersion(installs).map((version) => ({ ...version, label: when(version.at) })), { id: 'installed', label: 'As installed', words: 'No update since the app was installed', at: null }]
-}
-
-/** The Mac app isn't published from here: its versions are the ones that were counted. */
-function macVersions(rows) {
-  const names = [...new Set(rows.map(({ version }) => version))].filter((name) => name !== 'other')
-  return names.sort((a, b) => b.localeCompare(a, 'en', { numeric: true })).map((id) => ({ id, label: id, words: '', at: null }))
 }
 
 const counted = (rows, id) => rows.filter(({ version }) => version === id).reduce((sum, { apps, failed }) => ({ apps: sum.apps + apps, failed: sum.failed + failed }), { apps: 0, failed: 0 })
 const figure = (name, value, note, tone = '') => `<div><dt>${name}</dt><dd class="${tone}">${value}<small>${note}</small></dd></div>`
 
-function newestCard({ installs, stops, rows, today, all, when, noun }) {
+function newestCard({ installs, stops, rows, today, all, when }) {
   const [install] = installs
   if (!install) return '<section class="panel empty"><p>Nothing is published yet</p><small>Run <code>pnpm publish-update</code> in Mobile/.</small></section>'
   const { newest, back, runtime } = install
@@ -58,14 +49,6 @@ ${isStopped ? `<p class="told">Nobody else gets it. ${goesBack(back, when)} To o
 </section>${isStopped ? '' : stopQuestion(newest, back, when)}`
 }
 
-function macCard({ all, versions, noun, today }) {
-  const [newest] = versions
-  if (!newest) return '<section class="panel empty"><p>No Mac version counted yet</p><small>The Mac app doesn’t fetch its own updates yet, so there’s nothing to stop here.</small></section>'
-  const { apps } = counted(today, newest.id)
-  return `<section class="panel newest"><div class="top"><div><p class="state">Newest counted</p><h2>${text(newest.label)}</h2><p class="meta">The Mac app doesn’t fetch its own updates yet, so there’s nothing to stop here.</p></div></div>
-<dl>${figure('Counted today', all, noun(all))}${figure('On this version', all === 0 ? '–' : `${Math.round((apps / all) * 100)}%`, all === 0 ? 'of today’s' : `${apps} ${noun(apps)}`)}</dl></section>`
-}
-
 const goesBack = (back, when) => (back ? `iPhones that have it go back to the one from ${when(back.at)}, the next time the app is open and nobody is using it.` : 'iPhones that have it keep it until you publish a fix: there’s no version before it for this install.')
 const stopButton = ({ id }) => `<button type="button" class="stop" popovertarget="stop-${text(id)}">Stop…</button>`
 const stopQuestion = ({ id, words }, back, when) => `<div popover id="stop-${text(id)}" role="dialog" aria-labelledby="ask-${text(id)}" class="question"><h2 id="ask-${text(id)}">Stop This Version?</h2>
@@ -73,8 +56,8 @@ const stopQuestion = ({ id, words }, back, when) => `<div popover id="stop-${tex
 <form method="post" action="/versions/stop"><input type="hidden" name="id" value="${text(id)}"><button type="button" popovertarget="stop-${text(id)}" popovertargetaction="hide">Cancel</button><button class="sure">Stop Version</button></form></div>`
 
 /** Every version, newest first: what became of it, who has it today and whether it started. */
-function history({ app, installs, versions, stops, rows, today, all, noun }) {
-  const newest = new Set(app === 'iphone' ? installs.slice(0, 1).map((install) => install.newest.id) : versions.slice(0, 1).map(({ id }) => id))
+function history({ installs, versions, stops, rows, today, all }) {
+  const newest = installs[0]?.newest.id
   const inUse = (id) => rows.some(({ version, apps }) => version === id && apps > 0)
   // Older installs' own are below; those still in use belong here too.
   const own = new Set(installs.slice(0, 1).flatMap((install) => [install.newest, ...install.past]).map(({ id }) => id))
@@ -84,7 +67,7 @@ function history({ app, installs, versions, stops, rows, today, all, noun }) {
     const { apps } = counted(today, id)
     const { failed } = counted(rows, id)
     const share = all === 0 ? 0 : Math.round((apps / all) * 100)
-    const state = stops.has(id) ? ['stopped', 'Stopped'] : newest.has(id) ? ['live', app === 'iphone' ? 'Live' : 'Newest'] : ['', id === 'installed' ? '' : 'Replaced']
+    const state = stops.has(id) ? ['stopped', 'Stopped'] : id === newest ? ['live', 'Live'] : ['', id === 'installed' ? '' : 'Replaced']
     return `<li><div class="name"><b>${text(words || label)}</b><small>${words ? text(label) : ''}</small></div>
 ${all === 0 ? '<div></div>' : `<div class="share" role="img" aria-label="${share}% today, ${apps} ${noun(apps)}"><span><i style="width:${share}%"></i></span><em>${share}%</em></div>`}
 <p class="fails${failed > 0 ? ' bad' : ''}">${failed > 0 ? `${failed} didn’t start` : ''}</p><p class="tag ${state[0]}">${state[1]}</p></li>`

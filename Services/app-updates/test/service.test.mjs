@@ -20,7 +20,7 @@ function set({ published = { ...write(newer), back: write(back), past: [{ id: 'a
   const DB = database()
   const env = { ASSETS: { fetch: async (url) => (files[url.pathname] ? Response.json(files[url.pathname]) : new Response(null, { status: 404 })) }, DB }
   const phone = async (current) => {
-    const answer = await service.fetch(new Request(`${origin}/manifest`, { headers: { 'expo-platform': 'ios', 'expo-runtime-version': 'build-1', ...(current && { 'expo-current-update-id': current }) } }), env)
+    const answer = await service.fetch(new Request(`${origin}/manifest`, { headers: { 'expo-platform': 'ios', 'expo-runtime-version': 'build-1', ...(current && { 'expo-current-update-id': current }) } }), env, { waitUntil() {} })
     return answer.status === 204 ? null : { id: JSON.parse(await answer.text()).id, signature: answer.headers.get('expo-signature') }
   }
   const press = (id, from = origin) => versionsPage(new Request(`${origin}/versions/stop`, { method: 'POST', headers: { origin: from }, body: new URLSearchParams({ id }) }), env, async () => true)

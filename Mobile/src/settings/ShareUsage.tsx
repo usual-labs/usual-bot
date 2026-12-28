@@ -9,7 +9,7 @@ export function ShareUsage() {
   const { push } = usePages()
   const [isOn, setOn] = useState(usage.isOn)
   return (
-    <Group title={usageWords.title}>
+    <Group title={usageWords.title} footer="Checking for updates tells our service which version you have, whether this is on or not. It keeps how many iPhones are on each version, and nothing about yours.">
       <Toggle
         label={usageWords.label}
         detail={usageWords.note}
@@ -30,7 +30,6 @@ const sharedPage: Page = {
   render: () => (
     <PageScroll>
       <Group title="Once a Day" footer={usageWords.goes}>
-        <Note tone="ink">{usageWords.version}</Note>
         <Note tone="ink">{usageWords.used}</Note>
       </Group>
       <Group title="Features" footer={usageWords.never}>

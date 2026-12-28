@@ -1,8 +1,7 @@
 /** What the service adds up, what it turns away, and what PostHog gets. */
 import assert from 'node:assert/strict'
-import { afterEach, describe, it } from 'node:test'
-import { count } from '../src/counts.js'
-import { sendFeatures } from '../src/features.js'
+import { afterEach, describe, it, mock } from 'node:test'
+import { countFeatures, sendFeatures } from '../src/features.js'
 import service from '../src/index.js'
 import { versionsPage } from '../src/versions.js'
 import { database } from './database.mjs'
@@ -24,9 +23,19 @@ function set({ isTooMany = false, key = 'phc_test' } = {}) {
     POSTHOG_HOST: 'https://posthog.example.com',
     POSTHOG_KEY: key
   }
-  const post = async (body, now = noon) => (await count(new Request(`${origin}/count`, { method: 'POST', headers: { 'cf-connecting-ip': '100.101.102.103' }, body: typeof body === 'string' ? body : JSON.stringify(body) }), env, now)).status
+  const from = { 'cf-connecting-ip': '100.101.102.103' }
+  /** A phone looking for updates. `says` is what it adds to be counted. */
+  const check = async (says, now = noon, headers = {}) => {
+    const later = []
+    mock.timers.enable({ apis: ['Date'], now })
+    const answer = await service.fetch(new Request(`${origin}/manifest`, { headers: { ...from, 'expo-platform': 'ios', 'expo-runtime-version': 'build-1', ...(says && { 'expo-extra-params': says }), ...headers } }), env, { waitUntil: (work) => later.push(work) })
+    await Promise.all(later)
+    mock.timers.reset()
+    return answer.status
+  }
+  const post = async (body, now = noon) => (await countFeatures(new Request(`${origin}/count`, { method: 'POST', headers: from, body: typeof body === 'string' ? body : JSON.stringify(body) }), env, now)).status
   const look = async (path = '/versions', now = noon) => (await versionsPage(new Request(origin + path), env, async () => true, now)).text()
-  return { env, post, look, asked, counts: () => env.DB.rows('counts'), waiting: () => env.DB.rows('waiting') }
+  return { env, check, post, look, asked, counts: () => env.DB.rows('counts'), waiting: () => env.DB.rows('waiting') }
 }
 
 const realFetch = globalThis.fetch
@@ -35,72 +44,81 @@ afterEach(() => {
 })
 
 describe('versions', () => {
-  it('are one number for each day, app and version', async () => {
-    const { post, counts } = set()
-    for (const body of [{ app: 'iphone', version: 'new' }, { app: 'iphone', version: 'new' }, { app: 'iphone', version: 'installed' }, { app: 'mac', version: '1.4.0' }]) assert.equal(await post(body), 204)
-    await post({ app: 'iphone', version: 'new' }, noon + 86_400_000)
+  it('are one number for each day and version, from the first check a phone makes that day', async () => {
+    const { check, counts } = set()
+    for (const says of ['count="new"', 'count="new"', 'count="installed"', undefined, '']) assert.equal(await check(says), 200)
+    await check('count="new"', noon + 86_400_000)
     assert.deepEqual(counts(), [
       { day: '2026-12-28', app: 'iphone', version: 'installed', apps: 1, failed: 0 },
       { day: '2026-12-28', app: 'iphone', version: 'new', apps: 2, failed: 0 },
-      { day: '2026-12-28', app: 'mac', version: '1.4.0', apps: 1, failed: 0 },
       { day: '2026-12-29', app: 'iphone', version: 'new', apps: 1, failed: 0 }
     ])
   })
 
-  it('count an app once when it changes over during the day', async () => {
-    const { post, counts } = set()
-    await post({ app: 'iphone', version: 'old' })
-    await post({ app: 'iphone', version: 'old' })
-    await post({ app: 'iphone', version: 'new', was: 'old' })
+  it('count a phone once when it changes over during the day', async () => {
+    const { check, counts } = set()
+    await check('count="old"')
+    await check('count="old"')
+    await check('count="new", was="old"')
     assert.deepEqual(counts().map(({ version, apps }) => [version, apps]), [['new', 1], ['old', 1]])
     // More taken away than was ever there.
-    await post({ app: 'iphone', version: 'new', was: 'installed' })
+    await check('was="installed",count="new"')
     assert.deepEqual(counts().map(({ version, apps }) => [version, apps]), [['installed', 0], ['new', 2], ['old', 1]])
   })
 
   it('that didn’t start are counted apart', async () => {
-    const { post, counts } = set()
-    await post({ app: 'iphone', version: 'old', failed: 'new' })
-    assert.deepEqual(counts().map(({ version, apps, failed }) => [version, apps, failed]), [['new', 0, 1], ['old', 1, 0]])
+    const { check, counts } = set()
+    await check('count="old", failed="new"')
+    await check('failed="new"')
+    assert.deepEqual(counts().map(({ version, apps, failed }) => [version, apps, failed]), [['new', 0, 2], ['old', 1, 0]])
   })
 
   it('nobody published are “other”: no words of a stranger’s are kept', async () => {
-    const { post, counts } = set()
-    await post({ app: 'iphone', version: '<b>hello</b>' })
-    await post({ app: 'mac', version: 'someone@example.com' })
-    assert.deepEqual(counts().map(({ app, version }) => [app, version]), [['iphone', 'other'], ['mac', 'other']])
+    const { check, counts } = set()
+    for (const says of ['count="somebody"', 'count="<b>hello</b>"', 'account="new"', 'was="new"', `count="${'x'.repeat(65)}"`]) await check(says)
+    assert.deepEqual(counts().map(({ version, apps }) => [version, apps]), [['other', 1]])
+  })
+
+  it('never keep a phone from its update', async () => {
+    const { env, check, counts, asked } = set({ isTooMany: true })
+    assert.equal(await check('count="new"'), 200)
+    assert.deepEqual([asked, counts()], [['100.101.102.103'], []])
+    const warned = mock.method(console, 'warn', () => {})
+    env.COUNTS.limit = async () => Promise.reject(new Error('out of order'))
+    assert.equal(await check('count="new"'), 200)
+    assert.equal(warned.mock.callCount(), 1)
+    warned.mock.restore()
   })
 })
 
 describe('what isn’t from an app', () => {
   it('is turned away, and nothing is kept', async () => {
-    const { env, post, counts, waiting } = set()
+    const { env, post, waiting } = set()
     const day = '2026-12-27'
     const refused = [
       'hello',
       'null',
       '[]',
-      { app: 'android', version: 'new' },
-      { app: 'iphone', version: 3 },
-      { app: 'iphone', version: 'x'.repeat(65) },
+      { app: 'android', days: [{ day, features: ['call'] }] },
+      { app: 'iphone' },
       { app: 'iphone', days: {} },
+      { app: 'iphone', days: [] },
       { app: 'iphone', days: [{ day: '2026-12-28', features: ['call'] }] },
       { app: 'iphone', days: [{ day: '2025-12-27', features: ['call'] }] },
       { app: 'iphone', days: [{ day: 'yesterday', features: [] }] },
       { app: 'iphone', days: [{ day, features: 'call' }] },
       { app: 'iphone', days: Array.from({ length: 8 }, () => ({ day, features: [] })) },
-      { app: 'iphone', version: 'new', more: 'x'.repeat(4000) }
+      { app: 'iphone', days: [{ day, features: [] }], more: 'x'.repeat(4000) }
     ]
     for (const body of refused) assert.equal(await post(body), 400, JSON.stringify(body).slice(0, 80))
-    assert.equal((await count(new Request(`${origin}/count`), env, noon)).status, 405)
-    assert.deepEqual([...counts(), ...waiting()], [])
+    assert.equal((await countFeatures(new Request(`${origin}/count`), env, noon)).status, 405)
+    assert.deepEqual(waiting(), [])
   })
 
   it('is slowed down by where it comes from, which isn’t kept', async () => {
-    const { post, counts, asked } = set({ isTooMany: true })
-    assert.equal(await post({ app: 'iphone', version: 'new' }), 429)
-    assert.deepEqual(asked, ['100.101.102.103'])
-    assert.deepEqual(counts(), [])
+    const { post, waiting, asked } = set({ isTooMany: true })
+    assert.equal(await post({ app: 'iphone', days: [{ day: '2026-12-27', features: ['call'] }] }), 429)
+    assert.deepEqual([asked, waiting()], [['100.101.102.103'], []])
   })
 })
 
@@ -109,8 +127,8 @@ describe('features', () => {
 
   it('reach PostHog as totals: no app, no time, no address', async () => {
     const { env, post, waiting } = set()
-    await post({ app: 'iphone', version: 'new', days })
-    await post({ app: 'iphone', version: 'new', days: [{ day: '2026-12-27', features: ['call'] }] })
+    await post({ app: 'iphone', days })
+    await post({ app: 'iphone', days: [{ day: '2026-12-27', features: ['call'] }] })
     assert.deepEqual(waiting().map(({ feature, apps }) => [feature, apps]), [['app', 2], ['call', 2], ['dictation', 1]])
     const sent = []
     globalThis.fetch = async (url, { body, headers }) => {
@@ -148,25 +166,19 @@ describe('features', () => {
 })
 
 describe('the charts', () => {
-  it('show who’s on what, by day and by app', async () => {
-    const { post, look } = set()
-    for (const body of [{ app: 'iphone', version: 'old' }, { app: 'iphone', version: 'new' }, { app: 'iphone', version: 'new' }, { app: 'iphone', version: 'new', failed: 'new' }, { app: 'mac', version: '1.4.0' }]) await post(body)
-    const phone = await look()
-    assert.match(phone, /<dd class="">4<small>iPhones<\/small>/)
-    assert.match(phone, /<dd class="">75%<small>3 iPhones<\/small>/)
-    assert.match(phone, /<dd class="bad">1<small>iPhone so far<\/small>/)
-    assert.match(phone, /aria-label="28 Dec: 4 iPhones\. 28 Dec, 09:00: 75%, 26 Dec, 09:00: 25%"/)
-    assert.match(phone, /aria-label="27 Dec: nothing counted"/)
-    assert.doesNotMatch(phone, /1\.4\.0/)
-    const mac = await look('/versions?app=mac&days=30')
-    assert.match(mac, /<h2>1\.4\.0<\/h2>/)
-    assert.equal(mac.match(/<li tabindex="0"/g).length, 30)
-    assert.doesNotMatch(mac, /<form/)
+  it('show who’s on what, by day', async () => {
+    const { check, look } = set()
+    for (const says of ['count="old"', 'count="new"', 'count="new"', 'count="new", failed="new"']) await check(says)
+    const page = await look()
+    assert.match(page, /<dd class="">4<small>iPhones<\/small>/)
+    assert.match(page, /<dd class="">75%<small>3 iPhones<\/small>/)
+    assert.match(page, /<dd class="bad">1<small>iPhone so far<\/small>/)
+    assert.match(page, /aria-label="28 Dec: 4 iPhones\. 28 Dec, 09:00: 75%, 26 Dec, 09:00: 25%"/)
+    assert.match(page, /aria-label="27 Dec: nothing counted"/)
+    assert.equal((await look('/versions?days=30')).match(/<li tabindex="0"/g).length, 30)
   })
 
   it('say so before anyone is counted', async () => {
-    const { look } = set()
-    assert.match(await look(), /Nothing counted yet/)
-    assert.match(await look('/versions?app=mac'), /No Mac version counted yet/)
+    assert.match(await set().look(), /Nothing counted yet/)
   })
 })

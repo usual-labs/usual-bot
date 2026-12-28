@@ -12,15 +12,19 @@ import { navigation } from './navigation'
 import { idleSeconds } from './phone/idle'
 import { type Theme, useTheme } from './theme'
 import { hasFailedUpdate, noteWaiting, returnedTo } from './updateOutcome'
+import { counting } from './versionCount'
 
 /** Off in a build that loads its screens from your Mac. */
 const isOn = Updates.isEnabled && !__DEV__
 
+let isLooking = false
+
 async function look() {
-  if (!isOn) return
+  if (!isOn || isLooking) return
+  isLooking = true
   const ms = stopwatch()
   try {
-    const found = await Updates.checkForUpdateAsync()
+    const found = await counting(() => Updates.checkForUpdateAsync())
     // `updatePreviouslyFailed`: it's there, and Expo won't try it on this phone again.
     watch('update.looked', { ms: ms(), found: found.isAvailable, why: 'reason' in found && found.reason !== Updates.UpdateCheckResultNotAvailableReason.NO_UPDATE_AVAILABLE_ON_SERVER ? found.reason : null })
     if (!found.isAvailable) return
@@ -31,6 +35,8 @@ async function look() {
   } catch (error) {
     // No network, or our server is out of reach: the next time you open the app tries again.
     watch('update.failed', { ms: ms(), words: safeWords(error) })
+  } finally {
+    isLooking = false
   }
 }
 

@@ -11,10 +11,9 @@ let sent: UsageCount[] = []
 let isReachable = true
 
 /** The app as it starts: what it keeps is there from the launch before. */
-const launch = (version = 'one') =>
+const launch = () =>
   new UsageCounter({
     app: 'iphone',
-    version,
     store: { read: () => kept, write: (text) => (kept = text) },
     send: async (count) => isReachable && sent.push(structuredClone(count)) > 0,
     now: () => now
@@ -32,56 +31,38 @@ describe('Share Anonymous Usage', () => {
   it('keeps and sends nothing while it’s off', async () => {
     const counter = launch()
     use(counter, 'call')
-    counter.didNotStart('two')
     await counter.seen()
     expect([kept, sent, counter.isOn]).toEqual([null, [], false])
   })
 
-  it('counts the version once a day, and each day’s features once it’s over', async () => {
+  it('sends a day’s features once it’s over, and only then', async () => {
     launch().turn(true)
-    await Promise.resolve()
     const counter = launch()
     for (const feature of ['call', 'dictation', 'call', 'something else']) use(counter, feature)
     await counter.seen()
-    expect(sent).toEqual([{ app: 'iphone', version: 'one' }])
+    expect(sent).toEqual([])
     now += dayMs
     await launch().seen()
     await launch().seen()
-    expect(sent.slice(1)).toEqual([{ app: 'iphone', version: 'one', days: [{ day: '2026-12-27', features: ['call', 'dictation'] }] }])
+    expect(sent).toEqual([{ app: 'iphone', days: [{ day: '2026-12-27', features: ['call', 'dictation'] }] }])
   })
 
   it('says a day it was only opened too', async () => {
     launch().turn(true)
-    await Promise.resolve()
     now += dayMs
     await launch().seen()
-    expect(sent[1].days).toEqual([{ day: '2026-12-27', features: [] }])
+    expect(sent).toEqual([{ app: 'iphone', days: [{ day: '2026-12-27', features: [] }] }])
   })
 
   it('counts an app left open over midnight when it’s used', async () => {
     const counter = launch()
     counter.turn(true)
-    await Promise.resolve()
     now += dayMs
     use(counter, 'message')
     await Promise.resolve()
-    expect(sent.map(({ version, days }) => [version, days?.length])).toEqual([['one', undefined], ['one', 1]])
+    expect(sent.map(({ days }) => days.length)).toEqual([1])
     // Today's, for tomorrow.
     expect(JSON.parse(kept!).days).toEqual({ '2026-12-28': ['message'] })
-  })
-
-  it('moves over to the new version, and says when one didn’t start', async () => {
-    launch('one').turn(true)
-    await Promise.resolve()
-    await launch('two').seen()
-    const back = launch('one')
-    back.didNotStart('two')
-    await back.seen()
-    await launch('one').seen()
-    expect(sent.slice(1)).toEqual([
-      { app: 'iphone', version: 'two', was: 'one' },
-      { app: 'iphone', version: 'one', was: 'two', failed: 'two' }
-    ])
   })
 
   it('tries again when nothing got through, for a week at most', async () => {
@@ -94,16 +75,17 @@ describe('Share Anonymous Usage', () => {
     isReachable = true
     await launch().seen()
     expect(sent).toHaveLength(1)
-    expect(sent[0].days?.map(({ day }) => day)).toEqual(['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'])
+    expect(sent[0].days.map(({ day }) => day)).toEqual(['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'])
     expect(Object.keys(JSON.parse(kept!).days)).toEqual(['2027-01-05'])
   })
 
   it('forgets everything when you turn it off, even mid-send', async () => {
     const counter = launch()
     counter.turn(true)
+    now += dayMs
+    const sending = counter.seen()
     counter.turn(false)
-    await Promise.resolve()
-    await Promise.resolve()
+    await sending
     expect([kept, counter.isOn]).toEqual([null, false])
   })
 
