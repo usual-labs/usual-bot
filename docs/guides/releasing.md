@@ -29,7 +29,8 @@ are retired: they couldn't carry push without hand-made Developer ID profiles.
    its **Beta App Description** should say that Usual Bot isn't made by, affiliated with or
    endorsed by Nous Research, the makers of Hermes Agent.
 6. The **update check** at `bot.usual.dev`, which tells TestFlight builds that a newer one is out:
-   deploy [`Services/updates`](../../Services/updates/README.md) with an App Store Connect key. Its
+   deploy [`Services/updates`](../../Services/updates/README.md) with an App Store Connect key. It also
+   gives the React Native app its screens, so deploy it only from the Mac that publishes those. Its
    `BETA_GROUP` names the external group, so the app offers only builds that passed beta review.
 7. **Usual Bot for the web's image.** The [Web image workflow](../../.github/workflows/web-image.yml)
    publishes `ghcr.io/usual-labs/usual-bot-web` with the workflow's own token; nothing to set up

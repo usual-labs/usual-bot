@@ -1,9 +1,15 @@
 name = "usual-bot-updates"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
-# The address built into TestFlight builds (USUAL_UPDATES_URL_YES in Config/Shared.xcconfig).
-routes = [{ pattern = "bot.usual.dev", custom_domain = true }]
+# Built into the apps: bot.usual.dev in TestFlight builds (USUAL_UPDATES_URL_YES in
+# Config/Shared.xcconfig) and web images (Web/server/config.ts), updates.usual.dev in the React Native
+# app (`updates.url` in Mobile/app.json). Both answer everything.
+routes = [
+  { pattern = "bot.usual.dev", custom_domain = true },
+  { pattern = "updates.usual.dev", custom_domain = true },
+]
 workers_dev = false
+preview_urls = false
 # When your Wrangler login sees several accounts, set CLOUDFLARE_ACCOUNT_ID to the one that holds
 # this service.
 
@@ -14,3 +20,30 @@ BUNDLE_ID = "labs.usual.UsualBot"
 # The external group's name: the app offers only builds given to it that passed beta review. Empty:
 # the newest processed build, which internal testers get.
 BETA_GROUP = "Beta Testers"
+# Not secrets: which Cloudflare Access application stands before `/versions`. While either is empty,
+# nobody can open it.
+ACCESS_TEAM = "usual-labs.cloudflareaccess.com"
+ACCESS_AUD = "0b914063c8ee033c3085a10ceef702777b3ef710dbfdcd867d6dfd9ad465732d"
+
+# The versions someone stopped, and daily totals (schema.sql).
+[[d1_databases]]
+binding = "DB"
+database_name = "usual-bot-updates"
+database_id = "cc3509b3-dfbe-463a-8016-60cdfa45583f"
+
+# None. Left out, Cloudflare would keep a timer an earlier version had.
+[triggers]
+crons = []
+
+# How often one address may send counts: an app needs one a day.
+[[ratelimits]]
+name = "COUNTS"
+namespace_id = "7301"
+simple = { limit = 10, period = 60 }
+
+# The new screens themselves, made by `pnpm publish-update` in Mobile/, which also deploys. Not in the
+# repository, so Wrangler refuses to deploy from a checkout without them.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/manifest", "/manifests/*", "/versions", "/versions/*", "/v1/*"]

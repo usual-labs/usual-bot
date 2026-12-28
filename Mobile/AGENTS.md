@@ -22,7 +22,7 @@ moving over from today's app.
   (`src/trials/look.ts`), so a screen can be photographed without a tap and without reaching a real
   gateway. An app that's already open must be started again.
 - `pnpm publish-update` sends the screens as they are to phones that have the app
-  ([Services/app-updates](../Services/app-updates/README.md)). A new package with native code, or a
+  ([Services/updates](../Services/updates/README.md)). A new package with native code, or a
   change to `app.json`, needs an install first: the app takes only screens made for its own build
   (`fingerprint.config.js`).
 
@@ -49,7 +49,7 @@ moving over from today's app.
 - **The app only works upright**, unlike today's, which turns with the iPhone: the maintainer's choice.
 - **A stopped version goes away by itself**, without asking, in the first quiet moment on the list of chats:
   someone found it broken. What comes back was signed when the stopped one was published, so the page that
-  stops it needs no key ([Services/app-updates](../Services/app-updates/README.md)).
+  stops it needs no key ([Services/updates](../Services/updates/README.md)).
 - **It has its own bundle ID** (`labs.usual.UsualBot.trial`), so it installs beside Usual Bot.
 - **`ios/` isn't committed.** `expo prebuild` makes it from `app.json`.
 - **An answer typed on a notification is kept on the phone before anything is sent** (`answers.ts`), in

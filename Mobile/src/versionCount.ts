@@ -1,5 +1,5 @@
 /**
- * How many iPhones are on each version, for the page that can stop one (`Services/app-updates`). An
+ * How many iPhones are on each version, for the page that can stop one (`Services/updates`). An
  * update check says which version is running anyway, as our server has to know what's newer. The first
  * check of a day also says it's the first, so one phone is one in that day's total. There's no ID in it,
  * and our server keeps the total and nothing about the phone.

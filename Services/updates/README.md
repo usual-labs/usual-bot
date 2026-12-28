@@ -1,18 +1,32 @@
-# Usual update check
+# Usual Bot's updates
 
-A Cloudflare Worker at `bot.usual.dev` that tells TestFlight builds of Usual Bot which build is the
-latest, so the app can offer it. An app can't ask TestFlight that, so the Worker asks App Store
-Connect. It also tells official web images (`ghcr.io/usual-labs/usual-bot-web`) which image is the
-newest, from the container registry.
+One Cloudflare Worker for everything the apps ask about newer versions. It does two jobs:
 
-Only TestFlight builds (`USUAL_UPDATES = YES`, which `scripts/testflight.sh` sets) and official web
-images (`USUALBOT_UPDATES=1`, which the image workflow sets) ask. The request
-is a plain `GET` with nothing about the device or the person; the Worker stores nothing and logs
-only its own failures.
+- **Says which build is the newest,** for TestFlight builds and official web images. An app can't ask
+  TestFlight that, so the Worker asks App Store Connect, and the container registry for the web.
+- **Gives the React Native app its new screens** without an install, and has a page that can stop a bad
+  version.
 
-## API
+It answers at `bot.usual.dev` and `updates.usual.dev`, which are built into the apps. Both lead to the
+same code, so every address below works on both.
 
-`GET /v1/latest` answers:
+## Addresses
+
+| Address | Who asks | What for |
+|---|---|---|
+| `GET /v1/latest` | TestFlight builds, official web images | The newest build of each app |
+| `GET /manifest` | The React Native app | Whether there are newer screens |
+| `GET /files/<name>` | The React Native app | The code and pictures of those screens |
+| `GET /versions` | A maintainer, signed in | What's published, and who's on what |
+| `POST /versions/stop` | That page | Stops a version |
+
+Anything else answers 404, `Not found`.
+
+### `GET /v1/latest`
+
+Nothing is sent but the address. Only TestFlight builds (`USUAL_UPDATES = YES`, which
+`scripts/testflight.sh` sets) and official web images (`USUALBOT_UPDATES=1`, which the image workflow
+sets) ask.
 
 ```json
 {
@@ -23,43 +37,156 @@ only its own failures.
 }
 ```
 
-`app` is the app's Apple ID, which the app needs to open its page in TestFlight
-(`itms-beta://beta.itunes.apple.com/v1/app/<app>`). A platform with no build is `null`. Apple's
-answer is cached for an hour; when App Store Connect can't be reached it answers 502, cached for five
-minutes, and the app keeps what it knew.
+- `app` is the app's Apple ID, which the app needs to open its page in TestFlight
+  (`itms-beta://beta.itunes.apple.com/v1/app/<app>`).
+- `macos` and `ios` are `null` when there's no build. With `BETA_GROUP` set to an external group's name
+  in `wrangler.toml`, as it is, only builds given to that group that passed beta review are offered.
+  Internal testers then hear about those builds only. With it empty, it's the newest processed, unexpired
+  build.
+- `web` is the newest image tagged with a build number, and its version is the image's
+  `org.opencontainers.image.version` label. It's `null` before the first image, or when the registry
+  can't be reached; the apps' answer doesn't wait on it failing.
 
-`web` is the newest image tagged with a build number, and its version is the image's
-`org.opencontainers.image.version` label. It's `null` before the first image, or when the registry
-can't be reached; the apps' answer doesn't wait on it failing.
+The answer is cached for an hour. When App Store Connect can't be reached it's 502,
+`{ "error": "Couldn't reach App Store Connect." }`, cached for five minutes, and the app keeps what it
+knew. Anything but GET and HEAD is 405, `{ "error": "Use GET." }`.
 
-## Which builds
+### `GET /manifest`
 
-With `BETA_GROUP` empty, it's the newest processed, unexpired build: what internal testers can
-install. With `BETA_GROUP` set to an external group's name in `wrangler.toml`, as it is, only builds
-given to that group that passed beta review are offered. Internal testers then hear about those
-builds only.
+The app asks when it opens and each time it comes to the front, over the open
+[Expo Updates protocol](https://docs.expo.dev/technical-specs/expo-updates-1/). Expo's own service isn't
+involved. It's all in the request's headers:
+
+| Header | What it says |
+|---|---|
+| `expo-platform` | `ios` |
+| `expo-runtime-version` | The native build, a fingerprint of everything native in it |
+| `expo-current-update-id` | The version that's running |
+| `expo-extra-params` | Only on the first check of a day, or after a version didn't start: `count="<version>"`, `was="<version>"` when it was counted under another today, `failed="<version>"` |
+
+Expo's client sends more, such as a random install ID and, after a launch that failed, the first 1,024
+characters of the error. The Worker doesn't read, keep or log them.
+
+- **204, empty:** the app has the newest, or there's nothing for its native build.
+- **200:** the newest screens, or the way back when they were stopped. `expo-signature` holds the
+  signature, which the app checks against the certificate it was built with.
+
+  ```json
+  {
+    "id": "912da6d1-…",
+    "createdAt": "2026-12-28T16:53:19.462Z",
+    "runtimeVersion": "152ac3ea…",
+    "launchAsset": { "hash": "dqGW0t…", "key": "7e2230…", "contentType": "application/javascript", "url": "https://updates.usual.dev/files/76a196….js" },
+    "assets": [
+      { "hash": "LN_rjl…", "key": "7d4054…", "contentType": "image/png", "fileExtension": ".png", "url": "https://updates.usual.dev/files/2cdfeb….png" }
+    ],
+    "metadata": {},
+    "extra": {
+      "expoClient": { "name": "…" },
+      "made": { "commit": "69970fd7", "words": "Faster chat list" }
+    }
+  }
+  ```
+
+  `extra.expoClient` is `Mobile/app.json`. A way back also has `extra.returnsTo`, the IDs of the version it
+  goes back to and when that was made.
+- **400:** the platform or native build is missing or misshapen. **405:** not GET or HEAD.
+
+### `GET /files/<name>`
+
+The code and pictures, named by their contents (SHA-256), so a phone downloads only what changed. Kept
+for good by whoever downloads them. Cloudflare serves them without running the Worker.
+
+### `GET /versions`
+
+A web page: what's published, how many apps are on what for the last 14 days (`?days=30` for 30), and a
+Stop for each install's newest version. 404 for anyone Cloudflare Access didn't sign in.
+
+### `POST /versions/stop`
+
+Sends the form field `id`, the version to stop. 303 back to `/versions` when it's stopped, 409 with the page
+when that version isn't the newest any more, 403 when another site sent it, 404 when nobody is signed in.
+
+## Publish new screens
+
+From `Mobile/`, with Wrangler signed in to the account that holds the Worker (set
+`CLOUDFLARE_ACCOUNT_ID` if your login sees several):
+
+```sh
+pnpm publish-update            # --dry-run builds and signs, and publishes nothing
+pnpm publish-update --words="Faster chat list"   # what's new, in place of the last commit's words
+```
+
+**It deploys the whole Worker,** `/v1/latest` with it, as this checkout has it.
+
+- **The signing key** is at `~/.config/usual-bot/app-updates-key.pem`, or where
+  `USUALBOT_UPDATES_KEY` says, and never in the repository. The app holds its certificate
+  (`Mobile/certs/app-updates.pem`) and refuses anything else, so a break-in here can't put code on a
+  phone. Without the key, only a new install can change the app.
+- **`public/` is what's live**, made by the script and not committed. Publish and deploy from the Mac that
+  has it. Without it, `wrangler deploy` refuses. If it's an older copy, native builds missing from it stop
+  being offered anything (they keep the screens they have).
+- **To go back**, stop the version (below), or publish the older commit again. The app only ever moves
+  to a newer publish.
+- **New screens that fail before anything shows** are dropped by Expo, which starts the older ones and
+  doesn't try them again. The app says so in its log (`problem.update_failed`, with the update's first
+  eight characters) and in Settings. A failure after that is an ordinary crash: publish a fix.
+
+## Stop a version
+
+Press Stop at `updates.usual.dev/versions`. From then on nobody else gets it, and a phone that has it goes
+back to the version before by itself: the next time the app is open on its list of chats and nobody has
+touched it for a moment, or when it next starts. To offer a stopped version again, publish it again.
+
+- **The way back is signed when a version is published**, not when it's stopped: the version phones
+  have at that moment, over again, dated a second after the new one (`Mobile/scripts/back.mjs`). The page
+  has no key and only chooses between the two, so a break-in there can't put code on a phone either.
+- **The first version for an install has no way back.** Stopping it keeps it from other phones; those
+  that have it wait for a fix.
+- **Only iPhone screens.** An installed app can't be pulled back, and the Mac app doesn't fetch its own
+  updates yet.
+- **Who gets in** is Cloudflare Access's to say, and the Worker checks its signature again
+  (`src/access.js`), so the page is shut when Access is missing. It's for the members of the Cloudflare
+  account.
+
+## What it keeps
+
+Which versions were stopped, and how many iPhones were on each version each day: a row per day and
+version in D1 (`schema.sql`), and nothing about the phone. The foot of Settings says so
+(`Mobile/src/versionCount.ts`). Nothing at all is kept about a `/v1/latest`.
+
+**Anyone can send made-up counts,** as with any open counter: it's a guide, not an audit. The limit, 10 a
+minute for one address, is loose: Cloudflare refused 49 of 60 sent over one connection, and none of 80
+sent over a new one each.
 
 ## Set it up
 
 1. **A key.** An App Store Connect API key. It only reads apps and builds here, but holds whatever
    its role allows, so give it the least you can: a team key with the **Developer** role, or an
    individual key from a user limited to Usual Bot, as in
-   [Releasing](../../docs/guides/releasing.md#the-upload-key).
-2. **Secrets and deploy**, from this folder, with Wrangler signed in to the account that holds the
+   [Releasing](../../docs/guides/releasing.md#the-upload-key). A team key also needs `ASC_ISSUER_ID`, the
+   issuer ID at the top of App Store Connect's Team Keys page; an individual key leaves it unset.
+2. **Secrets and the database**, from this folder, with Wrangler signed in to the account that holds the
    Worker. `wrangler.toml` names no account, so if your login sees several, set
-   `CLOUDFLARE_ACCOUNT_ID` to that account's ID in your shell first. A team key also needs
-   `ASC_ISSUER_ID`, the issuer ID at the top of App Store Connect's Team Keys page; an individual
-   key leaves it unset.
+   `CLOUDFLARE_ACCOUNT_ID` to that account's ID in your shell first.
 
    ```sh
    npx wrangler@4 secret put ASC_KEY < ApiKey_XXXXXXXXXX.p8
    npx wrangler@4 secret put ASC_KEY_ID
    npx wrangler@4 secret put ASC_ISSUER_ID
-   npx wrangler@4 deploy
+   npx wrangler@4 d1 create usual-bot-updates     # put its database_id in wrangler.toml
+   npx wrangler@4 d1 execute usual-bot-updates --remote --file schema.sql
    ```
 
-3. **Check it:** `curl -s https://bot.usual.dev/v1/latest` shows the latest build numbers, which
+3. **The page:** in Zero Trust, make a self-hosted application for `<your address>/versions` with a policy
+   for whoever may stop a version, and put its team domain and audience tag in `wrangler.toml`.
+4. **Deploy:** `pnpm publish-update` in `Mobile/`, as above, or `npx wrangler@4 deploy` here once `public/`
+   is there. A fork that has only the SwiftUI apps makes an empty `public/`.
+5. **Check it:** `curl -s https://bot.usual.dev/v1/latest` shows the latest build numbers, which
    should match TestFlight.
 
-A fork with its own bundle ID sets `BUNDLE_ID` and the route, and its own address in
-`USUAL_UPDATES_URL_YES` (`Config/Shared.xcconfig`).
+A fork with its own bundle ID sets `BUNDLE_ID` and the routes, its own address in
+`USUAL_UPDATES_URL_YES` (`Config/Shared.xcconfig`) and `updates.url` in `Mobile/app.json`, and makes its
+own signing key: `npx expo-updates codesigning:generate`.
+
+Tests: `node --test Services/updates/test/*.test.mjs`, from the top of the repository.

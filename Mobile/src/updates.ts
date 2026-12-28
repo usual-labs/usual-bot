@@ -1,5 +1,5 @@
 /**
- * New screens without an install: the app asks our own Cloudflare Worker (`Services/app-updates`)
+ * New screens without an install: the app asks our own Cloudflare Worker (`Services/updates`)
  * when it opens and when you come back to it, gets what's new behind what you're doing, and asks to
  * change over (`UpdateScreen.tsx`). Put off, they're used the next time the app starts.
  */
@@ -46,7 +46,7 @@ export function useNewScreens(): string | null {
   return isUpdatePending ? (downloadedUpdate?.updateId ?? 'new') : null
 }
 
-/** Whether what's waiting is the version from before, because the newest was stopped (`Services/app-updates`). */
+/** Whether what's waiting is the version from before, because the newest was stopped (`Services/updates`). */
 export function useIsGoingBack(): boolean {
   return returnedTo(Updates.useUpdates().downloadedUpdate?.manifest) !== null
 }

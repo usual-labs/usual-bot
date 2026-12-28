@@ -1,7 +1,7 @@
 /**
  * Publishes the screens as they are now to every phone that has the app: `pnpm publish-update`.
  * Builds them, signs what tells the app about them, and puts both on our Cloudflare Worker
- * (Services/app-updates). `--dry-run` stops before anything leaves this Mac, and `--words="…"` says
+ * (Services/updates). `--dry-run` stops before anything leaves this Mac, and `--words="…"` says
  * what's new instead of the last commit's own words.
  *
  * A phone takes them only when its native side is the one they were made for (its runtime, a
@@ -17,7 +17,7 @@ import { promisify } from 'node:util'
 import { wayBack } from './back.mjs'
 
 const mobile = join(dirname(fileURLToPath(import.meta.url)), '..')
-const service = join(mobile, '../Services/app-updates')
+const service = join(mobile, '../Services/updates')
 const files = join(service, 'public/files')
 const manifests = join(service, 'public/manifests/ios')
 /** Never in the repository: whoever has it can put code on the phones. */

@@ -1,6 +1,6 @@
 // The way back from a version, made and signed as it's published: the version phones have now, over
 // again, dated just after the new one, because the app only ever moves to something newer. Our
-// service hands it out once someone stops the new version (Services/app-updates).
+// service hands it out once someone stops the new version (Services/updates).
 import { randomUUID } from 'node:crypto'
 
 /** `now` is what phones are offered today and `newest` what's about to be: both as manifests. */
