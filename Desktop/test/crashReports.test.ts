@@ -15,7 +15,7 @@ const launch = () => {
   const reports = new CrashReports({
     folder: join(folder, 'Crash Reports'),
     dumps: join(folder, 'dumps'),
-    about: { version: '1.2.3', electron: '45.7.0', system: 'macOS 27.3', device: 'Mac15,6' },
+    about: { version: '1.2.3', electron: '45.8.2', system: 'macOS 27.3', device: 'Mac15,6' },
     lines: () => ['a line of this run\n'],
     linesBefore: () => ['the last run’s last line'],
     keeps: () => keeps,
