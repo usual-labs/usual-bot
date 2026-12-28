@@ -9,6 +9,7 @@ import { expect, type Page, test } from '@playwright/test'
 test.use({ viewport: { width: 1280, height: 800 } })
 
 const chat = (page: Page, name: string) => page.getByRole('main', { name })
+const stop = (page: Page, name: string) => chat(page, name).getByRole('button', { name: 'Stop', exact: true })
 // Chromium on Linux and Windows takes Ctrl where a Mac takes ⌘.
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
 
@@ -20,13 +21,13 @@ test('sends a message and shows the reply as it works', async ({ page }) => {
   // The box's name says what Send does, so find it by its place.
   await expect(chat(page, 'Tutor').getByRole('textbox')).toHaveValue('')
   await expect(chat(page, 'Tutor').getByRole('article', { name: /^You, / }).last()).toContainText('What’s on for tomorrow?')
-  // While it works the box steers, Send is Stop, and the working row says what it does.
+  // While it works the box steers, and Stop is in its corner.
   await expect(chat(page, 'Tutor').getByRole('textbox', { name: 'Tell Tutor more' })).toBeVisible()
-  await expect(chat(page, 'Tutor').getByRole('button', { name: 'Stop Tutor' })).toBeVisible()
+  await expect(stop(page, 'Tutor')).toBeVisible()
 
   await expect(chat(page, 'Tutor').getByText('I read the notes and ran the checks.')).toBeVisible({ timeout: 20_000 })
   await expect(chat(page, 'Tutor').getByRole('textbox', { name: 'Ask Tutor' })).toBeVisible()
-  await expect(chat(page, 'Tutor').getByRole('button', { name: 'Stop Tutor' })).toHaveCount(0)
+  await expect(stop(page, 'Tutor')).toHaveCount(0)
 })
 
 test('allows a command once, and the folder behind it with Return', async ({ page }) => {
@@ -74,25 +75,30 @@ test('queues a message behind a reply, and Stop holds it until Resume', async ({
   // ⌘. stops the reply and holds what was queued.
   await page.keyboard.press(`${mod}+Period`)
   await expect(main.getByText('Stopped', { exact: true })).toBeVisible()
-  await expect(queue.getByRole('heading', { name: /^Held\./ })).toBeVisible()
+  await expect(queue.getByRole('heading', { name: 'Queued until you resume.' })).toBeVisible()
   await expect(main.getByRole('textbox', { name: 'Ask Tutor' })).toBeVisible()
 
   // Resume sends it, and the queue goes.
-  await queue.getByRole('button', { name: 'Resume the held messages' }).click()
+  await queue.getByRole('button', { name: 'Resume the queued messages' }).click()
   await expect(queue).toHaveCount(0)
   await expect(main.getByRole('article', { name: /^You, / }).last()).toContainText('Then quiz me on it')
-  await main.getByRole('button', { name: 'Stop Tutor' }).click()
-  await expect(main.getByRole('button', { name: 'Stop Tutor' })).toHaveCount(0)
+  await stop(page, 'Tutor').click()
+  await expect(stop(page, 'Tutor')).toHaveCount(0)
 })
 
 test('replies to words picked in a room member’s message', async ({ page }) => {
   await page.goto('/g/demo-work/r/launch')
   const room = chat(page, 'Launch crew')
   const forge = room.getByRole('article', { name: /^Forge, / }).first()
-  // Three clicks pick the paragraph; ⌃⌘L quotes it, addressed to the member who wrote it.
-  await forge.locator('p').first().click({ clickCount: 3 })
+  // Three clicks pick the paragraph, at its start: the day in its middle is a button. ⌃⌘L asks what
+  // you say to it, and Return quotes it, addressed to the member who wrote it.
+  await forge.locator('p').first().click({ clickCount: 3, position: { x: 4, y: 8 } })
   await page.keyboard.press(process.platform === 'darwin' ? 'Control+Meta+l' : 'Control+Alt+l')
+  const reply = page.getByRole('dialog', { name: 'Reply to the selected words' }).getByRole('textbox', { name: 'Your reply to this quote' })
+  await reply.fill('Which flag?')
+  await reply.press('Enter')
   const quotes = room.getByRole('group', { name: 'Quotes in your message' })
+  await expect(quotes.getByRole('button', { name: /^Forge: Search on Turbopuffer.*Your reply: Which flag\?$/ })).toBeVisible()
   await expect(quotes.getByRole('button', { name: 'Don’t reply to Forge' })).toBeVisible()
   await expect(room.getByRole('textbox')).toBeFocused()
 })
@@ -106,7 +112,7 @@ test('quotes a late reply in a room, shows its files, and changes its members', 
   // Forge's ask in the room comes first: members change once nothing waits.
   await room.getByRole('button', { name: 'Allow once' }).click()
   await expect(room.getByRole('button', { name: 'Allow once' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Change Members…' }).click()
+  await page.getByRole('button', { name: 'Change Members' }).click()
   const sheet = page.getByRole('dialog', { name: 'Change Members' })
   await sheet.getByRole('checkbox', { name: /Ops/ }).click()
   await sheet.getByRole('button', { name: 'Save' }).click()
@@ -141,12 +147,13 @@ test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
   test('leads the strip above the box with a bar that shows, and opens the rest', async ({ page }) => {
-    await page.goto('/g/demo-work/c/forge')
-    const main = chat(page, 'Forge')
+    await page.goto('/g/demo-work/c/ops')
+    const main = chat(page, 'Ops')
     // A bar with nothing to show (the computer card, the allowed line) takes no place in the strip.
-    await expect(main.getByText('Working in the background')).toBeVisible()
-    const more = main.getByRole('button', { name: /^\d+ more$/ })
-    await more.click()
+    await expect(main.getByRole('region', { name: 'Queued messages' })).toBeVisible()
+    await expect(main.getByRole('region', { name: 'Goal' })).toHaveCount(0)
+    await main.getByRole('button', { name: /^Show \d+ more$/ }).click()
+    await expect(main.getByRole('region', { name: 'Goal' })).toBeVisible()
     await expect(main.getByRole('button', { name: 'Show fewer' })).toBeVisible()
   })
 })

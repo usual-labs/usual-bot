@@ -6,6 +6,12 @@
 import { expect, type Page, test } from '@playwright/test'
 
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Chats' })
+/** The name at the top of a chat. The line under it is part of the button's name, so the heading inside finds it. */
+const nameButton = (page: Page, name: string) =>
+  page
+    .getByRole('main', { name })
+    .getByRole('button')
+    .filter({ has: page.getByRole('heading', { level: 1, name }) })
 // Chromium on Linux and Windows takes Ctrl where a Mac takes ⌘.
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
 const appKey = mod === 'Meta' ? 'Control+Meta' : 'Control+Alt'
@@ -50,8 +56,8 @@ test.describe('wide page', () => {
 
   test('shows every Bot’s routines, their week and the Inbox, and replies to a result', async ({ page }) => {
     await page.goto('/g/demo-work/c/ops')
-    const footer = sidebar(page)
-    await footer.getByRole('button', { name: 'Routines' }).click()
+    await sidebar(page).getByRole('button', { name: /^Gateway Work/ }).click()
+    await page.getByRole('menuitem', { name: 'Routines' }).click()
     await expect(page).toHaveURL(/\/g\/demo-work\/routines$/)
     const routines = page.getByRole('main', { name: 'Routines' })
     await expect(routines.getByText('2 routines went wrong last time.', { exact: false })).toBeVisible()
@@ -73,7 +79,7 @@ test.describe('wide page', () => {
     await expect(routines.getByRole('radio', { name: 'Inbox' })).toBeVisible()
 
     // The chat in the sidebar leaves the page.
-    await footer.getByRole('button', { name: /^Ops\b/ }).click()
+    await sidebar(page).getByRole('button', { name: /^Ops\b/ }).click()
     await expect(page).toHaveURL(/\/c\/ops$/)
   })
 
@@ -161,7 +167,7 @@ test.describe('phone', () => {
     await list.getByRole('button', { name: /^Ops\b/ }).click()
     await expect(page).toHaveURL(/\/c\/ops$/)
 
-    await page.getByRole('main', { name: 'Ops' }).getByRole('button', { name: 'Ops', exact: true }).click()
+    await nameButton(page, 'Ops').click()
     const profile = page.getByRole('region', { name: 'Ops’s Profile' })
     await expect(profile.getByRole('heading', { level: 2, name: 'Ops' })).toBeVisible()
     await profile.getByRole('button', { name: /^Routines\b/ }).click()

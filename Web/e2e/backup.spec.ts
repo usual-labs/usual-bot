@@ -7,7 +7,7 @@ test('backs up a Bot and restores the file as a new Bot', async ({ page }, testI
   await page.goto('/g/demo-work/c/ops/profile')
   const profile = page.getByRole('complementary', { name: 'Ops’s Profile' })
   const downloading = page.waitForEvent('download')
-  await profile.getByRole('button', { name: 'Back Up…' }).click()
+  await profile.getByRole('button', { name: 'Back Up' }).click()
   await expect(profile.getByText('Making a backup…')).toBeVisible()
   const download = await downloading
   expect(download.suggestedFilename()).toMatch(/^Ops backup \d{4}-\d{2}-\d{2}\.tar\.gz$/u)
@@ -18,7 +18,7 @@ test('backs up a Bot and restores the file as a new Bot', async ({ page }, testI
   await page.getByRole('button', { name: 'New Bot or Room' }).click()
   await page.getByRole('menuitem', { name: /New Bot/ }).click()
   const choosing = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Restore from a Backup…' }).click()
+  await page.getByRole('button', { name: 'Restore from a Backup' }).click()
   await (await choosing).setFiles(saved)
   const restore = page.getByRole('dialog', { name: 'Restore Bot' })
   // Ops is taken, so the name it suggests is the next one free.

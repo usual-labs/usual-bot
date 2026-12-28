@@ -6,6 +6,19 @@ import { expect, type Page, test } from '@playwright/test'
 
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Chats' })
 const row = (page: Page, name: string) => sidebar(page).getByRole('button', { name: new RegExp(`^${name}\\b`) }).first()
+/** The name at the top of a chat. The line under it is part of the button's name, so the heading inside finds it. */
+const nameButton = (page: Page, name: string) =>
+  page
+    .getByRole('main', { name })
+    .getByRole('button')
+    .filter({ has: page.getByRole('heading', { level: 1, name }) })
+/** An item of the menu on the connection at the sidebar's foot. */
+async function pickFromFooter(page: Page, gateway: string, item: string) {
+  await sidebar(page)
+    .getByRole('button', { name: new RegExp(`^Gateway ${gateway}\\b`) })
+    .click()
+  await page.getByRole('menuitem', { name: item }).click()
+}
 // Chromium on Linux and Windows takes Ctrl where a Mac takes ⌘.
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
 
@@ -28,7 +41,7 @@ test.describe('wide page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Ops' })).toBeVisible()
 
     // The name opens the profile beside the chat, and the address keeps it.
-    await page.getByRole('main', { name: 'Ops' }).getByRole('button', { name: 'Ops', exact: true }).click()
+    await nameButton(page, 'Ops').click()
     await expect(page).toHaveURL(/\/c\/ops\/profile$/)
     await expect(page.getByRole('complementary', { name: 'Ops’s Profile' })).toBeVisible()
     await page.reload()
@@ -46,13 +59,23 @@ test.describe('wide page', () => {
   test('switches to the Home gateway and back', async ({ page }) => {
     await page.goto('/g/demo-work')
     await expect(row(page, 'Forge')).toBeVisible()
-    await page.getByRole('button', { name: /^Gateway Work/ }).click()
-    await page.getByRole('menuitem', { name: /Home/ }).click()
+    const settings = page.getByRole('dialog', { name: 'Settings' })
+    await pickFromFooter(page, 'Work', 'Gateways')
+    await expect(page).toHaveURL(/\/settings\/gateway$/)
+    await settings.getByRole('button', { name: 'Switch', exact: true }).click()
+    // Settings stays, now about Home, and closing it goes to Home's chats.
+    await expect(settings.getByRole('heading', { level: 3, name: 'Home' })).toBeVisible()
+    await page.keyboard.press('Escape')
     await expect(page).toHaveURL(/\/g\/demo-home/)
     await expect(row(page, 'Pantry')).toBeVisible()
     await expect(row(page, 'Forge')).toHaveCount(0)
-    await page.goBack()
+
+    await pickFromFooter(page, 'Home', 'Gateways')
+    await settings.getByRole('button', { name: 'Switch', exact: true }).click()
+    await expect(settings.getByRole('heading', { level: 3, name: 'Work' })).toBeVisible()
+    await page.keyboard.press('Escape')
     await expect(row(page, 'Forge')).toBeVisible()
+    await expect(row(page, 'Pantry')).toHaveCount(0)
   })
 
   test('turns dark, and finds things with ⌘K and the shortcut sheet', async ({ page }) => {
@@ -110,7 +133,7 @@ test.describe('wide page', () => {
 
   test('opens Settings over the chat and closes it with Esc', async ({ page }) => {
     await page.goto('/g/demo-work/c/forge')
-    await page.getByRole('button', { name: 'Settings' }).first().click()
+    await pickFromFooter(page, 'Work', 'Settings')
     await expect(page).toHaveURL(/\/settings$/)
     await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
     await page.keyboard.press('Escape')

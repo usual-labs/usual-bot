@@ -35,7 +35,7 @@ test.describe('wide page', () => {
 
   test('asks the main Bot to connect email, and it looks first', async ({ page }) => {
     const settings = await connectionSettings(page)
-    await settings.getByRole('button', { name: 'Ask Hermes…' }).click()
+    await settings.getByRole('button', { name: 'Ask Hermes' }).click()
     const sheet = page.getByRole('dialog', { name: 'Ask Hermes' })
     await sheet.getByRole('button', { name: /Connect email or a calendar/ }).click()
     await expect(sheet.getByRole('textbox')).toHaveValue(/Connect my email and calendar/)

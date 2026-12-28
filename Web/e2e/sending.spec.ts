@@ -130,7 +130,7 @@ test('adds a picture of what you share on screen', async ({ page }) => {
   await page.goto('/g/demo-work/c/tutor')
   const main = chat(page, 'Tutor')
   await main.getByRole('button', { name: 'Attach' }).click()
-  await page.getByRole('menuitem', { name: 'Add What’s on Screen…' }).click()
+  await page.getByRole('menuitem', { name: 'Add What’s on Screen' }).click()
   await expect(main.getByRole('button', { name: /^Remove (Screen|Window|Browser tab)\.png$/ })).toBeVisible()
   await expect(main.getByRole('textbox', { name: 'Ask Tutor' })).toBeFocused()
 })
