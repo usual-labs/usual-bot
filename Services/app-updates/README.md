@@ -66,7 +66,9 @@ has and which features were used, to `POST /count`. `Web/shared/usage.ts` is eve
 - **Feature totals go on to PostHog** every six hours, for days that are over: `app_used` and
   `feature_used`, one event per total, with the number in `apps`. Sum that; the number of events says
   nothing. Apps never talk to PostHog. Until there's a `POSTHOG_KEY`, totals wait in D1.
-- **Anyone can send made-up counts**, as with any open counter: it's a guide, not an audit.
+- **Anyone can send made-up counts**, as with any open counter: it's a guide, not an audit. The limit
+  for one address is loose, too: Cloudflare refused 49 of 60 sent over one connection, and none of 80 sent
+  over a new one each.
 
 Tests: `node --test Services/app-updates/test/*.test.mjs`, from the top of the repository.
 
