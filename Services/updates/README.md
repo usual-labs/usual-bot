@@ -7,8 +7,7 @@ One Cloudflare Worker for everything the apps ask about newer versions. It does 
 - **Gives the React Native app its new screens** without an install, and has a page that can stop a bad
   version.
 
-It answers at `bot.usual.dev` and `updates.usual.dev`, which are built into the apps. Both lead to the
-same code, so every address below works on both.
+It answers at `bot.usual.dev`, which is built into every app, so that address has to stay.
 
 ## Addresses
 
@@ -76,9 +75,9 @@ characters of the error. The Worker doesn't read, keep or log them.
     "id": "912da6d1-…",
     "createdAt": "2026-12-28T16:53:19.462Z",
     "runtimeVersion": "152ac3ea…",
-    "launchAsset": { "hash": "dqGW0t…", "key": "7e2230…", "contentType": "application/javascript", "url": "https://updates.usual.dev/files/76a196….js" },
+    "launchAsset": { "hash": "dqGW0t…", "key": "7e2230…", "contentType": "application/javascript", "url": "https://bot.usual.dev/files/76a196….js" },
     "assets": [
-      { "hash": "LN_rjl…", "key": "7d4054…", "contentType": "image/png", "fileExtension": ".png", "url": "https://updates.usual.dev/files/2cdfeb….png" }
+      { "hash": "LN_rjl…", "key": "7d4054…", "contentType": "image/png", "fileExtension": ".png", "url": "https://bot.usual.dev/files/2cdfeb….png" }
     ],
     "metadata": {},
     "extra": {
@@ -134,7 +133,7 @@ pnpm publish-update --words="Faster chat list"   # what's new, in place of the l
 
 ## Stop a version
 
-Press Stop at `updates.usual.dev/versions`. From then on nobody else gets it, and a phone that has it goes
+Press Stop at `bot.usual.dev/versions`. From then on nobody else gets it, and a phone that has it goes
 back to the version before by itself: the next time the app is open on its list of chats and nobody has
 touched it for a moment, or when it next starts. To offer a stopped version again, publish it again.
 

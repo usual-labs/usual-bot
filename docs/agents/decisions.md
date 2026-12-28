@@ -1339,8 +1339,8 @@ read at Hermes `2bd378ed1b`.
 - **One Worker for everything about newer versions** (`Services/updates`): the check above, and the React
   Native app's new screens with the page that stops one. The maintainer didn't want two services to look
   after. The price: publishing screens deploys the check too, and only from the Mac that has `public/`,
-  the screens that are live. It keeps both addresses, as each is built into apps people have. The push
-  relay stays apart: it holds other people's push tokens, and nothing here needs them.
+  the screens that are live. The push relay stays apart: it holds other people's push tokens, and nothing
+  here needs them.
 - **The relay's rate limits are a ceiling, not a guard.** Cloudflare's rate-limit binding counts per
   location and per instance, so bursts get through: on 2026-11-05, 40 sign-ups in a row from one
   address all passed, and 4 of 80 sent at once were turned away. They stop a sustained flood of

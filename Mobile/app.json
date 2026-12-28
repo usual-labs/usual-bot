@@ -83,7 +83,7 @@
       "policy": "fingerprint"
     },
     "updates": {
-      "url": "https://updates.usual.dev/manifest",
+      "url": "https://bot.usual.dev/manifest",
       "codeSigningCertificate": "./certs/app-updates.pem",
       "codeSigningMetadata": {
         "keyid": "main",

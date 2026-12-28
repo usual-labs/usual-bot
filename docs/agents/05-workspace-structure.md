@@ -46,11 +46,11 @@
   apps' setup steps
 - `Services/push-relay/` — the push relay at `push.usual.dev`: a Cloudflare Worker (plain JS, no
   dependencies) and D1, deployed with Wrangler, not built with the app
-- `Services/updates/` — newer versions, for every app: a Cloudflare Worker (plain JS, no
-  dependencies) and D1. At `bot.usual.dev` it asks App Store Connect for the latest TestFlight build
-  of each platform, which TestFlight builds (`AppUpdate`) and web images ask it. At `updates.usual.dev`
-  it gives the React Native app its new screens, and has the page that stops a version. Its README
-  lists every address with what's sent and what comes back
+- `Services/updates/` — newer versions, for every app, at `bot.usual.dev`: a Cloudflare Worker (plain
+  JS, no dependencies) and D1. It asks App Store Connect for the latest TestFlight build of each
+  platform, which TestFlight builds (`AppUpdate`) and web images ask it, gives the React Native app its
+  new screens, and has the page that stops a version. Its README lists every address with what's sent
+  and what comes back
 - `NotificationService/` — the notification service extension that opens sealed pushes, embedded in
   the app; its settings are `Config/NotificationService*`
 - `ShareExtension/` — the share extension (share sheet and the Mac's Share menu), embedded in the

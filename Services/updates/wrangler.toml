@@ -1,13 +1,9 @@
 name = "usual-bot-updates"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
-# Built into the apps: bot.usual.dev in TestFlight builds (USUAL_UPDATES_URL_YES in
-# Config/Shared.xcconfig) and web images (Web/server/config.ts), updates.usual.dev in the React Native
-# app (`updates.url` in Mobile/app.json). Both answer everything.
-routes = [
-  { pattern = "bot.usual.dev", custom_domain = true },
-  { pattern = "updates.usual.dev", custom_domain = true },
-]
+# Built into every app: TestFlight builds (USUAL_UPDATES_URL_YES in Config/Shared.xcconfig), web images
+# (Web/server/config.ts) and the React Native app (`updates.url` in Mobile/app.json).
+routes = [{ pattern = "bot.usual.dev", custom_domain = true }]
 workers_dev = false
 preview_urls = false
 # When your Wrangler login sees several accounts, set CLOUDFLARE_ACCOUNT_ID to the one that holds

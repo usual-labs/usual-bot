@@ -275,5 +275,5 @@ describe('what Bots can use', () => {
 
 it('takes only a tailnet’s own addresses through the built-in Tailscale', () => {
   for (const host of ['100.64.0.1', '100.101.102.103', '100.127.255.254', 'mac.tail1234.ts.net', 'mac', '[fd7a:115c:a1e0::1]']) expect([host, isTailnetHost(host)]).toEqual([host, true])
-  for (const host of ['100.63.0.1', '100.128.0.1', '192.168.1.5', 'hermes.example.com', 'localhost', '127.0.0.1', 'updates.usual.dev']) expect([host, isTailnetHost(host)]).toEqual([host, false])
+  for (const host of ['100.63.0.1', '100.128.0.1', '192.168.1.5', 'hermes.example.com', 'localhost', '127.0.0.1', 'bot.usual.dev']) expect([host, isTailnetHost(host)]).toEqual([host, false])
 })
