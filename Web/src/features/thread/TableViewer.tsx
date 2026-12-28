@@ -41,6 +41,7 @@ export function TableViewer({ table, close }: { table: ShownTable; close: () => 
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent
+        fillsWindow
         showCloseButton={false}
         onKeyDown={onKeyDown}
         onOpenAutoFocus={(event) => {

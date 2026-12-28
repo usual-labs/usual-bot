@@ -34,6 +34,8 @@ async function click(target: Element) {
 describe('a pile of pictures', () => {
   it('opens on its first, and steps through only its own', async () => {
     const page = await openPile()
+    // It fills the window, so it mustn't grow as it opens (dialog.tsx).
+    expect(document.querySelector<HTMLElement>('[role=dialog]')!.style.getPropertyValue('--tw-enter-scale')).toBe('1')
     const first = title()
     expect(document.querySelector('[role=dialog] p')?.textContent).toMatch(/^1 of 3 · from Forge/)
     expect(page.has('Previous Picture')).toBe(false)

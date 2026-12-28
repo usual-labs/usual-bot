@@ -294,15 +294,17 @@ window, the Share sheet or the widget drawn. Unknown until someone uses it:
   and alerts.
 - **The hardened runtime** in Chromium, and Squirrel's restart.
 
-**Memory goes over its limit, mostly while scrolling back past pictures.** The trial allows 700 MB. Over two days on a 5K
-screen half the time in front it took under 620 MB, and behind about 510; eight hours open overnight added nothing. Scrolling
-back through a chat, sampled every two seconds, took it to 2.0 GB. The same scrolling added 37 MB in a chat with no pictures,
-270 to 490 in one with 69, and up to 1,150 in one with 151: Chromium unpacks a whole picture to draw it at any size. Chats now
-show small copies (`chatPicture.ts`, in `Web/`). With them scrolling no longer sends the graphics up, but the page still held
-470 MB: Chromium keeps every picture it unpacks to draw for five minutes, up to 512 MB in all, and drawing one on a canvas
-to shrink it counts. So the copies are made with `createImageBitmap`'s own resizing: eight 5K pictures left a page at 60 MB
-in place of 535. Opening a picture full size adds another 480 to 660 MB of graphics for a few seconds, whatever its size; the
-viewer's buttons lost their blur to see if that's why. **Neither has been measured in the app yet.**
+**Memory goes over its limit while scrolling far back, and as a picture opens.** The trial allows 700 MB. Over two days on a
+5K screen half the time in front it took under 620 MB, and behind about 510; eight hours open overnight added nothing.
+Scrolling back through chats with many pictures took it to 2.0 GB. What it was, by `footprint` and `vmmap` on the running app:
+
+- **Pictures drawn from their whole size.** Chromium unpacks all of one to draw it small. Chats show small copies now
+  (`chatPicture.ts`, in `Web/`), and scrolling back through the same two chats stays between 1.0 and 1.4 GB.
+- **Making a copy on a canvas.** Chromium keeps what it unpacks to draw for five minutes, up to 512 MB in all.
+  `createImageBitmap`'s own resizing isn't kept: eight 5K pictures left a page at 60 MB in place of 535.
+- **A window-sized dialog that grows as it opens.** The picture viewer went from 95% to 100%, and each step drew
+  the whole window anew at 54 MB: 700 MB more for a few seconds. Those dialogs only fade now (`fillsWindow` in
+  `dialog.tsx`). **That one hasn't been measured since.**
 
 `--force-gpu-mem-available-mb` isn't the way: at 256 MB a page the peaks stayed as high, and at 162 most of the window stayed
 blank. The log's `memory_mb` is Activity Monitor's Memory, which the helper reads, because Electron's own `workingSetSize`

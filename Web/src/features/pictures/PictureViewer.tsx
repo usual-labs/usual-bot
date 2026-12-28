@@ -143,9 +143,9 @@ export function usePictureViewer(
   return { open, openPile, viewer };
 }
 
-// The Mac's are Liquid Glass. Dark here, so the white icon reads over a light picture too, and with no blur: behind them is nearly black.
+// The Mac's are Liquid Glass. Dark here, so the white icon reads over a light picture too.
 const glass =
-  "flex size-[38px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/55 text-white ring-1 ring-white/20 outline-none hover:bg-black/70 focus-visible:ring-[3px] focus-visible:ring-white/70 disabled:cursor-default disabled:opacity-50";
+  "flex size-[38px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-white/20 backdrop-blur-md outline-none hover:bg-black/60 focus-visible:ring-[3px] focus-visible:ring-white/70 disabled:cursor-default disabled:opacity-50";
 
 /** Pictures full size over the page, from `showing.start`. */
 export function PictureViewer({
@@ -342,6 +342,7 @@ export function PictureViewer({
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent
+        fillsWindow
         showCloseButton={false}
         onKeyDown={onKeyDown}
         // The same dark room in light and dark, as Photos shows pictures.
