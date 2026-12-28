@@ -18,6 +18,8 @@ export interface PageChoices {
   showTrials: () => void
   showPanel: () => void
   checkForUpdate: () => void
+  /** While the app draws without the graphics chip after crashes (`graphics.ts`): the way back. */
+  restartWithGraphics: (() => void) | null
 }
 
 const ids = Object.keys(pageCommands) as PageCommandId[]
@@ -265,6 +267,7 @@ export class MenuBar {
           { type: 'separator' },
           page('markSlowMoment'),
           page('reportProblem'),
+          ...(pages.restartWithGraphics ? [{ label: 'Restart with Graphics Acceleration', click: pages.restartWithGraphics }] : []),
           { type: 'separator' },
           { label: 'Trials', click: pages.showTrials }
         ]

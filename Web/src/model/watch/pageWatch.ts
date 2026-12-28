@@ -2,6 +2,7 @@
  * What the page's own thread does, for the trials' log: freezes, code that runs late, slow keys and
  * clicks, failures, and whether the page shows and has a network. Never what was typed or shown.
  */
+import { type LongFrame, slowFrame } from '@/model/watch/slowFrames'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 
 /** Shorter than this nobody notices. */
@@ -63,6 +64,13 @@ export function watchPage(): () => void {
   }
 
   stops.push(observe('longtask', { buffered: true }, (entry) => entry.duration >= hangMs && watch('hang', { ms: Math.round(entry.duration) })))
+  // What it was doing, where the browser says.
+  stops.push(
+    observe('long-animation-frame', { buffered: true }, (entry) => {
+      const frame = entry as unknown as LongFrame
+      if (frame.blockingDuration >= hangMs - 50) watch('hang.in', slowFrame(frame, location.origin))
+    })
+  )
 
   // One key press is several events with one start: the slowest says it.
   let lastInput = -1

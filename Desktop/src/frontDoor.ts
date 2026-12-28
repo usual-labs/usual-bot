@@ -2,6 +2,7 @@ import { createServer, request as httpRequest, type IncomingHttpHeaders, type In
 import { request as httpsRequest } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import type { Duplex } from 'node:stream'
+import { stackPolicy } from './watch/freezes.js'
 
 /**
  * The one address the app's windows load. `/api` always goes to the app's own server, which holds
@@ -26,7 +27,7 @@ export async function openFrontDoor(options: { api: string; page: string | null;
     const { origin, isOwn } = target(incoming.url)
     const passed = send(origin, incoming, isOwn)
     passed.on('response', (response) => {
-      outgoing.writeHead(response.statusCode ?? 502, response.statusMessage, response.headers)
+      outgoing.writeHead(response.statusCode ?? 502, response.statusMessage, { ...response.headers, 'document-policy': stackPolicy })
       response.pipe(outgoing)
       response.on('error', () => outgoing.destroy())
     })

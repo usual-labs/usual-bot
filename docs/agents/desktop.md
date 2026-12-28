@@ -146,6 +146,16 @@ nothing in `App/` or `Packages/` depends on it.
   Chromium's dump, which holds the memory and so the messages. A page that crashed opens again, up to
   three times a minute. An app crash is known at the next launch: the last run never said it quit,
   and left a dump.
+- **What a slow moment was doing** is in the log, never what was on screen. A window that answers
+  nothing says where its code was (`window.frozen_in`; none means it was drawing or waiting), and a
+  slow frame names its code (`hang.in`). Both name spots in the built files: build that commit's
+  `Web/` and look them up in its `.map`. Chromium gives a frozen page's code only with a switch and a
+  header, which the front door adds.
+- **Graphics that crash:** Chromium starts them again by itself, draws without the graphics chip
+  after three crashes in a row, and after three more ends the app, having remembered nothing. So the
+  app remembers: its next launch starts without the chip, until Help › Restart with Graphics
+  Acceleration or a newer Electron. It never restarts by itself, which would cut a call. Not tried on
+  a Mac whose graphics really crash.
 - **The log and the trials** measure whether this can take the Mac app's place: [Trials](#trials).
 - **Packages:** Electron and `@electron/packager`, plus the web server's `hono`,
   `@hono/node-server` and `ws` at `Web/`'s exact versions, and the same lint and type tools as

@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process'
 import { app, BrowserWindow, crashReporter, powerMonitor } from 'electron'
 import { onWatch, safeWords, stopwatch, watch } from '../../../Web/src/model/watch/watch.js'
+import type { Graphics } from '../graphics.js'
+import { Freeze } from './freezes.js'
 import { LogFile } from './logFile.js'
 import { batteryOf, lowPowerOf, sampleFields } from './samples.js'
 
@@ -69,11 +71,34 @@ export function watchWindow(window: BrowserWindow, kind: string) {
   for (const event of ['show', 'hide', 'focus', 'blur', 'minimize', 'restore', 'enter-full-screen', 'leave-full-screen', 'closed'] as const) {
     window.on(event as 'show', () => say(event.replaceAll('-', '_')))
   }
-  window.on('unresponsive', () => say('frozen'))
-  window.on('responsive', () => say('thawed'))
   const contents = window.webContents
+  let freeze: Freeze | null = null
+  window.on('unresponsive', () => {
+    say('frozen')
+    freeze ??= new Freeze(() => contents.mainFrame.collectJavaScriptCallStack(), say)
+  })
+  const over = () => {
+    freeze?.end()
+    freeze = null
+  }
+  window.on('responsive', () => {
+    say('thawed')
+    over()
+  })
+  contents.on('render-process-gone', over)
+  window.on('closed', over)
   contents.on('did-finish-load', () => say('loaded', { ms: made() }))
   contents.on('did-fail-load', (_event, code, _description, _url, isMain) => isMain && say('load_failed', { code }))
+}
+
+/** Chromium starts its graphics again by itself (`graphics.ts`): this says how it came back, and remembers. */
+export function watchGraphics(graphics: Graphics) {
+  watch('graphics.start', { hardware: !graphics.isOff })
+  app.on('child-process-gone', (_event, { type, reason }) => {
+    if (type !== 'GPU' || reason === 'clean-exit') return
+    if (graphics.crashed()) watch('graphics.off', { from: 'next_launch' })
+    setTimeout(() => watch('graphics.back', { drawing: app.getGPUFeatureStatus().gpu_compositing }), 2_000)
+  })
 }
 
 export function watchPower() {

@@ -12,6 +12,7 @@ import { desktopCookie } from './cookie.js'
 import { startBridge } from './bridge.js'
 import { launchFrom } from './env.js'
 import { openFrontDoor } from './frontDoor.js'
+import { Graphics } from './graphics.js'
 import { PageIPC } from './fromPage.js'
 import { startHandOff } from './handOff.js'
 import { Keychain } from './keychain.js'
@@ -27,9 +28,10 @@ import { TrialsDesk } from './trials/desk.js'
 import { RunsFile } from './trials/runsFile.js'
 import { Updates } from './updates.js'
 import { recordsNow, startDiagnostics } from './watch/diagnosticsDesk.js'
+import { stackFeature } from './watch/freezes.js'
 import { type LogFile } from './watch/logFile.js'
 import { startPageLog } from './watch/pageLog.js'
-import { sinceLaunch, startLog, startSamples, watchPower } from './watch/watchApp.js'
+import { sinceLaunch, startLog, startSamples, watchGraphics, watchPower } from './watch/watchApp.js'
 import { Windows } from './windows.js'
 
 const bundled = readBundled(app.getAppPath())
@@ -54,10 +56,16 @@ if (!app.requestSingleInstanceLock()) {
     event.preventDefault()
     links.came(link)
   })
-  void run(startLog(logs, recordsNow(settings)), settings, links)
+  const log = startLog(logs, recordsNow(settings))
+  // Both before Chromium starts.
+  app.commandLine.appendSwitch('enable-features', stackFeature)
+  const graphics = new Graphics(settings, process.versions.electron)
+  if (graphics.isOff) app.disableHardwareAcceleration()
+  watchGraphics(graphics)
+  void run(log, settings, links, graphics)
 }
 
-async function run(log: LogFile, settings: SettingsFile, links: LinkQueue) {
+async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graphics: Graphics) {
   // Out of the Dock and never in front: the smoke test runs while you work.
   if (launch.hidden) app.dock?.hide()
   await app.whenReady()
@@ -154,6 +162,13 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue) {
         updates.check()
         all.openTrials()
       },
+      restartWithGraphics: graphics.isOff
+        ? () => {
+            graphics.turnOn()
+            app.relaunch()
+            app.quit()
+          }
+        : null,
       ask: () => void askForPage(all.front(), door.page ?? settings.get().pages?.[0] ?? '').then((address) => address !== null && loadScreensFrom(address))
     },
     ipc

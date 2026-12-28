@@ -24,6 +24,8 @@ export interface DesktopSettings {
   /** Settings › General › Diagnostics. Unset is on for both: while the app is an experiment, a day's log is what tells what went wrong. */
   records?: boolean
   keepsCrashes?: boolean
+  /** The Electron whose graphics kept crashing: with it, the app starts without the graphics chip (graphics.ts). */
+  graphicsOffFor?: string | null
 }
 
 export class SettingsFile {
