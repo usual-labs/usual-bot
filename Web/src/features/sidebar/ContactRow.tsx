@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Contacts/ContactRow.swift.
- *
  * One sidebar row: avatar, name, preview and an unread count, with a dot on the avatar while the Bot
  * works or needs you. As in Grok, the phone's list says when each chat was last active and the
  * Mac's sidebar doesn't. In the narrow window's rail it's the avatar alone with the count as a

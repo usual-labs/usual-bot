@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Profile/AppsView.swift: the Bot's apps, the MCP servers its profile uses, each
- * with a switch. Opening one shows its tools; New App brings one in from Hermes's catalog or by
- * address. The apps it reaches through the Nous Portal follow, when the gateway offers them.
+ * The Bot's apps, the MCP servers its profile uses, each with a switch. Opening one shows its tools; New
+ * App brings one in from Hermes's catalog or by address. The apps it reaches through the Nous Portal
+ * follow, when the gateway offers them.
  */
 import { Globe, LoaderCircle, Plus, Puzzle, SquareTerminal, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'

@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Stores/AppLink.swift, ChatLink.swift and AppModel+ChatLinks.swift: what a
- * `usualbot://` link asks for. Copy Link makes them, people write their own (the user guide has the
+ * What a `usualbot://` link asks for. Copy Link makes them, people write their own (the user guide has the
  * forms), and a click on one in a message opens it here.
  *
  * No link sends anything: text one carries goes into the message box, for you to read and send. A

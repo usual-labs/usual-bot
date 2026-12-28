@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Gateway/GatewaySetup.swift and AppLink.swift's `setup` link: what a setup
- * code holds, a gateway's address and maybe the name it goes by. Never a token or a password:
+ * What a setup code holds, a gateway's address and maybe the name it goes by. Never a token or a password:
  * whoever scans it still signs in the usual way.
  *
  * The code is a `usualbot://setup?address=<url>&name=<name>` link, so an iPhone's Camera opens it in
@@ -21,7 +20,7 @@ export interface GatewaySetup {
 /** The longest name a code may give a gateway. */
 export const setupNameLimit = 60
 
-/** Why a code can't be used, in words (AppModel+Errors.swift). */
+/** Why a code can't be used, in words. */
 export class SetupProblem extends Error {}
 
 export const setupWords = {

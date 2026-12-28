@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Stores/AppModel+Backups.swift: backing up a Bot to one file, and restoring one
- * as a new Bot, on the gateway in use (`botBackups.ts` has the routes).
+ * Backing up a Bot to one file, and restoring one as a new Bot, on the gateway in use (`botBackups.ts` has
+ * the routes).
  */
 import { gatewayFetch } from '@/api'
 import { errorWords } from '@/gateway/errors'

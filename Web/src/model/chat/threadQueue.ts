@@ -1,5 +1,5 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Queue.swift. A mixin of `ChatThread`.
+ * A mixin of `ChatThread`.
  *
  * The queue is the gateway's own (Hermes keeps one per chat and the official app shows the same
  * one), so a queued message goes out even with this page closed. Everything you can do to a queued

@@ -1,8 +1,4 @@
-/**
- * Port of the row text in UsualUI/Terminal/BotCommandsView.swift, and the "in use" test behind the
- * computer and browser toolbar buttons in UsualUI/Thread/ThreadToolbar.swift. Reading the commands
- * out of a chat is core-chat's (`@/model/chat/botCommand`).
- */
+/** Reading the commands out of a chat is core-chat's (`@/model/chat/botCommand`). */
 import type { ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
 
 /** A running step of the newest activity whose tool name passes `test`: the computer or the browser in use right now. */

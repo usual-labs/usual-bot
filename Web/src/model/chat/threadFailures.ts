@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Failures.swift: what to do about a turn that ended without a
- * whole reply (`TurnFailure`), and about one the gateway lost (`LostTurn`). A mixin of `ChatThread`.
+ * What to do about a turn that ended without a whole reply (`TurnFailure`), and about one the gateway lost
+ * (`LostTurn`). A mixin of `ChatThread`.
  */
 import { describeError } from '@/gateway/errors'
 import type { ChatThread } from '@/model/chat/ChatThread'

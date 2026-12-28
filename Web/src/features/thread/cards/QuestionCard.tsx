@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Thread/QuestionCard.swift: the Bot's questions, answered in the chat. Pick a
- * suggestion or type your own answer.
+ * The Bot's questions, answered in the chat. Pick a suggestion or type your own answer.
  *
  * One question with one answer takes Grok's lighter card: a choice answers at once, ✕ skips, and
  * the message box below answers in your own words. Anything more keeps a form with Send.

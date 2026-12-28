@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Routines/AllRoutinesView.swift and RoutinesWindow.swift: every Bot's routines in
- * one place, a list grouped by Bot with the soonest to run first, the coming week day by day, or the
- * Inbox of results. On the web it's a page of its own (`/g/:id/routines`) where the Mac opens a
- * window: in the chat's place beside the sidebar, or the whole page on a phone. A routine or a result
- * opens in a sheet over it, as on iPhone.
+ * Every Bot's routines in one place, a list grouped by Bot with the soonest to run first, the coming week
+ * day by day, or the Inbox of results. On the web it's a page of its own (`/g/:id/routines`) where the Mac
+ * opens a window: in the chat's place beside the sidebar, or the whole page on a phone. A routine or a
+ * result opens in a sheet over it, as on iPhone.
  */
 import { ChevronLeft, Plus, TriangleAlert, WifiOff } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'

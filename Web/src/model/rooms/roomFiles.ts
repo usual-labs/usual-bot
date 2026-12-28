@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Rooms/RoomThread+Files.swift: files in rooms (Hermes 0.22.7 and later). Each
- * goes up on its own (`groups.attachment.upload`), then the message names them (`groups.send`'s
- * `attachments`). They come back from the gateway, not from a path: a room's members are other
- * profiles, perhaps on other machines.
+ * Files in rooms (Hermes 0.22.7 and later). Each goes up on its own (`groups.attachment.upload`), then the
+ * message names them (`groups.send`'s `attachments`). They come back from the gateway, not from a path: a
+ * room's members are other profiles, perhaps on other machines.
  */
 import { describeError } from '@/gateway/errors'
 import { InvalidResponse } from '@/gateway/channel'

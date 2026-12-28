@@ -1,7 +1,4 @@
 /**
- * Port of UsualUI/Contacts/SidebarUnread.swift (`UnreadFilter`, `UnreadJump`), ReadMarking.swift's
- * Mark All as Read and HermesKit/Stores/AppModel+ReadState.swift's `markAllRead`.
- *
  * The sidebar's Unread filter keeps chats with something unread or waiting on you; the chat open
  * stays listed, so reading it doesn't pull it out from under you. The filter is kept per browser,
  * as the Mac keeps it per device.
@@ -98,8 +95,8 @@ export function markRoomRead(model: GatewayModel, id: string) {
 }
 
 /**
- * The chat on screen picked again, in the sidebar or from its tile: for one marked unread, that's
- * opening it, as in Messages (ChatThread+ReadState.swift's `openedAgain`). Otherwise nothing.
+ * The chat on screen picked again, in the sidebar or from its tile: for one marked unread, that's opening
+ * it, as in Messages. Otherwise nothing.
  */
 export function openedAgain(model: GatewayModel, id: string) {
   const thread = model.existingThread(id)

@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Contacts/RailHoverCard.swift: the narrow sidebar's chats are pictures alone, so
- * resting the pointer on one shows its name and what the wide sidebar's row would say under it. When
- * and where is `railHover.ts`. A screen reader hears the same from the row itself.
+ * The narrow sidebar's chats are pictures alone, so resting the pointer on one shows its name and what the
+ * wide sidebar's row would say under it. When and where is `railHover.ts`. A screen reader hears the same
+ * from the row itself.
  */
 import { type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'

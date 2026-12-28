@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Transport/CanonicalProtocol.swift.
- *
  * What the gateway's canonical session protocol (the Webapp `hermes gateway` runs itself) asks a
  * client to remember, and the translation between it and the legacy shapes the rest of the app
  * speaks. `CanonicalChannel` keeps one per socket. Nothing here touches the network.
@@ -52,7 +50,7 @@ export const profileRouted = new Set([
   'approval.respond', 'clarify.respond', 'message.react', 'file.attach', 'image.attach_bytes',
   'commands.catalog', 'command.dispatch', 'slash.exec', 'model.options', 'config.set', 'reload.mcp',
   'connection.respond', 'session.control', 'session.control.read', 'process.list',
-  // Hermes 1.0's, as HermesKit has them, for the ports that call them.
+  // Hermes 1.0's.
   'process.kill', 'process.stop', 'session.export', 'subagent.list', 'subagent.tail', 'subagent.steer',
   'subagent.interrupt', 'session.worktrees'
 ])

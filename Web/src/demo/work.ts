@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/Demo.swift's Bots, room and sidebar: the demo's main gateway, "Work",
- * with a made-up team, one room, two sections and a hidden Bot. The transcripts (DemoChats) are the
- * chat port's; until then each chat shows the sidebar's states.
+ * The demo's main gateway, "Work", with a made-up team, one room, two sections and a hidden Bot. The
+ * transcripts (DemoChats) are the chat port's; until then each chat shows the sidebar's states.
  */
 import { type Contact, makeContact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'

@@ -1,9 +1,7 @@
 /**
- * Port of `ReplyButton`, the Reply popover and `ReplyPopoverPlacement` in
- * UsualUI/Thread/MessageText.swift and ReplyField.swift: with words selected in a message, Reply
- * over them, ⌘L (⌃⌘L in a browser) or the right-click menu opens a field under them for what you
- * say to them; Return quotes them in your next message with your reply under the quote. A page used
- * by touch has its own menu over a selection, so the button is a pointer's.
+ * With words selected in a message, Reply over them, ⌘L (⌃⌘L in a browser) or the right-click menu opens a
+ * field under them for what you say to them; Return quotes them in your next message with your reply under
+ * the quote. A page used by touch has its own menu over a selection, so the button is a pointer's.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'

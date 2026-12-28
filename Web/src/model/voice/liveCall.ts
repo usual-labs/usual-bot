@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Call/LiveCall.swift.
- *
  * A call through GPT-Live, OpenAI's full-duplex voice model, which hands real work to Hermes: it
  * listens and talks at once (speak over it to cut in), and when you ask for something it delegates;
  * the delegation becomes an ordinary turn in this chat and Hermes's reply is what it says. The

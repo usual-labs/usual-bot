@@ -1,5 +1,5 @@
 /**
- * The demo's Bot profiles, as Demo.swift's `showWorkDemo` fills them: Ops and Atlas have routines
+ * The demo's Bot profiles: Ops and Atlas have routines
  * with past runs, every Work Bot has the same four skills (one off), apps answered in memory and
  * the Nous Portal's hosted apps; Settings › Usage has 90 days of made-up numbers, and an Anthropic
  * login near its weekly limit warns in rooms.

@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/ReadSync.swift.
- *
  * Shares how far each Bot Chat has been read between your devices, so a reply read on one stops
  * counting as unread on the others. Hermes keeps one read time per conversation
  * (`sessions.last_read_at`, the official app's Mark as Read and Mark as Unread); the unread count

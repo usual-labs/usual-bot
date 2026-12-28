@@ -1,8 +1,8 @@
 /**
- * Port of UsualUI/Settings/ChatAlertsControls.swift: a chat's or room's notification level and
- * mute (`ChatAlerts`). A section in the Bot's profile and the room's details, a Notifications submenu on its sidebar row and in its chat's menus, a list in Settings ›
- * Notifications, and the row's muted mark. Muting silences notifications and leaves the chat in
- * the list; snoozing, on the row's menu too, hides it for a while.
+ * A chat's or room's notification level and mute (`ChatAlerts`). A section in the Bot's profile and the
+ * room's details, a Notifications submenu on its sidebar row and in its chat's menus, a list in Settings ›
+ * Notifications, and the row's muted mark. Muting silences notifications and leaves the chat in the list;
+ * snoozing, on the row's menu too, hides it for a while.
  */
 import { Bell, BellOff, ChevronsUpDown } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'

@@ -1,4 +1,4 @@
-/** Port of HermesKitTests/AllBotsVoiceTests.swift: one voice and one speech-to-text for every Bot. */
+/** One voice and one speech-to-text for every Bot. */
 import { describe, expect, it } from 'vitest'
 import type { AppInfo } from '@shared/api'
 import { createDemoApp } from '@/demo'

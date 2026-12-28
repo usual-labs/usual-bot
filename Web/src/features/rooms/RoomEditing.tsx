@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Room/RoomEditing.swift (`RoomEditing`, `RoomEdit`, `roomEditor`): renaming and
- * deleting a room, from the sidebar's menu and the room's panel.
+ * Renaming and deleting a room, from the sidebar's menu and the room's panel.
  *
  * A menu asks with `askRoomEdit`; one `RoomEditorHost` on the page asks for what the edit needs (a
  * name, a confirmation) and makes the change. The shell mounts one, so the sidebar's items work

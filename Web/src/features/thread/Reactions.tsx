@@ -1,7 +1,4 @@
-/**
- * Port of the reactions in UsualUI/Thread/MessageActions.swift (`reactionPills`, `ReactionPicker`):
- * the capsules under a message, and the emoji to pick from.
- */
+/** The capsules under a message, and the emoji to pick from. */
 import { type ReactNode, useContext, useState } from 'react'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'

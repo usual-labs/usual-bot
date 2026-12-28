@@ -1,7 +1,6 @@
 /**
- * Port of UsualUITests/ThreadViewTests.swift's `MarkdownBlockTests` and WidgetTests.swift's parsing
- * (src/features/thread/markdownBlocks.ts). The web keeps Markdown whole for Streamdown, so these
- * check where files and widgets split a reply, the paths its words name, and its line breaks.
+ * The web keeps Markdown whole for Streamdown, so these check where files and widgets split a reply, the
+ * paths its words name, and its line breaks.
  */
 import { describe, expect, it } from 'vitest'
 import { filePaths, keepingLineBreaks, namedFiles, parseBlocks } from '@/features/thread/markdownBlocks'

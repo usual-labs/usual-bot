@@ -1,7 +1,4 @@
-/**
- * Port of ThreadStateTests.swift's and CanonicalProtocolTests.swift's cases for a reply whose start
- * was lost: a reconnect can leave only the tail of a running reply, and its end puts the rest back.
- */
+/** A reconnect can leave only the tail of a running reply, and its end puts the rest back. */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describe, expect, it } from 'vitest'
 import { ThreadState } from '@/model/chat/threadState'

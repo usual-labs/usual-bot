@@ -1,8 +1,6 @@
 /**
- * Port of HermesKit/Push/PushSettings.swift's `report(visible:names:)` and `reportNoneOpen`, and
- * Push/UserIdle.swift: tells the gateway's plugin which chat you're reading in this browser, so no
- * device hears about it, and whether you're using this browser, so it hears first and your others
- * a little later (`PUT /presence`).
+ * Tells the gateway's plugin which chat you're reading in this browser, so no device hears about it, and
+ * whether you're using this browser, so it hears first and your others a little later (`PUT /presence`).
  *
  * The plugin forgets both after 15 seconds, so this repeats every few seconds while either holds,
  * and says "none" once when both stop, when you leave the gateway, and as the page goes away

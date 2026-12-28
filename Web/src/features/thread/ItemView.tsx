@@ -1,8 +1,4 @@
-/**
- * Port of UsualUI/Thread/TranscriptView.swift's `ItemView`, `UserBubbleContent` and
- * Bubbles.swift's `AgentBubble`, RoutineLine.swift and BotTalkLines.swift's `BotExchangeLine`: a
- * transcript item as a conversation shows it.
- */
+/** A transcript item as a conversation shows it. */
 import { ChevronRight, Clock, GitBranch, MessageSquare, MessagesSquare, Phone } from 'lucide-react'
 import { memo, type ReactNode, useContext, useMemo, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'

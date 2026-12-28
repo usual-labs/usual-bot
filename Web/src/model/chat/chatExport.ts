@@ -1,7 +1,7 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Export.swift: a Bot Chat as Hermes renders it
- * (`session.export`, its `/save`), as Markdown, a web page or JSON, for this browser to download.
- * The gateway writes nothing. Bot Chats only, as on the Mac: a room has no session to export.
+ * A Bot Chat as Hermes renders it (`session.export`, its `/save`), as Markdown, a web page or JSON, for
+ * this browser to download. The gateway writes nothing. Bot Chats only, as on the Mac: a room has no
+ * session to export.
  */
 import { errorWords } from '@/gateway/errors'
 import { field, str } from '@/gateway/json'

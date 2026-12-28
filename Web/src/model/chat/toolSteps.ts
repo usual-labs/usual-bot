@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Chat/Transcript.swift's tool-step handling: how a tool call's events change the
- * activity item it's shown in. `ThreadState` calls these; items are replaced, never changed in place.
+ * How a tool call's events change the activity item it's shown in. `ThreadState` calls these; items are
+ * replaced, never changed in place.
  */
 import { bool, field, int, nonBlank, num, str } from '@/gateway/json'
 import { readCommand } from '@/model/chat/botCommand'

@@ -1,9 +1,8 @@
 /**
- * Port of HermesKit/Chat/PluginCard.swift: a card a Hermes plugin posted into a chat
- * (`ctx.post_card`, Hermes 0.23.6), a note nobody typed, with no turn of the Bot's. Hermes stores it
- * as a `user` row of kind `plugin_card` whose text is a line for the model, `[<plugin id> posted a
- * card <reference>]`, with the card's words in `display_text`; attached apps also get the live
- * `plugin.card` event.
+ * A card a Hermes plugin posted into a chat (`ctx.post_card`, Hermes 0.23.6), a note nobody typed, with no
+ * turn of the Bot's. Hermes stores it as a `user` row of kind `plugin_card` whose text is a line for the
+ * model, `[<plugin id> posted a card <reference>]`, with the card's words in `display_text`; attached apps
+ * also get the live `plugin.card` event.
  *
  * A card can name a directive: a component the plugin's own half of the official app draws. This
  * app has none, so it shows the card's words, which is what every client without that component

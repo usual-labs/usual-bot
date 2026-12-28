@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Resources/live-wire.js, itself from Hermes's apps/desktop/src/lib/voice-live-wire.ts
- * (Hermes 1.0.6): keep them side by side when Hermes changes it.
+ * Keep them side by side when Hermes changes it.
  *
  * GPT-Live's two data-channel dialects, translated at the wire. A call speaks the Live API's
  * `session.*` events; one opened on a ChatGPT subscription speaks openai/codex's frameless bidi

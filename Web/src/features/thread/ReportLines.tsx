@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/ResultLine.swift and BotTalkLines.swift (`BotAskLine`, `BotAnswerLine`,
- * `BotMessageLine`): work Hermes finished on its own, and what this chat's Bot said to other Bots
- * and heard back. Nobody wrote these to you, so they're lines, not bubbles, with no message actions.
+ * Work Hermes finished on its own, and what this chat's Bot said to other Bots and heard back. Nobody wrote
+ * these to you, so they're lines, not bubbles, with no message actions.
  */
 import { CircleCheck, CircleStop, CircleX, CircleAlert, Clock, Eye, GitBranch, MessageSquare, Reply, Send, SendHorizontal, SquareTerminal } from 'lucide-react'
 import { createContext, useContext } from 'react'

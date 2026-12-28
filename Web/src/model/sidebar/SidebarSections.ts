@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Stores/SidebarSections.swift.
- *
  * How the sidebar is arranged. As in the official app, a Bot's section and whether it's pinned are
  * saved on the Bot (`ui_meta['hermes-bots']`), so they follow you between devices and clients. The
  * list of sections, their order, the order of the pinned chats and a room's section and pin are

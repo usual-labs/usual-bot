@@ -1,4 +1,7 @@
-/** Why macOS is about to ask, said before it does; once it has asked, only System Settings changes the answer (UsualUI's `ScreenContextStatus`). */
+/**
+ * Why macOS is about to ask, said before it does; once it has asked, only System Settings changes the
+ * answer.
+ */
 import type { DesktopPermission } from '@shared/desktopTrials'
 
 const why: Record<DesktopPermission, { ask: string; settings: string }> = {

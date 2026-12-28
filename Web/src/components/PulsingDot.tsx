@@ -1,4 +1,4 @@
-/** Port of `PulsingDot` (ProcessesBar.swift): the sidebar's working dot and its ring, so what it marks reads as the same thing still going on. */
+/** The sidebar's working dot and its ring, so what it marks reads as the same thing still going on. */
 import '@/components/avatar/avatar.css'
 
 export function PulsingDot() {

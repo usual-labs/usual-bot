@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Settings/ModelSettingsParts.swift: the default model, with a provider and a model
- * to choose instead; the provider accounts Hermes signs in to; and the API keys it holds. Changing
- * the default asks first: it's the main Bot's model, and new Bots start with it.
+ * The default model, with a provider and a model to choose instead; the provider accounts Hermes signs in
+ * to; and the API keys it holds. Changing the default asks first: it's the main Bot's model, and new Bots
+ * start with it.
  */
 import { Check, LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'

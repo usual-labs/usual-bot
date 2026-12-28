@@ -1,7 +1,6 @@
 /**
  * The taps you feel in the chat or room on screen: a crisp one as your message goes, and a rounder,
- * heavier one as a Bot's lands, so you can tell them apart with the phone in a pocket. Port of
- * UsualUI/Thread's ReplyTaps.swift and ConversationHaptics.swift.
+ * heavier one as a Bot's lands, so you can tell them apart with the phone in a pocket.
  */
 import { useIsFocused } from '@react-navigation/native'
 import * as Haptics from 'expo-haptics'

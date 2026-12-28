@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Profile/VaultView.swift: what the Bot can sign in with. Saved items as metadata,
- * and the password managers on the gateway's machine. Secrets go in here but never come back out.
+ * What the Bot can sign in with. Saved items as metadata, and the password managers on the gateway's
+ * machine. Secrets go in here but never come back out.
  *
  * Registered as the profile's Vault page, after Apps, as the Mac lists it.
  */

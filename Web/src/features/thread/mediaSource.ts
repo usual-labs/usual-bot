@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/Media.swift's `MediaLoading` and DecodedImages.swift, for a page: a file a
- * message names, fetched from the gateway once and kept a while, so a message scrolled away and
- * back (or a chat opened again) doesn't fetch it again. Images you sent show from this browser's
- * copy until the gateway has them.
+ * A file a message names, fetched from the gateway once and kept a while, so a message scrolled away and
+ * back (or a chat opened again) doesn't fetch it again. Images you sent show from this browser's copy until
+ * the gateway has them.
  */
 import { createContext, useContext, useEffect, useState } from 'react'
 import { fileKind } from '@/features/files/fileKind'
@@ -144,7 +143,7 @@ export function usePicturePixels(path: string): { pixels: PileSize | null; loade
 
 let playing: HTMLMediaElement | null = null
 
-/** One thing plays at a time, as on the Mac (MediaPlayback.swift): starting one pauses the other. */
+/** One thing plays at a time, as on the Mac: starting one pauses the other. */
 export function startedPlaying(element: HTMLMediaElement) {
   if (playing && playing !== element && !playing.paused) playing.pause()
   playing = element

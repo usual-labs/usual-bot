@@ -1,7 +1,4 @@
-/**
- * Port of `VoiceNoteTile` in UsualUI/Thread/VoiceNotes.swift: a voice note waiting in the box, with
- * what the Bot's speech-to-text heard in it.
- */
+/** A voice note waiting in the box, with what the Bot's speech-to-text heard in it. */
 import { AudioLines } from 'lucide-react'
 import type { Attachment } from '@/model/chat/attachment'
 import { noteClock, transcriptLine, type VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'

@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/ModelPicker.swift (`ModelButton`, `ModelList`) and `ModelPicking` with
- * its alerts from ModelControls.swift: the chat's model as a button in the profile, opening a list
- * to pick from: the chat's provider first, the others folded, a search over all of them, and Make
- * Default at the foot. A popover beside the profile; on a phone, a sheet from the bottom.
+ * The chat's model as a button in the profile, opening a list to pick from: the chat's provider first, the
+ * others folded, a search over all of them, and Make Default at the foot. A popover beside the profile; on
+ * a phone, a sheet from the bottom.
  */
 import { BadgeCheck, Check, ChevronDown, ChevronRight, ChevronsUpDown, Cpu, Search } from 'lucide-react'
 import { useState } from 'react'

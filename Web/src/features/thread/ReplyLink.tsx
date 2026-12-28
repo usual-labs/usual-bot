@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/InlineLinkText+Mac.swift and LinkHoverCard+Mac.swift: a link in a reply, as
- * an icon for its kind and a short label, with a card over it that says where it goes when the label
- * doesn't. A link that isn't a web address keeps its words.
+ * A link in a reply, as an icon for its kind and a short label, with a card over it that says where it goes
+ * when the label doesn't. A link that isn't a web address keeps its words.
  */
 import { type ReactNode, useRef } from 'react'
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card'

@@ -1,8 +1,4 @@
-/**
- * Port of HermesKit/Chat/ChatThread+Commands.swift (running), ChatModel.swift's actions,
- * ChatThread+Usage.swift, BotDeliveries.swift's loading and ChatThread+Widgets.swift. A mixin of
- * `ChatThread`.
- */
+/** A mixin of `ChatThread`. */
 import { GatewayRPCError } from '@/gateway/channel'
 import { describeError } from '@/gateway/errors'
 import { at, field, int, nonBlank, str, uuid } from '@/gateway/json'
@@ -132,7 +128,7 @@ export class ThreadCommands {
     }
   }
 
-  // MARK: - Model and thinking (ChatModel.swift)
+  // MARK: - Model and thinking
 
   /** Loads the models this chat can switch to. Keeps the old list if the gateway can't answer. */
   async loadModels(this: ChatThread) {
@@ -272,7 +268,7 @@ export class ThreadCommands {
     }
   }
 
-  // MARK: - Usage (ChatThread+Usage.swift)
+  // MARK: - Usage
 
   /** Asks the gateway how full this chat's context is. Keeps what's known if it can't answer. */
   async loadUsage(this: ChatThread) {
@@ -330,7 +326,7 @@ export class ThreadCommands {
     }
   }
 
-  // MARK: - Bots talking (BotDeliveries.swift)
+  // MARK: - Bots talking
 
   /**
    * Asks Hermes which of this Bot's messages to other Bots are still unanswered. A gateway without
@@ -348,7 +344,7 @@ export class ThreadCommands {
     this.update()
   }
 
-  // MARK: - Widgets (ChatThread+Widgets.swift)
+  // MARK: - Widgets
 
   /**
    * Sends a widget's prompt (`window.hermes.send`) as a hidden turn, as Hermes's desktop app does.

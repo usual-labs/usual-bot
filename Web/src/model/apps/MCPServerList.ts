@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Apps/MCPServerList.swift.
- *
  * One Bot's MCP servers, from the gateway's MCP routes: listed, switched, added, tested, signed in
  * (mcpSignIn.ts) and removed there. Every call names the profile. What you type for a server (a
  * token, an API key) goes to the gateway in the request and isn't kept here.

@@ -1,4 +1,4 @@
-/** GPT-Live hands a request to Hermes with the spoken exchange around it (HermesKit/Voice/VoiceLive.swift). */
+/** GPT-Live hands a request to Hermes with the spoken exchange around it. */
 import { afterEach, expect, it, vi } from 'vitest'
 import { callThreadFor } from '@/model/voice/callThread'
 import type { ScriptedGateway } from './gateway'

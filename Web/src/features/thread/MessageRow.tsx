@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/MessageActions.swift's `MessageRow`, MessageLongPress.swift and
- * MessageMenuSheet.swift, for a page: a message in a conversation with its actions. A bar on
- * hover or focus (MessageBar.tsx); the whole menu on right-click and on touch and hold; its
- * reactions underneath, and Stop Reading under the message being read aloud.
+ * A message in a conversation with its actions. A bar on hover or focus (MessageBar.tsx); the whole menu on
+ * right-click and on touch and hold; its reactions underneath, and Stop Reading under the message being
+ * read aloud.
  */
 import { ExternalLink, Link as LinkIcon, Square } from 'lucide-react'
 import { type ReactNode, useContext, useRef, useState } from 'react'

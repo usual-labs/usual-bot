@@ -1,4 +1,4 @@
-/** Port of MCPServerListTests.swift and ConnectorListTests.swift: a Bot's apps and its connected apps. */
+/** A Bot's apps and its connected apps. */
 import { describe, expect, it, vi } from 'vitest'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { mergeConnectors } from '@/model/apps/ConnectorList'

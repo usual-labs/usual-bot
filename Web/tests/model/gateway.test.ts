@@ -1,6 +1,6 @@
 /**
- * The gateway's model on a fake link: roster reads, chats kept attached, events and requests,
- * renames on the gateway, the sidebar's previews (SidebarPreviewTests.swift) and activity reports.
+ * The gateway's model on a fake link: roster reads, chats kept attached, events and requests, renames on
+ * the gateway, the sidebar's previews and activity reports.
  */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'

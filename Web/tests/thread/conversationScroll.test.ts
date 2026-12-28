@@ -1,4 +1,3 @@
-/** Port of UsualUITests/ConversationScrollStateTests.swift, for the page's own following (src/features/thread/conversationScroll.ts). */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ConversationScroller, EndFollower } from '@/features/thread/conversationScroll'
 

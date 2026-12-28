@@ -1,7 +1,7 @@
 /**
- * Port of HermesKit/Rooms/RoomThread.swift: one room, its transcript, who is answering, the
- * approvals its Bots wait on, and sending. Its lead, routing, purpose and notes are
- * `RoomThreadSettings`'s; files and members are in roomFiles.ts and roomMembers.ts.
+ * One room, its transcript, who is answering, the approvals its Bots wait on, and sending. Its lead,
+ * routing, purpose and notes are `RoomThreadSettings`'s; files and members are in roomFiles.ts and
+ * roomMembers.ts.
  *
  * `sync()` reads the log after the last event it has, then the room's status. A gateway that says
  * when a room moves (`groups.changed`, Hermes 0.23.3 and later) has it read then, and the room view

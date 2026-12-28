@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/RewindConfirmation.swift's `RewindRequest`: a change that takes messages
- * out of a chat for good, waiting for your yes. An edit of one of your messages, or the last reply
- * asked again. Asked only when more than the last exchange goes, or when the Bot acted in what goes
- * (`needsConfirmation`).
+ * A change that takes messages out of a chat for good, waiting for your yes. An edit of one of your
+ * messages, or the last reply asked again. Asked only when more than the last exchange goes, or when the
+ * Bot acted in what goes (`needsConfirmation`).
  */
 import type { RewindCost } from '@/model/chat/threadEdit'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'

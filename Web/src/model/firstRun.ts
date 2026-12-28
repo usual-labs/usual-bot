@@ -1,8 +1,4 @@
 /**
- * Port of the first-run state of HermesKit/Stores/AppModel.swift (`firstRunPath`, `youreIn`,
- * `requestedFirstBot`, `requestedBringOver`) and AppModel+Checkup.swift's `offerYoureIn` and
- * `startAfterSignIn`.
- *
  * How you said you're starting, on the Welcome screen, decides what follows the sign-in it leads
  * to: moving opens Bring Over, new shows "What should it help with?", and otherwise You're In, once
  * per gateway address in this browser. One sheet after sign-in, not two (decisions.md › First run).

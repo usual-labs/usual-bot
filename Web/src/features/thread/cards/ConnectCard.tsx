@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/ConnectCard.swift and SignInPage.swift: the Bot asking to connect apps,
- * answered right in the chat. Connect opens each app's sign-in page in a new tab, and Hermes moves
- * the row when the vendor says you're done. The Bot's reply waits until every app is connected or
- * skipped, or five minutes pass.
+ * The Bot asking to connect apps, answered right in the chat. Connect opens each app's sign-in page in a
+ * new tab, and Hermes moves the row when the vendor says you're done. The Bot's reply waits until every app
+ * is connected or skipped, or five minutes pass.
  */
 import { CircleCheck, Link2, LoaderCircle } from 'lucide-react'
 import type { ChatThread } from '@/model/chat/ChatThread'

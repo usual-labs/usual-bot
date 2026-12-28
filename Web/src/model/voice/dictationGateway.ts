@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Thread/DictationGateway.swift: one recording the Bot's speech-to-text on Hermes
- * hears, live where the gateway streams, or uploaded once you stop.
+ * One recording the Bot's speech-to-text on Hermes hears, live where the gateway streams, or uploaded once
+ * you stop.
  */
 import { type Microphone, MicrophoneProblem, type MicrophoneOptions } from '@/model/voice/microphone'
 import { GatewayTranscriber, type TranscriptionStream } from '@/model/voice/transcription'

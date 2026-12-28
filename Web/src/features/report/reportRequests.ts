@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Stores/AppModel+Report.swift's `ReportRequest`: asks for the Report a Problem
- * form, from Settings › About or an error's Report link, which fills in its code. The form, mounted
- * once in the app, follows `reportRequests`. Usual Bot Desktop pictures its window first, before the
- * form covers what the report is about; a browser can't.
+ * Asks for the Report a Problem form, from Settings › About or an error's Report link, which fills in its
+ * code. The form, mounted once in the app, follows `reportRequests`. Usual Bot Desktop pictures its window
+ * first, before the form covers what the report is about; a browser can't.
  */
 import type { ErrorCode } from '@/model/report/errorCode'
 import { desktop } from '@/lib/desktop'

@@ -1,7 +1,3 @@
-/**
- * Port of HermesKit/Stores/AppModel.swift's `stayConnected` and AppModel+Link.swift's network
- * handling, on Hermes's own TypeScript client.
- */
 import type { CanonicalClientIdentity } from '@vendor/hermes/gateway-contract.generated'
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { ServerRequest, ServerRequestHandler } from '@vendor/hermes/json-rpc-channel'

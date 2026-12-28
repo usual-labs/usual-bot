@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/DraftEditor.swift and DraftExpand.swift: a larger editor for a long
- * draft. It edits the message box's own text, files and dictation: nothing is copied, and closing
- * leaves the draft in the box with the cursor where it was. A panel over the chat on a wide page,
- * the whole page on a phone.
+ * A larger editor for a long draft. It edits the message box's own text, files and dictation: nothing is
+ * copied, and closing leaves the draft in the box with the cursor where it was. A panel over the chat on a
+ * wide page, the whole page on a phone.
  */
 import { ArrowUp, ChevronDown, ListEnd, Maximize2, X } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'

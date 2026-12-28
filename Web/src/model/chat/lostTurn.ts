@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Failures.swift's `LostTurn`: a turn the gateway was running when
- * it stopped, in a crash or a restart. Hermes can't tell whether it finished, never runs it again, and
- * holds the chat's queue behind it until someone lets it go (`prompt.resolve_unknown`), here or in the
- * official app.
+ * A turn the gateway was running when it stopped, in a crash or a restart. Hermes can't tell whether it
+ * finished, never runs it again, and holds the chat's queue behind it until someone lets it go
+ * (`prompt.resolve_unknown`), here or in the official app.
  */
 import { field, int, str } from '@/gateway/json'
 

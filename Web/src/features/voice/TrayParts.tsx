@@ -1,4 +1,4 @@
-/** Port of UsualUI/Call/CallTrayParts.swift: the tray's voice, clock and round buttons. */
+/** The tray's voice, clock and round buttons. */
 import type { LucideIcon } from 'lucide-react'
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'

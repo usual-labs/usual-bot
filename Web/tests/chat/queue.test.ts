@@ -1,7 +1,4 @@
-/**
- * Port of QueueTests.swift's and GoalTests.swift's scripted cases: the gateway's queue and a goal,
- * with the gateway's answers written out here rather than recorded.
- */
+/** The gateway's queue and a goal, with the gateway's answers written out here rather than recorded. */
 import { afterEach, describe, expect, it } from 'vitest'
 import { CanonicalProtocol } from '@/gateway/canonical'
 import { goalStopReason, makeGoal, parseGoal } from '@/model/chat/goal'

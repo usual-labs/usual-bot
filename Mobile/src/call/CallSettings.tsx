@@ -1,4 +1,4 @@
-/** Port of UsualUI/Call/CallPanels.swift (`CallSettingsPanel`): how the call sounds and what it runs on. The call goes on meanwhile. */
+/** How the call sounds and what it runs on. The call goes on meanwhile. */
 import { StyleSheet, View } from 'react-native'
 import { useModel } from '@/model/observable'
 import type { CallSession } from '@/model/voice/callSession'

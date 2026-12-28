@@ -1,4 +1,4 @@
-/** Port of UsualUITests/PluginsWordsTests.swift: the Plugins card's statuses, and what it asks the main Bot. */
+/** The Plugins card's statuses, and what it asks the main Bot. */
 import { describe, expect, it } from 'vitest'
 import { PluginRequests, PluginSummary } from '@/features/settings/pluginsWords'
 

@@ -1,4 +1,3 @@
-/** Port of UsualUITests/CallHearingTests.swift and the turn half of GatewayCallTests.swift. */
 import { describe, expect, it } from 'vitest'
 import { CallWatch, noticeText, type CallNotice } from '@/model/voice/callWatch'
 import { NoiseFloor, TurnDetector, type TurnEvent } from '@/model/voice/turnDetector'

@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Settings/DiagnosticsSection.swift for Usual Bot Desktop: Settings › General ›
- * Diagnostics, with what's saved, Export and Delete. Nothing is sent anywhere: Export makes a zip
- * you share yourself.
+ * Settings › General › Diagnostics, with what's saved, Export and Delete. Nothing is sent anywhere: Export
+ * makes a zip you share yourself.
  */
 import { diagnosticsKept } from '@shared/desktop'
 import { useEffect, useState } from 'react'

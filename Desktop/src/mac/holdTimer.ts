@@ -5,10 +5,9 @@ export const talkKeyLabels: Record<DesktopTalkKey, string> = { rightOption: 'Rig
 export const isTalkKey = (value: unknown): value is DesktopTalkKey => typeof value === 'string' && value in talkKeyLabels
 
 /**
- * Port of App/macOS/PushToTalkKey.swift's `handle`: when a held key becomes push to talk. Held a
- * moment it starts listening, letting go sends, and another key or a click while it's down cancels,
- * so the key still works in shortcuts. It counts here, not in the page: a hidden page's timers come
- * up to a second late.
+ * When a held key becomes push to talk. Held a moment it starts listening, letting go sends, and another
+ * key or a click while it's down cancels, so the key still works in shortcuts. It counts here, not in the
+ * page: a hidden page's timers come up to a second late.
  */
 export class HoldTimer {
   private arming: ReturnType<typeof setTimeout> | null = null

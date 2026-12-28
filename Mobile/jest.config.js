@@ -16,7 +16,7 @@ module.exports = {
     '^@vendor/hermes/(.*)$': `${web}/vendor/hermes/$1`,
     '^@shared/(.*)$': `${web}/shared/$1`,
     '^@server/(.*)$': `${web}/server/$1`,
-    '^@artwork/(.*)$': '<rootDir>/../Packages/UsualUI/Sources/UsualUI/Resources/$1',
+    '^@artwork/(.*)$': '<rootDir>/../Web/artwork/$1',
     [webParts]: '<rootDir>/src/stubs/web.js',
     '^@/(?!api$|lib/desktop$|lib/page$|lib/idle$|components/announce$)(.*)$': `${web}/src/$1`,
     '^react$': '<rootDir>/node_modules/react',

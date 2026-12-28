@@ -1,7 +1,4 @@
 /**
- * Port of UsualUI/Thread/QuotedMessage.swift's `QuotedMessage` (the value, not its chips), on the
- * draft's own `DraftQuote` so a quote waits in the draft as its text does.
- *
  * A message you're replying to, or words you picked from one: shown above the message box, then
  * sent as `>` quote lines, each with your answer to it under it, before the rest of your text. In a
  * room the reply also @mentions the author, so only it answers.
@@ -19,7 +16,7 @@ function shortened(flat: string): string {
   return characters.length > excerptLimit ? characters.slice(0, excerptLimit).join('') + '…' : flat
 }
 
-/** `[[audio_as_voice]]` and `[[as_document]]`: how Hermes asks for a file to be delivered, never shown (Markdown.swift). */
+/** `[[audio_as_voice]]` and `[[as_document]]`: how Hermes asks for a file to be delivered, never shown. */
 function isDeliveryMarker(line: string): boolean {
   const trimmed = line.trim()
   return trimmed === '[[audio_as_voice]]' || trimmed === '[[as_document]]'

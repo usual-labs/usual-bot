@@ -1,9 +1,8 @@
 /**
- * Port of HermesKit/Stores/Demo+Sending.swift, and the marked-up screenshot in Demo+Pictures.swift:
- * more ways to send, already sent. A long paste and a marked-up picture in Forge's chat, and a voice
- * note in Tutor's. All made up. The Mac speaks the voice note with the system voice; a browser's
- * voice can't be recorded, so the web's plays the voice memo's chime. The Mac's Forge answers the
- * picture with three screenshots for its picture viewer; here it answers in words.
+ * More ways to send, already sent. A long paste and a marked-up picture in Forge's chat, and a voice note
+ * in Tutor's. All made up. The Mac speaks the voice note with the system voice; a browser's voice can't be
+ * recorded, so the web's plays the voice memo's chime. The Mac's Forge answers the picture with three
+ * screenshots for its picture viewer; here it answers in words.
  */
 import { chime } from '@/demo/media'
 import { drawMarkup } from '@/features/composer/markupDrawing'

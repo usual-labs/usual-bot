@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/Goal.swift, and the typed-command rules of ChatThread+Goal.swift.
- *
  * A goal a Bot keeps working toward by itself, reply after reply (Hermes's `/goal`). Hermes keeps
  * it with the chat: after each reply it checks whether the goal is done, and if not sends the Bot
  * on to the next step, until the goal is done, stopped, or out of turns.

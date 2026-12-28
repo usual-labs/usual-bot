@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Call/GatewayCall.swift.
- *
  * A call through the Bot's own speech providers on Hermes (its `stt` and `tts` settings, the
  * `chained` voice mode): the page hears when you start and stop talking, the gateway turns what you
  * said into words, the words go to the chat as a message, and the reply comes back in the gateway's

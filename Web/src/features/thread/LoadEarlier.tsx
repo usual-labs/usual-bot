@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Thread/LoadEarlierMessagesButton.swift: at the top of what's built, a hairline
- * across the column with a small pill in its middle. The pressable row is taller than the pill.
+ * At the top of what's built, a hairline across the column with a small pill in its middle. The pressable
+ * row is taller than the pill.
  */
 import { ArrowUp, LoaderCircle, RotateCw } from 'lucide-react'
 import { cn } from '@/lib/utils'

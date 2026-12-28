@@ -1,7 +1,5 @@
 /**
- * Port of UsualUI/Screen/ScreenView.swift's and BrowserView.swift's shared parts.
- *
- * The shared parts of UsualUI/Screen/ScreenView.swift and BrowserView.swift: the bar's pill that
+ * What the Computer and Browser windows share: the bar's pill that
  * says who's in control or what the Bot is doing, the lines under it, and the dark overlays on the
  * picture (connecting, failed with Try Again, Watch).
  */

@@ -1,5 +1,3 @@
-/** Port of `Utterances` and `Dictation.merge` in UsualUI/Thread/Dictation.swift. */
-
 /** The box's text with what was said after it. */
 export function mergeWords(prefix: string, words: string): string {
   if (!words) return prefix

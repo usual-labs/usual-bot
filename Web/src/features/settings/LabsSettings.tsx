@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Settings/FeatureFlags.swift's `LabsSection`: a switch for each feature being tried
- * out here, off until you turn it on; nothing when there are none. To add one: a key in
- * `chatPreferences.ts`, a row here, and `useChatPreferences()` where the feature reads it.
+ * A switch for each feature being tried out here, off until you turn it on; nothing when there are none. To
+ * add one: a key in `chatPreferences.ts`, a row here, and `useChatPreferences()` where the feature reads
+ * it.
  */
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { SettingsSection, SettingsToggle } from '@/features/settings/parts'

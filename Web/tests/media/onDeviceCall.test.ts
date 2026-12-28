@@ -1,4 +1,3 @@
-/** Port of UsualUITests/CallRecognitionTests.swift, and a whole on-device call (VoiceCall.swift) against made-up ears. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { CallThread } from '@/model/voice/callThread'

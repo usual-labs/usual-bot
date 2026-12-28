@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Settings/RestartWords.swift: what each Restart for the plugin's install or update
- * says, wherever it's offered: Settings › Plugins and Gateway, and the sidebar's Needs You.
+ * What each Restart for the plugin's install or update says, wherever it's offered: Settings › Plugins and
+ * Gateway, and the sidebar's Needs You.
  */
 import type { GatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { pluginRestartOwed } from '@/model/checkup/worthDoing'

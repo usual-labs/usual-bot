@@ -1,4 +1,6 @@
-/** HelperTests.swift's cases: what each helper shows, the list a chat reads when it attaches, and Stop and Steer. */
+/**
+ * What each helper shows, the list a chat reads when it attaches, and Stop and Steer.
+ */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Helper } from '@/model/chat/liveActivity'

@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Thread/ContextGauge.swift's Simple view (`plain`) and `ContextPage` in
- * UsualUI/Profile/ProfilePhone.swift: how full a chat's context is, in each view.
+ * How full a chat's context is, in each view.
  *
  * The Simple view calls it the chat's memory, says how full it is without tokens, and offers Make
  * Room only once it's filling. On the phone layout the profile's Context row opens it as a page of

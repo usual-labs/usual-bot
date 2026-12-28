@@ -1,4 +1,4 @@
-/** Port of App/macOS/QuickMessageShortcut.swift's behaviour: which key Quick Message has, and what's said when it can't. */
+/** Which key Quick Message has, and what's said when it can't. */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { comboFrom, QuickKey, type QuickKeySettings } from '../src/mac/quickKey.js'

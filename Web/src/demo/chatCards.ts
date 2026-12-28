@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Stores/DemoApprovals.swift, Demo+Failures.swift, Demo+Helpers.swift,
- * Demo+ReplyTimes.swift and Demo+Home.swift's Errands: the chat cards in the demo.
+ * The chat cards in the demo.
  *
  * Work: Forge asked three times this turn (one allowed for the chat, one denied), which fold into one
  * line, waits on a command and a folder behind it, and has Always-allow rules; Ops shows what you

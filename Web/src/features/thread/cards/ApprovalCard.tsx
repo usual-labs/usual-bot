@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Thread/ApprovalCard.swift: the Bot asking to run a command, or in a sandbox to open
- * a folder or reach a site, answered right in the chat or room. Allow once is the default: filled, and
- * what Return does while the message box is empty. The Simple view leads with what a command does in
- * plain words, keeps the command behind Show Command, and offers Don't allow and Allow once, with the
- * wider allows in More.
+ * The Bot asking to run a command, or in a sandbox to open a folder or reach a site, answered right in the
+ * chat or room. Allow once is the default: filled, and what Return does while the message box is empty. The
+ * Simple view leads with what a command does in plain words, keeps the command behind Show Command, and
+ * offers Don't allow and Allow once, with the wider allows in More.
  */
 import { Folder, Globe, SquareTerminal } from 'lucide-react'
 import { useState } from 'react'

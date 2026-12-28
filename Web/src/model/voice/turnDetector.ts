@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Call/TurnDetector.swift and UsualUI/Call/MicWatch.swift.
- *
  * When you start and stop talking, from the microphone's loudness alone: a Gateway call has no
  * recognizer in the page to say so, and a gateway that can't stream sends no words until the end.
  * Speech is a run of samples loud enough over the room's own quiet (`NoiseFloor`); the turn ends

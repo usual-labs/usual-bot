@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Search/GatewaySearch.swift: one match from the gateway's
- * `GET /api/sessions/search`, and what the gateway found for the current search as its answers
- * arrive.
+ * One match from the gateway's `GET /api/sessions/search`, and what the gateway found for the current
+ * search as its answers arrive.
  */
 import { field, rows, str } from '@/gateway/json'
 import { steerClose, steerOpen, steerPrefix } from '@/model/chat/gatewayTurn'

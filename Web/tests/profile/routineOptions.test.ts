@@ -1,7 +1,4 @@
-/**
- * Port of RoutineOptionsTests.swift, RoutineClockTests.swift and RoutineOutcomeTests.swift: a
- * routine's options, the clock it keeps, runs that didn't start or were stopped, and Stop.
- */
+/** A routine's options, the clock it keeps, runs that didn't start or were stopped, and Stop. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { demoRoutineList } from '@/demo/profileRoutines'
 import { GatewayHTTPFailure } from '@/gateway/http'

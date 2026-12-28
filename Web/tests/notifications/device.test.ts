@@ -1,4 +1,4 @@
-/** Port of HermesKitTests/PushSettingsTests.swift for a browser: choices, and signing up with the plugin. */
+/** Choices, and signing up with the plugin. */
 import { describe, expect, it } from 'vitest'
 import { GatewayHTTPFailure, type GatewayHTTP } from '@/gateway/http'
 import { memoryStore, NotificationChoices } from '@/model/notifications/choices'

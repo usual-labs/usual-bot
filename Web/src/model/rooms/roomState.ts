@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Rooms/RoomState.swift: everything a room shows, built from its event log in
- * sequence order. `items` is replaced, never changed in place, as in a chat's `ThreadState`.
+ * Everything a room shows, built from its event log in sequence order. `items` is replaced, never changed
+ * in place, as in a chat's `ThreadState`.
  */
 import { bool, field, nonBlank, rows, str } from '@/gateway/json'
 import { type AnsweredApproval, withAnswered } from '@/model/chat/answeredApproval'

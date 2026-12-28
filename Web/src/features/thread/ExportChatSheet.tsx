@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/ExportChatSheet.swift: saves a Bot Chat as Hermes renders it, Markdown, a
- * web page or JSON, with secrets hidden or not. Where the Mac shows its save panel, the browser
- * downloads the file. Bot Chats only (`chatExport.ts`).
+ * Saves a Bot Chat as Hermes renders it, Markdown, a web page or JSON, with secrets hidden or not. Where
+ * the Mac shows its save panel, the browser downloads the file. Bot Chats only (`chatExport.ts`).
  */
 import { useId, useState } from 'react'
 import { announce } from '@/components/announce'

@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/PictureRun.swift and PicturePile.swift's geometry: pictures that came
- * together in a reply show as one fanned pile, the first upright in front, the next two turned
- * behind it, and a count.
+ * Pictures that came together in a reply show as one fanned pile, the first upright in front, the next two
+ * turned behind it, and a count.
  */
 
 export interface PileSize {

@@ -1,5 +1,5 @@
 /**
- * The message box half of UsualUI/Room/RoomPane.swift: a room's box, with `@` suggesting its
+ * A room's message box, with `@` suggesting its
  * members and `/` their skills (`RoomSkills`), the plan-limit strip of the fullest member above it,
  * and Stop asking everyone to stop. Rooms take files where the gateway does (`takesFiles`), and
  * have no queue or call.
@@ -89,7 +89,7 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
       {attaches && <ChatDropZone enabled limit={maxRoomFileBytes} onDrop={(intake) => composer.take(intake)} />}
       {/* A room's rows say whose they are; words from elsewhere aren't a reply to anyone. */}
       <ReplyToWords composer={composer} drafts={gateway.drafts} author={null} />
-      {/* Stacked on a phone too, as RoomPane.swift keeps them: a room has only these two. */}
+      {/* Stacked on a phone too: a room has only these two. */}
       <BarSlot>
         <ConnectionNotice state={gateway.linkState} subject={contact.name} asOf={null} onRetry={() => gateway.reconnect()} />
       </BarSlot>

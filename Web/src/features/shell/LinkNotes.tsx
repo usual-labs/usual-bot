@@ -1,8 +1,7 @@
 /**
- * Port of the shell's parts of UsualUI/Thread/LinkNotes.swift: `delayedLinkNote` and
- * the phone list's `LinkPill`. What a bad network looks like: the chat stays readable, and the
- * link's state is said in small places, once it has held a moment, so a quick reconnect doesn't
- * flicker. The strip above the message box (`ConnectionNotice`) is the composer's.
+ * `delayedLinkNote` and the phone list's `LinkPill`. What a bad network looks like: the chat stays
+ * readable, and the link's state is said in small places, once it has held a moment, so a quick reconnect
+ * doesn't flicker. The strip above the message box (`ConnectionNotice`) is the composer's.
  */
 import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'

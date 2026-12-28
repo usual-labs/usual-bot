@@ -1,4 +1,4 @@
-/** Port of HermesKitTests/AwayTests.swift: a chat on screen isn't being read once you've left the page alone. */
+/** A chat on screen isn't being read once you've left the page alone. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDemoApp } from '@/demo'
 import { watchAway } from '@/model/gateway/away'

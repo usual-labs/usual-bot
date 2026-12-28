@@ -1,9 +1,8 @@
 /**
- * Port of the download half of HermesKit/Stores/MediaStore.swift (`localFile(at:profile:)`): a
- * file a chat names, whole, as the Bot sees it, through `GET /api/fs/download` (no size cap). A
- * relative path, such as a file you sent (`attachments/spec.md`), names the Bot Chat's session too:
- * the gateway resolves it in that session's workspace. The demo has no gateway: its files come
- * from `registerDemoFile`, some made in this browser when first asked for.
+ * A file a chat names, whole, as the Bot sees it, through `GET /api/fs/download` (no size cap). A relative
+ * path, such as a file you sent (`attachments/spec.md`), names the Bot Chat's session too: the gateway
+ * resolves it in that session's workspace. The demo has no gateway: its files come from `registerDemoFile`,
+ * some made in this browser when first asked for.
  */
 import { gatewayFetch } from '@/api'
 import { errorWords } from '@/gateway/errors'

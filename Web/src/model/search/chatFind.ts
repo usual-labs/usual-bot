@@ -1,8 +1,8 @@
 /**
- * Port of HermesKit/Search/ChatFind.swift: finding a phrase in the open chat or room, and the message
- * a quote or a pin points at. Find reads what each message draws (`drawnTexts`): yours and the
- * Bots', not tool steps, command output or Hermes's notes, and not a reply's quote, which is
- * another message. Quotes and pins read the same plain text as search across chats.
+ * Finding a phrase in the open chat or room, and the message a quote or a pin points at. Find reads what
+ * each message draws (`drawnTexts`): yours and the Bots', not tool steps, command output or Hermes's notes,
+ * and not a reply's quote, which is another message. Quotes and pins read the same plain text as search
+ * across chats.
  */
 import { plainMessage } from '@/model/chat/attachment'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'

@@ -1,7 +1,4 @@
 /**
- * Port of `ReplyChip` and `QuoteChips` (UsualUI/Thread/QuotedMessage.swift) and
- * UsualUI/Thread/ReplyField.swift.
- *
  * What your message will be, above the message box: messages you're replying to, words you quoted
  * from one and what you said to them, or that you're editing. Each is a card with an edge, which a
  * see-through fill alone lost in dark mode. The ✕ drops it; Escape in the box

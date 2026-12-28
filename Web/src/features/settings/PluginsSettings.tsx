@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Settings/PluginsSettings.swift and PluginsRows.swift: one card with the Usual Bot
- * plugin, a Bot's browser and a Bot's computer, each with its status and at most one button. The
- * app installs and updates its own plugin; anything else goes to the main Bot as a goal through
- * Ask Hermes, never as commands to copy.
+ * One card with the Usual Bot plugin, a Bot's browser and a Bot's computer, each with its status and at
+ * most one button. The app installs and updates its own plugin; anything else goes to the main Bot as a
+ * goal through Ask Hermes, never as commands to copy.
  *
  * The Mac opens this as a sheet from the sidebar's puzzle piece. The web has no sheet for it: it
  * replaces what was Settings › Plugins, which the same puzzle piece opens, so there is one place

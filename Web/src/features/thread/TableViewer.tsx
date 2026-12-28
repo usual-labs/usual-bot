@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/TableViewer.swift and TableViewer+Mac.swift: a reply's table opened to read,
- * over the page: a sheet on a dark scrim with Close at the top right, and Zoom Out, Zoom In and
- * Copy in a pill at the bottom. Its column names stay put while the rows scroll. The keys scroll
- * it, as they do any focused page.
+ * A reply's table opened to read, over the page: a sheet on a dark scrim with Close at the top right, and
+ * Zoom Out, Zoom In and Copy in a pill at the bottom. Its column names stay put while the rows scroll. The
+ * keys scroll it, as they do any focused page.
  */
 import { Check, Copy, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'

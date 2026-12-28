@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/RootView.swift (`RootView`, `ContactsSplitView`) and the menu bar's commands in
- * UsualUI/AppCommands.swift: the app once a gateway is signed in.
+ * The app once a gateway is signed in.
  *
  * A wide page is the Mac's window: the sidebar, the chat, and the profile or room's details beside
  * it. Narrower than 700 px it's the iPhone app: the list, then a chat on its own with Back. The

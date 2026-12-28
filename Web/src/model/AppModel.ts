@@ -1,7 +1,4 @@
 /**
- * Port of HermesKit/Stores/AppModel+Gateways.swift and SavedGateways.swift, with the sign-in side
- * of AppModel.swift (`signOut`, `signInEnded`).
- *
  * The gateways this deployment is signed in to, at most two, and the one in use. As on the Mac, one
  * is in use at a time and the one you leave disconnects fully; this browser keeps its offline copy,
  * drafts and folding for coming back (decisions.md › Gateways). The sign-ins live on our server, so

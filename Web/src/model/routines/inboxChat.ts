@@ -1,9 +1,9 @@
 /**
- * Port of HermesKit/Routines/InboxChat.swift: one Inbox result, open to read and to reply to.
- * Reading doesn't attach: the run's messages come from its stored session. The first reply attaches
- * to that session and carries the run on as a chat, as Hermes's own apps do: Hermes turns a finished
- * run into an ordinary chat on its first message. The reply streams here; the Bot's own chat isn't
- * touched. Approvals the reply asks for aren't shown here; another app can answer them.
+ * One Inbox result, open to read and to reply to. Reading doesn't attach: the run's messages come from its
+ * stored session. The first reply attaches to that session and carries the run on as a chat, as Hermes's
+ * own apps do: Hermes turns a finished run into an ordinary chat on its first message. The reply streams
+ * here; the Bot's own chat isn't touched. Approvals the reply asks for aren't shown here; another app can
+ * answer them.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describeError } from '@/gateway/errors'

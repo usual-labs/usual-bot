@@ -1,4 +1,3 @@
-/** Port of UsualUITests/PastedAttachmentsTests.swift for a browser's paste and drop (src/features/composer/attachments.ts). */
 import { describe, expect, it } from 'vitest'
 import { attachmentName, attachmentsFrom, carriesFiles, droppedFiles, pastedFiles, scannedName, takeIn, tooLargeNote, type Transfer } from '@/features/composer/attachments'
 import { attachmentNotice } from '@/model/chat/attachmentNotice'

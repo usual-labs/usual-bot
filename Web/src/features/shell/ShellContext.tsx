@@ -1,7 +1,6 @@
 /**
- * What the window holds besides the address (RootView.swift's `@State`): which sheets are up, the
- * terminal drawer, the call, the sidebar's rail. Features reach it with `useShell()`; the shell
- * mounts `ShellProvider` once.
+ * What the window holds besides the address: which sheets are up, the terminal drawer, the call, the
+ * sidebar's rail. Features reach it with `useShell()`; the shell mounts `ShellProvider` once.
  */
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react'
 import { currentCall } from '@/features/voice/currentCall'

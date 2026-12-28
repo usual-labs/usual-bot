@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Room/RoomMembersSheet.swift: changes which of this gateway's Bots are in a room.
- * The room keeps its name, messages and files; a Bot that joins reads the recent conversation on
- * its first turn. As when making one, a room seats two to six Bots, and members not listed here
- * (`others`) stay and count toward that.
+ * Changes which of this gateway's Bots are in a room. The room keeps its name, messages and files; a Bot
+ * that joins reads the recent conversation on its first turn. As when making one, a room seats two to six
+ * Bots, and members not listed here (`others`) stay and count toward that.
  */
 import { Check, Circle } from 'lucide-react'
 import { useId, useState } from 'react'

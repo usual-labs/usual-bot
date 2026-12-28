@@ -1,6 +1,6 @@
 /**
- * What this browser can do about notifications, and its Web Push subscriptions: the web's stand-in
- * for the Mac's `UNUserNotificationCenter` and `PushRelay` registration (App/PushRegistration.swift).
+ * What this browser can do about notifications, and its Web Push subscriptions: the web's stand-in for the
+ * Mac's `UNUserNotificationCenter` and `PushRelay` registration.
  *
  * Each gateway signs its pushes with its own key (VAPID), and a service worker registration holds
  * one subscription for one key. So each gateway gets a registration of its own, at the scope

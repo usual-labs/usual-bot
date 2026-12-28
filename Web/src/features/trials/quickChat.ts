@@ -1,8 +1,6 @@
 /**
- * Port of UsualUI/QuickMessage/QuickMessageView+Sending.swift, QuickSend.swift and
- * QuickMessageView.swift's `QuickAnswer`, in the main window for the ⌥Space panel: a message goes
- * now, waits for its chat to open, or stays in the box with why; then what comes back is told until
- * the panel starts a new message.
+ * A message goes now, waits for its chat to open, or stays in the box with why; then what comes back is
+ * told until the panel starts a new message.
  */
 import type { FromMain, PanelAnswer, PanelSending } from '@/features/trials/desk'
 import { attachmentsFrom } from '@/features/composer/attachments'

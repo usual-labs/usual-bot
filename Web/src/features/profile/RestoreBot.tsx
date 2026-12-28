@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/RestoreBotForm.swift and NewBotSheet.swift's Restore section: a backup
- * becomes a new Bot, under a name no Bot has. Nothing that's there changes, so one sentence says so
- * in place of a separate confirmation.
+ * A backup becomes a new Bot, under a name no Bot has. Nothing that's there changes, so one sentence says
+ * so in place of a separate confirmation.
  */
 import { useEffect, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'

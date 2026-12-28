@@ -1,8 +1,4 @@
-/**
- * Port of HermesKit/Voice/PCM16.swift, with the conversions UsualUI's GatewayRecording.swift and
- * GatewayCall.swift's `TurnTap.wav` do: 16-bit little-endian mono PCM, which the gateway's speech
- * streams take and give.
- */
+/** 16-bit little-endian mono PCM, which the gateway's speech streams take and give. */
 
 /** What the gateway's speech-to-text hears: 16 kHz mono. */
 export const speechRate = 16_000

@@ -1,4 +1,3 @@
-/** Port of HermesKit/Stores/AppModel+NeedsYou.swift's `draftForMainBot(_:)`. */
 import { askHermes } from '@/features/askHermes/askHermes'
 import { isMainBot } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'

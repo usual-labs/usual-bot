@@ -1,6 +1,5 @@
 /**
- * Port of UsualUITests/ChatPictureTests.swift and PictureZoomTests.swift: which pictures the viewer
- * steps through, and how its zoom moves (src/features/pictures/chatPictures.ts).
+ * Which pictures the viewer steps through, and how its zoom moves (src/features/pictures/chatPictures.ts).
  */
 import { describe, expect, it } from 'vitest'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'

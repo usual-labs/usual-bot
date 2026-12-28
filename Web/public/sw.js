@@ -23,7 +23,7 @@ const APP_FILES = ['/manifest.webmanifest', '/icon-192.png', '/icon-512.png']
 // An answer picked on a notification while no tab was open, for the tab opened to give it.
 const ANSWER_URL = '/__usualbot/answer'
 // A question's choices show as buttons only this many or fewer, each cut to this length
-// (src/model/notifications/answers.ts, NotificationActions.swift).
+//.
 const MAX_CHOICES = 4
 const MAX_CHOICE_LENGTH = 40
 // What another app shared to the installed app (the manifest's `share_target`), for the page to take

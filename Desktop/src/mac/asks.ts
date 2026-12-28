@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import type { DesktopAnswer, DesktopAsk } from '../../../Web/shared/desktopTrials.js'
 
 /**
- * How Shortcuts talks with the app (Desktop/extensions/Shared/Asks.swift): the extension leaves
- * `Asks/<id>.json` in the folder they share, and waits for `Answers/<id>.json`. It takes its question
- * back when it stops waiting, so one it gave up on is never done later.
+ * How Shortcuts talks with the app: the extension leaves `Asks/<id>.json` in the folder they share, and
+ * waits for `Answers/<id>.json`. It takes its question back when it stops waiting, so one it gave up on is
+ * never done later.
  */
 const kinds: ReadonlyArray<DesktopAsk['do']> = ['message', 'ask', 'open', 'call', 'routines', 'runRoutine']
 const isId = (name: string) => /^[0-9a-f-]{36}$/i.test(name)

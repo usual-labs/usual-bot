@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Chat/ChatThread+Edit.swift: Undo, Edit and Try Again on your messages. A mixin
- * of `ChatThread`.
- */
+/** Undo, Edit and Try Again on your messages. A mixin of `ChatThread`. */
 import { describeError } from '@/gateway/errors'
 import { field, int } from '@/gateway/json'
 import type { Link } from '@/gateway/link'

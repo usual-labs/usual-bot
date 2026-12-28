@@ -1,8 +1,4 @@
-/**
- * Port of the words and choices in UsualUI/Room/WhoAnswers.swift (`RoomRouting.title`,
- * `.explanation`, `RoomSettings.whoAnswers`, `LeadChoice`): who answers a room message that names
- * nobody, as New Room, Room Settings and the room's panel say it.
- */
+/** Who answers a room message that names nobody, as New Room, Room Settings and the room's panel say it. */
 import type { RoomRouting, RoomSettings } from '@/model/rooms/roomSettings'
 
 /** The choice, as New Room and Room Settings list it. */

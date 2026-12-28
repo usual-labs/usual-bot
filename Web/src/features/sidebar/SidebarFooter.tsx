@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Contacts/SidebarFooter.swift, FooterMenu.swift and NeedsYouList.swift: the wide
- * page's sidebar foot. The connection in a capsule, which opens a menu, and a round button listing
- * what needs you, with its count. The rail keeps only the round button. Usual Bot Desktop's menu bar
- * has Library and Plugins; a browser has none, so its menu has them too.
+ * The wide page's sidebar foot. The connection in a capsule, which opens a menu, and a round button listing
+ * what needs you, with its count. The rail keeps only the round button. Usual Bot Desktop's menu bar has
+ * Library and Plugins; a browser has none, so its menu has them too.
  */
 import { AlertTriangle, CircleArrowDown, Clock, Copy, Globe, LibraryBig, ListChecks, type LucideIcon, MessageSquareWarning, Puzzle, RotateCw, Server, Settings } from 'lucide-react'
 import { type ReactNode, useRef } from 'react'

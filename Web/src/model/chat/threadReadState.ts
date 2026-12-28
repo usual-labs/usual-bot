@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Chat/ChatThread+ReadState.swift, and `isVisible`'s and `left`'s work in
- * ChatThread.swift: Mark as Unread and Read, reads from other devices, and where opening the chat
- * goes. A mixin of `ChatThread`.
+ * Mark as Unread and Read, reads from other devices, and where opening the chat goes. A mixin of
+ * `ChatThread`.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { ChatThread } from '@/model/chat/ChatThread'

@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Chat/ThreadState+Kept.swift: what a reloaded transcript takes over from the
- * one it replaces.
- */
+/** What a reloaded transcript takes over from the one it replaces. */
 import { findReturnPoint, type ReadableItem, type ReturnPoint, returnPointFor } from '@/model/chat/readState'
 import { stoppedNotice, type ThreadState } from '@/model/chat/threadState'
 import { itemText, type ToolStep, type TranscriptItem } from '@/model/chat/transcriptItem'

@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Voice/AllBotsVoice.swift and Stores/AppModel+Voice.swift.
- *
  * Every Bot's gateway voice and speech-to-text, read and written one profile at a time through
  * `/api/config`. Settings › Voice shows one choice for all of them. The app never calls
  * `/api/audio/voice-config`, which returns provider keys, and never writes `voice.voice_chat_mode` or

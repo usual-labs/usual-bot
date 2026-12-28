@@ -1,4 +1,4 @@
-/** Port of ThreadRestartTests in PluginRestartTests.swift: `/restart` typed in a chat's message box. */
+/** `/restart` typed in a chat's message box. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HermesRestarter, RestartOutcome } from '@/model/chat/threadRestart'
 import { chatOn, ScriptedGateway, until } from './gateway'

@@ -1,7 +1,7 @@
 /**
- * Port of HermesKit/Voice/AllBotsVoice+Config.swift: a profile's gateway voice and speech-to-text, as
- * its `config.yaml` holds them. Hermes's `config_defaults.py`: absent `tts.provider` is Edge, each
- * provider's absent voice is that provider's default, and unset `stt.provider` is Automatic.
+ * A profile's gateway voice and speech-to-text, as its `config.yaml` holds them. Hermes's
+ * `config_defaults.py`: absent `tts.provider` is Edge, each provider's absent voice is that provider's
+ * default, and unset `stt.provider` is Automatic.
  */
 export interface VoiceConfig {
   provider: string | null

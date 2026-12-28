@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/AppModel.swift's `vault(for:)` and `vaultLists`: each Bot's vault list,
- * made once and kept while the gateway is in use. A Bot renamed on the gateway or gone drops its
- * list, which reloads when next opened.
+ * Each Bot's vault list, made once and kept while the gateway is in use. A Bot renamed on the gateway or
+ * gone drops its list, which reloads when next opened.
  */
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'

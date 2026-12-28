@@ -1,7 +1,6 @@
 /**
- * Port of `ActionButton` in UsualUI/Thread/ChatActions.swift: the chat's actions at the top of a
- * wide page's profile, each an icon over its name. A dot shows while the Bot is using what it
- * opens; a ring, that it's open. What they do is `@/features/shell/botActions`'s.
+ * The chat's actions at the top of a wide page's profile, each an icon over its name. A dot shows while the
+ * Bot is using what it opens; a ring, that it's open. What they do is `@/features/shell/botActions`'s.
  */
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { type BotAction, useBotActions } from '@/features/shell/botActions'

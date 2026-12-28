@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Profile/RunningSection.swift: first on the Bot's profile while commands it left
- * running in this chat still run: that it works in the background, for how long, and Stop. The
- * Simple view's chat has no bar for them, only the line under the name, and the name opens this;
- * the Advanced view has its bar too (`ProcessesBar`).
+ * First on the Bot's profile while commands it left running in this chat still run: that it works in the
+ * background, for how long, and Stop. The Simple view's chat has no bar for them, only the line under the
+ * name, and the name opens this; the Advanced view has its bar too (`ProcessesBar`).
  */
 import { LoaderCircle } from 'lucide-react'
 import { PulsingDot } from '@/components/PulsingDot'

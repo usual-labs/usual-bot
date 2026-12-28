@@ -1,7 +1,6 @@
 /**
- * Port of the time-zone half of HermesKit/Routines/Routine.swift (`timeZone`, `otherClock`) and
- * RoutineSchedule.swift (`clockName`): the clock a routine's schedule keeps. Swift has `TimeZone`;
- * the browser has only zone names, so a clock read from a time's offset ("+01:00") stays an offset.
+ * The clock a routine's schedule keeps. Swift has `TimeZone`; the browser has only zone names, so a clock
+ * read from a time's offset ("+01:00") stays an offset.
  */
 
 /** An IANA zone, or a fixed offset from UTC in minutes. */

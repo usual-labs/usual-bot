@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/RoutineDeliveryChoices.swift, RoutineOptions.swift and the amount
- * stepper in RoutineEditor.swift: the editor's and a template's "Send results to", the Options past
- * the basics, and an interval's or a delay's number and unit.
+ * The editor's and a template's "Send results to", the Options past the basics, and an interval's or a
+ * delay's number and unit.
  */
 import { useId, useState } from 'react'
 import { Input } from '@/components/ui/input'

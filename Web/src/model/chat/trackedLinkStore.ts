@@ -1,9 +1,8 @@
 /**
- * Port of HermesKit/Chat/TrackedLinkStore.swift: the live state of the pull requests and issues
- * replies link to, asked of the gateway only when a chip shows (never in the background), with the
- * Bot's own GitHub or Linear access, so the page holds no tokens. Answers are kept a few minutes per
- * gateway and Bot. A gateway without the routes (before Hermes 1.0) isn't asked again until it's
- * signed out of.
+ * The live state of the pull requests and issues replies link to, asked of the gateway only when a chip
+ * shows (never in the background), with the Bot's own GitHub or Linear access, so the page holds no tokens.
+ * Answers are kept a few minutes per gateway and Bot. A gateway without the routes (before Hermes 1.0)
+ * isn't asked again until it's signed out of.
  */
 import { ApiFailure } from '@/api'
 import { type GatewayHTTP, gatewayHTTP } from '@/gateway/http'

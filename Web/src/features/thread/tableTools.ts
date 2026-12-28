@@ -1,7 +1,4 @@
-/**
- * Port of UsualUI/Thread/TableTools.swift's `MarkdownTable` sorting and copying, for a table
- * Streamdown drew: it's read from the table's HTML tree (`node`), which Streamdown hands the view.
- */
+/** It's read from the table's HTML tree (`node`), which Streamdown hands the view. */
 
 export type Alignment = 'leading' | 'center' | 'trailing'
 
@@ -185,6 +182,6 @@ export function tableHTML(table: TableModel, order: readonly number[]): string {
   return `<table><thead>${row(table.header, 'th')}</thead><tbody>${order.map((index) => row(table.rows[index], 'td')).join('')}</tbody></table>`
 }
 
-/** The expanded table's text sizes against the chat's (UsualUI/Theme/Zoom.swift). */
+/** The expanded table's text sizes against the chat's. */
 export const tableZooms = [0.8, 0.9, 1, 1.15, 1.3, 1.5] as const
 export const tableZoomHome = 2

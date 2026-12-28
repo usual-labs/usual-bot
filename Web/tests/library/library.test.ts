@@ -1,4 +1,4 @@
-/** Ports of HermesKit's LibraryTests: what a message holds, and every chat's items in one list. */
+/** What a message holds, and every chat's items in one list. */
 import { describe, expect, it } from 'vitest'
 import { ThreadState } from '@/model/chat/threadState'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'

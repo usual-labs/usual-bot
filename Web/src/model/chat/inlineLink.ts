@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/InlineLinks.swift, and the words of LinkHoverCard+Mac.swift: how a link in a
- * reply's words reads. A small icon for its kind, then a short label ("#128", "DOC-42",
- * "docs.example.com/write"). A pull request's state comes later, from `TrackedLinkStore`, and only
- * colours the icon. Nothing is fetched for a page.
+ * How a link in a reply's words reads. A small icon for its kind, then a short label ("#128", "DOC-42",
+ * "docs.example.com/write"). A pull request's state comes later, from `TrackedLinkStore`, and only colours
+ * the icon. Nothing is fetched for a page.
  */
 import { type TrackedLink, trackedLabel, type TrackedLinkStatus, trackedLink } from '@/model/chat/trackedLink'
 

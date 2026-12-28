@@ -1,7 +1,6 @@
 /**
- * Port of MessageSearchTests.swift and GatewaySearchTests.swift: what a search finds in the chats
- * and rooms this browser holds, the gateway's snippets, asking the gateway for older history, and
- * opening a message it found.
+ * What a search finds in the chats and rooms this browser holds, the gateway's snippets, asking the gateway
+ * for older history, and opening a message it found.
  */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'

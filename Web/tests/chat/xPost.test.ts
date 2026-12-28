@@ -1,4 +1,4 @@
-/** Ports of HermesKit's XPostTests. */
+/** A link to a post on X. */
 import { describe, expect, it, vi } from 'vitest'
 import { demoXPost, demoXPostAddress, readXPost, xPostAddress, xPostAge, xPostByline, xPostId, xPostSpoken, XPostStore } from '@/model/chat/xPost'
 

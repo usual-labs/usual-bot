@@ -1,6 +1,6 @@
 /**
- * Port of RoomTests.swift's live-room and file cases: a room that's told when it moves, files sent
- * through the real link, and a change of members naming the room's revision.
+ * A room that's told when it moves, files sent through the real link, and a change of members naming the
+ * room's revision.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { parseRoomSummary } from '@/model/rooms/room'

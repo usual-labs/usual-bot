@@ -1,4 +1,4 @@
-/** Ports of HermesKitTests' ChatLinkTests.swift and ShortcutTests.swift (links). */
+/** `usualbot://` links. */
 import { describe, expect, it } from 'vitest'
 import { appLinkParts, copiedLink, gatewayOfLink, linkTag, linkTextLimit, parseAppLink } from '@/model/links/appLink'
 import { LinkInbox } from '@/model/links/linkInbox'

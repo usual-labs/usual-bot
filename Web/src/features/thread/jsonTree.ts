@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/JSONTree.swift's `JSONNode`: JSON as a tree, keys in the order written.
- * `JSON.parse` loses it (integer-like keys move first, a key written twice keeps one), and a reply's
- * JSON reads in the order the Bot wrote it.
+ * JSON as a tree, keys in the order written. `JSON.parse` loses it (integer-like keys move first, a key
+ * written twice keeps one), and a reply's JSON reads in the order the Bot wrote it.
  */
 
 export type JSONNode =

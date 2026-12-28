@@ -1,4 +1,4 @@
-/** Port of the Mac's Open Hermes for More Settings (MachineView.swift, GatewaySettings.swift): only in the desktop app, where the official Hermes app is installed. */
+/** Only in the desktop app, where the official Hermes app is installed. */
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { desktop } from '@/lib/desktop'

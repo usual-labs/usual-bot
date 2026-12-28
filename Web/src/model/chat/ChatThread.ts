@@ -1,5 +1,5 @@
 /**
- * Port of HermesKit/Chat/ChatThread.swift: its state and what the app model and the sidebar read.
+ * Its state and what the app model and the sidebar read.
  *
  * One Bot's chat: its transcript, whether a turn is running, what it needs from you, and the actions
  * you can take. The app model makes one per Bot that has a chat (`GatewayModel.thread`), keeps it

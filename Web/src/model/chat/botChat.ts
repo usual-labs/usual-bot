@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/BotChat.swift (the canonical protocol only: the web speaks no other).
- *
  * Opens a profile's one long-lived conversation, the hidden session titled exactly "Bot Chat".
  * Mirrors the official app's rules: the chat is found by its exact title, a failed lookup is an
  * error rather than a reason to create one, and a chat is only created when the gateway says none

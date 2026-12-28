@@ -1,6 +1,5 @@
 /*
- * The conversation's own look, from UsualUI/Thread (Bubbles.swift, MessageText.swift, EdgeScrim.swift,
- * TranscriptView.swift's transitions). Colours only through the tokens in src/styles.css.
+ * The conversation's own look. Colours only through the tokens in src/styles.css.
  */
 
 /* On a phone a Bot's messages and cards stop short of the right edge, as in Grok's phone app, so they read as the Bot's side even when long (Theme.agentSideRoom). */
@@ -13,7 +12,7 @@
   }
 }
 
-/* A row arriving: yours rises from the message box, a reply settles in (TranscriptView.swift's `arrival`). */
+/* A row arriving: yours rises from the message box, a reply settles in. */
 @keyframes thread-settle {
   from {
     opacity: 0;
@@ -40,7 +39,7 @@
  * Only the newest messages are built (TranscriptWindow), which keeps long chats quick instead.
  */
 
-/* The top and bottom of the conversation fade under the bar and the message box (EdgeScrim.swift). */
+/* The top and bottom of the conversation fade under the bar and the message box. */
 .edge-scrim-top {
   background: linear-gradient(to bottom, var(--pane), transparent);
 }
@@ -48,7 +47,7 @@
   background: linear-gradient(to top, var(--pane), transparent);
 }
 
-/* Markdown in a message (MessageText.swift): 15 px with 1.5 line height from `.message-text`. */
+/* Markdown in a message: 15 px with 1.5 line height from `.message-text`. */
 .message-markdown {
   overflow-wrap: anywhere;
 }
@@ -208,7 +207,7 @@
 }
 
 /* A message is outlined round its bubble instead, 6px outside it: a box the column's width left a
-   short one sitting at one end (FoundHighlight in TranscriptView.swift). */
+   short one sitting at one end. */
 .found-row:has([data-found-bubble]) > :last-child {
   margin: 0;
   padding: 0;

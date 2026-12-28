@@ -1,8 +1,4 @@
 /**
- * Port of UsualUI/Thread/SlashMenu.swift (`SlashCommands.matching`, `Suggestion`), the menu half of
- * UsualUI/Thread/MessageBox.swift (`slashWord`, `commandSuggestions`, `mentionQuery`,
- * `suggestions`, the completions) and `RoomSkills` from UsualUI/Room/RoomInfo.swift.
- *
  * What the message box offers above itself while you type: skills and commands after a `/`, room
  * members after an `@`. Ranking is Hermes's own (`rankSlashItems`), so a query sorts the same as in
  * the official app; the rules for when the menu shows are the Mac's.

@@ -1,8 +1,6 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Processes.swift's `BackgroundProcess`, and `ProcessRow.tail` and
- * `RunTime.text` from UsualUI/Thread/ProcessesBar.swift: a background process the Bot started from
- * this chat that is still running, as `process.list` last said: what it runs, since when, and the end
- * of what it printed.
+ * A background process the Bot started from this chat that is still running, as `process.list` last said:
+ * what it runs, since when, and the end of what it printed.
  */
 import { field, num, str } from '@/gateway/json'
 

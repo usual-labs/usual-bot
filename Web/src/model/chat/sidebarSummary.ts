@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Chat/SidebarSummary.swift: the value. Working it out from a chat's transcript
- * (`SidebarSummary(state, forABot:)`) is the chat port's, in `ChatThread`.
+ * The value. Working it out from a chat's transcript (`SidebarSummary(state, forABot:)`) is the chat
+ * port's, in `ChatThread`.
  *
  * What the sidebar shows of a chat, worked out when the chat changes and kept apart from its state.
  * The sidebar reads every chat: reading their states redrew it, and worked out each chat's preview

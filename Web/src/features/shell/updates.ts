@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Updates/AppUpdate.swift and UsualUI/Contacts/UpdateBanner.swift's words, for
- * the web: the server says when a newer image is out (`AppInfo.update`, which official images ask
- * bot.usual.dev about every six hours), and this page notices when the server it talks to was
- * updated under it. A page never reloads by itself: a half-written message would go with it.
+ * The server says when a newer image is out (`AppInfo.update`, which official images ask bot.usual.dev
+ * about every six hours), and this page notices when the server it talks to was updated under it. A page
+ * never reloads by itself: a half-written message would go with it.
  */
 import type { AppInfo, BuildInfo, UpdateInfo } from '@shared/api'
 import { api } from '@/api'
@@ -48,7 +47,7 @@ export function updateToOffer(update: UpdateInfo | undefined, laterBuild: number
   return laterBuild !== null && laterBuild >= update.build ? null : update
 }
 
-/** The banner's title, as UpdateBanner.swift words it. */
+/** The banner's title. */
 export function updateTitle(update: UpdateInfo, running: string): string {
   if (!update.version) return 'A new Usual Bot is out.'
   if (update.version === running) return `A new build of Usual Bot ${update.version} is out.`

@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Stores/AppModel+SessionsChanged.swift: what a `sessions.changed` makes the page
- * read again, and where each open chat left off for the next link's `client.hello`.
+ * What a `sessions.changed` makes the page read again, and where each open chat left off for the next
+ * link's `client.hello`.
  */
 import type { ReplayCursor } from '@/gateway/hello'
 import { bool, field, rows, str } from '@/gateway/json'

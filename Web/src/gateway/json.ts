@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Gateway/JSONValue.swift's accessors: the gateway's JSON read the way the Swift
- * reads it. A value of the wrong type is missing, never coerced: `int` takes whole numbers only,
- * `str` strings only.
+ * The gateway's JSON read the way the Swift reads it. A value of the wrong type is missing, never coerced:
+ * `int` takes whole numbers only, `str` strings only.
  */
 export type JSONObject = Record<string, unknown>
 

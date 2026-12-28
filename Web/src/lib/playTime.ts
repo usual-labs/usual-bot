@@ -1,4 +1,4 @@
-/** Port of `PlayableText` in UsualUI/Thread/PlayableMedia.swift: how long a sound or a video is, shown and said. */
+/** How long a sound or a video is, shown and said. */
 export function playTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
   const whole = Math.floor(seconds)

@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Settings/PlanLimitSections.swift and Thread/PlanLimitNotice.swift.
- *
  * Settings › Usage: how much of each subscription's limits is used, one section per login, when
  * the gateway reports any. Nothing shows for API keys, which have no such limits.
  *

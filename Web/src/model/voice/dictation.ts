@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/Dictation.swift and UsualUI/Thread/DictationGateway.swift.
- *
  * Through the gateway, the microphone is recorded in the page while the Bot's speech-to-text hears
  * it live, if the gateway streams; when you stop, the live words are final, or the recording is
  * uploaded. Where the device has ears of its own and Settings chose them (`ownEars`, Usual Bot

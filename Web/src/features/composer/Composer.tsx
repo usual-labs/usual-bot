@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Thread/Composer.swift: the message box under a chat with one Bot, and (through
- * `RoomComposer`) under a room. The chat's model, thinking and context are in the Bot's profile
- * (ChatModelSection). Return sends. While the Bot works, a message steers it, or waits in the queue
- * above the box for the reply to end, and the empty box's button stops it. Files go with a message
- * between turns, or wait with it in the queue.
+ * The message box under a chat with one Bot, and (through `RoomComposer`) under a room. The chat's model,
+ * thinking and context are in the Bot's profile (ChatModelSection). Return sends. While the Bot works, a
+ * message steers it, or waits in the queue above the box for the reply to end, and the empty box's button
+ * stops it. Files go with a message between turns, or wait with it in the queue.
  *
  * It brings its own margins (20 px at the sides and below; 12 px on a phone, above the home bar), so
  * put it flush under the conversation.

@@ -1,9 +1,8 @@
 /**
- * Port of HermesKit/Library/LibraryItem.swift and HermesKit/Stores/AppModel+Library.swift: every
- * file, image and link in the chats and rooms this browser holds, newest first. Built from what's
- * loaded: each Bot Chat's history once attached (the offline copy's last messages until then) and
- * each room's log. Chats this browser holds only part of are named in `partial`, so the Library can
- * say their older items aren't here. Each chat is read again only from where it grew.
+ * Every file, image and link in the chats and rooms this browser holds, newest first. Built from what's
+ * loaded: each Bot Chat's history once attached (the offline copy's last messages until then) and each
+ * room's log. Chats this browser holds only part of are named in `partial`, so the Library can say their
+ * older items aren't here. Each chat is read again only from where it grew.
  */
 import { refName, splitAttachments } from '@/model/chat/attachment'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'

@@ -1,4 +1,6 @@
-/** Ports of HermesKit's ChatLinkTests for the page's own links, and of PR #167's count of new messages below. */
+/**
+ * The page's own links, and the count of new messages below.
+ */
 import { describe, expect, it } from 'vitest'
 import { chatLink } from '@/features/shell/chatLinks'
 import { linkedMessage, messageRefItemId, messageRefOf } from '@/model/links/messageRef'

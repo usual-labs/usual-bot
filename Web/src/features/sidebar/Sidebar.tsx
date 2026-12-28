@@ -1,7 +1,4 @@
 /**
- * Port of the Mac's sidebar in UsualUI/RootView.swift (`ContactsSplitView.sidebar`,
- * `sidebarToolbar`, `resizeEdge`, `newButton`).
- *
  * The chats on the left of a wide page: Sidebar toggle, Search, Filter and New at the top; the list; then
  * the update notes and the connection with what needs you at the foot (SidebarFooter.tsx). Drag its edge to resize it; narrower than a list fits, it's the rail of avatars.
  */

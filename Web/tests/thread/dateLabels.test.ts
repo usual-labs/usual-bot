@@ -1,4 +1,3 @@
-/** Port of UsualUITests/DateLabelTests.swift (src/features/thread/dateLabels.ts). */
 import { describe, expect, it } from 'vitest'
 import { dateLabels, dateText } from '@/features/thread/dateLabels'
 

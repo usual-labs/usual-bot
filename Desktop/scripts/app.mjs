@@ -18,12 +18,12 @@ function must(command, args) {
   if (spawnSync(command, args, { stdio: 'inherit' }).status !== 0) process.exit(1)
 }
 
-/** The Mac app's icon, from its asset catalog. */
+/** The app's icon. */
 function makeIcon() {
   const iconset = join(desktopDir, 'out', 'icon.iconset')
   rmSync(iconset, { recursive: true, force: true })
   mkdirSync(iconset, { recursive: true })
-  const artwork = join(repository, 'App', 'Assets.xcassets', 'AppIcon.appiconset')
+  const artwork = join(webDir, 'artwork', 'app-icon')
   for (const size of [16, 32, 128, 256, 512]) {
     cpSync(join(artwork, `icon-${size}.png`), join(iconset, `icon_${size}x${size}.png`))
     cpSync(join(artwork, `icon-${size * 2}.png`), join(iconset, `icon_${size}x${size}@2x.png`))

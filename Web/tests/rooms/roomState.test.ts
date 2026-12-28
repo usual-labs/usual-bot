@@ -1,7 +1,4 @@
-/**
- * Port of RoomTests.swift's parsing and state cases and RoomRoutingTests.swift's state cases: a
- * room's log as a conversation, who answers, and a discussion paused at its cap.
- */
+/** A room's log as a conversation, who answers, and a discussion paused at its cap. */
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { readable } from '@/model/chat/summary'

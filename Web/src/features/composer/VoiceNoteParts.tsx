@@ -1,6 +1,6 @@
 /**
- * Port of the views in UsualUI/Thread/VoiceNotes.swift: the row while a voice note records (✕,
- * how long and how loud, Stop). The note waiting in the box is `VoiceNoteChip`.
+ * The row while a voice note records (✕, how long and how loud, Stop). The note waiting in the box is
+ * `VoiceNoteChip`.
  */
 import { Square, X } from 'lucide-react'
 import { useEffect, useMemo } from 'react'

@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Room/WhoAnswers.swift's views (`WhoAnswersSection`, `RoomSettingsSheet`): the
- * form section that chooses who answers a room message that names nobody, and the sheet that
- * changes it with the room's purpose and notes. Hermes saves the four together.
+ * The form section that chooses who answers a room message that names nobody, and the sheet that changes it
+ * with the room's purpose and notes. Hermes saves the four together.
  */
 import { useId, useState } from 'react'
 import { Input } from '@/components/ui/input'

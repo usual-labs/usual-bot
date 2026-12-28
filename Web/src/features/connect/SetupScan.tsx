@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Connect/SetupScanner.swift and SetupPictureReader.swift: Scan Code on the
- * Welcome and connect screens reads the setup code another device shows, then asks before adding
- * its gateway (`SetupConfirmationHost`). The camera is asked for only here, when it's used.
+ * Scan Code on the Welcome and connect screens reads the setup code another device shows, then asks before
+ * adding its gateway (`SetupConfirmationHost`). The camera is asked for only here, when it's used.
  *
  * Reading codes needs the browser's `BarcodeDetector` (Chrome and Edge on Android and the Mac, not
  * Safari or Firefox today) and a secure page. Without it there's no button: the address is typed.

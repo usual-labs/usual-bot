@@ -1,7 +1,6 @@
 /**
- * Port of DetectedText.swift's `mark`: the words in a reply's Markdown that say one of its
- * detected items (`detectedText.ts`) become `<data value="index">`, which `DetectedWords` draws.
- * Code, links and maths are left alone.
+ * The words in a reply's Markdown that say one of its detected items (`detectedText.ts`) become `<data
+ * value="index">`, which `DetectedWords` draws. Code, links and maths are left alone.
  */
 import { createContext } from 'react'
 import { type HastNode, markText } from '@/features/thread/markText'

@@ -1,4 +1,3 @@
-/** Port of UsualUITests/SidewaysSwipeTests.swift, with a page's own way of telling gestures apart (src/features/thread/sidewaysSwipe.ts). */
 import { describe, expect, it } from 'vitest'
 import { replyReach, resisted, SidewaysSwipe, swipesToReply, timesWidth, WheelGesture } from '@/features/thread/sidewaysSwipe'
 

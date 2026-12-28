@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { type DesktopAbout, type DesktopCrash, diagnosticsKept } from '../../../Web/shared/desktop.js'
 
 /**
- * Port of HermesKit/Diagnostics/CrashReportStore.swift: a report on this Mac for each crash, offered
- * once in the sidebar, then in Settings, and never sent. Chromium says when a page crashed; that the
- * app itself did shows at the next launch: the last run never said it quit, and left a dump.
+ * A report on this Mac for each crash, offered once in the sidebar, then in Settings, and never sent.
+ * Chromium says when a page crashed; that the app itself did shows at the next launch: the last run never
+ * said it quit, and left a dump.
  *
  * A report has the log's newest lines, which name nothing private, and not Chromium's dump: a dump
  * holds the memory, messages and all.

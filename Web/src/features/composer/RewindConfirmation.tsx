@@ -1,8 +1,7 @@
 /**
- * Port of `rewindConfirmation` in UsualUI/Thread/RewindConfirmation.swift: asks before an edit or
- * Try Again that removes more than the last exchange, or what the Bot acted on. An alert rather than
- * a menu-sized dialog: it has a lot to say. The chat's `ComposerState` holds the question, so the
- * conversation's Try Again and the box's edit ask the same way.
+ * Asks before an edit or Try Again that removes more than the last exchange, or what the Bot acted on. An
+ * alert rather than a menu-sized dialog: it has a lot to say. The chat's `ComposerState` holds the
+ * question, so the conversation's Try Again and the box's edit ask the same way.
  */
 import {
   AlertDialog,

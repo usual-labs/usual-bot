@@ -21,7 +21,7 @@
       "@server/*": ["../Web/server/*"],
       "@shared/*": ["../Web/shared/*"],
       "@vendor/hermes/*": ["../Web/vendor/hermes/*"],
-      "@artwork/*": ["../Packages/UsualUI/Sources/UsualUI/Resources/*"],
+      "@artwork/*": ["../Web/artwork/*"],
       "react": ["./node_modules/@types/react"],
       "react/*": ["./node_modules/@types/react/*"]
     }

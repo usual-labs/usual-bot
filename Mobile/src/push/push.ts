@@ -1,7 +1,6 @@
 /**
  * Real notifications: the gateway's plugin seals each one for this phone, a relay passes it to Apple
- * without reading it, and the notification extension opens it. A port of HermesKit's `PushRelay.swift`
- * and the device half of `PushSettings.swift`.
+ * without reading it, and the notification extension opens it.
  *
  * For one Bot at a time, so the trial and the real app never notify about the same message: the
  * gateway keeps a list of quiet chats for each device, this phone's has every other chat, and the

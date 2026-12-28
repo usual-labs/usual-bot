@@ -81,7 +81,7 @@ describe('formatCombo', () => {
 describe('Usual Bot Desktop’s keys', () => {
   const mac = (id: keyof typeof desktopShortcuts) => shortcutLabels(desktopShortcuts[id], true)
 
-  it('are the Mac app’s where the web had ⌃⌘ (AppCommands.swift)', () => {
+  it('are the Mac app’s where the web had ⌃⌘', () => {
     expect(mac('newBot')).toEqual(['⌘N'])
     expect(mac('newRoom')).toEqual(['⇧⌘N'])
     expect(mac('settings')).toEqual(['⌘,'])

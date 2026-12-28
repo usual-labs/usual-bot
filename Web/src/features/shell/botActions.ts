@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Thread/ChatActions.swift: a call, Find, and what of the Bot's you can watch
- * live: its computer, its browser and its terminal. One list, drawn as buttons at the top of the
- * Bot's profile, and as items in the menu of the name over its chat, which holds only the name.
+ * A call, Find, and what of the Bot's you can watch live: its computer, its browser and its terminal. One
+ * list, drawn as buttons at the top of the Bot's profile, and as items in the menu of the name over its
+ * chat, which holds only the name.
  */
 import { AudioLines, Globe, type LucideIcon, Monitor, Search, SquareTerminal } from 'lucide-react'
 import type { MenuEntry } from '@/components/menu'

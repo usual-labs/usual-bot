@@ -1,7 +1,4 @@
 /**
- * Port of the chat side of UsualUI/RootView.swift (`detailPane`, the profile's `sidePanel`) and the
- * room's in UsualUI/Room/RoomPane.swift (its details panel).
- *
  * The open chat or room: the shell's bar on top, the conversation (ThreadPane or
  * RoomPane, one per chat), the terminal drawer under a Bot's chat, and the profile or the room's
  * details beside it on a wide page, over it on a phone.

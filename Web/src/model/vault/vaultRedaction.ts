@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Vault/VaultRedaction.swift: keeps secrets out of what the page shows. The
- * gateway scrubs its vault errors, but a password manager's own error text passes through it, so
- * the page scrubs again before showing any of it.
+ * Keeps secrets out of what the page shows. The gateway scrubs its vault errors, but a password manager's
+ * own error text passes through it, so the page scrubs again before showing any of it.
  */
 const hidden = '[hidden]'
 

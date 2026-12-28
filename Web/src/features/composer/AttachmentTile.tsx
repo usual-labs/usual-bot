@@ -1,8 +1,4 @@
-/**
- * Port of `chipTile` in UsualUI/Thread/Attachments.swift, `VideoChip` in VideoAttachments.swift and
- * AttachmentNote.swift: one file waiting in the message box, and the line under them all that says
- * what isn't attached.
- */
+/** One file waiting in the message box, and the line under them all that says what isn't attached. */
 import { File as FileIcon, FileText, Image as ImageIcon, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'

@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/BranchesBar.swift.
- *
  * The git branches a chat and its helpers work in, above the message box once there's more than one
  * (Hermes 1.0), in the Advanced view only. A click lists each branch, its repo and who works there.
  * The folders are on the Hermes machine, so a branch's name can be copied but its folder can't be

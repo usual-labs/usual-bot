@@ -1,4 +1,4 @@
-/** Port of UsualUI/Thread/TranscriptAnnouncements.swift: what screen readers hear about changes in the open conversation that don't move their focus. */
+/** What screen readers hear about changes in the open conversation that don't move their focus. */
 import { splitQuotes } from '@/features/composer/quotes'
 import { splitAttachments } from '@/model/chat/attachment'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'

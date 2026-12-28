@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/SidePanel.swift: a panel at the chat's trailing edge, such as a Bot's profile or
- * a room's details. It slides in from the window's edge, has its own close button, and you drag its
- * leading edge to resize it. Its width is this browser's own, under `spec.key`.
+ * A panel at the chat's trailing edge, such as a Bot's profile or a room's details. It slides in from the
+ * window's edge, has its own close button, and you drag its leading edge to resize it. Its width is this
+ * browser's own, under `spec.key`.
  *
  * On a phone it's a page of its own over the chat, with Back, as iPhone pushes the profile.
  */

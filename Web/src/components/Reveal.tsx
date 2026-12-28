@@ -1,7 +1,7 @@
 /**
- * Port of `Reveal` and `RevealSlot` in UsualUI/Call/CallTrayParts.swift: what comes and goes above
- * something grows up out of it and fades, and what's over it moves by the same height. It keeps
- * what it last showed while it closes. Under Reduce Motion the room comes and goes in one step.
+ * What comes and goes above something grows up out of it and fades, and what's over it moves by the same
+ * height. It keeps what it last showed while it closes. Under Reduce Motion the room comes and goes in one
+ * step.
  */
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useReducedMotion } from '@/features/shell/navigation'

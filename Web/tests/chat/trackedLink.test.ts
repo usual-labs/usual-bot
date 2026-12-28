@@ -1,7 +1,5 @@
 /**
- * Port of HermesKitTests/TrackedLinkTests.swift and UsualUITests/TrackedLinkRowTests.swift
- * (src/model/chat/trackedLink.ts, trackedLinkStore.ts, src/features/thread/replyLinks.ts): GitHub
- * pull-request and Linear issue links, Hermes 1.0's answers for them, and which of a reply's links
+ * GitHub pull-request and Linear issue links, Hermes 1.0's answers for them, and which of a reply's links
  * get a state chip and which a page card.
  */
 import { describe, expect, it } from 'vitest'

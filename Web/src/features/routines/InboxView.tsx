@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Routines/InboxView.swift: the Inbox on the Routines page, every Bot's routine
- * results filed there, newest first and unread in bold; one result in full in a sheet, with a reply
- * that carries the run on as a chat with its Bot; and the unread count on the Routines buttons.
+ * The Inbox on the Routines page, every Bot's routine results filed there, newest first and unread in bold;
+ * one result in full in a sheet, with a reply that carries the run on as a chat with its Bot; and the
+ * unread count on the Routines buttons.
  */
 import { ArrowUp, Ellipsis, Mail, MailOpen } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'

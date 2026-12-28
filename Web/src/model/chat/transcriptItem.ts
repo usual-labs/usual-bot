@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Chat/Transcript.swift's values: `TranscriptItem`, `Reaction`, `ToolStep`,
- * `HistoryMessage` and `InflightTurn`. `ThreadState`, which builds them, is in threadState.ts.
+ * `TranscriptItem`, `Reaction`, `ToolStep`, `HistoryMessage` and `InflightTurn`. `ThreadState`, which
+ * builds them, is in threadState.ts.
  *
  * Plain data only, so the offline copy can keep them as they are. Dates are ms since 1970.
  */

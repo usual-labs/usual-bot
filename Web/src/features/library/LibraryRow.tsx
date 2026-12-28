@@ -1,7 +1,4 @@
-/**
- * Port of UsualUI/Library/LibraryRow.swift and LibraryItem+Name.swift: one item of the Library, a
- * picture or an icon, its name, and where and when it was sent.
- */
+/** One item of the Library, a picture or an icon, its name, and where and when it was sent. */
 import { Ellipsis, File, FileAudio, FileVideo, Image as ImageIcon, Link as LinkIcon, LoaderCircle } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useMemo } from 'react'
 import { ContextMenuEntries, DropdownMenuEntries, type MenuEntry } from '@/components/menu'

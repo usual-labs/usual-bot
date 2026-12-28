@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Usage/PlanLimitOverview.swift.
- *
  * Each Bot's subscription limits, for Settings › Usage and for rooms: the limits of the provider its
  * default model runs on, from one `model.options` per profile. A chat reads its own catalog instead
  * (`chatPlanLimitWarning`), since a chat can run on another model than the Bot's.

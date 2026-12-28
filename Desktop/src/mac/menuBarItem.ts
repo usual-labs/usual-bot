@@ -26,8 +26,8 @@ export interface MenuBarActions {
 }
 
 /**
- * The menu bar item (App/macOS/MenuBarItem.swift): how many things wait on you beside the icon, and
- * in its menu what waits, answered there, and the ways in while no window is open.
+ * The menu bar item: how many things wait on you beside the icon, and in its menu what waits, answered
+ * there, and the ways in while no window is open.
  */
 export class MenuBarItem {
   private readonly tray: Tray

@@ -1,9 +1,8 @@
 /**
- * Port of HermesKit/Stores/AppModel+Terminal.swift, AppModel+Screen.swift and AppModel+Browser.swift:
- * each Bot's shell, computer and browser, made when first asked for and kept while its gateway is
- * the one in use, so hiding the terminal or switching Bots leaves them running. Leaving the gateway
- * closes them all, as the Mac's sign-out does. `display.*` events and the link coming back reach
- * the screens here, as `AppModel.apply(event)` hands them on.
+ * Each Bot's shell, computer and browser, made when first asked for and kept while its gateway is the one
+ * in use, so hiding the terminal or switching Bots leaves them running. Leaving the gateway closes them
+ * all, as the Mac's sign-out does. `display.*` events and the link coming back reach the screens here, as
+ * `AppModel.apply(event)` hands them on.
  */
 import { page } from '@/lib/page'
 import type { AppModel } from '@/model/AppModel'
@@ -125,9 +124,8 @@ export function mediaHub(app: AppModel): MediaHub {
 }
 
 /**
- * Port of HermesKit/Gateway/GatewayAddress.swift's `isUnencrypted`: plain `http` that leaves the
- * machine outside a tunnel, so others on the network can read it. Loopback stays on the machine
- * (`*.localhost` too, which resolves there) and Tailscale encrypts its traffic itself.
+ * Plain `http` that leaves the machine outside a tunnel, so others on the network can read it. Loopback
+ * stays on the machine (`*.localhost` too, which resolves there) and Tailscale encrypts its traffic itself.
  */
 export function isUnencrypted(address: string): boolean {
   try {

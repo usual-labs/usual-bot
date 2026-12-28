@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/ReadAloud.swift.
- *
  * Reads a message aloud with the voice from Settings › Voice: the browser's (`speechSynthesis`), or
  * in Usual Bot Desktop the Mac's own, the one its on-device calls speak with (`ownVoice.ts`). One
  * message at a time, never together with the chat's player (`claimSound`), and not during a call,

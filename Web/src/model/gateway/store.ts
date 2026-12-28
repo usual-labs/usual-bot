@@ -1,7 +1,4 @@
 /**
- * Port of HermesKit/Stores/AppModel.swift's `saveCache`, AppModel+Gateways.swift's `loadCache`, and
- * SidebarSections.swift's storage.
- *
  * What a gateway's model keeps outside itself: the offline copy in IndexedDB (this browser's), the
  * sidebar's sections and pins on our server (every browser's, `SharedSidebar`), and the folded
  * sections and last chat in localStorage (this browser's). Decisions in docs/agents/web.md.

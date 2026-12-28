@@ -1,5 +1,5 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Restart.swift. A mixin of `ChatThread`.
+ * A mixin of `ChatThread`.
  *
  * `/restart` in a chat. Hermes runs it only in a messaging app's chat (`gateway_only`): from Usual
  * Bot's, Hermes would hand it to the Bot as words, or refuse it. A Bot can't restart the Hermes it

@@ -1,6 +1,4 @@
-/**
- * Port of UsualUI/Contacts/ChatSnoozing.swift's `SnoozeWording`: how a snooze is put in words.
- */
+/** How a snooze is put in words. */
 import type { SnoozeLength } from '@/model/sidebar/snoozes'
 
 const dayMs = 86_400_000

@@ -1,4 +1,6 @@
-/** TurnFailureTests.swift's cases: the reason Hermes gives in `message.complete`, the one action, and the transcript around it. */
+/**
+ * The reason Hermes gives in `message.complete`, the one action, and the transcript around it.
+ */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describe, expect, it } from 'vitest'
 import { ThreadState } from '@/model/chat/threadState'

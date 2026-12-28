@@ -1,8 +1,5 @@
 /**
- * Port of HermesKit/Stores/AppModel.swift's "Profile panel" (`routines(for:)`, `skills(for:)`,
- * `apps(for:)`, `connectors(for:)`), its `usage`, `planLimits` and `runningRoutines`, and the parts of
- * `route`, `moveAgent` and `forgetAgent` that keep them: the lists a Bot's profile shows, made once per
- * Bot and kept while the gateway is in use.
+ * The lists a Bot's profile shows, made once per Bot and kept while the gateway is in use.
  *
  * Each gateway model gets one (`profileFeatures(model)`), made when first asked for. A Bot renamed on
  * the gateway or gone drops its lists, which reload when next opened; `cron.changed` reloads the

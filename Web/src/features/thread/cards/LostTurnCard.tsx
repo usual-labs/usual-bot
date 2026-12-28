@@ -1,4 +1,7 @@
-/** Port of UsualUI/Thread/TurnFailureCard.swift's `LostTurnCard`: a turn the gateway lost when it stopped partway through it. The chat's queue waits behind it until it's let go. */
+/**
+ * A turn the gateway lost when it stopped partway through it. The chat's queue waits behind it until it's
+ * let go.
+ */
 import { History } from 'lucide-react'
 import { CardActions, CardButton, CardSurface, CardTitle } from '@/features/thread/cards/Card'
 import { type LostTurn, lostTurnNote, lostTurnTitle } from '@/model/chat/lostTurn'

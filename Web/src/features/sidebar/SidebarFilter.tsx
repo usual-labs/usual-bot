@@ -1,9 +1,7 @@
 /**
- * Port of UsualUI/Contacts/SidebarUnread.swift, ContactList+Unread.swift and the iPhone's
- * `unreadMenu` in RootView.swift: the sidebar's Filter menu (Unread Only and Mark All as Read),
- * the bar above the list while it shows unread chats only, what it
- * says when there are none, and the pill floating over the list while unread chats are scrolled
- * out of sight.
+ * The sidebar's Filter menu (Unread Only and Mark All as Read), the bar above the list while it shows
+ * unread chats only, what it says when there are none, and the pill floating over the list while unread
+ * chats are scrolled out of sight.
  */
 import { ArrowDown, ArrowUp, CircleCheck, ListFilter, Mail, MailOpen } from 'lucide-react'
 import { useState } from 'react'

@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Avatar/AvatarStyle.swift, Theme.agentColors and `RGB(css:)` from Theme.swift.
- *
  * Picks a Bot's character and colour. Both come from the contact ID with a stable hash, so a Bot
  * looks the same on every launch, on every device and in the Mac and iPhone apps.
  */

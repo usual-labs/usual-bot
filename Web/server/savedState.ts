@@ -1,6 +1,6 @@
 import type { SharedSettings } from '../shared/api.js'
 
-/** A gateway's sign-in as the Mac keeps it (HermesKit TokenSet). */
+/** A gateway's sign-in as the Mac keeps it. */
 export interface Tokens {
   accessToken: string
   refreshToken: string
@@ -10,7 +10,7 @@ export interface Tokens {
   userId: string
 }
 
-/** A Hermes Cloud machine's link to the gateway that hands out its passes (HermesKit CloudLink). */
+/** A Hermes Cloud machine's link to the gateway that hands out its passes. */
 export interface CloudLink {
   /** The gateway whose Nous sign-in lists the machine and mints its passes. */
   home: string

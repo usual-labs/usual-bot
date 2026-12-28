@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Pictures/MarkupSheet.swift.
- *
  * Mark up a picture waiting in the message box before it goes: draw on it, and drop numbered pins
  * with a short note each. Done puts the marked-up copy in its place, with the notes to send as
  * text; Cancel leaves the picture as it was.

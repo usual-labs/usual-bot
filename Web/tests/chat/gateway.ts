@@ -1,7 +1,6 @@
 /**
- * A gateway on the far side of a fake WebSocket, for the chat port's tests (HermesKitTests'
- * `ScriptedGateway`, `FakeSocket` and `Recording`): the real `GatewayLink` and canonical channel
- * talk to it, and each test answers the calls in turn, from a recording or by hand.
+ * A gateway on the far side of a fake WebSocket, for the chat port's tests: the real `GatewayLink` and
+ * canonical channel talk to it, and each test answers the calls in turn, from a recording or by hand.
  */
 import { readFileSync } from 'node:fs'
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
@@ -21,12 +20,12 @@ export async function until(condition: () => boolean, what = 'the condition', ti
   }
 }
 
-/** A recorded session (`Packages/HermesKit/Tests/HermesKitTests/Fixtures`): each line `{"dir", "frame"}`. */
+/** A recorded session: each line `{"dir", "frame"}`. */
 export class Recording {
   readonly entries: Array<{ dir: 'in' | 'out'; frame: Frame }>
 
   constructor(name: string) {
-    const url = new URL(`../../../Packages/HermesKit/Tests/HermesKitTests/Fixtures/${name}.jsonl`, import.meta.url)
+    const url = new URL(`../fixtures/gateway/${name}.jsonl`, import.meta.url)
     this.entries = readFileSync(url, 'utf8')
       .split('\n')
       .filter((line) => line.trim() !== '')

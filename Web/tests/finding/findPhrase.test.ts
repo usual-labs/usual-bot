@@ -1,4 +1,4 @@
-/** Ports of HermesKit's ChatFindTests for the phrase, and what a message draws for Find to count in. */
+/** The phrase Find looks for, and what a message draws for Find to count in. */
 import { describe, expect, it } from 'vitest'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
 import { ChatFindIndex } from '@/model/search/chatFind'

@@ -1,7 +1,4 @@
 /**
- * Port of HermesKit/Push/UsualPlugin.swift and the plugin-reading half of Push/PushSettings.swift
- * (`refresh`, `settings(on:)`, `pluginVersion`, `needsUpdate`, `tagsGateway`).
- *
  * The `usual-bot` plugin (`Integrations/usual-bot`): push, a Bot's browser, and telling a Bot in the
  * app's chats that it's talking through Usual Bot. Before 0.6.0 it was two plugins, `usual-push`
  * and `usual-browser`, and a gateway that hasn't updated still answers under their names. This
@@ -105,7 +102,7 @@ export class PluginStatus extends Observable {
   keeping: Keeping | null = null
   private failedReports = 0
 
-  // MARK: - Restarts (PushSettings+Restart.swift)
+  // MARK: - Restarts
   //
   // Hermes 1.0.3 and later load an updated plugin into the running gateway and answer
   // `restart_required: false`, but once that left the plugin's routes calling code the process

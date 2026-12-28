@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Port of HermesKitTests/GatewaySwitchingTests.swift: two gateways, one in use. */
+/** Two gateways, one in use. */
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppInfo, GatewaySummary } from '@shared/api'

@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Profile/AppAddSheet.swift: adds an app, one from Hermes's catalog with the keys
- * it asks for, or one you describe. Hermes 1.0 has no catalog, so there it's Custom alone. Keys and
- * tokens live only in this sheet and go to the gateway when you add; closing clears them.
+ * Adds an app, one from Hermes's catalog with the keys it asks for, or one you describe. Hermes 1.0 has no
+ * catalog, so there it's Custom alone. Keys and tokens live only in this sheet and go to the gateway when
+ * you add; closing clears them.
  */
 import { ChevronRight, LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'

@@ -1,7 +1,5 @@
 /**
- * Port of the key handling in UsualUI/Thread/MessageBox.swift (`onKeyPress` on the field) and
- * ReplyField.swift, as decisions a test can check: what Return, the arrows, Tab and Escape do in
- * the message box, given what's open around it.
+ * What Return, the arrows, Tab and Escape do in the message box, given what's open around it.
  *
  * On the Mac, Return sends and Shift-Return starts a line, or ⌘Return sends when Settings says so;
  * ⌥Return queues. On iPhone Return starts a line and the button sends: the web follows that where

@@ -1,4 +1,4 @@
-/** Port of UsualUITests/LinkTests.swift: addresses typed in a message, and which links open (src/features/thread/MessageText.tsx). */
+/** Addresses typed in a message, and which links open (src/features/thread/MessageText.tsx). */
 import { describe, expect, it } from 'vitest'
 import { decodedPath, linkParts, safeLink } from '@/features/thread/textLinks'
 

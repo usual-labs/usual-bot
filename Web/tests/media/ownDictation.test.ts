@@ -1,7 +1,6 @@
 /**
- * Port of UsualUITests/DictationRecordingTests.swift and DictationTests.swift's utterances:
- * dictation this device hears itself. Apple's recognizer still gives its final words after it's
- * told to stop, so these check where words that arrive late go.
+ * Dictation this device hears itself. Apple's recognizer still gives its final words after it's told to
+ * stop, so these check where words that arrive late go.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Dictation } from '@/model/voice/dictation'

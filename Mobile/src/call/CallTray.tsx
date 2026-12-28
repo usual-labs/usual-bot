@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Call/CallTray.swift: the call, in the message box's own glass above its row, so the
- * chat moves up and nothing covers it. The Bot's picture, its voice, the call's time, then settings,
- * mute and End. What's wrong is a line above. No transcript: the call's words are in the chat.
+ * The call, in the message box's own glass above its row, so the chat moves up and nothing covers it. The
+ * Bot's picture, its voice, the call's time, then settings, mute and End. What's wrong is a line above. No
+ * transcript: the call's words are in the chat.
  */
 import { useEffect, useState } from 'react'
 import { AccessibilityInfo, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'

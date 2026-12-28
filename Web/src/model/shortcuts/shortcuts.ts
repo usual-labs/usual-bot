@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/AppModel+Shortcuts.swift: what Siri and Shortcuts do in the app. They run
- * with no window, so each waits for the connection first, and follows the message box's rules: a
- * message sent while a reply runs joins the queue.
+ * What Siri and Shortcuts do in the app. They run with no window, so each waits for the connection first,
+ * and follows the message box's rules: a message sent while a reply runs joins the queue.
  *
  * What was chosen in a shortcut names its gateway: the same Bot ID is another Bot on the other one.
  */

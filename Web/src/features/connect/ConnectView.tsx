@@ -1,5 +1,5 @@
 /**
- * Port of UsualUI/Connect/ConnectView.swift: the gateway's address, then its sign-in.
+ * The gateway's address, then its sign-in.
  *
  * With a password our server signs in by itself. Other providers open the gateway's own page, which
  * ends on a 127.0.0.1 address that doesn't load (the gateway returns only there); pasting that

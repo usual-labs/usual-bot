@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Terminal/TerminalDrawer.swift and TerminalShellView.swift.
- *
  * The terminal drawer along the bottom of a chat: the Bot's shell, and the commands it ran. Its
  * height and tab are kept for every Bot. xterm.js draws the shell (the Mac draws its own
  * `TerminalScreen`); the shell is told the drawer's size in characters, so it wraps where the

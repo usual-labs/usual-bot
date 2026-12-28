@@ -1,6 +1,5 @@
 /**
- * Port of the search half of UsualUI/RootView.swift (`show(_ hit:)`, `stopFinding`): opening a
- * search result. A message already loaded opens at once; one the gateway found in older history
+ * Opening a search result. A message already loaded opens at once; one the gateway found in older history
  * opens its chat, loads it, then jumps, with a notice over the chat meanwhile (`FindingNotice`).
  */
 import { Observable } from '@/model/observable'

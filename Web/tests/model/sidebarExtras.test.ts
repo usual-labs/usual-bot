@@ -1,5 +1,5 @@
 /**
- * Ports of ChatSnoozesTests.swift, BotRoleTests.swift and SidebarUnreadTests.swift: snoozing a
+ * Snoozing a
  * chat, a Bot's role under its name, and finding unread chats.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'

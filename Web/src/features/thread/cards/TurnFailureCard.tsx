@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/TurnFailureCard.swift: a turn that ended without a whole reply
- * (`TurnFailure`). What happened in plain words, Hermes's own words under it, one button, and the
- * error code to copy. It stands where the turn's notice is, until something follows it; ✕ leaves the
- * notice. A reply you stopped keeps its "Stopped" line, with Carry On.
+ * A turn that ended without a whole reply (`TurnFailure`). What happened in plain words, Hermes's own words
+ * under it, one button, and the error code to copy. It stands where the turn's notice is, until something
+ * follows it; ✕ leaves the notice. A reply you stopped keeps its "Stopped" line, with Carry On.
  *
  * Set Up Model and Sign In Again open the Model page over the chat where Hermes has its routes, as
  * Update Key does for the main Bot; otherwise Sign In Again and Update Key open Hermes's own settings

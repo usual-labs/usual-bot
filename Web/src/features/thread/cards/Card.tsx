@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Thread/Bubbles.swift's `cardSurface` and `cardButton`: a card in a conversation,
- * as wide as a message is, so its buttons keep their own look; no shadow, as it doesn't float.
+ * A card in a conversation, as wide as a message is, so its buttons keep their own look; no shadow, as it
+ * doesn't float.
  */
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'

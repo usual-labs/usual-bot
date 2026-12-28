@@ -1,7 +1,4 @@
-/**
- * Port of BotProfilesTests.swift, BotPictureFileTests.swift and AppModel+Bots' tests: making,
- * renaming, picturing, hiding and deleting Bots, and the running routines the sidebar shows.
- */
+/** Making, renaming, picturing, hiding and deleting Bots, and the running routines the sidebar shows. */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BotProfiles, soul } from '@/model/bots/botProfiles'

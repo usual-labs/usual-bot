@@ -1,8 +1,8 @@
 /**
- * Port of UsualUI/BringOver/BringOverPages.swift. OpenClaw, OpenBot, Claude Code, Codex and Cursor
- * keep their files on a computer, which Hermes's importer reads there: the main Bot runs its
- * preview and tells you what would come over, and nothing is written until you say go in its chat.
- * Any other bot writes down what it knows, and the main Bot sets that up here.
+ * OpenClaw, OpenBot, Claude Code, Codex and Cursor keep their files on a computer, which Hermes's importer
+ * reads there: the main Bot runs its preview and tells you what would come over, and nothing is written
+ * until you say go in its chat. Any other bot writes down what it knows, and the main Bot sets that up
+ * here.
  */
 import { Plus } from 'lucide-react'
 import { useId, useRef } from 'react'

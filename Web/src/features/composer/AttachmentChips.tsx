@@ -1,6 +1,4 @@
 /**
- * Port of `AttachButton` and `AttachmentChips` in UsualUI/Thread/Attachments.swift.
- *
  * The + at the start of the message box: on a wide page it opens the file picker, or in a chat
  * offers Choose Files, Record Voice Note and Dictate, as the Mac does, and Add What's on Screen
  * where the browser can share it (`screenSnapshot.ts`); on a phone it offers Photo Library,

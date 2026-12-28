@@ -1,8 +1,8 @@
 /**
- * Port of HermesKit/Routines/RoutineInbox.swift: routine results filed in each Bot's Inbox
- * (`deliver: inbox`, Hermes 0.23.6 and later). A result is the run's own session: Hermes copies
- * nothing, and its read state is that session's, shared by every app. Hidden on a gateway without
- * `inbox.list`. Each new result alerts, as the plugin doesn't push routines' sessions.
+ * Routine results filed in each Bot's Inbox (`deliver: inbox`, Hermes 0.23.6 and later). A result is the
+ * run's own session: Hermes copies nothing, and its read state is that session's, shared by every app.
+ * Hidden on a gateway without `inbox.list`. Each new result alerts, as the plugin doesn't push routines'
+ * sessions.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describeError } from '@/gateway/errors'

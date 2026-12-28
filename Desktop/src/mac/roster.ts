@@ -6,7 +6,7 @@ import { writeWhole } from './asks.js'
 const most = 500
 const words = (value: unknown, length: number) => (typeof value === 'string' ? value.slice(0, length) : '')
 
-/** The page's word on who there is, checked, as it's written where the extensions read it (Desktop/extensions/Shared/Roster.swift). */
+/** The page's word on who there is, checked, as it's written where the extensions read it. */
 export function rosterFrom(raw: unknown): DesktopRoster {
   const { signedIn, gateway, gatewayName, chats, often } = (raw ?? {}) as Partial<DesktopRoster>
   const listed = (Array.isArray(chats) ? chats : []).slice(0, most).flatMap((chat: Partial<DesktopRoster['chats'][number]> | null) => {

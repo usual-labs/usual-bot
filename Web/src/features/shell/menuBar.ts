@@ -1,7 +1,7 @@
 /**
- * What Usual Bot Desktop's menu bar can do in this page now (UsualUI/AppCommands.swift's focused
- * values): an item is on while something here listens for its shortcut (`useShortcut`), and the ones
- * that change say so with `useMenuWords`. In a browser there's no menu bar and nothing is sent.
+ * What Usual Bot Desktop's menu bar can do in this page now: an item is on while something here listens for
+ * its shortcut (`useShortcut`), and the ones that change say so with `useMenuWords`. In a browser there's
+ * no menu bar and nothing is sent.
  */
 import { useEffect } from 'react'
 import type { DesktopMenuChoice, DesktopMenuState } from '@shared/desktop'

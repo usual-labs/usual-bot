@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/ChatFindBars.swift and ChatFinder.swift's `FindMark`: what sits under the
- * chat's name, over the conversation: the find bar, the way back from a quote, a note that a jump
- * couldn't happen, and the pinned messages. Chats and rooms alike.
+ * What sits under the chat's name, over the conversation: the find bar, the way back from a quote, a note
+ * that a jump couldn't happen, and the pinned messages. Chats and rooms alike.
  */
 import { ChevronDown, ChevronUp, CornerLeftDown, Pin, PinOff, Search, X } from 'lucide-react'
 import { useEffect, useRef, useSyncExternalStore } from 'react'

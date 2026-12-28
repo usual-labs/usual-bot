@@ -1,4 +1,4 @@
-/** Port of HermesKitTests/BringOverTests.swift: reading Grok Bot exports for the preview, the messages to the main Bot, and the demo's import. */
+/** Reading Grok Bot exports for the preview, the messages to the main Bot, and the demo's import. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { demoGateways, makeDemoGateway } from '@/demo'
 import { pennyExport, scoutExport } from '@/demo/bringOver'

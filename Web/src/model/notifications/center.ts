@@ -1,7 +1,4 @@
 /**
- * Port of App/AgentNotifications.swift (`watch`, `heard`, `clear`, `lookForNews`, `followBadge`,
- * the tap handler) and the presence half of HermesKit/Push/PushSettings.swift, for the page.
- *
  * Follows the gateway in use: signs this browser up for its pushes (`PushDevice`), reports which
  * chat you're reading (`PresenceReporter`), and says what Bots did while you weren't looking when
  * push doesn't (in-tab alerts, or the browser's notification while the tab is hidden). Keeps the

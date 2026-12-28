@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Screen/BrowserView.swift.
- *
  * A Bot's browser, live and watch only: the tab it has open along the top, the page below, scaled
  * to fit. On a phone, pinch to zoom in on it (the page's own zoom). Frames stop being drawn while
  * the page is out of sight.

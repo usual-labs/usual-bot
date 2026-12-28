@@ -1,8 +1,8 @@
 /**
- * Port of UsualUI/Profile/BotStarters.swift: what a new Bot can be for, the chips of "What should
- * it help with?". Each fills in a name from the drawn characters, that character as its picture,
- * and a one-line role, which becomes the Bot's description as New Bot's "What it's for" does. An
- * empty chat offers the role's three things to try: fixed text, not a model call.
+ * What a new Bot can be for, the chips of "What should it help with?". Each fills in a name from the drawn
+ * characters, that character as its picture, and a one-line role, which becomes the Bot's description as
+ * New Bot's "What it's for" does. An empty chat offers the role's three things to try: fixed text, not a
+ * model call.
  */
 import { agentColors, avatarStyle } from '@/components/avatar/avatarStyle'
 import { botName, botNameProblem } from '@/model/roster/botName'

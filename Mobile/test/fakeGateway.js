@@ -6,7 +6,7 @@ const { createHash } = require('node:crypto')
 const { readFileSync } = require('node:fs')
 const path = require('node:path')
 
-const recording = readFileSync(path.join(__dirname, '../../Packages/HermesKit/Tests/HermesKitTests/Fixtures/canonical-approval.jsonl'), 'utf8')
+const recording = readFileSync(path.join(__dirname, '../../Web/tests/fixtures/gateway/canonical-approval.jsonl'), 'utf8')
   .split('\n')
   .filter(Boolean)
   .map((line) => JSON.parse(line))

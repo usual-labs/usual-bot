@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Profile/ConnectorsSection.swift: the apps the Bot reaches through your Nous
- * Portal account (Hermes's hosted connectors), on the Apps page under its MCP servers. Shown only
- * when the gateway offers them. The Apps page loads it: a section can be empty, with nothing to
- * hang a load on.
+ * The apps the Bot reaches through your Nous Portal account (Hermes's hosted connectors), on the Apps page
+ * under its MCP servers. Shown only when the gateway offers them. The Apps page loads it: a section can be
+ * empty, with nothing to hang a load on.
  */
 import { LoaderCircle } from 'lucide-react'
 import { useState } from 'react'

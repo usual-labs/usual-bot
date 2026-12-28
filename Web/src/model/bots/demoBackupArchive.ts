@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/Demo+Backups.swift: the demo's backup, a real `.tar.gz` holding only a
- * made-up SOUL.md, made in memory, so the file you save opens like Hermes's. Nothing is written but
- * where the browser saves it.
+ * The demo's backup, a real `.tar.gz` holding only a made-up SOUL.md, made in memory, so the file you save
+ * opens like Hermes's. Nothing is written but where the browser saves it.
  */
 
 export function demoBackupArchive(profile: string, name: string): Uint8Array<ArrayBuffer> {

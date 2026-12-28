@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Resources/live-call.html (from the official Hermes desktop app's
- * apps/desktop/src/lib/voice-live.ts): a GPT-Live call's media and events over WebRTC. It never sees
- * the gateway or its sign-in; `LiveCall` exchanges the offer and answer, and turns each delegation into
- * a Hermes turn. Every event goes through `liveWire.ts`, in the dialect the session answer named.
+ * A GPT-Live call's media and events over WebRTC. It never sees the gateway or its sign-in; `LiveCall`
+ * exchanges the offer and answer, and turns each delegation into a Hermes turn. Every event goes through
+ * `liveWire.ts`, in the dialect the session answer named.
  */
 import { decodeServerEvent, encodeClientEvent, parseWireProtocol, type LiveEvent, type LiveProtocol } from '@/model/voice/liveWire'
 

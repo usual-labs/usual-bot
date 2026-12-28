@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/WidgetDirective.swift.
- *
  * A `::preview{file="…"}` line: Hermes's inline widget, an HTML file the agent wrote that runs live
  * in its message. Hermes's desktop app (`inline-preview-directive.tsx`) is the reference; the
  * "desktop" platform hint in Hermes's `prompt_builder.py` is what agents are told to write.

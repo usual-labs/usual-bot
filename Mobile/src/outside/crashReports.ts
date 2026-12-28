@@ -1,7 +1,7 @@
 /**
- * What iOS says about a crash, kept on this phone and offered to you once (`CrashReports.swift`). iOS
- * hands its reports to Swift, which leaves them beside the log (`modules/trial-watch`). Only what's
- * listed here is kept of one, so what Apple adds later stays out, even when it would have been harmless.
+ * What iOS says about a crash, kept on this phone and offered to you once. iOS hands its reports to Swift,
+ * which leaves them beside the log (`modules/trial-watch`). Only what's listed here is kept of one, so what
+ * Apple adds later stays out, even when it would have been harmless.
  */
 import * as Crypto from 'expo-crypto'
 import { Directory, File, Paths } from 'expo-file-system'

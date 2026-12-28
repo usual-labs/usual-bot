@@ -2,7 +2,7 @@
 // Shortcuts in the app's target, where iOS looks for them, and the share sheet, what opens sealed
 // notifications and the widgets as targets beside it.
 const { withDangerousMod, withXcodeProject } = require('expo/config-plugins')
-const { cpSync, mkdirSync, readFileSync, writeFileSync } = require('node:fs')
+const { cpSync, mkdirSync } = require('node:fs')
 const { basename, join } = require('node:path')
 
 const extensions = [
@@ -19,22 +19,16 @@ const extensions = [
     id: 'Push',
     plist: 'native/push/Info.plist',
     rights: 'native/push/Push.entitlements',
-    // The Usual Bot app's own, as it is, and where the trial keeps the Bot's picture.
-    sources: [...['NotificationService', 'NotificationPictures', 'OnceDelivery'].map((name) => `../NotificationService/${name}.swift`), 'native/push/PictureFolder.swift']
+    sources: ['NotificationService', 'NotificationPictures', 'OnceDelivery', 'PictureFolder'].map((name) => `native/push/${name}.swift`)
   },
   {
     name: 'UsualBotTrialWidgets',
     id: 'Widgets',
     plist: 'native/widgets/Info.plist',
     rights: 'native/widgets/Widgets.entitlements',
-    // The Usual Bot app's own, drawing what `SharedGlance.swift` has under the same names, and a Bot's timers.
-    sources: ['../Widgets/GlanceWidget.swift', '../Widgets/UsualBotWidgets.swift', 'native/widgets/TrialWidgets.swift', 'native/widgets/AlarmActivity.swift', 'modules/phone-data/ios/PhoneAlarmLook.swift', 'modules/share-box/ios/SharedGlance.swift', 'modules/share-box/ios/SharedBox.swift']
+    sources: ['native/widgets/UsualBotWidgets.swift', 'native/widgets/GlanceWidget.swift', 'native/widgets/AlarmActivity.swift', 'modules/phone-data/ios/PhoneAlarmLook.swift', 'modules/share-box/ios/SharedGlance.swift', 'modules/share-box/ios/SharedBox.swift']
   }
 ]
-/** Its package isn't here: what a copied file takes from it is written again beside it. */
-const missing = /^\s*import HermesKit\n/gm
-/** The trial's widgets have their own (`TrialWidgets.swift`), and a target takes one. */
-const starts = /^@main\n(?=struct UsualBotWidgets)/m
 const intents = 'native/app/ShortcutIntents.swift'
 /** What a source is called in its target: the project takes one file of a name, and two targets share some. */
 const copied = (id, file) => `${id}${basename(file)}`
@@ -48,7 +42,7 @@ module.exports = (config, { iosVersion }) => {
       for (const { name, id, plist, rights, sources } of extensions) {
         mkdirSync(join(platformProjectRoot, name), { recursive: true })
         for (const file of [plist, rights]) cpSync(join(projectRoot, file), join(platformProjectRoot, name, basename(file)))
-        for (const file of sources) writeFileSync(join(platformProjectRoot, name, copied(id, file)), readFileSync(join(projectRoot, file), 'utf8').replace(missing, '').replace(starts, ''))
+        for (const file of sources) cpSync(join(projectRoot, file), join(platformProjectRoot, name, copied(id, file)))
       }
       return mod
     }

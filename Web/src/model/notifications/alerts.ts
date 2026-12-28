@@ -1,7 +1,6 @@
 /**
- * Port of App/AgentNotifications.swift's `heard`, `pushCovers` and `post`, and
- * HermesKit/Push/AppBadge.swift's `badgeCount`: what this page says itself about what a Bot did
- * while you weren't looking, and the number on the app's icon.
+ * What this page says itself about what a Bot did while you weren't looking, and the number on the app's
+ * icon.
  *
  * Once the gateway pushes to this browser, messages and requests come that way; the page's own
  * alerts then cover only what push doesn't (a background task, a goal ending). Without push they

@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Routines/RoutineFeatures.swift and DeliveryTarget.swift.
- *
  * What the gateway's cron routes take beyond a routine's name, prompt, schedule and results. Read
  * from the Hermes version `/api/status` names, as the Mac does: no route lists them, and an older
  * gateway drops an unknown field on create or stores it as is on edit, so a choice it can't honour

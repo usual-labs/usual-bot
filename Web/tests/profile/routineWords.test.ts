@@ -1,4 +1,4 @@
-/** Port of RoutineViewsTests.swift: a routine's row and page in words. */
+/** A routine's row and page in words. */
 import { describe, expect, it } from 'vitest'
 import { relativeTime } from '@/features/profile/ProfileParts'
 import { errorLine, keepingNumberWithUnit, nextRunWords, routineStatus, scheduleLine } from '@/features/routines/routineWords'

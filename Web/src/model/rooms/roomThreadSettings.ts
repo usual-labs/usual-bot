@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Rooms/RoomThread+Settings.swift: a room's purpose, notes and who answers, and
- * carrying on a discussion paused at its cap. `RoomThread` builds on it.
+ * A room's purpose, notes and who answers, and carrying on a discussion paused at its cap. `RoomThread`
+ * builds on it.
  */
 import { describeError } from '@/gateway/errors'
 import { field } from '@/gateway/json'

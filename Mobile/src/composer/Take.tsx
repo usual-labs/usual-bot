@@ -1,7 +1,6 @@
 /**
- * The box while you dictate, after today's (UsualUI/Thread/DictationBar.swift): the keys go down,
- * the words show above a row of ✕, your voice, Stop and Send, and it says when it's starting, or
- * sending what it heard.
+ * The box while you dictate, after today's: the keys go down, the words show above a row of ✕, your voice,
+ * Stop and Send, and it says when it's starting, or sending what it heard.
  */
 import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'

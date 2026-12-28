@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/AskHermes/AskHermesSheet.swift: a message to the main Bot for setup the app has no
- * screen of its own for. It opens on a short list of prepared messages, or on the message a caller
- * wrote (`askHermes(…)`), which you can change before Send puts it in the main Bot's chat and opens
- * that chat.
+ * A message to the main Bot for setup the app has no screen of its own for. It opens on a short list of
+ * prepared messages, or on the message a caller wrote (`askHermes(…)`), which you can change before Send
+ * puts it in the main Bot's chat and opens that chat.
  *
  * `AskHermesHost` is mounted once in the shell and shows each request in turn, over Settings too
  * (the Mac shows it in the window in front; a page has one). Send closes Settings by opening the

@@ -1,4 +1,4 @@
-/** Port of UsualUI/Call/CallSession.swift's `CallClock`: how long a call has been up. */
+/** How long a call has been up. */
 import type { CallPhase } from '@/model/voice/callThread'
 
 export class CallClock {

@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Push/UserIdle.swift's reading half, for a page that's still in front with nobody
- * at it: after two minutes without input the chat on screen isn't being read, so its replies count
- * as unread and the gateway hears none open. The first input after it reads the chat, as opening it
- * does. The iPhone has no need of it: it locks itself.
+ * After two minutes without input the chat on screen isn't being read, so its replies count as unread and
+ * the gateway hears none open. The first input after it reads the chat, as opening it does. The iPhone has
+ * no need of it: it locks itself.
  */
 import { idleSeconds } from '@/lib/idle'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'

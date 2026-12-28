@@ -1,7 +1,6 @@
 /**
- * Settings › Gateway's checkup (GatewayCheckupTests.swift, PluginUpdatesTests.swift,
- * ConfigProblemsTests.swift, UsualPluginTests.swift): reading what Hermes answers, hiding what it
- * doesn't, and installing the plugin once, linked into every other Bot.
+ * Settings › Gateway's checkup: reading what Hermes answers, hiding what it doesn't, and installing the
+ * plugin once, linked into every other Bot.
  */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'

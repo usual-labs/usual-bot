@@ -1,4 +1,4 @@
-/** Port of ChatModelTests.swift's thinking levels: what a model's catalog entry offers (Hermes 1.0). */
+/** What a model's catalog entry offers (Hermes 1.0). */
 import { describe, expect, it } from 'vitest'
 import { shortModel } from '@/features/composer/modelChoices'
 import { levelsFor, modelLevels, nearestLevel, parseChatModelProvider, shownReasoning } from '@/model/chat/chatModel'

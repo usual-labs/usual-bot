@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/ProcessesBar.swift.
- *
  * Background commands the Bot left running in this chat, above the message box: one line saying
  * what runs and for how long, and on a click each command with its latest output and a Stop. When
  * the last one ends the bar goes, and the chat's line for it says how it ended. The Advanced view's:
@@ -119,7 +117,7 @@ function RunTime({ since }: { since: number }) {
   return <span className="shrink-0 text-[12px] whitespace-nowrap text-secondary-ink tabular-nums">· {processRunTime(Math.max(0, now - since) / 1000)}</span>
 }
 
-// After background tasks and before side questions, as Composer.swift orders them.
+// After background tasks and before side questions.
 registerAboveComposer({
   id: 'processes',
   order: 35,

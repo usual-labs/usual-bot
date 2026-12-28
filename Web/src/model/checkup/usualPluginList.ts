@@ -1,7 +1,7 @@
 /**
- * Port of HermesKit/Gateway/UsualPluginList.swift: whether the Usual Bot plugin is in each Bot, from
- * Hermes 1.0's `plugins.manage` `list`. A read only: it never installs, toggles or links. Discovery
- * follows links, so a dangling link gives no row. Nothing in the answer says whether a plugin loaded.
+ * Whether the Usual Bot plugin is in each Bot, from Hermes 1.0's `plugins.manage` `list`. A read only: it
+ * never installs, toggles or links. Discovery follows links, so a dangling link gives no row. Nothing in
+ * the answer says whether a plugin loaded.
  */
 import type { RPC } from '@/gateway/rpc'
 import { UsualPlugin } from '@/model/plugin'

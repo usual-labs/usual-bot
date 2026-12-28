@@ -1,9 +1,7 @@
 /**
- * The installed app's ways in, mounted once by the shell: the shortcuts on its icon (the
- * manifest's `shortcuts`, from App/QuickActions.swift: Waiting on you and New message; the
- * iPhone's latest Bots need a list that changes, which a manifest can't hold), and what another
- * app shared to it (`share_target`). Plus ReplyHaptic.swift's soft tap on a phone as a Bot's
- * message lands in the chat or room on screen.
+ * The installed app's ways in, mounted once by the shell: the shortcuts on its icon, and what another app
+ * shared to it (`share_target`). Plus the soft tap on a phone as a Bot's message lands in
+ * the chat or room on screen.
  */
 import { useEffect } from 'react'
 import { toast } from 'sonner'
@@ -44,7 +42,7 @@ export function AppEntries({ gateway }: { gateway: GatewayModel }) {
   return null
 }
 
-// MARK: - A soft tap as a reply lands (ReplyHaptic.swift)
+// MARK: - A soft tap as a reply lands
 
 /** What the chat on screen holds, to tell a message arriving from one loaded or scrolled to. */
 export interface ReplyCount {

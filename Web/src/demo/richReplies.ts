@@ -1,7 +1,7 @@
 /**
- * Port of HermesKit/Stores/Demo+RichReplies.swift and Demo+TappableText.swift: Atlas's reply that
- * shows what a reply can hold beyond words (a diagram, maths, JSON to open as a tree, links, a post on X), and Ops's reply with a date, an address,
- * a phone number and a file path to act on. All made up.
+ * Atlas's reply that shows what a reply can hold beyond words (a diagram, maths, JSON to open as a tree,
+ * links, a post on X), and Ops's reply with a date, an address, a phone number and a file path to act on.
+ * All made up.
  */
 import { registerDemoFile } from '@/features/files/fileSource'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'

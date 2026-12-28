@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Contacts/RailHoverCard.swift's `RailHover` and `RailHoverPlacement`: when the
- * rail's card shows, for which chat, and where. The first waits a moment; once one shows the next
- * comes at once, so you can run the pointer down the rail and read each chat. It goes at once when
- * the pointer leaves, and after a click, a key, a scroll or a drag it stays away from that chat
- * until the pointer goes to another.
+ * When the rail's card shows, for which chat, and where. The first waits a moment; once one shows the next
+ * comes at once, so you can run the pointer down the rail and read each chat. It goes at once when the
+ * pointer leaves, and after a click, a key, a scroll or a drag it stays away from that chat until the
+ * pointer goes to another.
  */
 export type RailPhase = { kind: 'idle' } | { kind: 'waiting' | 'showing' | 'dismissed'; id: string }
 

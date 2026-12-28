@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Connect/YoureInSheet.swift: once per gateway, after its first sign-in in this
- * browser, its Bots, the Simple or Advanced view until you've picked one, and up to three things
- * worth doing, the same rows as Settings › Gateway. Start Chatting closes it; Settings keeps the
- * choice and the list.
+ * Once per gateway, after its first sign-in in this browser, its Bots, the Simple or Advanced view until
+ * you've picked one, and up to three things worth doing, the same rows as Settings › Gateway. Start
+ * Chatting closes it; Settings keeps the choice and the list.
  */
 import { useEffect, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'

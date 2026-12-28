@@ -1,7 +1,4 @@
 /**
- * Port of HermesKit/Chat/Approval.swift, Clarify.swift, SecretPrompt.swift and VaultPrompt.swift,
- * with `shortCommand` from CachedThread.swift.
- *
  * What the gateway waits on you for during a turn: a command to approve, the clarify tool's
  * questions, a secret or sudo password, or something for the Hermes vault. Each is answered by its
  * request ID (`ChatThread.answer…`). None is cached: the gateway sends them again on every attach.

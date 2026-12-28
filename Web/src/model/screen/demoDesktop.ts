@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Screen/DemoDesktop.swift: a made-up Linux desktop for the demo's computer, and
- * a made-up page for its browser, as rectangles drawn on a canvas.
+ * A made-up Linux desktop for the demo's computer, and a made-up page for its browser, as rectangles drawn
+ * on a canvas.
  */
 
 /** One filled rectangle, colour as `[red, green, blue]`. */

@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/QueuedMessages.swift.
- *
  * The messages waiting above the message box, in the order they'll go: held ones first (Stop took
  * them back, or the gateway holds them for it, and they wait for Resume), then the ones the gateway
  * sends when the reply ends. Each can be edited (back into the box, files too), sent now or removed.

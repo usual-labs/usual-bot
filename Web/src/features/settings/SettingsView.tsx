@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Settings/SettingsView.swift: preferences for this browser; Bot and gateway
- * administration stay in Hermes.
+ * Preferences for this browser; Bot and gateway administration stay in Hermes.
  *
  * A wide page is the Mac's Settings window: a tab for each page across the top, each a grouped
  * form. A phone is iPhone's: the gateways first (the one in use opens Connection, another switches

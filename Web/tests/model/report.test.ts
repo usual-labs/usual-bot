@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/** Port of HermesKitTests/GatewaySetupTests.swift, ProblemReportTests.swift and ErrorCodeTests.swift, for the web's codes. */
 import { describe, expect, it } from 'vitest'
 import type { GatewaySummary } from '@shared/api'
 import { ApiFailure } from '@/api'

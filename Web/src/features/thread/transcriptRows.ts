@@ -1,8 +1,4 @@
-/**
- * Port of the row logic in UsualUI/Thread/TranscriptView.swift (`rows`, `joins`, `cardsIndex`,
- * `shown`, `spokenTexts`), Bubbles.swift's `WorkingRow.words` and
- * WidgetSuccession.swift: what a conversation shows, in order, without the views.
- */
+/** What a conversation shows, in order, without the views. */
 import type { BotExchange } from '@/model/chat/botTalk'
 import { replyWords } from '@/model/chat/nameLine'
 import { parseHelperReport, parseProcessReport } from '@/model/chat/resultReports'
@@ -38,10 +34,10 @@ function isProcessNotice(detail: string): boolean {
 }
 
 /**
- * Port of ToolActivity.swift: what a Bot did on the way to a reply rather than said, which only the
- * Advanced view shows: tool steps, its to-do list and helpers, the approvals you answered, and
- * Hermes's notices about a background command or helpers. A command's notice holds the command and
- * its raw output, and the Bot's reply usually says what happened.
+ * What a Bot did on the way to a reply rather than said, which only the Advanced view shows: tool steps,
+ * its to-do list and helpers, the approvals you answered, and Hermes's notices about a background command
+ * or helpers. A command's notice holds the command and its raw output, and the Bot's reply usually says
+ * what happened.
  */
 export function isToolActivity(item: TranscriptItem): boolean {
   const content = item.content

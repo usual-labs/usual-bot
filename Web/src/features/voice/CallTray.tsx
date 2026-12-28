@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Call/CallTray.swift and CallSettingsPopUp.swift.
- *
  * The call: a tray in the message box's own card, above its row, so the chat moves up by its height
  * and nothing covers it. The Bot's picture over `+`, its voice, the call's time, then settings,
  * mute and End over Send. A hearing notice or a failure is a line above the row. No transcript:

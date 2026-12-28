@@ -1,6 +1,5 @@
 /**
- * Keeps the address and the app model in step, the web's part of RootView.swift's selection
- * handling (`onChange(of: selection)`, `restoreSelection`, the notification's `requestChat`).
+ * Keeps the address and the app model in step.
  *
  * The address leads: a gateway in it is switched to, and its chat is the one on screen. The model
  * leads when it moves on its own (a sign-in ended and the other gateway took over, a notification

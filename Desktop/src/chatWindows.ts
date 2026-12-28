@@ -6,7 +6,7 @@ interface Size {
   height: number
 }
 
-/** Each opens at its size in the Mac app (App/UsualBotApp.swift), and a chat gets no smaller than the message box and a few lines. */
+/** Each opens at its size in the Mac app, and a chat gets no smaller than the message box and a few lines. */
 export const ownWindowSizes: Record<DesktopOwnWindow, { opens: Size; minimum: Size }> = {
   chat: { opens: { width: 620, height: 760 }, minimum: { width: 420, height: 360 } },
   computer: { opens: { width: 1000, height: 680 }, minimum: { width: 480, height: 360 } },

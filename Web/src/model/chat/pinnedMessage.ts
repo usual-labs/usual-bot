@@ -1,8 +1,8 @@
 /**
- * Port of HermesKit/Stores/PinnedMessage.swift: a message you pinned in a chat or room, kept in this
- * browser with the chat's draft (`ChatKeeps`): Hermes has no pins. It's found again by the gateway's
- * row when the message has one, and by its words and time otherwise: item IDs start again each time
- * a chat loads, and a message that arrived live has no row until the chat reloads.
+ * A message you pinned in a chat or room, kept in this browser with the chat's draft (`ChatKeeps`): Hermes
+ * has no pins. It's found again by the gateway's row when the message has one, and by its words and time
+ * otherwise: item IDs start again each time a chat loads, and a message that arrived live has no row until
+ * the chat reloads.
  */
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { letters, quotable } from '@/model/search/chatFind'

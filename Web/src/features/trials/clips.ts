@@ -1,4 +1,4 @@
-/** Port of UsualUI/QuickMessage/ScreenContext.swift's clips: what the ⌥Space panel added from the screen, how it's named, and how it goes in the message. */
+/** What the ⌥Space panel added from the screen, how it's named, and how it goes in the message. */
 import type { DesktopGrabKind } from '@shared/desktopTrials'
 
 /** With ⌥⌘ in the panel, in menu order. */

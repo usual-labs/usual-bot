@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Settings/NotificationSettings.swift and PushSection.swift: what alerts you, this
- * browser with the gateway's plugin (Web Push), and the Bots and rooms it hears from.
+ * What alerts you, this browser with the gateway's plugin (Web Push), and the Bots and rooms it hears from.
  *
  * Browsers differ from the Mac in where they can be reached: only over https or on localhost, on
  * iPhone and iPad only from the Home Screen, and only with a plugin new enough to send Web Push.

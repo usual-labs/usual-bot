@@ -1,7 +1,6 @@
 /**
- * Port of VaultListTests.swift: a Bot's vault read and changed through the gateway's `vault.*`
- * calls, each naming the profile, with no secret ever reaching what the page shows. Secret-looking
- * values are made up.
+ * A Bot's vault read and changed through the gateway's `vault.*` calls, each naming the profile, with no
+ * secret ever reaching what the page shows. Secret-looking values are made up.
  */
 import { describe, expect, it } from 'vitest'
 import { demoVault } from '@/demo/vault'

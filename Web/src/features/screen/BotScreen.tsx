@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Screen/ScreenView.swift's `BotScreenWindow` and BrowserView.swift's
- * `BotBrowserWindow`: a Bot's computer or browser, for the place the shell gives it: a window of its
- * own in Usual Bot Desktop (no `onClose`: the window has a close button), else over the whole page. The models live in `mediaHub`, so closing
- * this and opening it again picks the same one up.
+ * A Bot's computer or browser, for the place the shell gives it: a window of its own in Usual Bot Desktop
+ * (no `onClose`: the window has a close button), else over the whole page. The models live in `mediaHub`,
+ * so closing this and opening it again picks the same one up.
  */
 import { useMemo } from 'react'
 import { BrowserView } from '@/features/screen/BrowserView'

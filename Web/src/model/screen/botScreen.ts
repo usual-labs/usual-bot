@@ -1,4 +1,3 @@
-/** Port of HermesKit/Screen/BotScreen.swift. */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describeError, errorWords } from '@/gateway/errors'
 import type { RPC } from '@/gateway/rpc'

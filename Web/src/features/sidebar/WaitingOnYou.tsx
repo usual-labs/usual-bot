@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/QuickMessage/WaitingSheet.swift and WaitingOnYou.swift's rows: "Waiting on you"
- * at the top of the sidebar (wide) and the chat list (phone), and the sheet it opens. Approvals are
- * answered in place, a room reply that stopped partway is tried again in place, and the rest open
- * their chat. Answering the last one leaves the sheet saying so, with Done to close it.
+ * "Waiting on you" at the top of the sidebar (wide) and the chat list (phone), and the sheet it opens.
+ * Approvals are answered in place, a room reply that stopped partway is tried again in place, and the rest
+ * open their chat. Answering the last one leaves the sheet saying so, with Done to close it.
  */
 import { CircleCheck, Hand } from 'lucide-react'
 import { useEffect, useState } from 'react'

@@ -1,4 +1,3 @@
-/** Port of HermesKit/Voice/GatewaySpeech.swift. */
 import { ApiFailure } from '@/api'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { errorWords, describeError } from '@/gateway/errors'

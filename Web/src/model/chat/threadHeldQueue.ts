@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Queue.swift's queue held on Stop (Hermes 1.0) and
- * ChatThread.swift's `stopFailure`. A mixin of `ChatThread`.
+ * A mixin of `ChatThread`.
  *
  * A gateway that can hold its own queue says so by putting `queue_held` in its lists of what waits
  * (`adoptQueueHold`); only then does Stop ask it to (`hold_queue`), so an older Hermes keeps the old

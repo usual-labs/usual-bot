@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/TimeSwipe.swift, ReplySwipe.swift and MessageSwipes.swift for a page: two
- * fingers on a trackpad, or one on a touch screen, to the left over a conversation show each
- * message's time, and to the right over a message reply to it. It moves the rows' elements itself,
- * so a swipe's frames render nothing.
+ * Two fingers on a trackpad, or one on a touch screen, to the left over a conversation show each message's
+ * time, and to the right over a message reply to it. It moves the rows' elements itself, so a swipe's
+ * frames render nothing.
  */
 import { useEffect, useRef } from 'react'
 import { replyReach, SidewaysSwipe, type SwipeMove, timesWidth, WheelGesture } from '@/features/thread/sidewaysSwipe'

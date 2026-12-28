@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Screen/ComputerStill.swift: the Bot's screen as a still (`display.thumbnail`),
- * read again every 15 seconds while it's in sight, and the Machine page's Computer section, where
- * the still opens the live screen (`/c/:contactId/computer`, which the web already has).
+ * The Bot's screen as a still (`display.thumbnail`), read again every 15 seconds while it's in sight, and
+ * the Machine page's Computer section, where the still opens the live screen (`/c/:contactId/computer`,
+ * which the web already has).
  */
 import { useEffect, useMemo } from 'react'
 import { cn } from '@/lib/utils'

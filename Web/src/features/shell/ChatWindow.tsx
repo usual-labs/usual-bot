@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/ChatWindow.swift: one chat or room in a window of its own, just the conversation
- * and the message box. It's the same chat as in the main window, so the draft is one
- * (`Drafts.follow`), and each window keeps its own place in the conversation. Everything else opens
- * in the main window (`openInMain`).
+ * One chat or room in a window of its own, just the conversation and the message box. It's the same chat as
+ * in the main window, so the draft is one (`Drafts.follow`), and each window keeps its own place in the
+ * conversation. Everything else opens in the main window (`openInMain`).
  *
  * In Usual Bot Desktop a Bot's computer and its browser are such windows too (`BotScreenWindow`,
  * `BotBrowserWindow`): `screen` says which, and there's no chat in it.

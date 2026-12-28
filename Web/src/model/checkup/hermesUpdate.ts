@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Gateway/HermesUpdate.swift: whether a newer Hermes is out and can be installed
- * from here, where an update the app started has got to, and the main Bot's model in words.
+ * Whether a newer Hermes is out and can be installed from here, where an update the app started has got to,
+ * and the main Bot's model in words.
  */
 
 /**

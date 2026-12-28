@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/QuickMessage/PushToTalkPill.swift and App/macOS/PushToTalkKey.swift's watching:
- * the key Settings › General chose, heard while the page has the keyboard, and the pill at the
- * top of the page while it listens: who it's for, the words so far over the waveform, and how
- * to send or cancel; then a moment of "Sent" or why it didn't go. The red dot says the microphone
- * is on, beside the browser's own sign.
+ * The key Settings › General chose, heard while the page has the keyboard, and the pill at the top of the
+ * page while it listens: who it's for, the words so far over the waveform, and how to send or cancel; then
+ * a moment of "Sent" or why it didn't go. The red dot says the microphone is on, beside the browser's own
+ * sign.
  *
  * The Mac's pill floats over every app, at the bottom of the screen; a page's floats over the page,
  * at the top, as the message box is at the bottom.

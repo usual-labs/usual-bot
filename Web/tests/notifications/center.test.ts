@@ -1,7 +1,4 @@
-/**
- * Port of UsualTests/AgentNotificationsTests.swift's `heard` and `clear` cases, on the demo app:
- * the page's own alerts, in the tab or as the browser's notification, and taking them down.
- */
+/** The page's own alerts, in the tab or as the browser's notification, and taking them down. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppInfo } from '@shared/api'
 import { createDemoApp } from '@/demo'

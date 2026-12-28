@@ -1,6 +1,6 @@
 /**
- * Port of QueueTests.swift's held-on-Stop cases (Hermes 1.0): a gateway that says `queue_held`
- * keeps its queue on Stop until you resume or send another, and a Stop that didn't reach it says so.
+ * A gateway that says `queue_held` keeps its queue on Stop until you resume or send another, and a Stop
+ * that didn't reach it says so.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { queuedRowState } from '@/features/composer/QueuedMessages'

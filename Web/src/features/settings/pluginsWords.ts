@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Settings/PluginsWords.swift: each Plugins row's status summed up across Bots, and
- * what the Plugins card asks the main Bot through Ask Hermes. Each request gives the goal and the
- * facts a Bot can't guess, and leaves the steps to it: the app hands out no commands. Ask Hermes
- * adds the line about plans, approval and keys (`askHermesCare`).
+ * Each Plugins row's status summed up across Bots, and what the Plugins card asks the main Bot through Ask
+ * Hermes. Each request gives the goal and the facts a Bot can't guess, and leaves the steps to it: the app
+ * hands out no commands. Ask Hermes adds the line about plans, approval and keys (`askHermesCare`).
  */
 import { askForRestart } from '@/model/checkup/botRestart'
 import { UsualPlugin } from '@/model/plugin'

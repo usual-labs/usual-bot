@@ -1,7 +1,7 @@
 /**
- * Port of HermesKit/Chat/NotificationBanner.swift: a reply's first line, as a notification shows it.
- * `Integrations/usual-bot/plain.py`'s `banner` does the same for a push. Not for a question or an
- * approval: those keep `plainMarkdown` and the 240-character limit.
+ * A reply's first line, as a notification shows it. `Integrations/usual-bot/plain.py`'s `banner` does the
+ * same for a push. Not for a question or an approval: those keep `plainMarkdown` and the 240-character
+ * limit.
  */
 import { inlineWords, plainMarkdown } from '@/model/chat/agentAlert'
 import { parseWidgetDirective } from '@/model/chat/widgetDirective'

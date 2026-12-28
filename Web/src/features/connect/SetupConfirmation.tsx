@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Connect/SetupCode.swift's `SetupConfirmation`: "Add hermes.example.com?" for a
- * scanned code, over the connect screen or the app. Nothing connects until you say yes. The title
- * names the host as the code spells it; the name a code gives is anyone's choice, so it shows only
- * below. A code that can't be used says why.
+ * "Add hermes.example.com?" for a scanned code, over the connect screen or the app. Nothing connects until
+ * you say yes. The title names the host as the code spells it; the name a code gives is anyone's choice, so
+ * it shows only below. A code that can't be used says why.
  */
 import {
   AlertDialog,

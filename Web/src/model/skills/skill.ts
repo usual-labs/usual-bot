@@ -1,5 +1,3 @@
-/** Port of HermesKit/Skills/SkillList.swift's `Skill`. */
-
 /** A skill a Bot can load: from the hub, bundled with Hermes, mounted from elsewhere, or one the Bot wrote itself. */
 export interface Skill {
   name: string

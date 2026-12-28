@@ -1,7 +1,6 @@
 /**
- * Port of `ChatMoreItems` and `ChatCopyItems` in ThreadPane.swift and RoomPane.swift's iPhone More
- * menu: what a chat's menus hold about the chat itself. `useChatMoreEntries` is the phone's ⋯ after
- * View Profile and Voice Call; a wide page's menu on the name is ChatHeader.tsx's.
+ * What a chat's menus hold about the chat itself. `useChatMoreEntries` is the phone's ⋯ after View Profile
+ * and Voice Call; a wide page's menu on the name is ChatHeader.tsx's.
  */
 import { AppWindow, Link, ListTree, type LucideIcon, Search, Share, ShieldCheck } from 'lucide-react'
 import { type MenuEntry, separator } from '@/components/menu'

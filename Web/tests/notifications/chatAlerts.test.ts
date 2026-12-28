@@ -1,4 +1,4 @@
-/** Port of ChatAlertsTests.swift and PushSettingsAlertsTests.swift: levels, mutes and where they're kept. */
+/** Levels, mutes and where they're kept. */
 import { describe, expect, it } from 'vitest'
 import { type AlertRuleStore, ChatAlertRules, pluginAlerts } from '@/model/notifications/alertRules'
 import { alertsSummary, allows, isQuiet, muteEnd, parseAlertEntries } from '@/model/notifications/chatAlerts'

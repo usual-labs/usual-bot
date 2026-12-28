@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Library/LibraryView.swift, LibraryRow.swift and LibraryItem+Name.swift: every
- * file, image and link from your chats and rooms, newest first. Filter by kind and chat, search by
- * name, open or save each, and Show in Chat goes to its message. Built from what this browser
- * holds (`library.ts`), and says so when that isn't everything.
+ * Every file, image and link from your chats and rooms, newest first. Filter by kind and chat, search by
+ * name, open or save each, and Show in Chat goes to its message. Built from what this browser holds
+ * (`library.ts`), and says so when that isn't everything.
  *
  * The desktop app's list works as the Mac's: a click chooses, a double click opens in the file's app
  * and Space shows it in Quick Look. A browser has neither, so there a click opens a new tab (which

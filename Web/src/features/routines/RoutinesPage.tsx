@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Profile/RoutinesView.swift: the Bot's routines, each one's schedule, switch and
- * last result, and New Routine. Opening one shows its detail in a sheet.
+ * The Bot's routines, each one's schedule, switch and last result, and New Routine. Opening one shows its
+ * detail in a sheet.
  */
 import { Plus } from 'lucide-react'
 import { useState } from 'react'

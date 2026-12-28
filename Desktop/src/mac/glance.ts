@@ -41,7 +41,7 @@ export function widgetGlance({ signedIn, online, waiting, working }: DesktopGlan
 /** The menu lists this many rows; the ⌥Space panel has the rest. */
 const shown = 8
 
-/** The menu bar item's rows, at the top of its menu while anything waits (App/macOS/MenuBarItem.swift). */
+/** The menu bar item's rows, at the top of its menu while anything waits. */
 export type WaitingItem =
   | { kind: 'header'; label: string }
   | { kind: 'unlock'; label: string }

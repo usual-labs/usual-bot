@@ -1,9 +1,7 @@
 /**
  * What Bots may use on this iPhone: its calendar, reminders, contacts, location, Health and alarms,
- * through Hermes Mobile's `mobile_*` tools. A port of HermesKit's `PhoneAccess.swift` and
- * `HermesMobile.swift`; the part that touches the phone is Swift (`modules/phone-data`), and all of
- * it but Health and alarms is that app's own. A Bot's request waits on
- * the gateway until this claims and answers it: when a chat shows a phone tool start, screen or not,
+ * through Hermes Mobile's `mobile_*` tools. The part that
+ * touches the phone is Swift (`modules/phone-data`). A Bot's request waits on the gateway until this claims and answers it: when a chat shows a phone tool start, screen or not,
  * and when you come back to the app.
  */
 import * as SecureStore from 'expo-secure-store'

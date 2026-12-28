@@ -1,6 +1,6 @@
 /**
- * The box's state shared with the conversation (src/features/composer/composerState.ts), the
- * rewind question's words (port of UsualUITests/RewindRequestTests.swift) and the model list.
+ * The box's state shared with the conversation (src/features/composer/composerState.ts), the rewind
+ * question's words and the model list.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { composerShown, composerState } from '@/features/composer/composerState'

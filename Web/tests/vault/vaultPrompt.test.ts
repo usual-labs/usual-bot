@@ -1,7 +1,6 @@
 /**
- * Port of VaultPromptTests.swift (`VaultPromptTests`, `VaultChatTests`): the Bot asking for a master
- * password, a login to save or a one-time code during a turn, on the canonical protocol. The
- * routing of requests with no chat is in tests/model/gateway.test.ts.
+ * The Bot asking for a master password, a login to save or a one-time code during a turn, on the canonical
+ * protocol. The routing of requests with no chat is in tests/model/gateway.test.ts.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { parseVault, type VaultPrompt, vaultValue } from '@/model/chat/prompts'

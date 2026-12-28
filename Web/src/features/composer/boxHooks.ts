@@ -1,4 +1,7 @@
-/** What the message box does around its text (UsualUI/Thread/MessageBox.swift): grows with it, takes the keyboard, takes back given text and pasted files. */
+/**
+ * What the message box does around its text: grows with it, takes the keyboard, takes back given text and
+ * pasted files.
+ */
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type AttachmentIntake, pastedFiles, takeIn } from '@/features/composer/attachments'
 import { usesTouch } from '@/features/composer/keys'
@@ -8,7 +11,7 @@ type Field = RefObject<HTMLTextAreaElement | null>
 
 /** Up to eight lines, then a scroll bar. */
 const maxLines = 8
-/** The larger editor is offered from five laid-out lines, wrapping counted (DraftExpand.swift). */
+/** The larger editor is offered from five laid-out lines, wrapping counted. */
 export const expandsAfterLines = 4
 
 /** Lines from the field's laid-out height, so a wrapped line counts as its own. */

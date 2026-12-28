@@ -1,7 +1,6 @@
 /**
- * The web's side of UsualUI/Share (SharedContent, SharedItemSheet) and the app icon's quick
- * actions (App/QuickActions.swift): what the installed app is handed when another app shares to
- * it, and what a shortcut on its icon opens.
+ * What was shared to the app, and the app icon's quick actions: what
+ * the installed app is handed when another app shares to it, and what a shortcut on its icon opens.
  *
  * The manifest's `share_target` posts to `/share`; sw.js keeps what came in the `usualbot-share`
  * cache and opens `/?share=1`, and the page takes it from there once. As on the Mac, nothing is

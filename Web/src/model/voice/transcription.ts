@@ -1,4 +1,3 @@
-/** Port of HermesKit/Voice/GatewayTranscription.swift. */
 import { ApiFailure } from '@/api'
 import type { GatewayHTTP } from '@/gateway/http'
 import { GatewayHTTPFailure } from '@/gateway/http'

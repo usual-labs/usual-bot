@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/ProfileRows.swift: the profile's pages as rows, one each, with what's in
- * it at a glance; a row opens its page in place, with a way back. Then Next Up, the routines that
- * run soonest, with their switches.
+ * The profile's pages as rows, one each, with what's in it at a glance; a row opens its page in place, with
+ * a way back. Then Next Up, the routines that run soonest, with their switches.
  *
  * The Simple view folds Skills, Allowed and Machine under an Advanced row (`advancedPages`). They
  * stay reachable there, so an Always allow can still be found and taken back.

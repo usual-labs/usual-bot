@@ -1,4 +1,3 @@
-/** Port of UsualUITests/CallSilenceTests, CallSessionHangUpTests and CallStateTests.swift. */
 import { describe, expect, it } from 'vitest'
 import { trayLine } from '@/features/voice/trayLook'
 import { Observable } from '@/model/observable'

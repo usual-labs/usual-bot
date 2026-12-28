@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Avatar/AgentAvatar.swift and AvatarArt.swift.
- *
  * A Bot's avatar: the picture it was given in the official app, or else its character on a soft
  * circle in its colour. The main Bot, Hermes, wears the app icon in place of a character. A working
  * Bot wears a green dot with a ring growing out of it, one that needs you an amber dot. Sizes are in
@@ -15,7 +13,7 @@ import { cn } from '@/lib/utils'
 import hermesMark from '@artwork/hermes-mark.png'
 import './avatar.css'
 
-// The characters are plain PNGs in UsualUI's resources, shared with the Apple apps. Only their
+// The characters are plain PNGs in Web/artwork, which the iPhone app uses too. Only their
 // addresses are bundled; each loads when an avatar shows it.
 const art: Record<string, string> = Object.fromEntries(
   Object.entries(import.meta.glob<string>('@artwork/Avatars/avatar-*.png', { eager: true, query: '?url', import: 'default' })).flatMap(
@@ -67,7 +65,7 @@ export function AgentAvatar({
         {shown ? (
           <img src={shown} alt="" draggable={false} className="size-full object-cover" />
         ) : main ? (
-          // The icon's framing (`scripts/make-app-icon.swift`): the drawing 104% wide on white, 3%
+          // The icon's framing: the drawing 104% wide on white, 3%
           // right of centre, its bust running 6% off the bottom. The rim keeps the white disc round
           // on a white list in light mode.
           <span className="absolute inset-0 rounded-full border border-border bg-artwork-fill">

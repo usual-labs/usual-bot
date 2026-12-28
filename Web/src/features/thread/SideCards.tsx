@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/SideCards.swift and GoalBar.swift: what sits above the message box, over
- * the conversation's end. A side question (`/btw`) and its answer, the background tasks (`/bg`)
- * still running, and the chat's goal.
+ * What sits above the message box, over the conversation's end. A side question (`/btw`) and its answer,
+ * the background tasks (`/bg`) still running, and the chat's goal.
  */
 import { ChevronUp, CircleCheck, CirclePause, CircleStop, Hourglass, LoaderCircle, X } from 'lucide-react'
 import { useState } from 'react'
@@ -153,7 +152,7 @@ function GoalButton({ thread, action }: { thread: ChatThread; action: GoalAction
   )
 }
 
-// Above the chat's message box, in Composer.swift's order: the goal, then background tasks, then side questions.
+// Above the chat's message box: the goal, then background tasks, then side questions.
 registerAboveComposer({
   id: 'goal',
   order: 20,

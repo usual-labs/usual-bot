@@ -1,10 +1,9 @@
 /**
- * Port of the picture half of UsualUI/QuickMessage/ScreenContext.swift, for a browser: ask about
- * what's on your screen. The Mac's ⌥Space panel takes the front window or an area you drag out; a
- * page can only ask the browser to share a screen, window or tab (`getDisplayMedia`), where the
- * browser lets it (not on phones). One frame is kept as a picture for the next message, and the
- * sharing stops at once. Nothing is taken until you pick in the browser's own chooser. The Mac's
- * Selected Text has no browser equivalent: a page can't read another app's selection.
+ * Ask about what's on your screen. The Mac's ⌥Space panel takes the front window or an area you drag out; a
+ * page can only ask the browser to share a screen, window or tab (`getDisplayMedia`), where the browser
+ * lets it (not on phones). One frame is kept as a picture for the next message, and the sharing stops at
+ * once. Nothing is taken until you pick in the browser's own chooser. The Mac's Selected Text has no
+ * browser equivalent: a page can't read another app's selection.
  */
 import { toast } from 'sonner'
 import { uuid } from '@/gateway/json'

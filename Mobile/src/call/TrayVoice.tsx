@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Call/CallTrayParts.swift's `TrayVoice`, newest at the right: your loudness as bars,
- * the Bot's voice as bars, dots while quiet or thinking, grey ones when muted or failed, and a sweep
- * while it connects.
+ * Your loudness as bars, the Bot's voice as bars, dots while quiet or thinking, grey ones when muted or
+ * failed, and a sweep while it connects.
  */
 import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, useColorScheme, View } from 'react-native'

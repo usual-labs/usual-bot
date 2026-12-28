@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/AppLockCover.swift and App/macOS/LockedSheets.swift: what shows instead of the app
- * while it's locked, the app's mark and Unlock, over every sheet and menu. The page keeps running
- * beneath, so a voice call or a reply carries on, but takes no clicks or typing.
+ * What shows instead of the app while it's locked, the app's mark and Unlock, over every sheet and menu.
+ * The page keeps running beneath, so a voice call or a reply carries on, but takes no clicks or typing.
  */
 import hermesMark from '@artwork/hermes-mark.png'
 import { useEffect, useRef } from 'react'

@@ -1,4 +1,4 @@
-/** Port of NotificationBannerTests.swift: the table the app, the plugin and iPhone's extension share. */
+/** The table the app, the plugin and iPhone's extension share. */
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { bannerText } from '@/model/chat/notificationBanner'

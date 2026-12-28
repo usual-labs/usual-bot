@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Rooms/RoomMessages.swift and `RoomUpload` from RoomThread+Files.swift: the
- * files a room message carries, which message a member's reply answers, and how the gateway files
- * an upload.
+ * The files a room message carries, which message a member's reply answers, and how the gateway files an
+ * upload.
  */
 import { field, rows, str } from '@/gateway/json'
 import { readable } from '@/model/chat/summary'

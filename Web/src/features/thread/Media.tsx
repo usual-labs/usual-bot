@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/Media.swift (`MediaView`, `ReplyImage`, `MediaFile`), AudioMessage.swift,
- * VideoMessage.swift and PlayableMedia.swift: a file a message delivers, shown as what it is. An
- * image in the message, audio as a player (a voice memo with its transcript), video behind a play
- * button, and anything else as a tile that opens in the file viewer.
+ * A file a message delivers, shown as what it is. An image in the message, audio as a player (a voice memo
+ * with its transcript), video behind a play button, and anything else as a tile that opens in the file
+ * viewer.
  */
 import { Download, FileText, LoaderCircle, Pause, Play, RotateCw, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'

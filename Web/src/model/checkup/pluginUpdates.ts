@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Gateway/PluginUpdates.swift: other plugins' updates, for Settings › Gateway.
- * Hermes 1.0's read-only `plugins.manage check` in every Bot, and each update the user says yes to.
- * The Usual Bot plugin has its own row, so it isn't listed here. Hidden when Hermes has no `check`
- * (0.23.x answers 4017 "unknown plugins action").
+ * Other plugins' updates, for Settings › Gateway. Hermes 1.0's read-only `plugins.manage check` in every
+ * Bot, and each update the user says yes to. The Usual Bot plugin has its own row, so it isn't listed here.
+ * Hidden when Hermes has no `check` (0.23.x answers 4017 "unknown plugins action").
  */
 import { askForRestart } from '@/model/checkup/botRestart'
 import { describeError, errorWords } from '@/gateway/errors'

@@ -1,7 +1,7 @@
 /**
- * Port of HermesKit/Lock/AppLock.swift: Settings › Privacy's lock. Off until you turn it on, then
- * the app asks for Touch ID or the login password when you come back to it after `delay`, and at each
- * launch. Only what's on screen locks: replies, notifications and queued messages carry on.
+ * Settings › Privacy's lock. Off until you turn it on, then the app asks for Touch ID or the login password
+ * when you come back to it after `delay`, and at each launch. Only what's on screen locks: replies,
+ * notifications and queued messages carry on.
  *
  * It also locks by itself once `delay` has passed while you're away, for a window left visible
  * behind another app. What opens while the app is away, such as the ⌥Space panel, calls `refresh` first.

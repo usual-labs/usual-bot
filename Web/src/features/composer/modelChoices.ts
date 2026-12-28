@@ -1,7 +1,6 @@
 /**
- * Port of `ModelControls` (UsualUI/Thread/ModelControls.swift) and `ModelChoices`
- * (UsualUI/Thread/ModelPicker.swift): how a chat's model and thinking level read, and what the
- * model list shows for a search. Kept apart from the views so it can be tested.
+ * How a chat's model and thinking level read, and what the model list shows for a search. Kept apart from
+ * the views so it can be tested.
  */
 import type { ChatModel, ChatModelProvider, ReasoningLevel } from '@/model/chat/chatModel'
 import { reasons } from '@/model/chat/chatModel'

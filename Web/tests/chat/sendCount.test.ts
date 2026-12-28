@@ -1,4 +1,4 @@
-/** Port of SendCountTests.swift: `sends` counts each message you send once, wherever it went from. */
+/** `sends` counts each message you send once, wherever it went from. */
 import { afterEach, expect, it } from 'vitest'
 import { chatOn, ScriptedGateway } from './gateway'
 import { openChat } from './play'

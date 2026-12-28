@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Thread/ChatRail.swift's `ChatOutlineSheet`: Go To, from a phone's ⋯. Each day of
- * the loaded conversation, and your messages in it; a tap closes it and shows that place.
+ * Go To, from a phone's ⋯. Each day of the loaded conversation, and your messages in it; a tap closes it
+ * and shows that place.
  */
 import { CalendarDays } from 'lucide-react'
 import type { ReactNode } from 'react'

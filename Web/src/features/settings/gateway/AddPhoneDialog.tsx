@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Settings/AddPhoneSheet.swift: Add iPhone, the gateway in use as a setup code for
- * the iPhone's Scan Code or Camera. The code holds the address and name, never the sign-in.
+ * Add iPhone, the gateway in use as a setup code for the iPhone's Scan Code or Camera. The code holds the
+ * address and name, never the sign-in.
  *
  * The Mac checks the iPhone can reach the address and that Hermes asks for a sign-in. The page
  * can't: our server reaches the gateway, not this browser, so it says so. An address only the

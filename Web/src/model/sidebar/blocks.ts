@@ -1,6 +1,4 @@
-/**
- * Port of HermesKit/Stores/SidebarSections.swift's value types: `ContactSection` and `SidebarBlock`.
- */
+/** `ContactSection` and `SidebarBlock`. */
 import { type Contact, rosterOrder } from '@/model/contact'
 
 /** A named group in the sidebar. */

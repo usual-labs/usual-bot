@@ -1,5 +1,5 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Helpers.swift. A mixin of `ChatThread`.
+ * A mixin of `ChatThread`.
  *
  * Helpers (Hermes's subagents) report through `subagent.*` events, which `LiveActivity` follows.
  * These are the calls about them, all addressed to this chat's live session: which run now, for a chat

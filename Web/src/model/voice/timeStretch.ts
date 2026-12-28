@@ -1,7 +1,7 @@
 /**
- * The Bot's voice faster or slower at the same pitch, where the Mac's call uses AVAudioUnitTimePitch
- * (UsualUI/Call/CallAudio.swift). WSOLA: short overlapping pieces of the sound are laid closer together
- * or further apart, each slid a little to where it fits what came before.
+ * The Bot's voice faster or slower at the same pitch, where the Mac's call uses AVAudioUnitTimePitch.
+ * WSOLA: short overlapping pieces of the sound are laid closer together or further apart, each slid a
+ * little to where it fits what came before.
  */
 export class TimeStretch {
   private readonly frame: number

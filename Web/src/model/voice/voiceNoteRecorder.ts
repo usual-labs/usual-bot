@@ -1,6 +1,4 @@
 /**
- * Port of `VoiceNoteRecorder` in UsualUI/Thread/VoiceNotes.swift.
- *
  * Records a voice note for the message box, separate from dictation: the recording itself goes to
  * the Bot, as a file, and the Bot's own speech-to-text writes down what it says (`voiceNote.ts`).
  * Recorded with gateway dictation's microphone (`microphone.ts`), in MP4 where the browser can.

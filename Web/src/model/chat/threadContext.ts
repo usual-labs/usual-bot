@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Chat/ChatThread.swift's `Context`: what a chat gets from its gateway's model, and
- * the small types `ChatThread` exports beside it.
- */
+/** What a chat gets from its gateway's model, and the small types `ChatThread` exports beside it. */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { GatewayHTTP } from '@/gateway/http'
 import type { Link } from '@/gateway/link'

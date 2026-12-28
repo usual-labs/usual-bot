@@ -1,7 +1,4 @@
-/**
- * Port of UsualUI/Profile/MachineView.swift: what the Bot runs on, a still of its computer when it
- * has one, its profile and model, and the gateway.
- */
+/** What the Bot runs on, a still of its computer when it has one, its profile and model, and the gateway. */
 import { useEffect } from 'react'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'

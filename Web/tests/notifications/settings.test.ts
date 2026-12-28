@@ -1,6 +1,6 @@
 /**
- * Settings' models: installing the plugin in every Bot (HermesKitTests/PluginInstallTests.swift),
- * a gateway's things going on sign-out, and starting with the server out of reach.
+ * Settings' models: installing the plugin in every Bot, a gateway's things going on sign-out, and starting
+ * with the server out of reach.
  */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'

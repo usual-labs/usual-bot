@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/Transcript.swift's `ThreadState`.
- *
  * Everything a chat shows, built from history and then advanced by live gateway events. `items` is
  * replaced, never changed in place, and so is an item that changes, so a view can tell what moved
  * by identity.

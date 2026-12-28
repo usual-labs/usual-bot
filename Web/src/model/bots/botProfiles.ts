@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Roster/BotProfiles.swift.
- *
  * Making and removing Bots on the gateway: a Bot is a Hermes profile. `profiles.create` and
  * `profiles.set_asset` are on the socket (`tui_gateway/methods_profiles.py`); deleting is only
  * `DELETE /api/profiles/{name}` (`hermes_cli/web_routers/profiles.py`).

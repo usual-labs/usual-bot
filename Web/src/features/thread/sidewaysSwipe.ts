@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Thread/TimeSwipe.swift's `SidewaysSwipe` and ReplySwipe.swift's numbers: what a
- * swipe over a conversation is, decided from the fingers' travel. One that starts sideways and to
- * the left shows each message's time, until they lift; to the right over a message that can be
- * replied to, that row follows. Anything else is the conversation's, or the sideways content's
- * under the fingers. Once decided, a swipe stays what it is.
+ * What a swipe over a conversation is, decided from the fingers' travel. One that starts sideways and to
+ * the left shows each message's time, until they lift; to the right over a message that can be replied to,
+ * that row follows. Anything else is the conversation's, or the sideways content's under the fingers. Once
+ * decided, a swipe stays what it is.
  *
  * A page isn't told when fingers lift from a trackpad, only gets wheel events that go on coasting:
  * `WheelGesture` tells a new swipe from the last one's coasting.

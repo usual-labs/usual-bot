@@ -1,4 +1,4 @@
-/** The context in each view (UsualUI/Thread/ContextGauge.swift, ProfilePhone.swift's `ContextPage`). */
+/** The context in each view. */
 import { describe, expect, it } from 'vitest'
 import { compressFooter, contextRowValue, contextTitle, isFilling } from '@/features/profile/ContextPage'
 

@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Usage/UsageOverview.swift.
- *
  * Token use across the gateway's Bots for Settings › Usage: one `GET /api/analytics/usage` per Bot's
  * profile, since Hermes keeps usage in each profile's own store. A room member's turns are stored in
  * that member's profile, so they count toward the Bot that wrote them.

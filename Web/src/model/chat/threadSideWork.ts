@@ -1,8 +1,4 @@
-/**
- * Port of HermesKit/Chat/ChatThread+SideQuestions.swift, ChatThread+Background.swift,
- * ChatThread+Processes.swift and ChatThread+Recovery.swift, with AppModel's `storedAnswer`. A mixin
- * of `ChatThread`.
- */
+/** A mixin of `ChatThread`. */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describeError } from '@/gateway/errors'
 import { field, int, nonBlank, rows, str, uuid } from '@/gateway/json'

@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/QuickMessage/QuickMessageView.swift's `QuickAnswer`: what came back since you sent
- * from the ⌥Space panel, drawn with the chat's own pieces, and its requests answered there. What
- * takes more room than the panel has (secrets, sign-ins, widgets) opens the chat.
+ * What came back since you sent from the ⌥Space panel, drawn with the chat's own pieces, and its requests
+ * answered there. What takes more room than the panel has (secrets, sign-ins, widgets) opens the chat.
  */
 import '@/features/thread/thread.css'
 import { TriangleAlert } from 'lucide-react'

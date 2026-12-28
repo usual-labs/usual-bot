@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/FindText.swift: the texts a message draws on its own (a paragraph, a list
- * item, a table cell, a block of code, your words), for Find to count in, as the page marks them
- * (`features/thread/findMarks.ts`). Read here from the Markdown, without a parser, so the phone can
- * find in a chat it hasn't drawn.
+ * The texts a message draws on its own (a paragraph, a list item, a table cell, a block of code, your
+ * words), for Find to count in, as the page marks them (`features/thread/findMarks.ts`). Read here from the
+ * Markdown, without a parser, so the phone can find in a chat it hasn't drawn.
  */
 import { splitAttachments } from '@/model/chat/attachment'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'

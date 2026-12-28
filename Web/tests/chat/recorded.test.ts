@@ -1,8 +1,6 @@
 /**
- * Port of CanonicalGatewayTests.swift's, QueueTests.swift's and GoalTests.swift's recorded cases:
- * every canonical fixture (Packages/HermesKit/Tests/HermesKitTests/Fixtures/canonical-*.jsonl),
- * played through the real link, canonical channel and chat. The legacy-*.jsonl fixtures are the
- * dashboard socket's, which the web doesn't speak.
+ * Every canonical fixture, played through the real link, canonical channel and chat. The legacy-*.jsonl
+ * fixtures are the dashboard socket's, which the web doesn't speak.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { goalStep } from '@/model/chat/gatewayTurn'

@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Settings/UsageSettings.swift: Settings › Usage, where tokens went across Bots,
- * over time and by Bot, as Hermes reports it, under each subscription's limits. A Bot opens its
- * own numbers in place, with a way back to all of them.
+ * Settings › Usage, where tokens went across Bots, over time and by Bot, as Hermes reports it, under each
+ * subscription's limits. A Bot opens its own numbers in place, with a way back to all of them.
  */
 import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'

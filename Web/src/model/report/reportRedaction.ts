@@ -1,9 +1,8 @@
 /**
- * Port of HermesKit/Diagnostics/ReportRedaction.swift: what a problem report may say about the
- * page's own records. It keeps what's known to be safe and leaves out everything else: a field it
- * doesn't know, or a value that doesn't look like a number, a flag or one of the app's own words,
- * goes, even when it might have been harmless. The lists are the Mac's, so a line kept there is
- * kept here.
+ * What a problem report may say about the page's own records. It keeps what's known to be safe and leaves
+ * out everything else: a field it doesn't know, or a value that doesn't look like a number, a flag or one
+ * of the app's own words, goes, even when it might have been harmless. The lists are the Mac's, so a line
+ * kept there is kept here.
  */
 import { isTailnet } from '@/gateway/errors'
 import { thisDevice } from '@/lib/desktop'

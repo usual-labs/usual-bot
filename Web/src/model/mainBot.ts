@@ -1,9 +1,4 @@
-/**
- * Port of HermesKit/Stores/AppModel+AskHermes.swift's `MainBotState`, `mainBotTerminal` and
- * `prepareAskHermes`, and AppModel+BringOver.swift's `mainBot`, `sendToMainBot` and
- * `bringOverProblem`: the main Bot (the `default` profile), which does the setup the app has no
- * screen for in its chat.
- */
+/** The main Bot (the `default` profile), which does the setup the app has no screen for in its chat. */
 import { type Attachment } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { type Contact, isMainBot } from '@/model/contact'

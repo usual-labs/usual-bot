@@ -1,7 +1,4 @@
 /**
- * Port of the iPhone's chat list in UsualUI/RootView.swift (`ContactsSplitView`'s iOS branch and
- * `phoneSettingsButton`).
- *
  * A narrow page is laid out as the iPhone app: Settings (its dot the gateway's state), the link's
  * pill once it has held a moment, Library, Filter, Routines and New at the top; the list; a search field at the foot that
  * filters the list and searches messages below it.

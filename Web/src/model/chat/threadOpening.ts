@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Chat/ChatThread.swift's attaching: `open`, `rejoin`, `attach`, `adoptOpenState`,
- * `openFailed`, `replaceTranscript`, `release` and `detach`. A mixin of `ChatThread`.
+ * `open`, `rejoin`, `attach`, `adoptOpenState`, `openFailed`, `replaceTranscript`, `release` and `detach`.
+ * A mixin of `ChatThread`.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { reconnectBackoffDelayMs } from '@vendor/hermes/reconnect-backoff'

@@ -9,13 +9,5 @@ dist/
 /android
 # Made by scripts/pages.mjs from the web pages the app shows inside itself.
 /src/pages/made
-# Put here by scripts/swift.mjs, from Packages/.
-/modules/tailnet/ios/Tailnet.swift
-/modules/tailnet/ios/BackgroundTime.swift
-/modules/trial-watch/ios/GoCrash.swift
+# Put here by scripts/tailscale.mjs.
 /modules/tailnet/ios/TailscaleKit.xcframework
-/modules/phone-data/ios/NativePhone*.swift
-/modules/phone-data/ios/PhoneLocation.swift
-/modules/phone-data/ios/PhoneChoices.swift
-/modules/phone-data/ios/JSONValue.swift
-/modules/app-lock/ios/AppLock.swift

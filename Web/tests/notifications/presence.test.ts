@@ -1,4 +1,4 @@
-/** Port of HermesKitTests/PushPresenceTests.swift: when this browser tells the plugin you're reading a chat or using it. */
+/** When this browser tells the plugin you're reading a chat or using it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { awayAfterSeconds, type PresenceBody, type PresenceInputs, PresenceReporter, presenceOf } from '@/model/notifications/presence'
 

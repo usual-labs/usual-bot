@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Stores/Demo+Routines.swift: routines kept in memory, for the demo. Nothing
- * leaves the page: Run Now waits a moment and adds a made-up run.
+ * Routines kept in memory, for the demo. Nothing leaves the page: Run Now waits a moment and adds a made-up
+ * run.
  */
 import { demoRoutines } from '@/demo/routineData'
 import { demoTemplates } from '@/demo/routineTemplates'

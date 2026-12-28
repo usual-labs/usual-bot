@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/MessageActions.swift's `MessageActions` and its menu: what you can do to a
- * message. Set by the chat or room; reactions exist only in chats with one Bot (rooms have no
- * reaction call). One menu, two ways in: right-click (or touch and hold) and the ⋯ on the bar.
+ * What you can do to a message. Set by the chat or room; reactions exist only in chats with one Bot (rooms
+ * have no reaction call). One menu, two ways in: right-click (or touch and hold) and the ⋯ on the bar.
  */
 import { Copy, EyeOff, Link, MessageSquareQuote, Pencil, Pin, PinOff, Reply, RotateCw, Square, Undo2, Volume2 } from 'lucide-react'
 import { createContext } from 'react'

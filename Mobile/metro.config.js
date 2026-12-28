@@ -5,7 +5,7 @@ const path = require('node:path')
 
 const root = path.join(__dirname, '..')
 const web = path.join(root, 'Web')
-const artwork = path.join(root, 'Packages/UsualUI/Sources/UsualUI/Resources')
+const artwork = path.join(root, 'Web/artwork')
 
 const config = getDefaultConfig(__dirname)
 config.watchFolders = [path.join(web, 'src'), path.join(web, 'server'), path.join(web, 'shared'), path.join(web, 'vendor'), artwork]

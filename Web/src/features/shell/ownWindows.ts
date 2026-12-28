@@ -1,6 +1,6 @@
 /**
- * Between a window of its own and the main one (UsualUI/ChatWindow.swift): opening one, and what it
- * opens in the main window, as it shows just its chat, or a Bot's computer or browser.
+ * Between a window of its own and the main one: opening one, and what it opens in the main window, as it
+ * shows just its chat, or a Bot's computer or browser.
  */
 import { parseRoute, routeContactId, routeGatewayId, routeHasPanel } from '@/features/shell/routes'
 import { desktopTrials, isDesktop } from '@/lib/desktop'

@@ -1,4 +1,3 @@
-/** Port of UsageReportTests.swift, UsageOverviewTests.swift and PlanLimitTests.swift. */
 import { describe, expect, it } from 'vitest'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { makeContact } from '@/model/contact'

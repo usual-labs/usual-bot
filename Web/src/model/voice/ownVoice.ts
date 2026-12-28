@@ -1,6 +1,6 @@
 /**
- * Port of `DeviceVoice` in UsualUI/Thread/ReadAloud.swift: reads with this device's own voice, at
- * the language, voice and speed chosen in Settings › Voice. The page plays it, as it does a call's.
+ * Reads with this device's own voice, at the language, voice and speed chosen in Settings › Voice. The page
+ * plays it, as it does a call's.
  */
 import { CallPlayer } from '@/model/voice/callAudio'
 import { type VoicePreferences, voicePreferences } from '@/model/voice/callSettings'

@@ -1,8 +1,8 @@
 /**
- * Port of HermesKit/Stores/AppModel+Plugin.swift's `installPlugin`: installs the `usual-bot`
- * plugin into every Bot, hidden ones included, or updates it there, with Hermes's own installer
- * (`plugins.manage`, `usualPluginInstall.ts`), then asks the gateway again what it has. Keeps how each profile went, so
- * Settings › Plugins can say it per Bot, and keeps it while the gateway is in use.
+ * Installs the `usual-bot` plugin into every Bot, hidden ones included, or updates it there, with Hermes's
+ * own installer (`plugins.manage`, `usualPluginInstall.ts`), then asks the gateway again what it has. Keeps
+ * how each profile went, so Settings › Plugins can say it per Bot, and keeps it while the gateway is in
+ * use.
  */
 import { describeError, errorWords } from '@/gateway/errors'
 import { allProfiles, installUsualPlugin } from '@/model/checkup/usualPluginInstall'

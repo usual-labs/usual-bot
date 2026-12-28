@@ -1,6 +1,6 @@
 /**
- * Port of the numbers and colours in UsualUI/Call/CallTrayParts.swift: what the tray's voice, clock
- * and buttons show for a call, kept apart from drawing so a test can read them.
+ * What the tray's voice, clock and buttons show for a call, kept apart from drawing so a test can read
+ * them.
  */
 import { agentColors, avatarStyle, cssRGB, parseCSSColor, type RGB } from '@/components/avatar/avatarStyle'
 import { callClock, spokenClock } from '@/model/voice/callClock'

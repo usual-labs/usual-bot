@@ -1,6 +1,5 @@
 /**
- * Port of the Mac's hover bar in UsualUI/Thread/MessageActions.swift (`bar`, `barIcon`, `sentTime`)
- * and MessageBarItems.swift: bare icons and the time a message was sent, shown while you point at it.
+ * Bare icons and the time a message was sent, shown while you point at it.
  *
  * Beside your bubble, level with its middle: React, Reply and ⋯, in room that's always there. Under a
  * reply, which has the column's full width: React, Reply, Copy, Read Aloud and ⋯, in the gap to what

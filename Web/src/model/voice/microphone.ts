@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/GatewayRecording.swift and the microphone half of UsualUI/Call/CallAudio.swift.
- *
  * The microphone for gateway dictation and calls: 16 kHz mono 16-bit PCM for the live streams, its
  * loudness, and (for dictation) a compressed recording to upload. The Mac records 16 kHz AAC; a
  * browser records what MediaRecorder makes (Opus in WebM, or AAC in MP4 on Safari), which Hermes's

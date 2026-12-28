@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Routines/RoutineRun.swift.
- *
  * One time a routine ran, from `/api/cron/jobs/{id}/runs`. An agent run is a stored session whose
  * messages can be read. A script-only run left an output file, and the gateway sends only a short
  * preview of it.

@@ -1,7 +1,4 @@
-/**
- * Port of UsualUI/Thread/DroppedItems+Notice.swift: under the message box, what was dropped or
- * pasted that isn't attached, and why.
- */
+/** Under the message box, what was dropped or pasted that isn't attached, and why. */
 
 export type AttachmentReason =
   | { kind: 'unreadable' }

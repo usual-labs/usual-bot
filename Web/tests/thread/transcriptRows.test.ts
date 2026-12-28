@@ -1,7 +1,4 @@
-/**
- * Port of UsualUITests/CardPlacementTests.swift, TranscriptWindowTests.swift and WorkingRowTests:
- * which rows a conversation shows, in what order (src/features/thread/transcriptRows.ts).
- */
+/** Which rows a conversation shows, in what order (src/features/thread/transcriptRows.ts). */
 import { describe, expect, it } from 'vitest'
 import { allExchanges } from '@/model/chat/botTalk'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'

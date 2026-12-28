@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Settings/CloudMachinesSection.swift: Hermes Cloud, the machines the Hermes you're
- * connected to lists from Nous, each with its state and Add. Settings › Gateway shows it for the
- * gateway in use, Add Gateway for the one it left. Hidden on a Hermes without the Cloud routes.
- * Reading the list never wakes a machine; Add on one that's asleep asks first, because starting it
- * runs on the Hermes Cloud plan.
+ * Hermes Cloud, the machines the Hermes you're connected to lists from Nous, each with its state and Add.
+ * Settings › Gateway shows it for the gateway in use, Add Gateway for the one it left. Hidden on a Hermes
+ * without the Cloud routes. Reading the list never wakes a machine; Add on one that's asleep asks first,
+ * because starting it runs on the Hermes Cloud plan.
  */
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'

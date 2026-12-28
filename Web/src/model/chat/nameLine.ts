@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Thread/NameLine.swift, `WorkingRow.words` (Bubbles.swift) and the minutes of
- * `ReplyTimeWords` (ReplyTimeLine.swift): the line under a chat's name.
+ * The line under a chat's name.
  *
  * One line fits, so the first that applies shows, in this order:
  * 1. the link's state ("Connecting…", "No network"), since a reply offline or reconnecting isn't moving;

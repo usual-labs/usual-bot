@@ -1,7 +1,4 @@
 /**
- * Port of HermesKit/Transport/JSONRPCChannel+Canonical.swift, and the canonical parts of
- * JSONRPCChannel.swift (`handle`, `respond`, `decline`).
- *
  * The gateway's own listener speaks the canonical session protocol; the app speaks the legacy one.
  * Each legacy call becomes what the canonical gateway takes, and its result the legacy shape. Calls
  * with nothing to translate go as they are, with their session's `profile`. One per socket: the

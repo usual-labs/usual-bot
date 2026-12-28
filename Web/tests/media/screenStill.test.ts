@@ -1,4 +1,3 @@
-/** Port of the still's part of BotScreenTests.swift (BotScreen+Still.swift). */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BotScreen } from '@/model/screen/botScreen'
 import { isImageAddress, ScreenStill } from '@/model/screen/screenStill'

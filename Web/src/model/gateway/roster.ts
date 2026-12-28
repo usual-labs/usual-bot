@@ -1,9 +1,4 @@
-/**
- * Port of HermesKit/Stores/AppModel.swift's `stayConnected` roster loop and `refreshRoster`,
- * AppModel+Link.swift's `waitForRosterRead`, AppModel+Bots.swift's "Following the gateway"
- * (`followProfileChanges`, `heir`, `moveAgent`, `forgetAgent`) and AppModel+Rooms.swift's
- * `refreshRooms`: reading the roster and the room list into a `GatewayModel`.
- */
+/** Reading the roster and the room list into a `GatewayModel`. */
 import { errorWords, isTimeout } from '@/gateway/errors'
 import type { RPC } from '@/gateway/rpc'
 import type { Contact } from '@/model/contact'

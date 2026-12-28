@@ -1,7 +1,6 @@
 /**
- * Port of HelloTests.swift's `SessionsChangeTests`: what a `sessions.changed` makes the page read
- * again, from Hermes 0.23.6's `{}` and from 1.0's named chats; and where the open chats left off for
- * the next link's `client.hello`.
+ * What a `sessions.changed` makes the page read again, from Hermes 0.23.6's `{}` and from 1.0's named
+ * chats; and where the open chats left off for the next link's `client.hello`.
  */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -98,7 +97,7 @@ describe('the gateway model on a sessions.changed', () => {
     expect(soon).not.toHaveBeenCalled()
   })
 
-  // InboxChangeTests.swift: a burst within the Inbox's delay costs one read for each Bot named.
+  // A burst within the Inbox's delay costs one read for each Bot named.
   it('reads the Inbox once for each Bot named, and every Bot’s when none is', async () => {
     const { link } = await online()
     const inboxes = () => link.sent.filter((call) => call.method === 'inbox.list').map((call) => call.params.profile)

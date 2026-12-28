@@ -1,8 +1,4 @@
-/**
- * Port of UsualUI/Thread/NameLine.swift's views (`StatusMark`, `StatusLine`, `WorkingNameLine`,
- * `ReplyNameLine`, `IdleNameLine`): the line under a chat's name. What it says is
- * `@/model/chat/nameLine`'s.
- */
+/** The line under a chat's name. What it says is `@/model/chat/nameLine`'s. */
 import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { FirstThatFits } from '@/components/FirstThatFits'

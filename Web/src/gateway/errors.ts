@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/AppModel+Errors.swift and Gateway/GatewayError.swift: what went wrong,
- * in words for the page. On the web our server, not this browser, reaches the gateway, so "can't
- * reach" says what to check there.
+ * What went wrong, in words for the page. On the web our server, not this browser, reaches the gateway, so
+ * "can't reach" says what to check there.
  */
 import { ApiFailure } from '@/api'
 import { serverGone, thisDevice } from '@/lib/desktop'

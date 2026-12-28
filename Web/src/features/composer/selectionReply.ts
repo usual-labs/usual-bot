@@ -1,6 +1,5 @@
 /**
- * The words half of UsualUI/Thread/MessageText.swift's `replyToSelection` (⌘L; ⌃⌘L in a browser,
- * which keeps ⌘L): words selected in a message become a quote above the message box, with what you
+ * Reply to a selection (⌘L; ⌃⌘L in a browser, which keeps ⌘L): words selected in a message become a quote above the message box, with what you
  * say to them, typed in a field at the selection (`ReplyToWords`).
  *
  * A message row says whose it is with `data-quote-author` (and, in a room, the member's handle in

@@ -1,7 +1,4 @@
-/**
- * Port of UsualUI/Report/ReportProblem.swift's `ErrorCodeLine` and `ReportProblemButton`: an
- * error's code, with Copy, and Report a Problem, which opens the report with the code filled in.
- */
+/** An error's code, with Copy, and Report a Problem, which opens the report with the code filled in. */
 import { useEffect, useState } from 'react'
 import { reportProblem } from '@/features/report/reportRequests'
 import { cn } from '@/lib/utils'

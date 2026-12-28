@@ -1,4 +1,4 @@
-/** Port of UsualUITests/LiveCallPageTests.swift: the call's media against a fake peer connection and data channel, on both dialects. */
+/** The call's media against a fake peer connection and data channel, on both dialects. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiveMedia, type LiveMessage } from '@/model/voice/liveMedia'
 

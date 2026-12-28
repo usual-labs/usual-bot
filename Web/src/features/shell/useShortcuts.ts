@@ -1,8 +1,6 @@
 /**
- * Port of UsualUI's menu-bar commands (AppCommands.swift), ChatShortcuts.swift's ⌘-held numbers and
- * Thread/TypingFocus.swift, for a page: one key listener on the window hands each shortcut in
- * `keyboard.ts` to whoever registered it last with `useShortcut`. A feature registers its own
- * (the thread its Stop, the composer its Dictate) the same way.
+ * One key listener on the window hands each shortcut in `keyboard.ts` to whoever registered it last with
+ * `useShortcut`. A feature registers its own (the thread its Stop, the composer its Dictate) the same way.
  */
 import { useEffect, useRef, useState } from 'react'
 import { pageMenu } from '@/features/shell/menuBar'
@@ -156,9 +154,8 @@ export function useOptionHeld(): boolean {
 }
 
 /**
- * Typing while nothing takes it goes into the message box, as after clicking a chat in the sidebar
- * (TypingFocus.swift). The box marks itself with `data-typing-target`; focus moves before the key
- * lands, so the letter goes in with it.
+ * Typing while nothing takes it goes into the message box, as after clicking a chat in the sidebar. The box
+ * marks itself with `data-typing-target`; focus moves before the key lands, so the letter goes in with it.
  */
 export function useTypingFocus() {
   useEffect(() => {

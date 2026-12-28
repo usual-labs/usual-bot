@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Settings/SettingsView.swift's `GeneralSettings` and its General page: the view,
- * appearance, how chats show and send, push to talk, the Bots you've hidden, a Bot's browser, and the web's own: installing
- * Usual Bot as an app. Kept per browser.
+ * The view, appearance, how chats show and send, push to talk, the Bots you've hidden, a Bot's browser, and
+ * the web's own: installing Usual Bot as an app. Kept per browser.
  *
  * Zoom, launch at login and Quick Message's shortcut are only in Usual Bot Desktop: a browser has its
  * own zoom, and its text size does iPhone's chat text size.

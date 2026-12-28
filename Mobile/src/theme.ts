@@ -1,6 +1,6 @@
 import { useColorScheme } from 'react-native'
 
-/** The same colours as Web/src/styles.css and UsualUI's Theme.swift. */
+/** The same colours as Web/src/styles.css. */
 export const lightTheme = {
   window: '#f5f5f5',
   pane: '#ffffff',

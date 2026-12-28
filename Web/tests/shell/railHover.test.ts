@@ -1,4 +1,4 @@
-/** Port of RailHoverTests.swift and UnreadMarksTests.swift: the rail's card, and what a picture alone shows for its chat. */
+/** The rail's card, and what a picture alone shows for its chat. */
 import { describe, expect, it } from 'vitest'
 import { RailHover, railCardPlace } from '@/model/sidebar/railHover'
 import { unreadMarks } from '@/model/sidebar/unreadMarks'

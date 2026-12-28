@@ -25,8 +25,8 @@ export function decodedPath(source: string): string {
 }
 
 /**
- * Port of Links.swift's `detect`: only what reads as an address, `https://…`, `www.…` or
- * `name@host`. A file name such as `README.md` isn't a web site (`.md` is a country's domain).
+ * Only what reads as an address, `https://…`, `www.…` or `name@host`. A file name such as `README.md` isn't
+ * a web site (`.md` is a country's domain).
  */
 const linkPattern = /\b(?:https?:\/\/|www\.)[^\s<>"'`]+[^\s<>"'`.,;:!?)\]}]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/gi
 

@@ -1,4 +1,4 @@
-/** Port of UsualUITests/CallTrayTests.swift: what the tray says and draws. */
+/** What the tray says and draws. */
 import { describe, expect, it } from 'vitest'
 import { agentColors, avatarStyle } from '@/components/avatar/avatarStyle'
 import { barCount, contrast, readableOn, syllable, trayBarHeight, trayClock, trayLine, voiceLook } from '@/features/voice/trayLook'

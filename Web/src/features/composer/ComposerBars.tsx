@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/ComposerBars.swift and ComposerFloor.swift.
- *
  * What sits above a chat's message box. On a phone they fold into one strip (`BarStrip`): the first
  * by rank shows in full, and "+N" shows the rest. Five stacked bars left a phone a few lines of
  * chat. A wide window keeps them stacked in the order they always had.
@@ -133,9 +131,9 @@ function BarStrip({ bars }: { bars: readonly ComposerBar[] }) {
 }
 
 /**
- * The room above the box (UsualUI/Thread/ThreadPane.swift, PR #178): in a wide window 28 px with no
- * bar over the box and 8 px under bars, so the conversation stays as close to them as before and
- * only an empty space over the box grows; 8 px on a phone.
+ * The room above the box: in a wide window 28 px with no bar over the box and 8 px under bars, so the
+ * conversation stays as close to them as before and only an empty space over the box grows; 8 px on a
+ * phone.
  */
 export function composerFrameRoom(phone: boolean): string {
   return phone ? 'pt-2' : 'pt-7 has-[[data-composer-bar]:not(:empty)]:pt-2'

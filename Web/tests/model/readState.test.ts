@@ -1,4 +1,4 @@
-/** Port of HermesKitTests/ReadSyncTests.swift: read state shared through the gateway, and a chat's own. */
+/** Read state shared through the gateway, and a chat's own. */
 import { describe, expect, it } from 'vitest'
 import { GatewayHTTPFailure, type GatewayHTTP } from '@/gateway/http'
 import type { ThreadContext } from '@/model/chat/ChatThread'

@@ -1,4 +1,3 @@
-/** Port of HermesKit/Routines/Routine.swift. */
 import { isZone, offsetClock, type RoutineClock } from '@/model/routines/clock'
 
 /** A scheduled job a Bot runs on its own (a Hermes cron job). Dates are milliseconds since 1970. */

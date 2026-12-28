@@ -1,5 +1,5 @@
 /**
- * The page's side of App/AgentNotifications.swift: in-tab alerts for chats that aren't on screen
+ * In-window alerts for chats that aren't on screen
  * (the Mac's banners while you're in the app), and opening the chat a notification names, switching
  * gateway when it's the other one's. Mounted once by the shell; `notificationCenter` does the rest.
  */

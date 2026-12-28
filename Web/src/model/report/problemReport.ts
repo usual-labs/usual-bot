@@ -1,9 +1,8 @@
 /**
- * Port of HermesKit/Diagnostics/ProblemReport.swift and Stores/AppModel+Report.swift: what a
- * problem report carries besides the user's own words. The page, the browser, the gateway in
- * general terms, the connection and the last few minutes of the page's trace, with everything
- * private left out (`reportRedaction.ts`). The form shows all of it, and nothing goes until the
- * user sends it themselves: Copy, Save (a download) and a GitHub issue. There's no upload.
+ * What a problem report carries besides the user's own words. The page, the browser, the gateway in general
+ * terms, the connection and the last few minutes of the page's trace, with everything private left out
+ * (`reportRedaction.ts`). The form shows all of it, and nothing goes until the user sends it themselves:
+ * Copy, Save (a download) and a GitHub issue. There's no upload.
  *
  * A screenshot is Usual Bot Desktop's alone (features/report): a page can't picture itself.
  */

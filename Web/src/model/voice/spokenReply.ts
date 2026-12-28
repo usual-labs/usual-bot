@@ -1,7 +1,6 @@
-/** Port of UsualUI/Call/SpokenReply.swift. */
 import { parseWidgetDirective } from '@/model/chat/widgetDirective'
 
-/** `[[audio_as_voice]]` and `[[as_document]]`: how Hermes asks for a file to be delivered, never said (Markdown.swift). */
+/** `[[audio_as_voice]]` and `[[as_document]]`: how Hermes asks for a file to be delivered, never said. */
 function isDeliveryMarker(line: string): boolean {
   const trimmed = line.trim()
   return trimmed === '[[audio_as_voice]]' || trimmed === '[[as_document]]'

@@ -1,4 +1,4 @@
-/** Ports of UsualUI's InlineLinkTests and InlineLinkCardTests: how a link in a reply reads. */
+/** How a link in a reply reads. */
 import { describe, expect, it } from 'vitest'
 import { breakableLabel, cutLabel, hidesAddress, inlineLink, linkCardPlace, linkCardState, linkCardTitle, linkSpoken } from '@/model/chat/inlineLink'
 

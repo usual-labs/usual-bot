@@ -1,4 +1,3 @@
-/** Port of HermesKit/Routines/RoutineDraft.swift. */
 import { deviceZone, isZone } from '@/model/routines/clock'
 import { noFeatures, type RoutineFeatures } from '@/model/routines/features'
 import { deliveryOf, deliveryValue, isOneOff, sameDelivery, thisChat, type Routine, type RoutineDelivery } from '@/model/routines/routine'

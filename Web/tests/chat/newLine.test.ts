@@ -1,7 +1,4 @@
-/**
- * Port of NewLineTests.swift and ChatThreadTests.swift's unread cases: where the NEW line goes,
- * and what counts as unread when a chat opens.
- */
+/** Where the NEW line goes, and what counts as unread when a chat opens. */
 import { afterEach, describe, expect, it } from 'vitest'
 import { ChatThread, type ThreadContext } from '@/model/chat/ChatThread'
 import { type NewLine, newLineItem, type ReadableItem } from '@/model/chat/readState'

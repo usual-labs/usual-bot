@@ -1,7 +1,4 @@
 /**
- * Port of HermesKit/Chat/TurnFailure.swift and `ErrorCode.turnFailure` in
- * HermesKit/Diagnostics/ErrorCode.swift.
- *
  * Why the Bot's last turn ended without a whole reply, in plain words, and the one thing to do next.
  * Read from `message.complete`'s `error_surface`, `failure_reason`, `billing`, `partial` and
  * `persisted_turn` (Hermes 0.23.0 and later, `agent/error_surface.py`). An older gateway sends none

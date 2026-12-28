@@ -1,6 +1,4 @@
-/**
- * Port of UsualUI/Thread/LinkPreviews.swift's `links`: the pages, pull requests and issues a reply links to.
- */
+/** The pages, pull requests and issues a reply links to. */
 import { linkLookups } from '@/model/chat/inlineLink'
 import { type TrackedLink, trackedLink } from '@/model/chat/trackedLink'
 import { xPostId } from '@/model/chat/xPost'

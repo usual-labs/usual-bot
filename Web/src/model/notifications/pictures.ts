@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Push/NotificationPictures.swift: a message's notification wears the Bot's
- * picture and name. The picture is never in a push: this browser draws its own, and keeps them for
- * the service worker (sw.js), which shows pushes while no page is open.
+ * A message's notification wears the Bot's picture and name. The picture is never in a push: this browser
+ * draws its own, and keeps them for the service worker (sw.js), which shows pushes while no page is open.
  *
  * Drawing needs a page, so the shell gives `draw` (components/avatar/botPicture.ts).
  */

@@ -1,9 +1,7 @@
 /**
- * Port of main's PR #167 (ConversationScroll.swift's `NewMessagesPill`, ConversationViewport.swift's
- * `received` and `dismissNew`): back to the newest message with a count of what others sent while
- * you read further up, as in Grok's app. The × leaves you where you are and puts the plain way back
- * in its place. Chats and rooms alike: Bots, room members and routines count; your own messages
- * don't.
+ * Back to the newest message with a count of what others sent while you read further up, as in Grok's app.
+ * The × leaves you where you are and puts the plain way back in its place. Chats and rooms alike: Bots,
+ * room members and routines count; your own messages don't.
  */
 import { ArrowDown, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'

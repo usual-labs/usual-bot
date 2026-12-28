@@ -1,7 +1,4 @@
 /**
- * Port of the chat's bar in UsualUI/Thread/ThreadPane.swift (`NamePill`, `ChatMoreItems`), for Bots
- * and rooms alike (RoomPane.swift uses the same bar).
- *
  * On a wide page the bar holds only who the chat is with: the picture, the name and what's going on
  * (`NameLine`), which opens the profile or the room's details (⌘I). A call, Find, the Bot's
  * computer, browser and terminal are in its menu and at the top of the profile (`botActions`). On a

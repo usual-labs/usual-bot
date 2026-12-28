@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Chat/AgentAlert.swift's `plain`. The alert itself (`AgentAlert`) is in
- * cachedThread.ts; what a chat alerts about is in `ChatThread` (`announce…`).
+ * The alert itself (`AgentAlert`) is in cachedThread.ts; what a chat alerts about is in `ChatThread`
+ * (`announce…`).
  */
 import { parseWidgetDirective, widgetSentWords } from '@/model/chat/widgetDirective'
 

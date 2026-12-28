@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Thread/RenderedPage.swift and RenderedFrame.swift, for a browser: the document a
- * ```mermaid block is drawn in, served by our server at `renderedFramePath`.
+ * The document a ```mermaid block is drawn in, served by our server at `renderedFramePath`.
  *
  * As on the Mac, the renderer isn't a package: the frame loads pinned Mermaid from jsDelivr only
  * when a reply has a diagram (decisions.md › Rich replies), with a subresource integrity hash so a

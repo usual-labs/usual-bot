@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Stores/BotPictures.swift.
- *
  * Bots' own pictures, set in the official app or here (uploaded or generated) and read from the
  * gateway with `profiles.get_asset`, which answers with a data URL: Hermes has no HTTP route for
  * them, so `url(id)` is that data URL, ready for an `<img src>`. A Bot without one keeps the

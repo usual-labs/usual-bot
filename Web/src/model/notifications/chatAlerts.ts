@@ -1,5 +1,5 @@
 /**
- * Port of HermesKit/Push/ChatAlerts.swift: how much a Bot Chat or a room notifies you.
+ * How much a Bot Chat or a room notifies you.
  *
  * The usual-bot plugin keeps it on the gateway (0.17.0 and later), so every device hears the same;
  * with an older plugin, or none, this browser keeps it for itself (`ChatAlertRules`). Muting is

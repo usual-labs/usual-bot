@@ -1,12 +1,11 @@
 /**
- * Port of HermesKit/Stores/Demo.swift's `threads` and `room`, Demo+Home.swift's `threads` and
- * DemoChats: the demo's transcripts. Forge waits on an approval, Scribe on a question and two apps,
- * Ledger on a sudo password, a key and three vault prompts; Ops is in the middle of a reply, with a
- * queue, a goal and two background tasks; Atlas has a side question answered. Every chat answers
- * what you send with a scripted reply (`threadDemo.ts`).
+ * The demo's transcripts. Forge waits on an approval, Scribe on a question and two apps, Ledger on a sudo
+ * password, a key and three vault prompts; Ops is in the middle of a reply, with a queue, a goal and two
+ * background tasks; Atlas has a side question answered. Every chat answers what you send with a scripted
+ * reply (`threadDemo.ts`).
  *
  * The long chats (Forge's, Ops's, Scribe's and Tutor's earlier history) are real ones, anonymized,
- * copied from HermesKit's DemoChats by `scripts/demo-chats.mjs`. They're large, so they load after
+ * written by `scripts/demo-chats.py`. They're large, so they load after
  * the first paint and go in front of what the chat already shows.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
@@ -278,7 +277,7 @@ function showWork(model: GatewayModel, context: DemoContext) {
 
   // Ledger holds the rest of what can need you, so only three Bots do.
   const ledger = thread('ledger')
-  // Only its last message, as in a chat Hermes has summed up: Load earlier messages brings the rest, and so does searching "Hetzner" (Demo+Search.swift).
+  // Only its last message, as in a chat Hermes has summed up: Load earlier messages brings the rest, and so does searching "Hetzner".
   ledger.demoEarlier = ledgerEarlier.map((message, index) => ({ ...message, timestamp: (now - 40 * 86_400_000) / 1000 + index * 90 }))
   showChat(ledger, dated([{ role: 'assistant', text: demoDocuments.ledgerReply, reactions: [] }], ago(26 * 60), ago(26 * 60)))
   ledger.secrets = [

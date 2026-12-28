@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Call/CallSession.swift.
- *
  * One call to you, whatever engine it's on: which engine runs (`begin`), switching it (the settings,
  * Use Gateway), what it says to a screen reader, a card it waits on, its clock, and its end. The tray on
  * the message box draws one.

@@ -1,7 +1,4 @@
-/**
- * Port of the badges in UsualUI/Contacts/ContactRow.swift: `AvatarBadge`, `ContactIndicator`,
- * `UnreadDot`, `NeedsYouDot` and `WorkingDot`.
- */
+/** `AvatarBadge`, `ContactIndicator`, `UnreadDot`, `NeedsYouDot` and `WorkingDot`. */
 import type { Contact } from '@/model/contact'
 import { unreadMarks } from '@/model/sidebar/unreadMarks'
 import { cn } from '@/lib/utils'

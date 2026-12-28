@@ -1,8 +1,4 @@
-/**
- * Port of HermesKit/Chat/Transcript.swift's repairs of a reply a reconnect cut short
- * (`lastStretch`, `takesCompletion`, `keepReplySoFar`): the start of a running reply stays on
- * screen, and the end of the turn puts right what a gap left out.
- */
+/** The start of a running reply stays on screen, and the end of the turn puts right what a gap left out. */
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
 
 /** An overlap shorter than this could be a coincidence. */

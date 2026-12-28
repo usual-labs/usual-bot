@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Roster/RosterHolds.swift.
- *
  * Bots made, renamed, given a picture, hidden, shown or deleted from this app, held over the roster
  * read every few seconds. A read can start before the change and land after it, and would put the
  * Bot back as it was. Each change holds until a read shows it, or for three reads (15 s), after

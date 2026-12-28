@@ -1,7 +1,6 @@
 /**
- * Port of `MarkupLayer` and `MarkupRendering` in UsualUI/Pictures/Markup.swift: the marks drawn
- * over a picture, in the same proportions in the editor and in the picture that's sent, so what you
- * see is what the Bot gets.
+ * The marks drawn over a picture, in the same proportions in the editor and in the picture that's sent, so
+ * what you see is what the Bot gets.
  */
 import { markedName, type MarkPoint, type Markup } from '@/model/chat/markup'
 

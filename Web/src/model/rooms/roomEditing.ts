@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/AppModel+Rooms.swift's write side and RoomThread.swift's `create`:
- * making, renaming and deleting rooms, and saving a room's settings, on the gateway in use. The
- * demo has no gateway: a new room starts empty, and its members don't answer.
+ * Making, renaming and deleting rooms, and saving a room's settings, on the gateway in use. The demo has no
+ * gateway: a new room starts empty, and its members don't answer.
  */
 import { errorWords, describeError } from '@/gateway/errors'
 import { field, rows, uuid } from '@/gateway/json'

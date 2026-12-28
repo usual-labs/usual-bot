@@ -1,6 +1,6 @@
 import type { HermesHere } from '../../Web/shared/desktop.js'
 
-/** Port of HermesProbe.thisMac (HermesKit/Gateway/HermesProbe.swift). The Webapp's default port, then the older dashboard's. */
+/** The Webapp's default port, then the older dashboard's. */
 export const hermesPorts: readonly number[] = [9120, 9119]
 /** Short: a closed port refuses at once, and nothing else on this Mac should take long. */
 const answerMs = 2_000

@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/AppDetailSheet.swift: one app, where it runs, its switch, its tools from
- * a connection test (each with a switch where Hermes takes them), sign-in when it uses the
- * provider's page, and removing it.
+ * One app, where it runs, its switch, its tools from a connection test (each with a switch where Hermes
+ * takes them), sign-in when it uses the provider's page, and removing it.
  */
 import { LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'

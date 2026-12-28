@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/SpeechSession.swift and the on-device half of Dictation.swift: one
- * recording this device hears itself. The microphone goes to its recognizer, and the words come
- * back as you speak.
+ * One recording this device hears itself. The microphone goes to its recognizer, and the words come back as
+ * you speak.
  */
 import type { OpenMicrophone } from '@/model/voice/dictationGateway'
 import { type HearingError, type OwnHearing, type OwnSpeech, type SpeechOff, speechOffText } from '@/model/voice/ownSpeech'

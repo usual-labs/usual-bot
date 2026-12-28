@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/RoutineRunRow.swift's `RunRow`: one past run in a routine's Runs, how it
- * went in a sentence, when, and how long it took. A run that went wrong is red, with its sign, so it
- * stands out in a long list. Opens its transcript.
+ * One past run in a routine's Runs, how it went in a sentence, when, and how long it took. A run that went
+ * wrong is red, with its sign, so it stands out in a long list. Opens its transcript.
  */
 import { ChevronRight, CircleAlert, CircleCheck, CircleDashed, CircleStop, ClockAlert, type LucideIcon, OctagonX, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'

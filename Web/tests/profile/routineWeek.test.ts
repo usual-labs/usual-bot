@@ -1,7 +1,4 @@
-/**
- * Port of RoutineOptionsTests.swift's `RoutineWeekTests`, with the Routines page's ordering of
- * Bots and their routines: when routines run over the coming week, and which comes first.
- */
+/** When routines run over the coming week, and which comes first. */
 import { describe, expect, it } from 'vitest'
 import type { Contact } from '@/model/contact'
 import { groupWeek, orderedGroups, orderedRoutines, type RoutineGroup, wentWrongCount } from '@/model/routines/groups'

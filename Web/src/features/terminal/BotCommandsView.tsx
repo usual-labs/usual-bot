@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Terminal/BotCommandsView.swift.
- *
  * The commands the Bot ran in this chat, oldest first, as a terminal would have shown them: each
  * command, then what it printed and how it ended. Read only. A reloaded chat has the commands
  * alone: Hermes's history keeps no tool's result.

@@ -1,8 +1,7 @@
 /**
- * Port of HelloTests.swift and CatchUpTests.swift's short drop: coming back after the link dropped.
- * On Hermes 1.0 the connection's `client.hello` carries each open chat's place and brings back what
- * it missed, so the chat attaches without asking again. A gateway that refuses it, or one before 1.0
- * that never offers it, gets the calls it got before, on the same socket.
+ * Coming back after the link dropped. On Hermes 1.0 the connection's `client.hello` carries each open
+ * chat's place and brings back what it missed, so the chat attaches without asking again. A gateway that
+ * refuses it, or one before 1.0 that never offers it, gets the calls it got before, on the same socket.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { HelloWindows, helloLimit, helloRequest, type ReplayCursor } from '@/gateway/hello'

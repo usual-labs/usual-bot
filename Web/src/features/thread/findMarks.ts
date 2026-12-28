@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/FindHighlight.swift: Find's phrase, marked where a matched message draws it,
- * faint in the messages that hold it and bright in the one shown. Drawn with the browser's own
- * highlights (`CSS.highlights`), so no message is drawn again for a mark; a browser without them
- * shows the bar beside a match only (`FindMarkBar`).
+ * Find's phrase, marked where a matched message draws it, faint in the messages that hold it and bright in
+ * the one shown. Drawn with the browser's own highlights (`CSS.highlights`), so no message is drawn again
+ * for a mark; a browser without them shows the bar beside a match only (`FindMarkBar`).
  */
 import { type RefObject, useEffect } from 'react'
 import type { ChatFinder } from '@/features/thread/chatFinder'

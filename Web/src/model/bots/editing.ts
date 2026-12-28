@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/AppModel+Bots.swift's "Making and changing Bots" and
- * AppModel+Plugin.swift's `installPlugin(into:)`: the write side, on the gateway in use. Make
- * Default isn't here: it changes a Bot everywhere, and the web leaves it to the Hermes app.
+ * The write side, on the gateway in use. Make Default isn't here: it changes a Bot everywhere, and the web
+ * leaves it to the Hermes app.
  */
 import { ThreadState } from '@/model/chat/threadState'
 import { errorWords } from '@/gateway/errors'

@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/BringOver/BringOverParts.swift: a step of a Bring Over plan, the Hermes step, the
- * main Bot hidden or missing with the one thing to do, a file added, and a count in the preview.
+ * A step of a Bring Over plan, the Hermes step, the main Bot hidden or missing with the one thing to do, a
+ * file added, and a count in the preview.
  */
 import { Check, FileText, LoaderCircle, type LucideIcon, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'

@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/Demo+Search.swift's `results` and Demo.swift's `gatewaySearch.fetch`:
- * the demo's pretend gateway search. Ledger's chat holds only its last message (`src/demo/chats.ts`
- * holds the rest back), and searching "Hetzner" finds an older one that opening the result loads.
+ * The demo's pretend gateway search. Ledger's chat holds only its last message (`src/demo/chats.ts` holds
+ * the rest back), and searching "Hetzner" finds an older one that opening the result loads.
  */
 import { ledgerEarlier } from '@/demo/chatScenes'
 import { registerDemo } from '@/demo/registry'

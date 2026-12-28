@@ -1,9 +1,7 @@
 /**
- * Port of UsualUI/Thread/TranscriptView.swift's body and `WhenShown`, and the `MessageActions`
- * ThreadPane.swift hands a chat's messages: the scrolling conversation with a Bot. Bubbles for you
- * and the Bot, tool calls folded into one line each, exchanges with other Bots folded into one
- * line, the cards waiting on you where they came in, and the running turn's to-dos and helpers after
- * the newest message.
+ * The scrolling conversation with a Bot. Bubbles for you and the Bot, tool calls folded into one line each,
+ * exchanges with other Bots folded into one line, the cards waiting on you where they came in, and the
+ * running turn's to-dos and helpers after the newest message.
  */
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { announce } from '@/components/announce'

@@ -1,5 +1,5 @@
 /**
- * The window's one voice call: who it's with, and its `CallSession` (UsualUI/Call/CallSession.swift).
+ * The window's one voice call: who it's with, and its `CallSession`.
  *
  * Kept here rather than in the tray, which React may take away and put back. It ends once, however
  * that comes: End, ⇧⌘H, another chat, five silent minutes, its chat failing or the page going.

@@ -1,6 +1,6 @@
 /**
- * Port of VoiceCallLineTests.swift: a call that came up leaves one line in its chat ("Voice call ·
- * 1:12"), the app's own, kept across a reload of the gateway's history and in the offline cache.
+ * A call that came up leaves one line in its chat ("Voice call · 1:12"), the app's own, kept across a
+ * reload of the gateway's history and in the offline cache.
  */
 import { describe, expect, it } from 'vitest'
 import { returnPointFor } from '@/model/chat/readState'

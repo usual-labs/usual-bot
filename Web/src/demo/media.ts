@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Stores/Demo+Documents.swift and Demo+Media.swift: the demo's files, for the
- * file viewer. The spec you sent Forge, Atlas's plan, Scribe's draft and Ledger's invoices (the PDF
- * is written here), and a voice memo and a video clip made in this browser the first time the demo
- * asks for them. All made up. The Bots' computer and browser pictures are drawn by their models
+ * The demo's files, for the file viewer. The spec you sent Forge, Atlas's plan, Scribe's draft and Ledger's
+ * invoices (the PDF is written here), and a voice memo and a video clip made in this browser the first time
+ * the demo asks for them. All made up. The Bots' computer and browser pictures are drawn by their models
  * (`demoDesktop.ts`), and their shells by `BotTerminal`.
  *
  * The Mac speaks its voice memo with the system voice into a file; a browser's voice can't be

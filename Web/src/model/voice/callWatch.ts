@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Call/CallWatch.swift.
- *
  * Keeps a call from sitting silent: sound with no turn for a while, or turns with no words, becomes
  * a line on the call that says what's wrong. Fed while the call listens.
  */

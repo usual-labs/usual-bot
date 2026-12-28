@@ -1,7 +1,5 @@
 /**
- * Port of ChatThreadTests.swift, EditTests.swift and SecretPromptTests.swift's chat cases, on the
- * canonical protocol: steering, stopping, approvals, questions, secrets and undo, through the real
- * link and canonical channel.
+ * Steering, stopping, approvals, questions, secrets and undo, through the real link and canonical channel.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Content } from '@/model/chat/transcriptItem'

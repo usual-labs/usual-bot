@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Stores/AppModel+Checkup.swift's `WorthDoing`: something missing on the gateway,
- * with one thing to do about it, for Settings › Gateway, You're In and the sidebar's Needs You.
+ * Something missing on the gateway, with one thing to do about it, for Settings › Gateway, You're In and
+ * the sidebar's Needs You.
  *
  * The Mac's "iPhone can't connect" (a loopback gateway) isn't one here: our server dials the
  * gateway, so every browser reaches it however it's bound.

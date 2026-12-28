@@ -1,6 +1,5 @@
 /**
- * The sidebar's width on a wide page, from UsualUI/RootView.swift (`ContactsSplitView`'s
- * `sidebarWidth`, `measureRoom`, `toggleSidebar`): as wide as you left it, the rail when the window
+ * The sidebar's width on a wide page: as wide as you left it, the rail when the window
  * leaves the chat (and an open side panel) too little room, and ⌃⌘S between the two.
  */
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'

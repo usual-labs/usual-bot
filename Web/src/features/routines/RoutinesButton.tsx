@@ -1,7 +1,6 @@
 /**
- * Port of RootView.swift's `routinesButton` and the iPhone list's Routines button: every Bot's
- * routines, with the Inbox's unread count. On the web it opens the Routines page, and shows pressed
- * while that page is open.
+ * Every Bot's routines, with the Inbox's unread count. On the web it opens the Routines page, and shows
+ * pressed while that page is open.
  */
 import { Clock } from 'lucide-react'
 import { IconButton } from '@/components/IconButton'

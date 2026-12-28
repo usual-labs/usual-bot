@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Domain/BotRole.swift.
- *
  * A Bot's role in a few words, for the sidebar: "Keeps the books" from "Keeps the books: invoices,
  * receipts and the monthly close." Hermes has no short role field, only the description the
  * official app saves, so the role is the description when it's short already, or else its first

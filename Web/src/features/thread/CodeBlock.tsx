@@ -1,8 +1,8 @@
 /**
- * Port of UsualUI/Thread/CodeBlock.swift: a fenced block in a reply, with its language and Copy
- * over it. Long lines scroll across rather than wrap, as code reads. Highlighted by shiki in the
- * page's own colours (the css-variables theme, as the file viewer's code), loaded the first time a
- * reply has code. JSON can show as a tree (JSONTree.swift); a diagram's code has Show Diagram.
+ * A fenced block in a reply, with its language and Copy over it. Long lines scroll across rather than wrap,
+ * as code reads. Highlighted by shiki in the page's own colours (the css-variables theme, as the file
+ * viewer's code), loaded the first time a reply has code. JSON can show as a tree; a diagram's code has
+ * Show Diagram.
  */
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'

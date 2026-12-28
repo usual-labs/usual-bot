@@ -1,8 +1,4 @@
-/**
- * Port of UsualUI/Settings/GatewayStatusButton.swift (`NewsDot`, `SignOutNote`,
- * `signOutConfirmation`): a gateway's name and dot, and signing out of it. The button itself is in
- * SidebarFooter.tsx.
- */
+/** A gateway's name and dot, and signing out of it. The button itself is in SidebarFooter.tsx. */
 import type { GatewaySummary } from '@shared/api'
 import {
   AlertDialog,

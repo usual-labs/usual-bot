@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Share/ShareTargets.swift's `ShareRanking`: how often you message each Bot and
- * room lately, for the share sheet's order. Each message adds one, and the total halves every two
- * weeks, so a Bot you used to message a lot gives way.
+ * How often you message each Bot and room lately, for the share sheet's order. Each message adds one, and
+ * the total halves every two weeks, so a Bot you used to message a lot gives way.
  */
 import { local } from '@/lib/storage'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'

@@ -1,8 +1,4 @@
-/**
- * Port of HermesKit/Stores/Demo.swift's scripted chats (`atlasChat`, `forgeChat`, `opsChat`), and
- * the turns in Demo+Widget.swift, Demo+Media.swift, Demo+Search.swift and Demo+Home.swift: the
- * demo's short conversations, as the gateway sends a chat's history. All made up.
- */
+/** The demo's short conversations, as the gateway sends a chat's history. All made up. */
 import { demoDocuments, demoMedia } from '@/demo/media'
 import { demoTrackedLinks } from '@/model/chat/trackedLink'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
@@ -184,7 +180,7 @@ What did its bigger disk cost us in October?`),
 export const diskPath = '/home/hermes/.hermes/profiles/ops/work/disk.html'
 export const pricingPath = '/home/hermes/.hermes/profiles/atlas/work/pricing.html'
 
-/** Ops shows disk use per server as bars you can tap (Demo+Widget.swift). */
+/** Ops shows disk use per server as bars you can tap. */
 export const diskTurn: HistoryMessage[] = [
   user('Show me disk use on each server.'),
   tool('terminal', 'for h in web-1 web-2 db-1; do ssh $h df -h /; done'),
@@ -195,14 +191,14 @@ export const diskTurn: HistoryMessage[] = [
 /** Atlas's pricing comparison in the room, as a widget you can set the team size in. */
 export const pricingReply = `I checked the three competitors' pricing pages again; nobody changed theirs this week. Here's what each would cost us:\n::preview{file="${pricingPath}"}`
 
-/** Ops reads the morning summary aloud (Demo+Media.swift). */
+/** Ops reads the morning summary aloud. */
 export const voiceMemoTurn: HistoryMessage[] = [
   user("Read me the morning summary, I'm driving."),
   tool('text_to_speech', [...demoMedia.voiceMemoText].slice(0, 80).join(''), { toolCallId: 'demo-tts', args: { text: demoMedia.voiceMemoText } }),
   reply(`Here's the summary as a voice memo.\nMEDIA:${demoMedia.voiceMemoPath}`)
 ]
 
-/** Ledger's chat from weeks ago, which only the pretend gateway holds at first (Demo+Search.swift). */
+/** Ledger's chat from weeks ago, which only the pretend gateway holds at first. */
 export const ledgerEarlier: HistoryMessage[] = [
   user('Are all the September receipts in for the VAT return?'),
   reply(
@@ -211,7 +207,7 @@ export const ledgerEarlier: HistoryMessage[] = [
   user('Thanks. File the return once they arrive.')
 ]
 
-/** The Home gateway's two chats (Demo+Home.swift). `ago` gives ms since 1970. */
+/** The Home gateway's two chats. `ago` gives ms since 1970. */
 export function homeChats(ago: (minutes: number) => number): Record<'default' | 'pantry', HistoryMessage[]> {
   return {
     default: [
@@ -236,8 +232,8 @@ You'd only need to buy coriander and a lemon.`,
 }
 
 /**
- * Scout's chat (Demo+HeldQueue.swift): a reply you stopped on Hermes 1.0, which holds the two
- * messages queued behind it until you resume them or send another.
+ * Scout's chat: a reply you stopped on Hermes 1.0, which holds the two messages queued behind it until you
+ * resume them or send another.
  */
 export const heldQueueChat: HistoryMessage[] = [
   user('Find leads for next week: design studios in Lisbon that might need a CRM.'),

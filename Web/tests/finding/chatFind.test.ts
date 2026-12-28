@@ -1,4 +1,4 @@
-/** Ports of HermesKit's ChatFindTests and PinnedMessage's: Find, quotes and pins in one chat. */
+/** Find, quotes and pins in one chat. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ChatFinder } from '@/features/thread/chatFinder'
 import { isPinOf, pinItemId, pinOf } from '@/model/chat/pinnedMessage'

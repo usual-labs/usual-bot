@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/ChatRail.swift: a slim rail at the conversation's side, where there's room
- * beside the messages. A line marks where each day starts and a dot each message of yours; a click
- * goes there. Its top says when earlier messages aren't loaded. Only while Labs has it on: a long
- * chat's marks run together.
+ * A slim rail at the conversation's side, where there's room beside the messages. A line marks where each
+ * day starts and a dot each message of yours; a click goes there. Its top says when earlier messages aren't
+ * loaded. Only while Labs has it on: a long chat's marks run together.
  */
 import { MoreVertical } from 'lucide-react'
 import { memo, useMemo } from 'react'

@@ -1,8 +1,6 @@
 /**
- * Port of UsualUI/Connect/HermesList.swift's Mac half, WelcomeView.swift's `LocalHermesCard` and
- * HermesKit/Gateway/LocalHermes.swift's `lookForLocalHermes`: the Hermes on this Mac, offered to
- * connect to when it answers. Usual Bot Desktop's main process looks (Desktop/src/thisMac.ts); in a
- * browser nothing looks and nothing here shows.
+ * The Hermes on this Mac, offered to connect to when it answers. Usual Bot Desktop's main process looks
+ * (Desktop/src/thisMac.ts); in a browser nothing looks and nothing here shows.
  */
 import type { HermesHere } from '@shared/desktop'
 import { Monitor } from 'lucide-react'

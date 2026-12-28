@@ -1,8 +1,5 @@
 /**
- * Port of the message box's state in UsualUI/Thread/ThreadPane.swift (`attachments`, `editing`,
- * `rewindRequest`) and its `MessageActions` (reply, quote, edit, try again, undo), as one object per
- * chat that the conversation and the message box share. The conversation's message actions call it;
- * the box shows what it holds.
+ * The conversation's message actions call it; the box shows what it holds.
  *
  * Quotes live in the chat's draft (`DraftEntry.quotes`), as on the Mac, so they wait with its text.
  * Files don't: they go when you leave the chat, as the Mac's do.

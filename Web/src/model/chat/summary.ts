@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Chat/SidebarSummary.swift's `init(_:forABot:)`, and `RoomThread.readable` from
- * Rooms/RoomThread.swift: what the sidebar shows of a chat, worked out from its transcript.
- */
+/** What the sidebar shows of a chat, worked out from its transcript. */
 import { plainMessage } from '@/model/chat/attachment'
 import { exchangeSummary, lastExchange } from '@/model/chat/botTalk'
 import type { SidebarSummary } from '@/model/chat/sidebarSummary'

@@ -1,5 +1,5 @@
 /**
- * Port of UsualUI/Contacts/ChatLinking.swift: Copy Link on a chat, a room or a message.
+ * Copy Link on a chat, a room or a message.
  *
  * Usual Bot Desktop copies the apps' `usualbot://chat/…` link (`model/links/appLink.ts`): its page's
  * own address opens nowhere else. A browser copies the page's address for it

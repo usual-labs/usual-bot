@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Stores/AppModel.swift's `makeThread`, `wireAlerts`, `makeRoom` and
- * `attachChats`: what each chat and room gets from its gateway's model, and keeping chats attached.
- */
+/** What each chat and room gets from its gateway's model, and keeping chats attached. */
 import { page } from '@/lib/page'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import type { ThreadContext } from '@/model/chat/ChatThread'

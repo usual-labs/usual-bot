@@ -1,4 +1,4 @@
-/** Port of UsualTests/AgentNotificationsTests.swift and AppBadgeTests.swift: what the page says itself, and the count. */
+/** What the page says itself, and the count. */
 import { describe, expect, it } from 'vitest'
 import type { AgentAlert } from '@/model/chat/cachedThread'
 import type { Contact } from '@/model/contact'

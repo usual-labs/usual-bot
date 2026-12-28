@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/DateLabels.swift's `DateLabels`.
- *
  * The dates between messages, as in Grok and Messages: one above the first message, and again
  * after a new day starts or an hour passes without a word.
  */

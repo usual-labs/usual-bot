@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Connect/WelcomeView.swift, FirstRunFlow.swift and GetHermesView.swift, for the
- * browser: the first screen when this Usual Bot server keeps no gateway. How are you starting?
+ * The first screen when this Usual Bot server keeps no gateway. How are you starting?
  *
  * - I use Hermes: its address (the connect screen).
  * - I'm moving from another bot: the address with "Connect to Hermes first", then Bring Over once

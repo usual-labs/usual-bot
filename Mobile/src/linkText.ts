@@ -1,6 +1,6 @@
 /**
- * What a link into the app asks for (`AppLink.swift`, `ChatLink.swift`). No link sends anything: text it
- * carries goes in the message box, for you to read and send. A copied link holds IDs, never words.
+ * What a link into the app asks for. No link sends anything: text it carries goes in the message box, for
+ * you to read and send. A copied link holds IDs, never words.
  */
 import * as Crypto from 'expo-crypto'
 import { linkedMessage, type MessageRef } from '@/model/links/messageRef'

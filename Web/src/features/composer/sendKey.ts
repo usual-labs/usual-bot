@@ -1,6 +1,5 @@
 /**
- * How UsualUI/Thread/MessageBox.swift and KeyboardShortcutsSheet.swift follow Settings › General's
- * "Send messages with" (`AppPreferences.commandReturnKey`): the setting is the settings page's
+ * How the message box and the shortcut sheet follow Settings › General's "Send messages with": the setting is the settings page's
  * (`chatPreferences`); the box and the shortcut sheet read it here.
  */
 import { isAppleKeyboard } from '@/features/shell/keyboard'

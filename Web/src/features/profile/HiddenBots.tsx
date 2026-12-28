@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Settings/HiddenBotsSection.swift: Bots hidden from the sidebar, here or in the
- * official app, each with a way back. Shown even with none, so you can find where they go. For
- * Settings › General.
+ * Bots hidden from the sidebar, here or in the official app, each with a way back. Shown even with none, so
+ * you can find where they go. For Settings › General.
  */
 import { LoaderCircle } from 'lucide-react'
 import { useState } from 'react'

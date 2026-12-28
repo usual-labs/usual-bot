@@ -1,5 +1,5 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Connections.swift: the Connect card. A mixin of `ChatThread`.
+ * The Connect card. A mixin of `ChatThread`.
  *
  * `connection.request` opens a card, `connection.update` moves it; both carry every app. The card
  * only says skip, approve or try again: whether an app connected is Hermes's to report.

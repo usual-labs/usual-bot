@@ -1,7 +1,7 @@
 /**
- * A picture full size: swipe across to its chat's others, pinch or tap twice to zoom, and down to
- * close. Dark in light and dark, as Photos shows pictures. Only the ones beside you are got. A pile's
- * sit a little in from the sides, so the next one's edge shows (`PictureViewer.swift`).
+ * A picture full size: swipe across to its chat's others, pinch or tap twice to zoom, and down to close.
+ * Dark in light and dark, as Photos shows pictures. Only the ones beside you are got. A pile's sit a little
+ * in from the sides, so the next one's edge shows.
  */
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { Image } from 'expo-image'

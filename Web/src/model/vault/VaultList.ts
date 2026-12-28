@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Vault/VaultList.swift: one Bot's credential vault on the gateway, what's saved
- * as metadata, and its password managers. Every call names the profile: without it the gateway
- * would use its launch profile. Never kept in the offline copy: this stays in memory, and the
- * gateway never sends a secret back.
+ * One Bot's credential vault on the gateway, what's saved as metadata, and its password managers. Every
+ * call names the profile: without it the gateway would use its launch profile. Never kept in the offline
+ * copy: this stays in memory, and the gateway never sends a secret back.
  */
 import { describeError, errorWords } from '@/gateway/errors'
 import { field } from '@/gateway/json'

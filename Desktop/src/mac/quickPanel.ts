@@ -14,9 +14,9 @@ export interface Front {
 }
 
 /**
- * The ⌥Space panel (App/macOS/QuickPanel.swift), as an Electron window. It's made once, hidden,
- * soon after launch, so the key shows a page that's already there. What the Bots are and what they
- * say comes from the main window's page: the panel has no connection of its own.
+ * The ⌥Space panel, as an Electron window. It's made once, hidden, soon after launch, so the key shows a
+ * page that's already there. What the Bots are and what they say comes from the main window's page: the
+ * panel has no connection of its own.
  */
 export class QuickPanel {
   /** What was in front when it opened; the grabs read from it. */

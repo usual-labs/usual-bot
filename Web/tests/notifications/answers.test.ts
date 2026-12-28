@@ -1,7 +1,4 @@
-/**
- * Port of NotificationActionTests.swift and the answering half of AgentNotificationsTests.swift, on
- * the demo app: answering a Bot from its notification's buttons, only a request the chat shows.
- */
+/** Answering a Bot from its notification's buttons, only a request the chat shows. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppInfo } from '@shared/api'
 import { createDemoApp } from '@/demo'

@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Stores/Demo+Home.swift: the demo's second gateway, "Home", a smaller made-up
- * team, one of them the gateway's own `default` profile, as every gateway has.
+ * The demo's second gateway, "Home", a smaller made-up team, one of them the gateway's own `default`
+ * profile, as every gateway has.
  */
 import { makeContact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'

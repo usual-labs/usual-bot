@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Rooms/RoomThread+Members.swift: changing who's in a room after it was made
- * (`groups.members.update`, Hermes after 0.23.6). The room keeps its ID, messages and files; a Bot
- * that joins sees the recent conversation on its first turn.
+ * Changing who's in a room after it was made (`groups.members.update`, Hermes after 0.23.6). The room keeps
+ * its ID, messages and files; a Bot that joins sees the recent conversation on its first turn.
  */
 import { InvalidResponse } from '@/gateway/channel'
 import { at, field, int, isObject, type JSONObject, rows, str, uuid } from '@/gateway/json'

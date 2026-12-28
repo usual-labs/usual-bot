@@ -1,6 +1,6 @@
 /**
- * Port of App/macOS/QuickMessageShortcut.swift: Quick Message's key in any app. ⌥Space until you
- * record another, or ⌃⌥Space while something else has it; off if you turn it off.
+ * Quick Message's key in any app. ⌥Space until you record another, or ⌃⌥Space while something else has it;
+ * off if you turn it off.
  */
 import type { DesktopQuickKey, DesktopQuickKeyChange } from '../../../Web/shared/desktopTrials.js'
 

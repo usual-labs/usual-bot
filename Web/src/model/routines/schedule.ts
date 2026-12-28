@@ -1,4 +1,3 @@
-/** Port of HermesKit/Routines/RoutineSchedule.swift. */
 import { clockName, type RoutineClock } from '@/model/routines/clock'
 
 /** Routine schedules in plain words, and the common ones as choices that write a cron expression. */

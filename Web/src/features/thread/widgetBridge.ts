@@ -1,7 +1,6 @@
 /**
- * Port of the page side of UsualUI/Thread/InlineWidget.swift (`receive`, `loadStep`) and
- * WidgetPage.swift's sizes: what an inline widget's frame says, and what the chat does about it,
- * without the view. The frame's side is shared/widgetFrame.ts.
+ * What an inline widget's frame says, and what the chat does about it, without the view. The frame's side
+ * is shared/widgetFrame.ts.
  */
 import type { WidgetFrameMessage } from '@shared/widgetFrame'
 import { evaluateWidgetIntent, undelivered, type WidgetAck } from '@/model/chat/widgetIntent'

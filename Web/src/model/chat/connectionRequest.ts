@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Chat/ConnectionRequest.swift, and `ConnectionCard` from
- * ChatThread+Connections.swift. The apps themselves (`ConnectionTarget`) are shared with the Apps
- * page (`model/apps/connectionTarget.ts`).
+ * The apps themselves (`ConnectionTarget`) are shared with the Apps page
+ * (`model/apps/connectionTarget.ts`).
  *
  * The Bot asked to connect apps (Hermes's `manage_connections`): hosted connectors such as Gmail,
  * which sign in through the Nous Portal, or MCP servers on the gateway. Hermes keeps one of these

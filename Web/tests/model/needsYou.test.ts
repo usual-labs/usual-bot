@@ -1,6 +1,6 @@
 /**
- * Port of NeedsYouTests.swift, UsualPluginListTests.swift and PluginRestartTests.swift: what the
- * sidebar's Needs You lists and says, the plugin asked for in every Bot, and the restart it's owed.
+ * What the sidebar's Needs You lists and says, the plugin asked for in every Bot, and the restart it's
+ * owed.
  */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'

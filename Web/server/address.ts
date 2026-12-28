@@ -1,6 +1,6 @@
 /**
- * A gateway address as the server dials it: scheme, host and port, no path. Plain http is fine on a
- * tailnet or a home network and refused for public hosts, as on the Mac (GatewayAddress.swift).
+ * A gateway address as the server dials it: scheme, host and port, no path. Plain http is fine on a tailnet
+ * or a home network and refused for public hosts, as on the Mac.
  */
 export function normalizeAddress(input: string): string {
   const raw = input.trim().replace(/\/+$/, '')

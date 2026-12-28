@@ -1,7 +1,4 @@
 /**
- * Port of HermesKit/Usage/PlanLimit.swift, Chat/ChatModel.swift's `ModelProvider` (what limits need
- * of it), and UsualUI/Thread/PlanLimitNotice.swift's words (`chatText`, `roomText`).
- *
  * One of a subscription's usage limits, as the gateway reports it with the model catalog
  * (`model.options`, `providers[].usage.windows`): Claude's 5-hour and weekly limits, say. Hermes
  * asks the provider for them and keeps them a while, so they can be a few minutes old; it leaves

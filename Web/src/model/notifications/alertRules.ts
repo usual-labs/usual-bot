@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Push/PushSettings+Alerts.swift: each Bot Chat's and room's notification level
- * and mute (`ChatAlerts`), for one gateway.
+ * Each Bot Chat's and room's notification level and mute (`ChatAlerts`), for one gateway.
  *
  * The usual-bot plugin keeps them on the gateway from 0.17.0 (`PUT /alerts/<chat>`, `alerts` in
  * `GET /settings`), and skips the pushes they turn off for every device. With an older plugin, or

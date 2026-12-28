@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Call/CallSettings.swift: the call's engine, who hears dictation, and Read Aloud's
- * voice, speed and language, kept per browser between calls.
+ * The call's engine, who hears dictation, and Read Aloud's voice, speed and language, kept per browser
+ * between calls.
  *
  * A browser has no speech recognizer of its own (docs/agents/web.md › Not on the web), so there it
  * has no On-device engine: Automatic is GPT-Live when the Bot's gateway is set to it and can run it,

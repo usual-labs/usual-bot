@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Stores/AppModel.swift's `route` and `handle`, and AppModel+Background.swift's
- * `reportActivity`: what the gateway sends on the link, and what this page tells it back.
- */
+/** What the gateway sends on the link, and what this page tells it back. */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { ServerRequest } from '@vendor/hermes/json-rpc-channel'
 import { idleSeconds } from '@/lib/idle'

@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Screen/BotScreen+Still.swift: a still of the Bot's screen
- * (`display.thumbnail`), one JPEG at a time over the page's socket, for the Bot's Machine page. The
- * live picture stays in the screen's own view.
+ * A still of the Bot's screen (`display.thumbnail`), one JPEG at a time over the page's socket, for the
+ * Bot's Machine page. The live picture stays in the screen's own view.
  *
  * The Mac keeps the still on `BotScreen`; here it sits beside it, one per screen (`screenStill`),
  * so the screen's model stays as it is. The Mac also takes the live picture's newest frame as the

@@ -1,6 +1,5 @@
 /**
- * Port of App/macOS/PushToTalkKey.swift, HoldKey.swift and PushToTalkSettings.swift's choices, for
- * a page: which key you hold, how long before it counts, what cancels it, and who hears you.
+ * Which key you hold, how long before it counts, what cancels it, and who hears you.
  *
  * The Mac hears the key in any app, with Input Monitoring. A page hears keys only while it has the
  * keyboard, so here push to talk works only while Usual Bot's tab or window is in front. Browsers

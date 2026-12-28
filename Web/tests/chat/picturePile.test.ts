@@ -1,4 +1,3 @@
-/** Port of UsualUITests/PicturePileTests.swift (src/model/chat/picturePile.ts). */
 import { describe, expect, it } from 'vitest'
 import { gatherPictures, pictureSize, pileRoom, turnedCards } from '@/model/chat/picturePile'
 

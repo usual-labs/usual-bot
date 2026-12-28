@@ -1,9 +1,7 @@
 /**
- * Port of UsualUI/Pictures/PictureViewer.swift, PictureViewerPresenting.swift and
- * PictureActions.swift: one picture full size over the page, with next and previous through its
- * chat's others (`picturesIn`). ← and →, Esc, + and − and 0, a double click, a pinch or ⌘-scroll
- * to zoom, and a drag to move round a zoomed one; on a phone, swipe across to move and down to
- * close. Only the picture shown is fetched.
+ * One picture full size over the page, with next and previous through its chat's others (`picturesIn`). ←
+ * and →, Esc, + and − and 0, a double click, a pinch or ⌘-scroll to zoom, and a drag to move round a zoomed
+ * one; on a phone, swipe across to move and down to close. Only the picture shown is fetched.
  */
 import type { LucideIcon } from "lucide-react";
 import {

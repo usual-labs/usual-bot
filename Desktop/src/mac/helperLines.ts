@@ -1,6 +1,6 @@
 import type { DesktopVoice } from '../../../Web/shared/desktopSpeech.js'
 
-/** The helper's lines (Desktop/helper/Sources/HelperCore/Lines.swift), as they arrive on its standard output. */
+/** The helper's lines, as they arrive on its standard output. */
 export interface HelperReply {
   id?: number
   event?: string

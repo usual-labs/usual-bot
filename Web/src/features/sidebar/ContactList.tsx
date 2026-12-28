@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Contacts/ContactList.swift (and SidebarDrag.swift's drop layer, with dnd-kit).
- *
  * The sidebar: "Waiting on you" while anything is, the pinned chats as tiles in the order you put
  * them, then every other Bot and room by its newest message, grouped into sections once there are
  * any, and last the snoozed chats, folded. A search lists its matches together, snoozed ones too,

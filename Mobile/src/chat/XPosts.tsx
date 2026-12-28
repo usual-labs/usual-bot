@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Thread/XPostCard.swift: under a reply, a card for each post on X it links to, with
- * its author, words, first picture and counts. Until X answers it's the post's address; where X won't
- * say there's no card, only the link in the words. Settings › General turns them off.
+ * Under a reply, a card for each post on X it links to, with its author, words, first picture and counts.
+ * Until X answers it's the post's address; where X won't say there's no card, only the link in the words.
+ * Settings › General turns them off.
  */
 import { xPictureAddress } from '@shared/xPosts'
 import { Image } from 'expo-image'

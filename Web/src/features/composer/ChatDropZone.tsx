@@ -1,7 +1,7 @@
 /**
- * Port of ThreadPane.swift's `onDrop`: drop files anywhere on the chat to attach them, with a dashed
- * outline while they're over it. The chat is the `main` element the box sits in (the shell's chat
- * area), so dropping on the sidebar or a side panel does nothing.
+ * Drop files anywhere on the chat to attach them, with a dashed outline while they're over it. The chat is
+ * the `main` element the box sits in (the shell's chat area), so dropping on the sidebar or a side panel
+ * does nothing.
  */
 import { useEffect, useRef, useState } from 'react'
 import { type AttachmentIntake, carriesFiles, droppedFiles, takeIn } from '@/features/composer/attachments'

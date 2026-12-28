@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Thread/EmptyChatStart.swift: a Bot's chat with nothing in it yet, its picture,
- * name and role, and three things to try for that role (`starterSuggestions`), fixed text rather
- * than a model's welcome, which would cost a call. Clicking one sends it. It sits in the
- * transcript and goes once anything is in the chat. Rooms keep their own line: their Bots have
- * different roles.
+ * A Bot's chat with nothing in it yet, its picture, name and role, and three things to try for that role
+ * (`starterSuggestions`), fixed text rather than a model's welcome, which would cost a call. Clicking one
+ * sends it. It sits in the transcript and goes once anything is in the chat. Rooms keep their own line:
+ * their Bots have different roles.
  */
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { starterSuggestions } from '@/model/bots/botStarters'

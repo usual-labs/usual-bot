@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Queue.swift's `QueuedMessage`, ChatThread+SideQuestions.swift's
- * `SideQuestion` and ChatThread+Background.swift's `BackgroundTask`: the values the chat keeps
- * beside its transcript. Plain data, so the offline copy keeps them as they are (but `originals`).
+ * The values the chat keeps beside its transcript. Plain data, so the offline copy keeps them as they are
+ * (but `originals`).
  */
 import { type Attachment, type AttachmentRef, refLine, submittedImage } from '@/model/chat/attachment'
 

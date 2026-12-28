@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Call/VoiceCall.swift: a call with the phone's own ears and voice. Nothing you say
- * leaves the phone but the words, which go to the Bot as a message; its reply is read out as it's
- * written. Two words over it cut it off.
+ * A call with the phone's own ears and voice. Nothing you say leaves the phone but the words, which go to
+ * the Bot as a message; its reply is read out as it's written. Two words over it cut it off.
  */
 import { AppState } from 'react-native'
 import { Observable } from '@/model/observable'

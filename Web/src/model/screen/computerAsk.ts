@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Screen/ComputerAsk.swift: a reply that asks you to do a step on the Bot's
- * computer: sign in, a code, a CAPTCHA, a payment.
+ * A reply that asks you to do a step on the Bot's computer: sign in, a code, a CAPTCHA, a payment.
  *
  * Hermes has no event for this. Its Bot Screen guide says a Bot that reaches such a step "says so in
  * its reply and ends its turn", and nothing on the gateway waits. So this is read from the chat: the

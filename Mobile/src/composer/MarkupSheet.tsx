@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   notes: { flexGrow: 0, maxHeight: 170 },
   lines: { gap: 8, paddingHorizontal: 16 },
   note: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  // The pins' own red (`Markup.swift`).
+  // The pins' own red.
   number: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ed3333' },
   digits: { color: '#ffffff', fontSize: 13, fontWeight: '700' },
   words: { flex: 1, fontSize: 16, height: 40, borderRadius: 10, paddingHorizontal: 12 }

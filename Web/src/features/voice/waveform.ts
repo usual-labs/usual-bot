@@ -1,5 +1,3 @@
-/** Port of the levels in UsualUI/Thread/DictationControls.swift's `DictationWaveform`. */
-
 /** Levels at or below this are room noise: a dot. */
 const quiet = 0.12
 /** Levels from this up fill the height. */

@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Gateway/GatewayCheckup.swift and the checkup half of
- * HermesKit/Stores/AppModel+Checkup.swift: Settings › Gateway's checkup, for the gateway in use.
+ * Settings › Gateway's checkup, for the gateway in use.
  *
  * The main Bot's model, whether a newer Hermes is out, and the two jobs the app does itself,
  * installing the usual-bot plugin and updating Hermes. On Hermes 1.0, also other plugins' updates

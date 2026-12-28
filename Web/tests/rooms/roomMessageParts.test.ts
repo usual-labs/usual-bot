@@ -1,6 +1,6 @@
 /**
- * Port of RoomMessagePartsTests.swift and RoomTests.swift's naming cases: which message a late
- * reply answers, files in rooms, Bots named as the sidebar names them, and changing who's in a room.
+ * Which message a late reply answers, files in rooms, Bots named as the sidebar names them, and changing
+ * who's in a room.
  */
 import { describe, expect, it } from 'vitest'
 import type { Content } from '@/model/chat/transcriptItem'

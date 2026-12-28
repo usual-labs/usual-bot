@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Chat/ChatThread.swift's gateway traffic (`apply`, `receive`, `withdraw`) and
- * AgentAlert.swift's `announce…`. A mixin of `ChatThread`.
- */
+/** A mixin of `ChatThread`. */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { ServerRequest } from '@vendor/hermes/json-rpc-channel'
 import { field, str, uuid } from '@/gateway/json'
@@ -203,7 +200,7 @@ export class ThreadEvents {
     }
   }
 
-  // MARK: - Alerts (AgentAlert.swift)
+  // MARK: - Alerts
 
   announce(this: ChatThread, reply: TranscriptItem) {
     if (reply.content.kind !== 'assistant') return

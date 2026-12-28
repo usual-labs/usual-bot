@@ -1,7 +1,7 @@
 /**
- * Answers Shortcuts and Siri (App/Shortcuts/ShortcutIntents.swift) in the main window: the extension
- * asks first ("Send … to Forge?"), and this does it and says how it went. `model/shortcuts` has the
- * rules; what needs the page is here, opening a chat and starting a call.
+ * Answers Shortcuts and Siri in the main window: the extension asks first ("Send … to Forge?"), and this
+ * does it and says how it went. `model/shortcuts` has the rules; what needs the page is here, opening a
+ * chat and starting a call.
  */
 import { chatPreferences } from '@/features/settings/chatPreferences'
 import { contactPath } from '@/features/shell/routes'

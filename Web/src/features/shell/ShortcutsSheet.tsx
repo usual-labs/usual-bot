@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/KeyboardShortcutsSheet.swift: the page's shortcuts on one sheet (? or ⌃⌘/), with
- * this keyboard's keys: ⌘ on a Mac, Ctrl elsewhere. The rows come from `keyboard.ts`, so the sheet
- * and the keys can't disagree.
+ * The page's shortcuts on one sheet (? or ⌃⌘/), with this keyboard's keys: ⌘ on a Mac, Ctrl elsewhere. The
+ * rows come from `keyboard.ts`, so the sheet and the keys can't disagree.
  */
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'

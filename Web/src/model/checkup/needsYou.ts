@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Contacts/NeedsYou.swift: the sidebar's "Needs you" list, and the message each row
- * puts in the main Bot's box. A press drafts: the app runs nothing and sends nothing (decisions.md).
+ * The sidebar's "Needs you" list, and the message each row puts in the main Bot's box. A press drafts: the
+ * app runs nothing and sends nothing (decisions.md).
  */
 import { askHermesMessage } from '@/features/askHermes/askHermes'
 import { type BotProfile, botList, PluginRequests, whichPlugin } from '@/features/settings/pluginsWords'

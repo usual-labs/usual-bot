@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Pictures/ChatPicture.swift and PictureZoom.swift: the pictures of a chat or room
- * the picture viewer steps through, and how far it's zoomed into one.
+ * The pictures of a chat or room the picture viewer steps through, and how far it's zoomed into one.
  *
  * They're the ones in the messages loaded here: pictures you sent, a reply's files, the paths its
  * words name, and those sent with a room's message.

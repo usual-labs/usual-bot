@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Settings/GatewaySettings.swift's checkup: the gateway's name and one line about
- * it, what works, and what's worth doing, each with one button. While offline it says it checks
- * again; the first read shows "Checking Hermes…".
+ * The gateway's name and one line about it, what works, and what's worth doing, each with one button. While
+ * offline it says it checks again; the first read shows "Checking Hermes…".
  *
  * The Mac's "iPhone can connect" row isn't here: our server dials the gateway, so the page can't
  * see which devices reach it.

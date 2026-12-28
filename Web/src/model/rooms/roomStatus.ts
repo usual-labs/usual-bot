@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Rooms/RoomThread.swift's `readStatus` and RoomThread+Settings.swift's
- * `readSettings`: what `groups.state` says of a room, read into plain values for `RoomThread`.
- */
+/** What `groups.state` says of a room, read into plain values for `RoomThread`. */
 import { bool, field, int, rows, str } from '@/gateway/json'
 import { waitingAsk } from '@/model/chat/approvalWords'
 import { chatPreferences } from '@/features/settings/chatPreferences'
@@ -45,9 +42,8 @@ export function parseRoomStatus(result: unknown): RoomStatus | null {
 }
 
 /**
- * Port of RoomThread+Started.swift's `startTimes`: when each running member's turn began, from
- * `member_activity`. A `started_at` that's missing, or nowhere near now, is left out rather than
- * shown as a wrong time.
+ * When each running member's turn began, from `member_activity`. A `started_at` that's missing, or nowhere
+ * near now, is left out rather than shown as a wrong time.
  */
 export function startTimes(activity: unknown[], now = Date.now()): Record<string, number> {
   const times: Record<string, number> = {}

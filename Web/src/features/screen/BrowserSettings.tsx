@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Settings/BrowserSettings.swift: how a Bot's browser is shown in this browser.
- * One choice for every Bot, kept per browser; an open browser view picks it up straight away.
+ * How a Bot's browser is shown in this browser. One choice for every Bot, kept per browser; an open browser
+ * view picks it up straight away.
  */
 import { useState } from 'react'
 import { browserPictureChanged } from '@/features/screen/BrowserView'

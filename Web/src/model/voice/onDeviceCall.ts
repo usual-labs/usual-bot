@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Call/VoiceCall.swift.
- *
  * A call with this device's own ears and voice: what you say is sent as a message when you pause,
  * and the reply is read aloud as it's written. Speak while it talks to cut it off. The microphone
  * and the speakers are the page's, as in a Gateway call, so the browser's echo cancelling lets you

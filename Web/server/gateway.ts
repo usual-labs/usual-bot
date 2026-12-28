@@ -5,10 +5,10 @@ import { pkcePair } from './pkce.js'
 import type { SavedGateway, SavedState, Tokens } from './savedState.js'
 
 /**
- * Signs in to a gateway and calls it the way the Mac app does (HermesKit Auth/), from the server.
- * The gateway's native sign-in only returns to 127.0.0.1, so with a password the server answers the
- * gateway's login itself and reads the code from its reply; nothing ever listens on that address.
- * Other providers need the browser on the gateway's own page, and the user pastes where it ended.
+ * Signs in to a gateway and calls it the way the Mac app does, from the server. The gateway's native
+ * sign-in only returns to 127.0.0.1, so with a password the server answers the gateway's login itself and
+ * reads the code from its reply; nothing ever listens on that address. Other providers need the browser on
+ * the gateway's own page, and the user pastes where it ended.
  *
  * The iPhone trial runs this file as it is, on the phone (Mobile/src/phone/api.ts): it, and what
  * it imports, use nothing of Node's.

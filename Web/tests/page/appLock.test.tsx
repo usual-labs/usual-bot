@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The page's cover while Usual Bot Desktop is locked (UsualUI/AppLockCover.swift). */
+/** The page's cover while Usual Bot Desktop is locked. */
 import './browser'
 import { desk } from './desktopBridge'
 import { act } from 'react'

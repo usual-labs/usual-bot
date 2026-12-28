@@ -1,4 +1,4 @@
-/** Read Aloud in the Mac's own voice (`DeviceVoice` in UsualUI/Thread/ReadAloud.swift). */
+/** Read Aloud in the Mac's own voice. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { OwnVoice } from '@/model/voice/ownVoice'
 import { FakeSpeech } from './fakeSpeech'

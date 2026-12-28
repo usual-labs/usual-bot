@@ -1,14 +1,10 @@
 /**
- * Port of UsualUI/Thread/MessageBox.swift, with ComposerLayout.swift, TypedLineBreak.swift and the
- * web's side of TypingFocus.swift and PastedAttachments.swift.
- *
  * The rounded message box shared by chats and rooms: a growing text field, Send, and Stop while
  * something runs. `/` offers skills and commands, and in rooms `@` suggests members to mention. On
  * a wide page it's two rows at rest, the text and then `+` and the corner button; on a phone one
  * row, with the text over the buttons while you type in a chat or dictate. A call sits in the same
  * card above the row. A long paste goes as a text file (`longPaste.ts`), and a long draft opens in
  * a larger editor (`DraftEditor`).
- * InlinePredictions.swift isn't ported: the browser or the system offers its own.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Reveal } from '@/components/Reveal'

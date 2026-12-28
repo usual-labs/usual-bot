@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/QuickMessage/PushToTalk.swift, for a page.
- *
  * Push to talk: while the key is held the microphone listens, as dictation does, and
  * letting go sends what it heard to one Bot or room. The reply comes as any other, in the chat, and
  * read aloud if Settings asks. The Mac hears the key in any app; a page hears it only while it has

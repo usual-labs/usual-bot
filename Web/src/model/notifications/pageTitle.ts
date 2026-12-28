@@ -1,7 +1,7 @@
 /**
- * The tab's title: the chat on screen (set by the shell's `routeSync`), led by the count and by
- * what waits on you, so a tab in the background still says so. The web's half of the app
- * icon's badge (HermesKit/Push/AppBadge.swift); the Badging API does the icon where there is one.
+ * The tab's title: the chat on screen (set by the shell's `routeSync`), led by the count and by what waits
+ * on you, so a tab in the background still says so. The web's half of the app icon's badge; the Badging API
+ * does the icon where there is one.
  */
 import { badgedTitle } from '@/model/notifications/alerts'
 

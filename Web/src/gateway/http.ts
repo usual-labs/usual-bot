@@ -1,8 +1,7 @@
 /**
  * The gateway's HTTP API through our server's relay, for the model: JSON in and out, and a failure
  * that keeps the status and the gateway's own answer, which callers read (a 409 that says
- * `revision_conflict`, a 404 that says the route isn't there). Port of HermesKit's
- * `AuthSession.json(…)`.
+ * `revision_conflict`, a 404 that says the route isn't there).
  */
 import { ApiFailure, gatewayFetch } from '@/api'
 import { errorWords } from '@/gateway/errors'

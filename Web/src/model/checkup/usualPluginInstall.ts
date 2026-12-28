@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Push/UsualPlugin.swift's `install(profiles:on:link:)` and `linkProfiles(on:)`,
- * and AppModel+Plugin.swift's `installPlugin()`: one copy of the plugin, in the main Bot, and every
- * other Bot linked to it (decisions.md › The gateway plugin).
+ * One copy of the plugin, in the main Bot, and every other Bot linked to it (decisions.md › The gateway
+ * plugin).
  *
  * Install and Update run `plugins.manage install` (force, enable) into `default` only, then
  * `POST /api/plugins/usual-bot/links` (plugin 0.19.0 and later), then turn the plugin on in every

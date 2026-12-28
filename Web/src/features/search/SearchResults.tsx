@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Contacts/MessageResults.swift and the message parts of CommandPalette.swift and
- * the iPhone's ContactList.swift (`messageSection`): messages that match a search.
+ * Messages that match a search.
  *
  * The shell renders it in two places: under the matching chats in the phone's list (`list`), and
  * after the chats and actions in the ⌘K palette (`palette`, inside cmdk's list). What this browser

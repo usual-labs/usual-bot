@@ -21,8 +21,8 @@
 }
 
 /*
- * Usual Bot's colours, from UsualUI's Theme.swift (light / dark pairs), under shadcn's names so its
- * components pick them up. Keep the two in step: a colour changed on the Mac changes here too.
+ * Usual Bot's colours in light and dark pairs, under shadcn's names so its components pick them up.
+ * Mobile/src/theme.ts has the same ones: a colour changed here changes there too.
  * Near-black and off-white on purpose, never pure black or white text in dark mode.
  */
 :root {
@@ -46,7 +46,7 @@
   --new-pill: #1f5fd6;
   --danger: #b42318;
   --online: #1fa971;
-  /* The message box (Theme.boxEdge) and its round buttons; the call tray's open settings, End and grey voice (CallTrayParts.swift). */
+  /* The message box (Theme.boxEdge) and its round buttons; the call tray's open settings, End and grey voice. */
   --box-edge: #d9d9d9;
   --box-button: #ebebeb;
   --box-button-selected: #b6b6b6;
@@ -54,7 +54,7 @@
   --take-button: #cacad0;
   --call-end: #b42318;
   --tray-grey: #5c5c5c;
-  /* A merged pull request or a done issue, and one in progress (TrackedLinkChip.swift, Theme.updateDot). */
+  /* A merged pull request or a done issue, and one in progress. */
   --merged: #8250df;
   --update-dot: #e09b00;
   --found-fill: #fff3bf;
@@ -62,9 +62,9 @@
   /* Find's phrase in the message shown, and in the others (Theme.findCurrent, findMatch). */
   --find-current: #ffc21a;
   --find-match: rgb(255 194 26 / 0.35);
-  /* An open pull request's icon beside a link, where `--online` is too light for its size (InlineLinkDisplay.swift). */
+  /* An open pull request's icon beside a link, where `--online` is too light for its size. */
   --open-link: #1a7f37;
-  /* Settings › Usage: the chart's three kinds of tokens, a palette checked for colour blindness (UsageParts.swift). */
+  /* Settings › Usage: the chart's three kinds of tokens, a palette checked for colour blindness. */
   --usage-reused: #2a78d6;
   --usage-fresh: #eb6834;
   --usage-written: #1baf7a;
@@ -100,7 +100,7 @@
   --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-ring: var(--ring);
 
-  /* Rows and highlights 12, bubbles 18, cards 20 (Theme.swift, Bubbles.swift). */
+  /* Rows and highlights 12, bubbles 18, cards 20. */
   --radius: 12px;
   --radius-bubble: 18px;
   --radius-bubble-joined: 6px;
@@ -253,7 +253,7 @@
   [contenteditable='true'] {
     user-select: text;
   }
-  /* Messages: 15 px, line height 1.5, letter-spacing 0.2 (Theme.swift); 18 on phones. */
+  /* Messages: 15 px, line height 1.5, letter-spacing 0.2; 18 on phones. */
   .message-text {
     font-size: 15px;
     line-height: 1.5;
@@ -274,7 +274,7 @@
   }
 }
 
-/* The terminal drawer's look (TerminalStyle.swift). It stays dark in light mode too, as most
+/* The terminal drawer's look. It stays dark in light mode too, as most
    terminals do: shells colour their output for a dark background, and yellow or white on white
    can't be read. The --terminal-ansi-* are xterm's 16 colours, read by xterm.js. */
 :root {

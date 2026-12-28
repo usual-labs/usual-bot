@@ -1,8 +1,4 @@
 /**
- * Port of the ChatThread surface UsualUI/Call/*.swift uses (`state`, `canSend`, `send`, `stop`),
- * HermesKit/Voice/VoiceLive.swift's `ChatThread.delegate` and `liveHistory`, and the call's shared
- * types from UsualUI/Call/VoiceCall.swift and LiveCall.swift's `CallEngine`.
- *
  * Calls reach the chat through `CallThread` rather than ChatThread itself, so they can run against
  * a fake in tests and against whatever the chat port grows (`callThreadFor`).
  */

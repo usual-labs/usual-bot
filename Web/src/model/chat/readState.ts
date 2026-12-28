@@ -1,7 +1,4 @@
 /**
- * Port of the read-state values in HermesKit/Chat/ChatThread+ReadState.swift (`ReturnPoint`) and
- * HermesKit/Chat/NewLine.swift (`NewLine`, `NewLineKeeper`).
- *
  * They work on `ReadableItem`, the little of a transcript item read state needs, so the chat and
  * room ports can hand theirs over without this file knowing their shapes.
  */

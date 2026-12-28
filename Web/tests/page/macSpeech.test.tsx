@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-/** Dictation and calls "On this Mac" in Usual Bot Desktop, as UsualUITests' VoiceSettingsTests and CallSettingsPanelTests have the Mac's. */
+/**
+ * Dictation and calls "On this Mac".
+ */
 import './browser'
 import { desk } from './desktopBridge'
 import { mac } from './desktopSpeech'

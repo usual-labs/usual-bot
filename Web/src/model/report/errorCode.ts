@@ -1,7 +1,7 @@
 /**
- * Port of HermesKit/Diagnostics/ErrorCode.swift: a short, stable name for an error the page
- * shows, such as `UB-CONN-401`, for the user to copy into a report or a search. Every code is in
- * docs/guides/error-codes.md, and a code once shipped keeps its meaning.
+ * A short, stable name for an error the page shows, such as `UB-CONN-401`, for the user to copy into a
+ * report or a search. Every code is in docs/guides/error-codes.md, and a code once shipped keeps its
+ * meaning.
  *
  * A code carries no words from the gateway, no address and no name: only which kind of thing went
  * wrong, and an HTTP status where there is one. On the web the page's link goes through our

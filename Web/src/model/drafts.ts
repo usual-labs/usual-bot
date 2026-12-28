@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Stores/Drafts.swift.
- *
  * What you've typed and not sent, and the quotes you're replying to, for each chat and room, and
  * the messages each chat holds to send once it's back (`threadOutbox.ts`). It never goes to the
  * gateway or our server, so other browsers don't have it: it's this browser's, in localStorage, one

@@ -1,9 +1,8 @@
 /**
- * Port of HermesKit/Chat/TrackedLink.swift: a GitHub pull request or Linear issue a reply links to,
- * which the gateway can look up with the Bot's own GitHub or Linear access (Hermes 1.0's
- * `GET /api/git/github-pr` and `GET /api/linear/issue`). The shapes are the ones Hermes's own
- * desktop app recognises (`apps/desktop/src/lib/github-pr-links.ts`, `linear-issue-links.ts`), so
- * the gateway never answers 400 to one this accepts.
+ * A GitHub pull request or Linear issue a reply links to, which the gateway can look up with the Bot's own
+ * GitHub or Linear access (Hermes 1.0's `GET /api/git/github-pr` and `GET /api/linear/issue`). The shapes
+ * are the ones Hermes's own desktop app recognises (`apps/desktop/src/lib/github-pr-links.ts`,
+ * `linear-issue-links.ts`), so the gateway never answers 400 to one this accepts.
  */
 import { field, str } from '@/gateway/json'
 

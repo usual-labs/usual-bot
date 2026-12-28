@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/ApprovalCard.swift's `ApprovalKeys` and MessageBox.swift's
- * `keysGoToApproval`: while an approval waits above an empty message box, Return and 1 allow it
- * once and 2 doesn't allow it. The wider allows take no key, so a slip never allows more than this
- * once. Only the oldest card waiting takes them, and only by keyboard: a page used by touch has none.
+ * While an approval waits above an empty message box, Return and 1 allow it once and 2 doesn't allow it.
+ * The wider allows take no key, so a slip never allows more than this once. Only the oldest card waiting
+ * takes them, and only by keyboard: a page used by touch has none.
  */
 import type { KeyPress } from '@/features/composer/keys'
 import type { ApprovalChoice } from '@/model/chat/prompts'

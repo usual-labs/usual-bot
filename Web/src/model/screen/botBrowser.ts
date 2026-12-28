@@ -1,4 +1,3 @@
-/** Port of HermesKit/Screen/BotBrowser.swift. */
 import type { GatewayHTTP } from '@/gateway/http'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { local } from '@/lib/storage'

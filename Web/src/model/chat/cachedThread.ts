@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/CachedThread.swift and AgentAlert.swift's type.
- *
  * What the browser keeps of a chat between visits, in the offline copy (IndexedDB). Plain data
  * only: it goes through structured clone. The chat port fills the fields it owns; every field but
  * `unreadCount` is optional, so a copy written by an older page still loads.

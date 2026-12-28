@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI's `SignInPage` (Profile/ConnectorsSection.swift) for the browser: a provider's
- * sign-in page in a tab of its own. The gateway answers with the page's address only after a
- * round trip, by when a browser no longer counts the click and blocks the new tab; so the tab opens
- * blank on the click and goes to the page once it's known, or closes when there's none.
+ * A provider's sign-in page in a tab of its own. The gateway answers with the page's address only after a
+ * round trip, by when a browser no longer counts the click and blocks the new tab; so the tab opens blank
+ * on the click and goes to the page once it's known, or closes when there's none.
  */
 export function openSignInPage(): (url: string | null) => void {
   const tab = typeof window === 'undefined' ? null : window.open('', '_blank')

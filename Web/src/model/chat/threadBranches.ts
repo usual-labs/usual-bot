@@ -1,5 +1,5 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Branches.swift. A mixin of `ChatThread`.
+ * A mixin of `ChatThread`.
  *
  * Which git branches a chat works in, as Hermes 1.0's `session.worktrees` lists them. Hermes says
  * nothing when a helper moves into a new checkout, so the list is read when the chat attaches, when

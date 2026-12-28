@@ -57,9 +57,8 @@ const pluginYaml = (root) => /^version:\s*"?([\d.]+)"?/m.exec(readFileSync(join(
 export function releaseNumbers(root = here, env = process.env) {
   const said = (name) => env[name]?.trim() || null
   const made = madeFor(root)
-  const local = () => /MARKETING_VERSION\s*=\s*([\d.]+)/.exec(readFileSync(join(root, 'Config/Shared.xcconfig'), 'utf8'))?.[1] ?? '0.0.0'
   return {
-    version: said('USUALBOT_VERSION') ?? made?.version ?? local(),
+    version: said('USUALBOT_VERSION') ?? made?.version ?? '0.0.0',
     build: made?.build ?? null,
     plugin: {
       version: said('USUALBOT_PLUGIN_VERSION') ?? made?.plugin.version ?? pluginYaml(root) ?? '0.0.0',

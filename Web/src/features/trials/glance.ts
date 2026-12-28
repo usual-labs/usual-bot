@@ -1,4 +1,7 @@
-/** What the Bots are doing, for the menu bar item, the widget and the ⌥Space panel (HermesKit's `Glance`), and the answers given there. */
+/**
+ * What the Bots are doing, for the menu bar item, the widget and the ⌥Space panel, and the answers given
+ * there.
+ */
 import { chatPreferences } from '@/features/settings/chatPreferences'
 import { contactPath } from '@/features/shell/routes'
 import type { PanelState } from '@/features/trials/desk'

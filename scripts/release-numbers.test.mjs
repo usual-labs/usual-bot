@@ -29,7 +29,6 @@ function repository() {
     return git('rev-parse', 'HEAD')
   }
   git('init', '-q', '-b', 'main')
-  write('Config/Shared.xcconfig', 'MARKETING_VERSION = 0.0.0\n')
   write('.gitignore', 'release-numbers.json\n')
   write(`${plugin}/plugin.yaml`, 'name: usual-bot\nversion: "0.23.0"\n')
   write(`${plugin}/__init__.py`, 'VERSION = "0.23.0"\n')

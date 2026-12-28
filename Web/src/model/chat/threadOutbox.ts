@@ -1,5 +1,5 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Outbox.swift. A mixin of `ChatThread`.
+ * A mixin of `ChatThread`.
  *
  * The outbox: messages written while the gateway can't be reached or the chat is reconnecting.
  * They wait in `queue`, after what waits on the gateway, show at the end of the chat, and go in

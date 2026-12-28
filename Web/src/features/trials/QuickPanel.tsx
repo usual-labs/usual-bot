@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/QuickMessage/QuickMessageView.swift for Usual Bot Desktop's ⌥Space panel: pick a Bot
- * or room, send, and read the answer without leaving what you're doing. Below the message box,
+ * Pick a Bot or room, send, and read the answer without leaving what you're doing. Below the message box,
  * anything waiting on your decision. The window is clear and as tall as the card
  * (Desktop/src/mac/quickPanel.ts); the main window sends, and says what comes back (quickChat.ts).
  */

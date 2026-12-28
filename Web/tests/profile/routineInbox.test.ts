@@ -1,7 +1,4 @@
-/**
- * Port of RoutineInboxTests.swift: routine results filed in the Inbox, read and unread across
- * Bots, and a reply that carries a run on.
- */
+/** Routine results filed in the Inbox, read and unread across Bots, and a reply that carries a run on. */
 import { describe, expect, it } from 'vitest'
 import { GatewayRPCError } from '@/gateway/channel'
 import type { Link } from '@/gateway/link'

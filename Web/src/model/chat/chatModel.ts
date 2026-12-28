@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Chat/ChatModel.swift's values and ChatThread+Usage.swift's `ChatUsage` and
- * `PromptCache`. `ModelProvider`'s limits are the usage port's (`model/usage/planLimit.ts`); a chat
- * adds which models can't take a reasoning level.
+ * `ModelProvider`'s limits are the usage port's (`model/usage/planLimit.ts`); a chat adds which models
+ * can't take a reasoning level.
  */
 import { field, int, isObject, nonBlank, num, str } from '@/gateway/json'
 import { type ModelProvider, parseModelProvider } from '@/model/usage/planLimit'

@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/ModelListPopover.swift: the chat's model list, as a failed reply's Switch
- * Model and the limit notice open it, hung from the button given as `children`; a sheet on a phone.
- * The list loads again as it opens, and a pick that needs a yes or fails asks here. Whether there's
- * a list to open is `ChatThread.modelSwitchUnavailable`.
+ * The chat's model list, as a failed reply's Switch Model and the limit notice open it, hung from the
+ * button given as `children`; a sheet on a phone. The list loads again as it opens, and a pick that needs a
+ * yes or fails asks here. Whether there's a list to open is `ChatThread.modelSwitchUnavailable`.
  */
 import { type ReactElement, useEffect } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'

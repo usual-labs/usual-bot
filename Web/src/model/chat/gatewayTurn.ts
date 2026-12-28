@@ -1,7 +1,4 @@
 /**
- * Port of HermesKit/Chat/GatewayTurn.swift, and `CanonicalProtocol.lastSent` from
- * JSONRPCChannel+Canonical.swift.
- *
  * Turns Hermes starts itself. It stores them as user messages so the model reads them, and marks
  * them with a display kind, but nobody typed them.
  */

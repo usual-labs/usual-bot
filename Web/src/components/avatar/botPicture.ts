@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Avatar/AvatarSnapshot.swift: a Bot's avatar drawn to a PNG, for its notifications
- * (model/notifications/pictures.ts). `AgentAvatar` is the same on the page.
+ * A Bot's avatar drawn to a PNG, for its notifications (model/notifications/pictures.ts). `AgentAvatar` is
+ * the same on the page.
  */
 import { avatarArt } from '@/components/avatar/AgentAvatar'
 import { agentTint, avatarStyle } from '@/components/avatar/avatarStyle'

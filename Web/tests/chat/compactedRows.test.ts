@@ -1,7 +1,7 @@
 /**
- * Port of CompactedRowTests.swift: Hermes 1.0.2 writes the rows a compaction keeps again without
- * their `display_kind`, so history hands them back raw. They read as they did with their kind, and a
- * message you typed or pasted never becomes something else or loses words.
+ * Hermes 1.0.2 writes the rows a compaction keeps again without their `display_kind`, so history hands them
+ * back raw. They read as they did with their kind, and a message you typed or pasted never becomes
+ * something else or loses words.
  */
 import { describe, expect, it } from 'vitest'
 import { footer, lastSentRow, news, resumedNotice, steerClose, steerOpen } from '@/model/chat/gatewayTurn'

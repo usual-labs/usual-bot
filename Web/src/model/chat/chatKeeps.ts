@@ -1,7 +1,6 @@
 /**
- * Port of the pins in HermesKit/Stores/Drafts.swift (`subscript(pins:)`): what this browser keeps
- * beside a chat's draft that Hermes has no place for, the pins of each chat and room
- * (`PinnedMessage`). In localStorage, one entry per gateway, deleted with the gateway's other keeps
+ * What this browser keeps beside a chat's draft that Hermes has no place for, the pins of each chat and
+ * room (`PinnedMessage`). In localStorage, one entry per gateway, deleted with the gateway's other keeps
  * when it signs out. The demo keeps them only while the page is open, as its drafts.
  *
  * Kept apart from `Drafts`, which the message box writes as you type: a pin is written at once.

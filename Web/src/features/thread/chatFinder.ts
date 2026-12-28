@@ -1,9 +1,9 @@
 /**
- * Port of UsualUI/Thread/ChatFinder.swift: finding and jumping within the open chat or room. Find
- * (⌥⌘F on a Mac, Ctrl+Alt+F elsewhere: ⌘F is the browser's), your own messages, a quote's original
- * and back, and the pinned messages. One per pane (`ConversationFrame`). Every jump goes the way a
- * search result's does (`Transcript`'s `target`), so it's shown, kept built and outlined the same
- * way. It reaches only what's loaded, but for a pin, which older messages are loaded to get to.
+ * Finding and jumping within the open chat or room. Find (⌥⌘F on a Mac, Ctrl+Alt+F elsewhere: ⌘F is the
+ * browser's), your own messages, a quote's original and back, and the pinned messages. One per pane
+ * (`ConversationFrame`). Every jump goes the way a search result's does (`Transcript`'s `target`), so it's
+ * shown, kept built and outlined the same way. It reaches only what's loaded, but for a pin, which older
+ * messages are loaded to get to.
  *
  * ChatRail.tsx's rail (Labs, wide pages) and GoToSheet.tsx (a phone) jump through it too.
  */

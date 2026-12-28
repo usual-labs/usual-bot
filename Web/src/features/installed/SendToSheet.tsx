@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Share/SharedItemSheet.swift, and the iPhone's New Message quick action: the Bots
- * and rooms in the sidebar's order, to pick who what you shared goes to, or who to write to.
+ * The Bots and rooms in the sidebar's order, to pick who what you shared goes to, or who to write to.
  * Picking one opens that chat with the text and files in its message box, for you to read and send.
  */
 import { File as FileIcon, Search } from 'lucide-react'

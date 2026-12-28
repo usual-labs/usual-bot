@@ -1,7 +1,4 @@
 /**
- * Port of HermesKit/Stores/AppModel.swift and its extensions (+Link, +Bots' reading side,
- * +ReadState, +Rooms' list), for one gateway.
- *
  * Everything the page knows about the gateway in use: its link, the roster, the chats and rooms,
  * read state, the sidebar's arrangement, drafts and the offline copy. The Mac keeps all of this on
  * its one `AppModel` and empties it when you switch; here `AppModel` makes one `GatewayModel` for
@@ -464,7 +461,7 @@ export class GatewayModel extends Observable {
     if (contact) this.events.emit('alert', { contact, alert })
   }
 
-  // MARK: - Read state (AppModel+ReadState.swift)
+  // MARK: - Read state
 
   /** The Bot Chats whose read state can be shared: Bots with a stored chat and a thread here. */
   get readableChats(): ReadableChat[] {
@@ -493,7 +490,7 @@ export class GatewayModel extends Observable {
     this.events.emit('alertsCleared', contact.id)
   }
 
-  // MARK: - Bots (AppModel+Bots.swift, the reading side; the words and rules are in bots.ts)
+  // MARK: - Bots
 
   /** Why Bots can't be made or changed right now, in words; `null` when they can. */
   get botEditingUnavailable(): string | null {

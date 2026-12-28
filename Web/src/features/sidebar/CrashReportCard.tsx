@@ -1,4 +1,7 @@
-/** Port of UsualUI/Contacts/CrashReportCard.swift: the chat list's offer after a crash, in Usual Bot Desktop. One card, made once: Settings › General › Diagnostics lists each crash after it. */
+/**
+ * The chat list's offer after a crash, in Usual Bot Desktop. One card, made once: Settings › General ›
+ * Diagnostics lists each crash after it.
+ */
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { desktopDiagnostics } from '@/features/settings/desktopDiagnostics'

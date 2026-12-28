@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/AppModel+Bots.swift's `hideBot`, as an adapter beside the sidebar until
- * `GatewayModel` has it: the sidebar's Hide Bot needs it now. Move it to the model when the Bot
- * editing port adds `hideBot`/`showBot` there, and call that instead.
+ * The sidebar's Hide Bot needs it now. Move it to the model when the Bot editing port adds
+ * `hideBot`/`showBot` there, and call that instead.
  *
  * Takes a Bot out of the sidebar on every device, and the official app's too. It keeps working:
  * its routines run, it replies in rooms, and its chat is kept. Its notifications stop, as the push

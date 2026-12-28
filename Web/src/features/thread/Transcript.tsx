@@ -1,7 +1,4 @@
 /**
- * Port of UsualUI/Thread/ConversationScroll.swift, ConversationOpening.swift, EdgeScrim.swift and the
- * conversation half of TranscriptView.swift, for chats and rooms alike.
- *
  * Opens at the first new message, or at the newest, then follows the end until the reader scrolls
  * away; a button then offers the way back, with a count or a dot when more came in. A jump (a search
  * hit, or the message a chat was marked unread from) shows its message instead, highlighted for a

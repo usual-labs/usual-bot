@@ -1,4 +1,4 @@
-/** Port of UsualUI/Profile/SkillsView.swift: the Bot's skills, most used first, each with a switch. Type `/` in the chat to use one. */
+/** The Bot's skills, most used first, each with a switch. Type `/` in the chat to use one. */
 import { useEffect } from 'react'
 import { useModel } from '@/model/observable'
 import { skillOrigin } from '@/model/skills/skill'

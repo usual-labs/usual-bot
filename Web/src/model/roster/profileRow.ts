@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Roster/ProfileRow.swift.
- *
  * One row of `profiles.list`: a Hermes profile plus its "Bot Chat" summary. Reading is lenient
  * field by field, so one odd value never empties the whole roster.
  */

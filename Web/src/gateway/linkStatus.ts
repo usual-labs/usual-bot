@@ -1,7 +1,3 @@
-/**
- * Port of HermesKit/Stores/AppModel+Link.swift (`LinkNote`, `LinkStatus`) and the link's words in
- * UsualUI/Settings/GatewayStatusButton.swift (`statusText`, `emptyListText`, `offersTryAgain`).
- */
 import type { Link } from '@/gateway/link'
 import { thisDevice } from '@/lib/desktop'
 

@@ -1,4 +1,3 @@
-/** Port of UsualUI/Thread/ActivitySummary.swift. */
 import type { LucideIcon } from 'lucide-react'
 import { CircleX, FileText, Globe, Pencil, Search, SquareTerminal, Wrench } from 'lucide-react'
 import type { ToolStep } from '@/model/chat/transcriptItem'

@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Setup/ModelSetup+Demo.swift: the demo's Models and keys, kept in memory. Nous
- * Portal on its free trial and the default, an Anthropic key saved, OpenRouter waiting for one, and
- * the free model offered. A key that doesn't start with `sk-` fails the check. Its pages aren't
- * opened: they're made up.
+ * The demo's Models and keys, kept in memory. Nous Portal on its free trial and the default, an Anthropic
+ * key saved, OpenRouter waiting for one, and the free model offered. A key that doesn't start with `sk-`
+ * fails the check. Its pages aren't opened: they're made up.
  */
 import type { ModelProvider } from '@/model/usage/planLimit'
 import type { ModelAccount, ModelKey, ModelSetup } from '@/model/setup/modelSetup'

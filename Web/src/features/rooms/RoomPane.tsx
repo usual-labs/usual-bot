@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Room/RoomPane.swift: a room, you and several Bots in one conversation. Messages
- * without an @mention go to every Bot; with mentions, only to those named. The shell draws the
- * header (the room's name, which opens `RoomInfoPanel`) above it; the message box is the
- * composer's `RoomComposer`.
+ * A room, you and several Bots in one conversation. Messages without an @mention go to every Bot; with
+ * mentions, only to those named. The shell draws the header (the room's name, which opens `RoomInfoPanel`)
+ * above it; the message box is the composer's `RoomComposer`.
  *
  * The room reads new events while it's on screen: every 2 s, or every 30 s as a backstop where
  * the gateway says when it moves (`RoomThread.pollInterval`). Messages you sent show faded until

@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/BringOver/BringOverFlow.swift's `bringsOver(model:)`, BringOverArrivalSheet.swift
- * and BringOverSection.swift. Mounted once in the shell: Bring Over when asked for
- * (`bringOverRequests`), and "<Names> are here" once an import's Bots arrive. Their routines wait,
- * paused, until you turn them on, and what couldn't come over goes to the main Bot to rebuild.
+ * Mounted once in the shell: Bring Over when asked for (`bringOverRequests`), and "<Names> are here" once
+ * an import's Bots arrive. Their routines wait, paused, until you turn them on, and what couldn't come over
+ * goes to the main Bot to rebuild.
  */
 import { ArrowLeftRight, CheckCircle2, Clock, Download } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'

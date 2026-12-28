@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Contacts/PinnedTiles.swift (with `TileRows`).
- *
  * The pinned chats at the top of the sidebar, as in Grok: a large avatar over the name for each, in
  * centred rows, in the order you put them. A tile shows no preview: the unread count is beside its
  * name (`unreadMarks.ts`), and its rim says whether the Bot needs you or is at work. A tile dragged onto another takes its place (`dropRules.ts`).

@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Diagnostics (`Diagnostics`, `CrashReports`) as Usual Bot Desktop's page sees it:
- * what the app records and keeps on this Mac (Desktop/src/watch/diagnosticsDesk.ts), for Settings,
- * the sidebar's crash card and Help's Mark a Slow Moment. In a browser there's nothing to follow.
+ * What the app records and keeps on this Mac (Desktop/src/watch/diagnosticsDesk.ts), for Settings, the
+ * sidebar's crash card and Help's Mark a Slow Moment. In a browser there's nothing to follow.
  */
 import type { DesktopBridge, DesktopDiagnostics as Kept } from '@shared/desktop'
 import { desktop } from '@/lib/desktop'

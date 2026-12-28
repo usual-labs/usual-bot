@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Search/MessageSearch.swift: what a search looks for, a message that matches it
- * (`MessageHit`), and each chat's messages ready to search (`MessageIndex`).
+ * What a search looks for, a message that matches it (`MessageHit`), and each chat's messages ready to
+ * search (`MessageIndex`).
  */
 import { plainMessage } from '@/model/chat/attachment'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'

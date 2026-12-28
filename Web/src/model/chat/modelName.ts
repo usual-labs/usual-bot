@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Chat/ModelName.swift: a model ID as people say it. `claude-sonnet-5-5` reads
- * "Claude Sonnet 5.5", `openai/gpt-5.1` "GPT-5.1". Only the families below; any other ID shows as it
- * is, minus its vendor folder, since a guess at a name could name the wrong model. An ID with
- * capitals is already a name ("Hermes-4-405B").
+ * A model ID as people say it. `claude-sonnet-5-5` reads "Claude Sonnet 5.5", `openai/gpt-5.1` "GPT-5.1".
+ * Only the families below; any other ID shows as it is, minus its vendor folder, since a guess at a name
+ * could name the wrong model. An ID with capitals is already a name ("Hermes-4-405B").
  */
 export function modelName(id: string): string {
   const short = id.split('/').filter(Boolean).pop() ?? id

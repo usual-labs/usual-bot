@@ -1,8 +1,6 @@
 /**
- * Port of RoomTests.swift's `RoomThreadTests`, `RoomEditingTests` and `RoomAlertTests`, and
- * RoomRoutingTests.swift's `RoomSettingsTests`: a room read, sent to and answered through the real
- * link and canonical channel. The model-level cases (creating with a lead, the room list racing an
- * edit) need the gateway model and aren't here.
+ * A room read, sent to and answered through the real link and canonical channel. The model-level cases
+ * (creating with a lead, the room list racing an edit) need the gateway model and aren't here.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentAlert } from '@/model/chat/cachedThread'

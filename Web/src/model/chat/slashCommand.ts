@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Commands.swift's catalog: `SlashCommand`, what's left out of the
- * menu, and reading `commands.catalog`. Running one is `ChatThread`'s (`threadCommands.ts`).
+ * `SlashCommand`, what's left out of the menu, and reading `commands.catalog`. Running one is
+ * `ChatThread`'s (`threadCommands.ts`).
  */
 import { field, isObject, str } from '@/gateway/json'
 

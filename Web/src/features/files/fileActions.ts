@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Pictures/PictureActions.swift and Files/FileActions: what a file you're looking at
- * can be handed to. Usual Bot Desktop has the Mac's Share menu and Preview; a browser shares where
- * it can, and downloads.
+ * What a file you're looking at can be handed to. Usual Bot Desktop has the Mac's Share menu and Preview; a
+ * browser shares where it can, and downloads.
  */
 import { desktop, isDesktop } from '@/lib/desktop'
 

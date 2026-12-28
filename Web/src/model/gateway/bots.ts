@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Stores/AppModel+Bots.swift's reading side and AppModel+Rooms.swift's
- * `roomEditingUnavailable`: what can be changed now, and which names are taken.
- */
+/** What can be changed now, and which names are taken. */
 import { type Contact, isMainBot, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 

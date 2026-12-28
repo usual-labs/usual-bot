@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Rooms/RoomSettings.swift: who answers a room message, the room's purpose and
- * notes, and a discussion paused at its cap.
- */
+/** Who answers a room message, the room's purpose and notes, and a discussion paused at its cap. */
 import { field, int, nonBlank, str, uuid } from '@/gateway/json'
 
 /**

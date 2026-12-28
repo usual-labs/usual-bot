@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Screen/ScreenView.swift, ScreenCanvasMac.swift and ScreenCanvasPhone.swift.
- *
  * A Bot's computer, live: who's in control along the top, the screen below, scaled to fit. noVNC
  * draws it on the socket the model opened. While you're in control, the mouse and keyboard go to
  * it: ⌘ acts as Control there, since the Bot's desktop is Linux, but ⌘Q and ⌘W stay here. Watching, nothing you do reaches it. On a phone, tap to click and use the bar's
@@ -17,7 +15,7 @@ import { Keysym, keysymFor } from '@/model/screen/keysym'
 import type { BotScreen } from '@/model/screen/botScreen'
 import type { CallThread } from '@/model/voice/callThread'
 
-/** Hermes's tool for the Bot's desktop (HermesKit's `ThreadState.isUsingComputer`). */
+/** Hermes's tool for the Bot's desktop. */
 const isComputerTool = (name: string) => name === 'computer_use'
 
 export function ComputerView({ contact, screen, thread, isOnline, onClose }: { contact: Contact; screen: BotScreen; thread: CallThread | null; isOnline: boolean; onClose?: () => void }) {

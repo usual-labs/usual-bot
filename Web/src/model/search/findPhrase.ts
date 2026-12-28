@@ -1,9 +1,9 @@
 /**
- * Port of HermesKit/Search/FindPhrase.swift: what Find looks for in the open chat or room, the query
- * as one phrase, as a browser's Find does. The characters as typed, ignoring case, accents and
- * width as search across chats does (`fold`), where any run of white space in the query stands for
- * any run in the message, a line break included, and it may start or end inside a word. A blank
- * line ends the phrase. Search across chats (⌘K) keeps its own rule, every word in any order.
+ * What Find looks for in the open chat or room, the query as one phrase, as a browser's Find does. The
+ * characters as typed, ignoring case, accents and width as search across chats does (`fold`), where any run
+ * of white space in the query stands for any run in the message, a line break included, and it may start or
+ * end inside a word. A blank line ends the phrase. Search across chats (⌘K) keeps its own rule, every word
+ * in any order.
  */
 import { foldMapped, MessageSearch, type TextRange } from '@/model/search/messageSearch'
 

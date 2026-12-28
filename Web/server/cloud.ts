@@ -1,7 +1,4 @@
 /**
- * Port of HermesKit/Gateway/CloudMachines.swift's passes and AppModel+Cloud.swift's
- * `addCloudMachine`, on the server, which keeps every sign-in.
- *
  * A Hermes Cloud machine comes through a Hermes this server is already signed in to (Hermes 1.0's
  * `/api/cloud/*`, under that Hermes's default-profile Nous sign-in). It's saved as an ordinary
  * gateway whose tokens are a machine pass (`provider === passProvider`, no refresh token) and whose

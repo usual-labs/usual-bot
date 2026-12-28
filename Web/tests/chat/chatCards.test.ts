@@ -1,5 +1,5 @@
 /**
- * AllowedTests.swift's, PluginCardTests.swift's and ComputerAskTests.swift's cases: answered
+ * Answered
  * approvals folding into a line, the Always-allow list, plugin cards and the Bot's live reactions,
  * and a reply that asks you to do a step on the Bot's computer. Also how an approval card is read
  * and which keys answer it.

@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/TranscriptWindow.swift: the part of a long conversation that's built. Each
- * message in it is laid out, so a chat of a few hundred would open slowly. A conversation opens on
- * its newest 24 items and keeps that page at rest; older ones come only from Load earlier messages,
- * 72 shown rows at a time.
+ * The part of a long conversation that's built. Each message in it is laid out, so a chat of a few hundred
+ * would open slowly. A conversation opens on its newest 24 items and keeps that page at rest; older ones
+ * come only from Load earlier messages, 72 shown rows at a time.
  *
  * A jump to a message far up shows the message and a few either side, apart from the newest ones
  * (`go`), and adds later ones as you scroll down to them.

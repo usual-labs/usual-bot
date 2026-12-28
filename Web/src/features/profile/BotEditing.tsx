@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Profile/BotEditing.swift, DeleteBotSheet.swift and BotPicturePicker.swift: what
- * can be done to a Bot as a whole (Rename…, Change Picture…, Remove Picture, Hide Bot, Delete Bot…),
+ * What can be done to a Bot as a whole (Rename…, Change Picture…, Remove Picture, Hide Bot, Delete Bot…),
  * for the profile's ⋯ menu and the sidebar's.
  *
  * A menu asks for an edit with `askBotEdit`; one `BotEditorHost` on the page asks for what the edit

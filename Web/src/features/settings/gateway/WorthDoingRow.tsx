@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Settings/WorthDoingRow.swift: one thing worth doing on the gateway, with its one
- * button, in Settings › Gateway and You're In. Fix and Update of the Usual Bot plugin draft a message
- * for the main Bot; they don't run Hermes's installer, which is Settings › Plugins'. A Hermes update
- * and a restart ask first, then show how they're getting on in the row. Config problems and plugin
- * updates open their list.
+ * One thing worth doing on the gateway, with its one button, in Settings › Gateway and You're In. Fix and
+ * Update of the Usual Bot plugin draft a message for the main Bot; they don't run Hermes's installer, which
+ * is Settings › Plugins'. A Hermes update and a restart ask first, then show how they're getting on in the
+ * row. Config problems and plugin updates open their list.
  *
  * The Mac's "iPhone can't connect" row isn't here: our server dials the gateway, so every browser
  * reaches it however it's bound.

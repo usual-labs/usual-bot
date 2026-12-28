@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/StopFailedBar.swift.
- *
  * Stop didn't reach Hermes, so the reply runs on. Retry asks again; the bar goes once the reply
  * ends, however it ends.
  */

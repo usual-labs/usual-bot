@@ -1,7 +1,4 @@
 /**
- * Port of HermesKit/Chat/ReplyTime.swift, and the words of UsualUI/Thread/ReplyTimeLine.swift
- * (`ReplyTimeWords`).
- *
  * How long a finished reply took and the steps it went through, as this page watched it run. Only a
  * turn seen from `message.start` to `message.complete` without missing an event gets one: a reply
  * joined halfway, or across a drop, would count only part of its steps. The gateway's `session.info`

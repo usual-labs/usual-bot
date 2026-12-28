@@ -1,7 +1,4 @@
-/**
- * Port of UsualUITests/RichReplyTests.swift (src/features/thread/mathText.ts, jsonTree.ts and
- * tableTools.ts): which `$` is maths, JSON keeping its order, and tables sorting and copying.
- */
+/** Which `$` is maths, JSON keeping its order, and tables sorting and copying. */
 import { describe, expect, it } from 'vitest'
 import { reportedHeight } from '@shared/renderedFrame'
 import { mathSpans, withMath } from '@/features/thread/mathText'

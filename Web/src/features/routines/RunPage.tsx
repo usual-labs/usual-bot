@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/RoutineRunView.swift: one past run, read-only. The conversation of a
- * Bot's run in the chat's bubbles, or what a script-only run printed, which the gateway sends only
- * the start of.
+ * One past run, read-only. The conversation of a Bot's run in the chat's bubbles, or what a script-only run
+ * printed, which the gateway sends only the start of.
  */
 import { LoaderCircle } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'

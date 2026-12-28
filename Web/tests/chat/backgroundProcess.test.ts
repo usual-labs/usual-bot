@@ -1,7 +1,4 @@
-/**
- * Port of ProcessesTests.swift and SimpleViewTests.swift's working line: background commands as the
- * bar above the message box and the sidebar read them, and Stop.
- */
+/** Background commands as the bar above the message box and the sidebar read them, and Stop. */
 import { afterEach, describe, expect, it } from 'vitest'
 import { parseProcesses, processesSummary, processRunTime, processTail, sameProcesses } from '@/model/chat/backgroundProcess'
 import { previewText } from '@/features/sidebar/speech'

@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Settings/VoiceSettings.swift: one voice and one speech-to-text for every Bot, the
- * call engine, and the voice this browser reads aloud with.
+ * One voice and one speech-to-text for every Bot, the call engine, and the voice this browser reads aloud
+ * with.
  *
  * A browser has no speech recognizer of its own (docs/agents/web.md › Not on the web), so there it
  * has no On-device choice for dictation or calls: both go through the gateway, and the page says

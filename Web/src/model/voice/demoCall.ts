@@ -1,8 +1,5 @@
 /**
- * Port of UsualUI/Call/VoiceCall.swift, the on-device call the Mac's demo uses.
- *
- * The demo's call, standing in for UsualUI/Call/GatewayCall.swift as the Mac demo's on-device call
- * does: no microphone and no gateway. You "say" a question, the Bot thinks and answers in the
+ * The demo's call: no microphone and no gateway. You "say" a question, the Bot thinks and answers in the
  * browser's voice (or silently where it has none), then listens again, so every state of the call
  * panel shows without a real gateway.
  */

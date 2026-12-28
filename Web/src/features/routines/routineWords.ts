@@ -1,8 +1,4 @@
-/**
- * Port of UsualUI/Profile/RoutineRunRow.swift's `RoutineDescriptions` and RoutinesView.swift's
- * `RoutineStatus`: routine facts in words, shared by the detail, the editor, the runs and the
- * Routines page.
- */
+/** Routine facts in words, shared by the detail, the editor, the runs and the Routines page. */
 import { deviceZone, otherClock } from '@/model/routines/clock'
 import { deliveryOf, deliveryPlaces, isOneOff, type Routine } from '@/model/routines/routine'
 import { type RoutineRun, runDuration } from '@/model/routines/run'

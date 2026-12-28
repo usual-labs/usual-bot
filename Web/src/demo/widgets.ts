@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/Demo+Widget.swift and Demo.swift's `chart()`: the demo's two inline
- * widgets (Ops's disk bars, Atlas's pricing) and Ops's CPU chart, drawn in this browser when first
- * asked for. All made up.
+ * The demo's two inline widgets (Ops's disk bars, Atlas's pricing) and Ops's CPU chart, drawn in this
+ * browser when first asked for. All made up.
  */
 import { registerDemoFile } from '@/features/files/fileSource'
 import { chartPath, diskPath, pricingPath } from '@/demo/chatScenes'

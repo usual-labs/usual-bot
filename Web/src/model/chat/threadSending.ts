@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Chat/ChatThread.swift's actions: sending, attachments, steering, stopping and
- * reactions. A mixin of `ChatThread`.
- */
+/** Sending, attachments, steering, stopping and reactions. A mixin of `ChatThread`. */
 import { InvalidResponse } from '@/gateway/channel'
 import { describeError } from '@/gateway/errors'
 import { field, int, str, uuid } from '@/gateway/json'

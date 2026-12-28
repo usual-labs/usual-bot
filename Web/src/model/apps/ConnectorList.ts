@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Apps/ConnectorList.swift.
- *
  * The apps a Bot can connect through the Nous Portal (Hermes's hosted connectors, such as Gmail or
  * Slack), apart from its MCP servers. The accounts belong to the Nous Portal sign-in of the Bot's
  * profile, and the Bot uses them through Hermes's own tools. Everything goes through the socket's

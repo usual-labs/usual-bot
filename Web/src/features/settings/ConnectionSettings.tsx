@@ -1,10 +1,9 @@
 /**
- * Port of UsualUI/Settings/GatewaySettings.swift, Settings › Gateway: the checkup (the gateway's
- * name and one line about it, what works, what's worth doing), its Hermes Cloud machines, then, as
- * SettingsView.swift's `connection` had it: the gateways to switch between and
- * Add Gateway (the Mac's; on a phone they head the Settings list, as on iPhone), then the gateway
- * in use: its name, whether it notifies this browser, its address, status, Hermes version and who
- * you're signed in as, and Sign Out.
+ * The checkup (the gateway's name and one line about it, what works, what's worth doing), its Hermes Cloud
+ * machines, then the gateways to switch between and Add
+ * Gateway (the Mac's; on a phone they head the Settings list, as on iPhone), then the gateway in use: its
+ * name, whether it notifies this browser, its address, status, Hermes version and who you're signed in as,
+ * and Sign Out.
  *
  * On the web the name is the deployment's, kept on our server for every browser; notifications
  * stay this browser's (Storage in docs/agents/web.md).

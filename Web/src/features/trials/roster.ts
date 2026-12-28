@@ -1,7 +1,7 @@
 /**
- * Who there is to message, for what macOS shows of the app outside it (HermesKit's `ShareTargets`
- * and `GlanceStore`): the Share menu's list, Shortcuts' choices and the widget's pictures. An
- * extension can't reach the gateway or draw a Bot, so the app leaves both in the folder they share.
+ * Who there is to message, for what macOS shows of the app outside it: the Share menu's list, Shortcuts'
+ * choices and the widget's pictures. An extension can't reach the gateway or draw a Bot, so the app leaves
+ * both in the folder they share.
  */
 import { agentTint } from '@/components/avatar/avatarStyle'
 import { drawBotPicture } from '@/components/avatar/botPicture'

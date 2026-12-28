@@ -1,6 +1,6 @@
 /**
- * Port of ComposerBarTests.swift: the bars above the message box, in their order on a phone and in
- * a wide window, and what the empty box says.
+ * The bars above the message box, in their order on a phone and in a wide window, and what the empty box
+ * says.
  */
 import { describe, expect, it } from 'vitest'
 import { orderedBars } from '@/features/composer/ComposerBars'

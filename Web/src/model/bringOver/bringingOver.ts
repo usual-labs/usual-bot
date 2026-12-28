@@ -1,9 +1,8 @@
 /**
- * Port of HermesKit/Stores/AppModel+BringOver.swift: bringing Bots over from another bot. Hermes's
- * importer (`hermes migrate`) has no Webapp route and no preview a program can read (`--dry-run`
- * prints text, `--yes` applies), so the main Bot, the `default` profile, runs it in its chat, where
- * you see each command and approve it. For Grok Bot the app reads the export files itself for the
- * preview, and sends them with the message.
+ * Bringing Bots over from another bot. Hermes's importer (`hermes migrate`) has no Webapp route and no
+ * preview a program can read (`--dry-run` prints text, `--yes` applies), so the main Bot, the `default`
+ * profile, runs it in its chat, where you see each command and approve it. For Grok Bot the app reads the
+ * export files itself for the preview, and sends them with the message.
  *
  * A Grok Bot import is kept, in this browser, until its Bots are here and you've seen them.
  */

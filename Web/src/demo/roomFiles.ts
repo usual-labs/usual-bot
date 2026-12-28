@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Stores/Demo+RoomFiles.swift: the files you sent the demo room, a picture drawn
- * here and a short checklist. Made up.
- */
+/** The files you sent the demo room, a picture drawn here and a short checklist. Made up. */
 import { keepRoomFile } from '@/model/rooms/roomFiles'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 

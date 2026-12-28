@@ -1,8 +1,6 @@
 /**
- * Port of the shared parts of UsualUI/Profile/ProfilePanel.swift (`ProfileForm`,
- * `ProfileSectionHeader`, `ProfileLoading`, `ProfileFailure`): a profile page is a column of
- * grouped cards, each under a small grey title with the page's main action (New Routine, New App)
- * as a bare icon at its end.
+ * A profile page is a column of grouped cards, each under a small grey title with the page's main action
+ * (New Routine, New App) as a bare icon at its end.
  */
 import { LoaderCircle, type LucideIcon } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'

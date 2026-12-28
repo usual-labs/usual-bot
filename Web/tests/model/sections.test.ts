@@ -1,4 +1,3 @@
-/** Port of HermesKitTests/SectionTests.swift (the sidebar's sections and pins). */
 import { describe, expect, it } from 'vitest'
 import { type Contact, makeContact } from '@/model/contact'
 import type { ContactPlacement } from '@/model/roster/botMetaWrite'

@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Gateway/CloudMachines.swift and HermesKit/Stores/AppModel+Cloud.swift, for the
- * page: the Hermes Cloud machines a Hermes lists, for Settings › Gateway and Add Gateway.
+ * The Hermes Cloud machines a Hermes lists, for Settings › Gateway and Add Gateway.
  *
  * Read through that Hermes's own routes (`hermes_cli/web_routers/cloud.py`), which run under its
  * main Bot's Nous sign-in. Reading the list never wakes a machine: only Start does, and only when

@@ -1,8 +1,6 @@
 /**
- * Port of the demo parts of HermesKit/Chat: Demo.swift's `playDemoReply`, ChatThread.swift's
- * `sendDemo` and `sample`, ChatThread+Queue.swift's `startNextDemoQueued`, ChatThread+Goal.swift's
- * demo goal, ChatThread+Widgets.swift's `playDemoWidgetTurn`, ChatThread+Connections.swift's demo
- * sign-in, and its older messages. A mixin of `ChatThread`.
+ * The demo's half of a chat: scripted replies, the queue, a goal, a widget, a sign-in and older messages. A
+ * mixin of `ChatThread`.
  *
  * The demo never connects: a chat answers what you send with a scripted reply, played as the
  * gateway's events would arrive.

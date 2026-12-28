@@ -1,4 +1,4 @@
-/** The offline copy (OfflineCache.swift's tests' ground): IndexedDB through fake-indexeddb. */
+/** The offline copy: IndexedDB through fake-indexeddb. */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeContact } from '@/model/contact'

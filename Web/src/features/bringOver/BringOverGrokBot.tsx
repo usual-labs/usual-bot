@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/BringOver/BringOverGrokBot.swift: Grok Bot keeps everything in its cloud account
- * and has no export button, so each Bot packs itself up when asked, in Hermes's own words. You add
- * the files it writes, picked or dropped; the page reads them, and shows what they bring over
- * before anything is sent or written.
+ * Grok Bot keeps everything in its cloud account and has no export button, so each Bot packs itself up when
+ * asked, in Hermes's own words. You add the files it writes, picked or dropped; the page reads them, and
+ * shows what they bring over before anything is sent or written.
  */
 import { AlertTriangle, Clock, Lock, Plus, Sparkles, Undo2, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'

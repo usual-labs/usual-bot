@@ -1,7 +1,7 @@
 /**
- * What a link to a pull request or an issue is now (UsualUI/Thread/InlineLinkLookup.swift), and how
- * its state is drawn (`TrackedLinkChip.symbol`, `color`). Asked of the Bot's own Hermes, only once
- * the link is in sight, and again when the connection comes back.
+ * What a link to a pull request or an issue is now, and how its state is drawn (`TrackedLinkChip.symbol`,
+ * `color`). Asked of the Bot's own Hermes, only once the link is in sight, and again when the connection
+ * comes back.
  */
 import { Circle, CircleCheck, CircleDashed, CircleDot, CircleX, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, Globe } from 'lucide-react'
 import { createContext, type RefObject, useContext, useEffect, useState } from 'react'

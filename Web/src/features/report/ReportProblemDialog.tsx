@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Report/ReportProblemView.swift: a short form that shows everything a report
- * sends, and sends nothing until you choose: Save (a download), Copy, or a GitHub issue opened in a
- * new tab for you to read and submit. There's no upload.
+ * A short form that shows everything a report sends, and sends nothing until you choose: Save (a download),
+ * Copy, or a GitHub issue opened in a new tab for you to read and submit. There's no upload.
  *
  * Usual Bot Desktop offers a picture of its window, and Share. A browser has neither: a page can't
  * picture itself without asking for the screen.

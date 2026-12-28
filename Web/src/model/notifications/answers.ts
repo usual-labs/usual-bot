@@ -1,10 +1,9 @@
 /**
- * Port of HermesKit/Push/NotificationActions.swift, ChatThread+Notifications.swift and
- * AppModel+NotificationActions.swift: answering a Bot from its notification, without opening the
- * chat. Allow once and Don't allow on an approval, and a question's choices, as the notification's
- * buttons where the browser has them (`Notification.maxActions`: Chromium shows 2, Safari and
- * Firefox none). sw.js offers them and hands the one you pick to a tab of this site, opening one
- * if none is; the tab answers in the chat, as the card there would.
+ * Answering a Bot from its notification, without opening the chat. Allow once and Don't allow on an
+ * approval, and a question's choices, as the notification's buttons where the browser has them
+ * (`Notification.maxActions`: Chromium shows 2, Safari and Firefox none). sw.js offers them and hands the
+ * one you pick to a tab of this site, opening one if none is; the tab answers in the chat, as the card
+ * there would.
  *
  * Browsers have no typed reply on a notification (nothing like the apps' text field), so there Reply
  * on a message and a question's typed answer open the chat instead. Usual Bot Desktop's have one, and

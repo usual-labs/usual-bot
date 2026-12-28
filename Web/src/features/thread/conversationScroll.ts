@@ -1,7 +1,6 @@
 /**
- * Port of the parts of UsualUI/Thread/ConversationViewport.swift (`ConversationScrollState`) and
- * RowAnchor a page needs: open at the newest message and follow it until the reader scrolls away;
- * away from it, what's at the top stays where it is while what's above it comes in or grows.
+ * Open at the newest message and follow it until the reader scrolls away; away from it, what's at the top
+ * stays where it is while what's above it comes in or grows.
  *
  * `EndFollower` decides from numbers alone; `ConversationScroller` reads them from the page.
  */

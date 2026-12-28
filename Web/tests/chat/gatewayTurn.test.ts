@@ -1,6 +1,6 @@
 /**
- * Port of GatewayTurnTests.swift, and of SidebarPreviewTests.swift's words: turns Hermes starts
- * itself are stored as user messages and must not read as yours, in the chat or in its row.
+ * Turns Hermes starts itself are stored as user messages and must not read as yours, in the chat or in its
+ * row.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describe, expect, it } from 'vitest'

@@ -1,8 +1,4 @@
-/**
- * Port of HermesKit/Stores/AppModel+Routines.swift (`RoutineGroup`, `routineGroups`, `ordered`) and
- * RoutineWeekView's `days` in UsualUI/Routines/AllRoutinesView.swift: every Bot's routines, as
- * the Routines page groups and orders them.
- */
+/** Every Bot's routines, as the Routines page groups and orders them. */
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'

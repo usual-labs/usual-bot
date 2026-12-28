@@ -1,5 +1,5 @@
 // Makes the web pages the app shows inside itself into files Metro can take, as text: GPT-Live's call,
-// from the SwiftUI app's own page, and a Bot's computer, drawn by noVNC. Also this build's numbers. Run by `pnpm install`
+// from Web/artwork, and a Bot's computer, drawn by noVNC. Also this build's numbers. Run by `pnpm install`
 // and before a publish; what it makes isn't committed.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -7,7 +7,7 @@ import { buildSync } from 'esbuild'
 import { releaseNumbers } from '../../scripts/release-numbers.mjs'
 
 const here = join(import.meta.dirname, '..')
-const resources = join(here, '..', 'Packages/UsualUI/Sources/UsualUI/Resources')
+const resources = join(here, '..', 'Web/artwork')
 const made = join(here, 'src/pages/made')
 mkdirSync(made, { recursive: true })
 

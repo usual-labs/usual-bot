@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/TableCard.swift and TableTools.swift: a reply's table on a card of its own,
- * with Copy Table and Expand at its top right. A click on a column's name sorts by it. Streamdown
- * draws the cells; the sort reorders its rows. Expanded it's TableViewer.tsx.
+ * A reply's table on a card of its own, with Copy Table and Expand at its top right. A click on a column's
+ * name sorts by it. Streamdown draws the cells; the sort reorders its rows. Expanded it's TableViewer.tsx.
  */
 import { ArrowDown, ArrowUp, Check, Copy, Maximize2 } from 'lucide-react'
 import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode, useContext, useEffect, useState } from 'react'

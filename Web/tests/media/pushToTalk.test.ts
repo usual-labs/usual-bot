@@ -1,4 +1,3 @@
-/** Port of UsualTests/PushToTalkTests.swift's sending cases, on the demo app with a fake microphone and gateway speech-to-text. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppInfo } from '@shared/api'
 import { createDemoApp } from '@/demo'

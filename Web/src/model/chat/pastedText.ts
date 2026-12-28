@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/PastedText.swift's `PastedText`.
- *
  * A long paste goes as a text file rather than into the box, where it would bury what you write
  * around it. The Bot still reads all of it: Hermes puts a text file's contents in the message, or
  * for a very long one says where it is to read.

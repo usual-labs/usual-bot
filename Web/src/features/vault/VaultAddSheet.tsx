@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Profile/VaultAddSheet.swift and `VaultUnlockSheet` in VaultView.swift: adding a
- * login, card or address to the Bot's vault, or changing a saved one, and unlocking a password
- * manager. What's typed lives only in the sheet, and goes when it's saved or closed. Editing starts
- * from what the list shows, never a stored secret: a secret field left empty keeps the saved value.
+ * Adding a login, card or address to the Bot's vault, or changing a saved one, and unlocking a password
+ * manager. What's typed lives only in the sheet, and goes when it's saved or closed. Editing starts from
+ * what the list shows, never a stored secret: a secret field left empty keeps the saved value.
  */
 import { useState } from 'react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'

@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/AppModel+Shared.swift's `deliverShared`: sends what the Share menu
- * addressed, with the app where it is. What can't go in two minutes waits in that chat's message box,
- * and one whose chat is gone asks for another, each with the app brought forward.
+ * Sends what the Share menu addressed, with the app where it is. What can't go in two minutes waits in that
+ * chat's message box, and one whose chat is gone asks for another, each with the app brought forward.
  */
 import { toast } from 'sonner'
 import { attachmentsFrom } from '@/features/composer/attachments'

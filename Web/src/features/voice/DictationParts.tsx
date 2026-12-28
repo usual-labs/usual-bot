@@ -1,8 +1,4 @@
 /**
- * Port of UsualUI/Thread/DictationControls.swift (`MicButton`, `DictationCancelButton`,
- * `DictationWaveform`), DictationBar.swift's `DictationStatus` and Dictation.swift's
- * `DictationProblem`.
- *
  * While you dictate, ✕ takes `+`'s place and Stop the mic's, and Send stays: it stops and sends
  * what you said. A wide page says how long and how loud beside Stop; a phone fills the row with it.
  */

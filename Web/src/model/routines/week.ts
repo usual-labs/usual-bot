@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Routines/RoutineWeek.swift: when routines run over the coming days, for the
- * Routines page's Week. Worked out here from each schedule, as Hermes would: a cron expression on
- * the routine's clock, an interval from its next run, a one-off at its next run. A schedule this
- * can't read shows only its next run.
+ * When routines run over the coming days, for the Routines page's Week. Worked out here from each schedule,
+ * as Hermes would: a cron expression on the routine's clock, an interval from its next run, a one-off at
+ * its next run. A schedule this can't read shows only its next run.
  *
  * Swift has `Calendar`; here a clock turns wall-clock dates into times and back (`wallClock`).
  */

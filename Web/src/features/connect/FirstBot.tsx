@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Profile/FirstBotView.swift, StarterChips.swift and Connect/FirstBotSheet.swift:
- * "What should it help with?", a new user's first Bot in one tap. Picking what it's for fills in a
- * name, a drawn picture and a role (`botStarters`); Edit changes any of them, and Create makes the
- * Bot as New Bot does, then opens its chat. Not Now is for those who'd rather look around first.
- * When Hermes says it has no model that works, how it should reply comes first (`PowerHermes`).
+ * "What should it help with?", a new user's first Bot in one tap. Picking what it's for fills in a name, a
+ * drawn picture and a role (`botStarters`); Edit changes any of them, and Create makes the Bot as New Bot
+ * does, then opens its chat. Not Now is for those who'd rather look around first. When Hermes says it has
+ * no model that works, how it should reply comes first (`PowerHermes`).
  */
 import { useEffect, useId, useState } from 'react'
 import { AgentAvatar, avatarArt } from '@/components/avatar/AgentAvatar'

@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/BotTalk.swift and the value in BotDeliveries.swift.
- *
  * Bots talking to each other with Hermes's `message_agent` (`tools/bot_mode_dm.py`): the message a
  * chat's Bot sent (`BotAsk`), what came back (`BotAnswer`), the exchange another Bot's message
  * started here (`BotExchange`), and Hermes's record of messages still unanswered (`BotDelivery`).
@@ -224,7 +222,7 @@ export function exchangeSummary(exchange: BotExchange, running: boolean): string
   return exchange.isNote ? `Note from ${exchange.from}` : `Talked with ${exchange.from}`
 }
 
-// MARK: - Deliveries (BotDeliveries.swift)
+// MARK: - Deliveries
 
 /**
  * A message this chat's Bot sent another Bot on the same gateway that hasn't been answered yet, as

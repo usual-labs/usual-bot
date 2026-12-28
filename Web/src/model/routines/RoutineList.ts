@@ -1,4 +1,3 @@
-/** Port of HermesKit/Routines/RoutineList.swift. */
 import { ApiFailure } from '@/api'
 import { describeError, isTimeout } from '@/gateway/errors'
 import { Observable } from '@/model/observable'

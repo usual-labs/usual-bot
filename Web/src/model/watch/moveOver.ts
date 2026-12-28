@@ -1,8 +1,7 @@
 /**
- * Trial 14's rehearsal: turns what the Mac app keeps (HermesKit's `GatewayList` and `Drafts`,
- * UserDefaults) into what this client keeps (`state.json` on the server's side, localStorage on the
- * page's). It only works on what it's given: nothing here opens the Mac app's files, and the app
- * has only made-up ones to give it (`moveOverSample.ts`).
+ * Trial 14's rehearsal: turns what the Mac app keeps into what this client keeps (`state.json` on the
+ * server's side, localStorage on the page's). It only works on what it's given: nothing here opens the Mac
+ * app's files, and the app has only made-up ones to give it (`moveOverSample.ts`).
  *
  * On the Mac, sign-ins don't move. They're in the Keychain under the Mac app's own bundle ID, and
  * another app can't read them: each gateway comes over signed out, and asks you to sign in once. An

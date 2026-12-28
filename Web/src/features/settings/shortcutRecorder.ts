@@ -1,4 +1,4 @@
-/** Port of App/macOS/DesktopSettings.swift's `RecorderButton.record`: a key press as a shortcut for any app. */
+/** A key press as a shortcut for any app. */
 import type { DesktopQuickKeyChange } from '@shared/desktopTrials'
 
 export interface PressedKey {

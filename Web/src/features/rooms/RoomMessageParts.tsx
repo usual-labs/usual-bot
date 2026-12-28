@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Room/RoomMessageParts.swift: what a member's reply answers, as a quote over it,
- * and the files that came with a room message, as tiles. Images show a small copy and open in the
- * picture viewer; any other file opens in the file viewer once it's read from the gateway
- * (`groups.attachment.download`).
+ * What a member's reply answers, as a quote over it, and the files that came with a room message, as tiles.
+ * Images show a small copy and open in the picture viewer; any other file opens in the file viewer once
+ * it's read from the gateway (`groups.attachment.download`).
  */
 import { FileText, ImageIcon, LoaderCircle, Reply } from 'lucide-react'
 import { useState } from 'react'

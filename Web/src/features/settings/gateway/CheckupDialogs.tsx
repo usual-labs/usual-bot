@@ -1,8 +1,8 @@
 /**
- * Port of UsualUI/Settings/CheckupSheets.swift: behind Settings › Gateway's "plugin updates" and
- * "config problems" rows. Each plugin with an update, in its Bot, with Update, and Update All when
- * there's more than one; a plugin Hermes won't update says why and offers Ask Hermes. Config
- * problems are grouped by Bot, each with Ask Hermes to Fix. Ask Hermes opens once the list closes.
+ * Behind Settings › Gateway's "plugin updates" and "config problems" rows. Each plugin with an update, in
+ * its Bot, with Update, and Update All when there's more than one; a plugin Hermes won't update says why
+ * and offers Ask Hermes. Config problems are grouped by Bot, each with Ask Hermes to Fix. Ask Hermes opens
+ * once the list closes.
  */
 import { CircleX, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useState } from 'react'

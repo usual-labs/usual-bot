@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Profile/BackUpSection.swift: Back Up in a Bot's profile. Hermes packs the Bot
- * into one file and the browser downloads it. Shown only where the gateway can (Hermes 1.0).
+ * Back Up in a Bot's profile. Hermes packs the Bot into one file and the browser downloads it. Shown only
+ * where the gateway can (Hermes 1.0).
  */
 import { LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'

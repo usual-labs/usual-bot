@@ -1,8 +1,8 @@
 /**
- * Port of HermesKit/Push/PushSettings.swift for a browser: how the gateway reaches this browser
- * when no tab of it is in front. The `usual-bot` plugin (0.21.0 and later) sends Web Push itself,
- * encrypted for this browser and signed with the gateway's own key, straight to the browser's push
- * service; Usual's relay isn't involved (Integrations/usual-bot/README.md › Push to a browser).
+ * How the gateway reaches this browser when no tab of it is in front. The `usual-bot` plugin (0.21.0 and
+ * later) sends Web Push itself, encrypted for this browser and signed with the gateway's own key, straight
+ * to the browser's push service; Usual's relay isn't involved (Integrations/usual-bot/README.md › Push to a
+ * browser).
  *
  * Each browser is a device: its ID is made once per browser and gateway (`NotificationChoices`),
  * and every load sends the gateway its subscription and choices again, as browsers renew

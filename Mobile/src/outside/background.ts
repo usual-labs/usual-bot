@@ -1,7 +1,7 @@
 /**
- * The app off screen (`App/BackgroundCheckIn.swift`). iOS lets it go on for half a minute after you
- * leave: the link stays a while, so a quick look elsewhere doesn't cost a new connection, or until the
- * reply under way ends. After that it runs only when iOS wakes it: now and then by itself, or for a push.
+ * The app off screen. iOS lets it go on for half a minute after you leave: the link stays a while, so a
+ * quick look elsewhere doesn't cost a new connection, or until the reply under way ends. After that it runs
+ * only when iOS wakes it: now and then by itself, or for a push.
  */
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'

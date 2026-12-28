@@ -1,6 +1,5 @@
 /**
- * The device voice and language of UsualUI/Settings/VoiceSettings.swift and UsualUI/Call/CallPanels.swift,
- * in Usual Bot Desktop: the Mac's own voices, and the languages its speech recognition knows.
+ * The device's voice and language: the Mac's own voices, and the languages its speech recognition knows.
  */
 import { useEffect } from 'react'
 import { SettingsPicker } from '@/features/voice/SettingsParts'

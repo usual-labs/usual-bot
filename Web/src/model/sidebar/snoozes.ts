@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Stores/ChatSnoozes.swift and AppModel+Snoozes.swift.
- *
  * Chats put away until later. A snoozed chat leaves the sidebar's sections for a Snoozed list at
  * the end, and comes back, at the top, when its time is up or when it needs you. Snoozes stay in
  * this browser, as the Mac keeps them on the device: Hermes has nowhere to keep one, and the

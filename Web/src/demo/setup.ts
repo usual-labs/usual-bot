@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Stores/Demo+AskHermes.swift and Demo.swift's `modelSetup.showDemo`: the demo's
- * Models and keys (`showModelSetupDemo`) and the Home main Bot's answer to Ask Hermes's "Connect
+ * The demo's Models and keys (`showModelSetupDemo`) and the Home main Bot's answer to Ask Hermes's "Connect
  * email".
  *
  * Query switches: `?demo-no-model` (Hermes can't reply: Models and keys says why), and

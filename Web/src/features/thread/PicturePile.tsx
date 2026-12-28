@@ -1,4 +1,6 @@
-/** Port of UsualUI/Thread/PicturePile.swift: pictures that came together, as one fanned pile. It opens on the first, with the pile's others after it. */
+/**
+ * Pictures that came together, as one fanned pile. It opens on the first, with the pile's others after it.
+ */
 import { Images, LoaderCircle } from "lucide-react";
 import type { CSSProperties } from "react";
 import { type ChatPicture, useChatPicture } from "@/features/thread/chatPicture";

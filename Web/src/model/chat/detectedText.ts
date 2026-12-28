@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Library/TextDetectors.swift and UsualUI/Thread/DetectedText.swift's
- * `DetectedItem` and DetectedCalendar.swift's `DetectedEvent`: the dates, street addresses, phone
- * numbers and file paths a message's words hold, which a click acts on (DetectedWords.tsx).
+ * The dates, street addresses, phone numbers and file paths a message's words hold, which a click acts on
+ * (DetectedWords.tsx).
  *
  * The Mac asks NSDataDetector, which a browser doesn't have. Here dates and times are English
  * ("next Thursday at 10:00 AM", "Dec 14", "2026-12-14", "tomorrow at 3pm", "14:30"), addresses

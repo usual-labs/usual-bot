@@ -1,6 +1,6 @@
 /**
- * Port of OutboxTests.swift: messages written while the chat couldn't reach the gateway wait at the
- * end of the chat, go in order once it's back, and say "Not sent" when the gateway turns one down.
+ * Messages written while the chat couldn't reach the gateway wait at the end of the chat, go in order once
+ * it's back, and say "Not sent" when the gateway turns one down.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { GatewayRPCError } from '@/gateway/channel'

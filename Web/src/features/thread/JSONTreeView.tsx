@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Thread/JSONTree.swift's `JSONTreeView`: a JSON code block as a tree, a row per key
- * or item, containers opening and closing with a click. Starts with the top two levels open.
+ * A JSON code block as a tree, a row per key or item, containers opening and closing with a click. Starts
+ * with the top two levels open.
  */
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'

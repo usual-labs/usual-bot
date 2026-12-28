@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Call/LiveCall.swift: a call through GPT-Live, whose sound a hidden web page has,
- * the one today's app uses (`live-call.html`). The page never sees the gateway: this asks for the
- * session, hands over what the voice delegates, and gives it the Bot's reply to say.
+ * A call through GPT-Live, whose sound a hidden web page has, the one today's app uses (`live-call.html`).
+ * The page never sees the gateway: this asks for the session, hands over what the voice delegates, and
+ * gives it the Bot's reply to say.
  */
 import { AppState } from 'react-native'
 import { describeError } from '@/gateway/errors'

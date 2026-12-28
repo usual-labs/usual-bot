@@ -1,9 +1,8 @@
 /**
- * Port of HermesKit/Apps/MCPServer.swift's `MCPToolFilter` and `MCPTool.Effect`, and
- * MCPServerList+Tools.swift: which of an app's tools the Bot gets, switched one at a time through
- * Hermes 1.0's `PUT /api/mcp/servers/{name}/tools`. The change is saved to the server's `tools`
- * setting (a plugin's server keeps it under `plugins.mcp_tools`) and, like the app's own switch,
- * reaches running chats when they're applied.
+ * Which of an app's tools the Bot gets, switched one at a time through Hermes 1.0's `PUT
+ * /api/mcp/servers/{name}/tools`. The change is saved to the server's `tools` setting (a plugin's server
+ * keeps it under `plugins.mcp_tools`) and, like the app's own switch, reaches running chats when they're
+ * applied.
  */
 import { describeError } from '@/gateway/errors'
 import { GatewayHTTPFailure } from '@/gateway/http'

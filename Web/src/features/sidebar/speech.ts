@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Contacts/SidebarSpeech.swift and `ContactRow.stamp`.
- *
  * What screen readers say for the sidebar. A row's dot, count and moving avatar are each one fact,
  * so they're spoken as words rather than left to whatever the row's parts add up to.
  */

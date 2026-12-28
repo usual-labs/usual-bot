@@ -1,4 +1,4 @@
-/** Port of UsualUI/QuickMessage/WaitingOnYou.swift, in the ⌥Space panel: what waits on you, answered there or in its chat. */
+/** What waits on you, answered there or in its chat. */
 import { Button } from '@/components/ui/button'
 import type { DesktopWaitingAnswer, DesktopWaitingRow } from '@shared/desktopTrials'
 

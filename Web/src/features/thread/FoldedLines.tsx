@@ -1,8 +1,4 @@
-/**
- * Port of UsualUI/Thread/LiveCards.swift (`FoldedRow`, `ProgressLines`, `TodoLine`, `HelperLine`),
- * (the helpers' line is HelperRows.tsx's), TranscriptView.swift's `ActivityLine`, `StepRow`, `NoticeLine` and `CommandOutput`, Bubbles.swift's
- * `WorkingRow`, ReplyTimeLine.swift's `ReplyElapsed` and ResultLine.swift's `ReportPeek`: the quiet lines between messages.
- */
+/** The quiet lines between messages. */
 import { ChevronRight, Circle, CircleCheck, CircleDashed, ListChecks, LoaderCircle, type LucideIcon } from 'lucide-react'
 import { createContext, type ReactNode, useContext, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'

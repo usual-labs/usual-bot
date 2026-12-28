@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Settings/FreeModelSection.swift and Connect/PowerHermesView.swift: Nous's free
- * model when Hermes offers it, whether it's in use, and Use Free Model, which asks first; and "How
- * should Hermes reply?", the step "I'm new" shows first when Hermes has no model that works.
+ * Nous's free model when Hermes offers it, whether it's in use, and Use Free Model, which asks first; and
+ * "How should Hermes reply?", the step "I'm new" shows first when Hermes has no model that works.
  *
  * Usual Bot never claims the free model: Hermes does that only from its own Desktop app or
  * `hermes setup` (decisions.md › What powers Hermes). A browser check Nous asks for opens in a new

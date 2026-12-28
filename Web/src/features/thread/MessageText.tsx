@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Thread/MessageText.swift, Markdown.swift's `MarkdownView`, RichText.swift,
- * MarkdownTable.swift and Links.swift: a message's words as they read.
+ * A message's words as they read.
  *
  * A reply's Markdown goes to Streamdown, drawn with the app's own pieces (no copy bars, the page's
  * colours); its files and widgets show between the words where the reply put them, and files named

@@ -1,6 +1,5 @@
 /**
- * Port of `ContactList.rowMenu` (UsualUI/Contacts/ContactList.swift) and ReadMarking.swift: a chat's
- * menu in the sidebar, on right-click, touch and hold, and its ⋯ button.
+ * A chat's menu in the sidebar, on right-click, touch and hold, and its ⋯ button.
  *
  * Mark as Read or Unread (a room only Mark as Read, and only in this browser: rooms have no read
  * time in Hermes), its Notifications, then Snooze, pin and where to file it, then Hide

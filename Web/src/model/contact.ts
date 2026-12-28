@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Domain/Contact.swift.
- *
  * One entry in the sidebar: a Hermes profile (a Bot) or a hosted room (a group chat). Contacts are
  * plain objects, changed by copying (`{ ...contact, name }`), so they go into IndexedDB as they are.
  * Dates are milliseconds since 1970.

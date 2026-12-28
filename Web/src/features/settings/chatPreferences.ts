@@ -1,13 +1,11 @@
 /**
- * Port of UsualUI/Settings/AppPreferences.swift's chat keys (`advancedView`, `showRoutineResults`,
- * `commandReturnToSend`): which view the app shows and how chats show and send, kept per browser.
- * Views read them with `useChatPreferences()` and follow a change at once; words written where
- * nothing watches, such as a notification's, read `chatPreferences.advancedView` directly.
+ * Which view the app shows and how chats show and send, kept per browser. Views read them with
+ * `useChatPreferences()` and follow a change at once; words written where nothing watches, such as a
+ * notification's, read `chatPreferences.advancedView` directly.
  *
- * The two views (HermesKit's AppView): Simple, the default, shows what Bots say and what they need
- * from you; Advanced also shows how they work: commands, tool steps, branches, models and tokens.
- * Simple hides the lines for tools a Bot used (`TranscriptItem.isToolActivity`), which the old
- * "Show what Bots do with tools" switch did.
+ * The two views: Simple, the default, shows what Bots say and what they need from you; Advanced also shows
+ * how they work: commands, tool steps, branches, models and tokens. Simple hides the lines for tools a Bot
+ * used (`TranscriptItem.isToolActivity`), which the old "Show what Bots do with tools" switch did.
  */
 import { local } from '@/lib/storage'
 import { Observable, useModel } from '@/model/observable'

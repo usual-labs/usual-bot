@@ -14,7 +14,7 @@ const above = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const root = basename(above) === 'dist-server' ? dirname(above) : above
 
 function buildInfo(): BuildInfo {
-  // The image writes version.json at build time; a checkout reads the app's own version.
+  // A build writes version.json; a checkout has none.
   for (const path of [join(root, 'version.json'), join(root, '..', 'version.json')]) {
     try {
       return JSON.parse(readFileSync(path, 'utf8')) as BuildInfo
@@ -22,14 +22,7 @@ function buildInfo(): BuildInfo {
       // Not there: try the next place.
     }
   }
-  let version = '0.0.0'
-  try {
-    const xcconfig = readFileSync(join(root, '..', 'Config', 'Shared.xcconfig'), 'utf8')
-    version = /MARKETING_VERSION\s*=\s*([\d.]+)/.exec(xcconfig)?.[1] ?? version
-  } catch {
-    // Outside the repository: keep the placeholder.
-  }
-  return { version, build: 0, commit: 'local' }
+  return { version: '0.0.0', build: 0, commit: 'local' }
 }
 
 export const config = {

@@ -1,4 +1,4 @@
-/** Port of UsualUI/Room/RoomEditing.swift's `RetryCard` and `PauseCard`: a room's turns that stopped, and a discussion the gateway paused. */
+/** A room's turns that stopped, and a discussion the gateway paused. */
 import { CirclePause, RotateCcw } from 'lucide-react'
 import type { PausedDiscussion } from '@/model/rooms/roomSettings'
 import type { ReactNode } from 'react'

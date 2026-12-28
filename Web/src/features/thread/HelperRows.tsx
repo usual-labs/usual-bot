@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/HelperRows.swift and LiveCards.swift's `HelperLine`: a turn's helpers, folded
- * into one line. A running helper says what it was asked, how long it has run and on what model, and
- * opens onto its latest step, what it wrote lately, a message to it and Stop. A finished one says how
- * it ended and how long it took.
+ * A turn's helpers, folded into one line. A running helper says what it was asked, how long it has run and
+ * on what model, and opens onto its latest step, what it wrote lately, a message to it and Stop. A finished
+ * one says how it ended and how long it took.
  */
 import { CircleCheck, CircleDashed, CircleStop, CircleX, GitBranch, LoaderCircle } from 'lucide-react'
 import { type FormEvent, useEffect, useRef, useState } from 'react'

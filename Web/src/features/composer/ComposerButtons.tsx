@@ -1,8 +1,6 @@
 /**
- * Port of the buttons in UsualUI/Thread/MessageBox.swift (`sendButton`, `RoundButton`,
- * `CallStartButton`) and UsualUI/Thread/ComposerGlass.swift, without the glass: the prominent one
- * (Send, a call, and Stop on a phone) is a solid circle in the Bot's colour, or ink in a room; the
- * rest are icons on a grey disc, so each reads as a button beside the box's text.
+ * The prominent one (Send, a call, and Stop on a phone) is a solid circle in the Bot's colour, or ink in a
+ * room; the rest are icons on a grey disc, so each reads as a button beside the box's text.
  */
 import { ArrowUp, AudioLines, ListEnd, LoaderCircle, Square } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'

@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/ChatLink.swift's `MessageRef`: which message a copied link names. The
- * gateway's row for it, or, for one that arrived live and has no row here yet, when it was said
- * (ms). Item IDs start again each time a chat loads, so neither is one.
+ * Which message a copied link names. The gateway's row for it, or, for one that arrived live and has no row
+ * here yet, when it was said (ms). Item IDs start again each time a chat loads, so neither is one.
  */
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 

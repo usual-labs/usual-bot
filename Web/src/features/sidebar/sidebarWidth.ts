@@ -1,7 +1,6 @@
 /**
- * Port of the sidebar's widths in UsualUI/RootView.swift (`ContactsSplitView`): the list as wide as
- * you left it, from the rail's 88 px to 380 px, folding to the rail when the window leaves the chat
- * too little room. The width is this browser's own.
+ * The list as wide as you left it, from the rail's 88 px to 380 px, folding to the rail when the window
+ * leaves the chat too little room. The width is this browser's own.
  */
 import { local } from '@/lib/storage'
 

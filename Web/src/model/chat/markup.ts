@@ -1,6 +1,4 @@
 /**
- * Port of `Markup` in UsualUI/Pictures/Markup.swift and HermesKit/Chat/PictureNotes.swift.
- *
  * Lines drawn over a picture and numbered pins with a note each. Points run from 0 to 1 across the
  * picture, so marks land in the same place at any size. Each change makes a new `Markup`, so a
  * view can hold one in its state.

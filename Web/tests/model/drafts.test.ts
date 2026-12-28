@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Port of HermesKitTests/DraftsTests.swift: drafts kept in this browser, per gateway. */
+/** Drafts kept in this browser, per gateway. */
 import { beforeEach, describe, expect, it } from 'vitest'
 import { Drafts, draftsKey } from '@/model/drafts'
 

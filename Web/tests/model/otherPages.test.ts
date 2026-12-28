@@ -1,4 +1,6 @@
-/** What Usual Bot's pages in one browser tell each other: a chat in a window of its own beside the main one (HermesKit's `windowChats` and `keyChatWindow`). */
+/**
+ * What Usual Bot's pages in one browser tell each other: a chat in a window of its own beside the main one.
+ */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDemoApp } from '@/demo'
 import { chatKey, followOtherPages, OtherPages, type PageChannel } from '@/model/gateway/otherPages'

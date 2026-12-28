@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/OutboxBubbles.swift.
- *
  * The messages you wrote while the chat couldn't reach the gateway, at the end of the chat in the
  * order they'll go. Each says whether it waits, is on its way, or wasn't sent. One that wasn't has
  * Retry, Edit and Delete under it; one still waiting has Edit and Delete in its menu (right-click,

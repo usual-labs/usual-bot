@@ -1,4 +1,3 @@
-/** Port of HermesKitTests/ShortcutTests.swift (what Siri and Shortcuts do), and ShareRanking's order. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDemoApp } from '@/demo'
 import { queuedMessage } from '@/model/chat/queuedMessage'

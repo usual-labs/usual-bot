@@ -1,6 +1,6 @@
 /**
- * Port of RoutineTests.swift and RoutineEditingTests.swift: reading jobs, schedules in words and as
- * choices, drafts, and the list's calls to the gateway's cron routes.
+ * Reading jobs, schedules in words and as choices, drafts, and the list's calls to the gateway's cron
+ * routes.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { GatewayHTTPFailure } from '@/gateway/http'

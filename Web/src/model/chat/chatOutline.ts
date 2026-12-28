@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Thread/ChatRail.swift's `ChatOutline`: a long chat's landmarks, where each day
- * starts and each of your messages, by how far through the loaded conversation it comes. A wide page
- * draws them as a rail beside the conversation, and a phone lists them in Go To.
+ * A long chat's landmarks, where each day starts and each of your messages, by how far through the loaded
+ * conversation it comes. A wide page draws them as a rail beside the conversation, and a phone lists them
+ * in Go To.
  */
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { findPlain } from '@/model/search/chatFind'

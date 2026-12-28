@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Screen/ComputerAskCard.swift and UsualUI/Thread/AllowedInChat.swift: two things
- * that sit above a chat's message box. Registered with the composer when this module loads, at
- * Composer.swift's places on the Mac: the computer card first of all (-10), the allowed line last (60).
+ * Two things that sit above a chat's message box. Registered with the composer when this module loads:
+ * the computer card first of all (-10), the allowed line last (60).
  */
 import { Monitor, ShieldCheck, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'

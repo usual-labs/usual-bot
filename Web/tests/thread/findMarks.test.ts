@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Port of UsualUITests' FindHighlightTests: what's marked is where the phrase is drawn (src/features/thread/findMarks.ts). */
+/** What's marked is where the phrase is drawn (src/features/thread/findMarks.ts). */
 import { describe, expect, it } from 'vitest'
 import { phraseMarks } from '@/features/thread/findMarks'
 import { FindPhrase } from '@/model/search/findPhrase'

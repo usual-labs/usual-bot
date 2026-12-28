@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/SheetForm.swift: every profile sheet's frame. A dialog with its title, a Back
- * button where there's somewhere to go back to, Cancel, and the main action (Create, Add, Save,
- * Done or Delete) at the bottom right. A destructive action is red and never the default, so
- * Return can't press it. `busy` names what's under way, such as "Creating…", and keeps the sheet
- * open until it's done.
+ * Every profile sheet's frame. A dialog with its title, a Back button where there's somewhere to go back
+ * to, Cancel, and the main action (Create, Add, Save, Done or Delete) at the bottom right. A destructive
+ * action is red and never the default, so Return can't press it. `busy` names what's under way, such as
+ * "Creating…", and keeps the sheet open until it's done.
  */
 import { ChevronLeft, LoaderCircle } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'

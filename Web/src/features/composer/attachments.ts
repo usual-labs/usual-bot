@@ -1,7 +1,6 @@
 /**
- * Port of `AttachmentLoader` in UsualUI/Thread/Attachments.swift and UsualUI/Thread/PastedAttachments.swift,
- * for a browser: what a paste, a drop or the file picker hands over, as attachments for the next
- * message. Uploading is the chat's (`ChatThread.sendWithAttachments`).
+ * What a paste, a drop or the file picker hands over, as attachments for the next message. Uploading is the
+ * chat's (`ChatThread.sendWithAttachments`).
  */
 import { uuid } from '@/gateway/json'
 import { type Attachment, attachmentKind, sizeLimit } from '@/model/chat/attachment'
@@ -83,9 +82,9 @@ export function attachmentName(file: File, pasted = false): string {
 }
 
 /**
- * A page photographed with Scan Document: `Scan.jpg`, as the iPhone names its scan `Scan.pdf`
- * (UsualUI/Thread/DocumentScan.swift). The browser's camera takes one photo, with no page
- * detection or text read on the device, so it goes as a picture the Bot reads itself.
+ * A page photographed with Scan Document: `Scan.jpg`, as the iPhone names its scan `Scan.pdf`. The
+ * browser's camera takes one photo, with no page detection or text read on the device, so it goes as a
+ * picture the Bot reads itself.
  */
 export function scannedName(name: string): string {
   const dot = name.lastIndexOf('.')

@@ -1,4 +1,4 @@
-/** Port of HermesKitTests/DemoTests.swift: the demo's two made-up gateways, without a gateway. */
+/** The demo's two made-up gateways, without a gateway. */
 import { describe, expect, it } from 'vitest'
 import type { AppInfo } from '@shared/api'
 import { createDemoApp, makeDemoGateway } from '@/demo'

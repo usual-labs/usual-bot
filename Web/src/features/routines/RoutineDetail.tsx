@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/RoutineDetail.swift: one routine, what it does, when, where results go,
- * Run Now or Stop, Edit, Delete and its runs. Editing and an opened run replace this page in the
- * same sheet, with a way back.
+ * One routine, what it does, when, where results go, Run Now or Stop, Edit, Delete and its runs. Editing
+ * and an opened run replace this page in the same sheet, with a way back.
  */
 import { Check, Clock, LoaderCircle, Square, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'

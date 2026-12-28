@@ -1,7 +1,3 @@
-/**
- * Port of HermesKitTests/AttachmentTests.swift's `historyDropsHermesAttachedContext`
- * (src/model/chat/injectedContext.ts).
- */
 import { describe, expect, it } from 'vitest'
 import { splitAttachments } from '@/model/chat/attachment'
 import { stripInjectedContext } from '@/model/chat/injectedContext'

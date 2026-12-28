@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/SecretCard.swift and VaultCard.swift.
- *
  * The gateway asking for a secret or a sudo password, or the Bot needing a master password, a
  * login or a one-time code for the Hermes vault, typed into a masked field in the chat. Everything
  * the gateway sends shows as plain text, and what you type stays only until you answer: it goes

@@ -1,5 +1,5 @@
 /**
- * How small a video is made before it's sent, as `HermesKit/Chat/VideoSteps.swift`. One as shot is
+ * How small a video is made before it's sent. One as shot is
  * far over any upload limit (about 60 MB a minute at 1080p, several times that at 4K); at a fixed
  * rate its size follows from its length.
  */

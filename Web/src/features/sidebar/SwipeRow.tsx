@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Contacts/SidebarSwipes.swift: a phone row's swipe actions, the same choices as its
- * menu. Read or Unread from the leading edge, which a full swipe does at once; Hide, Snooze (or
- * Bring Back) and Pin from the trailing one, which never takes a full swipe. Hide asks nothing, as
- * in the menu, and Settings › General lists the Bot to show again. Touch only: a mouse or a screen
- * reader has the same choices in the row's menu.
+ * A phone row's swipe actions, the same choices as its menu. Read or Unread from the leading edge, which a
+ * full swipe does at once; Hide, Snooze (or Bring Back) and Pin from the trailing one, which never takes a
+ * full swipe. Hide asks nothing, as in the menu, and Settings › General lists the Bot to show again. Touch
+ * only: a mouse or a screen reader has the same choices in the row's menu.
  */
 import type { LucideIcon } from 'lucide-react'
 import { EyeOff, Mail, MailOpen, Moon, Pin, PinOff, Sunrise } from 'lucide-react'

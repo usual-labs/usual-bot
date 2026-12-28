@@ -1,4 +1,4 @@
-/** Port of UsualUI's outline test in ChatFinderTests: a chat's days and your messages, for the rail and Go To. */
+/** A chat's days and your messages, for the rail and Go To. */
 import { describe, expect, it } from 'vitest'
 import { isOutlineWorthShowing, outlineDay, outlineMarks, outlineSections } from '@/model/chat/chatOutline'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'

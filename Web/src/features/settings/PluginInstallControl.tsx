@@ -1,10 +1,8 @@
 /**
- * Port of UsualUI/Settings/PluginsSettings.swift's `PluginRow` state and its Install or Update
- * button: the `usual-bot` plugin's status in words, and Hermes's own installer (`pluginInstaller`,
- * which the Gateway page shares) after you say yes to its "caution" rating. When the installer
- * fails, Ask Hermes hands the job to the main Bot (`PluginRequests.installPlugin`). Afterwards it asks
- * for a restart until Hermes has had one (`pluginRestartOwed`), which the model keeps, so leaving the
- * page doesn't lose it.
+ * The `usual-bot` plugin's status in words, and Hermes's own installer (`pluginInstaller`, which the
+ * Gateway page shares) after you say yes to its "caution" rating. When the installer fails, Ask Hermes
+ * hands the job to the main Bot (`PluginRequests.installPlugin`). Afterwards it asks for a restart until
+ * Hermes has had one (`pluginRestartOwed`), which the model keeps, so leaving the page doesn't lose it.
  */
 import { useState } from 'react'
 import {

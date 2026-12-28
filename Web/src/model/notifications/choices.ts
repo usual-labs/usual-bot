@@ -1,9 +1,7 @@
 /**
- * Port of UsualUI/Settings/AppPreferences.swift's notification keys, the choices
- * NotificationSettings.swift keeps with `@AppStorage`, and HermesKit/Push/PushSettings.swift's
- * `Choices`: what this browser wants to hear about. Kept per browser (docs/agents/web.md › Storage);
- * the plugin gets a copy with every `PUT /devices/<id>`, so this browser's copy is the one that
- * counts and a device the plugin forgot comes back as it was.
+ * What this browser wants to hear about. Kept per browser (docs/agents/web.md › Storage); the plugin gets a
+ * copy with every `PUT /devices/<id>`, so this browser's copy is the one that counts and a device the
+ * plugin forgot comes back as it was.
  *
  * Per gateway, also per browser: this browser's device ID with that gateway's plugin, and whether
  * that gateway notifies here at all (Settings › Connection › Notifications). `wipeGateway` deletes

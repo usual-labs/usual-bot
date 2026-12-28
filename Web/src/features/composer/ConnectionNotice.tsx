@@ -1,7 +1,7 @@
 /**
- * Port of `ConnectionNotice` in UsualUI/Thread/LinkNotes.swift: above the message box, once the
- * gateway has been out of reach for 10 seconds, a strip says why and that what's shown is the chat as
- * last loaded, with Retry while there's a network. The draft stays in the box meanwhile.
+ * Above the message box, once the gateway has been out of reach for 10 seconds, a strip says why and that
+ * what's shown is the chat as last loaded, with Retry while there's a network. The draft stays in the box
+ * meanwhile.
  */
 import { WifiOff, Wifi } from 'lucide-react'
 import { useEffect, useState } from 'react'

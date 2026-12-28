@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Profile/NewRoutineSheet.swift and RoutineTemplateForm.swift: New Routine, from
- * scratch or from one of the gateway's templates. A gateway without templates, or one that can't
- * be reached for them, goes straight to the blank form. A template asks its questions; Hermes
- * writes the instructions from the answers when it creates the routine, and they can be changed
- * straight after.
+ * New Routine, from scratch or from one of the gateway's templates. A gateway without templates, or one
+ * that can't be reached for them, goes straight to the blank form. A template asks its questions; Hermes
+ * writes the instructions from the answers when it creates the routine, and they can be changed straight
+ * after.
  */
 import { CalendarDays, ChevronRight, LoaderCircle, Mail, type LucideIcon, Sparkles, SquarePen, Sun } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'

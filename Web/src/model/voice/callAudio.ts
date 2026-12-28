@@ -1,6 +1,6 @@
 /**
- * Port of the playback half of UsualUI/Call/CallAudio.swift: the Bot's voice in a call, queued
- * buffer after buffer so sentences play without gaps, and cut off at once when you speak over it.
+ * The Bot's voice in a call, queued buffer after buffer so sentences play without gaps, and cut off at once
+ * when you speak over it.
  *
  * It plays in the microphone's AudioContext: one context for both, as the Mac uses one engine, so
  * the browser's echo cancellation knows what the speakers play and keeps the Bot from hearing itself.

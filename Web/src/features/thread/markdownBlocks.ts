@@ -1,7 +1,4 @@
 /**
- * Port of UsualUI/Thread/Markdown.swift's `MarkdownBlock.parse` and `filePaths`, and
- * LineBreaks.swift's `keepingLineBreaks`.
- *
  * A reply splits into Markdown and what isn't Markdown: `MEDIA:` lines (Hermes's line-level file
  * delivery), `::preview` widgets, and lines that are only a file's path. The Markdown between them
  * goes to Streamdown whole; the Mac's own parser splits it further, which Streamdown does itself.

@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Stores/AppModel.swift's `sidebarContacts`.
- *
  * Contacts as the sidebar shows them: the roster plus each chat's live activity and unread count.
  * A chat's newest message stands in for the roster's preview and time when it's newer, so the row
  * moves as soon as you send and when the reply comes, not at the next roster read.

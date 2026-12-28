@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Thread/XPostCard.swift and LinkPreviews.swift: under a reply, a card for each post
- * on X it links to: who wrote it, its words, its first picture, and its replies and likes. Until X
- * answers it's a small card with the post's address; where X won't say (a deleted or private post,
- * or X changed what it answers) there's no card, and the link shows only in the reply's words.
- * Settings › General turns them off.
+ * Under a reply, a card for each post on X it links to: who wrote it, its words, its first picture, and its
+ * replies and likes. Until X answers it's a small card with the post's address; where X won't say (a
+ * deleted or private post, or X changed what it answers) there's no card, and the link shows only in the
+ * reply's words. Settings › General turns them off.
  */
 import { BadgeCheck, Heart, MessageCircle, Play } from 'lucide-react'
 import { useEffect, useState } from 'react'

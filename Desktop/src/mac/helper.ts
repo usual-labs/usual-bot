@@ -13,7 +13,7 @@ export function helperPath(): string {
 
 const answerMs = 5_000
 
-/** What goes with a line to it (Desktop/helper/Sources/HelperCore/Lines.swift's `Request`). */
+/** What goes with a line to it. */
 export interface HelperDetails {
   key?: string
   permission?: string

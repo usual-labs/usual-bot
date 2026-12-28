@@ -1,4 +1,4 @@
-/** What a finished reply alerts as (AgentAlert.swift's `announce`). */
+/** What a finished reply alerts as. */
 import { afterEach, expect, it } from 'vitest'
 import { eventFrame, type ScriptedGateway } from './gateway'
 import { openChat } from './play'

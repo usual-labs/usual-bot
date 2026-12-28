@@ -1,6 +1,4 @@
 /**
- * Port of the Form rows UsualUI/Settings/VoiceSettings.swift and BrowserSettings.swift share.
- *
  * The grouped-form parts of SwiftUI's `Form` › `Section` with a header and footer and a `Picker`
  * row, as Settings › Voice and Settings › Browser use them. A picker row is a label and a menu; the
  * menu's empty choice ("Automatic") has a value of its own, as Radix's select can't hold `""`.

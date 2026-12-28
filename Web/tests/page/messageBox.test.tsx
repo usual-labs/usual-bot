@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-/** The message box and the call in it, as UsualUITests' MessageBoxTests, ComposerCornerTests and CallTrayTests check the Mac's. */
+/**
+ * The message box and the call in it.
+ */
 import { describe, expect, it } from 'vitest'
 import { openPage } from './openPage'
 

@@ -1,6 +1,4 @@
 /**
- * Port of `PastedTextTile` and `PastedTextSheet` in UsualUI/Thread/PastedText.swift.
- *
  * A paste waiting in the box: its first line and size. It opens to read or change the text, or to
  * put it back in the message.
  */

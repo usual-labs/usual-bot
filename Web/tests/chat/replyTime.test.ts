@@ -1,4 +1,4 @@
-/** ReplyTimeTests.swift's cases: how long a reply took and its steps, and the words for them. */
+/** How long a reply took and its steps, and the words for them. */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describe, expect, it } from 'vitest'
 import { adoptTurnStart, beginReplay, carriedReplyTimes, endReplay, replyTimeLine, shownSeconds, spokenReplyTimeLine, spokenSeconds, stepTime } from '@/model/chat/replyTime'

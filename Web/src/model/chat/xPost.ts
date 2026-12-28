@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Chat/XPost.swift: a post on X that a reply links to, as X's own embedded posts
- * read it: who wrote it, its words, its pictures, and how many replies and likes it has. X answers
- * no other site's pages, so the web asks through its server (`/api/x/posts/…`, server/xPosts.ts);
- * the phone asks X itself (`xPostAddress`).
+ * A post on X that a reply links to, as X's own embedded posts read it: who wrote it, its words, its
+ * pictures, and how many replies and likes it has. X answers no other site's pages, so the web asks through
+ * its server (`/api/x/posts/…`, server/xPosts.ts); the phone asks X itself (`xPostAddress`).
  */
 import { xPostAddress } from '@shared/xPosts'
 import { field, isObject, str } from '@/gateway/json'

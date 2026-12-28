@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Roster/BotMetaWrite.swift.
- *
  * Saves a Bot's own settings on the gateway, in `ui_meta['hermes-bots']`: its sidebar section, its
  * name, what kind of picture it has and whether it's pinned or hidden.
  */

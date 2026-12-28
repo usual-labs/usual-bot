@@ -1,7 +1,6 @@
 /**
- * Port of RoomRoutingTests.swift's `NewRoomRoutingTests` and the model-level room edits: making a
- * room (with who answers), saving its settings, renaming and deleting it on the gateway in use, and
- * the words New Room and the room's panel use.
+ * Making a room (with who answers), saving its settings, renaming and deleting it on the gateway in use,
+ * and the words New Room and the room's panel use.
  */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'

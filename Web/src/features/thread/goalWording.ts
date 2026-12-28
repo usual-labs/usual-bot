@@ -1,4 +1,4 @@
-/** Port of UsualUI/Thread/GoalBar.swift's `GoalWording`: what the goal bar says, apart from the view so the words can be checked. */
+/** What the goal bar says, apart from the view so the words can be checked. */
 import { type Goal, type GoalPhase, goalStopSentence } from '@/model/chat/goal'
 
 export type GoalAction = 'stop' | 'carryOn' | 'clear'

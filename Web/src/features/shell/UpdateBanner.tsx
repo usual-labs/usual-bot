@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Contacts/UpdateBanner.swift: a newer image is out, below the chat list, until you
- * say Later (for that build). And the web's own: this tab is older than the server it talks to.
- * Neither reloads by itself.
+ * A newer image is out, below the chat list, until you say Later (for that build). And the web's own: this
+ * tab is older than the server it talks to. Neither reloads by itself.
  */
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'

@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/NewBotSheet.swift: makes a Bot. What Grok's Create New Bot asks for, a
- * name and a look, and what it's for if you like. Its model, skills and tools start from Hermes's
- * defaults and are changed in the Hermes app.
+ * Makes a Bot. What Grok's Create New Bot asks for, a name and a look, and what it's for if you like. Its
+ * model, skills and tools start from Hermes's defaults and are changed in the Hermes app.
  *
  * `NewBotForm` is the form with its buttons, for a dialog the shell draws; `NewBotSheet` is the
  * whole dialog.

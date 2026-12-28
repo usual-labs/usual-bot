@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/QuickMessage/ScreenContextViews.swift and ScreenContext.swift, in the ⌥Space panel:
- * the button at the start of its box that adds the front window, an area or the selected text, what
- * was added above the box, and what's said about it. Nothing is taken until you pick one, and it's
- * held in memory only.
+ * The button at the start of its box that adds the front window, an area or the selected text, what was
+ * added above the box, and what's said about it. Nothing is taken until you pick one, and it's held in
+ * memory only.
  */
 import { AppWindowMac, Scan, SquareDashed, TextCursor, TextQuote, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'

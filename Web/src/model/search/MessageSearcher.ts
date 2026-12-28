@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/AppModel+Search.swift: searching messages on the gateway in use. What
- * this browser holds is searched at once; the gateway is asked for older history as you type, and
- * its finds join as they arrive.
+ * Searching messages on the gateway in use. What this browser holds is searched at once; the gateway is
+ * asked for older history as you type, and its finds join as they arrive.
  *
  * One searcher per gateway model (`messageSearcher(model)`), made when first asked for.
  */

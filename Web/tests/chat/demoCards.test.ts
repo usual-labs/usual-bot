@@ -1,4 +1,6 @@
-/** HelperTests.swift's, ComputerAskTests.swift's and AllowedTests.swift's demo cases: the chat cards show in the demo. */
+/**
+ * The chat cards show in the demo.
+ */
 import { describe, expect, it } from 'vitest'
 import { makeDemoGateway } from '@/demo'
 import { errandsAsk } from '@/demo/chatCards'

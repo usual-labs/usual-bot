@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/ConnectionRequest.swift's `Target` and its words, and ConnectorErrors.
- *
  * One app in a connect request or a `connectors.*` operation snapshot (Hermes's `manage_connections`):
  * a hosted connector such as Gmail, which signs in through the Nous Portal, or an MCP server on the
  * gateway. The chat's Connect card (the thread's) reads the same targets.

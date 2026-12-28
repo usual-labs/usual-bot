@@ -1,5 +1,5 @@
 /**
- * The items UsualUI/AppCommands.swift has that no key opens, for Usual Bot Desktop's menu bar, and
+ * The menu bar's items that no key opens, and
  * the words of the ones that change. In a browser nothing asks for them: each is in the page too.
  */
 import { useEffect } from 'react'

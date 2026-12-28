@@ -1,4 +1,4 @@
-/** What the message box is given: a chat's, a room's, an edit's (UsualUI/Thread/MessageBox.swift). */
+/** What the message box is given: a chat's, a room's, an edit's. */
 import type { ReactNode } from 'react'
 import type { ApprovalKeys } from '@/features/composer/approvalKeys'
 import type { Prefill } from '@/features/composer/boxHooks'

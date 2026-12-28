@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/RoutineEditor.swift: New Routine, or Edit for an existing one: a name,
- * what to do, when, and where results go. The gateway checks the schedule; when it can't read one,
- * its own explanation shows here.
+ * New Routine, or Edit for an existing one: a name, what to do, when, and where results go. The gateway
+ * checks the schedule; when it can't read one, its own explanation shows here.
  */
 import { useEffect, useId, useState } from 'react'
 import { Input } from '@/components/ui/input'

@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/AppCommands.swift's key equivalents and KeyboardShortcutsSheet.swift's list, with
- * the web's keys: a browser keeps ⌘N, ⌘W, ⌘T, ⌘L, ⌘1–9 and more for itself, so those get others
- * (the inventory's "Mac keyboard shortcuts and web replacements"). On a Mac ⌃⌘ stands where the
- * app had ⌘; elsewhere Ctrl stands for ⌘ (the Windows key is the system's) and Ctrl+Alt for ⌃⌘.
- * Keep this table, the sheet and docs/guides/web.md in step.
+ * A browser keeps ⌘N, ⌘W, ⌘T, ⌘L, ⌘1–9 and more for itself, so those get others (the inventory's "Mac
+ * keyboard shortcuts and web replacements"). On a Mac ⌃⌘ stands where the app had ⌘; elsewhere Ctrl stands
+ * for ⌘ (the Windows key is the system's) and Ctrl+Alt for ⌃⌘. Keep this table, the sheet and
+ * docs/guides/web.md in step.
  *
  * Usual Bot Desktop (`Desktop/`) has no browser keeping keys, so there the Mac app's own keys apply
  * (`desktopShortcuts`), and its menu bar shows them.
@@ -129,8 +128,8 @@ const appOwn = (key: string, more: { shift?: boolean; alt?: boolean } = {}): Pic
 })
 
 /**
- * Usual Bot Desktop's keys where they differ from the web's: the Mac app's (UsualUI/AppCommands.swift,
- * KeyboardShortcutsSheet.swift). The app's menu bar draws them; the page still hears the key.
+ * Usual Bot Desktop's keys where they differ from the web's: the Mac app's. The app's menu bar draws them;
+ * the page still hears the key.
  */
 const desktopKeys: Partial<Record<ShortcutId, Partial<ShortcutSpec>>> = {
   newBot: appOwn('n'),

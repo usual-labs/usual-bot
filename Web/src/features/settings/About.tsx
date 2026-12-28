@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Settings/SettingsView.swift's `about` section: the version, the update link, the
- * guides, the source, licences and credits, and that Usual Bot is independent. On the web the
- * version is the server's image (`/api/app`), and the licences include Hermes's client, which the
- * page carries (Web/vendor/hermes, MIT).
+ * The version, the update link, the guides, the source, licences and credits, and that Usual Bot is
+ * independent. On the web the version is the server's image (`/api/app`), and the licences include Hermes's
+ * client, which the page carries (Web/vendor/hermes, MIT).
  */
 import type { AppInfo } from '@shared/api'
 import { useEffect, useState } from 'react'

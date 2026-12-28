@@ -8,7 +8,7 @@
 
 /*
  * The side panel slides in from the window's edge on an ease-out quartic, most of the way in the
- * first frames then a long settle (SidePanel.swift's `motion`). The chat takes its new width at once.
+ * first frames then a long settle. The chat takes its new width at once.
  */
 @keyframes usual-panel-in {
   from {

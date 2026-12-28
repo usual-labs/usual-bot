@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/InjectedContext.swift.
- *
  * What Hermes adds to the end of a turn's message for the model alone: our plugin's
  * `<usual-bot-…>` lines and its own recalled memory. A text-only turn keeps it out of the message,
  * in the row's `api_content`; a turn with an image keeps it as a text part, which the stored row

@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/ResultReports.swift.
- *
  * Hermes's notices about work it finished on its own, read into what a chat shows: a background
  * process's report, and what helpers sent back. Machine-written but not structured, so read with
  * regular expressions; a notice in another shape is shown as it came.

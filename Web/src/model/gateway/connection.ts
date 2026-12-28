@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Stores/AppModel.swift's `stayConnected` around the roster loop: what the
- * gateway's model does as its link comes up, goes down, or its sign-in ends.
- */
+/** What the gateway's model does as its link comes up, goes down, or its sign-in ends. */
 import { errorWords } from '@/gateway/errors'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { readRosterWhileOnline } from '@/model/gateway/roster'

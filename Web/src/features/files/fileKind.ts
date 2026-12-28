@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Files/FileViewer.swift's `FileKind`, wider on the web: the viewer shows images,
- * PDFs, Markdown, plain text and code, audio and video. Anything else is a file to download.
+ * The viewer shows images, PDFs, Markdown, plain text and code, audio and video. Anything else is a file to
+ * download.
  */
 export type FileKind = 'image' | 'pdf' | 'markdown' | 'text' | 'audio' | 'video' | 'other'
 

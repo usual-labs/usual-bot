@@ -1,4 +1,4 @@
-/** Port of UsualUITests/LiveWireTests.swift: the cases mirror Hermes's own voice-live-wire tests (1.0.6). */
+/** The cases mirror Hermes's own voice-live-wire tests (1.0.6). */
 import { describe, expect, it } from 'vitest'
 import { chunkUtf8, decodeServerEvent, encodeClientEvent, parseWireProtocol } from '@/model/voice/liveWire'
 

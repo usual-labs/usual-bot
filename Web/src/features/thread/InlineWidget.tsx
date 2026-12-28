@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/InlineWidget.swift and WidgetFrame.swift: a `::preview{file="…"}` page in
- * a reply, running live in the message as in Hermes's desktop app. It sizes itself to the page: the
- * height follows it, within `widgetBridge`'s limits, and the width is the page's first measured
- * width.
+ * A `::preview{file="…"}` page in a reply, running live in the message as in Hermes's desktop app. It sizes
+ * itself to the page: the height follows it, within `widgetBridge`'s limits, and the width is the page's
+ * first measured width.
  *
  * The page runs in a sandboxed frame of its own (shared/widgetFrame.ts), never with the page's
  * origin. It talks back only through a private port: its size, your taps, `window.hermes.send`,

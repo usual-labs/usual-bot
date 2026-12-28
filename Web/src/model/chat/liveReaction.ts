@@ -1,7 +1,4 @@
-/**
- * Port of `receiveReaction`, `newestIndex(of:)`, `reactionRole` and `isUserRow` in
- * HermesKit/Chat/Transcript.swift: the Bot reacting live (`message.reaction`).
- */
+/** The Bot reacting live (`message.reaction`). */
 import { field, int, str } from '@/gateway/json'
 import { goalStep } from '@/model/chat/gatewayTurn'
 import { reactionList, type TranscriptItem } from '@/model/chat/transcriptItem'
