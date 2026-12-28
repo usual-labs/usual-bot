@@ -88,7 +88,7 @@ function signed(content) {
   if (!createVerify('RSA-SHA256').update(manifest).verify(certificate, signature, 'base64')) throw new Error('This key isn’t the one the app trusts (certs/app-updates.pem).')
   return { manifest, signature: `sig="${signature}", keyid="main", alg="rsa-v1_5-sha256"` }
 }
-/** For some seconds after publishing, parts of Cloudflare still answer with the version before: the newest answer counts. */
+/** For a minute or so after publishing, parts of Cloudflare still answer with the version before: the newest answer counts. */
 async function offeredNow() {
   const answers = await Promise.all(Array.from({ length: 8 }, ask))
   return answers.filter((answer) => answer !== null).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
