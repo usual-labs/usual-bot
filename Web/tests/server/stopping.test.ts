@@ -25,26 +25,27 @@ async function serving() {
   return { server, sockets }
 }
 
-/** How long it took to end, or `null` after `within`. */
-function ended(options: Awaited<ReturnType<typeof serving>> & { isDesktop: boolean; saved?: Promise<void> }, within: number): Promise<number | null> {
-  const from = performance.now()
+/** Whether it ended before a timer of `within` ms. In that order, not by the clock: a busy machine is late with both. */
+function ended(options: Awaited<ReturnType<typeof serving>> & { isDesktop: boolean; saved?: Promise<void> }, within: number): Promise<boolean> {
   return new Promise((resolve) => {
-    setTimeout(() => resolve(null), within)
-    void stopServer({ ...options, store: { saved: () => options.saved ?? Promise.resolve() }, exit: () => resolve(performance.now() - from) })
+    setTimeout(() => resolve(false), within)
+    void stopServer({ ...options, store: { saved: () => options.saved ?? Promise.resolve() }, exit: () => resolve(true) })
   })
 }
 
 it('ends at once in the app, though a socket is open', async () => {
-  expect(await ended({ ...(await serving()), isDesktop: true }, 400)).toBeLessThan(100)
+  expect(await ended({ ...(await serving()), isDesktop: true }, 0)).toBe(true)
 })
 
 it('lets a sign-in being saved finish first, within reason', async () => {
-  const saving = new Promise<void>((resolve) => setTimeout(resolve, 120))
-  const took = await ended({ ...(await serving()), isDesktop: true, saved: saving }, 400)
-  expect(took).toBeGreaterThan(110)
-  expect(await ended({ ...(await serving()), isDesktop: true, saved: new Promise(() => undefined) }, 900)).toBeLessThan(700)
+  const open = await serving()
+  let isSaved = false
+  const saving = new Promise<void>((resolve) => setTimeout(() => resolve(void (isSaved = true)), 120))
+  expect(await ended({ ...open, isDesktop: true, saved: saving }, 400)).toBe(true)
+  expect(isSaved).toBe(true)
+  expect(await ended({ ...(await serving()), isDesktop: true, saved: new Promise(() => undefined) }, 700)).toBe(true)
 })
 
 it('says goodbye on its own server, and waits for the answer', async () => {
-  expect(await ended({ ...(await serving()), isDesktop: false }, 300)).toBeNull()
+  expect(await ended({ ...(await serving()), isDesktop: false }, 300)).toBe(false)
 })

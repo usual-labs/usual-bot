@@ -31,3 +31,16 @@ if (typeof window !== 'undefined') {
   let urls = 0
   Object.assign(URL, { createObjectURL: () => `blob:page/${++urls}`, revokeObjectURL: () => undefined })
 }
+
+/** Whether the page ever showed something that's there only a moment: on a busy machine it can be gone before anyone looks. */
+export function watchFor(check: () => boolean): () => boolean {
+  let seen = false
+  const look = () => {
+    if (!seen && check()) seen = true
+    if (seen) watcher.disconnect()
+    return seen
+  }
+  const watcher = new MutationObserver(look)
+  watcher.observe(document.body, { subtree: true, childList: true, attributes: true })
+  return look
+}

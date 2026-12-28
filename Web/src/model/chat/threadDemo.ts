@@ -2,7 +2,7 @@
  * Port of the demo parts of HermesKit/Chat: Demo.swift's `playDemoReply`, ChatThread.swift's
  * `sendDemo` and `sample`, ChatThread+Queue.swift's `startNextDemoQueued`, ChatThread+Goal.swift's
  * demo goal, ChatThread+Widgets.swift's `playDemoWidgetTurn`, ChatThread+Connections.swift's demo
- * sign-in and Demo+Search.swift's `loadDemoHistory`. A mixin of `ChatThread`.
+ * sign-in, and its older messages. A mixin of `ChatThread`.
  *
  * The demo never connects: a chat answers what you send with a scripted reply, played as the
  * gateway's events would arrive.
@@ -17,7 +17,9 @@ import { goalStep } from '@/model/chat/gatewayTurn'
 import { goalWhileReplying, makeGoal } from '@/model/chat/goal'
 import { queuedShown, shownWithFiles } from '@/model/chat/queuedMessage'
 import { isVoiceNote } from '@/model/chat/voiceNote'
+import type { EarlierPages } from '@/model/chat/threadEarlier'
 import type { ThreadState } from '@/model/chat/threadState'
+import type { TranscriptItem } from '@/model/chat/transcriptItem'
 
 type Step = [pause: number, type: string, payload: Record<string, unknown>]
 
@@ -87,6 +89,7 @@ export class ThreadDemo {
     this.state = state
     this.sessionId = 'sample'
     this.hasFullHistory = true
+    this.restartEarlier([], this.demoEarlier !== null)
     this.phase = 'ready'
     this.playsDemoReplies = true
     this.demoFlags = null
@@ -233,15 +236,14 @@ export class ThreadDemo {
     this.update()
   }
 
-  /** The demo's stand-in for attaching: after a moment, the whole history replaces the last messages, so search can open an older one. */
-  async loadDemoHistory(this: ChatThread) {
-    const history = this.demoFullHistory
-    if (!history) return
-    this.demoFullHistory = null
-    // A long chat takes a moment to load, so "Finding the message" shows.
+  /** The demo's stand-in for a page of older messages. */
+  async readDemoEarlier(this: ChatThread, pages: EarlierPages): Promise<readonly TranscriptItem[]> {
+    const history = this.demoEarlier ?? []
+    // It takes a moment, so "Loading" and search's "Finding the message" show.
     await new Promise((resolve) => setTimeout(resolve, 700))
-    this.replaceTranscript(history)
-    this.hasFullHistory = true
-    this.update()
+    if (this.earlierPages !== pages) return []
+    this.demoEarlier = null
+    this.hasEarlier = false
+    return this.state.addEarlier(history)
   }
 }

@@ -45,6 +45,7 @@ function setUp(chats: Array<[Contact, HistoryMessage[]]>, http = fakeHTTP({})) {
     const thread = model.thread(contact)
     thread.replaceTranscript(history)
     thread.hasFullHistory = true
+    thread.hasEarlier = false
   }
   const searcher = messageSearcher(model)
   searcher.gatewaySearch.delayMs = 0
@@ -383,7 +384,7 @@ describe('asking the gateway', () => {
     const hit = gatewayHit(result("I matched 39 of 41 receipts; the two >>>Hetzner<<< invoices are missing, so I've"), 'ledger', MessageSearch.parse('hetzner')!)!
     const thread = model.thread('ledger')
     const location = searcher.locate(hit)
-    // The gateway's copy arrives: the older message, then the one this browser had.
+    // The gateway's copy arrives: the older message, then the one this browser had. It's all there is.
     thread.replaceTranscript([message('user', 'Are the receipts in?'), message('assistant', ledgerReply), message('assistant', 'October invoices drafted')])
     thread.hasFullHistory = true
     expect(await location).toEqual({ kind: 'item', itemId: 1 })
@@ -392,6 +393,7 @@ describe('asking the gateway', () => {
   it('says so when the message is gone', async () => {
     const { model, searcher } = twoChats()
     model.thread('ledger').hasFullHistory = true
+    model.thread('ledger').hasEarlier = false
     const hit = gatewayHit(result('>>>Hetzner<<< invoices are missing'), 'ledger', MessageSearch.parse('hetzner')!)!
     const location = await searcher.locate(hit)
     expect(location.kind).toBe('unavailable')
@@ -410,7 +412,7 @@ describe('asking the gateway', () => {
     expect(hit.itemId).toBeNull()
     const location = await searcher.locate(hit)
     expect(location.kind).toBe('item')
-    const item = model.thread('ledger').state.items.find((entry) => location.kind === 'item' && entry.id === location.itemId)
+    const item = model.thread('ledger').state.all.find((entry) => location.kind === 'item' && entry.id === location.itemId)
     expect(item?.content.kind === 'assistant' && item.content.text).toContain('Hetzner')
   })
 })

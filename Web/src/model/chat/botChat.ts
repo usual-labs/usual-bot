@@ -12,6 +12,7 @@ import { GatewayRPCError, InvalidResponse } from '@/gateway/channel'
 import { at, bool, field, int, isObject, nonBlank, rows, str } from '@/gateway/json'
 import type { Link } from '@/gateway/link'
 import type { PlainRequest } from '@/gateway/canonical'
+import { readTranscript, type TranscriptPage } from '@/model/chat/threadEarlier'
 import { type HistoryMessage, type InflightTurn, parseHistory } from '@/model/chat/transcriptItem'
 
 export const botChatTitle = 'Bot Chat'
@@ -25,6 +26,8 @@ export interface Opened {
   running: boolean
   /** The history was too long for the gateway to send, so only its newest messages, or only new ones, show. */
   historyOmitted: boolean
+  /** Messages from before `history` are on the gateway; absent when it didn't say (`threadEarlier.ts`). */
+  hasEarlier?: boolean
   /** The turn still running when the app attached, if any. */
   inflight: InflightTurn | null
   /** Questions (approvals, clarify, masked prompts) the gateway asked earlier and still waits on. */
@@ -78,7 +81,10 @@ export async function resumeBotChat(profile: string, sessionId: string, link: Li
   const opened = openedFrom(result, omitted)
   if (opened.historyOmitted && opened.history.length === 0) {
     const newest = await newestMessages(profile, opened.sessionId, link)
-    if (newest) opened.history = newest
+    if (newest) {
+      opened.history = newest.rows
+      opened.hasEarlier = newest.cursor !== null
+    }
   }
   return opened
 }
@@ -87,13 +93,9 @@ export async function resumeBotChat(profile: string, sessionId: string, link: Li
  * The newest messages of a chat too long to attach with its history, read without attaching
  * (`session.transcript`, Hermes 0.23.1 and later). `null` from a gateway without it.
  */
-export async function newestMessages(profile: string, sessionId: string, link: Link): Promise<HistoryMessage[] | null> {
+export async function newestMessages(profile: string, sessionId: string, link: Link): Promise<TranscriptPage | null> {
   try {
-    const result = await link.request('session.transcript', { profile, session_id: sessionId, order: 'latest', limit: 200 })
-    const list = field(result, 'rows')
-    if (!Array.isArray(list)) return null
-    // Only messages: a compaction row is a summary written for the session picker.
-    return parseHistory(list.filter((row) => (str(field(row, 'row_kind')) ?? 'message') === 'message'))
+    return await readTranscript(link, { profile, session_id: sessionId, order: 'latest', limit: 200 })
   } catch {
     return null
   }

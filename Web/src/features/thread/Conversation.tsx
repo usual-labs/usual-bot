@@ -5,7 +5,7 @@
  * line, the cards waiting on you where they came in, and the running turn's to-dos and helpers after
  * the newest message.
  */
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
 import { composerState, useComposerState } from '@/features/composer/composerState'
 import { selectedRange } from '@/features/composer/selectionReply'
@@ -16,6 +16,7 @@ import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { allExchanges } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { newLineItem } from '@/model/chat/readState'
+import type { FindEarlier } from '@/model/chat/threadEarlier'
 import type { WindowRows } from '@/model/chat/transcriptWindow'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -37,7 +38,7 @@ import { usePictureViewer } from '@/features/pictures/PictureViewer'
 import { type MessageActions, MessageActionsContext } from '@/features/thread/messageActions'
 import { BotDirectoryContext, type BotDirectory } from '@/features/thread/ReportLines'
 import { OutboxBubbles } from '@/features/thread/OutboxBubbles'
-import { DateLabel, Transcript } from '@/features/thread/Transcript'
+import { DateLabel, type EarlierMessages, Transcript } from '@/features/thread/Transcript'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
 import { useFinderJump, useFinding } from '@/features/thread/chatFinder'
 import { messagePins } from '@/features/thread/messagePins'
@@ -56,7 +57,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const composer = useComposerState(gateway.id, contact.id)
   const showsTools = preferences.advancedView
   const agentName = contact.name
-  const items = thread.state.items
+  const items = thread.state.all
   const running = thread.state.isRunning
 
   // MARK: Jumps: a search hit in the address, or the message the chat was marked unread from.
@@ -64,9 +65,10 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const [returnJump, setReturnJump] = useState<number | null>(null)
   const routeJump = route.messageId === null || Number.isNaN(Number(route.messageId)) ? null : Number(route.messageId)
   // Find, your messages, a quote or a pin (`ChatFinder`).
-  const finder = useFinding(contact.id, items, () => thread.hasFullHistory)
+  const reach = useCallback<FindEarlier>((find, options) => thread.findEarlier(find, options), [thread])
+  const finder = useFinding(contact.id, items, () => thread.hasFullHistory && !thread.hasEarlier, reach)
   const finderJump = useFinderJump(finder)
-  const linkJump = useLinkedMessage(gateway.id, contact.id, items, { complete: thread.phase === 'ready' && thread.hasFullHistory, missing: (text) => finder?.say(text) })
+  const linkJump = useLinkedMessage(gateway.id, contact.id, items, { complete: thread.phase === 'ready' && (thread.hasFullHistory || thread.isAttached), reach, missing: (text) => finder?.say(text) })
   const target = routeJump ?? linkJump.target ?? finderJump ?? returnJump
   const [jumpedTo, setJumpedTo] = useState<number | null>(null)
   useEffect(() => {
@@ -85,13 +87,16 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thread])
 
+  // Whether the chat goes back further than what it opened with, asked once for each copy of it.
+  const { phase, isAttached, transcriptLoad: load } = thread
+  useEffect(() => void thread.checkEarlier(), [thread, load, phase, isAttached])
+
   // MARK: The cards waiting on you, kept after the items there were when they appeared.
 
   const waiting: WaitingCards = { approvals: thread.approvals.length, questions: thread.questions.length, secrets: thread.secrets.length, vault: thread.vaultPrompts.length, connections: thread.connection ? 1 : 0 }
   const hasCards = waiting.approvals + waiting.questions + waiting.secrets + waiting.vault + waiting.connections > 0
   const lastId = items.length === 0 ? -1 : items[items.length - 1].id
   const [cardsAfter, setCardsAfter] = useState<number | null>(() => (hasCards ? lastId : null))
-  const load = thread.transcriptLoad
   useEffect(() => {
     setCardsAfter(hasCards ? lastId : null)
     // A message you send while one waits, and the answer, come after it like any other message.
@@ -241,9 +246,12 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
     }
   }
 
-  const arrival = [items.length, running ? 1 : 0, waitingKey, thread.state.live.todos.length > 0 ? 1 : 0, thread.state.live.helpers.length > 0 ? 1 : 0, outbox.length, thread.lostTurns.length].join('|')
-  const sent = useMemo(() => items.filter((item) => item.content.kind === 'user').length, [items])
-  const received = useMemo(() => receivedCount(items), [items])
+  // Older messages coming in at the top are neither new nor sent.
+  const recent = thread.state.items
+  const arrival = [recent.length, running ? 1 : 0, waitingKey, thread.state.live.todos.length > 0 ? 1 : 0, thread.state.live.helpers.length > 0 ? 1 : 0, outbox.length, thread.lostTurns.length].join('|')
+  const sent = useMemo(() => recent.filter((item) => item.content.kind === 'user').length, [recent])
+  const received = useMemo(() => receivedCount(recent), [recent])
+  const earlier: EarlierMessages | undefined = thread.hasEarlier ? { failed: thread.earlierFailed, load: () => thread.loadEarlier() } : undefined
 
   const header = (
     <>
@@ -278,6 +286,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                   sent={sent}
                   onShowDetails={navigation.toggleDetails}
                   received={received}
+                  earlier={earlier}
                   header={header}
                   label={`Conversation with ${agentName}`}
                 />
@@ -314,14 +323,15 @@ function useChatActions(gateway: GatewayModel, contact: Contact, thread: ChatThr
         const author = quoted(item, name)?.author ?? name
         composer().replyToWords({ quote: quoteOfSelection(author, words), range: selectedRange() })
       },
-      canEdit: (item) => item.content.kind === 'user',
+      // Hermes can't go back to one it has summed up.
+      canEdit: (item) => item.content.kind === 'user' && item.id >= 0,
       canRetry: (item) => item.id === thread.retryReply?.id,
       canRewind: (item) => item.id === thread.lastSent?.id,
       rewindUnavailable: (item) => (item.id === thread.retryReply?.id ? thread.tryAgainUnavailable : thread.rewindUnavailable),
       edit: (item) => composer().startEditing(gateway.drafts, item),
       retry: () => composer().tryAgain(thread),
       undo: () => composer().undo(thread),
-      markUnread: (item) => gateway.markUnread(contact, thread.readableItems().find((readable) => readable.id === item.id) ?? null),
+      markUnread: (item) => gateway.markUnread(contact, thread.readableItem(item.id)),
       pins: messagePins(gateway, contact.id, (item) => (item.content.kind === 'user' ? 'You' : name)),
       copyLink: (item) => copyChatLink(gateway, contact.id, item)
     }

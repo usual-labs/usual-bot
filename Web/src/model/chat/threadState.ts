@@ -12,7 +12,7 @@ import { parseBotAsk, readBotAskResult, botAskToolName } from '@/model/chat/botT
 import { readCommand } from '@/model/chat/botCommand'
 import { gatewayTurnContent, hiddenKind } from '@/model/chat/gatewayTurn'
 import { isFallback, LiveActivity } from '@/model/chat/liveActivity'
-import { withLiveReaction } from '@/model/chat/liveReaction'
+import { withLiveReaction, withRowReaction } from '@/model/chat/liveReaction'
 import { pluginCardFromEvent } from '@/model/chat/pluginCard'
 import { joinedReply, lastStretch, takesCompletion } from '@/model/chat/replyRepair'
 import { finishedReplyTime, keptReplyTimes, type ReplyClock, type ReplyTime, timedEvent } from '@/model/chat/replyTime'
@@ -57,8 +57,14 @@ export const questionTimedOut = 'Nobody answered the question in time, so the Bo
 /** The line under a turn you stopped. */
 export const stoppedNotice = 'Stopped'
 
+/** Older messages count down from here, so IDs rise down the chat and none is one a view keeps for itself (-1 to -3). */
+const beforeEarlier = -1000
+
 export class ThreadState {
   items: readonly TranscriptItem[] = []
+  /** Messages from before `items`, read apart (`threadEarlier.ts`), with IDs below zero. What happens in the chat never changes them, so `items` is all it goes by. Not cached. */
+  earlier: readonly TranscriptItem[] = []
+  private joined: { earlier: ThreadState['earlier']; items: ThreadState['items']; all: ThreadState['items'] } | null = null
   isRunning = false
   /** Whether `draft` has words: cheap to ask for each word that arrives. */
   showsWords = false
@@ -80,6 +86,13 @@ export class ThreadState {
   replayingEvents = false
   /** Finished replies' times, by the reply's item ID (`replyTime.ts`). */
   replyTimes: Record<number, ReplyTime> = {}
+
+  /** Everything there is to show, oldest first: `earlier`, then `items`. The same list until one of them changes. */
+  get all(): readonly TranscriptItem[] {
+    if (this.earlier.length === 0) return this.items
+    if (this.joined?.earlier !== this.earlier || this.joined.items !== this.items) this.joined = { earlier: this.earlier, items: this.items, all: [...this.earlier, ...this.items] }
+    return this.joined.all
+  }
 
   /** The reply streaming in right now. It becomes an assistant item when the turn moves on or ends. */
   get draft(): string {
@@ -145,6 +158,15 @@ export class ThreadState {
     }
     if (running && todoState !== null && todoState !== undefined) state.live.restoreTodos(todoState)
     return state
+  }
+
+  /** Puts older messages before the oldest there is. Returns the items they make. */
+  addEarlier(history: HistoryMessage[]): readonly TranscriptItem[] {
+    const read = ThreadState.fromHistory(history, false).items
+    const first = (this.earlier[0]?.id ?? beforeEarlier) - read.length
+    const items = read.map((item, index) => ({ ...item, id: first + index }))
+    if (items.length > 0) this.earlier = [...items, ...this.earlier]
+    return items
   }
 
   /** The transcript the offline copy kept. */
@@ -393,7 +415,10 @@ export class ThreadState {
         break
       }
       case 'message.reaction': {
-        const items = withLiveReaction(this.items, payload)
+        // By its row first: an older message's isn't one for the newest message without a row.
+        const earlier = withRowReaction(this.earlier, payload)
+        const items = earlier ? null : withLiveReaction(this.items, payload)
+        if (earlier) this.earlier = earlier
         if (items) this.items = items
         break
       }
@@ -540,9 +565,9 @@ export class ThreadState {
 
   /** Shows a message's reactions; `rowId` fills in the store row of a message that arrived live. */
   setReactions(reactions: Reaction[], itemId: number, rowId: number | null = null) {
-    const index = this.items.findIndex((item) => item.id === itemId)
-    if (index < 0) return
-    this.replaceItem(index, { ...this.items[index], reactions, rowId: rowId ?? this.items[index].rowId })
+    const change = (item: TranscriptItem) => (item.id === itemId ? { ...item, reactions, rowId: rowId ?? item.rowId } : item)
+    if (itemId < 0) this.earlier = this.earlier.map(change)
+    else if (this.items.some((item) => item.id === itemId)) this.items = this.items.map(change)
   }
 
   private replaceItem(index: number, item: TranscriptItem) {

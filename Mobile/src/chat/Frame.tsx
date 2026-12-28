@@ -33,6 +33,10 @@ const drawing = new Tally('chat.drawn')
 const farPoints = 500
 /** This near the end counts as at it. */
 const nearPoints = 60
+/** Older messages load once this few screens are left above. */
+const screensAbove = 2
+/** After rows came in, for the list to have put you back where you were. */
+const settleMs = 250
 /** How far above the message box the floor behind it fades out. */
 const fade = 24
 
@@ -55,13 +59,15 @@ export interface FrameProps {
   marks: Marks
   /** Before the first message, or instead of any. */
   header?: ReactNode
+  /** Near the first message: there are older ones to load. */
+  onStart?: () => void
   /** Under the chat's name: find, pins. */
   top?: ReactNode
   /** The message box and what sits over it. `sent` is for when something of yours went: the end comes back. */
   bottom: (sent: (closesKeyboard: boolean) => void) => ReactNode
 }
 
-export function Frame({ chat, load, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, header, top, bottom }: FrameProps) {
+export function Frame({ chat, load, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, header, onStart, top, bottom }: FrameProps) {
   const drawMs = stopwatch()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
@@ -120,7 +126,17 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
     const left = contentSize.height + contentInset.bottom - layoutMeasurement.height - contentOffset.y
     setFar(left > farPoints)
     setAtEnd(left < nearPoints)
+    if (contentOffset.y < screensAbove * layoutMeasurement.height) onStart?.()
   }
+  // A chat that opens near its start, or is still near it after a page came, has no scroll to go by.
+  useEffect(() => {
+    if (!onStart) return
+    const timer = setTimeout(() => {
+      const at = list.current?.getState()
+      if (at && at.scroll < screensAbove * at.scrollLength) onStart()
+    }, settleMs)
+    return () => clearTimeout(timer)
+  }, [onStart, made, rows.length])
   const toNewest = () => {
     expectMove()
     void list.current?.scrollToEnd({ animated: !isCalm })

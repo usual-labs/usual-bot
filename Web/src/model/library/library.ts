@@ -286,8 +286,8 @@ function libraryItems(model: GatewayModel, index: LibraryIndex, contact: Contact
   let profile: (author: EntryAuthor) => string | null
   let memberName: (id: string) => string = (id) => id
   if (thread) {
-    transcript = thread.state.items
-    partial = !thread.hasFullHistory
+    transcript = thread.state.all
+    partial = !thread.hasFullHistory || thread.hasEarlier === true
     // Files you send land in the chat's workspace, which is the Bot's too.
     const own = profileOf(contact)
     profile = () => own
@@ -361,8 +361,8 @@ export function libraryRevision(model: GatewayModel): string {
     parts.push(contact.id, contact.name)
     const thread = contact.kind === 'agent' ? model.threads.get(contact.id) : undefined
     const room = contact.kind === 'room' ? model.room(contact.id) : null
-    const items = thread?.state.items ?? room?.state.items
-    if (items) parts.push(items.length, items[0]?.id, items[items.length - 1]?.id, thread?.hasFullHistory, thread?.transcriptLoad, room?.state.files.size)
+    const items = thread?.state.all ?? room?.state.items
+    if (items) parts.push(items.length, items[0]?.id, items[items.length - 1]?.id, thread?.hasFullHistory, thread?.hasEarlier, thread?.transcriptLoad, room?.state.files.size)
   }
   return JSON.stringify(parts)
 }

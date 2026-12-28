@@ -31,6 +31,14 @@ import { useMessageSwipes } from '@/features/thread/messageSwipes'
 import { NewMessagesPill, useNewBelow } from '@/features/thread/NewMessagesPill'
 import type { Row } from '@/features/thread/transcriptRows'
 
+/** Messages from before the ones loaded, for a chat that has them (`threadEarlier.ts`). */
+export interface EarlierMessages {
+  /** The last try got none. */
+  failed: boolean
+  /** Puts more of them before `items`; resolves to what it added. */
+  load: () => Promise<readonly TranscriptItem[]>
+}
+
 export interface TranscriptProps {
   items: readonly TranscriptItem[]
   /** A reloaded transcript numbers its items afresh, so it starts over. */
@@ -54,6 +62,8 @@ export interface TranscriptProps {
   sent: number
   /** How many messages others sent (Bots, room members, routines): counted in the pill while you read further up. */
   received?: number
+  /** There's more than `items`: Load earlier messages goes on past their start. */
+  earlier?: EarlierMessages
   /** A phone: the Bot's page or the room's details, which a flick to the left opens. */
   onShowDetails?: () => void
   /** Before the first message: the banner, or the hello for an empty chat. */
@@ -70,7 +80,7 @@ const openingLasts = 2000
 
 const everyRow: WindowRows = {}
 
-export function Transcript({ items, load, rows, counts = everyRow, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, onShowDetails, header, label }: TranscriptProps) {
+export function Transcript({ items, load, rows, counts = everyRow, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, earlier, onShowDetails, header, label }: TranscriptProps) {
   const reduced = useReducedMotion()
   const { scroll, chrome } = useConversationScroll()
   const { atEnd } = chrome
@@ -155,22 +165,39 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
     rebuild()
   }
 
+  const showEarlier = () => {
+    const began = performance.now()
+    scroll.leaveEnd()
+    const moved = scroll.still()
+    built.showEarlier(windowPress, items, newLine, counts)
+    setLoadingEarlier(false)
+    requestAnimationFrame(() => watch('chat.earlier', { ms: Math.round(performance.now() - began), total: items.length }))
+    // Once its pictures have had time to come: what you were reading should be where it was. Left out if you scrolled.
+    setTimeout(() => watch('chat.earlier_settled', { moved_px: moved() }), 1500)
+    // The next press finds its messages here.
+    if (built.start(items, newLine, counts) < windowPress) void earlier?.load()
+  }
+  const showsEarlier = useRef(showEarlier)
+  showsEarlier.current = showEarlier
+  // Drawn as loading first: building the rows holds the page a moment.
+  const showEarlierSoon = () => requestAnimationFrame(() => setTimeout(() => showsEarlier.current()))
+  /** A page came for a press; it shows once it's among `items`. */
+  const pageCame = useRef(false)
   const loadEarlier = () => {
     setLoadingEarlier(true)
-    // Drawn as loading first: building the rows holds the page a moment.
-    requestAnimationFrame(() =>
-      setTimeout(() => {
-        const began = performance.now()
-        scroll.leaveEnd()
-        const moved = scroll.still()
-        built.showEarlier(windowPress, items, newLine, counts)
-        setLoadingEarlier(false)
-        requestAnimationFrame(() => watch('chat.earlier', { ms: Math.round(performance.now() - began), total: items.length }))
-        // Once its pictures have had time to come: what you were reading should be where it was. Left out if you scrolled.
-        setTimeout(() => watch('chat.earlier_settled', { moved_px: moved() }), 1500)
-      })
-    )
+    if (from > 0 || !earlier) return void showEarlierSoon()
+    void earlier.load().then((added) => {
+      pageCame.current = added.length > 0
+      if (pageCame.current) return rebuild()
+      setLoadingEarlier(false)
+      announce('Couldn’t load earlier messages')
+    })
   }
+  useEffect(() => {
+    if (!pageCame.current || built.start(items, newLine, counts) === 0) return
+    pageCame.current = false
+    showEarlierSoon()
+  })
 
   // MARK: What arrives
 
@@ -241,7 +268,7 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
           <div ref={arrow} hidden aria-hidden="true" className="group/arrow absolute z-0 flex size-8 items-center justify-center text-secondary-ink data-armed:text-ink [&[hidden]]:hidden">
             <Reply className="size-[15px]" strokeWidth={2.5} />
           </div>
-          {from === 0 ? header : <LoadEarlier loading={loadingEarlier} onLoad={loadEarlier} />}
+          {from === 0 && !earlier ? header : <LoadEarlier loading={loadingEarlier} failed={from === 0 && earlier?.failed === true} onLoad={loadEarlier} />}
           {shown.map((row) => {
             const id = row.kind === 'item' || row.kind === 'exchange' ? row.id : null
             // An exchange folded into one line gets the NEW line when it holds that message.

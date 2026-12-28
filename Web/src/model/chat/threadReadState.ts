@@ -49,6 +49,12 @@ export class ThreadReadState {
     return this.readable.list
   }
 
+  /** One message as read state sees it, older ones (`threadEarlier.ts`) included. */
+  readableItem(this: ChatThread, itemId: number): ReadableItem | null {
+    const item = this.state.all.find((each) => each.id === itemId)
+    return item ? { id: item.id, kind: item.content.kind, text: itemText(item.content), date: item.date } : null
+  }
+
   /** The chat came on screen, or left it (`isVisible`). */
   visibilityChanged(this: ChatThread, was: boolean) {
     if (!this.isVisible) {

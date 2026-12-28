@@ -35,6 +35,7 @@ import { ThreadCommands } from '@/model/chat/threadCommands'
 import { ThreadComputer } from '@/model/chat/threadComputer'
 import { ThreadConnections } from '@/model/chat/threadConnections'
 import { ThreadDemo } from '@/model/chat/threadDemo'
+import { EarlierPages, ThreadEarlier } from '@/model/chat/threadEarlier'
 import { ThreadEdit } from '@/model/chat/threadEdit'
 import { ThreadEvents } from '@/model/chat/threadEvents'
 import { ThreadFailures } from '@/model/chat/threadFailures'
@@ -61,6 +62,7 @@ export { type DemoThreadState, StreamSignal, type ThreadContext, type ThreadPhas
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export interface ChatThread
   extends ThreadOpening,
+    ThreadEarlier,
     ThreadReadState,
     ThreadRestart,
     ThreadEvents,
@@ -207,6 +209,12 @@ export class ChatThread extends Observable {
   hasFullHistory = false
   /** The gateway attached without the history, as it was over its size limit. */
   historyOmitted = false
+  /** The gateway has messages from before what's here (`threadEarlier.ts`); `null` until it has said. */
+  hasEarlier: boolean | null = null
+  /** The next of them are on their way. */
+  isLoadingEarlier = false
+  /** The last try at them got nothing. */
+  earlierFailed = false
 
   // What the mixins keep. Not for views.
   /** @internal */ processTimer: ReturnType<typeof setTimeout> | null = null
@@ -240,11 +248,12 @@ export class ChatThread extends Observable {
   /** @internal Catching up left the chat wrong once: the next open loads it in full. */ forcesFullOpen = false
   /** @internal The demo: a sent message gets a scripted reply. */ playsDemoReplies = false
   /** @internal The demo: a widget's prompt was answered. */ demoWidgetAnswered: ((prompt: string) => void) | null = null
-  /** @internal The demo: the history a chat holding only its last messages loads when search opens an older one. */ demoFullHistory: HistoryMessage[] | null = null
+  /** @internal The demo: messages from before the ones a chat holds. */ demoEarlier: HistoryMessage[] | null = null
   /** @internal The demo's sidebar states, before or beside a transcript. */ demoFlags: DemoThreadState | null = null
   /** @internal */ demoTimers = new Set<ReturnType<typeof setTimeout>>()
   /** @internal The stored session `allowedInChat` was chosen in. */ allowedSession: string | null = null
   /** @internal */ retryTimer: ReturnType<typeof setTimeout> | null = null
+  /** @internal */ earlierPages = new EarlierPages()
 
   /** How many messages you've sent here, counted once each by `noteSent()` whichever way they went. The iPhone taps for each. */
   sends = 0
@@ -486,6 +495,7 @@ export class ChatThread extends Observable {
 
 applyMixins(ChatThread, [
   ThreadOpening,
+  ThreadEarlier,
   ThreadReadState,
   ThreadRestart,
   ThreadEvents,

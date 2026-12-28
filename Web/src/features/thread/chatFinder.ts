@@ -3,12 +3,13 @@
  * (⌥⌘F on a Mac, Ctrl+Alt+F elsewhere: ⌘F is the browser's), your own messages, a quote's original
  * and back, and the pinned messages. One per pane (`ConversationFrame`). Every jump goes the way a
  * search result's does (`Transcript`'s `target`), so it's shown, kept built and outlined the same
- * way. It reaches only what's loaded.
+ * way. It reaches only what's loaded, but for a pin, which older messages are loaded to get to.
  *
  * ChatRail.tsx's rail (Labs, wide pages) and GoToSheet.tsx (a phone) jump through it too.
  */
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
 import { announce } from '@/components/announce'
+import type { FindEarlier } from '@/model/chat/threadEarlier'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type PinnedMessage, pinItemId } from '@/model/chat/pinnedMessage'
 import { Observable } from '@/model/observable'
@@ -42,6 +43,8 @@ export class ChatFinder extends Observable {
   items: () => readonly TranscriptItem[] = () => []
   /** Whether that's all of the chat; rooms read their whole log. */
   hasAll: () => boolean = () => true
+  /** Gets to older messages that aren't loaded. Absent in rooms, which load whole. */
+  reach: FindEarlier | null = null
   private index = new ChatFindIndex()
   private marked = new Set<number>()
   /** Where the last jump went: your previous and next messages count from there. */
@@ -198,8 +201,14 @@ export class ChatFinder extends Observable {
   /** Shows a pin, or says it isn't loaded here. */
   goToPin(pin: PinnedMessage) {
     const item = pinItemId(pin, this.items())
-    if (item === null) return this.say('That pinned message isn’t loaded here.')
-    this.go(item)
+    if (item !== null) return this.go(item)
+    const missing = 'That pinned message isn’t loaded here.'
+    if (!this.reach || this.hasAll()) return this.say(missing)
+    this.say('Finding the pinned message…')
+    void this.reach((items) => pinItemId(pin, items), { since: pin.date }).then((found) => {
+      if (found === null) this.say(missing)
+      else this.go(found)
+    })
   }
 
   showNextPin(count: number) {
@@ -241,12 +250,13 @@ export function useChatFinder(): ChatFinder | null {
 }
 
 /** Hands the conversation's items to the pane's finder, which reads them when it finds or jumps, and finds again as they change. */
-export function useFinding(contactId: string, items: readonly TranscriptItem[], hasAll: () => boolean): ChatFinder | null {
+export function useFinding(contactId: string, items: readonly TranscriptItem[], hasAll: () => boolean, reach: FindEarlier | null = null): ChatFinder | null {
   const finder = useChatFinder()
   if (finder) {
     // Not observed: the finder asks when it finds or jumps.
     finder.items = () => items
     finder.hasAll = hasAll
+    finder.reach = reach
   }
   useEffect(() => {
     finder?.itemsChanged()

@@ -131,7 +131,15 @@ run from it with a stand-in model; the queue's from v0.23.1, the same way.
   from the system idle clock; an unfocused window reports none. The push plugin has its own presence
   and doesn't read Hermes's.
 - **A chat too long for `session.resume` reads its newest 200 rows with `session.transcript`**
-  (`order: "latest"`), which doesn't attach, instead of opening empty. Older rows aren't paged in.
+  (`order: "latest"`), which doesn't attach, instead of opening empty.
+- **An attach can leave out most of a chat without saying so.** Hermes keeps the messages it has
+  summed up in the store, folded. A chat it reads from the store resumes with all of them; one it
+  still holds in memory resumes with only what isn't folded (103 of 5,940 rows in one real chat), and
+  nothing in the answer says there's more. `session.transcript` pages through all of it. The web
+  and the React Native app read the first row once for a chat on screen, and page back from the
+  newest, skipping what they hold (`threadEarlier.ts`). A row's `row_id` changes when a compaction
+  carries it over and its `timestamp` doesn't, so either says it's the same message. The Mac and
+  iPhone apps don't page: they start where the attach does.
 - **Rooms dismiss with `groups.discard`** when the retry action offers only discard, which needs the
   turn's `member_id` and `execution_generation`. It leaves the room's other replies running.
 

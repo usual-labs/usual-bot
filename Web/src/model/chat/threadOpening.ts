@@ -215,9 +215,10 @@ export class ThreadOpening {
     loaded.replyTimes = carriedReplyTimes(earlier, loaded.items, loaded.replyTimes)
     this.state = loaded
     this.transcriptLoad += 1
-    this.banner = opened.historyOmitted ? 'Earlier messages are too long to load here.' : null
     this.historyOmitted = opened.historyOmitted
     this.hasFullHistory = !opened.historyOmitted
+    this.restartEarlier(opened.history, opened.hasEarlier ?? null)
+    this.banner = opened.historyOmitted && !this.hasEarlier ? 'Earlier messages are too long to load here.' : null
     const load = this.forcesFullOpen ? 'reload' : 'attach'
     this.forcesFullOpen = false
     this.loadingSince = null
@@ -267,6 +268,7 @@ export class ThreadOpening {
     loaded.replyTimes = carriedReplyTimes(earlier, loaded.items, loaded.replyTimes)
     this.state = loaded
     this.transcriptLoad += 1
+    this.restartEarlier(history)
     this.update()
   }
 

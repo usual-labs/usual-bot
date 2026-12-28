@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** A chat's days and your messages: the rail beside it (Labs) and a phone's Go To. */
-import './browser'
+import { watchFor } from './browser'
 import { act } from 'react'
 import { describe, expect, it } from 'vitest'
 import { chatPreferences } from '@/features/settings/chatPreferences'
@@ -21,8 +21,9 @@ describe('a chat’s outline', () => {
     const marks = [...rail()!.querySelectorAll('button')].map(nameOf)
     expect(marks[0]).toMatch(/^Go to /)
     expect(marks.some((name) => name.startsWith('Your message: '))).toBe(true)
+    const outlined = watchFor(() => document.querySelector('.found-row article[data-mine]') !== null)
     await page.press(marks.find((name) => name.startsWith('Your message: '))!)
-    expect(document.querySelector('.found-row article[data-mine]')).not.toBeNull()
+    expect(outlined()).toBe(true)
   })
 
   it('has its switch in Settings', async () => {
@@ -39,9 +40,10 @@ describe('a chat’s outline', () => {
     await page.settle(50)
     expect(dialog()?.textContent).toContain('Start of the day')
     const mine = [...dialog()!.querySelectorAll('button')].find((button) => nameOf(button).startsWith('Your message: '))!
+    const outlined = watchFor(() => document.querySelector('.found-row') !== null)
     await act(async () => mine.click())
     await page.settle(50)
     expect(dialog()).toBeNull()
-    expect(document.querySelector('.found-row')).not.toBeNull()
+    expect(outlined()).toBe(true)
   })
 })

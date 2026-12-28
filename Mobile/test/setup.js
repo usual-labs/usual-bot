@@ -50,9 +50,9 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
 // The list and the Markdown view are native; here they're what they'd be given.
 jest.mock('@legendapp/list/keyboard', () => {
   const React = require('react')
-  const { View } = require('react-native')
+  const { ScrollView } = require('react-native')
   return {
-    KeyboardAwareLegendList: ({ data, renderItem, keyExtractor }) => React.createElement(View, null, data.map((item, index) => React.createElement(React.Fragment, { key: keyExtractor(item) }, renderItem({ item, index })))),
+    KeyboardAwareLegendList: ({ data, renderItem, keyExtractor, ListHeaderComponent, onScroll }) => React.createElement(ScrollView, { onScroll, testID: 'messages' }, ListHeaderComponent, data.map((item, index) => React.createElement(React.Fragment, { key: keyExtractor(item) }, renderItem({ item, index })))),
     useKeyboardChatComposerInset: () => ({ contentInsetEndAdjustment: { value: 0 }, onComposerLayout: () => {} }),
     useKeyboardScrollToEnd: () => ({ freeze: { value: false }, scrollMessageToEnd: async () => {} })
   }

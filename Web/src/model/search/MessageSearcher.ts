@@ -62,7 +62,7 @@ export class MessageSearcher {
       const thread = model.threads.get(contact.id)
       const room = model.rooms.get(contact.id)
       if (thread) {
-        items = thread.state.items
+        items = thread.state.all
       } else if (room) {
         items = room.state.items
         memberName = (id) => {
@@ -100,8 +100,8 @@ export class MessageSearcher {
       if (!hit) return []
       const thread = this.model.threads.get(contact.id)
       if (!thread) return [hit]
-      if (thread.hasFullHistory) return []
-      const message = this.loadedMessage(hit, thread.state.items)
+      if (thread.holdsWholeChat) return []
+      const message = this.loadedMessage(hit, thread.state.all)
       if (!message) return [hit]
       if (local.some((item) => item.contactId === contact.id && item.itemId === message.itemId)) return []
       return [{ ...hit, itemId: message.itemId, date: message.date }]
@@ -129,7 +129,7 @@ export class MessageSearcher {
     const parsed = MessageSearch.parse(text)
     if (!parsed || search.isUnsupported || !this.isOnline) return
     if (!search.fetch && !this.model.http) return
-    const targets = this.model.contacts.filter((contact) => contact.kind === 'agent' && contact.chatId && this.model.threads.get(contact.id)?.hasFullHistory !== true)
+    const targets = this.model.contacts.filter((contact) => contact.kind === 'agent' && contact.chatId && this.model.threads.get(contact.id)?.holdsWholeChat !== true)
     if (!targets.length) return
     search.start(text, new Set(targets.map((contact) => contact.id)))
     const generation = search.generation
@@ -188,10 +188,10 @@ export class MessageSearcher {
     const contact = model.contacts.find((item) => item.id === hit.contactId)
     if (!contact) return { kind: 'unavailable', reason: 'That chat is no longer on the gateway.' }
     const thread = model.thread(contact)
-    if (model.isDemo) await thread.loadDemoHistory()
     const deadline = Date.now() + 30_000
     while (!thread.hasFullHistory) {
-      if (thread.historyOmitted) return { kind: 'unavailable', reason: `This message is too far back in ${contact.name}’s chat to load here.` }
+      // Attached without it: what there is of it comes from the pages before.
+      if (thread.historyOmitted && thread.isAttached) break
       if (thread.phase === 'failed') return { kind: 'unavailable', reason: thread.failure ?? `${contact.name}’s chat didn’t load.` }
       if (!this.isOnline) return { kind: 'unavailable', reason: 'Not connected to the gateway, so this message can’t load yet.' }
       if (Date.now() >= deadline) return { kind: 'unavailable', reason: `${contact.name}’s chat is taking too long to load. Try again in a moment.` }
@@ -200,19 +200,24 @@ export class MessageSearcher {
       await sleep(200)
       if (stopped()) return { kind: 'unavailable', reason: 'Stopped looking for the message.' }
     }
-    const message = this.loadedMessage(hit, thread.state.items)
-    if (!message) return { kind: 'unavailable', reason: `Couldn’t find this message in ${contact.name}’s chat. It may have been removed.` }
-    return { kind: 'item', itemId: message.itemId }
+    const loaded = this.loadedMessage(hit, thread.state.all)?.itemId
+    // Each page is searched by itself: the index of the whole chat would be made again for each.
+    const itemId = loaded ?? (await thread.findEarlier((items) => this.loadedMessage(hit, items, new MessageIndex())?.itemId ?? null, { stopped }))
+    if (itemId !== null) return { kind: 'item', itemId }
+    if (stopped()) return { kind: 'unavailable', reason: 'Stopped looking for the message.' }
+    if (thread.earlierFailed) return { kind: 'unavailable', reason: `Couldn’t load ${contact.name}’s older messages. Try again in a moment.` }
+    if (thread.historyOmitted && !thread.holdsWholeChat) return { kind: 'unavailable', reason: `This message is too far back in ${contact.name}’s chat to load here.` }
+    return { kind: 'unavailable', reason: `Couldn’t find this message in ${contact.name}’s chat. It may have been removed.` }
   }
 
   /**
    * The loaded message the gateway's snippet came from: by the same author, holding nearly all of
    * its words (the snippet's ends can cut a word), the newest if several do.
    */
-  loadedMessage(hit: MessageHit, items: readonly TranscriptItem[]): IndexedMessage | null {
+  loadedMessage(hit: MessageHit, items: readonly TranscriptItem[], index = this.index): IndexedMessage | null {
     if (!hit.needle.length) return null
     let best: { message: IndexedMessage; score: number } | null = null
-    for (const message of this.index.messages(hit.contactId, items)) {
+    for (const message of index.messages(hit.contactId, items)) {
       if (message.author.kind !== hit.author.kind || message.author.kind === 'member') continue
       const score = hit.needle.filter((word) => message.folded.includes(word)).length
       if (score >= (best?.score ?? 1)) best = { message, score }

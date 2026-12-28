@@ -278,13 +278,9 @@ function showWork(model: GatewayModel, context: DemoContext) {
 
   // Ledger holds the rest of what can need you, so only three Bots do.
   const ledger = thread('ledger')
+  // Only its last message, as in a chat Hermes has summed up: Load earlier messages brings the rest, and so does searching "Hetzner" (Demo+Search.swift).
+  ledger.demoEarlier = ledgerEarlier.map((message, index) => ({ ...message, timestamp: (now - 40 * 86_400_000) / 1000 + index * 90 }))
   showChat(ledger, dated([{ role: 'assistant', text: demoDocuments.ledgerReply, reactions: [] }], ago(26 * 60), ago(26 * 60)))
-  // Only its last message, like a chat not loaded yet: searching "Hetzner" opens an older one (Demo+Search.swift).
-  ledger.hasFullHistory = false
-  ledger.demoFullHistory = [
-    ...ledgerEarlier.map((message, index) => ({ ...message, timestamp: (now - 40 * 86_400_000) / 1000 + index * 90 })),
-    { role: 'assistant', text: demoDocuments.ledgerReply, timestamp: ago(26 * 60) / 1000, reactions: [] }
-  ]
   ledger.secrets = [
     { id: 'demo-sudo', sessionId: 'sample', prompt: { kind: 'sudo', command: 'sudo systemctl restart invoice-worker' } },
     {

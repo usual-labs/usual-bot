@@ -19,6 +19,7 @@ import { contactPath } from '@/features/shell/routes'
 import { registerRowMenu } from '@/features/sidebar/rowMenu'
 import { isOwnWindow } from '@/lib/ownWindow'
 import { isDesktop } from '@/lib/desktop'
+import type { FindEarlier } from '@/model/chat/threadEarlier'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { copiedLink } from '@/model/links/appLink'
 import { linkedMessage, messageQuery, messageRefItemId, messageRefOf } from '@/model/links/messageRef'
@@ -104,10 +105,10 @@ registerRowMenu(({ gateway, contact }) => chatLinkEntries(gateway, contact.id), 
 /**
  * A message the address links to, once its chat or room holds it: the target for the conversation
  * to jump to, and `taken` to take the link's query off the address once it has. `complete` says the
- * conversation is loaded as far as it will be, so a message still not found isn't there: `missing`
- * says so then.
+ * conversation is loaded, so a message still not found is among the older ones, which `reach` loads
+ * until it's there, or is gone: `missing` says so then.
  */
-export function useLinkedMessage(gatewayId: string, contactId: string, items: readonly TranscriptItem[], options: { complete?: boolean; missing?: (text: string) => void } = {}): { target: number | null; taken: () => void } {
+export function useLinkedMessage(gatewayId: string, contactId: string, items: readonly TranscriptItem[], options: { complete?: boolean; reach?: FindEarlier; missing?: (text: string) => void } = {}): { target: number | null; taken: () => void } {
   const location = useLocation()
   const navigate = useNavigate()
   const ref = useMemo(() => linkedMessage(location.search), [location.search])
@@ -121,16 +122,28 @@ export function useLinkedMessage(gatewayId: string, contactId: string, items: re
     navigate(location.pathname + (rest ? `?${rest}` : ''), { replace: true, state: location.state })
   }
   // A long chat may still be loading its older messages: a moment's grace before saying it isn't here.
-  const { complete = true, missing } = options
+  const { complete = true, reach, missing } = options
   const missingRef = useRef(missing)
   missingRef.current = missing
+  const reachRef = useRef(reach)
+  reachRef.current = reach
   useEffect(() => {
     if (!ref || target !== null || !complete) return
-    const timer = setTimeout(() => {
-      missingRef.current?.('That message is no longer here.')
-      taken.current()
-    }, 2500)
-    return () => clearTimeout(timer)
+    let isOver = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const giveUpSoon = () => {
+      timer = setTimeout(() => {
+        missingRef.current?.('That message is no longer here.')
+        taken.current()
+      }, 2500)
+    }
+    const older = reachRef.current?.((items) => messageRefItemId(ref, items), { since: ref.kind === 'time' ? ref.at : null, stopped: () => isOver })
+    if (older) void older.then((found) => found === null && !isOver && giveUpSoon())
+    else giveUpSoon()
+    return () => {
+      isOver = true
+      clearTimeout(timer)
+    }
   }, [ref, target, complete, gatewayId, contactId])
   return { target, taken: () => taken.current() }
 }

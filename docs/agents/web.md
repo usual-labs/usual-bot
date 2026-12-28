@@ -196,6 +196,12 @@ ordinary tabs can still both alert, as before.
   that row instead lets its pictures push you down. A picture has its place before it has loaded.
   None of this shows in jsdom; a page of the real `Transcript` with pictures that come late does.
 
+- **Older messages are a list of their own** (`ThreadState.earlier`), with IDs below zero, so a page
+  of them changes nothing the running chat goes by: where the turn started, what's new, how many
+  you sent, what the offline copy keeps. Views, search, pins and the library read `state.all`;
+  anything about now reads `state.items`. Those older ones offer no Edit: Hermes refuses to go back
+  to a message it has summed up. Rooms have none, as they load their whole log.
+
 - **Page tests run in jsdom, with no layout**: every size is 0 and nothing scrolls by itself. They
   check what's drawn and pressed (`tests/page/openPage.tsx`), not where it lands. jsdom isn't an
   Apple keyboard, so a shortcut there is Ctrl. There's no `@testing-library/react`.

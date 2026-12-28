@@ -8,6 +8,7 @@ import { appearedAnnouncement, type WaitingCards } from '@/features/thread/annou
 import { receivedCount } from '@/features/thread/NewMessagesPill'
 import { cardsIndex, widgetSuccession } from '@/features/thread/transcriptRows'
 import type { ChatThread } from '@/model/chat/ChatThread'
+import type { FindEarlier } from '@/model/chat/threadEarlier'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
@@ -24,7 +25,7 @@ import { Bots, TheBot, WaitingAsks } from './Lines'
 import { type Place, PlaceContext } from './place'
 import { Row } from './Row'
 import { type ChatRow, chatRows, chatSaid, newLineOf } from './rows'
-import { EmptyChat, Loading, LoadFailed, Quiet } from './Start'
+import { Earlier, EmptyChat, Loading, LoadFailed, Quiet } from './Start'
 import { replyCount } from './taps'
 import { useCardsAfter, useChatFinder, useTarget, useVisit } from './visit'
 import { type WidgetChat, Widgets } from './Widget'
@@ -47,14 +48,19 @@ export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }
   useModel(thread.streaming)
   const { advancedView } = useChatPreferences()
   const { id, name } = contact
-  const { items, failure, replyTimes, isRunning } = thread.state
+  const { all: items, items: recent, failure, replyTimes, isRunning } = thread.state
   const load = thread.transcriptLoad
   const isReady = thread.phase === 'ready' || items.length > 0
 
   const { isOpen, returnTo } = useVisit(gateway, id, isReady, () => thread.opened())
-  const hasAll = () => thread.hasFullHistory
-  const { finder, marks } = useChatFinder(items, hasAll)
-  const { target, onJumped } = useTarget({ finder, items, item, link, returnTo, isWhole: thread.phase === 'ready' && thread.hasFullHistory, taken })
+  const hasAll = () => thread.hasFullHistory && !thread.hasEarlier
+  const reach = useCallback<FindEarlier>((find, options) => thread.findEarlier(find, options), [thread])
+  const { finder, marks } = useChatFinder(items, hasAll, reach)
+  const { target, onJumped } = useTarget({ finder, items, item, link, returnTo, isWhole: thread.phase === 'ready' && (thread.hasFullHistory || thread.isAttached), taken })
+  // Whether the chat goes back further than what it opened with, asked once for each copy of it.
+  const { phase, isAttached } = thread
+  useEffect(() => void thread.checkEarlier(), [thread, load, phase, isAttached])
+  const loadEarlier = useCallback(() => void thread.loadEarlier(), [thread])
   useEffect(() => composerShown(gateway.id, id), [gateway, id])
   useEffect(() => () => readAloudModel.stopIn(`${gateway.id}\u0000${id}`), [gateway, id])
 
@@ -76,8 +82,9 @@ export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }
   const isForABot = isRunning && thread.turnIsForABot
   const said = useMemo(() => chatSaid({ items, load, advanced: advancedView, newLine, cardsAt, failure, times: replyTimes, isForABot }), [items, load, advancedView, newLine, cardsAt, failure, replyTimes, isForABot])
   const rows = isOpen ? chatRows(thread, said, cardsAt, advancedView) : nothing
-  const received = useMemo(() => receivedCount(items), [items])
-  const replies = useMemo(() => replyCount(items), [items])
+  // Older messages coming in at the top aren't news.
+  const received = useMemo(() => receivedCount(recent), [recent])
+  const replies = useMemo(() => replyCount(recent), [recent])
   const showDetails = useCallback(() => openProfile(gateway, id), [gateway, id])
 
   // MARK: What the rows share
@@ -96,7 +103,7 @@ export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }
 
   const header =
     rows.length > 0 ? (
-      thread.banner && <Quiet>{thread.banner}</Quiet>
+      thread.hasEarlier ? <Earlier name={name} failed={thread.earlierFailed} retry={loadEarlier} /> : thread.banner && <Quiet>{thread.banner}</Quiet>
     ) : thread.phase === 'failed' ? (
       <LoadFailed words={thread.failure ?? `${name}’s chat didn’t load.`} retry={() => void thread.open()} />
     ) : thread.phase === 'loading' ? (
@@ -112,7 +119,7 @@ export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }
           <Bots.Provider value={gateway.contacts}>
             <WaitingAsks.Provider value={asks}>
               <TheBot.Provider value={contact}>
-                <Frame chat={id} load={load} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <ChatBox onSent={sent} />} />
+                <Frame chat={id} load={load} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} onStart={thread.hasEarlier && !thread.earlierFailed ? loadEarlier : undefined} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <ChatBox onSent={sent} />} />
               </TheBot.Provider>
             </WaitingAsks.Provider>
           </Bots.Provider>

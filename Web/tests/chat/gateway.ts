@@ -113,6 +113,10 @@ export class ScriptedGateway {
   processReads = 0
   /** The helpers a chat reads (`subagent.list`); `null` refuses the call, as a gateway without helper controls does. Stays out of `sent`. */
   helpers: unknown[] | null = null
+  /** Answers `session.transcript`, a stored chat's pages; `null` refuses the call, as Hermes before 0.23.1 does. Stays out of `sent`. */
+  transcript: ((params: Frame) => unknown) | null = null
+  /** Each `session.transcript` call's params, in order. */
+  readonly transcriptReads: Frame[] = []
   /** Each `subagent.list` call's params, in order. */
   readonly helperReads: Frame[] = []
   readonly link = new GatewayLink('gw', () => ({ name: 'Test', address: 'https://hermes.example.com' }), {
@@ -154,6 +158,10 @@ export class ScriptedGateway {
     if (method === 'subagent.list') {
       this.helperReads.push(frame.params ?? {})
       return this.helpers === null ? this.fail(frame.id, -32601, `unknown method: ${method}`) : this.reply(frame.id, { subagents: this.helpers })
+    }
+    if (method === 'session.transcript') {
+      this.transcriptReads.push(frame.params ?? {})
+      return this.transcript === null ? this.fail(frame.id, -32601, `unknown method: ${method}`) : this.reply(frame.id, this.transcript(frame.params ?? {}))
     }
     this.sent.push(frame)
   }

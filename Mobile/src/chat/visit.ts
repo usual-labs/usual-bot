@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChatFinder } from '@/features/thread/chatFinder'
 import { type MessageRef, messageRefItemId } from '@/model/links/messageRef'
+import type { FindEarlier } from '@/model/chat/threadEarlier'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
@@ -28,13 +29,14 @@ export function useVisit(gateway: GatewayModel, id: string, isReady: boolean, op
   return { isOpen: visit !== null, returnTo: visit?.item ?? null }
 }
 
-/** The chat's finder: Find, quotes, pins, and any jump. `hasAll`: nothing earlier is still to load. */
-export function useChatFinder(items: readonly TranscriptItem[], hasAll: () => boolean): { finder: ChatFinder; marks: Marks } {
+/** The chat's finder: Find, quotes, pins, and any jump. `hasAll`: nothing earlier is still to load; `reach` gets to what is. */
+export function useChatFinder(items: readonly TranscriptItem[], hasAll: () => boolean, reach: FindEarlier | null = null): { finder: ChatFinder; marks: Marks } {
   const [{ finder, marks }] = useState(() => ({ finder: new ChatFinder(), marks: new Marks() }))
   useModel(finder)
   // Not observed: the finder asks when it finds or jumps.
   finder.items = () => items
   finder.hasAll = hasAll
+  finder.reach = reach
   useEffect(() => finder.itemsChanged(), [finder, items])
   useEffect(
     () => () => {
@@ -47,7 +49,7 @@ export function useChatFinder(items: readonly TranscriptItem[], hasAll: () => bo
 }
 
 /** Where to go next: what a link or search named, then what the finder asks for, then the message the chat was marked unread from. */
-export function useTarget({ finder, items, item, link, returnTo, isWhole, taken }: { finder: ChatFinder; items: readonly TranscriptItem[]; item: number | undefined; link: MessageRef | undefined; returnTo: number | null; /** All of it that will load has. */ isWhole: boolean; taken: () => void }): { target: number | null; onJumped: () => void } {
+export function useTarget({ finder, items, item, link, returnTo, isWhole, taken }: { finder: ChatFinder; items: readonly TranscriptItem[]; item: number | undefined; link: MessageRef | undefined; returnTo: number | null; /** It's loaded: anything else is among the older messages, which the finder gets to. */ isWhole: boolean; taken: () => void }): { target: number | null; onJumped: () => void } {
   const [hasReturned, setHasReturned] = useState(false)
   const linked = link ? messageRefItemId(link, items) : null
   const missing = useRef(taken)
@@ -57,10 +59,19 @@ export function useTarget({ finder, items, item, link, returnTo, isWhole, taken 
   }
   useEffect(() => {
     if (!link || linked !== null || !isWhole) return
-    // A long chat may still be loading its older messages.
-    const timer = setTimeout(() => missing.current(), 2_500)
-    return () => clearTimeout(timer)
-  }, [link, linked, isWhole])
+    let isOver = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const giveUpSoon = () => {
+      timer = setTimeout(() => missing.current(), 2_500)
+    }
+    const older = finder.reach?.((items) => messageRefItemId(link, items), { since: link.kind === 'time' ? link.at : null, stopped: () => isOver })
+    if (older) void older.then((found) => found === null && !isOver && giveUpSoon())
+    else giveUpSoon()
+    return () => {
+      isOver = true
+      clearTimeout(timer)
+    }
+  }, [finder, link, linked, isWhole])
   const back = hasReturned ? null : returnTo
   return {
     target: item ?? linked ?? finder.jump ?? back,

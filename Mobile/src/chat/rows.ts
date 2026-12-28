@@ -131,7 +131,7 @@ const none: readonly RoomFile[] = []
 export function chatRows(thread: ChatThread, said: readonly ChatRow[], cardsAt: number, advanced: boolean): ChatRow[] {
   const { state } = thread
   // Waiting on you with nothing said since, it isn't thinking.
-  const isThinking = state.isRunning && !thread.turnIsForABot && (!thread.needsYou || cardsAt < state.items.length)
+  const isThinking = state.isRunning && !thread.turnIsForABot && (!thread.needsYou || cardsAt < state.all.length)
   const isTold = state.items.at(-1)?.content.kind === 'activity' && advanced
   const doing = isThinking ? workingWords(state) : null
   const working = isTold ? null : doing
@@ -157,7 +157,7 @@ export function chatRows(thread: ChatThread, said: readonly ChatRow[], cardsAt: 
 
 /** All of a Bot's chat in one go, for where nothing is kept: the tests. */
 export function wholeChat(thread: ChatThread, advanced = false): ChatRow[] {
-  const { items, failure, replyTimes } = thread.state
+  const { all: items, failure, replyTimes } = thread.state
   const cardsAt = cardsIndex(items, null)
   return chatRows(thread, chatSaid({ items, load: thread.transcriptLoad, advanced, newLine: newLineOf(thread, thread.readableItems()), cardsAt, failure, times: replyTimes, isForABot: thread.state.isRunning && thread.turnIsForABot }), cardsAt, advanced)
 }

@@ -28,7 +28,8 @@ export function useChatActions(gateway: GatewayModel, contact: Contact, thread: 
         if (quote) replyWith(gateway, id, quoteOfMessage(quote.author, quote.text))
       },
       quote: (item, words) => replyWith(gateway, id, quoteOfSelection(quoted(item, name)?.author ?? name, words)),
-      canEdit: (item) => item.content.kind === 'user',
+      // Hermes can't go back to one it has summed up.
+      canEdit: (item) => item.content.kind === 'user' && item.id >= 0,
       canRetry: (item) => item.id === thread.retryReply?.id,
       canRewind: (item) => item.id === thread.lastSent?.id,
       rewindUnavailable: (item) => (item.id === thread.retryReply?.id ? thread.tryAgainUnavailable : thread.rewindUnavailable),
@@ -37,7 +38,7 @@ export function useChatActions(gateway: GatewayModel, contact: Contact, thread: 
       undo: () => composer().undo(thread),
       markUnread: (item) => {
         const now = gateway.contact(id)
-        if (now) gateway.markUnread(now, thread.readableItems().find((readable) => readable.id === item.id) ?? null)
+        if (now) gateway.markUnread(now, thread.readableItem(item.id))
       },
       pins: messagePins(gateway, id, (item) => (item.content.kind === 'user' ? 'You' : name)),
       copyLink: (item) => void copyLink(gateway, id, item)
