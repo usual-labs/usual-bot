@@ -1,5 +1,5 @@
 /**
- * `usualbottrial://look/<chat>?at=profile&item=12&theme=light&down=200`: opens the demo at a place, to take a picture of a
+ * `usualbottrial://look/<chat>?at=profile&item=12&theme=light&down=200&words=Hello`: opens the demo at a place, to take a picture of a
  * screen on a real phone from a Mac, with nothing of yours on it and no finger. Only as the app opens.
  */
 import { Appearance, Linking } from 'react-native'
@@ -39,7 +39,10 @@ export function look(app: AppModel, { pathname, searchParams }: URL) {
     setTimeout(() => {
       if (at === 'profile') openProfile(gateway, chat)
       else if (at === 'room') openRoomDetails(gateway, chat)
-      else if (at === 'write') composerState(gateway.id, chat).requestFocus()
+      else if (at === 'write') {
+        gateway.drafts.entry(chat).setText(searchParams.get('words') ?? '')
+        composerState(gateway.id, chat).requestFocus()
+      }
       else if (at === 'settings') openSettings(() => {})
       else if (at === 'new') openNewMessage(gateway)
       else if (at === 'waiting') openWaiting(gateway)

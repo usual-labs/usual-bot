@@ -4,15 +4,18 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import type { SendButtonKind } from '@/features/composer/ComposerButtons'
 import { noteClock, type VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
 import { Symbol } from '../Symbol'
-import { useTheme } from '../theme'
+import { type Theme, useTheme } from '../theme'
 
 export const buttonSize = 34
+
+/** What's drawn on a button's colour: a room's is ink, nearly white in dark mode. */
+export const markOn = (fill: string, theme: Theme) => (fill === theme.ink ? theme.pane : '#ffffff')
 
 export function RoundButton({ symbol, label, hint, onPress, fill, isQuiet = false, disabled = false, size = 17 }: { symbol: string; label: string; hint?: string; onPress: () => void; /** Its colour; none is a bare symbol. */ fill?: string; /** On a grey circle, in ink. */ isQuiet?: boolean; /** Greyed; a tap may still say why. */ disabled?: boolean; size?: number }) {
   const theme = useTheme()
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled }} hitSlop={6} style={({ pressed }) => [styles.button, { backgroundColor: fill ?? (isQuiet ? theme.chip : 'transparent'), opacity: disabled ? 0.3 : pressed ? 0.7 : 1 }]}>
-      <Symbol name={symbol} size={size} color={fill ? '#ffffff' : theme.ink} />
+      <Symbol name={symbol} size={size} color={fill ? markOn(fill, theme) : theme.ink} />
     </Pressable>
   )
 }

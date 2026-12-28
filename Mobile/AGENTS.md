@@ -18,7 +18,7 @@ moving over from today's app.
 - `pnpm install` also makes what isn't committed: the pages shown in a web view (`scripts/pages.mjs`)
   and the Swift taken from the real apps (`scripts/swift.mjs`).
 - `pnpm ios` opens the app. Don't run it unless the developer asks.
-- `usualbottrial://look/<chat>?at=<place>&item=<n>&down=<points>` opens the made-up demo there as the app starts
+- `usualbottrial://look/<chat>?at=<place>&item=<n>&down=<points>&words=<draft>` opens the made-up demo there as the app starts
   (`src/trials/look.ts`), so a screen can be photographed without a tap and without reaching a real
   gateway. An app that's already open must be started again.
 - `pnpm publish-update` sends the screens as they are to phones that have the app

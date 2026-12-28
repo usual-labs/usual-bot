@@ -6,6 +6,7 @@ import { Dictation } from '@/model/voice/dictation'
 import { Ring } from '../kit/more'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
+import { markOn } from './BoxButtons'
 
 /** A press shorter than this is a tap. */
 const holdMs = 350
@@ -73,7 +74,7 @@ export function TalkButton({ isListening, hold, accent, secondsLeft, onStart, on
       // Held, it's Send already: letting go is what it says.
       style={[styles.button, hold !== 'none' ? { backgroundColor: hold === 'away' ? theme.danger : accent } : isListening && { backgroundColor: theme.chip }]}
     >
-      {hold !== 'none' ? <Symbol name={hold === 'away' ? 'xmark' : 'arrow.up'} size={16} color="#ffffff" /> : <Symbol name={isListening ? 'stop.fill' : 'mic'} size={isListening ? 13 : 20} color={theme.ink} />}
+      {hold !== 'none' ? <Symbol name={hold === 'away' ? 'xmark' : 'arrow.up'} size={16} color={hold === 'away' ? '#ffffff' : markOn(accent, theme)} /> : <Symbol name={isListening ? 'stop.fill' : 'mic'} size={isListening ? 13 : 20} color={theme.ink} />}
       {secondsLeft !== null && (
         <View style={styles.left} pointerEvents="none">
           <Ring share={secondsLeft / Dictation.countdown} size={40} width={2} under="transparent" />
