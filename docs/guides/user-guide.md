@@ -817,7 +817,7 @@ one-time code, and you can skip any of them. On that same kind of plain `http` g
 secret goes out until you tick **Send it anyway** for that send.
 
 <p align="center">
-  <img src="../screenshots/iphone-vault.png" width="240" alt="A Bot's Vault tab on iPhone, with saved logins, a card, an address and password managers">
+  <img src="../screenshots/iphone-vault.png" width="240" alt="A Bot's Vault page on iPhone, with saved logins, a card, an address and password managers">
   <img src="../screenshots/iphone-secret.png" width="240" alt="A card in a chat on iPhone asking for a secret in a masked field">
 </p>
 
