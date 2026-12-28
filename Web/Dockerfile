@@ -6,13 +6,18 @@ RUN corepack enable
 COPY Web/package.json Web/pnpm-lock.yaml Web/.npmrc Web/
 RUN cd Web && pnpm install --frozen-lockfile
 COPY Config/Shared.xcconfig Config/
+COPY scripts/release-numbers.mjs scripts/
+COPY Integrations/usual-bot/plugin.yaml Integrations/usual-bot/
 COPY Packages/UsualUI/Sources/UsualUI/Resources Packages/UsualUI/Sources/UsualUI/Resources
 COPY Web Web
 ARG VERSION=0.0.0
 ARG BUILD=0
 ARG COMMIT=local
+# The plugin this release goes with. Empty in an image you build yourself, which installs the newest.
+ARG PLUGIN_VERSION=
+ARG PLUGIN_REF=
 RUN cd Web \
-  && USUALBOT_VERSION="$VERSION" pnpm build \
+  && USUALBOT_VERSION="$VERSION" USUALBOT_PLUGIN_VERSION="$PLUGIN_VERSION" USUALBOT_PLUGIN_REF="$PLUGIN_REF" pnpm build \
   && printf '{"version":"%s","build":%s,"commit":"%s"}\n' "$VERSION" "$BUILD" "$COMMIT" > version.json \
   && pnpm prune --prod
 

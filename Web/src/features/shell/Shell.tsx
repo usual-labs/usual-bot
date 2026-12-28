@@ -30,6 +30,7 @@ import { BotEditorHost } from '@/features/profile/BotEditing'
 import { openLibrary } from '@/features/library/LibraryView'
 import { NewBotDialog } from '@/features/profile/NewBotDialog'
 import { NotificationHost } from '@/features/notifications/NotificationHost'
+import { KeptPluginNote } from '@/features/shell/KeptPluginNote'
 import { AppEntries } from '@/features/installed/AppEntries'
 import { currentCall } from '@/features/voice/currentCall'
 import { PushToTalkHost } from '@/features/voice/PushToTalkPill'
@@ -208,6 +209,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
       <BotEditorHost />
       {/* In-tab alerts, and the chat a clicked notification opens. */}
       <NotificationHost />
+      <KeptPluginNote gateway={gateway} />
       {/* The installed app's shortcuts and shares, and a tap as a reply lands on a phone. */}
       <AppEntries gateway={gateway} />
       <AppLinksHost gateway={gateway} />

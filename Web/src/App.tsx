@@ -15,6 +15,7 @@ import { KeychainWait, SavedSignInsLocked } from '@/features/shell/SavedSignIns'
 import { ChatWindow } from '@/features/shell/ChatWindow'
 import { Shell } from '@/features/shell/Shell'
 import { AppModel } from '@/model/AppModel'
+import { keepPlugin } from '@/model/checkup/keepPlugin'
 import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
@@ -34,6 +35,7 @@ export function App() {
 
   useEffect(() => {
     let made: AppModel | null = null
+    let stopKeeping = () => {}
     let cancelled = false
     // The last answer kept in this browser when the server can't be reached: the offline copy still shows.
     loadAppInfo().then(
@@ -45,6 +47,8 @@ export function App() {
         // The gateway in use is the main window's choice.
         made.keepsChoice = !isOwnWindow()
         made.start()
+        // A chat in a window of its own leaves it to the main one.
+        if (!isOwnWindow()) stopKeeping = keepPlugin(made)
         // The demo's switches for You're In and the first Bot (`?demo-youre-in`, `?demo-first-bot`).
         if (made.isDemo) firstRun(made).showDemo(new URLSearchParams(window.location.search), made.active?.id ?? null)
         // A link or a reload names its gateway: go there before the stored one gets far connecting.
@@ -60,6 +64,7 @@ export function App() {
     )
     return () => {
       cancelled = true
+      stopKeeping()
       made?.stop()
     }
   }, [])

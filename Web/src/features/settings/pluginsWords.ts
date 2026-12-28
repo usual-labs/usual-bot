@@ -5,6 +5,7 @@
  * adds the line about plans, approval and keys (`askHermesCare`).
  */
 import { askForRestart } from '@/model/checkup/botRestart'
+import { UsualPlugin } from '@/model/plugin'
 import type { DisplayStatus } from '@/model/screen/botScreen'
 
 /** A Bot as the Plugins card asks about it: its name, and the Hermes profile it runs as. */
@@ -80,6 +81,12 @@ export const PluginSummary = {
 
 export const pluginRepository = 'usual-labs/usual-bot'
 export const pluginFolder = 'Integrations/usual-bot'
+/** What installing or updating it means, before you say yes. A build that isn't a release doesn't update it by itself. */
+export const installPluginWords = `Hermes adds it to every Bot from GitHub, accepting its “caution” rating, and may restart.${UsualPlugin.ref ? ' From then on Usual Bot keeps it up to date by itself, restarting Hermes when no Bot is working.' : ''}`
+
+/** Which plugin, for a Bot that installs it: the one this app goes with. */
+export const whichPlugin = `It’s the ${pluginFolder} folder of ${pluginRepository} on GitHub${UsualPlugin.ref ? `, at commit ${UsualPlugin.ref}, which goes with this version of Usual Bot: install exactly that one` : ''}.`
+
 const sandbox = 'If your terminal runs in a sandbox that can’t reach this Hermes, stop and tell me so.'
 
 /** "Atlas (Hermes profile `atlas`) and Forge (Hermes profile `forge`)". */
@@ -94,7 +101,7 @@ export const PluginRequests = {
   /** After Hermes's own installer failed with `error`. */
   installPlugin(error: string | null): string {
     const parts = [
-      `Install the Usual Bot plugin into every Bot on this Hermes, then check that it loaded in each one. It’s the ${pluginFolder} folder of ${pluginRepository} on GitHub.`
+      `Install the Usual Bot plugin into every Bot on this Hermes, then check that it loaded in each one. ${whichPlugin}`
     ]
     const said = error?.trim()
     if (said) parts.push(`Hermes’s installer said: ${said}`)

@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import { askHermes } from '@/features/askHermes/askHermes'
 import { RestartButton } from '@/features/settings/gateway/RestartHermes'
 import { pluginInstaller } from '@/features/settings/pluginInstall'
-import { PluginRequests } from '@/features/settings/pluginsWords'
+import { installPluginWords, PluginRequests } from '@/features/settings/pluginsWords'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { restartOwedLine } from '@/model/checkup/restartWords'
 import { pluginRestartOwed } from '@/model/checkup/worthDoing'
@@ -44,7 +44,8 @@ export interface PluginInstallState {
 export function usePluginInstall(gateway: GatewayModel, hasOldPlugin: boolean): PluginInstallState {
   const plugin = useModel(gateway.plugin)
   const installer = useModel(pluginInstaller(gateway))
-  const installing = installer.phase === 'installing'
+  const { keeping } = plugin
+  const installing = installer.phase === 'installing' || keeping?.kind === 'updating'
   const isUpdate = plugin.needsUpdate || hasOldPlugin
   const offersInstall = plugin.phase === 'notInstalled' || plugin.needsUpdate
   // Hermes's installer refused, in its words.
@@ -57,7 +58,7 @@ export function usePluginInstall(gateway: GatewayModel, hasOldPlugin: boolean): 
   let status: PluginInstallState['status']
   if (installing || restarting || plugin.phase === 'loading') status = null
   else if (owed) status = { text: 'Restart needed', tone: 'needsYou' }
-  else if (plugin.phase === 'ready') status = plugin.needsUpdate ? { text: 'Update available', tone: 'needsYou' } : { text: 'Installed', tone: 'secondary' }
+  else if (plugin.phase === 'ready') status = keeping?.kind === 'waiting' ? { text: 'Update waiting', tone: 'secondary' } : plugin.needsUpdate ? { text: 'Update available', tone: 'needsYou' } : { text: plugin.isNewer ? 'Newer than this app' : 'Up to date', tone: 'secondary' }
   else if (plugin.phase === 'notInstalled') status = { text: hasOldPlugin ? 'Older version' : 'Not installed', tone: 'needsYou' }
   else status = { text: 'Couldn’t check', tone: 'danger' }
 
@@ -67,6 +68,8 @@ export function usePluginInstall(gateway: GatewayModel, hasOldPlugin: boolean): 
   else if (restartProblem) line = { text: restartProblem, tone: 'danger' }
   else if (owed) line = { text: restartOwedLine(checkup), tone: 'needsYou' }
   else if (installing) line = { text: isUpdate ? 'Updating…' : 'Installing…', tone: 'secondary' }
+  else if (keeping?.kind === 'waiting') line = { text: 'Updates by itself when no Bot is working.', tone: 'secondary' }
+  else if (keeping?.kind === 'failed' && plugin.needsUpdate) line = { text: `Couldn’t update by itself. ${keeping.message}`, tone: 'danger' }
   else if (plugin.phase === 'failed' && plugin.failure) line = { text: plugin.failure, tone: 'danger' }
   else line = { text: 'Notifications, the browser view and private key cards.', tone: 'secondary' }
 
@@ -96,8 +99,7 @@ export function PluginInstallButton({ gateway, state, online }: { gateway: Gatew
         <AlertDialogContent className="bg-floating shadow-float">
           <AlertDialogHeader>
             <AlertDialogTitle>{verb === 'Update' ? 'Update the Usual Bot plugin?' : 'Install the Usual Bot plugin?'}</AlertDialogTitle>
-            {/* The same sentence as the Gateway page's row: installing accepts Hermes's "caution" rating. */}
-            <AlertDialogDescription>Hermes adds it to every Bot from GitHub, accepting its “caution” rating, and may restart.</AlertDialogDescription>
+            <AlertDialogDescription>{installPluginWords}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

@@ -3,7 +3,7 @@
  * puts in the main Bot's box. A press drafts: the app runs nothing and sends nothing (decisions.md).
  */
 import { askHermesMessage } from '@/features/askHermes/askHermes'
-import { type BotProfile, botList, pluginFolder, pluginRepository, PluginRequests } from '@/features/settings/pluginsWords'
+import { type BotProfile, botList, PluginRequests, whichPlugin } from '@/features/settings/pluginsWords'
 import { askForRestart } from '@/model/checkup/botRestart'
 import type { GatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { needsFixing, type PluginUpdateRow } from '@/model/checkup/pluginUpdates'
@@ -72,7 +72,6 @@ export function needsYouSpeech(item: NeedsYouItem, bot: (profile: string) => str
  */
 export function needsYouMessage(item: NeedsYouItem, checkup: GatewayCheckup, hasSecretTool: boolean): string | null {
   const bot = (profile: string) => checkup.botName(profile)
-  const from = `It’s the ${pluginFolder} folder of ${pluginRepository} on GitHub.`
   switch (item.kind) {
     case 'hermesUpdate':
       return [
@@ -81,11 +80,11 @@ export function needsYouMessage(item: NeedsYouItem, checkup: GatewayCheckup, has
         'After the restart, check which version is running and tell me.'
       ].join(' ')
     case 'pluginMissing':
-      return `${pluginMissingMessage(item.profiles, bot)} ${from} ${askForRestart}`
+      return `${pluginMissingMessage(item.profiles, bot)} ${whichPlugin} ${askForRestart}`
     case 'pluginBroken':
-      return `The Usual Bot plugin is installed on the main Bot (Hermes profile \`default\`) but doesn’t work: its settings page answers with an error. Find out why and fix it. ${from} ${askForRestart}`
+      return `The Usual Bot plugin is installed on the main Bot (Hermes profile \`default\`) but doesn’t work: its settings page answers with an error. Find out why and fix it. ${whichPlugin} ${askForRestart}`
     case 'usualPluginUpdate':
-      return `Update the Usual Bot plugin to its newest version on the main Bot (Hermes profile \`default\`), which the other Bots share. ${from} ${askForRestart}`
+      return `Update the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share. ${whichPlugin} ${askForRestart}`
     case 'pluginUpdates':
       return pluginUpdatesMessage(checkup.plugins.rows, bot)
     case 'configProblems':

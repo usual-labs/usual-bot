@@ -76,8 +76,18 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
 
+      # From the release's tag for the plugin (scripts/release-numbers.mjs). None before the first: the
+      # image then installs the newest on GitHub.
+      - name: The plugin that goes with it
+        id: plugin
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/release-numbers.mjs --plugin-for "$VERSION" | tee -a "$GITHUB_OUTPUT"
+
       - name: Build and push by digest
         env:
+          PLUGIN_VERSION: ${{ steps.plugin.outputs.version }}
+          PLUGIN_REF: ${{ steps.plugin.outputs.ref }}
           ARCH: ${{ matrix.arch }}
           VERSION: ${{ steps.version.outputs.version }}
           BUILD: ${{ steps.version.outputs.build }}
@@ -89,6 +99,7 @@ jobs:
           docker buildx build . -f Web/Dockerfile --platform "linux/$ARCH" \
             --build-arg VERSION="$VERSION" --build-arg BUILD="$BUILD" \
             --build-arg COMMIT="$GITHUB_SHA" --build-arg UPDATES=1 \
+            --build-arg PLUGIN_VERSION="$PLUGIN_VERSION" --build-arg PLUGIN_REF="$PLUGIN_REF" \
             --provenance=mode=max \
             --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" \
             --metadata-file metadata.json

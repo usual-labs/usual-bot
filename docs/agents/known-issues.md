@@ -610,6 +610,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   legacy dashboard's Bot Chats run the hooks in that process, and `hermes gateway restart` leaves the old gateway running until its
   turns end, still on the old code. The plugin's `presence.json` from 0.1 held one
   `{"focused", "at"}` entry, which 0.2's reader skips.
+- **An install that names no commit puts a pinned plugin's old version back, and says it worked.** Hermes keeps a pin
+  when the same source is installed again without `ref` (`plugins_cmd_install.py`; seen on 1.0.6). The Electron and React
+  Native apps pin, and the Swift apps name no commit, so on a gateway with both, the Swift app's Update can't move the
+  plugin: update it from the newer app, or `hermes plugins install … --ref <commit> --force`. Gone when the Swift apps are.
 - **Hermes 1.0.3+ imports an updated plugin's routes again without a restart, and forgets only its
   own module names** (`hermes_cli/web_server_plugin_remount.py`: `hermes_dashboard_plugin_<name>`
   and siblings in `dashboard/`). `plugin_api.py` loads the package as `usual_bot_plugin`, so up to

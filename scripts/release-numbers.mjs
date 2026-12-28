@@ -1,0 +1,180 @@
+/**
+ * The numbers every part of a release carries: one version for the Mac app, the iPhone app, the web
+ * version and the plugin, and the exact commit of the plugin that goes with them. Nobody types any
+ * of them (docs/agents/decisions.md › One number for every app).
+ *
+ *   node scripts/release-numbers.mjs              works them out for HEAD, once, before the builds
+ *   node scripts/release-numbers.mjs --dry-run    says what they'd be; makes and pushes nothing
+ *   node scripts/release-numbers.mjs --plugin-for 1.2.3
+ *                                                 the plugin that goes with a release already out
+ *
+ * The version is `scripts/version.sh`'s. The plugin takes it only when the plugin changed since the
+ * release before: updating it restarts Hermes. Then this makes a commit with the number written into
+ * the plugin's files, on no branch, held by the tag `plugin-v<version>`, and pushes that tag: it's
+ * what the apps have Hermes install. `main` never changes.
+ *
+ * The builds read `release-numbers.json`, which this writes (`releaseNumbers`). It counts only for the
+ * commit it was made for, so a build of anything else says 0.0.0 and names no plugin commit.
+ */
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = join(dirname(fileURLToPath(import.meta.url)), '..')
+const folder = 'Integrations/usual-bot'
+const tagPrefix = 'plugin-v'
+const versionShape = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
+
+/** Where the plugin says its version, and how each file writes it. Every other file is as on `main`. */
+const stamps = [
+  { path: `${folder}/plugin.yaml`, line: /^(version:\s*")[\d.]+(")/m },
+  { path: `${folder}/__init__.py`, line: /^(VERSION = ")[\d.]+(")/m },
+  { path: `${folder}/dashboard/manifest.json`, line: /^(\s*"version": ")[\d.]+(")/m }
+]
+/** What doesn't run on a gateway: a change there alone isn't a new plugin. */
+const isForPeople = (path) => path.endsWith('.md') || path.startsWith(`${folder}/tests/`)
+
+/** Below zero when `a` is the older version. */
+export function compareVersions(a, b) {
+  const [left, right] = [a, b].map((version) => version.split('.').map(Number))
+  return left[0] - right[0] || left[1] - right[1] || left[2] - right[2]
+}
+
+function git(root, args, options = {}) {
+  return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 1e8, ...options })
+}
+
+const pluginYaml = (root) => /^version:\s*"?([\d.]+)"?/m.exec(readFileSync(join(root, folder, 'plugin.yaml'), 'utf8'))?.[1]
+
+/**
+ * What a build made now carries. `USUALBOT_VERSION`, `USUALBOT_PLUGIN_VERSION` and `USUALBOT_PLUGIN_REF`
+ * win, for the web image, whose build has no git. `ref` is `null` in a build that isn't a release: it
+ * installs the newest plugin on GitHub, as before, and never updates it by itself.
+ */
+export function releaseNumbers(root = here, env = process.env) {
+  const said = (name) => env[name]?.trim() || null
+  const made = madeFor(root)
+  const local = () => /MARKETING_VERSION\s*=\s*([\d.]+)/.exec(readFileSync(join(root, 'Config/Shared.xcconfig'), 'utf8'))?.[1] ?? '0.0.0'
+  return {
+    version: said('USUALBOT_VERSION') ?? made?.version ?? local(),
+    build: made?.build ?? null,
+    plugin: {
+      version: said('USUALBOT_PLUGIN_VERSION') ?? made?.plugin.version ?? pluginYaml(root) ?? '0.0.0',
+      ref: said('USUALBOT_PLUGIN_REF') ?? made?.plugin.ref ?? null
+    }
+  }
+}
+
+/** `release-numbers.json`, when it was made for the commit checked out now. */
+function madeFor(root) {
+  let made
+  try {
+    made = JSON.parse(readFileSync(join(root, 'release-numbers.json'), 'utf8'))
+  } catch {
+    return null
+  }
+  return made.commit === git(root, ['rev-parse', 'HEAD']).trim() ? made : null
+}
+
+/** The newest plugin among `tags` (`{ name, commit }`), up to `limit` when there is one. */
+function newestPlugin(tags, limit = null) {
+  return tags
+    .flatMap(({ name, commit }) => (name.startsWith(tagPrefix) && versionShape.test(name.slice(tagPrefix.length)) ? [{ version: name.slice(tagPrefix.length), ref: commit }] : []))
+    .filter(({ version }) => limit === null || compareVersions(version, limit) <= 0)
+    .sort((a, b) => compareVersions(b.version, a.version))[0] ?? null
+}
+
+const tagsHere = (root) =>
+  git(root, ['for-each-ref', `refs/tags/${tagPrefix}*`, '--format=%(refname:strip=2) %(objectname)'])
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => ({ name: line.split(' ')[0], commit: line.split(' ')[1] }))
+
+/** The plugin that went out with a release, asked of GitHub: what the web image's workflow builds in. `null` before the first. */
+export function pluginFor(version, root = here) {
+  const tags = git(root, ['ls-remote', '--tags', 'origin', `refs/tags/${tagPrefix}*`])
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => ({ name: line.split('\t')[1].replace('refs/tags/', ''), commit: line.split('\t')[0] }))
+  return newestPlugin(tags, version)
+}
+
+/** The plugin's files at a commit that run on a gateway, with `version` written in: the same text means the same plugin. */
+function pluginAt(root, commit, version) {
+  const files = git(root, ['ls-tree', '-r', commit, '--', `${folder}/`]).split('\n').filter(Boolean)
+  return files
+    .map((line) => ({ line, path: line.split('\t')[1] }))
+    .filter(({ path }) => !isForPeople(path))
+    .map(({ line, path }) => (stamps.some((stamp) => stamp.path === path) ? stamped(root, commit, path, version) : line))
+    .join('\n')
+}
+
+function stamped(root, commit, path, version) {
+  const text = git(root, ['show', `${commit}:${path}`])
+  const { line } = stamps.find((stamp) => stamp.path === path)
+  if (!line.test(text)) throw new Error(`${path} has no version to write over any more. Change scripts/release-numbers.mjs with it.`)
+  return text.replace(line, `$1${version}$2`)
+}
+
+/** The plugin for release `version` of HEAD: the last release's when nothing in it changed, or a new commit with that number. */
+export function pluginOf(root, version, { dryRun = false } = {}) {
+  const last = newestPlugin(tagsHere(root))
+  if (last && pluginAt(root, 'HEAD', '0.0.0') === pluginAt(root, last.ref, '0.0.0')) return { ...last, isNew: false }
+  // Apps compare numbers, so a plugin under the last one's would never reach anyone.
+  const newest = last?.version ?? pluginYaml(root)
+  if (compareVersions(version, newest) <= 0) {
+    throw new Error(`The plugin is at ${newest} already, so a release with a changed plugin has to be above it, not ${version}. Run it again with VERSION_BUMP=minor or VERSION_BUMP=major.`)
+  }
+  if (dryRun) return { version, ref: null, isNew: true }
+  const work = mkdtempSync(join(tmpdir(), 'usual-bot-plugin-'))
+  try {
+    // Its own index: neither the checkout nor what's staged in it is touched.
+    const env = { ...process.env, GIT_INDEX_FILE: join(work, 'index') }
+    git(root, ['read-tree', 'HEAD'], { env })
+    for (const { path } of stamps) {
+      const blob = git(root, ['hash-object', '-w', '--stdin'], { input: stamped(root, 'HEAD', path, version) }).trim()
+      git(root, ['update-index', '--cacheinfo', `100644,${blob},${path}`], { env })
+    }
+    const tree = git(root, ['write-tree'], { env }).trim()
+    const ref = git(root, ['commit-tree', tree, '-p', 'HEAD', '-m', `Usual Bot plugin ${version}`]).trim()
+    git(root, ['tag', `${tagPrefix}${version}`, ref])
+    return { version, ref, isNew: true }
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
+function make(root, dryRun) {
+  if (!dryRun && git(root, ['status', '--porcelain']).trim() !== '') throw new Error('There are changes here that aren’t committed. A release is built from a commit.')
+  const before = madeFor(root)
+  if (before && !dryRun) return { ...before, again: true }
+  if (!dryRun) git(root, ['fetch', '--quiet', 'origin', `refs/tags/${tagPrefix}*:refs/tags/${tagPrefix}*`])
+  const version = execFileSync('sh', ['scripts/version.sh'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
+  const { isNew, ...plugin } = pluginOf(root, version, { dryRun })
+  if (dryRun) return { version, plugin, isNew }
+  // On GitHub before any app names it: Hermes fetches it from there.
+  if (isNew) git(root, ['push', '--quiet', 'origin', `refs/tags/${tagPrefix}${plugin.version}`])
+  const numbers = { commit: git(root, ['rev-parse', 'HEAD']).trim(), version, build: new Date().toISOString().replace(/\D/g, '').slice(0, 12), plugin }
+  writeFileSync(join(root, 'release-numbers.json'), `${JSON.stringify(numbers, null, 2)}\n`)
+  return { ...numbers, isNew }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [flag, value] = process.argv.slice(2)
+  try {
+    if (flag === '--plugin-for') {
+      if (!versionShape.test(value ?? '')) throw new Error('Say which release: --plugin-for 1.2.3')
+      const plugin = pluginFor(value)
+      console.log(`version=${plugin?.version ?? ''}\nref=${plugin?.ref ?? ''}`)
+    } else if (flag === undefined || flag === '--dry-run') {
+      const { version, build, plugin, isNew, again } = make(here, flag === '--dry-run')
+      console.log(`Usual Bot ${version}${build ? ` (${build})` : ''}${again ? ', worked out before for this commit' : ''}`)
+      console.log(isNew === false || again ? `Plugin ${plugin.version}, ${again ? plugin.ref.slice(0, 8) : 'the same as in the last release: nobody’s Hermes restarts'}` : `Plugin ${plugin.version}, changed since the last release`)
+    } else throw new Error('Usage: node scripts/release-numbers.mjs [--dry-run | --plugin-for <version>]')
+  } catch (error) {
+    console.error(error.message)
+    process.exitCode = 1
+  }
+}

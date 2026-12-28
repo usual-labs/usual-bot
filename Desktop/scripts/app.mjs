@@ -1,17 +1,18 @@
 // Puts a Usual Bot Desktop.app together: the web client's built files, the app, its Swift helper and
 // Apple's extensions. `pnpm package` and the update rehearsal both make theirs here.
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { packager } from '@electron/packager'
+import { releaseNumbers } from '../../scripts/release-numbers.mjs'
 import { desktopDir, webDir } from './build.mjs'
 import { closeFuses } from './fuses.mjs'
 import { signApp } from './sign.mjs'
 
 const repository = join(desktopDir, '..')
 export const release = join(desktopDir, 'release')
-/** `USUALBOT_VERSION`, as the web client's build takes it: updates tell versions apart by it. */
-export const appVersion = process.env.USUALBOT_VERSION?.trim() || /MARKETING_VERSION\s*=\s*([\d.]+)/.exec(readFileSync(join(repository, 'Config', 'Shared.xcconfig'), 'utf8'))?.[1] || '0.0.0'
+/** As the web client's build takes them: updates tell versions apart by the first. */
+export const { version: appVersion, build: appBuild } = releaseNumbers()
 
 function must(command, args) {
   if (spawnSync(command, args, { stdio: 'inherit' }).status !== 0) process.exit(1)
@@ -41,7 +42,7 @@ export async function assemble({ name, id, version, out = release, helper, exten
   cpSync(join(webDir, 'dist-server'), join(bundled, 'dist-server'), { recursive: true })
   writeFileSync(join(bundled, 'package.json'), JSON.stringify({ type: 'module' }) + '\n')
   const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repository, encoding: 'utf8' }).stdout.trim() || 'local'
-  writeFileSync(join(bundled, 'version.json'), JSON.stringify({ version, build: 0, commit }) + '\n')
+  writeFileSync(join(bundled, 'version.json'), JSON.stringify({ version, build: Number(appBuild ?? 0), commit }) + '\n')
 
   // @electron/packager answers with the folder it made, which holds the .app.
   const [outDir] = await packager({

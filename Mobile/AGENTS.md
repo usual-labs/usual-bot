@@ -15,7 +15,7 @@ moving over from today's app.
   native code changes), then `pnpm start`: a saved file shows on the phone without a build.
 - `pnpm check` runs types and the tests, which draw the screens without a phone. CI doesn't run it
   yet, so run it after changing `Web/src/model`, `Web/src/demo` or `Web/src/features/thread`.
-- `pnpm install` also makes what isn't committed: the pages shown in a web view (`scripts/pages.mjs`)
+- `pnpm install` also makes what isn't committed: the pages shown in a web view and this build's numbers (`scripts/pages.mjs`)
   and the Swift taken from the real apps (`scripts/swift.mjs`).
 - `pnpm ios` opens the app. Don't run it unless the developer asks.
 - `usualbottrial://look/<chat>?at=<place>&item=<n>&down=<points>&words=<draft>` opens the made-up demo there as the app starts

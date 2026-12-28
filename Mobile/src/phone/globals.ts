@@ -3,8 +3,13 @@ import * as Crypto from 'expo-crypto'
 import { deviceLanguage } from './device'
 import './intl'
 import { KeptText } from './keptText'
+import { numbers } from '../pages/made/numbers'
 
 const root = globalThis as Record<string, unknown>
+
+root.__APP_VERSION__ = numbers.version
+root.__PLUGIN_VERSION__ = numbers.plugin.version
+root.__PLUGIN_REF__ = numbers.plugin.ref ?? ''
 
 root.crypto ??= {
   getRandomValues: Crypto.getRandomValues,

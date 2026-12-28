@@ -14,7 +14,7 @@ export type WorthDoing =
   | { kind: 'pluginMissing'; profiles: string[] }
   /** The plugin is on in the main Bot, but its settings page answers with an error. */
   | { kind: 'pluginBroken'; profiles: string[] }
-  /** The main Bot's copy is older than this build's, and nothing is missing, broken or owed. Quiet: never counted. */
+  /** The main Bot's copy is older than this build's, the app doesn't see to it by itself, and nothing is missing, broken or owed. Quiet: never counted. */
   | { kind: 'usualPluginUpdate'; version: string }
   /**
    * The plugin was installed or updated and finishes when Hermes restarts, or this page's reports of
@@ -52,7 +52,8 @@ export function pluginIsBroken(checkup: GatewayCheckup): boolean {
 
 function pluginNeedsUpdate(checkup: GatewayCheckup): boolean {
   if (checkup.isDemo) return checkup.demoPluginUpdate
-  return checkup.model.plugin.needsUpdate && (checkup.pluginHealth?.mainEnabled ?? true)
+  const { needsUpdate, keeping } = checkup.model.plugin
+  return needsUpdate && (keeping === null || keeping.kind === 'failed') && (checkup.pluginHealth?.mainEnabled ?? true)
 }
 
 /** At most one row for the plugin: a restart owed, then broken, then missing, then an update. */

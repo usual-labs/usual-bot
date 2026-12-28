@@ -1,16 +1,16 @@
-import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { releaseNumbers } from '../scripts/release-numbers.mjs'
 
 const api = `http://127.0.0.1:${process.env.USUALBOT_API_PORT ?? 8788}`
 
-const version = /MARKETING_VERSION\s*=\s*([\d.]+)/.exec(readFileSync(new URL('../Config/Shared.xcconfig', import.meta.url), 'utf8'))?.[1] ?? '0.0.0'
+const { version, plugin } = releaseNumbers()
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  define: { __APP_VERSION__: JSON.stringify(process.env.USUALBOT_VERSION ?? version) },
+  define: { __APP_VERSION__: JSON.stringify(version), __PLUGIN_VERSION__: JSON.stringify(plugin.version), __PLUGIN_REF__: JSON.stringify(plugin.ref ?? '') },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

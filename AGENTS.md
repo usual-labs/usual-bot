@@ -30,6 +30,21 @@ The likely defect is a change that works where you tested and is missing elsewhe
 - **Docs:** the matching guide and a changelog entry in the pull request's description, when users
   would notice. Leave `CHANGELOG.md` alone: `scripts/changelog.sh --file` writes it from the `v` tags.
 
+## Versions
+
+- **Never type a version, anywhere.** A release works one out from what merged and gives it to the Mac app, the
+  iPhone app, the web version and the plugin (`scripts/release-numbers.mjs`). In the code they stay `0.0.0`, and a
+  build that needs its number asks `releaseNumbers()`.
+- **The plugin never drifts from the apps.** A release's apps install that release's exact plugin and update an older
+  one by themselves. So a plugin change must also work with the release before it, as an iPhone and a Mac don't
+  update at the same moment, and an app must work with the plugin before its own until the update is in.
+- **Only a change that runs on the gateway may make a new plugin:** each one restarts everybody's Hermes. Its docs and
+  tests don't count.
+- **Until the Electron and React Native apps replace the Swift ones**, the Swift app holds the plugin's number in its
+  source, so a plugin change still raises it by hand, in every place `Web/tests/pluginVersion.test.ts` compares.
+
+Why, and the traps: [decisions.md](docs/agents/decisions.md), "One number for every app and the plugin".
+
 ## Verifying
 
 - Run `scripts/check.sh --fast` while you work and `scripts/check.sh` before you push. It runs what CI runs. Keep the Mac unlocked: `OfflineCache` can't write while it's locked.

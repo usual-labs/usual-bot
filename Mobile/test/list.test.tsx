@@ -85,3 +85,15 @@ it('makes a room of the Bots you pick', async () => {
   await act(async () => fireEvent.press(screen.getByText('Create')))
   expect(app.active!.sidebarContacts.filter((contact) => contact.kind === 'room')).toHaveLength(rooms + 1)
 })
+
+it('says so over the list while the plugin is updated, and once it is', async () => {
+  await render(<App app={app} />)
+  await screen.findByLabelText('Settings')
+  const { plugin } = app.active!
+  await act(async () => plugin.keep({ kind: 'updating' }))
+  expect(await screen.findByLabelText('Updating the plugin…')).toBeTruthy()
+  await act(async () => plugin.keep({ kind: 'done' }))
+  expect(await screen.findByLabelText('Plugin updated')).toBeTruthy()
+  await act(async () => plugin.keep(null))
+  expect(screen.queryByLabelText('Plugin updated')).toBeNull()
+})

@@ -14,20 +14,19 @@ import { Observable } from '@/model/observable'
 
 export const UsualPlugin = {
   name: 'usual-bot',
-  /** The version this build was made with (the Apple apps' `UsualPlugin.version`). An older one is offered as an update. */
-  version: '0.23.0',
+  /** The plugin this build was made with (`scripts/release-numbers.mjs`): an older one on the gateway is updated to it. Unknown reads as one nothing is older than. */
+  version: typeof __PLUGIN_VERSION__ === 'string' ? __PLUGIN_VERSION__ : '0.0.0',
+  /** Its commit, which is what Hermes installs. `null` in a build that isn't a release: Hermes then takes the newest on GitHub. */
+  ref: (typeof __PLUGIN_REF__ === 'string' && __PLUGIN_REF__) || null,
   path: '/api/plugins/usual-bot',
   oldPushPath: '/api/plugins/usual-push',
   oldBrowserPath: '/api/plugins/usual-browser',
   replaced: ['usual-push', 'usual-browser'],
-  /**
-   * What `plugins.manage` installs: this repository's folder, from its default branch. Hermes pins
-   * `ref` only to a full commit, and a build doesn't know its own.
-   */
+  /** What `plugins.manage` installs: this repository's folder, at `ref` or on its default branch. */
   source: 'usual-labs/usual-bot#Integrations/usual-bot'
-} as const
+}
 
-/** Whether `installed` is older than this build's plugin. A plugin that doesn't say is. */
+/** Whether `installed` is older than `mine`, this build's plugin unless said. A plugin that doesn't say is. */
 export function isOlderPlugin(installed: string | null | undefined, mine: string = UsualPlugin.version): boolean {
   if (!installed) return true
   const parts = (version: string) => version.split('.').map((part) => Number.parseInt(part, 10) || 0)
@@ -48,6 +47,13 @@ export type ProfileInstall = { profile: string; ok: true; restart: boolean } | {
 export async function noteChat(http: GatewayHTTP, sessionId: string): Promise<void> {
   await http(`${UsualPlugin.path}/chats/${encodeURIComponent(sessionId)}`, { method: 'PUT' }).catch(() => undefined)
 }
+
+/**
+ * What the app does about an older plugin by itself (`keepPlugin.ts`): waits for Hermes to have
+ * nothing running, replaces it and restarts Hermes, and says when it's done. `failed` once a try
+ * didn't work, which leaves the Update button.
+ */
+export type Keeping = { kind: 'waiting' } | { kind: 'updating' } | { kind: 'done' } | { kind: 'failed'; message: string }
 
 export type PluginPhase = 'loading' | 'ready' | 'notInstalled' | 'failed'
 
@@ -95,6 +101,8 @@ export class PluginStatus extends Observable {
   reportsFailing = false
   /** The plugin refused the last report for code older than its routes (409): an update this Hermes hasn't run. */
   reportsRefused = false
+  /** `null` when there's nothing it does, or may do, by itself. */
+  keeping: Keeping | null = null
   private failedReports = 0
 
   // MARK: - Restarts (PushSettings+Restart.swift)
@@ -170,6 +178,17 @@ export class PluginStatus extends Observable {
     return this.phase === 'ready' && isOlderPlugin(this.pluginVersion)
   }
 
+  /** The gateway's plugin came with a newer app than this one, on another device: it's left as it is. */
+  get isNewer(): boolean {
+    return this.phase === 'ready' && this.pluginVersion !== null && isOlderPlugin(UsualPlugin.version, this.pluginVersion)
+  }
+
+  keep(keeping: Keeping | null) {
+    if (this.keeping === null && keeping === null) return
+    this.keeping = keeping
+    this.changed()
+  }
+
   get isInstalled(): boolean {
     return this.phase === 'ready'
   }
@@ -232,6 +251,7 @@ export class PluginStatus extends Observable {
     this.installedUnder = null
     this.installedFresh = false
     this.installedCopies = false
+    this.keeping = null
     this.reported(null)
     this.changed()
   }

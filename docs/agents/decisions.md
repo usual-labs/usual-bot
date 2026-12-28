@@ -2085,7 +2085,8 @@ read at Hermes `2bd378ed1b`.
   as a table. Not yet seen on a real gateway, or with other models.
 - **The app installs our plugin, and only ours, with Hermes's installer.** The developer chose
   one-tap install (November 2026). `plugins.manage install` takes `usual-labs/usual-bot#Integrations/usual-bot`
-  from the default branch: its `ref` has to be a full commit, which a build doesn't know.
+  from the default branch: its `ref` has to be a full commit, which the Swift apps' builds don't know
+  (the Electron and React Native apps' do: One number for every app and the plugin).
   Hermes scans what it installs: `install.sh` inside the plugin's folder made the verdict
   "dangerous" (its `rm -rf "$home/plugins/…"`), which `force` can't override, so the installer
   lives outside it (`Integrations/install-usual-bot.sh`). Without it the verdict is "caution" (a
@@ -2888,6 +2889,37 @@ read at Hermes `2bd378ed1b`.
 - **Nothing else is counted.** Feature tracking was built and taken out again before a release. If it comes back,
   it's off until someone says yes: German law asks for that before an app stores or reads anything it doesn't
   strictly need, even when it isn't personal, and Apple asks for it too (guideline 5.1.1(ii)).
+
+## One number for every app and the plugin (the Electron and React Native apps)
+
+- **A release has one number**, worked out by `scripts/version.sh` as before, for the Mac app, the iPhone app, the web
+  version and the plugin. The maintainer wants nothing out of step, the plugin above all: an older one breaks what the app
+  shows. T3 Code does the same, and has its app bring every server to the app's own version.
+- **An app names the exact commit of its plugin.** It used to take the newest from `main`, which could be ahead of the app
+  or behind it. `scripts/release-numbers.mjs` writes the number into the plugin on a commit of its own, held by the tag
+  `plugin-v<version>`, because `main` never changes for a release. The builds read `release-numbers.json`, which counts
+  only for the commit it was made for. Any other build names no commit, installs the newest from `main` and updates
+  nothing by itself, so a test build leaves a real gateway alone.
+- **A release that doesn't change the plugin keeps the last one's number and commit.** Updating it restarts Hermes, and
+  sixteen releases in a row had the same plugin (v0.13.0 to v0.15.8). So the two numbers can differ, and the app says
+  "Up to date" instead of showing them side by side.
+- **The app updates an older plugin by itself** (`keepPlugin.ts`), once Hermes says nothing is running
+  (`/api/hermes/update/active-work`, every reply and routine on it) for a minute and a half or more, and this device isn't
+  in a call. It looks again after the install, as a restart stops whatever began meanwhile. Each device waits a different
+  while, and reads the plugin again first, so two don't both start. A try that fails isn't repeated for a day.
+- **The yes is given once and lives on the gateway:** Install and Update say what follows, and pin the plugin to the
+  app's commit. Hermes lists that pin (`pinned_sha`), so every device knows. A plugin put in by hand or by an older app has
+  none, and keeps its Update button. Whoever pins it by hand (`--ref`) gets updates too.
+- **Never backwards.** The number is compared, not the commit: a device that lags behind leaves a newer plugin alone and
+  says "Newer than this app".
+- **The first shared number has to be above 0.23.0**, the plugin's when this was decided, while the apps were at 0.15: use
+  `VERSION_BUMP=major`. The script refuses less, as no app would offer such a plugin.
+- **Not on every Hermes:** `ref` and the pin are in 0.23.0 and later, but only 1.0 says what's running. Before it, Update
+  stays a button.
+- Hermes updates plugins by itself too, but skips ours: one installed from a folder of a repository has no `.git` there.
+  Its catalog would, after a review of each version by its maintainers.
+- Run for real on 28 December 2026: Hermes 1.0.6 in Docker, 0.22.0 pinned, then 0.23.0 put in by the app's own code with
+  one restart (about 30 s there). Not yet run: a release made with the script, or two devices at once.
 
 ## The web client
 

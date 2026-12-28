@@ -65,7 +65,7 @@ function within<T>(ms: number, work: Promise<T>): Promise<T> {
 }
 
 /** `?demo-plugin=`'s states. */
-export type DemoPluginState = 'missing' | 'main' | 'broken' | 'restart' | 'update' | 'healthy'
+export type DemoPluginState = 'missing' | 'main' | 'broken' | 'restart' | 'update' | 'waiting' | 'healthy'
 
 export class GatewayCheckup extends Observable {
   /** Whether the checkup has read the gateway since it connected. */
@@ -483,6 +483,9 @@ export class GatewayCheckup extends Observable {
     this.demoPluginBroken = state === 'broken'
     this.demoPluginUpdate = state === 'update'
     if (state === 'restart') this.model.plugin.installed(false)
+    // As when a newer app keeps the plugin up to date and a Bot is working.
+    if (state === 'waiting') this.model.plugin.showDemo(true)
+    this.model.plugin.keep(state === 'waiting' ? { kind: 'waiting' } : null)
     this.changed()
   }
 

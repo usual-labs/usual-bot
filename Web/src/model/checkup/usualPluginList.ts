@@ -14,10 +14,14 @@ export type PluginPresence =
   | 'missing'
 
 /** The plugin's row in a `list` answer. Throws when the answer has no `plugins`: a Hermes without `list` may answer something else. */
-export function pluginPresence(result: unknown): PluginPresence {
+function pluginRow(result: unknown): Record<string, unknown> | null {
   const plugins = (result as { plugins?: unknown } | null)?.plugins
   if (!Array.isArray(plugins)) throw new Error('Not a list of plugins.')
-  const row = plugins.find((plugin: Record<string, unknown> | null) => plugin?.name === UsualPlugin.name || plugin?.key === UsualPlugin.name)
+  return plugins.find((plugin: Record<string, unknown> | null) => plugin?.name === UsualPlugin.name || plugin?.key === UsualPlugin.name) ?? null
+}
+
+export function pluginPresence(result: unknown): PluginPresence {
+  const row = pluginRow(result)
   if (!row) return 'missing'
   return row.status === 'enabled' ? 'enabled' : 'off'
 }
@@ -27,6 +31,8 @@ export interface PluginHealth {
   missing: string[]
   /** The main Bot's copy is on. A broken plugin is only read when it is. */
   mainEnabled: boolean
+  /** The commit the main Bot's copy was installed at, when it was given one: an app that keeps the plugin up to date put it there (`keepPlugin.ts`). */
+  pinned: string | null
 }
 
 /**
@@ -34,12 +40,17 @@ export interface PluginHealth {
  * one can't say: an older Hermes, which isn't asked about the rest. A later Bot that fails is left out.
  */
 export async function readPluginHealth(rpc: RPC, profiles: string[]): Promise<PluginHealth | null> {
-  const health: PluginHealth = { missing: [], mainEnabled: false }
+  const health: PluginHealth = { missing: [], mainEnabled: false, pinned: null }
   for (const [index, profile] of profiles.entries()) {
     try {
       // Local disk plus a cached catalog: Hermes says the listing must stay fast.
-      const presence = pluginPresence(await rpc.request('plugins.manage', { action: 'list', profile }, 15_000))
-      if (index === 0) health.mainEnabled = presence === 'enabled'
+      const list = await rpc.request('plugins.manage', { action: 'list', profile }, 15_000)
+      const presence = pluginPresence(list)
+      if (index === 0) {
+        health.mainEnabled = presence === 'enabled'
+        const pin = pluginRow(list)?.pinned_sha
+        health.pinned = typeof pin === 'string' && pin ? pin : null
+      }
       if (presence !== 'enabled') health.missing.push(profile)
     } catch {
       if (index === 0) return null

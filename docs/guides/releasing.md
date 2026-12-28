@@ -89,6 +89,27 @@ what merges is what you reviewed.
   --file` in an ordinary pull request: it adds a section for each `v` tag newer than the file's top
   heading, with the entries merged since the tag before it, which you can then reorder and edit.
 
+## The Electron and React Native apps
+
+They're still being tested, so nothing here is released yet, and the steps for signing and uploading them come when they
+take over. Their numbers are ready:
+
+1. On the commit you're releasing, with everything committed:
+
+   ```sh
+   node scripts/release-numbers.mjs --dry-run   # what it would be
+   node scripts/release-numbers.mjs             # makes it, and pushes the plugin's tag when the plugin changed
+   ```
+
+   It takes the version from `scripts/version.sh`, so `VERSION_BUMP` works here too, and writes `release-numbers.json`,
+   which every build from that commit reads. Running it again for the same commit changes nothing.
+2. Build: `pnpm package` in `Desktop/`, `pnpm publish-update` in `Mobile/`. Each carries the number and the plugin's
+   exact commit. The iPhone's store build isn't connected yet: `expo.version` in `Mobile/app.json` is `0.0.1`.
+3. Tag the release with `scripts/version.sh --tag`, as above, once it's out. The web image takes its plugin from the
+   plugin's tag.
+
+**The first one needs `VERSION_BUMP=major`.** The plugin is at 0.23.0 already, and the number they share has to be above it.
+
 ## Uploading
 
 1. **Check CI is green** on the commit you want to ship.

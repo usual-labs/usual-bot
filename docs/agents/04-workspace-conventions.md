@@ -8,6 +8,12 @@ Keep software implementation changes and technical backlogs in the owning child.
 
 This public repository holds only software documentation suitable for users and contributors, including technical decisions, reproducible release instructions and artwork provenance. Legal/IP research, marketing/business strategy, launch plans, private internal decisions and maintainer administration or publication-session notes belong outside the checkout. In the Usual workspace their destination is the parent `docs/agents/usual-bot/`, distinct from this repository's `docs/agents/`. Check placement before writing, moving, committing or publishing. Keep public credits and licensing notices in the repo, and keep public build instructions independent of private notes and local scripts.
 
+## Versions
+
+One release number covers the Mac app, the iPhone app, the web version and the plugin, and no file on `main` holds it:
+`scripts/release-numbers.mjs` works it out and the builds ask it (decisions.md, "One number for every app and the plugin").
+A new surface takes its number from `releaseNumbers()` too.
+
 ## Changelog
 
 A change's changelog entry is written in its pull request's `## Changelog` section, and

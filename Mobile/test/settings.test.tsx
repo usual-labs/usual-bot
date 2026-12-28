@@ -182,3 +182,25 @@ it('shows a report with nothing private in it, and copies it', async () => {
   expect(text).not.toMatch(/Ada/)
   expect(await screen.findByText('Copied')).toBeTruthy()
 })
+
+it('says how the plugin stands next to this app, and what it does about it by itself', async () => {
+  await open('Work', 'Plugins')
+  const { plugin } = app.active!
+  const keep = (keeping: Parameters<typeof plugin.keep>[0]) => act(async () => plugin.keep(keeping))
+  await act(async () => plugin.showDemo())
+  expect(await screen.findByText('Up to date')).toBeTruthy()
+  await act(async () => plugin.showDemo(true))
+  expect(screen.getByText('Update available')).toBeTruthy()
+  await keep({ kind: 'waiting' })
+  for (const words of ['Update waiting', 'Updates by itself when no Bot is working.']) expect(screen.getByText(words)).toBeTruthy()
+  // You can still have it now.
+  expect(screen.getByLabelText('Update the Usual Bot plugin')).toBeTruthy()
+  await keep({ kind: 'failed', message: 'GitHub didn’t answer.' })
+  expect(screen.getByText('Couldn’t update by itself. GitHub didn’t answer.')).toBeTruthy()
+  await act(async () => {
+    plugin.pluginVersion = '99.0.0'
+    plugin.keep(null)
+    plugin.keep({ kind: 'done' })
+  })
+  expect(screen.getByText('Newer than this app')).toBeTruthy()
+})

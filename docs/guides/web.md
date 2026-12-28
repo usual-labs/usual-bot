@@ -93,7 +93,8 @@ You can add a second gateway in Settings, as on the Mac.
 ## Notifications
 
 1. Install the Usual Bot plugin on your gateway: notifications need version 0.21.0 or later.
-   Settings › Plugins installs or updates it for every Bot.
+   Settings › Plugins installs or updates it for every Bot. From the release that says so when you install it, Usual Bot
+   then keeps the plugin up to date by itself and restarts Hermes when no Bot is working.
 2. In each browser you want them in, open Settings › Notifications, click **Turn On
    Notifications** and allow them. **Send Test** checks the whole way. On an iPhone or iPad, first
    add the page to your Home Screen (Share › Add to Home Screen) and open it from there: Safari only

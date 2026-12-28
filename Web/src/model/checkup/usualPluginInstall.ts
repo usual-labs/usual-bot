@@ -38,7 +38,7 @@ export async function linkProfiles(http: GatewayHTTP): Promise<Record<string, st
 async function copy(rpc: RPC, profile: string): Promise<boolean> {
   const result = await rpc.request<{ restart_required?: boolean }>(
     'plugins.manage',
-    { action: 'install', identifier: UsualPlugin.source, force: true, enable: true, profile },
+    { action: 'install', identifier: UsualPlugin.source, ...(UsualPlugin.ref && { ref: UsualPlugin.ref }), force: true, enable: true, profile },
     180_000
   )
   return result?.restart_required === true

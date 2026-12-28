@@ -63,6 +63,8 @@
   (xcodebuild of the app on `xcode-27`, manual build mode; weekly and by hand) and Actions
   (also on PRs). A package-only SwiftPM scan misses `App/`; the tracked workflow builds the app with
   Xcode
+- `scripts/release-numbers.mjs` — the one number a release's apps, web version and plugin carry, and the plugin's
+  exact commit; every build reads it (`releaseNumbers`)
 - `scripts/testflight.sh` — archives the Mac and iPhone apps with push and uploads them to
   TestFlight, the only way builds ship (`docs/guides/releasing.md`). The GitHub release workflow
   and the Homebrew cask in `usual-labs/homebrew-tap` were retired after 0.3.0

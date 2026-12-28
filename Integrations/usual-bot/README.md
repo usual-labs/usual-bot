@@ -25,6 +25,10 @@ gateway, but the app still asks you to restart Hermes afterwards, and the plugin
 it has restarted: a live reload once left the plugin's routes calling code the gateway didn't have. A folder by that name that isn't this plugin is left
 alone.
 
+The Electron and React Native apps, not out yet, go further: each release installs the exact plugin it was made with, and
+updates an older one by itself, with that restart, when no Bot is working. Nobody types their number: a release writes it
+into `plugin.yaml`, `__init__.py` and `dashboard/manifest.json` (`scripts/release-numbers.mjs`).
+
 Or, where your gateway runs:
 
 ```sh

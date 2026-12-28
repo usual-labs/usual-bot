@@ -96,7 +96,7 @@ describe('Needs You’s words', () => {
       `Install the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share, and on Atlas (Hermes profile \`atlas\`) and Ops (Hermes profile \`ops\`), which don’t have it. ${folder} ${restart}`
     )
     expect(needsYouMessage({ kind: 'usualPluginUpdate', version: UsualPlugin.version }, checkup, true)).toBe(
-      `Update the Usual Bot plugin to its newest version on the main Bot (Hermes profile \`default\`), which the other Bots share. ${folder} ${restart}`
+      `Update the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share. ${folder} ${restart}`
     )
     expect(needsYouMessage({ kind: 'pluginRestart', notificationsAway: true }, checkup, true)).toBeNull()
   })
@@ -120,12 +120,13 @@ describe('asking every Bot for the plugin', () => {
   })
 
   it('names the Bots that lack it in order, leaving out one that fails, and only reads', async () => {
+    const pinned = 'a'.repeat(40)
     const link = new FakeLink()
     link.answers['plugins.manage'] = (params) => {
       if (params.profile === 'forge') throw new Error('no')
-      return params.profile === 'default' ? list(on) : list()
+      return params.profile === 'default' ? list({ ...on, pinned_sha: pinned }) : list()
     }
-    expect(await readPluginHealth(link, ['default', 'atlas', 'forge', 'ops'])).toEqual({ missing: ['atlas', 'ops'], mainEnabled: true })
+    expect(await readPluginHealth(link, ['default', 'atlas', 'forge', 'ops'])).toEqual({ missing: ['atlas', 'ops'], mainEnabled: true, pinned })
     expect(link.sent.map((call) => call.params.action)).toEqual(['list', 'list', 'list', 'list'])
   })
 

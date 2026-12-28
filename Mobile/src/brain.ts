@@ -8,6 +8,7 @@ import { createDemoApp } from '@/demo'
 import { GatewayLink } from '@/gateway/link'
 import { AppModel } from '@/model/AppModel'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
+import { keepPlugin } from '@/model/checkup/keepPlugin'
 import { offlineCache } from '@/model/offline/OfflineCache'
 import { traceApp } from '@/model/report/trace'
 import { watchApp } from '@/model/watch/gatewayWatch'
@@ -42,6 +43,7 @@ async function startApp(): Promise<AppModel> {
   push.listen(app)
   followSignIns(app)
   app.start()
+  keepPlugin(app)
   leaveOutside = followOutside(app)
   watch('app.brain', { ms: ms() })
   return app

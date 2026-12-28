@@ -4,6 +4,7 @@ import { ActivityIndicator } from 'react-native'
 import { draftForMainBot } from '@/features/askHermes/draftForMainBot'
 import { hasSecretTool } from '@/features/askHermes/secretTool'
 import { updatesWaiting, worthDoingLine } from '@/features/settings/gateway/WorthDoingRow'
+import { installPluginWords } from '@/features/settings/pluginsWords'
 import { gatewayCheckup, type WorthDoing } from '@/model/checkup/GatewayCheckup'
 import { updateCanCancel } from '@/model/checkup/hermesUpdate'
 import { needsYouMessage, needsYouTitle } from '@/model/checkup/needsYou'
@@ -19,7 +20,7 @@ import { askToRestart } from './restart'
 
 export const pluginQuestion = (isUpdate: boolean) => ({
   title: isUpdate ? 'Update the Usual Bot plugin?' : 'Install the Usual Bot plugin?',
-  message: 'Hermes adds it to every Bot from GitHub, accepting its “caution” rating, and may restart.',
+  message: installPluginWords,
   action: isUpdate ? 'Update' : 'Install'
 })
 
