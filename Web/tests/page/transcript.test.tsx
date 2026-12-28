@@ -88,14 +88,17 @@ describe('what’s built of a conversation', () => {
     /** A chat whose pages take a moment to come, and whose last try fails. */
     function Paged({ fails }: { fails: boolean }) {
       const [{ items, came, failed }, set] = useState({ items: messages(30), came: 0, failed: false })
+      // How many came, known before it's drawn, as in the chat: a press just then would get the same page again.
+      const got = useRef(0)
       // Whoever asks while one is on its way gets that one, as from the chat.
       const pending = useRef<Promise<TranscriptItem[]> | null>(null)
       const next = () => (pending.current ??= read().finally(() => (pending.current = null)))
       const read = async () => {
+        if (!fails && got.current === pages.length) return []
         load()
         await new Promise((resolve) => setTimeout(resolve, 30))
-        const added = fails ? [] : (pages[came] ?? [])
-        set((now) => ({ items: [...added, ...now.items], came: now.came + (added.length > 0 ? 1 : 0), failed: fails }))
+        const added = fails ? [] : pages[got.current++]
+        set((now) => ({ items: [...added, ...now.items], came: got.current, failed: fails }))
         return added
       }
       return page(items, { earlier: came < pages.length || fails ? { failed, load: next } : undefined })
