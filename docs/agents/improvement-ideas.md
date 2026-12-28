@@ -22,6 +22,9 @@
   `audio` background mode, and a decision about a microphone left open). The reply's was removed
   for going stale (`decisions.md`, Waiting on you and widgets); a call's would be fed while it runs.
 
+- **Keep the plugin check's answers across starts on the iPhone.** `refreshSlowParts` is hourly only while the
+  app lives, so each start asks every Bot again: about 2 s each, 15 Bots, December 2026. Other requests
+  were answered meanwhile, so it costs the gateway work, not the user time.
 - **Reconnect when the route changes or the Mac wakes.** Nothing restarts the gateway link then, so
   a socket that died with Wi-Fi or sleep is found only by the 45 s heartbeat. `Trace` logs
   `network.path` and `mac.wake` beside `socket.closed`'s `quiet_ms`; measure how long that wait
