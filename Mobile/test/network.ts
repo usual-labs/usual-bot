@@ -1,10 +1,10 @@
 /** Puts a `FakeGateway` where the phone's network is: `fetch` and `WebSocket` reach it, and nothing else. */
 import type { FakeGateway } from './fakeGateway'
 
-type Told = { data?: string; code?: number; reason?: string }
+type Told = { data?: string | ArrayBuffer; code?: number; reason?: string }
 
 export function installGateway(gateway: FakeGateway) {
-  const dialled: Array<{ url: string; origin: string | undefined }> = []
+  const dialled: Array<{ url: string; origin: string | undefined; protocols?: string[] }> = []
   let current: Socket | null = null
 
   class Socket {
@@ -15,12 +15,15 @@ export function installGateway(gateway: FakeGateway) {
     private readonly listeners = new Map<string, Array<(event: Told) => void>>()
     private hear: ((frame: Record<string, unknown>) => void) | null = null
 
-    constructor(url: string, _protocols: string[], options?: { headers?: Record<string, string> }) {
-      dialled.push({ url, origin: options?.headers?.Origin })
+    constructor(url: string, protocols: string[], options?: { headers?: Record<string, string> }) {
+      dialled.push({ url, origin: options?.headers?.Origin, ...(protocols.length > 0 && { protocols }) })
       current = this
       setTimeout(() => {
         if (!gateway.isUp) return this.drop()
+        // As iOS tells an upgrade that was refused.
+        if (gateway.refuses(new URL(url), protocols)) return this.drop('Received bad response code from server: 403.')
         this.readyState = 1
+        if (url.includes('/api/plugins/')) return this.watchPage()
         this.hear = gateway.connect((frame) => setTimeout(() => this.tell('message', { data: JSON.stringify(frame) }), 0))
         this.tell('open', {})
       }, 0)
@@ -44,11 +47,18 @@ export function installGateway(gateway: FakeGateway) {
     }
 
     /** As iOS tells a lost connection: an error, then a close without the gateway's own code. */
-    drop() {
+    drop(reason = 'The network connection was lost.') {
       if (this.readyState === 3) return
       this.readyState = 3
       this.tell('error', {})
-      this.tell('close', { code: 1006, reason: 'The network connection was lost.' })
+      this.tell('close', { code: 1006, reason })
+    }
+
+    /** A Bot's browser: the page it's on, then a picture of it. */
+    private watchPage() {
+      this.tell('open', {})
+      this.tell('message', { data: JSON.stringify({ type: 'tab', url: 'https://example.com/', title: 'Example' }) })
+      this.tell('message', { data: new Uint8Array([0xff, 0xd8, 0xff]).buffer })
     }
 
     private tell(kind: string, event: Told) {

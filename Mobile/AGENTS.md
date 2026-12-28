@@ -104,7 +104,9 @@ moving over from today's app.
   the usual way then, `expo-updates` stops the app ("Cannot find the current window"). `CodeWithoutWindow.swift` starts
   the updates and the code itself, and passes the updates' callback on if a window opened meanwhile.
 - **iOS sends an `Origin` with a socket**, the gateway's own address, which the gateway may not accept.
-  `GatewaySocket` sends an app's instead.
+  `GatewaySocket` sends an app's instead. With any `Origin` Hermes takes a plugin's socket (a Bot's
+  browser) only with a ticket of that plugin's own, handed over as a sub-protocol; the plain
+  `?ticket=` the Mac uses is refused (4401).
 - **iOS gives several cookies as one header**, and React Native can't part them (`globals.ts`).
 - **Hermes, its engine, lacks parts of the language Node has** (`Intl.ListFormat`, `toSorted`), and one
   used as a file loads stops the app at a black screen, with nothing in the tests to say so. `test/setup.js`

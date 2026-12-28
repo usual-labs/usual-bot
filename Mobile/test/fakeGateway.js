@@ -33,6 +33,28 @@ class FakeGateway {
   roomTakes = true
   /** Scout's routines, as Hermes lists them. */
   jobs = []
+  /** Messages of Scout's chat from before the ones it opens with, as Hermes keeps those it has summed up; `null` for a Hermes that can't page them. */
+  older = null
+  /** Scout has a computer and a browser. */
+  hasScreens = false
+  /** A Hermes from before a plugin's sockets had tickets of their own. */
+  isOlder = false
+  /** Who drives the computer, as `display.*` says it. */
+  lease = { holder: 'agent', viewer_hash: null, epoch: 1, reason: null }
+
+  /**
+   * Whether it turns a socket away. As Hermes's Webapp does: a plugin's takes the plain ticket only from
+   * what sends no `Origin`, and the phone always sends one.
+   */
+  refuses(url, protocols) {
+    if (!url.pathname.startsWith('/api/plugins/')) return false
+    const own = protocols.includes('hermes-plugin-v1') && protocols.includes('hermes-plugin-ticket.for-usual-bot')
+    return this.isOlder ? own || url.searchParams.get('ticket') !== 'ticket' : !own || url.searchParams.has('ticket')
+  }
+
+  screen() {
+    return { supported: true, installed: true, running: true, geometry: '1440x900', profile_key: 'scout', lease: this.lease }
+  }
 
   /** The answer to a request: `{ status, headers, body }`. */
   http(method, url, headers, body) {
@@ -56,6 +78,11 @@ class FakeGateway {
         return json({ detail: 'revoked' }, 401)
       case '/api/auth/ws-ticket':
         return headers.authorization === 'Bearer access' && !this.isRevoked ? json({ ticket: 'ticket' }) : json({ detail: 'sign in' }, 401)
+      case '/api/webapp/socket-ticket':
+        if (this.isOlder) return json({ detail: 'Not Found' }, 404)
+        return json({ ticket: `for-${url.searchParams.get('socket') === 'plugin' ? url.searchParams.get('plugin') : 'nothing'}` })
+      case '/api/plugins/usual-bot/status':
+        return this.hasScreens ? json({ available: true }) : json({ detail: 'Not Found' }, 404)
       case '/api/cron/jobs':
         return json(url.searchParams.get('profile') === 'scout' ? this.jobs : [])
       default: {
@@ -86,6 +113,14 @@ class FakeGateway {
         }
         case 'session.resume':
           return params.session_id.startsWith('chat-') ? tell({ jsonrpc: '2.0', id, error: { code: 4000, message: 'no such chat' } }) : reply(answerTo(method))
+        case 'session.transcript': {
+          if (!this.older) return tell({ jsonrpc: '2.0', id, error: { code: -32601, message: `unknown method: ${method}` } })
+          const all = [...this.older, ...answerTo('session.resume').display_messages].map((row) => ({ row_kind: 'message', ...row }))
+          if (params.order === 'oldest') return reply({ session_id: params.session_id, rows: all.slice(0, params.limit), next_cursor: 'more', reset: true })
+          const end = params.cursor ? Number(params.cursor) : all.length
+          const start = Math.max(end - params.limit, 0)
+          return reply({ session_id: params.session_id, rows: all.slice(start, end), next_cursor: start === 0 ? null : String(start), reset: !params.cursor })
+        }
         case 'prompt.submit':
           reply(answerTo(method))
           return events.slice(1, asking + 1).forEach(tell)
@@ -105,6 +140,17 @@ class FakeGateway {
           // Hermes files what you say under this name.
           this.room.events.push({ seq: this.room.events.length + 1, event_id: `user:${createHash('sha256').update(params.event_id).digest('hex')}`, kind: 'message.user', actor: { kind: 'user', id: 'me' }, payload: params.payload, created_at: 1_700_000_000 })
           return reply({ ok: true })
+        case 'display.status':
+          if (this.hasScreens) return reply(this.screen())
+          return tell({ jsonrpc: '2.0', id, error: { code: -32601, message: `unknown method: ${method}` } })
+        case 'display.observe':
+          return reply({ ...this.screen(), ticket: 'watch', viewer_id: 'phone', path: '/api/display/ws' })
+        case 'display.lease.acquire':
+          this.lease = { holder: 'human', viewer_hash: createHash('sha256').update(params.viewer_id).digest('hex').slice(0, 12), epoch: this.lease.epoch + 1, reason: null }
+          return reply({ lease: this.lease })
+        case 'display.lease.release':
+          this.lease = { holder: 'agent', viewer_hash: null, epoch: this.lease.epoch + 1, reason: null }
+          return reply({ lease: this.lease })
         default:
           return tell({ jsonrpc: '2.0', id, error: { code: -32601, message: `unknown method: ${method}` } })
       }

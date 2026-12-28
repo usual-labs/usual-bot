@@ -46,7 +46,7 @@ export const page = {
     return hasNetwork
   },
   /** No page to reach: the phone dials the gateway itself. */
-  reached: null,
+  reached: null as { isSecureContext: boolean; origin: string } | null,
   onVisibility: on(visibility),
   onFocus: on(focus),
   onNetwork: on(network),

@@ -17,6 +17,13 @@ export class FakeGateway {
   roomTakes: boolean
   /** Scout's routines, as Hermes lists them. */
   jobs: Array<{ id: string; name: string; refuses?: string }>
+  /** Scout has a computer and a browser. */
+  older: object[] | null
+  hasScreens: boolean
+  /** A Hermes from before a plugin's sockets had tickets of their own. */
+  isOlder: boolean
+  /** Whether it turns a socket away, by its address and sub-protocols. */
+  refuses(url: URL, protocols: string[]): boolean
   http(method: string, url: URL, headers: Record<string, string>, body: string): { status: number; headers: Record<string, string | string[]>; body: string }
   connect(tell: (frame: Record<string, unknown>) => void): (frame: Record<string, unknown>) => void
   called(method: string): Array<{ method: string; params: Record<string, unknown> }>

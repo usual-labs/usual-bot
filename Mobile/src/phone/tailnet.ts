@@ -166,8 +166,9 @@ export class TailnetSocket {
   private readonly handlers = new Map<string, SocketHandler[]>()
   private readonly listener = native!.addListener('onSocket', (event) => event.id === this.id && this.heard(event))
 
-  constructor(url: string, _protocols: string[], options: { headers: Record<string, string> }) {
-    if (tailscale.mayRun) void native!.openSocket(this.id, url, options.headers)
+  constructor(url: string, protocols: string[], options: { headers: Record<string, string> }) {
+    const headers = protocols.length > 0 ? { ...options.headers, 'Sec-WebSocket-Protocol': protocols.join(', ') } : options.headers
+    if (tailscale.mayRun) void native!.openSocket(this.id, url, headers)
     else void Promise.resolve().then(() => this.heard({ id: this.id, kind: 'close', code: 1006, reason: asleep }))
   }
 

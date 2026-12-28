@@ -14,6 +14,18 @@ type Handler = (event: { data?: unknown; code?: number; reason?: string }) => vo
 /** An app, not a web page: the gateway checks a page's `Origin` against its own address and lets this by. iOS would send the address. */
 const headers = { Origin: 'usualbot://app' }
 
+/**
+ * What a plugin's socket is opened with. Hermes's Webapp takes the plain ticket there only from what
+ * sends no `Origin`, and iOS always sends one, so it's asked for that plugin's own, which goes as a
+ * sub-protocol and never beside a ticket in the address. An older Hermes has none and takes the plain one.
+ */
+async function pluginProtocols(session: GatewaySession, plugin: string): Promise<string[]> {
+  const response = await session.fetch(`/api/webapp/socket-ticket?${new URLSearchParams({ socket: 'plugin', plugin })}`, { method: 'POST' })
+  if (!response.ok) return []
+  const { ticket } = (await response.json()) as { ticket?: string }
+  return ticket ? ['hermes-plugin-v1', `hermes-plugin-ticket.${ticket}`] : []
+}
+
 /** Which of the gateway's sockets; its live connection when nothing is said. */
 export interface SocketTarget {
   path: string
@@ -63,9 +75,12 @@ export class GatewaySocket {
     let address: string
     const ms = stopwatch()
     let ticketMs = 0
+    let protocols: string[] = []
     try {
       const query = new URLSearchParams(this.target.query)
-      if (this.target.needsTicket) query.set('ticket', await this.session.ticket())
+      const plugin = /^\/api\/plugins\/([^/]+)\//.exec(this.target.path)?.[1]
+      if (this.target.needsTicket && plugin) protocols = await pluginProtocols(this.session, plugin)
+      if (this.target.needsTicket && protocols.length === 0) query.set('ticket', await this.session.ticket())
       ticketMs = ms()
       address = await this.session.socketURL(this.target.path, query)
     } catch (error) {
@@ -77,7 +92,7 @@ export class GatewaySocket {
     // React Native's own third argument, which the web's types don't have.
     const isTailnet = goesThrough(address)
     const Dialled = (isTailnet ? TailnetSocket : WebSocket) as unknown as new (url: string, protocols: string[], options: { headers: Record<string, string> }) => WebSocket
-    const socket = new Dialled(address, [], { headers })
+    const socket = new Dialled(address, protocols, { headers })
     socket.binaryType = 'arraybuffer'
     this.socket = socket
     let opened = false

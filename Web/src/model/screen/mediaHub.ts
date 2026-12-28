@@ -5,6 +5,7 @@
  * closes them all, as the Mac's sign-out does. `display.*` events and the link coming back reach
  * the screens here, as `AppModel.apply(event)` hands them on.
  */
+import { page } from '@/lib/page'
 import type { AppModel } from '@/model/AppModel'
 import { profileOf, type Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -51,7 +52,7 @@ export class MediaHub {
         link: () => gateway.onlineLink,
         makeSocket: this.makeSocket,
         // Two hops on the web: this browser to our server, and our server to the gateway.
-        isUnencrypted: () => isUnencrypted(gateway.summary.address) || (typeof window !== 'undefined' && isUnencrypted(window.location.origin)),
+        isUnencrypted: () => isUnencrypted(gateway.summary.address) || (page.reached !== null && isUnencrypted(page.reached.origin)),
         isDemo: gateway.isDemo
       })
     )
