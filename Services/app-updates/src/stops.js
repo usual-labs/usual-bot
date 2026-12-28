@@ -1,4 +1,4 @@
-/** The versions someone stopped, by ID: all this service keeps (schema.sql). */
+/** The versions someone stopped, by ID. */
 
 /** When it was stopped, or `null`. */
 export async function stoppedAt(env, id) {

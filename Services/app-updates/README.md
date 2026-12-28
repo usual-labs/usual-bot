@@ -8,7 +8,8 @@ service isn't involved.
 `GET /manifest` answers with the newest screens for the native build that asks, or 204 when it has
 them already or there are none for it. `/files/…` holds the code and pictures, named by their
 contents, so a phone downloads only what changed. The app sends a random install ID, as Expo's
-client does; the Worker doesn't read, keep or log it. What it keeps is which versions were stopped.
+client does; the Worker doesn't read, keep or log it. What it keeps is which versions were stopped, and
+daily totals from people who share usage (below).
 
 ## Publish
 
@@ -34,7 +35,8 @@ pnpm publish-update --words="Faster chat list"   # what's new, in place of the l
 
 ## Stop a version
 
-`updates.usual.dev/versions` lists what's published and has a Stop for each install's newest version.
+`updates.usual.dev/versions` shows what's published, how many apps are on what, and has a Stop for each
+install's newest version.
 From then on nobody else gets it, and a phone that has it goes back to the version before by itself: the
 next time the app is open on its list of chats and nobody has touched it for a moment, or when it next
 starts. To offer a stopped version again, publish it again.
@@ -50,12 +52,29 @@ starts. To offer a stopped version again, publish it again.
   (`src/access.js`), so the page is shut when Access is missing. It's for the members of the Cloudflare
   account.
 
+## What apps share
+
+Settings › Privacy › Share anonymous usage is off until someone turns it on, on iPhone and Mac. The
+self-hosted web client has no such setting and sends nothing. While it's on, an app says once a day which version it
+has and which features were used, to `POST /count`. `Web/shared/usage.ts` is everything it can say.
+
+- **Only totals are kept** ("27 December, iPhone, Dictation: 14 apps"), a row per day in D1. A count has no ID, not even a
+  random one, and the address it came from is used only to refuse a flood. So nobody can be followed from one
+  day to the next, and there are no funnels and no retention to look at.
+- **Version totals stay here**, for `/versions`. They count only people who share, so they show a
+  share of everyone and not how many there are.
+- **Feature totals go on to PostHog** every six hours, for days that are over: `app_used` and
+  `feature_used`, one event per total, with the number in `apps`. Sum that; the number of events says
+  nothing. Apps never talk to PostHog. Until there's a `POSTHOG_KEY`, totals wait in D1.
+- **Anyone can send made-up counts**, as with any open counter: it's a guide, not an audit.
+
 Tests: `node --test Services/app-updates/test/*.test.mjs`, from the top of the repository.
 
 ## Set it up
 
-A fork changes the route in `wrangler.toml` and `updates.url` in `Mobile/app.json`, and makes its own
-key: `npx expo-updates codesigning:generate`. For stopping, from this folder:
+A fork changes the route in `wrangler.toml`, `updates.url` in `Mobile/app.json` and `countsAddress` in
+`Web/shared/usage.ts`, and makes its own key: `npx expo-updates codesigning:generate`. For stopping and
+counting, from this folder:
 
 ```sh
 npx wrangler@4 d1 create usual-bot-app-updates     # put its database_id in wrangler.toml
@@ -64,3 +83,6 @@ npx wrangler@4 d1 execute usual-bot-app-updates --remote --file schema.sql
 
 Then, in Zero Trust, make a self-hosted application for `<your address>/versions` with a policy for
 whoever may stop a version, and put its team domain and audience tag in `wrangler.toml`.
+
+For features in PostHog, put its address in `POSTHOG_HOST` and its project's key in a secret: `npx
+wrangler@4 secret put POSTHOG_KEY`. Turn on *Discard client IP data* in that project.

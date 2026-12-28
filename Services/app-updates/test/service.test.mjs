@@ -6,6 +6,7 @@ import { wayBack } from '../../../Mobile/scripts/back.mjs'
 import { isLetIn } from '../src/access.js'
 import service from '../src/index.js'
 import { versionsPage } from '../src/versions.js'
+import { database } from './database.mjs'
 
 const origin = 'https://updates.example.com'
 const older = { id: 'aaaa', createdAt: '2026-12-27T09:00:00.000Z', extra: { made: { commit: 'a1', words: 'Older' } } }
@@ -13,26 +14,18 @@ const newer = { id: 'bbbb', createdAt: '2026-12-28T09:00:00.000Z', extra: { made
 const back = wayBack(older, newer)
 const write = (manifest) => ({ manifest: JSON.stringify(manifest), signature: `signed ${manifest.id}` })
 
-/** The service with one install published, and a database that holds only stops. */
+/** The service with one install published. */
 function set({ published = { ...write(newer), back: write(back), past: [{ id: 'aaaa', at: older.createdAt, words: 'Older' }] } } = {}) {
   const files = { '/manifests/ios/build-1.json': published, '/manifests/list.json': [{ platform: 'ios', runtime: 'build-1' }] }
-  const stops = new Map()
-  const env = {
-    ASSETS: { fetch: async (url) => (files[url.pathname] ? Response.json(files[url.pathname]) : new Response(null, { status: 404 })) },
-    DB: {
-      prepare: (sql) => ({
-        bind: (id, at) => ({ first: async () => (stops.has(id) ? { at: stops.get(id) } : null), run: async () => void (stops.has(id) || stops.set(id, at)) }),
-        all: async () => (sql.startsWith('SELECT') ? { results: [...stops].map(([id, at]) => ({ id, at })) } : assert.fail(sql))
-      })
-    }
-  }
+  const DB = database()
+  const env = { ASSETS: { fetch: async (url) => (files[url.pathname] ? Response.json(files[url.pathname]) : new Response(null, { status: 404 })) }, DB }
   const phone = async (current) => {
     const answer = await service.fetch(new Request(`${origin}/manifest`, { headers: { 'expo-platform': 'ios', 'expo-runtime-version': 'build-1', ...(current && { 'expo-current-update-id': current }) } }), env)
     return answer.status === 204 ? null : { id: JSON.parse(await answer.text()).id, signature: answer.headers.get('expo-signature') }
   }
   const press = (id, from = origin) => versionsPage(new Request(`${origin}/versions/stop`, { method: 'POST', headers: { origin: from }, body: new URLSearchParams({ id }) }), env, async () => true)
   const look = async (path = '/versions') => (await versionsPage(new Request(origin + path), env, async () => true)).text()
-  return { env, stops, phone, press, look }
+  return { env, phone, press, look }
 }
 
 describe('what a phone gets', () => {
@@ -75,13 +68,14 @@ describe('the way back', () => {
 describe('the page', () => {
   it('asks before it stops, then says it did', async () => {
     const { look, press } = set()
-    assert.match(await look(), /href="\/versions\?stop=bbbb"/)
-    assert.doesNotMatch(await look(), /<form/)
-    assert.match(await look('/versions?stop=bbbb'), /<form method="post"/)
+    const before = await look()
+    // The form is in the question, which is shut until the button opens it.
+    assert.match(before, /<button type="button" class="stop" popovertarget="stop-bbbb">/)
+    assert.match(before, /<div popover id="stop-bbbb".*<form method="post".*value="bbbb"/s)
     await press('bbbb')
     const after = await look()
-    assert.match(after, /Stopped 28 Dec|Stopped \d/)
-    assert.doesNotMatch(after, /<form|\?stop=/)
+    assert.match(after, /Stopped \d/)
+    assert.doesNotMatch(after, /<form|popover/)
   })
 
   it('writes words as words', async () => {
@@ -89,13 +83,13 @@ describe('the page', () => {
   })
 
   it('stops nothing for another site, an old version or a stranger', async () => {
-    const { env, stops, press } = set()
+    const { env, press } = set()
     assert.equal((await press('bbbb', 'https://other.example.com')).status, 403)
     assert.equal((await press('aaaa')).status, 409)
     const stranger = await service.fetch(new Request(`${origin}/versions/stop`, { method: 'POST', headers: { origin }, body: new URLSearchParams({ id: 'bbbb' }) }), env)
     assert.equal(stranger.status, 404)
     assert.equal((await service.fetch(new Request(`${origin}/versions`), env)).status, 404)
-    assert.equal(stops.size, 0)
+    assert.deepEqual(env.DB.rows('stops'), [])
   })
 })
 

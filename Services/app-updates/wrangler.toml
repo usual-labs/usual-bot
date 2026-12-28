@@ -8,21 +8,34 @@ preview_urls = false
 # When your Wrangler login sees several accounts, set CLOUDFLARE_ACCOUNT_ID to the one that holds
 # this service.
 
+[vars]
+# Which PostHog the feature totals go to. Its project's key is a secret (`wrangler secret put
+# POSTHOG_KEY`); without one they wait here.
+POSTHOG_HOST = "https://eu.i.posthog.com"
 # Not secrets: which Cloudflare Access application stands before `/versions`. While either is empty,
 # nobody can open it.
-[vars]
 ACCESS_TEAM = "usual-labs.cloudflareaccess.com"
 ACCESS_AUD = "0b914063c8ee033c3085a10ceef702777b3ef710dbfdcd867d6dfd9ad465732d"
 
-# The versions someone stopped (schema.sql), and nothing else.
+# The versions someone stopped, and daily totals (schema.sql).
 [[d1_databases]]
 binding = "DB"
 database_name = "usual-bot-app-updates"
 database_id = "4c0a6b69-9a8f-43f6-ac89-9910d4fabee7"
+
+# Passes the feature totals on to PostHog.
+[triggers]
+crons = ["10 */6 * * *"]
+
+# How often one address may send counts: an app needs one a day.
+[[ratelimits]]
+name = "COUNTS"
+namespace_id = "7301"
+simple = { limit = 10, period = 60 }
 
 # The update files themselves, made by `pnpm publish-update` in Mobile/. Cloudflare serves them by
 # itself; only the question "is there anything new?" runs the code.
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/manifest", "/manifests/*", "/versions", "/versions/*"]
+run_worker_first = ["/manifest", "/manifests/*", "/versions", "/versions/*", "/count"]
