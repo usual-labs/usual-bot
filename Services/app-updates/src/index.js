@@ -3,11 +3,9 @@
  * protocol (https://docs.expo.dev/technical-specs/expo-updates-1/). `Mobile/scripts/publish.mjs`
  * writes the answers, already signed, one for each native build the app can be on (its runtime).
  * Nothing about the phone that asks is kept: only how many are on each version (`counts.js`), for the
- * page that can stop one (`versions.js`). It also adds up which features are used, from people who turned
- * that on (`features.js`).
+ * page that can stop one (`versions.js`).
  */
 import { countVersion } from './counts.js'
-import { countFeatures, sendFeatures } from './features.js'
 import { stoppedAt } from './stops.js'
 import { versionsPage } from './versions.js'
 
@@ -15,7 +13,6 @@ export default {
   async fetch(request, env, context) {
     const url = new URL(request.url)
     if (url.pathname === '/versions' || url.pathname.startsWith('/versions/')) return versionsPage(request, env)
-    if (url.pathname === '/count') return countFeatures(request, env)
     if (url.pathname !== '/manifest') return new Response('Not found', { status: 404 })
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Use GET', { status: 405, headers: { allow: 'GET, HEAD' } })
 
@@ -41,9 +38,6 @@ export default {
 
     // The very bytes that were signed.
     return new Response(offered.manifest, { headers: { ...protocol, 'content-type': 'application/expo+json; charset=utf-8', 'expo-signature': offered.signature } })
-  },
-  async scheduled(_event, env) {
-    await sendFeatures(env)
   }
 }
 

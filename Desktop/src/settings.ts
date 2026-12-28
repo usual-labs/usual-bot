@@ -24,8 +24,6 @@ export interface DesktopSettings {
   /** Settings › General › Diagnostics. Unset is on for both: while the app is an experiment, a day's log is what tells what went wrong. */
   records?: boolean
   keepsCrashes?: boolean
-  /** What Share Anonymous Usage keeps for the next count, as it wrote it (usage.ts). None is off. */
-  usage?: string | null
   /** The Electron whose graphics kept crashing: with it, the app starts without the graphics chip (graphics.ts). */
   graphicsOffFor?: string | null
 }

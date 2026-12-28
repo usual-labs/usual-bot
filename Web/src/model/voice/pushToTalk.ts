@@ -18,7 +18,6 @@ import { voiceServices } from '@/model/voice/services'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { profileOf } from '@/model/contact'
-import { used } from '@/model/watch/used'
 
 export type PushToTalkPhase =
   | { kind: 'idle' }
@@ -131,7 +130,6 @@ export class PushToTalk extends Observable {
       }
     )
     this.phase = { kind: 'listening' }
-    used('push_to_talk')
     this.changed()
     // Once the microphone is really on: the microphone would hear a reply being read.
     const press = this.press

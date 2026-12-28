@@ -3,7 +3,6 @@ import { itemText } from '@/model/chat/transcriptItem'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { answerTiming, answerWhenLoaded, notAnswerable, outcomeWords, parseResponse } from '@/model/notifications/answers'
 import { lastReply } from '@/model/voice/pushToTalk'
-import { used } from '@/model/watch/used'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { native, type Work } from '../modules/notification-answers'
 import { sendAnswer } from './answers'
@@ -159,7 +158,6 @@ async function respond({ fields, until: limit }: Work) {
   )
   if (!response) throw new CantDo('Open the chat to answer it.')
   const outcome = await gateway.answerFirst(chat, () => answerWhenLoaded(gateway, chat, response, { ...answerTiming, limitMs: limit - Date.now() - spareMs }))
-  used('notification')
   watch('notification.answered', { kind: response.kind, how: outcome.kind })
   const words = outcomeWords(outcome, name)
   if (words) throw new CantDo(words.body)

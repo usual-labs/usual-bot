@@ -131,10 +131,6 @@ const bridge: DesktopBridge = {
     offered: () => ipcRenderer.send('desktop:crash-offered'),
     onChange: (handler) => listen('desktop:diagnostics-changed', handler)
   },
-  usage: {
-    isOn: () => ipcRenderer.invoke('desktop:usage'),
-    turn: (on) => ipcRenderer.invoke('desktop:usage-turn', on)
-  },
   snapshot: () => ipcRenderer.invoke('desktop:snapshot'),
   about: () => ipcRenderer.invoke('desktop:about'),
   trials

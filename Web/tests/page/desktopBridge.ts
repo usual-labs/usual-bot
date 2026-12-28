@@ -18,8 +18,6 @@ export const desk = {
   lock: { isOn: false, delay: 0, isLocked: false, isAsking: false, method: 'touchID', canAsk: true } as DesktopLock,
   quickKey: { label: '⌥Space', isOn: true, problem: null } as DesktopQuickKey,
   talk: { key: null as DesktopTalkKey | null, status: 'off' as DesktopTalkStatus },
-  /** Share Anonymous Usage; `null` in a demo. */
-  usage: false as boolean | null,
   diagnostics: { records: true, bytes: 3_400_000, oldest: Date.now() - 86_400_000 * 1.5, keepsCrashes: true, crashes: [], offer: null } as DesktopDiagnostics,
   snapshot: null as Uint8Array | null,
   hermesApp: false,
@@ -83,10 +81,6 @@ Object.assign(window, {
     hermesApp: { isInstalled: async () => desk.hermesApp, openSettings: did('hermesSettings') },
     hermesHere: async () => desk.hermesHere,
     files: { share: did('share'), openInPreview: did('preview'), open: did('open'), quickLook: did('quickLook'), shareLink: did('shareLink'), shareAll: did('shareAll') },
-    usage: {
-      isOn: async () => desk.usage,
-      turn: async (on: boolean) => (desk.usage = on)
-    },
     diagnostics: {
       read: async () => desk.diagnostics,
       change: async (change: Partial<DesktopDiagnostics>) => (desk.diagnostics = { ...desk.diagnostics, ...change }),

@@ -27,7 +27,6 @@ import { SettingsFile } from './settings.js'
 import { TrialsDesk } from './trials/desk.js'
 import { RunsFile } from './trials/runsFile.js'
 import { Updates } from './updates.js'
-import { countUsage } from './usage.js'
 import { recordsNow, startDiagnostics } from './watch/diagnosticsDesk.js'
 import { stackFeature } from './watch/freezes.js'
 import { type LogFile } from './watch/logFile.js'
@@ -131,7 +130,6 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
   const ipc = new PageIPC(door.origin)
   startPageLog(ipc, log, (contents) => all.kindOf(contents), () => all.mainContents)
   startDiagnostics({ ipc, log, settings, windows: () => windows.current })
-  countUsage(ipc, settings, app.isPackaged && !launch.demo && !launch.hidden)
   let trials: TrialsDesk | null = null
   const mac = startMac({ windows: all, settings, ipc, bundled, origin: door.origin, preload, lock: { path: join(app.getPath('userData'), 'lock.json'), keychain }, links, trials: () => trials, quiet: launch.hidden })
   trials = new TrialsDesk(ipc, new RunsFile(join(app.getPath('userData'), 'trials.json')), () => all.mainContents, mac.refresh, !launch.hidden)

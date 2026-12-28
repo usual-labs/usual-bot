@@ -9,9 +9,6 @@ preview_urls = false
 # this service.
 
 [vars]
-# Which PostHog the feature totals go to. Its project's key is a secret (`wrangler secret put
-# POSTHOG_KEY`); without one they wait here.
-POSTHOG_HOST = "https://eu.i.posthog.com"
 # Not secrets: which Cloudflare Access application stands before `/versions`. While either is empty,
 # nobody can open it.
 ACCESS_TEAM = "usual-labs.cloudflareaccess.com"
@@ -23,9 +20,9 @@ binding = "DB"
 database_name = "usual-bot-app-updates"
 database_id = "4c0a6b69-9a8f-43f6-ac89-9910d4fabee7"
 
-# Passes the feature totals on to PostHog.
+# None. Left out, Cloudflare would keep the timer an earlier version had.
 [triggers]
-crons = ["10 */6 * * *"]
+crons = []
 
 # How often one address may send counts: an app needs one a day.
 [[ratelimits]]
@@ -38,4 +35,4 @@ simple = { limit = 10, period = 60 }
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/manifest", "/manifests/*", "/versions", "/versions/*", "/count"]
+run_worker_first = ["/manifest", "/manifests/*", "/versions", "/versions/*"]

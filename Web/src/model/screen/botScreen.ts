@@ -6,7 +6,6 @@ import { otherPages } from '@/model/gateway/otherPages'
 import { Observable } from '@/model/observable'
 import { demoDesktop, paintDemo } from '@/model/screen/demoDesktop'
 import { relayPath, RelayClose, type SocketFactory, type SocketLike } from '@/model/screen/socket'
-import { used } from '@/model/watch/used'
 
 /**
  * Who drives a Bot's screen. `viewerHash` names the person in control without giving away their
@@ -212,7 +211,6 @@ export class BotScreen extends Observable {
   /** Opens the live picture. Safe to call again: it starts over. */
   connect() {
     if (this.isDemo) return
-    used('computer')
     this.stopStream()
     this.notice = null
     this.connection = { kind: 'connecting' }

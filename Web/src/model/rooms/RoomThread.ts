@@ -27,7 +27,6 @@ import { postSample } from '@/model/rooms/roomFiles'
 import { rosterRowsIn, sampleMethods } from '@/model/rooms/roomMembers'
 import { RoomState } from '@/model/rooms/roomState'
 import { RoomThreadSettings } from '@/model/rooms/roomThreadSettings'
-import { used } from '@/model/watch/used'
 
 export { type DemoRoomState, type PendingRoomMessage, type RoomContext, type RoomPhase, userEventId } from '@/model/rooms/roomContext'
 
@@ -180,7 +179,6 @@ export class RoomThread extends RoomThreadSettings {
 
   /** You sent a message here. */
   noteSent() {
-    used('room')
     this.sends += 1
     this.context.sent?.()
   }
@@ -420,7 +418,6 @@ export class RoomThread extends RoomThreadSettings {
   answer(approval: RoomApproval, choice: ApprovalChoice) {
     const link = this.context.link()
     if (!link && !this.context.isDemo) return
-    used('approval')
     this.approvals = this.approvals.filter((item) => item.id !== approval.id)
     this.state.addAnswered({ command: shortCommand(approval.prompt), choice, asker: this.state.name(approval.memberId), subject: approval.prompt.kind ?? 'command' })
     this.update()

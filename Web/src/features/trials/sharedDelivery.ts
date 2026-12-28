@@ -11,7 +11,6 @@ import type { AppModel } from '@/model/AppModel'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import type { SharedItem } from '@/model/share/shared'
-import { used } from '@/model/watch/used'
 import { watch } from '@/model/watch/watch'
 import type { DesktopIncoming } from '@shared/desktopTrials'
 
@@ -29,7 +28,6 @@ export interface SharedParts {
 
 /** `here` is where the page is, to come forward without going anywhere. */
 export async function deliverShared({ text, files, to }: DesktopIncoming, { app, choose, open }: SharedParts, here: string, limitMs = waitMs) {
-  used('share')
   const item: SharedItem = { text, files: files.map(({ name, data }) => new File([data as BlobPart], name)) }
   const ask = (problem?: string) => {
     choose(item, problem)

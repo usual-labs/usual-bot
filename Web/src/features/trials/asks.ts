@@ -9,7 +9,6 @@ import { currentCall } from '@/features/voice/currentCall'
 import { appLock } from '@/lib/appLock'
 import type { AppModel } from '@/model/AppModel'
 import { askFromShortcut, routinesForShortcut, runRoutineFromShortcut, sendFromShortcut, type ShortcutDelivery, ShortcutProblem, shortcutGateway, shortcutWords } from '@/model/shortcuts/shortcuts'
-import { used } from '@/model/watch/used'
 import { stopwatch, watch } from '@/model/watch/watch'
 import type { DesktopAnswer, DesktopAsk } from '@shared/desktopTrials'
 
@@ -39,7 +38,6 @@ export async function answerAsk(ask: DesktopAsk, parts: AskParts): Promise<Deskt
   const ms = stopwatch()
   try {
     const answer = await answered(ask, parts)
-    used('shortcut')
     watch('shortcut.done', { what: ask.do, ms: ms() })
     return answer
   } catch (error) {

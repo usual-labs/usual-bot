@@ -14,7 +14,7 @@ import { Group, LinkRow, PageScroll, Row } from '../kit/rows'
 import { navigation } from '../navigation'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
-import { openUpdate, screensFrom, useNewScreens } from '../updates'
+import { countedWords, openUpdate, screensFrom, useNewScreens } from '../updates'
 import { GatewayPage } from './GatewayPage'
 import { GeneralPage } from './GeneralPage'
 import { NotificationsPage } from './NotificationsPage'
@@ -90,7 +90,7 @@ function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; clo
         <LinkRow label="Licenses and Credits" symbol="doc.text" href={`${repository}#license`} />
         <Row label="Report a Problem" symbol="exclamationmark.bubble" onPress={() => reportProblem()} hint="Shows everything a report would include, for you to read before sending" />
       </Group>
-      <Group title="The trial" footer={screensFrom()}>
+      <Group title="The trial" footer={`${screensFrom().replace(/\.$/, '')}. ${countedWords}`.trim()}>
         <Row label="Trials" symbol="checklist" opens onPress={go(() => navigation.navigate('Trials'))} />
         {active && notifications && !app.isDemo && <Row label="Test a Notification" symbol="bell" opens onPress={go(() => navigation.navigate('NotificationTest'))} />}
         {!app.isDemo && <Row label="Look at the Demo" symbol="sparkles" onPress={go(() => onDemo(true))} />}

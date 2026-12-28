@@ -23,7 +23,6 @@ import { filesProblem, sendWithFiles, takesFiles } from '@/model/rooms/roomFiles
 import type { RoomThread } from '@/model/rooms/RoomThread'
 import { roomIdOf } from '@/model/rooms/room'
 import { sidebarWaitingRows } from '@/model/sidebar/waiting'
-import { used } from '@/model/watch/used'
 import { stopwatch, watch } from '@/model/watch/watch'
 
 /** Whether a message can go now, waits for its chat, or can't go, and why. */
@@ -129,13 +128,11 @@ export async function deliver(gateway: GatewayModel, contact: Contact, text: str
     // A command can't wait.
     if (message.trimStart().startsWith('/')) return stays('Commands need a connection. Send it again once Usual Bot reconnects.')
     thread?.send(message)
-    used('quick_message')
     watch('panel.sent', { ms: ms(), to: 'bot', held: true })
     tell({ state: 'sent', words: `You’re offline. Queued in ${contact.name}’s chat.` })
     return null
   } else if (room) room.send(message)
   else thread?.send(message)
-  used('quick_message')
   watch('panel.sent', { ms: ms(), to: room ? 'room' : 'bot', files: files.length || null })
   tell({ state: 'sent' })
   return { place, start }

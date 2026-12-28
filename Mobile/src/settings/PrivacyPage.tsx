@@ -1,4 +1,4 @@
-/** Settings › Privacy: the lock, what each Bot may use on this iPhone, the way to your tailnet, and what you share with us. */
+/** Settings › Privacy: the lock, what each Bot may use on this iPhone, and the way to your tailnet. */
 import { useEffect, useState } from 'react'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -13,7 +13,6 @@ import { Foot, Group, Note, PageScroll, Picker, Row, Toggle } from '../kit/rows'
 import { phoneAccess } from '../phone/access'
 import { tailscale } from '../phone/tailnet'
 import { PhonePage, phoneSummary } from '../profile/PhonePage'
-import { ShareUsage } from './ShareUsage'
 
 export const privacyPage: Page = { title: 'Privacy', name: 'privacy', render: () => <PrivacyPage /> }
 
@@ -36,7 +35,6 @@ export function PrivacyPage() {
           <Row label="Tailscale" symbol="network" value={isOn ? 'On' : 'Off'} opens onPress={() => push({ title: 'Tailscale', name: 'tailscale', render: () => <TailscalePage /> })} />
         </Group>
       )}
-      <ShareUsage />
     </PageScroll>
   )
 }

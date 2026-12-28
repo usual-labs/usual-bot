@@ -12,7 +12,6 @@ import { macSpeech } from '@/model/voice/macSpeech'
 import { OwnVoice } from '@/model/voice/ownVoice'
 import { claimSound, onSoundClaimed } from '@/model/voice/sounds'
 import { SpokenReply } from '@/model/voice/spokenReply'
-import { used } from '@/model/watch/used'
 
 /** Says sentences aloud: the browser's voice in the page; a silent one in tests. */
 export interface ReadingVoice {
@@ -46,7 +45,6 @@ export class ReadAloud extends Observable {
     const sentences = new SpokenReply().sentences(markdown, true)
     if (this.inCall || !sentences.length) return
     claimSound('readAloud')
-    used('read_aloud')
     const token = ++this.token
     this.key = key
     this.changed()

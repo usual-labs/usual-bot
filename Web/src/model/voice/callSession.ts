@@ -9,7 +9,6 @@ import { Observable } from '@/model/observable'
 import { CallClock } from '@/model/voice/callClock'
 import { resolveCallEngine, voicePreferences, type CallEngine as EngineChoice, type CallEngineChoice } from '@/model/voice/callSettings'
 import type { CallEngine, CallPhase, CallThread } from '@/model/voice/callThread'
-import { used } from '@/model/watch/used'
 import { watch } from '@/model/watch/watch'
 import type { VoiceLiveStatus } from '@/model/voice/voiceLive'
 
@@ -115,7 +114,6 @@ export class CallSession extends Observable {
     this.engine = name
     this.stopEngine = engine.subscribe(() => this.engineChanged())
     watch('call.began', { engine: name === 'gptLive' ? 'gpt_live' : name === 'onDevice' ? 'on_device' : name })
-    used('call')
     this.changed()
     await engine.start()
     if (this.generation !== mine) return engine.end()

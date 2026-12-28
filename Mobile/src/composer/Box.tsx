@@ -19,7 +19,6 @@ import type { DraftQuote } from '@/model/drafts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { VoiceNoteRecorder } from '@/model/voice/voiceNoteRecorder'
-import { used } from '@/model/watch/used'
 import { stopwatch, Tally, watch } from '@/model/watch/watch'
 import { native as parts } from '../../modules/phone-parts'
 import { native as pastes } from '../../modules/picture-paste'
@@ -266,7 +265,6 @@ export function Box(props: BoxProps) {
     const ms = stopwatch()
     dictation.sendOnceHeard(queueing, () => {
       const isEmpty = words.read().trim() === '' && attached.of(chat).length === 0
-      used('push_to_talk')
       watch('talk.sent', { ms: ms(), empty: isEmpty })
       if (!isEmpty && latest.current.canSend) void submit(queueing, keepsKeyboard)
     })
@@ -440,10 +438,7 @@ export function Box(props: BoxProps) {
                     accent={props.accent}
                     secondsLeft={dictation.secondsLeft}
                     onStart={startDictation}
-                    onTap={() => {
-                      used('dictation')
-                      Keyboard.dismiss()
-                    }}
+                    onTap={() => Keyboard.dismiss()}
                     onStop={() => {
                       editsNext.current = true
                       dictation.stop()

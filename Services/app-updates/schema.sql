@@ -14,13 +14,3 @@ CREATE TABLE IF NOT EXISTS counts (
   failed INTEGER NOT NULL,
   PRIMARY KEY (day, app, version)
 ) WITHOUT ROWID;
-
--- How many apps used each feature each day, from people who share anonymous usage, until it's passed on
--- to PostHog.
-CREATE TABLE IF NOT EXISTS waiting (
-  day TEXT NOT NULL,
-  app TEXT NOT NULL,
-  feature TEXT NOT NULL,
-  apps INTEGER NOT NULL,
-  PRIMARY KEY (day, app, feature)
-) WITHOUT ROWID;

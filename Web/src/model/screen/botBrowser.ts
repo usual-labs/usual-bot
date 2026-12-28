@@ -6,7 +6,6 @@ import { Observable } from '@/model/observable'
 import { UsualPlugin } from '@/model/plugin'
 import { demoPage, paintDemo } from '@/model/screen/demoDesktop'
 import { messageBytes, relayPath, RelayClose, type SocketFactory, type SocketLike } from '@/model/screen/socket'
-import { used } from '@/model/watch/used'
 
 /**
  * How a Bot's browser is sent to this browser: chosen in Settings, the same for every Bot, kept
@@ -155,7 +154,6 @@ export class BotBrowser extends Observable {
   /** Opens the live view. Safe to call again: it starts over. */
   connect() {
     if (this.isDemo) return
-    used('browser')
     this.stopStream()
     this.connection = { kind: 'connecting' }
     const picture = (this.options.picture ?? savedBrowserPicture)()

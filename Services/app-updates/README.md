@@ -57,35 +57,20 @@ starts. To offer a stopped version again, publish it again.
 An update check says which version is running, as this service has to know what's newer. The first
 check of a day also says it's the first, and a new version that didn't start is said once
 (`Mobile/src/versionCount.ts`). That adds one to a total in D1: a row per day and version, and
-nothing about the phone. It isn't part of the switch below, because nothing leaves the phone for it
-that a check doesn't need, and nothing is kept that's the phone's. Settings › Privacy says so.
+nothing about the phone. The foot of Settings says so.
 
 Only iPhones: the Mac app doesn't look for updates yet.
 
-## Which features are used
-
-Settings › Privacy › Share anonymous usage is off until someone turns it on, on iPhone and Mac. The
-self-hosted web client has no such setting and sends nothing. While it's on, an app says once a day which
-features were used on days that are over, to `POST /count`. `Web/shared/usage.ts` is everything it can say.
-
-- **Only totals are kept** ("27 December, iPhone, Dictation: 14 apps"). A count has no ID, not even a
-  random one, and the address it came from is used only to refuse a flood. So nobody can be followed from one
-  day to the next, and there are no funnels and no retention to look at.
-- **They go on to PostHog** every six hours: `app_used` and `feature_used`, one event per total, with
-  the number in `apps`. Sum that; the number of events says nothing. Apps never talk to PostHog. Until
-  there's a `POSTHOG_KEY`, totals wait in D1.
-
-**Anyone can send made-up counts** of both kinds, as with any open counter: it's a guide, not an audit. The
-limit, 10 a minute for one address, is loose: Cloudflare refused 49 of 60 sent over one connection, and none
-of 80 sent over a new one each.
+**Anyone can send made-up counts,** as with any open counter: it's a guide, not an audit. The limit, 10 a
+minute for one address, is loose: Cloudflare refused 49 of 60 sent over one connection, and none of 80
+sent over a new one each.
 
 Tests: `node --test Services/app-updates/test/*.test.mjs`, from the top of the repository.
 
 ## Set it up
 
-A fork changes the route in `wrangler.toml`, `updates.url` in `Mobile/app.json` and `countsAddress` in
-`Web/shared/usage.ts`, and makes its own key: `npx expo-updates codesigning:generate`. For stopping and
-counting, from this folder:
+A fork changes the route in `wrangler.toml` and `updates.url` in `Mobile/app.json`, and makes its own
+key: `npx expo-updates codesigning:generate`. For stopping and counting, from this folder:
 
 ```sh
 npx wrangler@4 d1 create usual-bot-app-updates     # put its database_id in wrangler.toml
@@ -94,6 +79,3 @@ npx wrangler@4 d1 execute usual-bot-app-updates --remote --file schema.sql
 
 Then, in Zero Trust, make a self-hosted application for `<your address>/versions` with a policy for
 whoever may stop a version, and put its team domain and audience tag in `wrangler.toml`.
-
-For features in PostHog, put its address in `POSTHOG_HOST` and its project's key in a secret: `npx
-wrangler@4 secret put POSTHOG_KEY`. Turn on *Discard client IP data* in that project.

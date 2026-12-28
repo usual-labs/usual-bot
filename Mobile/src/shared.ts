@@ -2,7 +2,6 @@
 import { Alert } from 'react-native'
 import type { AppModel } from '@/model/AppModel'
 import type { ChatThread } from '@/model/chat/ChatThread'
-import { used } from '@/model/watch/used'
 import { stopwatch, watch } from '@/model/watch/watch'
 import { native, type SharedItem } from '../modules/share-box'
 import { goingOut } from './chat/going'
@@ -32,7 +31,6 @@ async function sendShared(app: AppModel, item: SharedItem) {
   const { chat } = item
   const files = item.files.map(({ uri, name }) => attachment(uri, name))
   const isRoom = chat.startsWith('room:')
-  used('share')
   if (!isRoom && files.length === 0) {
     openChat(chat, item.name)
     void noteMessaged(gateway, chat)
