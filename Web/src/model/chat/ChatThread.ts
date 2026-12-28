@@ -56,6 +56,7 @@ import { type BackgroundResult, ThreadState } from '@/model/chat/threadState'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
 import type { Activity } from '@/model/contact'
 import { Observable } from '@/model/observable'
+import { used } from '@/model/watch/used'
 
 export { type DemoThreadState, StreamSignal, type ThreadContext, type ThreadPhase } from '@/model/chat/threadContext'
 
@@ -446,7 +447,9 @@ export class ChatThread extends Observable {
   }
 
   /** You sent a message here. */
-  noteSent() {
+  /** `isSpoken` on a call: that counts as the call. */
+  noteSent(isSpoken = false) {
+    if (!isSpoken) used('message')
     this.sends += 1
     this.context.sent?.()
   }

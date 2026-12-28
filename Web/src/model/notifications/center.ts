@@ -35,6 +35,7 @@ import { alertsOf } from '@/model/notifications/alertRules'
 import { actionsFor, answerWhenLoaded, askFor, maxActions, notAnswerable, type NotificationOutcome, outcomeWords, parsePendingAnswer, parseResponse, responseOn, typedAnswer } from '@/model/notifications/answers'
 import { Observable } from '@/model/observable'
 import { waitingCount, waitingLead } from '@/model/sidebar/waiting'
+import { used } from '@/model/watch/used'
 import { watch } from '@/model/watch/watch'
 
 export interface NotificationCenterEvents {
@@ -312,6 +313,7 @@ export class NotificationCenter extends Observable {
     const why = notAnswerable(this.app, gatewayId)
     const model = this.app.active
     const outcome: NotificationOutcome = why !== null || !model ? { kind: 'failed', reason: why ?? '' } : await answerWhenLoaded(model, chat, response)
+    used('notification')
     watch('notification.answered', { kind: response.kind, how: outcome.kind })
     const words = outcomeWords(outcome, model?.contact(chat)?.name ?? null, response.kind === 'reply')
     if (!words) return

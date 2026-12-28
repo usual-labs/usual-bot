@@ -199,6 +199,11 @@ export interface DesktopBridge {
     offered(): void
     onChange(handler: (state: DesktopDiagnostics) => void): () => void
   }
+  /** Share Anonymous Usage (`usage.ts`). `null` where there's nothing to turn on: a demo, or an app from a checkout. An app from before it has none. */
+  readonly usage?: {
+    isOn(): Promise<boolean | null>
+    turn(on: boolean): Promise<boolean | null>
+  }
   /** This window as a PNG, for a problem report. `null` while there's nothing to picture. */
   snapshot?(): Promise<Uint8Array | null>
   about?(): Promise<DesktopAbout>

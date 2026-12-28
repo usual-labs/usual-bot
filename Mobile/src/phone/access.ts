@@ -14,6 +14,7 @@ import type { AppModel } from '@/model/AppModel'
 import { profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { Observable } from '@/model/observable'
+import { used } from '@/model/watch/used'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { native, type Permission, type PhoneKind } from '../../modules/phone-data'
 import { until } from '../outside/until'
@@ -122,6 +123,7 @@ class PhoneAccess extends Observable {
       this.gateway.events.on('event', (event) => {
         const { name } = (event.payload ?? {}) as { name?: unknown }
         if (event.type !== 'tool.start' || typeof name !== 'string' || !name.startsWith('mobile_')) return
+        used('phone_access')
         watch('phone.tool', { name })
         void this.answerAll()
       })

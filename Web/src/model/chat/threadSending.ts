@@ -20,6 +20,7 @@ import { goalCommands } from '@/model/chat/goal'
 import { backgroundTaskIn, messageWithFiles, shownWithFiles, sideQuestionIn } from '@/model/chat/queuedMessage'
 import { commandIn, leftOutNotice } from '@/model/chat/slashCommand'
 import { reactionList, togglingReaction, type TranscriptItem } from '@/model/chat/transcriptItem'
+import { used } from '@/model/watch/used'
 
 /** A blob's bytes as base64, a piece at a time so a large file doesn't overflow the call stack. */
 export async function blobBase64(blob: Blob): Promise<string> {
@@ -113,7 +114,7 @@ export class ThreadSending {
     const link = this.context.link()
     if (!this.canSend || text === '' || sessionId === null || !link) return
     // Commands, side questions and answers too: what you wrote went.
-    this.noteSent()
+    this.noteSent(spoken)
     const question = sideQuestionIn(text)
     if (question !== null) return this.askOnTheSide(question)
     const task = backgroundTaskIn(text)
@@ -167,6 +168,7 @@ export class ThreadSending {
       this.send(text)
       return true
     }
+    used('files')
     const queueing = this.state.isRunning
     if (!(queueing ? this.takesAttachments : this.canSendAttachments)) return false
     if (this.isDemo) {

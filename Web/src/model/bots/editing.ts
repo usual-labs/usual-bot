@@ -13,6 +13,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { BotMetaWrite } from '@/model/roster/botMetaWrite'
 import { type BotName, botNameProblem } from '@/model/roster/botName'
 import { BotProfiles } from '@/model/bots/botProfiles'
+import { used } from '@/model/watch/used'
 
 /** The longest Bot name the app takes. The gateway has no limit of its own short of 64 KB. */
 export const longestBotName = 80
@@ -44,6 +45,7 @@ function listed(model: GatewayModel) {
 export async function createBot(model: GatewayModel, name: BotName, about: string | null, picture: string | null): Promise<NewBot> {
   const problem = botNameProblem(name, model.takenBotNames)
   if (problem) throw new Error(problem)
+  used('new_bot')
   const description = about?.trim() ? about.trim() : null
   let contact = makeContact({ id: name.profile, name: name.title, preview: description ?? undefined, details: { profile: name.profile, description: description ?? undefined } })
   let canReply = true

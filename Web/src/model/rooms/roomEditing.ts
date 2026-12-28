@@ -12,6 +12,7 @@ import { contactFromRoom, parseRoomSummary, roomContactId, type RoomSummary } fr
 import { nameRoomMembers } from '@/model/rooms/roomCalls'
 import { memberProfiles, offers, updateMembers, updateSampleMembers } from '@/model/rooms/roomMembers'
 import { type RoomRouting, roomRoutings, roomSettings, type RoomSettings, sameSettings, settingsParams } from '@/model/rooms/roomSettings'
+import { used } from '@/model/watch/used'
 
 function onlineLink(model: GatewayModel): Link {
   const link = model.onlineLink
@@ -40,6 +41,7 @@ export async function createRoomOn(link: Link, name: string, profiles: string[])
  * ID, to open it.
  */
 export async function createRoom(model: GatewayModel, name: string, agents: Contact[], routing: RoomRouting = 'everyone', lead: Contact | null = null): Promise<string> {
+  used('new_room')
   const profiles = agents.map(profileOf)
   // A new room seats each Bot under its profile name, so that's the lead's member ID.
   const settings = roomSettings({ routing, leadId: lead ? profileOf(lead) : null })

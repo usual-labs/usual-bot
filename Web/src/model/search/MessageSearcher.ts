@@ -13,6 +13,7 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { GatewaySearch, gatewayHit, isInBotChat, parseSearchPage, type GatewaySearchResult } from '@/model/search/gatewaySearch'
 import { MessageFinder } from '@/model/search/MessageFinder'
 import { type IndexedMessage, MessageIndex, type MessageHit, type MessageLocation, MessageSearch } from '@/model/search/messageSearch'
+import { used } from '@/model/watch/used'
 
 /** What the gateway part of a message search is doing, for a line under the results. */
 export type MessageSearchStatus =
@@ -127,6 +128,7 @@ export class MessageSearcher {
     search.clear()
     const text = trimmed(query)
     const parsed = MessageSearch.parse(text)
+    if (parsed) used('search')
     if (!parsed || search.isUnsupported || !this.isOnline) return
     if (!search.fetch && !this.model.http) return
     const targets = this.model.contacts.filter((contact) => contact.kind === 'agent' && contact.chatId && this.model.threads.get(contact.id)?.holdsWholeChat !== true)

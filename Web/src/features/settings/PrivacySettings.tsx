@@ -1,10 +1,11 @@
 /**
  * Port of UsualUI/Settings/PrivacySettings.swift: Settings › Privacy's app lock, in Usual Bot
- * Desktop. Turning it off asks first; turning it on doesn't, as the next lock asks anyway. A
- * browser has nothing to ask with, so it has no such page.
+ * Desktop, and Share Anonymous Usage. Turning the lock off asks first; turning it on doesn't, as the
+ * next lock asks anyway. A browser has nothing to ask with and shares nothing, so it has no such page.
  */
 import type { DesktopLockDelay } from '@shared/desktopTrials'
 import { SettingsPicker, SettingsSection, SettingsToggle } from '@/features/settings/parts'
+import { UsageSettings } from '@/features/settings/UsageSettings'
 import { appLock } from '@/lib/appLock'
 import { desktopTrials } from '@/lib/desktop'
 import { useModel } from '@/model/observable'
@@ -17,6 +18,15 @@ const delays: Array<{ value: DesktopLockDelay; label: string }> = [
 ]
 
 export function PrivacySettings() {
+  return (
+    <div className="flex flex-col gap-6">
+      <AppLockSettings />
+      <UsageSettings />
+    </div>
+  )
+}
+
+function AppLockSettings() {
   const { state } = useModel(appLock)
   if (!state) return null
   const change = desktopTrials?.lock?.change

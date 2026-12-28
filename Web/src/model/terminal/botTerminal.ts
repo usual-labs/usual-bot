@@ -5,6 +5,7 @@ import { describeError } from '@/gateway/errors'
 import { Observable } from '@/model/observable'
 import { UsualPlugin } from '@/model/plugin'
 import { messageBytes, relayPath, RelayClose, type SocketFactory, type SocketLike } from '@/model/screen/socket'
+import { used } from '@/model/watch/used'
 
 /**
  * A shell on the gateway host, as the Bot's user, in the Bot's working folder: the `usual-bot`
@@ -153,6 +154,7 @@ export class BotTerminal extends Observable {
   start() {
     if (this.isDemo) return
     if (this.connection.kind === 'connecting' || this.connection.kind === 'live') return
+    used('terminal')
     this.open()
   }
 

@@ -13,6 +13,7 @@ import { useGateway } from '@/model/react'
 import { Dictation } from '@/model/voice/dictation'
 import { dictationEars } from '@/model/voice/macSpeech'
 import { voiceServices } from '@/model/voice/services'
+import { used } from '@/model/watch/used'
 
 /** Held longer than this, letting go of the key stops; a shorter press leaves dictation listening. */
 const holdMs = 400
@@ -52,6 +53,7 @@ export function useDictation(options: {
 
   const start = () => {
     if (!enabled || !gateway) return
+    used('dictation')
     const contact = contactId ? gateway.contact(contactId) : null
     dictation.start(
       box.current.text,

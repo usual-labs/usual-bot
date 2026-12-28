@@ -1,10 +1,12 @@
 /**
  * Whether the new screens that came are the ones that started. When they fail before anything is on
  * screen, Expo starts the ones from before without a word. So the ID is kept as they come, and
- * compared at the next start. Nothing leaves the phone: it's a line in the log, and in Settings.
+ * compared at the next start. It's a line in the log and in Settings, and leaves the phone only with
+ * Share Anonymous Usage on (`usage.ts`).
  */
 import * as Updates from 'expo-updates'
 import { safeWords, watch } from '@/model/watch/watch'
+import { usage } from './usage'
 
 const waitingKey = 'usual-bot.update-waiting'
 const failedKey = 'usual-bot.update-failed'
@@ -54,6 +56,7 @@ export function noteStarted() {
     return
   }
   localStorage.setItem(failedKey, JSON.stringify(waiting))
+  usage.didNotStart(waiting.id)
   watch('problem.update_failed', { screens: short(waiting.id), instead: short(updateId) })
   void sayWhy()
 }

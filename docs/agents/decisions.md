@@ -2880,6 +2880,21 @@ read at Hermes `2bd378ed1b`.
   ("ipnlocal: watchdog timeout"); a frozen shutdown resumed with dead sockets is the suspected way
   in, not proven.
 
+## Shared usage (the Electron and React Native apps)
+
+- **Off until you turn it on**, one switch for versions and features (Settings › Privacy). Apple asks for
+  consent to collect usage data even when it's anonymous (guideline 5.1.1(ii)), and an easy way to take it back.
+- **Totals only, with no ID.** A random ID per install would allow retention and funnels, but it's also a
+  person's trail, kept by someone else. The apps count for themselves which features a day had, so what's sent
+  can't be joined up.
+- **Through our own service, not PostHog's kit in the apps:** that kit sends an ID, the device and the time of
+  each event, and PostHog would see everyone's address.
+- **It says which features, never how often or for how long.** A new feature gets a name in
+  `Web/shared/usage.ts` and one `used(…)` where it happens. What's Shared in Settings lists it by itself.
+- **Not in the self-hosted web client:** whoever runs it chose not to depend on us.
+- **When these apps are released**, App Store Connect's privacy answers become "Product Interaction, not linked to
+  you", and the privacy policy says what's shared and how to stop it.
+
 ## The web client
 
 Usual Bot for the web (`Web/`) has the apps' features in a browser, self-hosted. Its decisions (why

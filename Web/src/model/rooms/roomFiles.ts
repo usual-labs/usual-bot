@@ -15,6 +15,7 @@ import { parseRoomEvent } from '@/model/rooms/room'
 import { userEventId } from '@/model/rooms/roomContext'
 import { fileManifest, type RoomFile, type RoomFileKind, roomUpload } from '@/model/rooms/roomMessages'
 import type { RoomThread } from '@/model/rooms/RoomThread'
+import { used } from '@/model/watch/used'
 
 /** The gateway's limits (`session_rules/hosted_attachments.py`). */
 export const maxRoomFiles = 8
@@ -83,6 +84,7 @@ export async function sendWithFiles(room: RoomThread, text: string, files: Attac
   if (!room.canSend || !takesFiles(room) || !link) return false
   const cache = cacheOf(room)
   const clientId = uuid().toLowerCase()
+  used('files')
   room.noteSent()
   room.pending = [...room.pending, { id: clientId, text: words, eventId: userEventId(clientId), files: files.map((file) => file.name) }]
   room.update()

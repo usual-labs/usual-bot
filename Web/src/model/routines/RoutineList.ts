@@ -10,6 +10,7 @@ import { allFeatures, noFeatures, type DeliveryTarget, type RoutineFeatures } fr
 import { parseRoutine, type Routine, type RoutineDelivery } from '@/model/routines/routine'
 import type { RoutineRun, RunMessage } from '@/model/routines/run'
 import { filledValues, missingSkills, type MissingSkill, type RoutineTemplate, type TemplateRoutine } from '@/model/routines/template'
+import { used } from '@/model/watch/used'
 
 export type RoutinePhase = 'loading' | 'ready' | 'failed'
 
@@ -124,6 +125,7 @@ export class RoutineList extends Observable {
   async create(draft: RoutineDraft): Promise<Routine | null> {
     const created = await this.backend.create(createBody(draft, this.profile, this.deviceTimeZone, this.features))
     if (created) {
+      used('routine')
       this.routines = [...this.routines, created]
       this.changed()
     }
@@ -156,6 +158,7 @@ export class RoutineList extends Observable {
     const job = await this.backend.createFromTemplate(template.key, filledValues(template, values, delivery, this.profile))
     let created = parseRoutine(job)
     if (!created) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
+    used('routine')
     // Instantiate takes only the template's fields, so the time asked is the gateway's clock until
     // the job is pinned to this browser's. A gateway that refuses keeps its own, and the routine
     // says which.
@@ -199,6 +202,7 @@ export class RoutineList extends Observable {
    */
   runNow(routine: Routine) {
     if (this.isRunning(routine)) return
+    used('routine')
     this.running.add(routine.id)
     this.stopped.delete(routine.id)
     this.outcomes.delete(routine.id)

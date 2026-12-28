@@ -22,6 +22,7 @@ import {
   vaultTimedOutNotice,
   vaultValue
 } from '@/model/chat/prompts'
+import { used } from '@/model/watch/used'
 
 export class ThreadPrompts {
   /**
@@ -61,6 +62,7 @@ export class ThreadPrompts {
   /** Answers an approval request. */
   answerApproval(this: ChatThread, approval: ApprovalPrompt, choice: ApprovalChoice) {
     if (!this.approvals.some((item) => item.id === approval.id) || !this.answersGo) return
+    used('approval')
     this.approvals = this.approvals.filter((item) => item.id !== approval.id)
     const command = shortCommand(approval)
     this.state.addAnswered({ command, choice, subject: approval.kind ?? 'command' })
@@ -88,6 +90,7 @@ export class ThreadPrompts {
   /** Answers the Bot's questions. `picked` maps each question ID to the chosen or typed answers. */
   answerQuestion(this: ChatThread, prompt: ClarifyPrompt, picked: Record<string, string[]>) {
     if (!this.questions.some((item) => item.id === prompt.id) || !this.answersGo) return
+    used('approval')
     this.questions = this.questions.filter((item) => item.id !== prompt.id)
     const answers: Record<string, string | null> = {}
     for (const question of prompt.questions) {
@@ -115,6 +118,7 @@ export class ThreadPrompts {
   /** Sends the value to the gateway. It goes nowhere else. An empty value means "skipped" to the gateway, so that's `skipSecret`'s job. */
   answerSecret(this: ChatThread, prompt: SecretPrompt, value: string) {
     if (value === '' || !this.secrets.some((item) => item.id === prompt.id) || !this.answersGo) return
+    used('approval')
     this.secrets = this.secrets.filter((item) => item.id !== prompt.id)
     this.state.addNotice(prompt.prompt.kind === 'secret' ? `You sent ${prompt.prompt.name}` : 'You sent the sudo password')
     this.respondTo(prompt.id, { value })
@@ -165,6 +169,7 @@ export class ThreadPrompts {
     if (!allowingUnencrypted && this.isLinkUnencrypted) return false
     const value = vaultValue(prompt, secret, identifier)
     if (value === null) return false
+    used('approval')
     this.vaultPrompts = this.vaultPrompts.filter((item) => item.id !== prompt.id)
     this.state.addNotice(vaultSentNotice(prompt))
     this.respondTo(prompt.id, { value })

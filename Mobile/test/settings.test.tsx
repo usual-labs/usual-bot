@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import * as Clipboard from 'expo-clipboard'
 import { ActionSheetIOS, Alert, Appearance } from 'react-native'
 import { chatPreferences } from '@/features/settings/chatPreferences'
+import { countsAddress } from '@shared/usage'
 import { reportProblem } from '@/features/report/reportRequests'
 import type { AppModel } from '@/model/AppModel'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
@@ -16,6 +17,7 @@ import App from '../App'
 import { startDemo } from '../src/brain'
 import { keptVoices } from '../src/phone/speech'
 import { openSettings } from '../src/settings/Settings'
+import { usage } from '../src/usage'
 
 jest.mock('expo-speech', () => ({ getAvailableVoicesAsync: async () => [], speak: () => {}, stop: async () => {} }))
 
@@ -120,6 +122,23 @@ it('changes the view, the theme and what chats show', async () => {
   await flip('Show posts from X', false)
   expect(chatPreferences.showsXPosts).toBe(false)
   await flip('Show posts from X', true)
+})
+
+it('shares nothing until you say so, then the version at once', async () => {
+  const post = jest.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 204 }))
+  const counted = () => post.mock.calls.filter(([address]) => address === countsAddress).map(([, options]) => JSON.parse(String(options?.body)) as object)
+  await open('Privacy')
+  expect(usage.isOn).toBe(false)
+  watch('used', { feature: 'call' })
+  await act(async () => usage.seen())
+  expect(counted()).toEqual([])
+  await flip('Share anonymous usage', true)
+  expect(counted()).toEqual([{ app: 'iphone', version: 'installed' }])
+  await flip('Share anonymous usage', false)
+  expect(localStorage.getItem('usual-bot.usage')).toBeNull()
+  await pressText('What’s Shared')
+  for (const words of ['Dictation', 'A Bot using something on your iPhone', /PostHog/, /no ID/]) expect(await screen.findByText(words)).toBeTruthy()
+  expect(screen.queryByText('Quick Message')).toBeNull()
 })
 
 it('keeps the alerts and a chat’s level', async () => {

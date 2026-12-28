@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import './browser'
 import { desk } from './desktopBridge'
+import { act } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 import { nameOf, openPage, type Page } from './openPage'
@@ -103,5 +104,32 @@ describe('the official Hermes app', () => {
     await page.press('Open Hermes for More Settings')
     expect(desk.did).toContainEqual(['hermesSettings', undefined])
     desk.hermesApp = false
+  })
+})
+
+describe('Settings › Privacy › Help Improve Usual Bot', () => {
+  it('is off until you turn it on, and lists all it shares', async () => {
+    desk.usage = false
+    const page = await openPage('/settings/privacy')
+    await page.settle(10)
+    const share = () => section('Help Improve Usual Bot')
+    const toggle = () => share().querySelector<HTMLButtonElement>('[role=switch]')!
+    expect(toggle().getAttribute('aria-checked')).toBe('false')
+    expect(share().textContent).not.toContain('PostHog')
+    await page.press('What’s Shared')
+    for (const words of ['Dictation', 'Quick Message', 'PostHog', 'no ID']) expect(share().textContent).toContain(words)
+    expect(share().textContent).not.toContain('your iPhone')
+    await act(async () => toggle().click())
+    await page.settle(10)
+    expect(desk.usage).toBe(true)
+    expect(toggle().getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('isn’t there in a demo, which counts nothing', async () => {
+    desk.usage = null
+    const page = await openPage('/settings/privacy')
+    await page.settle(10)
+    expect(sections()).toEqual(['App Lock'])
+    desk.usage = false
   })
 })

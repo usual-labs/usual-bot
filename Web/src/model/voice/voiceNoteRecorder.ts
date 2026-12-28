@@ -14,6 +14,7 @@ import { Observable } from '@/model/observable'
 import type { OpenMicrophone } from '@/model/voice/dictation'
 import { Microphone, microphoneProblem } from '@/model/voice/microphone'
 import { type GatewayTranscriber, transcriptionProblem } from '@/model/voice/transcription'
+import { used } from '@/model/watch/used'
 
 /** What the Bot's speech-to-text made of a note waiting in the box. */
 export type VoiceNoteTranscript =
@@ -147,6 +148,7 @@ export class VoiceNoteRecorder extends Observable {
     this.durations.set(note.id, length)
     this.transcribe(note)
     add?.([note])
+    used('voice_note')
     this.announcement = 'Voice note added'
     this.changed()
   }
