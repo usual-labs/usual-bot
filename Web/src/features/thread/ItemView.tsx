@@ -24,7 +24,8 @@ import { AnsweredApprovalsLine, PluginCardLine } from '@/features/thread/ChatCar
 import { useShell } from '@/features/shell/ShellContext'
 import { ActivityLine, Caption, CommandOutput, FoldedRow, NoticeLine, ProgressLines, ReportPeek, WorkingRow } from '@/features/thread/FoldedLines'
 import { MediaView } from '@/features/thread/Media'
-import { fileName, MediaContext, openMedia, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
+import { useChatPicture } from '@/features/thread/chatPicture'
+import { fileName, MediaContext, openMedia, useMediaSource } from '@/features/thread/mediaSource'
 import { useChatFinder } from '@/features/thread/chatFinder'
 import { isOnlyPictures, MessageBody, PlainText } from '@/features/thread/MessageText'
 import { MessageRow } from '@/features/thread/MessageRow'
@@ -269,7 +270,7 @@ export function UserBubbleContent({ text, itemId = null, detects = false, said =
 function AttachmentTile({ attachment }: { attachment: AttachmentRef }) {
   const source = useMediaSource()
   const isImage = attachment.kind === 'image' || fileKind(attachment.path) === 'image'
-  const { phase } = useGatewayFile(isImage ? attachment.path : null)
+  const { phase } = useChatPicture(isImage ? attachment.path : null)
   const name = refName(attachment) || fileName(attachment.path)
   // A long paste (`pastedText.ts`) by what it is rather than its generated name.
   const shown = shownFileName(name)

@@ -294,24 +294,20 @@ window, the Share sheet or the widget drawn. Unknown until someone uses it:
   and alerts.
 - **The hardened runtime** in Chromium, and Squirrel's restart.
 
-**Memory goes over its limit in short peaks.** The trial allows 700 MB. Over two days of real use on a 5K screen
-(5,321 samples), half the time in front it took under 620 MB, and a fifth of it over 700, mostly for about
-10 seconds after changing chats, scrolling or coming back to the app; the most was 1.1 GB. Behind it takes about 510 MB, and
-eight hours open overnight added nothing. The log's `memory_mb` is Activity Monitor's Memory, which the
-helper reads, because Electron's own `workingSetSize` leaves graphics out. Where it goes:
+**Memory goes over its limit, mostly while scrolling back past pictures.** The trial allows 700 MB. Over two days on a 5K
+screen half the time in front it took under 620 MB, and behind about 510; eight hours open overnight added nothing. Scrolling
+back through a chat, sampled every two seconds, took it to 2.0 GB. The same scrolling added 37 MB in a chat with no pictures,
+270 to 490 in one with 69, and up to 1,150 in one with 151: Chromium unpacks a whole picture to draw it at any size. Chats now
+show small copies (`chatPicture.ts`, in `Web/`). **How much that saves here hasn't been measured yet.**
 
-- **Graphics, about 180 MB at rest, 320 to 640 in a peak and 65 behind: all of a peak is this.** The window's own two buffers are about 110 MB at
-  that size. The rest is parts of the page drawn ahead of scrolling, for which Chromium's allowance
-  grows with the screen: about 1.5 GB on a 5K one (`GetGpuMemoryPolicy` in its
-  `layer_tree_settings.cc`). `--force-gpu-mem-available-mb` lowers it. Too low, and fast scrolling
-  shows blanks.
+`--force-gpu-mem-available-mb` isn't the way: at 256 MB a page the peaks stayed as high, and at 162 most of the window stayed
+blank. The log's `memory_mb` is Activity Monitor's Memory, which the helper reads, because Electron's own `workingSetSize`
+leaves graphics out. What else it goes to, untried:
+
+- **The window's own two buffers, about 110 MB** at that size.
 - **The panel's page and the pill's, 85 to 105 MB together**, always there: each loads the whole client's code
   though it shows little of it (split `main.tsx`, or give both one light page).
 - **The main window's page, about 150 MB, and about 130 MB of processes around it.**
-
-**View › Graphics Memory** is a test of the first (`graphics.ts`): 256 MB or 162 for each page in place of Chromium's own. It
-restarts the app, whose log says which in `start.ready`. Nobody has compared them yet; the winner becomes the
-only behaviour and the menu goes. The other two haven't been tried.
 
 `pnpm smoke` runs the app in demo mode with its window hidden: it lists the demo's Bots, opens a
 chat, reaches its server and sockets with the secret, its server refuses requests, sockets and the

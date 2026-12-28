@@ -8,7 +8,8 @@ import { ContextMenuEntries, DropdownMenuEntries, type MenuEntry } from '@/compo
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { stamp } from '@/features/sidebar/speech'
-import { MediaContext, type MediaSource, useGatewayFile } from '@/features/thread/mediaSource'
+import { useChatPicture } from '@/features/thread/chatPicture'
+import { MediaContext, type MediaSource } from '@/features/thread/mediaSource'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { type LibraryItem, libraryHost } from '@/model/library/library'
@@ -124,7 +125,7 @@ function Thumbnail({ gateway, item }: { gateway: GatewayModel; item: LibraryItem
 }
 
 function Picture({ path, fallback }: { path: string; fallback: ReactNode }) {
-  const { phase } = useGatewayFile(path)
+  const { phase } = useChatPicture(path)
   return phase.kind === 'ready' ? <img src={phase.url} alt="" className="size-full object-cover" /> : <>{fallback}</>
 }
 

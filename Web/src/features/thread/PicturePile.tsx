@@ -1,12 +1,8 @@
 /** Port of UsualUI/Thread/PicturePile.swift: pictures that came together, as one fanned pile. It opens on the first, with the pile's others after it. */
 import { Images, LoaderCircle } from "lucide-react";
 import type { CSSProperties } from "react";
-import {
-  fileName,
-  useGatewayFile,
-  useMediaSource,
-  usePicturePixels,
-} from "@/features/thread/mediaSource";
+import { type ChatPicture, useChatPicture } from "@/features/thread/chatPicture";
+import { fileName, useMediaSource } from "@/features/thread/mediaSource";
 import {
   pictureSize,
   pileLabel,
@@ -18,8 +14,8 @@ import { cn } from "@/lib/utils";
 
 export function PicturePile({ paths }: { paths: readonly string[] }) {
   const source = useMediaSource();
-  const { pixels, loaded } = usePicturePixels(paths[0]);
-  const size = pictureSize(pixels);
+  const front = useChatPicture(paths[0]);
+  const size = pictureSize(front.pixels);
   const room = pileRoom(size, paths.length);
   const open = () => {
     if (!source) return;
@@ -42,7 +38,7 @@ export function PicturePile({ paths }: { paths: readonly string[] }) {
       }}
     >
       {turnedCards(paths.length).map((card) => (
-        <Card
+        <TurnedCard
           key={paths[card.picture]}
           path={paths[card.picture]}
           style={{
@@ -50,7 +46,7 @@ export function PicturePile({ paths }: { paths: readonly string[] }) {
           }}
         />
       ))}
-      <Card path={paths[0]} front onLoaded={loaded} />
+      <Card path={paths[0]} picture={front} front />
       <span
         aria-hidden="true"
         className="absolute right-2 bottom-2 flex h-6 min-w-6 items-center gap-1.5 rounded-full bg-black/60 px-2 text-[13px] font-semibold text-white"
@@ -62,18 +58,21 @@ export function PicturePile({ paths }: { paths: readonly string[] }) {
   );
 }
 
+function TurnedCard({ path, style }: { path: string; style: CSSProperties }) {
+  return <Card path={path} picture={useChatPicture(path)} style={style} />;
+}
+
 function Card({
   path,
+  picture: { phase, loaded },
   front = false,
   style,
-  onLoaded,
 }: {
   path: string;
+  picture: ChatPicture;
   front?: boolean;
   style?: CSSProperties;
-  onLoaded?: (image: HTMLImageElement) => void;
 }) {
-  const { phase } = useGatewayFile(path);
   const name = fileName(path);
   return (
     <span
@@ -88,7 +87,7 @@ function Card({
           src={phase.url}
           alt=""
           draggable={false}
-          onLoad={(event) => onLoaded?.(event.currentTarget)}
+          onLoad={(event) => loaded(event.currentTarget)}
           className={cn("size-full", front ? "object-contain" : "object-cover")}
         />
       ) : phase.kind === "failed" ? (

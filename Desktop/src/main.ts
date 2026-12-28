@@ -12,7 +12,6 @@ import { desktopCookie } from './cookie.js'
 import { startBridge } from './bridge.js'
 import { launchFrom } from './env.js'
 import { openFrontDoor } from './frontDoor.js'
-import { graphicsCap, graphicsChoice } from './graphics.js'
 import { PageIPC } from './fromPage.js'
 import { startHandOff } from './handOff.js'
 import { Keychain } from './keychain.js'
@@ -49,8 +48,6 @@ if (!app.requestSingleInstanceLock()) {
   // leaves none in ~/Library.
   const logs = launch.dataDir ? join(launch.dataDir, 'Logs') : join(homedir(), 'Library', 'Logs', 'Usual Bot Desktop', ...(launch.demo ? ['Demo'] : []))
   const settings = new SettingsFile(join(app.getPath('userData'), 'desktop.json'))
-  const cap = graphicsCap(graphicsChoice(settings.get().graphics))
-  if (cap !== null) app.commandLine.appendSwitch('force-gpu-mem-available-mb', String(cap))
   // Now, not once it's ready: macOS hands over the link that started the app while it starts.
   const links = new LinkQueue()
   app.on('open-url', (event, link) => {
@@ -64,7 +61,7 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue) {
   // Out of the Dock and never in front: the smoke test runs while you work.
   if (launch.hidden) app.dock?.hide()
   await app.whenReady()
-  watch('start.ready', { ms: sinceLaunch(), graphics_cap_mb: graphicsCap(graphicsChoice(settings.get().graphics)) })
+  watch('start.ready', { ms: sinceLaunch() })
   watchPower()
   if (launch.hidden) app.setActivationPolicy('accessory')
   app.setAboutPanelOptions({
@@ -151,14 +148,6 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue) {
         return settings.get().pages ?? []
       },
       choose: loadScreensFrom,
-      get graphics() {
-        return graphicsChoice(settings.get().graphics)
-      },
-      chooseGraphics: (graphics) => {
-        settings.set({ graphics })
-        app.relaunch()
-        app.quit()
-      },
       showTrials: () => all.openTrials(),
       showPanel: () => mac.panel.show(),
       checkForUpdate: () => {

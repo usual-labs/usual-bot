@@ -11,7 +11,8 @@ import { pictureSize } from '@/model/chat/picturePile'
 import { isSpeechFile } from '@/model/chat/spokenAudio'
 import { playTime, spokenPlayTime } from '@/lib/playTime'
 import { cn } from '@/lib/utils'
-import { fileName, openMedia, startedPlaying, useGatewayFile, useMediaSource, usePicturePixels } from '@/features/thread/mediaSource'
+import { useChatPicture } from '@/features/thread/chatPicture'
+import { fileName, openMedia, startedPlaying, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
 
 /** A file on the gateway a message delivered. `voice`: the reply asked for its audio as a voice message; `transcript`: what it says. */
 export function MediaView({ path, voice = false, transcript }: { path: string; voice?: boolean; transcript?: string }) {
@@ -24,8 +25,7 @@ export function MediaView({ path, voice = false, transcript }: { path: string; v
 
 function ReplyImage({ path }: { path: string }) {
   const source = useMediaSource()
-  const { phase, retry } = useGatewayFile(path)
-  const { pixels, loaded } = usePicturePixels(path)
+  const { phase, retry, pixels, loaded } = useChatPicture(path)
   const [broken, setBroken] = useState(false)
   const name = fileName(path)
   if (phase.kind === 'failed') return <MediaProblem name={name} message={phase.message} retry={retry} />

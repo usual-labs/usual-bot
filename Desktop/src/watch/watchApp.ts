@@ -9,7 +9,7 @@ import { batteryOf, lowPowerOf, sampleFields } from './samples.js'
  * a sample of memory, processor and battery every ten seconds, and every two at first.
  */
 const sampleMs = 10_000
-/** Closer together at first: View ▸ Graphics Memory is compared in the minutes after a restart, and a peak can last less than ten seconds. */
+/** Closer together at first, where one version is compared with another: a peak can last less than ten seconds. */
 const firstSampleMs = 2_000
 const firstMs = 180_000
 

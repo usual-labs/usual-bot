@@ -5,13 +5,14 @@
  * (`groups.attachment.download`).
  */
 import { FileText, ImageIcon, LoaderCircle, Reply } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { fileSizeWords } from '@/lib/fileSize'
 import type { ViewedFile } from '@/features/files/fileSource'
 import { memberColorClass, memberColorStyle, type MemberColor } from '@/features/rooms/memberColor'
 import { describeError } from '@/gateway/errors'
 import { cn } from '@/lib/utils'
+import { useChatPicture } from '@/features/thread/chatPicture'
 import { useMediaSource } from '@/features/thread/mediaSource'
 import { opensFiles, roomFileAddress, roomFileData } from '@/model/rooms/roomFiles'
 import type { RoomFile } from '@/model/rooms/roomMessages'
@@ -49,14 +50,13 @@ export function RoomReplyQuote({ author, text, color, onShow }: { author: string
 /** Addresses of files already read, for the page's life; large ones aren't kept. */
 const addresses = new Map<string, string>()
 
-async function addressOf(room: RoomThread, file: RoomFile): Promise<{ url: string; kept: boolean }> {
+async function addressOf(room: RoomThread, file: RoomFile): Promise<string> {
   const known = addresses.get(file.attachmentId)
-  if (known) return { url: known, kept: true }
+  if (known) return known
   const data = await roomFileData(room, file)
   const url = URL.createObjectURL(data)
-  const kept = data.size <= 4_000_000
-  if (kept) addresses.set(file.attachmentId, url)
-  return { url, kept }
+  if (data.size <= 4_000_000) addresses.set(file.attachmentId, url)
+  return url
 }
 
 /** The files that came with a room message. Yours sit against the trailing edge, as your bubble does. */
@@ -74,35 +74,18 @@ export function RoomFilesRow({ files, room, isMine, openFile }: { files: RoomFil
 function RoomFileTile({ file, room, openFile }: { file: RoomFile; room: RoomThread; openFile: (file: ViewedFile) => void }) {
   const opens = opensFiles(room)
   const source = useMediaSource()
-  const [thumbnail, setThumbnail] = useState<string | null>(() => addresses.get(file.attachmentId) ?? null)
+  // A failure leaves the name.
+  const { phase } = useChatPicture(file.kind === 'image' && opens ? roomFileAddress(file) : null)
+  const thumbnail = phase.kind === 'ready' ? phase.url : null
   const [loading, setLoading] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (file.kind !== 'image' || !opens || thumbnail !== null) return
-    let current = true
-    let made: string | null = null
-    addressOf(room, file).then(
-      ({ url, kept }) => {
-        if (!kept) made = url
-        if (current) setThumbnail(url)
-        else if (made) URL.revokeObjectURL(made)
-      },
-      // A failure leaves the name.
-      () => undefined
-    )
-    return () => {
-      current = false
-      if (made) URL.revokeObjectURL(made)
-    }
-  }, [file, room, opens, thumbnail])
 
   const open = () => {
     // Among the room's other pictures, and the viewer reads it itself.
     if (file.kind === 'image' && source?.openPicture) return source.openPicture(roomFileAddress(file), null)
     setLoading(true)
     addressOf(room, file)
-      .then(({ url }) => openFile({ name: file.name, url, mime: file.mime, size: file.size }))
+      .then((url) => openFile({ name: file.name, url, mime: file.mime, size: file.size }))
       .catch((error: unknown) => setProblem(`“${file.name}” couldn’t be read from the gateway. ${describeError(error)}`))
       .finally(() => setLoading(false))
   }
