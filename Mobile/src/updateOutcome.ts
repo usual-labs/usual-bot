@@ -31,10 +31,17 @@ export function noteWaiting(id: string, at: string) {
   localStorage.setItem(waitingKey, JSON.stringify({ id, at, build: Updates.runtimeVersion } satisfies Waiting))
 }
 
+/** When the screens in `manifest` were first published, if they're a way back from a stopped version. */
+export function returnedTo(manifest: object | undefined): Date | null {
+  const { extra } = (manifest ?? {}) as { extra?: { returnsTo?: { createdAt?: unknown } } }
+  const at = extra?.returnsTo?.createdAt
+  return typeof at === 'string' ? new Date(at) : null
+}
+
 /** At each start, once the log is on. */
 export function noteStarted() {
   const { updateId, createdAt, isEmergencyLaunch, launchDuration } = Updates
-  watch('update.start', { screens: Updates.isEmbeddedLaunch ? 'installed' : short(updateId), ms: launchDuration })
+  watch('update.start', { screens: Updates.isEmbeddedLaunch ? 'installed' : short(updateId), ms: launchDuration, back: returnedTo(Updates.manifest) ? true : null })
   const waiting = read(waitingKey)
   if (isEmergencyLaunch) watch('problem.update_emergency', { words: safeWords(Updates.emergencyLaunchReason ?? '') })
   if (!waiting) return

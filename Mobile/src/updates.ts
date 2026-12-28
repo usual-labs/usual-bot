@@ -10,8 +10,8 @@ import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { calls } from './call/current'
 import { navigation } from './navigation'
 import { idleSeconds } from './phone/idle'
-import type { Theme } from './theme'
-import { hasFailedUpdate, noteWaiting } from './updateOutcome'
+import { type Theme, useTheme } from './theme'
+import { hasFailedUpdate, noteWaiting, returnedTo } from './updateOutcome'
 
 /** Off in a build that loads its screens from your Mac. */
 const isOn = Updates.isEnabled && !__DEV__
@@ -40,6 +40,11 @@ export function useNewScreens(): string | null {
   return isUpdatePending ? (downloadedUpdate?.updateId ?? 'new') : null
 }
 
+/** Whether what's waiting is the version from before, because the newest was stopped (`Services/app-updates`). */
+export function useIsGoingBack(): boolean {
+  return returnedTo(Updates.useUpdates().downloadedUpdate?.manifest) !== null
+}
+
 /** Not Now, until there are newer ones. */
 let putOff: string | null = null
 
@@ -53,9 +58,14 @@ export const openUpdate = () => navigation.navigate('Update')
 /** Long enough that it doesn't come up under a finger on its way to a chat. */
 const stillSeconds = 2
 
-/** Looks for new screens, and asks about them while `isFree`: nothing else is on screen or being typed. */
+/**
+ * Looks for new screens, and asks about them while `isFree`: nothing else is on screen or being
+ * typed. Going back from a stopped version doesn't ask: someone found it broken.
+ */
 export function useAskToUpdate(isFree: boolean) {
   const id = useNewScreens()
+  const isGoingBack = useIsGoingBack()
+  const theme = useTheme()
   useEffect(() => {
     void look()
     const listener = AppState.addEventListener('change', (state) => state === 'active' && void look())
@@ -66,11 +76,16 @@ export function useAskToUpdate(isFree: boolean) {
     const timer = setInterval(() => {
       if (AppState.currentState !== 'active' || calls.current || Keyboard.isVisible() || idleSeconds() < stillSeconds) return
       clearInterval(timer)
+      if (isGoingBack) {
+        // It can't now: the next start does.
+        changeOver(theme).catch((error: unknown) => watch('problem.update', { words: safeWords(error) }))
+        return
+      }
       watch('update.asked')
       openUpdate()
     }, 500)
     return () => clearInterval(timer)
-  }, [id, isFree])
+  }, [id, isFree, isGoingBack, theme])
 }
 
 /** Starts the app again on the new screens. Rejects when it can't. */
@@ -82,7 +97,9 @@ export async function changeOver(theme: Theme) {
 /** Which screens these are, for telling whether a change has arrived. */
 export function screensFrom(): string {
   if (!isOn) return 'Screens from this Mac'
-  const { createdAt } = Updates
+  const before = returnedTo(Updates.manifest)
+  const createdAt = before ?? Updates.createdAt
   const from = createdAt ? `Screens from ${createdAt.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Screens from the install'
+  if (before) return `${from}. A newer version had a problem, so this one came back.`
   return hasFailedUpdate() ? `${from}. A newer version didn’t start, so this one came back.` : from
 }

@@ -9,7 +9,7 @@ import { safeWords, watch } from '@/model/watch/watch'
 import { mainPicture } from './avatars'
 import type { Screens } from './screens'
 import { useTheme } from './theme'
-import { changeOver, putOffUpdate, useNewScreens } from './updates'
+import { changeOver, putOffUpdate, useIsGoingBack, useNewScreens } from './updates'
 
 const faceSize = 176
 
@@ -17,6 +17,7 @@ export function UpdateScreen({ navigation }: NativeStackScreenProps<Screens, 'Up
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const id = useNewScreens()
+  const isGoingBack = useIsGoingBack()
   const [state, setState] = useState<'asks' | 'updating' | 'failed'>('asks')
   const isUpdating = state === 'updating'
   const update = () => {
@@ -37,7 +38,7 @@ export function UpdateScreen({ navigation }: NativeStackScreenProps<Screens, 'Up
           Update Usual Bot
         </Text>
         <Text style={[styles.line, { color: state === 'failed' ? theme.danger : theme.secondary }]} accessibilityLiveRegion="polite">
-          {state === 'failed' ? 'That didn’t work. Close Usual Bot and open it again to get the new version.' : 'A new version is ready. Use it now, or get it the next time Usual Bot starts.'}
+          {state === 'failed' ? 'That didn’t work. Close Usual Bot and open it again to get the new version.' : isGoingBack ? 'The newest version has a problem, so the one before it is coming back. Use it now, or get it the next time Usual Bot starts.' : 'A new version is ready. Use it now, or get it the next time Usual Bot starts.'}
         </Text>
         <View style={styles.middle}>
           <Face />

@@ -77,7 +77,7 @@ jobs:
           # this workflow, scripts/check.sh and the release scripts' tests it runs (scripts/*.mjs),
           # the app's version (Config/Shared.xcconfig: vite.config.ts, server/config.ts), the
           # artwork the page and image use (UsualUI's Resources), the recorded gateway frames its
-          # tests replay (HermesKit's Fixtures), and the plugin whose tests it runs. Add a path here
+          # tests replay (HermesKit's Fixtures), the plugin and the update service whose tests it runs. Add a path here
           # when Web/ starts reading another file outside it. When the diff can't be worked out (a
           # new branch, a rewritten base), both run.
           app=true
@@ -88,7 +88,7 @@ jobs:
               | grep -Ev '^docs/|\.md$|^\.github/(ISSUE_TEMPLATE|triage)/|^\.github/CODEOWNERS$|^LICENSE' \
               || true)
             read_by_web=$(printf '%s\n' "$code" \
-              | grep -E '^Web/|^Desktop/|^\.dockerignore$|^\.github/workflows/ci\.yml$|^scripts/(check|low-priority)\.sh$|^scripts/[^/]*\.mjs$|^scripts/fixtures/|^Config/Shared\.xcconfig$|^Packages/UsualUI/Sources/UsualUI/Resources/|^Packages/HermesKit/Tests/HermesKitTests/Fixtures/|^Integrations/usual-bot/' \
+              | grep -E '^Web/|^Desktop/|^\.dockerignore$|^\.github/workflows/ci\.yml$|^scripts/(check|low-priority)\.sh$|^scripts/[^/]*\.mjs$|^scripts/fixtures/|^Config/Shared\.xcconfig$|^Packages/UsualUI/Sources/UsualUI/Resources/|^Packages/HermesKit/Tests/HermesKitTests/Fixtures/|^Integrations/usual-bot/|^Services/app-updates/|^Mobile/scripts/' \
               || true)
             [ -n "$read_by_web" ] || web=false
             apple=$(printf '%s\n' "$code" | grep -Ev '^Web/|^Desktop/|^\.dockerignore$' || true)

@@ -4,9 +4,13 @@
  * writes the answers, already signed, one for each native build the app can be on (its runtime).
  * Nothing about the phone that asks is kept.
  */
+import { stoppedAt } from './stops.js'
+import { versionsPage } from './versions.js'
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
+    if (url.pathname === '/versions' || url.pathname.startsWith('/versions/')) return versionsPage(request, env)
     if (url.pathname !== '/manifest') return new Response('Not found', { status: 404 })
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Use GET', { status: 405, headers: { allow: 'GET, HEAD' } })
 
@@ -15,15 +19,23 @@ export default {
     if (!/^(ios|android)$/.test(platform) || !/^[\w.-]{1,100}$/.test(runtime)) return new Response('This address is for the Usual Bot app.', { status: 400 })
 
     const found = await env.ASSETS.fetch(new URL(`/manifests/${platform}/${runtime}.json`, url))
-    // Nothing for this build, or it's on the newest already.
-    if (!found.ok) return new Response(null, { status: 204, headers: protocol })
-    const { manifest, signature } = await found.json()
+    // Nothing for this build.
+    if (!found.ok) return nothingNew()
+    const published = await found.json()
+    const newest = JSON.parse(published.manifest)
+    // Not knowing whether it's stopped is no reason to hand it out: the app asks again.
+    const isStopped = (await stoppedAt(env, newest.id)) !== null
+    const offered = isStopped ? published.back : published
+    if (!offered) return nothingNew()
+
     const current = request.headers.get('expo-current-update-id')?.toLowerCase()
-    if (JSON.parse(manifest).id === current) return new Response(null, { status: 204, headers: protocol })
+    const { id, extra } = isStopped ? JSON.parse(offered.manifest) : newest
+    if (current && (current === id || extra?.returnsTo?.ids.includes(current))) return nothingNew()
 
     // The very bytes that were signed.
-    return new Response(manifest, { headers: { ...protocol, 'content-type': 'application/expo+json; charset=utf-8', 'expo-signature': signature } })
+    return new Response(offered.manifest, { headers: { ...protocol, 'content-type': 'application/expo+json; charset=utf-8', 'expo-signature': offered.signature } })
   }
 }
 
 const protocol = { 'expo-protocol-version': '1', 'expo-sfv-version': '0', 'cache-control': 'private, max-age=0' }
+const nothingNew = () => new Response(null, { status: 204, headers: protocol })

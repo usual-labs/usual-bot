@@ -130,9 +130,9 @@ events_if_changed() {
     fi
 }
 
-# The release scripts' tests need Node, which CI's web job has.
+# The release scripts' and the update service's tests need Node, which CI's web job has.
 web() {
-    node --test scripts/*.test.mjs
+    node --test scripts/*.test.mjs Services/app-updates/test/*.test.mjs
     (cd Web && pnpm install --frozen-lockfile && pnpm check && pnpm build && pnpm e2e)
     # Electron's binary downloads on first use, not here: the check needs only its types. `pnpm smoke`
     # opens the app, so it stays out of CI.

@@ -47,6 +47,9 @@ moving over from today's app.
 - **Updates come from our own Worker, signed**, not from Expo's service: no account, no price per
   user, and only the key's owner can change the app.
 - **The app only works upright**, unlike today's, which turns with the iPhone: the maintainer's choice.
+- **A stopped version goes away by itself**, without asking, in the first quiet moment on the list of chats:
+  someone found it broken. What comes back was signed when the stopped one was published, so the page that
+  stops it needs no key ([Services/app-updates](../Services/app-updates/README.md)).
 - **It has its own bundle ID** (`labs.usual.UsualBot.trial`), so it installs beside Usual Bot.
 - **`ios/` isn't committed.** `expo prebuild` makes it from `app.json`.
 - **An answer typed on a notification is kept on the phone before anything is sent** (`answers.ts`), in

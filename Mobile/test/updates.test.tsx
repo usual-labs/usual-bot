@@ -7,11 +7,11 @@ import App from '../App'
 import { startDemo } from '../src/brain'
 import { navigation, openChat } from '../src/navigation'
 
-const mockUpdates = { waiting: null as string | null, reload: jest.fn(async () => {}) }
+const mockUpdates = { waiting: null as string | null, goesBack: false, reload: jest.fn(async () => {}) }
 jest.mock('expo-updates', () => ({
   isEnabled: true,
   createdAt: null,
-  useUpdates: () => ({ isUpdatePending: mockUpdates.waiting !== null, downloadedUpdate: mockUpdates.waiting === null ? undefined : { updateId: mockUpdates.waiting } }),
+  useUpdates: () => ({ isUpdatePending: mockUpdates.waiting !== null, downloadedUpdate: mockUpdates.waiting === null ? undefined : { updateId: mockUpdates.waiting, manifest: { extra: mockUpdates.goesBack ? { returnsTo: { ids: ['before'], createdAt: '2026-12-27T09:00:00.000Z' } } : {} } } }),
   reloadAsync: () => mockUpdates.reload()
 }))
 let mockIdle = 60
@@ -25,6 +25,7 @@ beforeEach(() => {
   app = startDemo()
   mockIdle = 60
   mockUpdates.waiting = `version ${++version}`
+  mockUpdates.goesBack = false
   mockUpdates.reload = jest.fn(async () => {})
 })
 afterEach(() => app.stop())
@@ -82,4 +83,16 @@ it('starts again on the new version, and says when it can’t', async () => {
   await fireEvent.press(screen.getByText('Not Now'))
   expect(mockUpdates.reload).toHaveBeenCalledTimes(1)
   expect(shown()).toBe('Update')
+})
+
+it('goes back from a stopped version without asking, once nobody is using it', async () => {
+  mockUpdates.goesBack = true
+  mockIdle = 0
+  await render(<App app={app} />)
+  await screen.findByLabelText('Settings')
+  await aWhile()
+  expect(mockUpdates.reload).not.toHaveBeenCalled()
+  mockIdle = 60
+  await waitFor(() => expect(mockUpdates.reload).toHaveBeenCalledTimes(1))
+  expect(shown()).toBe('Chats')
 })
