@@ -16,6 +16,7 @@ import {
   parseRoute,
   roomPath,
   routeContactId,
+  routeGatewayId,
   routinesPath,
   routeHasPanel,
   type ScreenKind,
@@ -161,8 +162,12 @@ export function useShellNavigation(): ShellNavigation {
       closeSettings: () => {
         if (route.kind !== 'settings') return
         const state = location.state as OverlayState | null
-        if (state?.from && state.fromList && window.history.length > 2) navigate(-2)
-        else leave(navigate, location, lastChatPath(app) ?? '/')
+        const chats = lastChatPath(app) ?? '/'
+        // Settings can switch gateway: going back to the other one's page would switch again.
+        const from = state?.from ? routeGatewayId(parseRoute(state.from.split('?')[0]!)) : null
+        if (from !== null && from !== app.active?.id) navigate(chats, { replace: true })
+        else if (state?.from && state.fromList && window.history.length > 2) navigate(-2)
+        else leave(navigate, location, chats)
       },
       openRoutines: () => {
         if (activeId && route.kind !== 'routines') go(routinesPath(activeId), false, { from: here(location) })

@@ -60,7 +60,7 @@ test.describe('wide page', () => {
     await page.getByRole('menuitem', { name: 'Routines' }).click()
     await expect(page).toHaveURL(/\/g\/demo-work\/routines$/)
     const routines = page.getByRole('main', { name: 'Routines' })
-    await expect(routines.getByText('2 routines went wrong last time.', { exact: false })).toBeVisible()
+    await expect(routines.getByText('2 routines went wrong last time, marked in red.')).toBeVisible()
     await expect(routines.getByRole('heading', { level: 2, name: 'Ops' })).toBeVisible()
     await expect(routines.getByRole('heading', { level: 2, name: 'Atlas' })).toBeVisible()
 

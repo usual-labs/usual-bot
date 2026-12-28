@@ -11,7 +11,6 @@
  */
 import type { GatewaySummary } from '@shared/api'
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { displayAddress } from '@/gateway/errors'
@@ -55,23 +54,8 @@ export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }
   )
 }
 
-/**
- * Switching or adding a gateway from Settings stays in Settings, as the Mac's does. Settings then
- * forgets the page it was opened from, which was on the other gateway: closing it goes to the
- * gateway in use's chats instead of switching back.
- */
-export function useGatewayChange(): (change: () => void) => void {
-  const navigate = useNavigate()
-  const location = useLocation()
-  return (change) => {
-    change()
-    navigate(location.pathname + location.search, { replace: true, state: null })
-  }
-}
-
-/** Each gateway, Switch on the one not in use, then Add Gateway. */
+/** Each gateway, Switch on the one not in use, then Add Gateway. Settings stays open, as the Mac's does; `closeSettings` minds where it was opened from. */
 function GatewayList({ app }: { app: AppModel }) {
-  const changeGateway = useGatewayChange()
   return (
     <SettingsSection title="Gateways" footer={!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 ? 'Two gateways at most. Sign out of one first.' : undefined}>
       {app.gateways.map((saved) => (
@@ -92,18 +76,18 @@ function GatewayList({ app }: { app: AppModel }) {
           {saved.id === app.active?.id ? (
             <span className="text-secondary-ink">In use</span>
           ) : saved.signedIn ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => changeGateway(() => app.switchTo(saved.id))}>
+            <Button type="button" variant="outline" size="sm" onClick={() => app.switchTo(saved.id)}>
               Switch
             </Button>
           ) : (
-            <Button type="button" variant="outline" size="sm" disabled={!app.canAddGateway} onClick={() => changeGateway(() => app.addGateway())}>
+            <Button type="button" variant="outline" size="sm" disabled={!app.canAddGateway} onClick={() => app.addGateway()}>
               Sign In
             </Button>
           )}
         </SettingsRow>
       ))}
       <SettingsActions>
-        <Button type="button" variant="outline" size="sm" disabled={!app.canAddGateway} onClick={() => changeGateway(() => app.addGateway())}>
+        <Button type="button" variant="outline" size="sm" disabled={!app.canAddGateway} onClick={() => app.addGateway()}>
           Add Gateway
         </Button>
         {app.isDemo && <span className="text-[13px] text-secondary-ink">The demo’s gateways are made up.</span>}

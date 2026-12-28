@@ -16,7 +16,7 @@ import { settingsPath, useIsPhone, useShellNavigation, useShellRoute } from '@/f
 import { gatewayName, linkDotClass, NewsDot } from '@/features/sidebar/GatewayStatusButton'
 import { NotificationSettings } from '@/features/notifications/NotificationSettings'
 import { AboutSection } from '@/features/settings/About'
-import { ConnectionSettings, useGatewayChange } from '@/features/settings/ConnectionSettings'
+import { ConnectionSettings } from '@/features/settings/ConnectionSettings'
 import { connectionStatus } from '@/features/settings/connectionStatus'
 import { GeneralSettings } from '@/features/settings/GeneralSettings'
 import { PrivacySettings } from '@/features/settings/PrivacySettings'
@@ -114,7 +114,6 @@ function PhoneList() {
   const app = useApp()
   const gateway = useActiveGateway()
   const navigation = useShellNavigation()
-  const changeGateway = useGatewayChange()
   const worthDoing = useWorthDoingCount(gateway)
   return (
     <div className="flex min-h-full flex-col bg-window">
@@ -127,7 +126,7 @@ function PhoneList() {
             return (
               <PhoneRow
                 key={saved.id}
-                onClick={() => (inUse ? navigation.openSettings('gateway') : changeGateway(() => (saved.signedIn ? app.switchTo(saved.id) : app.addGateway())))}
+                onClick={() => (inUse ? navigation.openSettings('gateway') : saved.signedIn ? app.switchTo(saved.id) : app.addGateway())}
                 hint={inUse ? undefined : 'Switches to this gateway'}
                 leading={
                   <span className="relative grid size-11 shrink-0 place-items-center rounded-full bg-selection text-ink">
@@ -145,7 +144,7 @@ function PhoneList() {
             )
           })}
           <PhoneRow
-            onClick={() => changeGateway(() => app.addGateway())}
+            onClick={() => app.addGateway()}
             disabled={!app.canAddGateway}
             leading={
               <span className="grid size-11 shrink-0 place-items-center">
