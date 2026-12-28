@@ -18,12 +18,11 @@ async function make({ blob, density }: CopyRequest): Promise<CopyAnswer['made']>
   try {
     const pixels = { width: whole.width, height: whole.height }
     const size = smallSize(pixels, density)
-    const canvas = size && new OffscreenCanvas(size.width, size.height)
-    // Not on the graphics card, where the whole picture would have to go first. P3, or a screenshot's colours pale.
-    const context = canvas?.getContext('2d', { willReadFrequently: true, colorSpace: 'display-p3' })
-    if (!size || !canvas || !context) return null
-    context.imageSmoothingQuality = 'high'
-    context.drawImage(whole, 0, 0, size.width, size.height)
+    if (!size) return null
+    // Not drawn on a canvas: Chromium keeps what it draws there for five minutes, up to 512 MB of whole pictures.
+    const small = await createImageBitmap(whole, { resizeWidth: size.width, resizeHeight: size.height, resizeQuality: 'high' })
+    const canvas = new OffscreenCanvas(size.width, size.height)
+    canvas.getContext('bitmaprenderer')!.transferFromImageBitmap(small)
     return { blob: await canvas.convertToBlob(blob.type === 'image/jpeg' ? { type: 'image/jpeg', quality: 0.92 } : { type: 'image/png' }), pixels }
   } finally {
     whole.close()

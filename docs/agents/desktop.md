@@ -298,7 +298,11 @@ window, the Share sheet or the widget drawn. Unknown until someone uses it:
 screen half the time in front it took under 620 MB, and behind about 510; eight hours open overnight added nothing. Scrolling
 back through a chat, sampled every two seconds, took it to 2.0 GB. The same scrolling added 37 MB in a chat with no pictures,
 270 to 490 in one with 69, and up to 1,150 in one with 151: Chromium unpacks a whole picture to draw it at any size. Chats now
-show small copies (`chatPicture.ts`, in `Web/`). **How much that saves here hasn't been measured yet.**
+show small copies (`chatPicture.ts`, in `Web/`). With them scrolling no longer sends the graphics up, but the page still held
+470 MB: Chromium keeps every picture it unpacks to draw for five minutes, up to 512 MB in all, and drawing one on a canvas
+to shrink it counts. So the copies are made with `createImageBitmap`'s own resizing: eight 5K pictures left a page at 60 MB
+in place of 535. Opening a picture full size adds another 480 to 660 MB of graphics for a few seconds, whatever its size; the
+viewer's buttons lost their blur to see if that's why. **Neither has been measured in the app yet.**
 
 `--force-gpu-mem-available-mb` isn't the way: at 256 MB a page the peaks stayed as high, and at 162 most of the window stayed
 blank. The log's `memory_mb` is Activity Monitor's Memory, which the helper reads, because Electron's own `workingSetSize`
