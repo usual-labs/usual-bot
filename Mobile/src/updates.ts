@@ -22,8 +22,9 @@ async function look() {
     const { isAvailable } = await Updates.checkForUpdateAsync()
     watch('update.looked', { ms: ms(), found: isAvailable })
     if (!isAvailable) return
-    await Updates.fetchUpdateAsync()
-    watch('update.got', { ms: ms() })
+    // Just after publishing, our server can answer the second question with the old screens: none came then.
+    const { isNew } = await Updates.fetchUpdateAsync()
+    watch('update.got', { ms: ms(), new: isNew })
   } catch (error) {
     // No network, or our server is out of reach: the next time you open the app tries again.
     watch('update.failed', { ms: ms(), words: safeWords(error) })
