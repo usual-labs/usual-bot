@@ -1,13 +1,13 @@
 /** Port of UsualUI/Thread/PicturePile.swift: pictures that came together, as one fanned pile. It opens on the first, with the pile's others after it. */
 import { Images, LoaderCircle } from "lucide-react";
-import { type CSSProperties, useState } from "react";
+import type { CSSProperties } from "react";
 import {
   fileName,
   useGatewayFile,
   useMediaSource,
+  usePicturePixels,
 } from "@/features/thread/mediaSource";
 import {
-  type PileSize,
   pictureSize,
   pileLabel,
   pileRoom,
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 export function PicturePile({ paths }: { paths: readonly string[] }) {
   const source = useMediaSource();
-  const [pixels, setPixels] = useState<PileSize | null>(null);
+  const { pixels, loaded } = usePicturePixels(paths[0]);
   const size = pictureSize(pixels);
   const room = pileRoom(size, paths.length);
   const open = () => {
@@ -50,7 +50,7 @@ export function PicturePile({ paths }: { paths: readonly string[] }) {
           }}
         />
       ))}
-      <Card path={paths[0]} front onPixels={setPixels} />
+      <Card path={paths[0]} front onLoaded={loaded} />
       <span
         aria-hidden="true"
         className="absolute right-2 bottom-2 flex h-6 min-w-6 items-center gap-1.5 rounded-full bg-black/60 px-2 text-[13px] font-semibold text-white"
@@ -66,12 +66,12 @@ function Card({
   path,
   front = false,
   style,
-  onPixels,
+  onLoaded,
 }: {
   path: string;
   front?: boolean;
   style?: CSSProperties;
-  onPixels?: (size: PileSize) => void;
+  onLoaded?: (image: HTMLImageElement) => void;
 }) {
   const { phase } = useGatewayFile(path);
   const name = fileName(path);
@@ -88,12 +88,7 @@ function Card({
           src={phase.url}
           alt=""
           draggable={false}
-          onLoad={(event) =>
-            onPixels?.({
-              width: event.currentTarget.naturalWidth,
-              height: event.currentTarget.naturalHeight,
-            })
-          }
+          onLoad={(event) => onLoaded?.(event.currentTarget)}
           className={cn("size-full", front ? "object-contain" : "object-cover")}
         />
       ) : phase.kind === "failed" ? (

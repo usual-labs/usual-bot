@@ -1,7 +1,7 @@
 /**
  * Port of the parts of UsualUI/Thread/ConversationViewport.swift (`ConversationScrollState`) and
  * RowAnchor a page needs: open at the newest message and follow it until the reader scrolls away;
- * away from it, the row at the top stays where it is while others above it come in or grow.
+ * away from it, what's at the top stays where it is while what's above it comes in or grows.
  *
  * `EndFollower` decides from numbers alone; `ConversationScroller` reads them from the page.
  */
@@ -87,8 +87,17 @@ export class ConversationScroller {
   readonly follower = new EndFollower()
   private scroller: HTMLElement | null = null
   private content: HTMLElement | null = null
-  /** The row at the top of what's shown, and where it is in the content. */
-  private anchor: { row: HTMLElement; top: number } | null = null
+  /**
+   * What's read, and where it is in the content: the first thing that begins on screen, and the row
+   * it's in, for when a new drawing of that row leaves it out. It stays the same until you scroll:
+   * earlier messages can come in with the end of one just showing above it, and holding on to that
+   * one instead would push you down by each of its pictures that arrives.
+   */
+  private anchor: { element: HTMLElement; top: number; row: HTMLElement; rowTop: number } | null = null
+  /** Where the page was last put or seen: anywhere else, you scrolled. */
+  private seen = 0
+  /** How often you scrolled, for the log. */
+  scrolls = 0
   private listeners = new Set<() => void>()
   private shown: ScrollChrome = this.follower.chrome
   /** Told after each move or change of size, to build what's needed next. */
@@ -132,10 +141,17 @@ export class ConversationScroller {
     }
   }
 
-  /** The rows changed, or the page scrolled: keeps the end, or the row at the top, where it was. */
+  /** The rows changed, or the page scrolled: keeps the end, or what's at the top, where it was. */
   rowsChanged() {
-    this.hold()
-    this.changed()
+    this.changed(this.hold())
+  }
+
+  /** For the log: how far what you read has moved on screen since this was called, unless you scrolled it. */
+  still(): () => number | null {
+    const { scroller, anchor, scrolls } = this
+    const at = () => (anchor && scroller ? anchor.element.getBoundingClientRect().top - scroller.getBoundingClientRect().top : 0)
+    const before = at()
+    return () => (anchor?.element.isConnected && this.scrolls === scrolls ? Math.round(at() - before) : null)
   }
 
   toEnd(smooth: boolean) {
@@ -187,9 +203,9 @@ export class ConversationScroller {
     return view
   }
 
-  private changed() {
+  private changed(scrolled = true) {
     if (!this.read()) return
-    this.remember()
+    if (scrolled || !this.anchor || this.follower.follows) this.remember()
     this.publish()
     this.onMove()
   }
@@ -197,30 +213,47 @@ export class ConversationScroller {
   private place(top: number) {
     const { scroller } = this
     if (!scroller) return
-    if (Math.abs(scroller.scrollTop - top) > 0.5) scroller.scrollTop = top
-    // The browser rounds it.
-    this.follower.settle(scroller.scrollTop)
+    this.move(top)
     this.remember()
   }
 
-  /** Rows above the one at the top came in, went or grew: it stays where it was. */
-  private hold() {
-    const { scroller, anchor } = this
-    if (!scroller || !anchor || this.follower.follows || !anchor.row.isConnected) return
-    const by = anchor.row.offsetTop - anchor.top
-    if (Math.abs(by) > 0.5) {
-      scroller.scrollTop += by
-      this.follower.settle(scroller.scrollTop)
-      anchor.top = anchor.row.offsetTop
-    }
+  private move(top: number) {
+    const { scroller } = this
+    if (!scroller) return
+    if (Math.abs(scroller.scrollTop - top) > 0.5) scroller.scrollTop = top
+    // The browser rounds it.
+    this.seen = scroller.scrollTop
+    this.follower.settle(this.seen)
+  }
+
+  /** What's above came in, went or grew: what you read stays where it was. Whether you had scrolled. */
+  private hold(): boolean {
+    const { scroller, anchor, seen } = this
+    if (!scroller) return false
+    const top = scroller.scrollTop
+    // Shorter than it was, the page can end above where you were: the browser moved it then, not you.
+    const cut = top < seen && top >= scroller.scrollHeight - scroller.clientHeight - 1
+    const scrolled = !cut && Math.abs(top - seen) > 0.5
+    this.seen = top
+    if (scrolled) this.scrolls++
+    if (!anchor || this.follower.follows || !anchor.row.isConnected) return true
+    const rowTop = this.within(anchor.row)
+    const now = anchor.element.isConnected ? this.within(anchor.element) : null
+    const by = now === null ? rowTop - anchor.rowTop : now - anchor.top
+    if (Math.abs(by) > 0.5) this.move((cut ? seen : top) + by)
+    this.anchor = { ...anchor, rowTop, ...(now === null ? { element: anchor.row, top: rowTop } : { top: now }) }
+    return scrolled
+  }
+
+  /** How far down the content it is. */
+  private within(element: HTMLElement): number {
+    return element.getBoundingClientRect().top - this.content!.getBoundingClientRect().top
   }
 
   private remember() {
     const { scroller, content } = this
-    if (!scroller || !content || this.follower.follows) {
-      this.anchor = null
-      return
-    }
+    this.anchor = null
+    if (!scroller || !content || this.follower.follows) return
     const rows = content.querySelectorAll<HTMLElement>(rowSelector)
     let low = 0
     let high = rows.length - 1
@@ -229,8 +262,18 @@ export class ConversationScroller {
       if (rows[middle].offsetTop + rows[middle].offsetHeight > scroller.scrollTop) high = middle
       else low = middle + 1
     }
-    const row = rows[low]
-    this.anchor = row ? { row, top: row.offsetTop } : null
+    const start = scroller.getBoundingClientRect().top
+    const end = start + scroller.clientHeight
+    let covers: HTMLElement | null = null
+    for (let index = low; index < rows.length; index++) {
+      const row = rows[index]
+      const { top } = row.getBoundingClientRect()
+      if (index > low && top >= end) break
+      const element: HTMLElement | null = top >= start - 0.5 ? row : firstBeginning(row, start, end)
+      if (element) return void (this.anchor = { element, top: this.within(element), row, rowTop: this.within(row) })
+      covers ??= row
+    }
+    if (covers) this.anchor = { element: covers, top: this.within(covers), row: covers, rowTop: this.within(covers) }
   }
 
   private publish() {
@@ -239,6 +282,18 @@ export class ConversationScroller {
     this.shown = { atEnd, isAway }
     for (const listener of this.listeners) listener()
   }
+}
+
+/** The first thing in `parent` that begins between `start` and `end` on screen: in a long reply, the first of its paragraphs or pictures that does. */
+function firstBeginning(parent: HTMLElement, start: number, end: number): HTMLElement | null {
+  for (const child of parent.children as Iterable<Element> as Iterable<HTMLElement>) {
+    const { top, bottom, height } = child.getBoundingClientRect()
+    if (height === 0 || bottom <= start) continue
+    if (top >= start - 0.5) return top < end ? child : null
+    const inside = firstBeginning(child, start, end)
+    if (inside) return inside
+  }
+  return null
 }
 
 /** A conversation's scroller. It follows each render, before the page is drawn. */

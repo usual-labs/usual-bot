@@ -52,6 +52,11 @@ nothing in `App/` or `Packages/` depends on it.
   by either open with the other (checked with a throwaway app name). Chromium asks once per launch
   and keeps a Deny, so asking again is relaunching (Ask Again). Chromium's shutdown waits for a
   Keychain read still out, so Quit while the prompt is up kills the app after the server.
+- **Quit holds the app until the server has ended.** Electron's `UtilityProcess.kill()` blocks the
+  main process for up to two seconds, windows still on screen. The page's sockets run through that
+  process (`frontDoor.ts`), so a server that says goodbye to them waits for an answer that can't
+  come. In the app it ends at once, after any save under way (`Web/server/stopping.ts`). The log's
+  `app.gone` says how long Quit took.
 - **A sign-in that won't open is never overwritten.** `StateStore` locks: no more opens or writes
   until the person chooses. Without a key (Deny), signing in again lasts until Quit and writes
   nothing, so a later Allow still opens the old file. A damaged value is renamed

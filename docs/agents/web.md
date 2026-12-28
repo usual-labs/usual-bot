@@ -191,7 +191,10 @@ ordinary tabs can still both alert, as before.
   To, the outline) reads the model, not the page. The page keeps its own place while text grows
   (`conversationScroll.ts`, with the browser's scroll anchoring off): a second thing correcting the
   scroll moves the text under your eyes. A `scroll` event comes before that frame's layout, so
-  whatever answers it must allow for rows above having grown since.
+  whatever answers it must allow for rows above having grown since. What it holds on to changes only
+  when you scroll: after Load earlier messages the end of the row above shows at the top, and holding
+  that row instead lets its pictures push you down. A picture has its place before it has loaded.
+  None of this shows in jsdom; a page of the real `Transcript` with pictures that come late does.
 
 - **Page tests run in jsdom, with no layout**: every size is 0 and nothing scrolls by itself. They
   check what's drawn and pressed (`tests/page/openPage.tsx`), not where it lands. jsdom isn't an

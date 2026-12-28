@@ -8,6 +8,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { fileKind } from '@/features/files/fileKind'
 import { loadFile, type ViewedFile } from '@/features/files/fileSource'
 import { describeError } from '@/gateway/errors'
+import type { PileSize } from '@/model/chat/picturePile'
 
 /** Where a conversation's files come from, and what opens one. */
 export interface MediaSource {
@@ -121,6 +122,24 @@ export function useGatewayFile(path: string | null, enabled = true): { phase: Fi
   }, [key, enabled, attempt, sent, online])
 
   return { phase, retry: () => setAttempt((value) => value + 1) }
+}
+
+/** How big each picture is, once seen: opened again, its place is there before it is, so nothing moves. */
+const pixelsSeen = new Map<string, PileSize>()
+
+/** A picture's own size, when it's known, and how to say what it is once it has loaded. */
+export function usePicturePixels(path: string): { pixels: PileSize | null; loaded: (image: HTMLImageElement) => void } {
+  const source = useMediaSource()
+  const key = [source?.gatewayId, source?.profile, path].join('\u0000')
+  const [, setSeen] = useState<PileSize | null>(null)
+  const loaded = (image: HTMLImageElement) => {
+    const now = { width: image.naturalWidth, height: image.naturalHeight }
+    const known = pixelsSeen.get(key)
+    if (known?.width === now.width && known.height === now.height) return
+    pixelsSeen.set(key, now)
+    setSeen(now)
+  }
+  return { pixels: pixelsSeen.get(key) ?? null, loaded }
 }
 
 let playing: HTMLMediaElement | null = null

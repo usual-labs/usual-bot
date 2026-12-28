@@ -7,10 +7,11 @@
 import { Download, FileText, LoaderCircle, Pause, Play, RotateCw, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { fileKind } from '@/features/files/fileKind'
+import { pictureSize } from '@/model/chat/picturePile'
 import { isSpeechFile } from '@/model/chat/spokenAudio'
 import { playTime, spokenPlayTime } from '@/lib/playTime'
 import { cn } from '@/lib/utils'
-import { fileName, openMedia, startedPlaying, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
+import { fileName, openMedia, startedPlaying, useGatewayFile, useMediaSource, usePicturePixels } from '@/features/thread/mediaSource'
 
 /** A file on the gateway a message delivered. `voice`: the reply asked for its audio as a voice message; `transcript`: what it says. */
 export function MediaView({ path, voice = false, transcript }: { path: string; voice?: boolean; transcript?: string }) {
@@ -21,28 +22,31 @@ export function MediaView({ path, voice = false, transcript }: { path: string; v
   return <MediaFile path={path} />
 }
 
-/** At most this big in a message; smaller ones show at their own size. */
-const maxWidth = 420
-const maxHeight = 360
-
 function ReplyImage({ path }: { path: string }) {
   const source = useMediaSource()
   const { phase, retry } = useGatewayFile(path)
+  const { pixels, loaded } = usePicturePixels(path)
+  const [broken, setBroken] = useState(false)
   const name = fileName(path)
   if (phase.kind === 'failed') return <MediaProblem name={name} message={phase.message} retry={retry} />
+  // Its place keeps one size until the picture's own is known, so what's around it moves once at most.
+  const size = pictureSize(pixels)
+  const isShown = phase.kind === 'ready' && (pixels !== null || broken)
   return (
     <button
       type="button"
       aria-label={`Image ${name}`}
       title={`Open ${name}`}
       onClick={() => openMedia(source, { name, path })}
-      className="block max-w-full cursor-zoom-in overflow-hidden rounded-[14px] border border-border bg-bubble outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      style={{ maxWidth }}
+      className="relative block max-w-full cursor-zoom-in overflow-hidden rounded-[14px] border border-border bg-bubble outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      // Its border is around the picture, not over it.
+      style={{ width: size.width + 2, aspectRatio: `${size.width + 2} / ${size.height + 2}` }}
     >
-      {phase.kind === 'ready' ? (
-        <img src={phase.url} alt={name} className="block h-auto max-w-full object-contain" style={{ maxHeight }} />
-      ) : (
-        <span className="flex h-40 w-60 items-center justify-center" role="status" aria-label={`Getting ${name}`}>
+      {phase.kind === 'ready' && (
+        <img src={phase.url} alt={name} onLoad={(event) => loaded(event.currentTarget)} onError={() => setBroken(true)} className={cn('absolute inset-0 size-full object-cover', !isShown && 'invisible')} />
+      )}
+      {!isShown && (
+        <span className="absolute inset-0 flex items-center justify-center" role="status" aria-label={`Getting ${name}`}>
           <LoaderCircle className="size-4 animate-spin text-secondary-ink" aria-hidden="true" />
         </span>
       )}

@@ -162,9 +162,12 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
       setTimeout(() => {
         const began = performance.now()
         scroll.leaveEnd()
+        const moved = scroll.still()
         built.showEarlier(windowPress, items, newLine, counts)
         setLoadingEarlier(false)
         requestAnimationFrame(() => watch('chat.earlier', { ms: Math.round(performance.now() - began), total: items.length }))
+        // Once its pictures have had time to come: what you were reading should be where it was. Left out if you scrolled.
+        setTimeout(() => watch('chat.earlier_settled', { moved_px: moved() }), 1500)
       })
     )
   }

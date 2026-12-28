@@ -38,7 +38,16 @@ export function startLog(folder: string, records: boolean): LogFile {
   })
   app.on('render-process-gone', (_event, contents, details) => watch('crash.page', { reason: details.reason, code: details.exitCode, page: contents.id }))
   app.on('child-process-gone', (_event, details) => watch('crash.process', { type: details.type, service: details.name ?? null, reason: details.reason, code: details.exitCode }))
-  app.on('before-quit', () => watch('app.quit_asked', { up_ms: sinceLaunch() }))
+  let asked: (() => number) | null = null
+  app.on('before-quit', () => {
+    asked = stopwatch(() => performance.now())
+    watch('app.quit_asked', { up_ms: sinceLaunch() })
+  })
+  // The last thing this process does, so how long Quit really took.
+  process.on('exit', () => {
+    watch('app.gone', { ms: asked?.() })
+    log.flush()
+  })
   app.on('will-quit', () => {
     watch('app.quit', { up_ms: sinceLaunch() })
     log.flush()

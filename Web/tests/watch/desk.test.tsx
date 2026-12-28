@@ -273,6 +273,27 @@ describe('the ⌥Space panel', () => {
     expect(host.querySelector<HTMLInputElement>('input:checked')!.value).toBe(first.id)
   })
 
+  it('does what its key hints say, and hears Esc and your words when nothing there has the keyboard', async () => {
+    const { host, box, click, asked } = await openPanel()
+    const closed = () => asked.filter(([what]) => what === 'closePanel').length
+    await click('esc')
+    expect(closed()).toBe(1)
+    const first = box.placeholder
+    await click('⇥')
+    expect(box.placeholder).not.toBe(first)
+    // A click on a hint doesn't take the keyboard from the box.
+    const hint = [...host.querySelectorAll('button')].find((button) => button.textContent?.startsWith('esc'))!
+    expect(hint.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))).toBe(false)
+    box.blur()
+    expect(document.activeElement).toBe(document.body)
+    const press = (key: string) => act(async () => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+    await press('h')
+    expect(document.activeElement).toBe(box)
+    box.blur()
+    await press('Escape')
+    expect(closed()).toBe(2)
+  })
+
   it('asks for its height again when its window is left shorter than the card', async () => {
     const { host, asked: did } = await openPanel()
     const card = host.querySelector('main')!.parentElement!

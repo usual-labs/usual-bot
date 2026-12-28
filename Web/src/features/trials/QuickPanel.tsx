@@ -173,6 +173,10 @@ export function QuickPanel({ bridge }: { bridge: DesktopTrials }) {
     box.current?.focus()
   }
 
+  const nextBot = (by: 1 | -1) => {
+    const next = cycled(bots.map((bot) => bot.id), to?.id, by)
+    if (next) choose(next)
+  }
   const pressed = (event: KeyboardEvent) => {
     // Return, ⌘Return and Esc first finish what an input method is composing.
     if (event.nativeEvent.isComposing) return
@@ -188,14 +192,24 @@ export function QuickPanel({ bridge }: { bridge: DesktopTrials }) {
     if (longPaste.takeUndo(event.nativeEvent)) return event.preventDefault()
     if (event.key === 'Tab' && talking === null) {
       event.preventDefault()
-      const next = cycled(bots.map((bot) => bot.id), to?.id, event.shiftKey ? -1 : 1)
-      return void (next && choose(next))
+      return nextBot(event.shiftKey ? -1 : 1)
     }
     if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey) return
     event.preventDefault()
     if (!event.metaKey) send()
     else if (to) bridge.open(to.path)
   }
+
+  // A click on something that takes no keys leaves them to the page itself: Esc still closes, and the rest is your message.
+  useEffect(() => {
+    const strayed = (event: globalThis.KeyboardEvent) => {
+      if (event.target !== document.body || event.isComposing) return
+      if (event.key === 'Escape') bridge.closePanel()
+      else if (!event.metaKey && !event.ctrlKey) box.current?.focus()
+    }
+    document.addEventListener('keydown', strayed)
+    return () => document.removeEventListener('keydown', strayed)
+  }, [bridge])
 
   const waitsForCard = (shown?.approvals.length ?? 0) > 0
   const placeholder = !to ? (panel?.signedIn === false ? 'Sign in to a gateway in Usual Bot first' : 'Connecting…') : partner ? (waitsForCard ? 'Answer the card above' : `Reply to ${to.name}`) : `Message ${to.name}`
@@ -257,7 +271,7 @@ export function QuickPanel({ bridge }: { bridge: DesktopTrials }) {
         {!partner && (
           <>
             {panel && panel.waiting.length > 0 && <WaitingRows rows={panel.waiting} isOnline={panel.online} open={(path) => bridge.open(path)} answer={(given) => say({ to: 'main', do: 'answerRow', answer: given })} />}
-            <KeyHints />
+            <KeyHints next={() => nextBot(1)} send={send} open={() => to && bridge.open(to.path)} close={() => bridge.closePanel()} />
           </>
         )}
       </main>
@@ -326,20 +340,21 @@ function SendStatus({ name, status, problem, takeBack }: { name: string; status:
   return problem ? <p className="px-[26px] pb-3 text-[12.5px] text-secondary-ink">{problem}</p> : null
 }
 
-function KeyHints() {
-  const hint = (key: string, label: string) => (
-    <span className="flex items-center gap-1.5">
+/** What the keys do, and a click on one does the same. The keyboard stays in the message box. */
+function KeyHints({ next, send, open, close }: { next: () => void; send: () => void; open: () => void; close: () => void }) {
+  const hint = (key: string, label: string, act: () => void) => (
+    <button type="button" tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onClick={act} className="flex cursor-pointer items-center gap-1.5 hover:text-ink">
       <Kbd>{key}</Kbd>
       {label}
-    </span>
+    </button>
   )
   return (
     <div aria-hidden="true" className="flex items-center gap-[18px] border-t border-border px-[22px] py-2.5 text-[12px] text-secondary-ink">
-      {hint('⇥', 'Next chat')}
-      {hint('↵', 'Send')}
-      {hint('⌘↵', 'Open chat')}
+      {hint('⇥', 'Next chat', next)}
+      {hint('↵', 'Send', send)}
+      {hint('⌘↵', 'Open chat', open)}
       <span className="flex-1" />
-      {hint('esc', 'Close')}
+      {hint('esc', 'Close', close)}
     </div>
   )
 }

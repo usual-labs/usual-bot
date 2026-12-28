@@ -133,6 +133,11 @@ export class StateStore implements SavedState {
     }
   }
 
+  /** Once every save asked for so far is on disk, or has failed. */
+  async saved(): Promise<void> {
+    await this.queue
+  }
+
   /** Runs `change` on the current state and saves the result before the next change starts. */
   update<T>(change: (state: State) => T | Promise<T>): Promise<T> {
     const run = this.queue.then(async () => {

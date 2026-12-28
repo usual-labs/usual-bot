@@ -11,6 +11,7 @@ import { GatewayError } from './gateway.js'
 import { relay } from './relay.js'
 import { closeReason, gatewayPathAllowed, refusal } from './security.js'
 import { StateStore } from './state.js'
+import { stopServer } from './stopping.js'
 
 /** The Node entry point: the Docker image runs this. Static files, the API and the socket relay. */
 const store = new StateStore(config.dataDir, desktopCodec)
@@ -107,9 +108,5 @@ function relativeToCwd(path: string) {
 }
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.on(signal, () => {
-    sockets.clients.forEach((client) => client.close(1001, 'server stopping'))
-    server.close(() => process.exit(0))
-    setTimeout(() => process.exit(0), 3_000).unref()
-  })
+  process.on(signal, () => void stopServer({ server, sockets, store, isDesktop, exit: () => process.exit(0) }))
 }
