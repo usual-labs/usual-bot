@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { launchFrom } from '../src/env.js'
+import { chromiumOptions, launchFrom } from '../src/env.js'
 import { notificationFrom } from '../src/notificationData.js'
 
 describe('launchFrom', () => {
@@ -11,6 +11,18 @@ describe('launchFrom', () => {
     assert.equal(launchFrom({ USUALBOT_DEMO: 'true' }).demo, false)
     assert.equal(launchFrom({ USUALBOT_DESKTOP_PAGE: 'http://127.0.0.1:5173/' }).page, 'http://127.0.0.1:5173')
     assert.equal(launchFrom({ USUALBOT_DESKTOP_PAGE: 'https://hermes.example.com' }).page, null)
+  })
+})
+
+describe('chromiumOptions', () => {
+  it('finds what would hand the app to whoever started it', () => {
+    assert.deepEqual(chromiumOptions(['--remote-debugging-port=9222']), ['--remote-debugging-port'])
+    assert.deepEqual(chromiumOptions(['-gpu-launcher=/tmp/other', '--utility-cmd-prefix=/tmp/other']), ['-gpu-launcher', '--utility-cmd-prefix'])
+  })
+
+  it('leaves what macOS or a link brings', () => {
+    assert.deepEqual(chromiumOptions([]), [])
+    assert.deepEqual(chromiumOptions(['-psn_0_12345', '-NSQuitAlwaysKeepsWindows', 'NO', '-AppleLanguages', '(en)', 'usualbotdesktop://look']), [])
   })
 })
 

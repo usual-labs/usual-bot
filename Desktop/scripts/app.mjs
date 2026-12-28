@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { join } from 'node:path'
 import { packager } from '@electron/packager'
 import { desktopDir, webDir } from './build.mjs'
+import { closeFuses } from './fuses.mjs'
 import { signApp } from './sign.mjs'
 
 const repository = join(desktopDir, '..')
@@ -70,6 +71,7 @@ export async function assemble({ name, id, version, out = release, helper, exten
     }
   })
   const app = join(outDir, `${name}.app`)
+  await closeFuses(app)
   // Beside the app's own program, so macOS counts what it asks for as the app's.
   if (helper) cpSync(helper, join(app, 'Contents', 'MacOS', 'usual-bot-helper'))
   for (const [path, place] of extensions) {

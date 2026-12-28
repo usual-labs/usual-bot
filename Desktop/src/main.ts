@@ -10,7 +10,7 @@ import { stopwatch, watch } from '../../Web/src/model/watch/watch.js'
 import { readBundled } from './bundled.js'
 import { desktopCookie } from './cookie.js'
 import { startBridge } from './bridge.js'
-import { launchFrom } from './env.js'
+import { chromiumOptions, launchFrom } from './env.js'
 import { openFrontDoor } from './frontDoor.js'
 import { Graphics } from './graphics.js'
 import { PageIPC } from './fromPage.js'
@@ -43,7 +43,12 @@ if (bundled.demo) launch.demo = true
 if (launch.dataDir) app.setPath('userData', launch.dataDir)
 else if (launch.demo) app.setPath('userData', join(app.getPath('appData'), 'Usual Bot Desktop Demo'))
 
-if (!app.requestSingleInstanceLock()) {
+const options = app.isPackaged ? chromiumOptions(process.argv.slice(1)) : []
+if (options.length > 0) {
+  // Before Chromium acts on them. The build closes Node's own ways in (scripts/fuses.mjs).
+  console.error(`Usual Bot Desktop doesn’t open with options (${options.join(', ')}). Open it without them.`)
+  app.exit(1)
+} else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   // Each kind of run has its own logs too: a demo's never mix with a real day's, and the smoke test

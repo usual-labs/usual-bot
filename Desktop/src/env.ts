@@ -26,3 +26,13 @@ export function launchFrom(env: Record<string, string | undefined>): Launch {
     page: pageAddress(env.USUALBOT_DESKTOP_PAGE ?? '')
   }
 }
+
+/**
+ * The Chromium options among `args`. Several hand the app to whoever starts it: reading its pages
+ * (`--remote-debugging-port`), or running a program in its name, with its permissions
+ * (`--gpu-launcher`). One dash is enough for Chromium. macOS's own (`-NSQuitAlwaysKeepsWindows`,
+ * `-psn_0_1`) aren't any.
+ */
+export function chromiumOptions(args: string[]): string[] {
+  return args.filter((arg) => /^--?(?!psn_)[a-z]/.test(arg)).map((arg) => arg.split('=')[0]!)
+}

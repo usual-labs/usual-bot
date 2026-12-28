@@ -32,6 +32,13 @@ nothing in `App/` or `Packages/` depends on it.
   files included, and reports its port only once it holds the secret, so the first load can't race
   it. All of it is off unless `USUALBOT_DESKTOP=1` and an Electron parent exist: the Docker image is
   unchanged.
+- **The packaged app can't be started as someone else's tool.** Electron ships able to run as plain Node,
+  load another program's code or open a debugger, all with the app's Keychain items and its microphone
+  and screen permissions. `scripts/fuses.mjs` closes those in the program before it's signed, and
+  `main.ts` ends a launch that brings Chromium options (`--remote-debugging-port`, `--gpu-launcher`). A
+  checkout keeps both, as `pnpm smoke` needs a debugger. Cookie encryption stays off: it would ask the
+  Keychain at every start to protect one launch's secret. Still open: the code in the app is checked
+  only by macOS (its signature, and App Management), since Electron's own check needs an asar.
 - **A chosen screens server gets the page's requests, never the secret.** The front door drops the
   cookie, `Origin` and `Referer` on the way to it, and takes only an address on this Mac, the local
   network or Tailscale (`src/pageAddress.ts`). Its page still runs in the app's window, so it can do
@@ -157,7 +164,7 @@ nothing in `App/` or `Packages/` depends on it.
   Acceleration or a newer Electron. It never restarts by itself, which would cut a call. Not tried on
   a Mac whose graphics really crash.
 - **The log and the trials** measure whether this can take the Mac app's place: [Trials](#trials).
-- **Packages:** Electron and `@electron/packager`, plus the web server's `hono`,
+- **Packages:** Electron, `@electron/packager` and `@electron/fuses`, plus the web server's `hono`,
   `@hono/node-server` and `ws` at `Web/`'s exact versions, and the same lint and type tools as
   `Web/`. The packaged app has no asar: the server runs from real files and finds those packages in
   the app's `node_modules`.
@@ -303,6 +310,8 @@ window, the Share sheet or the widget drawn. Unknown until someone uses it:
 - **Links** handed over at a cold launch, chat windows coming back after Quit, and two windows' drafts
   and alerts.
 - **The hardened runtime** in Chromium, and Squirrel's restart.
+- **A packaged launch with Chromium options** ending: the rule has a test, and the closed switches are
+  read back from each build, but nobody has started the app that way.
 
 **Memory goes over its limit while scrolling far back.** The trial allows 700 MB. Over two days on a
 5K screen half the time in front it took under 620 MB, and behind about 510; eight hours open overnight added nothing.
