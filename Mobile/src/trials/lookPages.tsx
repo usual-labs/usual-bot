@@ -11,6 +11,7 @@ import { openAllowed } from '../profile/AllowedPage'
 import { AppsPage } from '../profile/AppsPage'
 import { ContextPage } from '../profile/ContextPage'
 import { openModels } from '../profile/ModelPage'
+import { PhonePage } from '../profile/PhonePage'
 import { RoutinesPage } from '../profile/RoutinesPage'
 import { SkillsPage } from '../profile/SkillsPage'
 import { VaultPage } from '../profile/VaultPage'
@@ -38,6 +39,7 @@ export function lookAtPage(gateway: GatewayModel, id: string, at: string) {
   if (at === 'routines') return show('Routines', () => <RoutinesPage gateway={gateway} id={id} list={features.routines(contact)} />)
   if (at === 'skills') return show('Skills', () => <SkillsPage gateway={gateway} id={id} list={features.skills(contact)} />)
   if (at === 'apps') return show('Apps', () => <AppsPage gateway={gateway} id={id} list={features.apps(contact)} connectors={features.connectors(contact)} />)
+  if (at === 'phone') return show('Phone', () => <PhonePage gateway={gateway} id={id} />)
   if (at === 'vault') return show('Vault', () => <VaultPage gateway={gateway} id={id} list={gatewayVaults(gateway).vault(contact)} />)
   if (at === 'allowed') return openAllowed(gateway, id)
   if (at === 'model' && thread) return openModels(gateway, id, thread)

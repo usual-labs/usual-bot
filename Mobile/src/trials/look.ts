@@ -1,5 +1,5 @@
 /**
- * `usualbottrial://look/<chat>?at=profile&item=12&theme=light`: opens the demo at a place, to take a picture of a
+ * `usualbottrial://look/<chat>?at=profile&item=12&theme=light&down=200`: opens the demo at a place, to take a picture of a
  * screen on a real phone from a Mac, with nothing of yours on it and no finger. Only as the app opens.
  */
 import { Appearance, Linking } from 'react-native'
@@ -7,6 +7,7 @@ import type { AppModel } from '@/model/AppModel'
 import { composerState } from '@/features/composer/composerState'
 import { watch } from '@/model/watch/watch'
 import { scheme } from '../linkText'
+import { pagesOpen } from '../kit/rows'
 import { openNewMessage } from '../list/NewMessage'
 import { openWaiting } from '../list/Waiting'
 import { openChat, whenChatsAreUp } from '../navigation'
@@ -27,9 +28,11 @@ export function look(app: AppModel, { pathname, searchParams }: URL) {
   const at = searchParams.get('at')
   const item = searchParams.get('item')
   const theme = searchParams.get('theme')
+  const down = Number(searchParams.get('down'))
   watch('trial.look', { at: at ?? 'chat' })
   // For this once: nothing keeps it.
   if (theme === 'light' || theme === 'dark') Appearance.setColorScheme(theme)
+  if (down > 0) pagesOpen.at = { x: 0, y: down }
   whenChatsAreUp(() => {
     if (chat) openChat(chat, gateway.contact(chat)?.name ?? '', item === null ? undefined : Number(item))
     // Over the chat, once it's there.
