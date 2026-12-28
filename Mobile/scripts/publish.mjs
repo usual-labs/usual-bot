@@ -61,8 +61,8 @@ function publishFile(path, ext, isCode = false) {
   }
 }
 
-/** What phones are offered now, checked as the app would. `null` before the first version for this install. */
-async function offeredNow() {
+/** One answer to what phones are offered, checked as the app would. `null` before the first version for this install. */
+async function ask() {
   const answer = await fetch(`${origin}/manifest`, { headers: { 'expo-platform': 'ios', 'expo-runtime-version': runtime, 'expo-protocol-version': '1' } })
   if (answer.status === 204) return null
   if (!answer.ok) throw new Error(`${origin} didn’t say what phones have now (${answer.status}), so there’d be no way back from this version. Try again.`)
@@ -87,6 +87,11 @@ function signed(content) {
   const signature = createSign('RSA-SHA256').update(manifest).sign(key, 'base64')
   if (!createVerify('RSA-SHA256').update(manifest).verify(certificate, signature, 'base64')) throw new Error('This key isn’t the one the app trusts (certs/app-updates.pem).')
   return { manifest, signature: `sig="${signature}", keyid="main", alg="rsa-v1_5-sha256"` }
+}
+/** For some seconds after publishing, parts of Cloudflare still answer with the version before: the newest answer counts. */
+async function offeredNow() {
+  const answers = await Promise.all(Array.from({ length: 8 }, ask))
+  return answers.filter((answer) => answer !== null).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
 }
 const filesOf = ({ launchAsset, assets }) => [launchAsset, ...assets].map(({ url }) => basename(url))
 
