@@ -59,7 +59,6 @@ struct VideoStepRecord: Record {
 
 /// One export: reads the video's frames and sound and writes them again, as SDR Rec. 709 at no more
 /// than 30 frames a second. It writes no metadata, so where and when it was taken stay on the phone.
-/// From `HermesKit/Chat/VideoPreparing.swift`, whose tests cover how it ends.
 ///
 /// Every way it ends finishes each track exactly once (`finishAll`), so it always returns. A writer
 /// that fails while no track is being fed calls nothing, so a check runs every second: a writer or

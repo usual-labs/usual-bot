@@ -210,7 +210,7 @@ private final class PictureSaver: NSObject {
   }
 }
 
-/// As `App/ShareSuggestions.swift`: the chat's name, its picture and an ID, never what you wrote.
+/// The Bots you message, in iOS's own share sheet: the chat's name, its picture and an ID, never what you wrote.
 private enum ShareSuggestions {
   static func donate(_ chat: MessagedRecord) {
     let image = chat.picture.flatMap { try? Data(contentsOf: $0) }.map { INImage(imageData: $0) }

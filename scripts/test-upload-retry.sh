@@ -55,7 +55,7 @@ run busy busy ok
 expect "busy twice, then it works: three tries after waiting 1 and 2 minutes" "0 3 60 120 " \
     "$status $(cat "$work/calls") $(cat "$work/slept")"
 expect "says what it waits for and how long" \
-    "App Store Connect is busy updating the app, probably with the version the other platform's upload made. Trying this upload again in 1 minute (try 2 of 5)." \
+    "App Store Connect is busy updating the app. Trying this upload again in 1 minute (try 2 of 5)." \
     "$(grep -m 1 'Trying this upload again' "$work/log")"
 expect "keeps Apple's answer in the log" 2 "$(grep -c 'This resource is currently being updated' "$work/log")"
 

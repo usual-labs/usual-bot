@@ -4,7 +4,7 @@ import UIKit
 
 /// Covers the app while it's locked, and whenever it goes to the background, so the app switcher's
 /// picture shows no chats, lock or not. A window of its own above the app's, so it covers sheets and
-/// alerts too. As `App/LockCover.swift` does it.
+/// alerts too.
 @MainActor
 final class LockCover {
   static let shared = LockCover()

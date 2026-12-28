@@ -195,7 +195,7 @@ private struct Sealed: Decodable {
     }
 }
 
-/// Each gateway's name by its ID, as the app saves them (`GatewayNames` in HermesKit).
+/// Each gateway's name by its ID, as the app saves them.
 private enum GatewayNames {
     static func load() -> [String: String] {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "UsualPushKeychainGroup") as? String else {
@@ -219,8 +219,7 @@ private enum GatewayNames {
 }
 
 /// A chat's notification level and mute, as this device keeps them while its gateway's plugin can't
-/// (`AlertRules` and `ChatAlerts` in HermesKit). Kept in step with them by hand: this extension
-/// doesn't link HermesKit.
+/// (`Web/src/model/notifications`). Kept in step with it by hand: this extension runs none of the app's code.
 private enum Silenced {
     private struct Rules: Decodable {
         let level: String?
@@ -265,7 +264,7 @@ private enum Silenced {
     }
 }
 
-/// The number on the app's icon, as the app last set it (`AppBadge` in HermesKit). A message pushed
+/// The number on the app's icon, as the app last set it. A message pushed
 /// while the app is closed adds one; the app sets its own count again when it's next in front.
 private enum Badge {
     /// Adds one and answers the new count, or `nil` without the app's count to add to.
@@ -294,8 +293,7 @@ private enum Badge {
     }
 }
 
-/// A message as a communication notification, when this device has the Bot's picture. Kept in
-/// step with `NotificationPictures` in HermesKit by hand: this extension doesn't link it.
+/// A message as a communication notification, when this device has the Bot's picture.
 private enum Communication {
     static func apply(
         to content: UNMutableNotificationContent, opened: Sealed,
@@ -424,8 +422,7 @@ private enum Communication {
     }
 }
 
-/// The actions a notification offers, as `NotificationActions` in HermesKit names them (this
-/// extension can't link it): Reply on a message, Allow Once and Deny on an approval, a question's
+/// The actions a notification offers, by the names `NotificationAnswers.swift` registers: Reply on a message, Allow Once and Deny on an approval, a question's
 /// choices and a typed answer. The app registers the fixed categories each launch; a question's
 /// own choices get a category here, as nothing registered them before.
 private enum Answers {

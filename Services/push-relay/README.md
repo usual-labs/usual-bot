@@ -60,8 +60,7 @@ A fork with its own bundle ID needs its own relay, as an APNs key reaches only i
    npx wrangler deploy
    ```
 
-4. Build the app with `USUAL_PUSH = YES` and `USUAL_PUSH_RELAY_URL_YES` set to your relay
-   (`Config/Local.xcconfig.example`).
+4. Build the iPhone app with your relay's address in `Mobile/src/push/push.ts`.
 
 A relay set up before `wake` needs the column added before the Worker that reads it is deployed,
 or sign-ups fail:

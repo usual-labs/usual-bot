@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Usual Bot in the Share menu, as the Mac app's (`ShareView` in UsualUI): you pick a Bot or
+/// Usual Bot in the Share menu: you pick a Bot or
 /// room, the ones you message most first, add a message if you like, and Send. The app sends it,
 /// without coming forward. Before it has left a list of Bots, it opens and asks who it's for.
 struct ShareView: View {

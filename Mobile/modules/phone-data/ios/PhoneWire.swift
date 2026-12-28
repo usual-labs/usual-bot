@@ -1,7 +1,6 @@
 import Foundation
 
-// What `NativePhone` and its parts, the SwiftUI app's files (`scripts/swift.mjs` puts them here), need
-// of the rest of that app. As in HermesKit's `HermesMobile.swift` and `PhoneAccess.swift`.
+// What `NativePhone` and its parts take and answer with.
 
 @MainActor
 public protocol PhoneDevice: AnyObject {

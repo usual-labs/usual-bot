@@ -1,8 +1,7 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// What another app handed over: text, web links and files, and what couldn't be taken, as the Mac
-/// app sorts them (`SharedContent` in Packages/HermesKit, `ShareLoader` in UsualUI).
+/// What another app handed over: text, web links and files, and what couldn't be taken.
 struct SharedContent: Sendable {
     /// The folder the app takes it from: its files are copied straight in, as they can be 50 MB.
     let folder: URL

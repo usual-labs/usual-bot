@@ -2,7 +2,7 @@ import AppIntents
 import ExtensionFoundation
 import Foundation
 
-/// Usual Bot's actions in Shortcuts and Siri, the Mac app's own (App/Shortcuts). Electron has
+/// Usual Bot's actions in Shortcuts and Siri. Electron has
 /// no App Intents, so they're in an extension: it asks you, and the app does it (`Asks`).
 @main struct ShortcutsExtension: AppIntentsExtension {}
 

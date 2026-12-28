@@ -56,7 +56,7 @@ class PushTraceTests(unittest.TestCase):
         self.assertLessEqual(sealed["sent_at"], round(time.time(), 3))
 
     def test_tags_match_the_apps(self):
-        # `Trace.tag("ada")` in HermesKit gives the same, so the logs line up.
+        # The apps give the same, so the logs line up.
         self.assertEqual(push.tag("ada"), "fdee430d")
 
 

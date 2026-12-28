@@ -33,7 +33,7 @@ upload_retrying() {
         case "$retry_waits" in *' '*) retry_waits=${retry_waits#* } ;; *) retry_waits="" ;; esac
         retry_try=$((retry_try + 1))
         retry_total=$((retry_total + retry_wait))
-        echo "App Store Connect is busy updating the app, probably with the version the other platform's upload made. Trying this upload again in $(retry_duration "$retry_wait") (try $retry_try of $retry_tries)."
+        echo "App Store Connect is busy updating the app. Trying this upload again in $(retry_duration "$retry_wait") (try $retry_try of $retry_tries)."
         ${UPLOAD_RETRY_SLEEP:-sleep} "$retry_wait"
     done
     rm -f "$retry_log" "$retry_log.status"

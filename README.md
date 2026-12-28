@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="App/Assets.xcassets/AppIcon.appiconset/icon-256.png" width="128" height="128" alt="The Usual Bot icon: the Hermes doodle with headphones">
+  <img src="Web/artwork/app-icon/icon-256.png" width="128" height="128" alt="The Usual Bot icon: the Hermes doodle with headphones">
 </p>
 
 <h1 align="center">Usual Bot</h1>

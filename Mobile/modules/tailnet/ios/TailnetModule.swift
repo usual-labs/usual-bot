@@ -8,7 +8,6 @@ import WebKit
 public final class TailnetModule: Module, @unchecked Sendable {
   private lazy var tailnet = Tailnet(
     directory: .applicationSupportDirectory.appending(path: "Tailscale", directoryHint: .isDirectory),
-    // Beside the real app's `usual-bot-iphone`: each is a device of its own on the tailnet.
     hostName: "usual-bot-iphone", logFile: .cachesDirectory.appending(path: "tailscale.log"))
   private var listener: Task<Void, Never>?
   private let sockets = Sockets()

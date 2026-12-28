@@ -2,9 +2,8 @@
  * Settings › General › Push to Talk, the key, who hears you, and whether the reply is read aloud. It needs
  * a keyboard, so a phone has none.
  *
- * The Mac app hears the key in any app once Input Monitoring is on, as the Mac app does. A page
- * in a browser hears it only while it's in front, so there it says that instead, and with nobody
- * picked it talks to the chat on screen, as a browser has no Quick Message.
+ * The Mac app hears the key in any app once Input Monitoring is on. A page in a browser, which is only for
+ * developing, hears it while it's in front.
  */
 import type { DesktopTalkKey, DesktopTalkStatus, DesktopMac } from '@shared/desktopMac'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'

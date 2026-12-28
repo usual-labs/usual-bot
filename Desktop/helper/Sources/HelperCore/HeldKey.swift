@@ -1,4 +1,4 @@
-/// Push to talk's key, and what each event says about it: the rules of App/macOS/HoldKey.swift,
+/// Push to talk's key, and what each event says about it,
 /// without the event tap, so they can be tested.
 public struct HeldKey: Sendable {
     public enum Key: String, CaseIterable, Sendable {

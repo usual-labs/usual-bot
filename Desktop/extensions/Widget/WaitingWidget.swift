@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-/// "Waiting on you", the Mac app's widget (Widgets/GlanceWidget.swift): which Bots and rooms wait on
+/// "Waiting on you", the widget: which Bots and rooms wait on
 /// you, then which are working, as the app last wrote it. The app has it drawn again when that
 /// changes (`reloadWidgets` in Desktop/helper); it also looks by itself now and then, in case macOS
 /// doesn't take that from the helper.
