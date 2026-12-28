@@ -62,4 +62,23 @@ describe('a table’s card', () => {
     await press('Close', dialog()!)
     expect(dialog()).toBeNull()
   })
+
+  it('fades out before it goes, and opens again', async () => {
+    // jsdom runs no animation: name one, as the stylesheet does, and end it by hand.
+    const real = window.getComputedStyle.bind(window)
+    const named = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+      const styles = real(element, pseudo)
+      return new Proxy(styles, { get: (_, key) => (key === 'animationName' ? ((element as HTMLElement).dataset.state === 'closed' ? 'exit' : 'enter') : Reflect.get(styles, key)) })
+    })
+    await press('Expand')
+    await press('Close', dialog()!)
+    expect(dialog()?.getAttribute('data-state')).toBe('closed')
+    const ended = (element: Element) => element.dispatchEvent(Object.assign(new Event('animationend', { bubbles: true }), { animationName: 'exit' }))
+    await act(async () => document.querySelectorAll('[data-state=closed]').forEach(ended))
+    await act(async () => new Promise((done) => setTimeout(done, 5)))
+    expect(dialog()).toBeNull()
+    named.mockRestore()
+    await press('Expand')
+    expect(dialog()?.getAttribute('data-state')).toBe('open')
+  })
 })

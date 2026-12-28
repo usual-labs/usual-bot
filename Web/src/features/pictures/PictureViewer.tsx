@@ -27,6 +27,7 @@ import {
   useState,
 } from "react";
 import { announce } from "@/components/announce";
+import { useDismissal } from "@/components/dismissal";
 import type { MenuEntry } from "@/components/menu";
 import {
   Dialog,
@@ -155,6 +156,7 @@ export function PictureViewer({
   showing: PictureShowing;
   close: () => void;
 }) {
+  const { dismiss, dialog, content } = useDismissal(close);
   const source = useMediaSource();
   const navigation = useShellNavigation();
   const { isPhone } = useShell();
@@ -340,8 +342,9 @@ export function PictureViewer({
   const hidesBars = isPhone && (isZoomed(zoom) || pulling);
 
   return (
-    <Dialog open onOpenChange={(open) => !open && close()}>
+    <Dialog {...dialog}>
       <DialogContent
+        {...content}
         fillsWindow
         showCloseButton={false}
         onKeyDown={onKeyDown}
@@ -356,7 +359,7 @@ export function PictureViewer({
             setZoom={setZoom}
             onBlob={setBlob}
             step={step}
-            close={close}
+            close={dismiss}
             label={spokenPicture(picture, index, pictures.length, chatName)}
             menu={menu}
             neighbours={

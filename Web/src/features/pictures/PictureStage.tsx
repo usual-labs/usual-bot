@@ -194,6 +194,14 @@ export function PictureStage({
       x: event.clientX - gesture.current.startX,
       y: event.clientY - gesture.current.startY,
     };
+    // It fades from where it was pulled to.
+    if (
+      event.pointerType !== "mouse" &&
+      !isZoomed(zoom) &&
+      moved.y > 120 &&
+      moved.y >= Math.abs(moved.x)
+    )
+      return close();
     setDrag({ x: 0, y: 0 });
     onPull(false);
     if (
@@ -221,7 +229,6 @@ export function PictureStage({
     } else if (event.pointerType !== "mouse") {
       if (Math.abs(moved.x) > Math.abs(moved.y) && Math.abs(moved.x) > 60)
         step(moved.x < 0 ? 1 : -1);
-      else if (moved.y > 120) close();
     }
     // A finger's double tap; a mouse's double click is `onDoubleClick`.
     if (event.pointerType !== "mouse" && Math.hypot(moved.x, moved.y) < 10) {

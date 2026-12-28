@@ -7,6 +7,7 @@
  */
 import { MapPin, PenLine, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useDismissal } from '@/components/dismissal'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -37,6 +38,7 @@ export function MarkupDialog({
   onClose: () => void
   done: (marked: Attachment | null, markup: Markup) => void
 }) {
+  const { dismiss, dialog, content } = useDismissal(onClose)
   const [markup, setMarkup] = useState(before)
   const [picture, setPicture] = useState<ImageBitmap | null>(null)
   const [failed, setFailed] = useState(false)
@@ -106,12 +108,12 @@ export function MarkupDialog({
     // Nothing marked: the picture as it was, and no notes.
     if (markup.isEmpty) {
       done(null, markup)
-      return onClose()
+      return dismiss()
     }
     const rendered = await renderMarkup(picture, markup, original.name)
     if (!rendered) return setRenderFailed(true)
     done({ id: original.id, name: rendered.name, data: rendered.data, notes: markup.notes }, markup)
-    onClose()
+    dismiss()
   }
 
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -123,8 +125,8 @@ export function MarkupDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent onKeyDown={onKeyDown} className="flex h-[min(760px,calc(100%-32px))] flex-col gap-3 bg-floating shadow-float sm:max-w-3xl">
+    <Dialog {...dialog}>
+      <DialogContent {...content} onKeyDown={onKeyDown} className="flex h-[min(760px,calc(100%-32px))] flex-col gap-3 bg-floating shadow-float sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Mark Up</DialogTitle>
           <DialogDescription>
@@ -221,7 +223,7 @@ export function MarkupDialog({
           </ol>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={dismiss}>
             Cancel
           </Button>
           <Button disabled={!picture} onClick={() => void finish()}>

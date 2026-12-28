@@ -6,6 +6,7 @@
  */
 import { Check, Copy, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useDismissal } from '@/components/dismissal'
 import { ContextMenuEntries, separator } from '@/components/menu'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -15,6 +16,7 @@ import type { ShownTable } from '@/features/thread/ReplyTable'
 import { tableZoomHome, tableZooms } from '@/features/thread/tableTools'
 
 export function TableViewer({ table, close }: { table: ShownTable; close: () => void }) {
+  const { dismiss, dialog, content } = useDismissal(close)
   const [level, setLevel] = useState<number>(tableZoomHome)
   const press = useRef({ at: 0, x: 0, y: 0, beside: false })
   const quietSince = useRef(performance.now())
@@ -39,8 +41,9 @@ export function TableViewer({ table, close }: { table: ShownTable; close: () => 
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && close()}>
+    <Dialog {...dialog}>
       <DialogContent
+        {...content}
         fillsWindow
         showCloseButton={false}
         onKeyDown={onKeyDown}
@@ -51,7 +54,7 @@ export function TableViewer({ table, close }: { table: ShownTable; close: () => 
         onPointerDown={(event) => (press.current = { at: performance.now(), x: event.clientX, y: event.clientY, beside: event.target === event.currentTarget })}
         onPointerUp={(event) => {
           const { at, x, y, beside } = press.current
-          if (clickCloses({ beside: beside && event.target === event.currentTarget, zoomed: false, moved: { x: event.clientX - x, y: event.clientY - y }, pressedAt: at, quietSince: quietSince.current })) close()
+          if (clickCloses({ beside: beside && event.target === event.currentTarget, zoomed: false, moved: { x: event.clientX - x, y: event.clientY - y }, pressedAt: at, quietSince: quietSince.current })) dismiss()
         }}
         className="top-0 left-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-black/90 p-0 shadow-none sm:max-w-none wide:px-[34px] wide:pb-2 phone:bg-bubble"
       >

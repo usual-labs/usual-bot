@@ -6,6 +6,7 @@
 import { File as FileIcon, Search } from 'lucide-react'
 import { useState } from 'react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
+import { useDismissal } from '@/components/dismissal'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { attachmentsFrom } from '@/features/composer/attachments'
@@ -41,6 +42,7 @@ export function SendToSheet({
   open: (id: string) => void
   close: () => void
 }) {
+  const { dialog, content } = useDismissal(close)
   useModel(gateway)
   const [query, setQuery] = useState('')
   const [problem, setProblem] = useState<string | null>(why)
@@ -55,8 +57,8 @@ export function SendToSheet({
     })
   }
   return (
-    <Dialog open onOpenChange={(isOpen) => !isOpen && close()}>
-      <DialogContent className="flex max-h-[min(600px,calc(100%-48px))] flex-col bg-floating shadow-float sm:max-w-[480px]">
+    <Dialog {...dialog}>
+      <DialogContent {...content} className="flex max-h-[min(600px,calc(100%-48px))] flex-col bg-floating shadow-float sm:max-w-[480px]">
         <DialogHeader>
           <DialogTitle>{item ? 'Send to' : 'New message'}</DialogTitle>
           <DialogDescription>{item ? 'It goes into the chat’s message box, for you to read and send.' : 'Choose who to write to.'}</DialogDescription>

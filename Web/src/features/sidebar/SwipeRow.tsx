@@ -9,6 +9,7 @@ import type { LucideIcon } from 'lucide-react'
 import { EyeOff, Mail, MailOpen, Moon, Pin, PinOff, Sunrise } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
+import { useDismissal } from '@/components/dismissal'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import type { ShellUI } from '@/features/shell/ShellContext'
@@ -86,9 +87,10 @@ export function rowSwipes(gateway: GatewayModel, contact: Contact, shell: Pick<S
 
 /** Snooze's lengths, asked for after a swipe (`snoozeDialog`). */
 function SnoozeDialog({ gateway, contact, close }: { gateway: GatewayModel; contact: Contact; close: () => void }) {
+  const { dismiss, dialog, content } = useDismissal(close)
   return (
-    <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent className="bg-floating shadow-float sm:max-w-sm">
+    <Dialog {...dialog}>
+      <DialogContent {...content} className="bg-floating shadow-float sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Snooze {contact.name}</DialogTitle>
           <DialogDescription>It leaves the list until then, or until it needs you. {isDesktop ? 'Snoozes stay on this Mac.' : 'Snoozes stay in this browser.'}</DialogDescription>
@@ -101,7 +103,7 @@ function SnoozeDialog({ gateway, contact, close }: { gateway: GatewayModel; cont
               onClick={() => {
                 snoozesOf(gateway).snooze(contact.id, length)
                 announce(`${contact.name} snoozed ${snoozedUntilWords(snoozeEnd(length, Date.now()))}`)
-                close()
+                dismiss()
               }}
             >
               {snoozeChoice(length)}

@@ -7,6 +7,7 @@
 import { CircleCheck, Hand } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
+import { useDismissal } from '@/components/dismissal'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -86,6 +87,7 @@ export function WaitingEntryRow({ gateway, layout, openChat }: { gateway: Gatewa
 
 /** Every row, approvals answered in place. */
 export function WaitingSheet({ gateway, openChat, close }: { gateway: GatewayModel; openChat: (id: string) => void; close: () => void }) {
+  const { dialog, content } = useDismissal(close)
   const advanced = useChatPreferences().advancedView
   const rows = useWaitingRows(gateway, advanced)
   const online = gateway.isDemo || gateway.onlineLink !== null
@@ -94,8 +96,8 @@ export function WaitingSheet({ gateway, openChat, close }: { gateway: GatewayMod
     openChat(id)
   }
   return (
-    <Dialog open onOpenChange={(isOpen) => !isOpen && close()}>
-      <DialogContent className="flex max-h-[min(560px,calc(100%-48px))] flex-col bg-floating shadow-float sm:max-w-[600px]">
+    <Dialog {...dialog}>
+      <DialogContent {...content} className="flex max-h-[min(560px,calc(100%-48px))] flex-col bg-floating shadow-float sm:max-w-[600px]">
         <DialogHeader>
           <DialogTitle>Waiting on you</DialogTitle>
         </DialogHeader>

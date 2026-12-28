@@ -12,6 +12,7 @@
 import { ArrowUpRight, Copy, Download, Eye, LibraryBig, LoaderCircle, MessageSquareText, Share, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
+import { useDismissal } from '@/components/dismissal'
 import { IconButton, type IconButtonLook } from '@/components/IconButton'
 import type { MenuEntry } from '@/components/menu'
 import { Button } from '@/components/ui/button'
@@ -58,6 +59,7 @@ export function LibraryButton({ gateway, look = 'round', size = 36 }: { gateway:
 type KindFilter = LibraryKind | 'all'
 
 function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => void }) {
+  const { dismiss, dialog, content } = useDismissal(close)
   useModel(gateway)
   const navigation = useShellNavigation()
   const [kind, setKind] = useState<KindFilter>('all')
@@ -155,15 +157,16 @@ function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => v
   }
 
   return (
-    <Dialog open onOpenChange={(next) => !next && close()}>
+    <Dialog {...dialog}>
       <DialogContent
+        {...content}
         showCloseButton={false}
         className="flex h-[min(600px,calc(100dvh-2rem))] flex-col gap-0 overflow-hidden rounded-card bg-floating p-0 shadow-float sm:max-w-[620px] max-sm:h-[100dvh] max-sm:max-w-none max-sm:rounded-none"
       >
         <header className="flex items-center gap-2 border-b border-border px-4 py-3">
           <DialogTitle className="flex-1 text-[15px] font-semibold text-ink">Library</DialogTitle>
           <DialogDescription className="sr-only">Files, images and links from your chats and rooms</DialogDescription>
-          <Button type="button" size="sm" onClick={close}>
+          <Button type="button" size="sm" onClick={dismiss}>
             Done
           </Button>
         </header>

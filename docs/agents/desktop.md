@@ -294,7 +294,7 @@ window, the Share sheet or the widget drawn. Unknown until someone uses it:
   and alerts.
 - **The hardened runtime** in Chromium, and Squirrel's restart.
 
-**Memory goes over its limit while scrolling far back, and as a picture opens.** The trial allows 700 MB. Over two days on a
+**Memory goes over its limit while scrolling far back.** The trial allows 700 MB. Over two days on a
 5K screen half the time in front it took under 620 MB, and behind about 510; eight hours open overnight added nothing.
 Scrolling back through chats with many pictures took it to 2.0 GB. What it was, by `footprint` and `vmmap` on the running app:
 
@@ -304,7 +304,10 @@ Scrolling back through chats with many pictures took it to 2.0 GB. What it was, 
   `createImageBitmap`'s own resizing isn't kept: eight 5K pictures left a page at 60 MB in place of 535.
 - **A window-sized dialog that grows as it opens.** The picture viewer went from 95% to 100%, and each step drew
   the whole window anew at 54 MB: 700 MB more for a few seconds. Those dialogs only fade now (`fillsWindow` in
-  `dialog.tsx`). **That one hasn't been measured since.**
+  `dialog.tsx`), and opening a picture or a table adds 170 to 290 MB.
+
+**Never run `vmmap` on an app someone is using**: it pauses the process for a second or two, and clicks wait that long.
+`footprint` doesn't.
 
 `--force-gpu-mem-available-mb` isn't the way: at 256 MB a page the peaks stayed as high, and at 162 most of the window stayed
 blank. The log's `memory_mb` is Activity Monitor's Memory, which the helper reads, because Electron's own `workingSetSize`
