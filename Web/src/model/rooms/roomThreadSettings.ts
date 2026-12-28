@@ -83,7 +83,7 @@ export abstract class RoomThreadSettings extends Observable {
       .then(() => this.sync())
   }
 
-  /** Leaves a paused discussion where it stopped. Nothing is told to the gateway: the offer only goes from this browser, until the page next loads. */
+  /** Leaves a paused discussion where it stopped. Nothing is told to the gateway: the offer only goes from this app, until the page next loads. */
   leavePaused(pause: PausedDiscussion) {
     this.answeredPauses.add(pause.id)
     this.update()

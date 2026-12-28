@@ -1,6 +1,6 @@
 /**
  * The wide page's sidebar foot. The connection in a capsule, which opens a menu, and a round button listing
- * what needs you, with its count. The rail keeps only the round button. Usual Bot Desktop's menu bar has
+ * what needs you, with its count. The rail keeps only the round button. The Mac app's menu bar has
  * Library and Plugins; a browser has none, so its menu has them too.
  */
 import { AlertTriangle, CircleArrowDown, Clock, Copy, Globe, LibraryBig, ListChecks, type LucideIcon, MessageSquareWarning, Puzzle, RotateCw, Server, Settings } from 'lucide-react'
@@ -19,7 +19,7 @@ import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
 import { gatewayName, linkDotClass, NewsDot } from '@/features/sidebar/GatewayStatusButton'
 import { linkStatusText } from '@/gateway/linkStatus'
-import { isDesktop } from '@/lib/desktop'
+import { desktop } from '@/lib/desktop'
 import { cn } from '@/lib/utils'
 import type { AppModel } from '@/model/AppModel'
 import { type GatewayCheckup, gatewayCheckup } from '@/model/checkup/GatewayCheckup'
@@ -121,7 +121,7 @@ function ConnectionCapsule({ app, gateway }: { app: AppModel; gateway: GatewayMo
           </Row>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        {!isDesktop && (
+        {!desktop && (
           <>
             <DropdownMenuItem className={rowLook} onSelect={() => openLibrary(shell, gateway)}>
               <Row icon={LibraryBig} detail={keys('library')}>
@@ -134,7 +134,7 @@ function ConnectionCapsule({ app, gateway }: { app: AppModel; gateway: GatewayMo
           </>
         )}
         <DropdownMenuItem className={rowLook} aria-label="Routines" aria-description={unread > 0 ? `${unread} unread in the Inbox` : undefined} onSelect={() => navigation.openRoutines()}>
-          <Row icon={Clock} detail={isDesktop && keys('routines')}>
+          <Row icon={Clock} detail={desktop && keys('routines')}>
             Routines
             <Unread count={unread} className="ml-1.5" />
           </Row>

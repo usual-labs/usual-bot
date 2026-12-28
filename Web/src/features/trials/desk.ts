@@ -1,5 +1,5 @@
 /**
- * How Usual Bot Desktop's other windows (Trials, the ⌥Space panel, push to talk's pill) talk with
+ * How the Mac app's other windows (Trials, the ⌥Space panel, push to talk's pill) talk with
  * the main one. The main window's page has the one connection to the gateway and the one record of
  * the trials; the others show what it tells them and ask it to do things. They're all pages of one
  * address, so a `BroadcastChannel` reaches them without the app in between.

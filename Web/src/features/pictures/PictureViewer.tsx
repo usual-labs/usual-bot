@@ -200,7 +200,7 @@ export function PictureViewer({
       tell(
         copied
           ? "Copied"
-          : "Couldn’t copy the picture. Your browser didn’t allow it.",
+          : "Couldn’t copy the picture.",
       ),
     );
   };
@@ -368,7 +368,7 @@ export function PictureViewer({
             onPull={setPulling}
           />
         </MediaContext.Provider>
-        {/* Clear of Usual Bot Desktop's traffic lights: beside them, or below them on the phone's layout. */}
+        {/* Clear of the Mac app's traffic lights: beside them, or below them on the phone's layout. */}
         <div
           className={cn(
             "desktop-lights-row desktop-lights-below desktop-drag pointer-events-none absolute inset-x-0 top-0 flex items-center gap-3 bg-gradient-to-b from-black/55 to-transparent px-4 pt-3 pb-5 transition-opacity duration-150",

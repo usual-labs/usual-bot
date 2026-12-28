@@ -1,6 +1,6 @@
 /**
  * The page's lines to the app's log on disk (Desktop/src/watch), and, in the main window, the
- * app's own lines back, so a running trial measures both. Only in Usual Bot Desktop.
+ * app's own lines back, so a running trial measures both. Only in the Mac app.
  */
 import type { DesktopLogLine, DesktopTrials } from '@shared/desktopTrials'
 import { onWatch, watch } from '@/model/watch/watch'

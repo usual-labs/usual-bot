@@ -70,7 +70,7 @@ export class LiveCall extends Observable implements CallEngine {
     if (this.phase.kind !== 'starting') return
     const unavailable = microphoneUnavailable()
     if (unavailable) return this.setPhase({ kind: 'failed', message: unavailable })
-    if (typeof RTCPeerConnection === 'undefined') return this.setPhase({ kind: 'failed', message: 'This browser can’t make GPT-Live calls. Choose Gateway in call settings.' })
+    if (typeof RTCPeerConnection === 'undefined') return this.setPhase({ kind: 'failed', message: 'Usual Bot can’t make GPT-Live calls here. Choose Gateway in call settings.' })
     let offer: string
     try {
       offer = await this.media.offer()

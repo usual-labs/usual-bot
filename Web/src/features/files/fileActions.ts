@@ -1,11 +1,11 @@
 /**
- * What a file you're looking at can be handed to. Usual Bot Desktop has the Mac's Share menu and Preview; a
+ * What a file you're looking at can be handed to. The Mac app has the Mac's Share menu and Preview; a
  * browser shares where it can, and downloads.
  */
-import { desktop, isDesktop } from '@/lib/desktop'
+import { desktop } from '@/lib/desktop'
 
 /** What putting a file on this device is called: the app asks where. */
-export const saveAsLabel = isDesktop ? 'Save As' : 'Download'
+export const saveAsLabel = 'Save As'
 
 export function saveFile(blob: Blob, name: string) {
   const link = document.createElement('a')

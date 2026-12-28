@@ -1,13 +1,7 @@
 /**
- * Answering a Bot from its notification, without opening the chat. Allow once and Don't allow on an
- * approval, and a question's choices, as the notification's buttons where the browser has them
- * (`Notification.maxActions`: Chromium shows 2, Safari and Firefox none). sw.js offers them and hands the
- * one you pick to a tab of this site, opening one if none is; the tab answers in the chat, as the card
- * there would.
- *
- * Browsers have no typed reply on a notification (nothing like the apps' text field), so there Reply
- * on a message and a question's typed answer open the chat instead. Usual Bot Desktop's have one, and
- * the phone's (`Mobile/src/work.ts`, `answers.ts`).
+ * Answering a Bot from its notification, without opening the chat: Allow Once and Don't Allow on an
+ * approval, a question's choices as buttons, and a field for a typed answer or a reply. The answer goes in
+ * the chat, as the card there would send it.
  *
  * A request the chat doesn't show is never answered: the gateway settles a request on any answer,
  * for every app (canonical-protocol.md › Never answer a request the app doesn't show).
@@ -18,7 +12,7 @@ import type { ApprovalChoice } from '@/model/chat/prompts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 
-/** What a notification can answer, as the plugin's push carries it (`ask`) and the page's own alerts set it. */
+/** What a notification can answer, as the plugin's push carries it (`ask`) and the app's own alerts set it. */
 export type NotificationAsk = { kind: 'approval'; allows_once: boolean } | { kind: 'question'; choices: string[] }
 
 /** What you picked on a notification. */
@@ -34,7 +28,7 @@ export type NotificationResponse =
 
 export type NotificationOutcome = { kind: 'done' } | { kind: 'settled' } | { kind: 'failed'; reason: string }
 
-/** A question's choices show as buttons only when there are this many or fewer, each cut to `maxChoiceLength`. sw.js has the same. */
+/** A question's choices show as buttons only when there are this many or fewer, each cut to `maxChoiceLength`. */
 export const maxChoices = 4
 export const maxChoiceLength = 40
 
@@ -45,12 +39,6 @@ const questionChanged = failed('The question changed. Open the chat to answer it
 /** The choices a question can show as buttons: none when they don't fit or several may be picked. */
 export function buttons(choices: string[], allowsMultiple: boolean): string[] {
   return !allowsMultiple && choices.length >= 1 && choices.length <= maxChoices ? choices : []
-}
-
-/** How many buttons this browser's notifications show: Chromium 2, Safari and Firefox none. */
-export function maxActions(): number {
-  const max = typeof Notification === 'undefined' ? 0 : (Notification as unknown as { maxActions?: number }).maxActions
-  return typeof max === 'number' && max > 0 ? max : 0
 }
 
 /** A choice as its button shows it: one line, cut with "…" when long. */
@@ -65,8 +53,7 @@ export interface NotificationAction {
 }
 
 /**
- * The buttons a notification asking `ask` shows, for the page's own notifications (sw.js's
- * `actionsFor` for pushed ones): Allow once and Don't allow, or a question's choices. A question
+ * The buttons a notification asking `ask` shows: Allow Once and Don't Allow, or a question's choices. A question
  * shows all its choices or none, so a button never hides that there were others.
  */
 export function actionsFor(ask: NotificationAsk | null, max: number): NotificationAction[] {
@@ -79,7 +66,7 @@ export function actionsFor(ask: NotificationAsk | null, max: number): Notificati
   return ask.choices.map((choice, index) => ({ action: `choice.${index}`, title: choiceTitle(choice) }))
 }
 
-/** What the page's own notification about request `id` in `thread` can answer, or `null` (a secret, several questions). */
+/** What the app's own notification about request `id` in `thread` can answer, or `null` (a secret, several questions). */
 export function askFor(thread: ChatThread, id: string): NotificationAsk | null {
   const approval = thread.approvals.find((item) => item.id === id)
   if (approval) return { kind: 'approval', allows_once: approval.choices.includes('once') }
@@ -89,7 +76,7 @@ export function askFor(thread: ChatThread, id: string): NotificationAsk | null {
   return { kind: 'question', choices: buttons(question.choices, question.allowsMultiple) }
 }
 
-/** A response as sw.js passes it on, checked: it crossed from another context. */
+/** A response from what shows the notification, checked: it crossed from another process. */
 export function parseResponse(value: unknown): NotificationResponse | null {
   if (!value || typeof value !== 'object') return null
   const fields = value as Record<string, unknown>
@@ -112,7 +99,7 @@ export function typedAnswer(kind: string, ask: NotificationAsk | null): TypedAns
   return kind === 'message' ? 'reply' : ask?.kind === 'question' ? 'answer' : null
 }
 
-/** What was picked or typed on the app's notification carrying `data` (sw.js's `responseFor` for a browser's). */
+/** What was picked or typed on the app's notification carrying `data`. */
 export function responseOn(data: { prompt?: string | null; ask?: NotificationAsk | null }, picked: { action?: string; text?: string }): NotificationResponse | null {
   const { prompt, ask } = data
   if (picked.text !== undefined) return parseResponse(ask?.kind === 'question' ? { kind: 'answer', prompt, text: picked.text } : { kind: 'reply', text: picked.text })
@@ -156,7 +143,7 @@ export function answerInThread(thread: ChatThread, response: Exclude<Notificatio
   return { kind: 'done' }
 }
 
-/** Why a notification from `gatewayId` can't be answered in this tab, or `null` when it can. Answering on another gateway would switch the tab to it, which you didn't ask for. */
+/** Why a notification from `gatewayId` can't be answered now, or `null` when it can. Answering on another gateway would switch the app to it, which you didn't ask for. */
 export function notAnswerable(app: Pick<AppModel, 'active' | 'gateways' | 'signedIn' | 'isDemo'>, gatewayId: string | null): string | null {
   if (gatewayId !== null) {
     if (!app.isDemo && !app.signedIn.some((gateway) => gateway.id === gatewayId)) return 'You’ve signed out of the gateway it’s from.'
@@ -208,7 +195,7 @@ async function replyInRoom(room: RoomThread, text: string, deadline: number): Pr
 /** A reply that never reached the chat waits in its message box, so it isn't lost. */
 function keepUnsent(model: GatewayModel, chat: string, text: string) {
   model.drafts.append(chat, text)
-  // Now: the page may go away before a later write.
+  // Now: the app may go away before a later write.
   model.drafts.save()
 }
 
@@ -248,7 +235,7 @@ export async function answerWhenLoaded(model: GatewayModel, chat: string, respon
   return failed(`${late} Your message is in the chat’s message box.`)
 }
 
-/** What the tab says about how an answer went, as a notification that opens the chat; `null` when it went. */
+/** What the app says about how an answer went, as a notification that opens the chat; `null` when it went. */
 export function outcomeWords(outcome: NotificationOutcome, name: string | null, isReply = false): { title: string; body: string } | null {
   if (outcome.kind === 'done') return null
   if (outcome.kind === 'settled') {
@@ -258,24 +245,4 @@ export function outcomeWords(outcome: NotificationOutcome, name: string | null, 
     }
   }
   return { title: `Your ${isReply ? 'message' : 'answer'} to ${name ?? 'the Bot'} didn’t send`, body: outcome.reason }
-}
-
-/** An answer sw.js kept for a tab it opened, read once (`usualbot-state` cache). */
-export interface PendingAnswer {
-  gateway: string | null
-  chat: string
-  response: NotificationResponse
-  /** When it was picked; an old one is dropped. */
-  at: number
-}
-
-/** How long an answer waits for the tab sw.js opened. */
-export const pendingAnswerMs = 60_000
-
-export function parsePendingAnswer(value: unknown, now = Date.now()): PendingAnswer | null {
-  if (!value || typeof value !== 'object') return null
-  const fields = value as Record<string, unknown>
-  const response = parseResponse(fields.response)
-  if (!response || typeof fields.chat !== 'string' || typeof fields.at !== 'number' || now - fields.at > pendingAnswerMs || fields.at > now + 5_000) return null
-  return { gateway: typeof fields.gateway === 'string' ? fields.gateway : null, chat: fields.chat, response, at: fields.at }
 }

@@ -6,7 +6,7 @@
  * address says which chat is open (`routes.ts`); this file draws it and owns the keys.
  */
 import { useChatPreferences } from '@/features/settings/chatPreferences'
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { AskHermesHost } from '@/features/askHermes/AskHermesSheet'
@@ -23,14 +23,12 @@ import { ShellProvider, useShellState } from '@/features/shell/ShellContext'
 import { ShortcutsSheet } from '@/features/shell/ShortcutsSheet'
 import { usePanelWidths } from '@/features/shell/SidePanel'
 import { useMenuCommands } from '@/features/shell/menuCommands'
-import { UpdateWatch } from '@/features/shell/updates'
-import { useDesktopCommands, useOptionHeld, useShortcut, useShortcutListener, useTypingFocus } from '@/features/shell/useShortcuts'
+import { useDesktopCommands, useCommandHeld, useShortcut, useShortcutListener, useTypingFocus } from '@/features/shell/useShortcuts'
 import { BotEditorHost } from '@/features/profile/BotEditing'
 import { openLibrary } from '@/features/library/LibraryView'
 import { NewBotDialog } from '@/features/profile/NewBotDialog'
 import { NotificationHost } from '@/features/notifications/NotificationHost'
 import { KeptPluginNote } from '@/features/shell/KeptPluginNote'
-import { AppEntries } from '@/features/installed/AppEntries'
 import { currentCall } from '@/features/voice/currentCall'
 import { PushToTalkHost } from '@/features/voice/PushToTalkPill'
 import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
@@ -77,14 +75,9 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   const location = useLocation()
   const isPhone = useIsPhone()
   const navigation = useShellNavigation()
-  const [watch] = useState(() => new UpdateWatch(app.info))
   const panels = usePanelWidths()
 
   useRouteSync({ app, gateway, route, isPhone })
-  useEffect(() => {
-    watch.start()
-    return () => watch.stop()
-  }, [watch])
 
   // The app lock covers the page: nothing beneath it counts as read.
   useEffect(() => {
@@ -114,10 +107,10 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
     [unreadOnly, sections, gateway.sidebarContacts, gateway.blocks, openChat]
   )
   const order = useMemo(() => sidebarOrder(listed, (id) => sections.isFolded(id), size.isRail).map((contact) => contact.id), [listed, sections, size.isRail])
-  const optionHeld = useOptionHeld()
+  const commandHeld = useCommandHeld()
   const { advancedView } = useChatPreferences()
   const chatNumbers = useMemo(() => numberedChats(order), [order])
-  const numbers = optionHeld && !isPhone ? chatNumbers : noNumbers
+  const numbers = commandHeld && !isPhone ? chatNumbers : noNumbers
   const numberKey = numberKeyLabel()
   const bots = gateway.contacts.filter((contact) => contact.kind === 'agent').length + gateway.hiddenBots.length
   const openIsBot = openChat !== null && gateway.contact(openChat)?.kind === 'agent'
@@ -135,7 +128,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   useShortcut('terminal', () => shell.setTerminalShown(!shell.terminalShown), openIsBot && !isPhone && advancedView)
   useShortcut('toggleSidebar', () => shell.toggleSidebar(), !isPhone)
   useShortcut('routines', () => navigation.openRoutines())
-  // File ▸ Open in New Window: a key in Usual Bot Desktop only (keyboard.ts).
+  // File ▸ Open in New Window: a key in the Mac app only (keyboard.ts).
   useShortcut('openInNewWindow', () => openChat !== null && openChatWindow(gateway.id, openChat), openChat !== null && !isPhone)
   // With no chat open, Find is Search (⌘K).
   useShortcut('findInChat', () => shell.setPalette(true), openChat === null)
@@ -190,17 +183,17 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
               {routines}
             </div>
           ) : (
-            <PhoneList gateway={gateway} watch={watch} selected={null} />
+            <PhoneList gateway={gateway} selected={null} />
           )}
         </div>
       ) : (
         <div className="flex h-full w-full overflow-hidden bg-window">
-          <Sidebar app={app} gateway={gateway} watch={watch} size={size} selected={contactId} numbers={numbers} numberKey={numberKey} />
+          <Sidebar app={app} gateway={gateway} size={size} selected={contactId} numbers={numbers} numberKey={numberKey} />
           {chat ?? routines ?? <NoChat gateway={gateway} />}
         </div>
       )}
       <ShellOverlays route={route} gatewayId={gateway.id} />
-      {/* The Go menu's numbers: the palette always shows which ⌥ (⌘ in Usual Bot Desktop) number opens a chat. */}
+      {/* The Go menu's numbers: the palette always shows which ⌥ (⌘ in the Mac app) number opens a chat. */}
       <CommandPalette app={app} gateway={gateway} numbers={chatNumbers} />
       <ShortcutsSheet />
       <NewBotDialog open={shellState.newBotOpen} onOpenChange={shellState.setNewBotOpen} onCreated={(id) => navigation.openContact(id)} />
@@ -210,7 +203,6 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
       <NotificationHost />
       <KeptPluginNote gateway={gateway} />
       {/* The installed app's shortcuts and shares, and a tap as a reply lands on a phone. */}
-      <AppEntries gateway={gateway} />
       <AppLinksHost gateway={gateway} />
       {/* The key Settings › General chose for push to talk, and its pill. */}
       <PushToTalkHost />

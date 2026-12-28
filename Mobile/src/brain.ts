@@ -70,7 +70,7 @@ export async function stopApp() {
   app?.stop()
 }
 
-const demoInfo: AppInfo = { build: { version: 'trial', build: 0, commit: '' }, demo: true, gateways: [], allowedGateways: [] }
+const demoInfo: AppInfo = { build: { version: 'trial', build: 0, commit: '' }, demo: true, gateways: [] }
 
 export function startDemo(): AppModel {
   // The page reads its demo's switches from its address; the phone has none.

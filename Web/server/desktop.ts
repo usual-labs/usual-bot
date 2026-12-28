@@ -3,11 +3,11 @@ import { desktopCookie, type DesktopServerMessage } from '../shared/desktop.js'
 import { CodecError, type StateCodec } from './state.js'
 
 /**
- * Usual Bot Desktop (`Desktop/`) runs this server in an Electron utility process. Then the port
+ * the Mac app (`Desktop/`) runs this server in an Electron utility process. Then the port
  * on 127.0.0.1 must answer only the app's own window, not every program on the Mac: the app makes a
  * secret at each launch, hands it here over `parentPort` (never the environment, which `ps` shows)
  * and sets it as a cookie in its window's session. Everything else is refused, the page included.
- * The Docker image never sets `USUALBOT_DESKTOP`, and nothing here runs there.
+ * `pnpm dev` runs the server without the app: `USUALBOT_DESKTOP` isn't set, and nothing here runs.
  */
 
 interface ParentPort {

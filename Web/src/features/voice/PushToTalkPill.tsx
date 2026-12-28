@@ -76,7 +76,7 @@ function typingPassword(): boolean {
   return focused instanceof HTMLInputElement && focused.type === 'password'
 }
 
-/** `atBottom` in Usual Bot Desktop's own window: it grows up, so the newest words stay where they are. */
+/** `atBottom` in the Mac app's own window: it grows up, so the newest words stay where they are. */
 export function PushToTalkPill({ talk, keyName, atBottom = false }: { talk: PushToTalk; keyName: string; atBottom?: boolean }) {
   const phase = talk.phase
   const listening = phase.kind === 'idle' || phase.kind === 'listening'

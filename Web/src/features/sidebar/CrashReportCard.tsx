@@ -1,5 +1,5 @@
 /**
- * The chat list's offer after a crash, in Usual Bot Desktop. One card, made once: Settings › General ›
+ * The chat list's offer after a crash, in the Mac app. One card, made once: Settings › General ›
  * Diagnostics lists each crash after it.
  */
 import { useEffect, useState } from 'react'

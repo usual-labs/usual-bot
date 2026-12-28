@@ -1,12 +1,6 @@
 /**
- * Copy Link on a chat, a room or a message.
- *
- * Usual Bot Desktop copies the apps' `usualbot://chat/…` link (`model/links/appLink.ts`): its page's
- * own address opens nowhere else. A browser copies the page's address for it
- * (`/g/<gateway>/c/<chat>?row=<row>`, or `?at=<seconds>` for a message the gateway hasn't numbered
- * here yet), as it can't open the apps' links from outside: a page can register only `web+` link
- * types (`registerProtocolHandler`). Either holds IDs and never words, and a click on either in a
- * message opens it here (appLinks.ts).
+ * Copy Link on a chat, a room or a message: the apps' `usualbot://chat/…` link (`model/links/appLink.ts`),
+ * which holds IDs and never words. A click on one in a message opens it here (appLinks.ts).
  */
 import { AppWindow, Link } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
@@ -18,19 +12,10 @@ import { phoneBreakpoint } from '@/features/shell/navigation'
 import { contactPath } from '@/features/shell/routes'
 import { registerRowMenu } from '@/features/sidebar/rowMenu'
 import { isOwnWindow } from '@/lib/ownWindow'
-import { isDesktop } from '@/lib/desktop'
 import type { FindEarlier } from '@/model/chat/threadEarlier'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { copiedLink } from '@/model/links/appLink'
-import { linkedMessage, messageQuery, messageRefItemId, messageRefOf } from '@/model/links/messageRef'
-
-/** The page's address for a chat or room, or a message in it; `null` for an item a link can't name. */
-export function chatLink(gatewayId: string, contactId: string, item?: TranscriptItem | null, origin = window.location.origin): string | null {
-  const ref = item ? messageRefOf(item) : null
-  if (item && !ref) return null
-  const path = contactPath(gatewayId, contactId)
-  return `${origin}${path}${ref ? `?${messageQuery(ref)}` : ''}`
-}
+import { linkedMessage, messageRefItemId, messageRefOf } from '@/model/links/messageRef'
 
 /** Puts `text` on the clipboard. A page on plain http has no clipboard API, so it falls back to the old way there. */
 export async function copyText(text: string): Promise<boolean> {
@@ -69,7 +54,6 @@ export interface LinkGateway {
 
 /** What Copy Link copies here. */
 export function linkToCopy(gateway: LinkGateway, contactId: string, item?: TranscriptItem | null): string | null {
-  if (!isDesktop) return chatLink(gateway.id, contactId, item)
   const message = item ? messageRefOf(item) : null
   return item && !message ? null : copiedLink(contactId, gateway.summary.address, message)
 }
@@ -78,7 +62,7 @@ export function linkToCopy(gateway: LinkGateway, contactId: string, item?: Trans
 export function copyChatLink(gateway: LinkGateway, contactId: string, item?: TranscriptItem | null) {
   const link = linkToCopy(gateway, contactId, item)
   if (!link) return
-  void copyText(link).then((copied) => announce(copied ? 'Link copied' : 'Couldn’t copy the link. This browser didn’t allow it.'))
+  void copyText(link).then((copied) => announce(copied ? 'Link copied' : 'Couldn’t copy the link.'))
 }
 
 /** Open in New Window: the chat in a window of its own (ChatWindow.tsx). */

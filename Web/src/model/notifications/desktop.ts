@@ -1,21 +1,10 @@
 /**
- * Notifications in Usual Bot Desktop (`Desktop/`, an experiment). Electron has no push service,
- * so Web Push can't reach it: the page alerts by itself, as a browser does without push, and the
- * app shows each alert as a Mac notification. Permission is the app's to give, not a prompt's.
+ * Notifications in the Mac app. Electron has no push service, so the app says each alert itself while it's
+ * open, also with its window closed; nothing reaches this Mac once it's quit.
  */
 import type { DesktopBridge } from '@shared/desktop'
 import { maxChoices, type TypedAnswer } from '@/model/notifications/answers'
-import type { PushPlatform } from '@/model/notifications/platform'
 import type { NotificationData, NotificationShelf } from '@/model/notifications/shelf'
-
-export const desktopPush: PushPlatform = {
-  support: () => 'unsupported',
-  permission: () => 'granted',
-  requestPermission: async () => 'granted',
-  subscribe: () => Promise.reject(new Error('Usual Bot Desktop can’t get Web Push.')),
-  unsubscribe: async () => undefined,
-  deviceName: () => 'Usual Bot Desktop'
-}
 
 const placeholders: Record<TypedAnswer, string> = { answer: 'Your answer', reply: 'Message' }
 
@@ -29,9 +18,9 @@ export function desktopShelf(bridge: DesktopBridge): NotificationShelf {
     async shown() {
       const shown = await bridge.shownNotifications().catch(() => [])
       return shown.map((notification) => ({ tag: notification.tag, data: notification.data as NotificationData, close: () => bridge.closeNotification(notification.tag) }))
-    },
-    async remember() {
-      // No service worker to tell: the app keeps the Dock's count itself.
     }
   }
 }
+
+/** The page alone, in a browser while developing: its alerts show in the window only. */
+export const noShelf: NotificationShelf = { show: async () => undefined, shown: async () => [] }

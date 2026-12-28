@@ -84,7 +84,7 @@ export function BotTerminal(props: { gatewayId: string; contactId: string; onClo
             onClick={() => {
               void navigator.clipboard.writeText(stripEscapes(terminal.text)).then(
                 () => toast('Copied the shell’s output'),
-                () => toast.error('The browser didn’t allow copying. Select the text and copy it instead.')
+                () => toast.error('Couldn’t copy it. Select the text and copy it instead.')
               )
             }}
           >

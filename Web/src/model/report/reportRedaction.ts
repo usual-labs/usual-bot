@@ -96,7 +96,7 @@ export function addressKind(address: string): string {
   const scheme = url.protocol === 'https:' ? 'https' : 'http'
   const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase()
   if (isTailnet(address)) return `a Tailscale address, over ${scheme}`
-  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) return `${thisDevice ?? 'the Usual Bot server’s own machine'}, over ${scheme}`
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) return `${thisDevice}, over ${scheme}`
   if (isLocalHost(host)) return `a local network address, over ${scheme}`
   return `hermes.example.com (a public address, not the real one), over ${scheme}`
 }

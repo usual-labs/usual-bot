@@ -189,7 +189,7 @@ function interval(minutes: number): string {
   return minutes === 1 ? 'Every minute' : `Every ${minutes} minutes`
 }
 
-/** A time of day as this browser writes it, "9:00 AM" or "09:00". */
+/** A time of day as this app writes it, "9:00 AM" or "09:00". */
 export function timeOfDay(hour: number, minute: number, locale?: string): string {
   return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(Date.UTC(2000, 0, 1, hour, minute))
 }

@@ -17,7 +17,7 @@ import { useModel } from '@/model/observable'
 import { traceApp } from '@/model/report/trace'
 import { useActiveGateway, useApp } from '@/model/react'
 
-/** Usual Bot Desktop's trials: a browser never loads them. */
+/** The Mac app's trials: a browser never loads them. */
 const DesktopHosts = desktopTrials ? lazy(() => import('@/features/trials/DesktopHosts')) : null
 
 export function PageStartHosts() {

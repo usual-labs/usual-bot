@@ -1,5 +1,5 @@
 /**
- * The page of Usual Bot Desktop's own small windows: Trials, the ⌥Space panel and push to talk's
+ * The page of the Mac app's own small windows: Trials, the ⌥Space panel and push to talk's
  * pill (main.tsx shows it instead of the chats). They have no gateway of their own: what they show
  * and send goes through the main window (desk.ts).
  */

@@ -9,7 +9,6 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { NotificationCenter } from '@/model/notifications/center'
 import { notificationChoices } from '@/model/notifications/choices'
 import type { NotificationHome } from '@/model/notifications/home'
-import type { PushPlatform } from '@/model/notifications/platform'
 import type { NotificationData, NotificationShelf } from '@/model/notifications/shelf'
 // Reads the Inbox, for a notification of each result that lands in it.
 import '@/model/routines/inbox'
@@ -21,21 +20,6 @@ import { page } from '../phone/page'
 import { push } from '../push/push'
 import { permission } from './permission'
 import { drawnPicture } from './pictures'
-
-const answers = { authorized: 'granted', denied: 'denied', notDetermined: 'default' } as const
-
-/** No Web Push here: `push/push.ts` signs the phone up. */
-const platform: PushPlatform = {
-  support: () => 'unsupported',
-  permission: () => (permission.state ? answers[permission.state] : 'default'),
-  async requestPermission() {
-    await permission.ask()
-    return platform.permission()
-  },
-  subscribe: () => Promise.reject(new Error('The iPhone app doesn’t use Web Push.')),
-  unsubscribe: async () => undefined,
-  deviceName: () => 'iPhone'
-}
 
 /** What can be answered on it. */
 function answering({ kind, ask }: NotificationData): Pick<OwnNote, 'category' | 'choices'> {
@@ -114,7 +98,7 @@ const home: NotificationHome = {
 
 /** Follows the app: what it says, what it takes down, and the number on its icon. */
 export function startNotifications(app: AppModel): () => void {
-  const center = new NotificationCenter(app, { platform, shelf: shelfOf(app), home })
+  const center = new NotificationCenter(app, { canNotify: () => permission.state === 'authorized', shelf: shelfOf(app), home })
   center.start()
   const stopReading = tellReading(app)
   if (app.active) void permission.askFirst()

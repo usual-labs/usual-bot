@@ -2,11 +2,11 @@
  * The checkup (the gateway's name and one line about it, what works, what's worth doing), its Hermes Cloud
  * machines, then the gateways to switch between and Add
  * Gateway (the Mac's; on a phone they head the Settings list, as on iPhone), then the gateway in use: its
- * name, whether it notifies this browser, its address, status, Hermes version and who you're signed in as,
+ * name, whether it notifies this app, its address, status, Hermes version and who you're signed in as,
  * and Sign Out.
  *
  * On the web the name is the deployment's, kept on our server for every browser; notifications
- * stay this browser's (Storage in docs/agents/web.md).
+ * stay this app's (Storage in docs/agents/web.md).
  */
 import type { GatewaySummary } from '@shared/api'
 import { useEffect, useState } from 'react'
@@ -28,7 +28,6 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { notificationCenter } from '@/model/notifications/center'
 import { useModel } from '@/model/observable'
 import { useActiveGateway, useApp } from '@/model/react'
-import { isDesktop } from '@/lib/desktop'
 
 export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }) {
   const app = useApp()
@@ -97,7 +96,6 @@ function GatewayList({ app }: { app: AppModel }) {
 
 function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   const center = useModel(notificationCenter(app))
-  const device = useModel(center.device)
   const choices = useModel(center.choices)
   const [signingOut, setSigningOut] = useState(false)
   const [addsPhone, setAddsPhone] = useState(false)
@@ -118,14 +116,14 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
     <>
       <SettingsSection
         title="Connection"
-        footer={app.gateways.length > 1 ? (isDesktop ? 'Its notifications are for this Mac only.' : 'Its name is the same in every browser that uses this Usual Bot server. Its notifications are for this browser only.') : undefined}
+        footer={app.gateways.length > 1 ? 'Its notifications are for this Mac only.' : undefined}
       >
         <NameRow app={app} summary={summary} />
         <SettingsToggle
           label="Notifications"
           checked={notifies}
-          onChange={(on) => void (device ? (on ? device.turnOn() : device.turnOff()) : choices.setNotifies(gateway.id, on))}
-          note={notifies ? undefined : isDesktop ? 'This gateway doesn’t notify this Mac.' : 'This gateway doesn’t notify this browser, here or with it closed.'}
+          onChange={(on) => choices.setNotifies(gateway.id, on)}
+          note={notifies ? undefined : 'This gateway doesn’t notify this Mac.'}
         />
         {needsUpdate && notifies && <SettingsNote>Update the Usual Bot plugin so notifications open the right chat.</SettingsNote>}
         <SettingsValue label="Address">{summary.address}</SettingsValue>

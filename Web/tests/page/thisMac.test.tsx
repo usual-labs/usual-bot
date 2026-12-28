@@ -13,7 +13,7 @@ import { hermesHereDetail } from '@/features/connect/ThisMac'
 import type { AppInfo, GatewaySummary } from '@shared/api'
 import type { HermesHere } from '@shared/desktop'
 
-const info = { demo: false, gateways: [], allowedGateways: [], build: { version: '1.0', build: 1, commit: '' } } as AppInfo
+const info = { demo: false, gateways: [], build: { version: '1.0', build: 1, commit: '' } } as AppInfo
 const ready: HermesHere = { address: 'http://127.0.0.1:9120', version: '0.23.6', signInRequired: true, canSignIn: true }
 const withoutSignIn: HermesHere = { ...ready, signInRequired: false, canSignIn: false }
 

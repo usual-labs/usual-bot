@@ -24,7 +24,7 @@ export function StatusPill({ text, tone }: { text: string; tone: PillTone }) {
 /** The bar along the top: close, or the title in a window of its own; the pill and what follows it; and the lines worth knowing under it. */
 export function ScreenBar({ title, onClose, closeLabel, children, lines, problem }: { title: string; onClose?: () => void; closeLabel: string; children: ReactNode; lines: string[]; problem?: string | null }) {
   return (
-    // Along the window's top: right of Usual Bot Desktop's traffic lights, and it moves the window.
+    // Along the window's top: right of the Mac app's traffic lights, and it moves the window.
     <div className="desktop-lights-row desktop-drag flex flex-col gap-1.5 border-b border-border px-3.5 py-2.5">
       <div className="flex min-h-8 items-center gap-2.5">
         {/* 44 px on the phone layout (narrower than 700 px), as every tap target there. */}

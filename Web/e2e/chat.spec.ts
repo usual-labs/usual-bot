@@ -90,10 +90,10 @@ test('replies to words picked in a room member’s message', async ({ page }) =>
   await page.goto('/g/demo-work/r/launch')
   const room = chat(page, 'Launch crew')
   const forge = room.getByRole('article', { name: /^Forge, / }).first()
-  // Three clicks pick the paragraph, at its start: the day in its middle is a button. ⌃⌘L asks what
+  // Three clicks pick the paragraph, at its start: the day in its middle is a button. ⌘L asks what
   // you say to it, and Return quotes it, addressed to the member who wrote it.
   await forge.locator('p').first().click({ clickCount: 3, position: { x: 4, y: 8 } })
-  await page.keyboard.press(process.platform === 'darwin' ? 'Control+Meta+l' : 'Control+Alt+l')
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+l' : 'Control+l')
   const reply = page.getByRole('dialog', { name: 'Reply to the selected words' }).getByRole('textbox', { name: 'Your reply to this quote' })
   await reply.fill('Which flag?')
   await reply.press('Enter')

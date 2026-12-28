@@ -28,7 +28,7 @@ export class ThreadQueue {
     return thread.canSend && thread.state.isRunning
   }
 
-  /** Whether any queued message is held in this browser. */
+  /** Whether any queued message is held in this app. */
   get holdsQueue(): boolean {
     return (this as unknown as ChatThread).queue.some((item) => item.isHeld)
   }
@@ -158,7 +158,7 @@ export class ThreadQueue {
   }
 
   /**
-   * Takes a message out of the queue: off the gateway with `prompt.cancel`, or out of this browser
+   * Takes a message out of the queue: off the gateway with `prompt.cancel`, or out of this app
    * when it's held. `false` when it's still there or had already started. The gateway stops a
    * started one in the same call, so the message then shows as sent, with a notice unless `quiet`.
    */
@@ -239,7 +239,7 @@ export class ThreadQueue {
         // routine's result), and only behind a reply. Anything sent to an idle chat is listed as
         // queued for a moment before it starts.
         if (!mine && !(running && rows(field(row, 'controls')).length > 0)) continue
-        // Yours keeps what only this browser knows: the text without file lines, the files.
+        // Yours keeps what only this app knows: the text without file lines, the files.
         waiting.push({ ...(mine ?? queuedMessage(id, text)), isHeld: false, outbox: undefined, failure: undefined, admissionId: str(field(row, 'admission_id')) })
       } else if (status === 'started' && mine) {
         if (attaching) this.queue = this.queue.filter((item) => item.id !== id)

@@ -6,7 +6,7 @@
 import { useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { drawBotPicture, pictureLook } from '@/components/avatar/botPicture'
+import { drawBotPicture } from '@/components/avatar/botPicture'
 import { openInMain, staysInOwnWindow } from '@/features/shell/ownWindows'
 import { contactPath, gatewayPath, routinesPath } from '@/features/shell/routes'
 import { isOwnWindow } from '@/lib/ownWindow'
@@ -15,10 +15,7 @@ import { notificationCenter } from '@/model/notifications/center'
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 
-/** Names and pictures arrive in bursts as the page opens: one pass after them. */
-const keepPicturesMs = 3_000
-
-/** How long an in-tab alert stays. One that needs you stays until it's answered or its chat is opened. */
+/** How long an in-window alert stays. One that needs you stays until it's answered or its chat is opened. */
 const alertMs = 6_000
 
 export function NotificationHost() {
@@ -27,32 +24,12 @@ export function NotificationHost() {
   // A chat's own window shows only its chat.
   const navigate = useCallback((path: string) => (isOwnWindow() && !staysInOwnWindow(path, window.location.pathname) ? openInMain(path) : void go(path)), [go])
   const center = useModel(notificationCenter(app))
-  const model = app.active
-  const isPushed = center.device?.isActive === true && !center.device.isDemo
 
   useEffect(() => {
     center.pictures.draw = drawBotPicture
   }, [center])
-  // The service worker shows pushes with the Bots' pictures, which only a page can draw.
   useEffect(() => {
-    if (!model || !isPushed) return
-    let soon: ReturnType<typeof setTimeout> | null = null
-    const keep = () => {
-      soon ??= setTimeout(() => {
-        soon = null
-        void center.pictures.keep(model, pictureLook())
-      }, keepPicturesMs)
-    }
-    keep()
-    const offs = [model.subscribe(keep), model.pictures.subscribe(keep)]
-    return () => {
-      offs.forEach((off) => off())
-      if (soon !== null) clearTimeout(soon)
-    }
-  }, [center, model, isPushed])
-
-  useEffect(() => {
-    // The in-tab alerts showing, by gateway and chat, to take down when the chat is read.
+    // The in-window alerts showing, by gateway and chat, to take down when the chat is read.
     const shown = new Map<string, Set<string>>()
     const key = (gatewayId: string, chat: string) => `${gatewayId}\n${chat}`
     const offs = [

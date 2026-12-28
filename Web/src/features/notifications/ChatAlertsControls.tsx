@@ -63,7 +63,7 @@ export function alertMenuEntries(gateway: GatewayModel, contact: Contact): MenuE
     })
   }
   if (locked) entries.push({ kind: 'note', label: locked })
-  else if (!rules.onGateway) entries.push({ kind: 'note', label: thisDevice ? `On ${thisDevice} only` : 'In this browser only' })
+  else if (!rules.onGateway) entries.push({ kind: 'note', label: `On ${thisDevice} only` })
   return [{ kind: 'sub', label: 'Notifications', icon: rules.isQuiet(contact.id) ? BellOff : Bell, entries }]
 }
 

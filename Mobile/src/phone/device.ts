@@ -6,10 +6,9 @@ import type { DesktopBridge } from '@shared/desktop'
 import type { DesktopTrials } from '@shared/desktopTrials'
 
 export const desktop = null as DesktopBridge | null
-export const isDesktop = false
 export const desktopTrials = null as DesktopTrials | null
 export const isDesktopExtraWindow = false
-export const thisDevice: string | null = 'this iPhone'
+export const thisDevice: string = 'this iPhone'
 export const newTab = 'in Safari'
 export const serverGone = 'Can’t reach your gateway. Check your connection.'
 export const desktopTitleBar = { get: () => null, subscribe: () => () => undefined }

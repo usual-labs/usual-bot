@@ -26,20 +26,11 @@ export interface GatewaySummary {
   cloudHome?: string
 }
 
-export interface UpdateInfo {
-  version: string
-  build: number
-}
-
 export interface AppInfo {
   build: BuildInfo
   demo: boolean
   gateways: GatewaySummary[]
-  /** Only set when this image checks for updates and a newer build exists. */
-  update?: UpdateInfo
-  /** The addresses a deployer allows (`USUALBOT_ALLOWED_GATEWAYS`); empty means any. */
-  allowedGateways: string[]
-  /** Usual Bot Desktop only: the saved sign-ins are there but couldn't be opened (`gateways` is then empty). */
+  /** The Mac app only: the saved sign-ins are there but couldn't be opened (`gateways` is then empty). */
   locked?: SavedSignInLock
 }
 

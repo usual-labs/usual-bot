@@ -5,7 +5,7 @@
  * They wait in `queue`, after what waits on the gateway, show at the end of the chat, and go in
  * order once the chat is back, as messages of their own: they join the gateway's queue (`admit`)
  * under the ID they were written with, so a try that went unheard can't send one twice. A message
- * written while some still wait goes behind them. This browser keeps them beside the drafts
+ * written while some still wait goes behind them. This app keeps them beside the drafts
  * (`Drafts.outbox`), so they survive a reload, and forgets them when the gateway signs out. Commands
  * and files don't wait: a command does its work when you send it, and files go up to the gateway
  * before the message, so both stay in the box.
@@ -209,7 +209,7 @@ export class ThreadOutbox {
     if (temporary && !linkWent(error)) setTimeout(() => this.flushOutbox(), outboxRetryMs)
   }
 
-  /** Takes in what this browser kept from before the page was closed. One that was on its way waits again: sent under the same ID, the gateway can't take it twice. */
+  /** Takes in what this app kept from before the page was closed. One that was on its way waits again: sent under the same ID, the gateway can't take it twice. */
   restoreOutbox(this: ChatThread, saved: readonly QueuedMessage[]) {
     const known = new Set(this.queue.map((item) => item.id))
     const added = saved.filter((item) => isOutbox(item) && !known.has(item.id)).map((item): QueuedMessage => (item.outbox === 'sending' ? { ...item, outbox: 'waiting' } : item))

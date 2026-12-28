@@ -56,7 +56,7 @@ export function drawMarkup(context: CanvasRenderingContext2D, width: number, hei
   context.restore()
 }
 
-/** The picture, at most `markupMaxPixels` on its longest side; `null` when this browser can't read it. */
+/** The picture, at most `markupMaxPixels` on its longest side; `null` when this app can't read it. */
 export async function decodePicture(data: Blob): Promise<ImageBitmap | null> {
   try {
     const full = await createImageBitmap(data)

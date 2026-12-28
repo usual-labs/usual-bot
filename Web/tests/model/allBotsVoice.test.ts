@@ -150,7 +150,7 @@ describe('AllBotsVoice', () => {
   })
 
   it('writes hidden Bots too, in the demo', async () => {
-    const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [], allowedGateways: [] }
+    const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [] }
     const app = createDemoApp(info, new URLSearchParams())
     app.start()
     const voice = allBotsVoice(app.active!)

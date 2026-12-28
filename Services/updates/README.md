@@ -2,8 +2,8 @@
 
 One Cloudflare Worker for everything the apps ask about newer versions. It does two jobs:
 
-- **Says which build is the newest,** for TestFlight builds and official web images. An app can't ask
-  TestFlight that, so the Worker asks App Store Connect, and the container registry for the web.
+- **Says which build is the newest,** for TestFlight builds. An app can't ask TestFlight that, so the
+  Worker asks App Store Connect.
 - **Gives the React Native app its new screens** without an install, and has a page that can stop a bad
   version.
 
@@ -13,7 +13,7 @@ It answers at `bot.usual.dev`, which is built into every app, so that address ha
 
 | Address | Who asks | What for |
 |---|---|---|
-| `GET /v1/latest` | TestFlight builds, official web images | The newest build of each app |
+| `GET /v1/latest` | TestFlight builds | The newest build of each app |
 | `GET /manifest` | The React Native app | Whether there are newer screens |
 | `GET /files/<name>` | The React Native app | The code and pictures of those screens |
 | `GET /versions` | A maintainer, signed in | What's published, and who's on what |
@@ -23,16 +23,13 @@ Anything else answers 404, `Not found`.
 
 ### `GET /v1/latest`
 
-Nothing is sent but the address. Only TestFlight builds (`USUAL_UPDATES = YES`, which
-`scripts/testflight.sh` sets) and official web images (`USUALBOT_UPDATES=1`, which the image workflow
-sets) ask.
+Nothing is sent but the address. Only the SwiftUI apps' TestFlight builds ask.
 
 ```json
 {
   "app": "1234567890",
   "macos": { "version": "0.5.0", "build": "202611090217" },
-  "ios": { "version": "0.5.0", "build": "202611090217" },
-  "web": { "version": "0.5.0", "build": "202611090217" }
+  "ios": { "version": "0.5.0", "build": "202611090217" }
 }
 ```
 
@@ -42,9 +39,6 @@ sets) ask.
   in `wrangler.toml`, as it is, only builds given to that group that passed beta review are offered.
   Internal testers then hear about those builds only. With it empty, it's the newest processed, unexpired
   build.
-- `web` is the newest image tagged with a build number, and its version is the image's
-  `org.opencontainers.image.version` label. It's `null` before the first image, or when the registry
-  can't be reached; the apps' answer doesn't wait on it failing.
 
 The answer is cached for an hour. When App Store Connect can't be reached it's 502,
 `{ "error": "Couldn't reach App Store Connect." }`, cached for five minutes, and the app keeps what it

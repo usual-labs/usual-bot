@@ -1,5 +1,5 @@
 /**
- * Starts the log in each of Usual Bot Desktop's windows, before anything else in the page
+ * Starts the log in each of the Mac app's windows, before anything else in the page
  * (main.tsx). What needs the app's model starts with it (DesktopHosts.tsx).
  */
 import { isOwnWindow } from '@/lib/ownWindow'

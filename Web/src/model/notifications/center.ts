@@ -1,10 +1,9 @@
 /**
- * Follows the gateway in use: signs this browser up for its pushes (`PushDevice`), reports which
- * chat you're reading (`PresenceReporter`), and says what Bots did while you weren't looking when
- * push doesn't (in-tab alerts, or the browser's notification while the tab is hidden). Keeps the
- * tab's title and the app icon's badge on the unread count, takes a chat's notifications down once
- * it's read, and opens the chat a notification names (the service worker asks; the shell
- * navigates, `events.open`). Answers a request picked on a notification's buttons (answers.ts).
+ * Follows the gateway in use: reports which chat you're reading (`PresenceReporter`), and says what Bots
+ * did while you weren't looking where the gateway doesn't push it (in the window while you're in the app,
+ * a notification otherwise). Keeps the title and the app icon's badge on the unread count, takes a chat's
+ * notifications down once it's read, and opens the chat a notification names (the shell navigates,
+ * `events.open`). Answers a request picked on a notification's buttons (answers.ts).
  */
 import { gatewayFetch } from '@/api'
 import { displayAddress } from '@/gateway/errors'
@@ -22,20 +21,19 @@ import { type AlertWords, alertWay, alertWords, badgeCount, chatTag } from '@/mo
 import { type NotificationChoices, notificationChoices } from '@/model/notifications/choices'
 import { setTitleBadge } from '@/model/notifications/pageTitle'
 import { type PresenceInputs, type PresenceSender, PresenceReporter, presenceOf } from '@/model/notifications/presence'
-import { browserPush, type PushPlatform } from '@/model/notifications/platform'
-import { forgetBrowser, PushDevice } from '@/model/notifications/PushDevice'
-import { desktopPush, desktopShelf } from '@/model/notifications/desktop'
-import { type NotificationHome, pageHome, type WorkerMessage } from '@/model/notifications/home'
+import { desktopShelf, noShelf } from '@/model/notifications/desktop'
+import { leaveGateway } from '@/model/notifications/device'
+import { type NotificationHome, windowHome } from '@/model/notifications/home'
 import { NotificationPictures } from '@/model/notifications/pictures'
-import { aboutChat, browserShelf, gatewaysShown, type NotificationShelf } from '@/model/notifications/shelf'
+import { aboutChat, gatewaysShown, type NotificationShelf } from '@/model/notifications/shelf'
 import { alertsOf } from '@/model/notifications/alertRules'
-import { actionsFor, answerWhenLoaded, askFor, maxActions, notAnswerable, type NotificationOutcome, outcomeWords, parsePendingAnswer, parseResponse, responseOn, typedAnswer } from '@/model/notifications/answers'
+import { actionsFor, answerWhenLoaded, askFor, notAnswerable, type NotificationOutcome, outcomeWords, parseResponse, responseOn, typedAnswer } from '@/model/notifications/answers'
 import { Observable } from '@/model/observable'
 import { waitingCount, waitingLead } from '@/model/sidebar/waiting'
 import { watch } from '@/model/watch/watch'
 
 export interface NotificationCenterEvents {
-  /** Say it in the tab: a toast with a way to the chat. */
+  /** Say it in the window: a toast with a way to the chat. */
   inTab: { gatewayId: string; contact: Contact; alert: AgentAlert; words: AlertWords }
   /** An alert that no longer stands (answered, timed out, withdrawn). */
   withdrawn: string
@@ -47,7 +45,8 @@ export interface NotificationCenterEvents {
 
 export interface NotificationCenterOptions {
   choices?: NotificationChoices
-  platform?: PushPlatform
+  /** Whether the system lets the app notify. Always on the Mac, where System Settings decides after. */
+  canNotify?: () => boolean
   shelf?: NotificationShelf
   home?: NotificationHome
   presenceSender?: (model: GatewayModel) => PresenceSender
@@ -55,16 +54,12 @@ export interface NotificationCenterOptions {
   pages?: OtherPages
 }
 
-export type { WorkerMessage }
-
 export class NotificationCenter extends Observable {
   readonly events = new Emitter<NotificationCenterEvents>()
-  /** This browser with the gateway in use's plugin; `null` while none is in use. */
-  device: PushDevice | null = null
   readonly choices: NotificationChoices
   readonly pictures = new NotificationPictures()
   private readonly pages: OtherPages
-  private readonly platform: PushPlatform
+  private readonly canNotify: () => boolean
   private readonly shelf: NotificationShelf
   private readonly home: NotificationHome
   private readonly presenceSender: (model: GatewayModel) => PresenceSender
@@ -84,9 +79,9 @@ export class NotificationCenter extends Observable {
     super()
     this.choices = options.choices ?? notificationChoices
     this.pages = options.pages ?? otherPages
-    this.platform = options.platform ?? browserPush
-    this.shelf = options.shelf ?? browserShelf
-    this.home = options.home ?? pageHome
+    this.canNotify = options.canNotify ?? (() => false)
+    this.shelf = options.shelf ?? noShelf
+    this.home = options.home ?? windowHome
     this.presenceSender = options.presenceSender ?? pluginPresence
   }
 
@@ -104,13 +99,12 @@ export class NotificationCenter extends Observable {
       this.home.listen({
         front: () => this.cameToFront(),
         leaving: () => this.presence?.leave(),
-        said: (message) => this.workerSaid(message),
+        opened: ({ gateway = null, chat = null, inbox }) => this.events.emit('open', { gatewayId: gateway, chat, ...(inbox ? { inbox: true } : {}) }),
         answered: ({ gateway = null, chat = null, prompt, ask }, picked) => void this.answer(gateway, chat, responseOn({ prompt, ask }, picked))
       })
     )
     this.follow(app.active)
     void this.lookForNews()
-    void this.takeKeptAnswer()
   }
 
   stop() {
@@ -126,38 +120,17 @@ export class NotificationCenter extends Observable {
     this.presence = null
     for (const off of this.following.splice(0)) off()
     this.model = model
-    this.device = null
     this.lastPresence = ''
     this.lastBadge = null
     if (model) {
-      const device = new PushDevice({
-        gatewayId: model.id,
-        plugin: model.plugin,
-        http: () => (model.onlineLink ? model.http : null),
-        choices: this.choices,
-        platform: this.platform,
-        silenced: () => alertsOf(model).silenced()
-      })
-      this.device = device
-      const rules = alertsOf(model)
       this.following.push(
-        // Each read of the plugin (every time the link comes up) signs this browser up again.
-        model.plugin.subscribe(() => void device.refresh()),
-        device.subscribe(() => this.changed()),
         model.subscribe(() => this.schedule()),
-        // A plugin that doesn't keep each chat's rules hears the chats silenced here as this browser's mute list.
-        rules.subscribe(() => {
-          if (!device.isDemo) void device.saveChoices().catch(() => undefined)
-          this.schedule()
-        })
+        alertsOf(model).subscribe(() => this.schedule())
       )
-      if (model.isDemo) {
-        device.showDemo()
-      } else {
-        void device.refresh()
+      if (!model.isDemo) {
         this.presence = new PresenceReporter(
-          // The page in front says which chat you're reading: they're all this browser to the plugin.
-          () => (model.plugin.isInstalled && !this.pages.anotherIsFront ? device.deviceId : null),
+          // The window in front says which chat you're reading: they're all this device to the plugin.
+          () => (model.plugin.isInstalled && !this.pages.anotherIsFront ? this.choices.deviceId(model.id) : null),
           () => presenceInputs(model),
           this.presenceSender(model),
           this.options.presenceIntervalMs
@@ -221,7 +194,7 @@ export class NotificationCenter extends Observable {
     const json = JSON.stringify(state)
     if (json !== this.lastRemembered && !model.isDemo) {
       this.lastRemembered = json
-      void this.shelf.remember(state)
+      void this.shelf.remember?.(state)
     }
   }
 
@@ -248,13 +221,9 @@ export class NotificationCenter extends Observable {
       notifies: this.choices.notifies(gatewayId),
       muted: !allows(alert.kind === 'needsYou'),
       heldBack: alert.isComputerAsk === true && !allows(false),
-      pushActive:
-        this.home.isPushed?.(gatewayId, contact.id) === true ||
-        (this.device?.gatewayId === gatewayId &&
-          !this.device.isDemo &&
-          this.device.pushesNow(presenceOf({ visible: null, focused: (this.model?.isFocused && !this.model.isUserAway) ?? false, idleSeconds: idleSeconds() }).active)),
+      pushActive: this.home.isPushed?.(gatewayId, contact.id) === true,
       pageVisible: this.home.isInFront(),
-      canNotify: this.platform.permission() === 'granted'
+      canNotify: this.canNotify()
     })
     if (way === 'none') return
     const words = alertWords(alert, contact, this.choices.get('previews'))
@@ -262,7 +231,7 @@ export class NotificationCenter extends Observable {
     // With two gateways, the notification says which one, as the Mac's subtitle does.
     const gateway = this.app.gateways.length > 1 ? this.app.gateways.find((item) => item.id === gatewayId) : undefined
     const named = gateway ? gateway.name || displayAddress(gateway.address) : null
-    // A request this tab shows can be answered from its notification, as a pushed one can.
+    // A request the app has can be answered from its notification, as a pushed one can.
     const thread = alert.kind === 'needsYou' ? model?.existingThread(contact.id) : null
     let ask = thread ? askFor(thread, alert.id) : null
     // With previews off, a question's buttons would say what was asked.
@@ -278,26 +247,12 @@ export class NotificationCenter extends Observable {
       silent: !this.choices.get('sound'),
       data: { gateway: gatewayId, chat: contact.id, kind: alert.kind, alertId: alert.id, ...(alert.sender ? { sender: alert.sender } : {}), ...(ask ? { prompt: alert.id, ask } : {}), ...(alert.inboxResult === undefined ? {} : { inbox: true }) },
       ...(icon ? { icon } : {}),
-      ...(ask ? { actions: actionsFor(ask, this.shelf.maxActions ?? maxActions()) } : {}),
+      ...(ask ? { actions: actionsFor(ask, this.shelf.maxActions ?? 0) } : {}),
       ...(typed ? { typed } : {})
     })
   }
 
   // MARK: - Answering from a notification
-
-  /** The answer sw.js kept when it opened this tab for one. */
-  private async takeKeptAnswer() {
-    const kept = parsePendingAnswer(await this.shelf.takeAnswer?.().catch(() => null))
-    if (!kept) return
-    // The tab is still switching to the gateway its address names.
-    await this.untilActive(kept.gateway)
-    await this.answer(kept.gateway, kept.chat, kept.response)
-  }
-
-  private async untilActive(gatewayId: string | null, limitMs = 10_000) {
-    const deadline = Date.now() + limitMs
-    while (Date.now() < deadline && !(gatewayId === null ? this.app.active : this.app.active?.id === gatewayId)) await new Promise((resolve) => setTimeout(resolve, 200))
-  }
 
   /** Answers what was picked on a notification, and says how it went when it didn't go. */
   async answer(gatewayId: string | null, chat: string | null, raw: unknown) {
@@ -334,7 +289,7 @@ export class NotificationCenter extends Observable {
     this.app.showNews(gatewaysShown(await this.shelf.shown()))
   }
 
-  /** Back to the tab: the chat on screen is read, so its notifications go, and permission may have changed in the browser's settings. */
+  /** Back to the app: the chat on screen is read, so its notifications go. */
   private cameToFront() {
     const model = this.model
     if (!this.home.isShowing()) return
@@ -343,20 +298,9 @@ export class NotificationCenter extends Observable {
     this.schedule()
     if (model?.visibleContactId && model.isShown(model.visibleContactId)) void this.clear(model.id, model.visibleContactId)
     else void this.lookForNews()
-    if (this.device && !this.device.isDemo && this.platform.permission() !== this.device.permission) void this.device.refresh()
   }
 
-  private workerSaid(message: WorkerMessage | null) {
-    if (!message || typeof message !== 'object') return
-    if (message.type === 'usualbot:open') this.events.emit('open', { gatewayId: message.gateway ?? null, chat: message.chat ?? null, ...(message.inbox ? { inbox: true } : {}) })
-    else if (message.type === 'usualbot:pushed') void this.lookForNews()
-    else if (message.type === 'usualbot:answer') void this.answer(message.gateway ?? null, message.chat ?? null, message.response)
-  }
-
-  /** A choice changed: the gateway hears it. Turning a gateway's notifications on or off goes through `PushDevice`, which signs up or leaves. */
   private choicesChanged() {
-    const device = this.device
-    if (device && !device.isDemo) void device.saveChoices().catch(() => undefined)
     this.schedule()
     this.changed()
   }
@@ -397,17 +341,16 @@ const centers = new WeakMap<AppModel, NotificationCenter>()
 export function notificationCenter(app: AppModel): NotificationCenter {
   let center = centers.get(app)
   if (!center) {
-    center = new NotificationCenter(app, desktop ? { platform: desktopPush, shelf: desktopShelf(desktop) } : {})
+    center = new NotificationCenter(app, desktop ? { canNotify: () => true, shelf: desktopShelf(desktop) } : {})
     centers.set(app, center)
     center.start()
   }
   return center
 }
 
-/** Signing out takes this browser off the gateway's push list first (`PushSettings.forget`). */
+/** Signing out takes this device off the gateway's list first. */
 export function forgetOnWipe(makeHTTP: (gatewayId: string) => GatewayHTTP = gatewayHTTP) {
-  GatewayStore.onWipe((gatewayId) => forgetBrowser(gatewayId, makeHTTP(gatewayId)))
-  GatewayStore.onWipe((gatewayId) => NotificationPictures.forget(gatewayId))
+  GatewayStore.onWipe((gatewayId) => leaveGateway(gatewayId, makeHTTP(gatewayId)))
 }
 
 forgetOnWipe()

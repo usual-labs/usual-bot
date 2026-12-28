@@ -77,7 +77,7 @@ export class GatewayTranscriber {
 
 /**
  * What to tell someone when gateway transcription fails, with the two refusals Hermes gives most in
- * plain words. A call where the device has ears of its own (`hasOwn`, Usual Bot Desktop) offers Use
+ * plain words. A call where the device has ears of its own (`hasOwn`, the Mac app) offers Use
  * On-device beside them, and they say so.
  */
 export function transcriptionProblem(error: unknown, use: SpeechUse = 'dictation', hasOwn = macSpeech !== null): string {

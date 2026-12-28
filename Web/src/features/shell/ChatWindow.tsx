@@ -3,7 +3,7 @@
  * in the main window, so the draft is one (`Drafts.follow`), and each window keeps its own place in the
  * conversation. Everything else opens in the main window (`openInMain`).
  *
- * In Usual Bot Desktop a Bot's computer and its browser are such windows too (`BotScreenWindow`,
+ * In the Mac app a Bot's computer and its browser are such windows too (`BotScreenWindow`,
  * `BotBrowserWindow`): `screen` says which, and there's no chat in it.
  *
  * The Mac's windows share one gateway in use. This page has its own connection, so a chat on the

@@ -15,7 +15,7 @@ describe('connectionNoticeText', () => {
 
   // On the web the page talks to our server, which talks to the gateway: when the server itself is
   // gone, blaming the gateway sends people to check the wrong thing.
-  it('names the Usual Bot server when that is what can’t be reached', () => {
-    expect(connectionNoticeText({ hasNetwork: true, problem: errorWords.serverUnreachable }, 'Forge’s chat', null, noon)).toBe('Can’t reach the Usual Bot server. This is Forge’s chat as last loaded.')
+  it('names the app’s own server when that is what can’t be reached', () => {
+    expect(connectionNoticeText({ hasNetwork: true, problem: errorWords.serverUnreachable }, 'Forge’s chat', null, noon)).toBe('Usual Bot’s own server stopped. Quit Usual Bot and open it again. This is Forge’s chat as last loaded.')
   })
 })

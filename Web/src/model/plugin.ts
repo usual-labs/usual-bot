@@ -2,7 +2,7 @@
  * The `usual-bot` plugin (`Integrations/usual-bot`): push, a Bot's browser, and telling a Bot in the
  * app's chats that it's talking through Usual Bot. Before 0.6.0 it was two plugins, `usual-push`
  * and `usual-browser`, and a gateway that hasn't updated still answers under their names. This
- * reads which one the gateway runs; registering this browser for notifications builds on it.
+ * reads which one the gateway runs; registering this app for notifications builds on it.
  */
 import type { GatewayHTTP } from '@/gateway/http'
 import { GatewayHTTPFailure } from '@/gateway/http'

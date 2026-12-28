@@ -50,7 +50,7 @@ export class MediaHub {
         gatewayId: gateway.id,
         link: () => gateway.onlineLink,
         makeSocket: this.makeSocket,
-        // Two hops on the web: this browser to our server, and our server to the gateway.
+        // Two hops on the web: this app to our server, and our server to the gateway.
         isUnencrypted: () => isUnencrypted(gateway.summary.address) || (page.reached !== null && isUnencrypted(page.reached.origin)),
         isDemo: gateway.isDemo
       })

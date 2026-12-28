@@ -18,7 +18,6 @@ import { SpokenReply } from '@/model/voice/spokenReply'
 import { transcriptionProblem, type GatewayTranscriber, type TranscriptionStream } from '@/model/voice/transcription'
 import { NoiseFloor, TurnDetector } from '@/model/voice/turnDetector'
 import { watch } from '@/model/watch/watch'
-import { thisDevice } from '@/lib/desktop'
 
 /** What a call needs of the microphone; a fake in tests. */
 export type CallMicrophone = Pick<Microphone, 'onPCM' | 'level' | 'muted' | 'cancelsEcho' | 'keepListening' | 'close'> & {
@@ -424,7 +423,7 @@ export class GatewayCall extends Observable implements CallEngine {
           const clip = await this.options.speaker.speak(sentence, this.options.profile)
           if (token !== this.speechToken) return
           this.startSpeaking()
-          if (!(await this.player?.playClip(clip.audio))) return this.fail(`The gateway’s voice came in a format ${thisDevice ? 'Usual Bot' : 'this browser'} can’t play.`, 'voice_format')
+          if (!(await this.player?.playClip(clip.audio))) return this.fail(`The gateway’s voice came in a format Usual Bot can’t play.`, 'voice_format')
         } catch (error) {
           if (token === this.speechToken) this.fail(speechProblem(error), 'text_to_speech')
           return

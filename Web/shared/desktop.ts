@@ -1,5 +1,5 @@
 /**
- * The contract between the page and Usual Bot Desktop (`Desktop/`, an experiment): the Electron
+ * The contract between the page and the Mac app (`Desktop/`, an experiment): the Electron
  * app runs our server inside itself and shows the page in its own window. Its preload script hands
  * the page `window.usualBotDesktop`; in a browser there's none and nothing here is used.
  */
@@ -80,7 +80,7 @@ export interface DesktopMenuState {
   zoomsPage: boolean
 }
 
-/** How long Usual Bot Desktop keeps what Settings › General › Diagnostics saves, as the Mac app does. */
+/** How long the Mac app keeps what Settings › General › Diagnostics saves, as the Mac app does. */
 export const diagnosticsKept = { days: 7, bytes: 200_000_000, crashDays: 30, crashes: 5 } as const
 
 export interface DesktopCrash {

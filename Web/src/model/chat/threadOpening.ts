@@ -236,7 +236,7 @@ export class ThreadOpening {
       // didn't answer counts, without an alert: routines stay quiet.
       if (this.unreadCount > unreadBefore && !opened.running && fresh[fresh.length - 1]?.role === 'assistant') this.announceReply(fresh)
     } else {
-      // First time this browser sees the chat: nothing is new here yet. Nobody looked at it, so the
+      // First time this app sees the chat: nothing is new here yet. Nobody looked at it, so the
       // gateway isn't told it was read: that would clear it on your other devices.
       this.lastViewed = Date.now()
       this.unreadCount = 0

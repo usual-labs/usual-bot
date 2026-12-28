@@ -29,10 +29,8 @@ export function NewsDot() {
   return <span aria-hidden="true" className="inline-block size-[7px] shrink-0 rounded-full bg-primary" />
 }
 
-/** What signing out does, under the button and in its confirmation. On the web it's the whole deployment's. */
-export const signOutNote = thisDevice
-  ? `Signing out removes this gateway’s sign-in, and its cached chats and drafts, from ${thisDevice}.`
-  : 'Signing out removes this gateway’s sign-in from the Usual Bot server, for every browser that uses it, and its cached chats and drafts from this browser.'
+/** What signing out does, under the button and in its confirmation. */
+export const signOutNote = `Signing out removes this gateway’s sign-in, and its cached chats and drafts, from ${thisDevice}.`
 
 /** Asks before signing out: it can't be undone, and the chats come back only from the gateway. */
 export function SignOutDialog({ app, gatewayId, name, open, onOpenChange }: { app: AppModel; gatewayId: string; name: string; open: boolean; onOpenChange: (open: boolean) => void }) {

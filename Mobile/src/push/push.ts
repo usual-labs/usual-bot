@@ -134,8 +134,7 @@ class Push extends Observable {
   }
 
   private choices(gateway: GatewayModel, bot: string) {
-    const { always: _, ...choices } = notificationChoices.device(this.quietChats(gateway, bot))
-    return choices
+    return notificationChoices.device(this.quietChats(gateway, bot))
   }
 
   async turnOn(bot: string) {

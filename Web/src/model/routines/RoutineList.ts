@@ -156,7 +156,7 @@ export class RoutineList extends Observable {
     let created = parseRoutine(job)
     if (!created) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
     // Instantiate takes only the template's fields, so the time asked is the gateway's clock until
-    // the job is pinned to this browser's. A gateway that refuses keeps its own, and the routine
+    // the job is pinned to this app's. A gateway that refuses keeps its own, and the routine
     // says which.
     const zone = pin(this.deviceTimeZone)
     const current = created.timeZone

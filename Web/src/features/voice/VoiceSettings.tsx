@@ -1,10 +1,10 @@
 /**
- * One voice and one speech-to-text for every Bot, the call engine, and the voice this browser reads aloud
+ * One voice and one speech-to-text for every Bot, the call engine, and the voice this app reads aloud
  * with.
  *
  * A browser has no speech recognizer of its own (docs/agents/web.md › Not on the web), so there it
  * has no On-device choice for dictation or calls: both go through the gateway, and the page says
- * so. Usual Bot Desktop has the Mac's, and the Mac app's choices with it.
+ * so. The Mac app has the Mac's, and the Mac app's choices with it.
  */
 import { Play, Square } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -30,7 +30,6 @@ import { macSpeech } from '@/model/voice/macSpeech'
 import { microphoneUnavailable } from '@/model/voice/microphone'
 import { BrowserVoice } from '@/model/voice/readAloud'
 import { dictationProviders, displayProvider, displayVoice, namedBots } from '@/model/voice/voiceConfig'
-import { isDesktop } from '@/lib/desktop'
 
 const sampleId = 'settings-voice-sample'
 const sample = 'This is how your Bots’ messages sound when you choose Read Aloud.'
@@ -69,7 +68,7 @@ export function VoiceSettings() {
         {mac && <SpeechLanguagePicker mac={mac} first="Follow System" />}
       </SettingsSection>
 
-      <SettingsSection title={isDesktop ? 'On this Mac' : 'In this browser'} footer={mac ? 'Read Aloud and On-device calls speak with this voice.' : deviceVoiceFooter(voices)}>
+      <SettingsSection title="On this Mac" footer={mac ? 'Read Aloud and On-device calls speak with this voice.' : deviceVoiceFooter()}>
         {mac ? (
           <DeviceVoicePicker mac={mac} label="Device voice" />
         ) : (
@@ -79,10 +78,10 @@ export function VoiceSettings() {
               value={preferences.language}
               onChange={(value) => (preferences.language = value)}
               disabled={!voices.length}
-              choices={[{ value: '', label: isDesktop ? 'Follow System' : 'Follow Browser' }, ...voiceLanguages(voices).map((language) => ({ value: language.tag, label: language.name }))]}
+              choices={[{ value: '', label: 'Follow System' }, ...voiceLanguages(voices).map((language) => ({ value: language.tag, label: language.name }))]}
             />
             <SettingsPicker
-              label={isDesktop ? 'Device voice' : 'Browser voice'}
+              label="Device voice"
               value={preferences.voice}
               onChange={(value) => (preferences.voice = value)}
               disabled={!matching.length}
@@ -101,10 +100,9 @@ export function VoiceSettings() {
   )
 }
 
-function deviceVoiceFooter(voices: readonly SpeechSynthesisVoice[]): string {
-  if (!BrowserVoice.isAvailable) return isDesktop ? 'This Mac has no voices to read messages aloud with.' : 'This browser has no voices to read messages aloud with. Try another.'
-  const online = !isDesktop && voices.some((voice) => !voice.localService)
-  return online ? 'Read Aloud uses this voice. One marked “online” sends the words to the browser maker’s speech service.' : 'Read Aloud uses this voice.'
+function deviceVoiceFooter(): string {
+  if (!BrowserVoice.isAvailable) return 'This Mac has no voices to read messages aloud with.'
+  return 'Read Aloud uses this voice.'
 }
 
 type Kind = 'voice' | 'dictation'

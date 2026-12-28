@@ -39,7 +39,7 @@ async function call<T>(work: () => Promise<T>): Promise<T> {
 const build = { version: 'trial', build: 0, commit: '' }
 
 export const api = {
-  app: () => call(async (): Promise<AppInfo> => ({ build, demo: false, gateways: (await store.read()).gateways.map(summaryOf), allowedGateways: [] })),
+  app: () => call(async (): Promise<AppInfo> => ({ build, demo: false, gateways: (await store.read()).gateways.map(summaryOf) })),
   startOverSavedSignIns: async () => ({ ok: true }) as const,
   addGateway: (request: AddGatewayRequest) => call(() => addGateway(store, request)),
   renameGateway: (id: string, name: string) => call(() => renameGateway(store, id, name)),

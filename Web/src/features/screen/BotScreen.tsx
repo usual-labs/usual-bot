@@ -1,5 +1,5 @@
 /**
- * A Bot's computer or browser, for the place the shell gives it: a window of its own in Usual Bot Desktop
+ * A Bot's computer or browser, for the place the shell gives it: a window of its own in the Mac app
  * (no `onClose`: the window has a close button), else over the whole page. The models live in `mediaHub`,
  * so closing this and opening it again picks the same one up.
  */

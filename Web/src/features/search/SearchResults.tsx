@@ -2,7 +2,7 @@
  * Messages that match a search.
  *
  * The shell renders it in two places: under the matching chats in the phone's list (`list`), and
- * after the chats and actions in the ⌘K palette (`palette`, inside cmdk's list). What this browser
+ * after the chats and actions in the ⌘K palette (`palette`, inside cmdk's list). What this app
  * holds shows at once; the gateway is asked about older history once typing pauses, and its finds
  * join as they arrive, marked "Earlier". A result opens its chat at that message.
  */
@@ -19,7 +19,6 @@ import { useGateway } from '@/model/react'
 import { messageSearcher, type MessageSearchStatus } from '@/model/search/MessageSearcher'
 import { hitId, isEarlier, type MessageHit, MessageSearch } from '@/model/search/messageSearch'
 import { cn } from '@/lib/utils'
-import { isDesktop } from '@/lib/desktop'
 
 export function SearchResults({
   gatewayId,
@@ -64,7 +63,7 @@ function Results({ gateway, query, variant, onOpen, nothingElse }: { gateway: Ga
   const open = (hit: MessageHit) => {
     onOpen?.()
     const jump = (itemId: number) => navigation.openContact(hit.contactId, { messageId: itemId, replace: isEarlier(hit) })
-    // Found by the gateway in history this browser hasn't loaded: open the chat, load it, then jump.
+    // Found by the gateway in history this app hasn't loaded: open the chat, load it, then jump.
     if (isEarlier(hit)) navigation.openContact(hit.contactId)
     void searcher.finder.show(hit, searcher, jump)
   }
@@ -172,7 +171,7 @@ function StatusLine({ status, className }: { status: MessageSearchStatus; classN
   return (
     <p role="status" className={cn('flex items-center gap-2 text-[12.5px] text-secondary-ink', className)}>
       {status === 'searching' && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
-      {status === 'searching' ? 'Searching the gateway…' : `Not connected, so only messages ${isDesktop ? 'on this Mac' : 'in this browser'} are searched.`}
+      {status === 'searching' ? 'Searching the gateway…' : `Not connected, so only messages on this Mac are searched.`}
     </p>
   )
 }

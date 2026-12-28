@@ -3,7 +3,7 @@
  *
  * A gateway that can hold its own queue says so by putting `queue_held` in its lists of what waits
  * (`adoptQueueHold`); only then does Stop ask it to (`hold_queue`), so an older Hermes keeps the old
- * way: the queued messages come back and wait in this browser (`holdQueue`). Held on the gateway,
+ * way: the queued messages come back and wait in this app (`holdQueue`). Held on the gateway,
  * they go once you resume them, or behind them once you send another message. Helpers and
  * background commands carry on either way: Stop ends only the reply.
  */

@@ -91,10 +91,10 @@ export function scannedName(name: string): string {
   return `Scan.${dot > 0 ? name.slice(dot + 1).toLowerCase() : 'jpg'}`
 }
 
-/** Types a Bot can't look at as images, which become JPEG when this browser can read them (the Mac turns HEIC and TIFF into JPEG). */
+/** Types a Bot can't look at as images, which become JPEG when this app can read them (the Mac turns HEIC and TIFF into JPEG). */
 const converted = new Set(['image/heic', 'image/heif', 'image/tiff'])
 
-/** A HEIC or TIFF photo as JPEG, where this browser can decode it (Safari can); otherwise as it is, which goes as a file. */
+/** A HEIC or TIFF photo as JPEG, where this app can decode it (Safari can); otherwise as it is, which goes as a file. */
 async function asJPEG(file: File, name: string): Promise<{ name: string; data: Blob }> {
   if (!converted.has(file.type) || typeof createImageBitmap !== 'function' || typeof document === 'undefined') return { name, data: file }
   try {

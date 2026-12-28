@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { SavedSignInLock } from '../shared/api.js'
 import type { SavedState, State } from './savedState.js'
 
-/** Encrypts the file's text and back: Usual Bot Desktop's Keychain (`server/desktop.ts`). The image keeps it plain. */
+/** Encrypts the file's text and back: the Mac app's Keychain (`server/desktop.ts`). While developing it stays plain. */
 export interface StateCodec {
   seal(text: string): Promise<string>
   /** Rejects with a `CodecError` when it can't. */
@@ -23,7 +23,7 @@ export class CodecError extends Error {
 /** The saved sign-ins are there but can't be opened; nothing reads or writes the file until `startOver`. */
 export class StateLocked extends Error {
   constructor(readonly reason: SavedSignInLock) {
-    super(reason === 'denied' ? 'Usual Bot Desktop couldn’t use its Keychain key, so it can’t open the saved sign-ins.' : 'The saved sign-ins can’t be read.')
+    super(reason === 'denied' ? 'Usual Bot couldn’t use its Keychain key, so it can’t open the saved sign-ins.' : 'The saved sign-ins can’t be read.')
   }
 }
 

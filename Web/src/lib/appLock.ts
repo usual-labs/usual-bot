@@ -1,5 +1,5 @@
 /**
- * Settings › Privacy's lock in Usual Bot Desktop, as this window hears it. The app keeps the lock
+ * Settings › Privacy's lock in the Mac app, as this window hears it. The app keeps the lock
  * itself (Desktop/src/mac/appLock.ts): a page covers itself, and asks. A browser has none.
  */
 import type { DesktopLock } from '@shared/desktopTrials'

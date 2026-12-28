@@ -24,7 +24,7 @@ export type AppLink =
 /** The most a link may put in a message box. A link is easy to make, and the box isn't meant to take a document from one. */
 export const linkTextLimit = 10_000
 
-/** Usual Bot Desktop's own link type, registered while the Mac app has `usualbot:`. */
+/** The Mac app's own link type, registered while the Mac app has `usualbot:`. */
 const schemes = ['usualbot:', 'usualbotdesktop:']
 
 export function parseAppLink(address: string): AppLink | null {

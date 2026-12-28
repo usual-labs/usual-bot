@@ -2,7 +2,7 @@
  * How much a Bot Chat or a room notifies you.
  *
  * The usual-bot plugin keeps it on the gateway (0.17.0 and later), so every device hears the same;
- * with an older plugin, or none, this browser keeps it for itself (`ChatAlertRules`). Muting is
+ * with an older plugin, or none, this app keeps it for itself (`ChatAlertRules`). Muting is
  * separate from snoozing a chat in the sidebar: snooze hides the chat for a while, mute silences
  * its notifications and leaves it where it is.
  */

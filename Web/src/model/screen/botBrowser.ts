@@ -7,7 +7,7 @@ import { demoPage, paintDemo } from '@/model/screen/demoDesktop'
 import { messageBytes, relayPath, RelayClose, type SocketFactory, type SocketLike } from '@/model/screen/socket'
 
 /**
- * How a Bot's browser is sent to this browser: chosen in Settings, the same for every Bot, kept
+ * How a Bot's browser is sent to this app: chosen in Settings, the same for every Bot, kept
  * per browser.
  */
 export interface BrowserPicture {

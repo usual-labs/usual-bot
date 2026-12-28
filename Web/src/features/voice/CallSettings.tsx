@@ -1,5 +1,5 @@
 /**
- * Voice, speed and language for a call with this device's own speech (Usual Bot Desktop), speed for one on
+ * Voice, speed and language for a call with this device's own speech (the Mac app), speed for one on
  * the gateway's, the voice for GPT-Live, and the engine last. Kept between calls.
  */
 import { Slider } from '@/components/ui/slider'

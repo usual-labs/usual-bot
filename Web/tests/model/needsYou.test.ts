@@ -19,7 +19,7 @@ import { FakeLink, fakeHTTP, fakeSharedStore, profile, TestThread } from './fake
 
 const restart = 'You can’t restart Hermes yourself: when you’ve finished, ask me to send /restart here.'
 const folder = 'It’s the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub.'
-const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [], allowedGateways: [] }
+const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [] }
 function demo(flags = '') {
   const app = createDemoApp(info, new URLSearchParams(flags))
   app.start()

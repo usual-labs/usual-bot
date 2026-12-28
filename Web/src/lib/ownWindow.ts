@@ -1,6 +1,6 @@
 /**
- * Whether this page is one chat in a window of its own: Usual Bot Desktop makes it so, and in a browser its
- * name says so, which it keeps through a reload. In Usual Bot Desktop a Bot's computer and its browser have
+ * Whether this page is one chat in a window of its own: the Mac app makes it so, and in a browser its
+ * name says so, which it keeps through a reload. In the Mac app a Bot's computer and its browser have
  * windows of their own too; a browser shows them over the page.
  */
 import type { DesktopOwnWindow } from '@shared/desktopTrials'

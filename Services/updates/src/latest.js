@@ -1,13 +1,9 @@
-// `/v1/latest`: tells TestFlight builds which build of the app is the latest, and official web
-// images which image is.
+// `/v1/latest`: tells TestFlight builds which build of the app is the latest.
 //
 // An app can't ask TestFlight that itself, so this asks App Store Connect and answers
-// `GET /v1/latest` with `{ app, macos: { version, build }, ios: { version, build }, web }`. `app`
-// is the app's Apple ID, which the app needs to open its page in TestFlight; `web` comes from the
-// container registry (latestWeb.js). Requests carry nothing about who's asking, and the Worker keeps
-// nothing about them.
-
-import { latestWeb } from "./latestWeb.js";
+// `GET /v1/latest` with `{ app, macos: { version, build }, ios: { version, build } }`. `app` is the
+// app's Apple ID, which the app needs to open its page in TestFlight. Requests carry nothing about
+// who's asking, and the Worker keeps nothing about them.
 
 const API = "https://api.appstoreconnect.apple.com/v1";
 const PLATFORMS = { macos: "MAC_OS", ios: "IOS" };
@@ -33,13 +29,8 @@ export async function latestBuilds(request, env, ctx) {
 }
 
 async function answer(env) {
-  // The web entry is extra: when the registry can't be reached, the apps still get their answer.
-  const web = latestWeb().catch((error) => {
-    console.error("web image check failed", error?.name, error?.message);
-    return null;
-  });
   try {
-    return json({ ...(await latest(env)), web: await web }, 200, FRESH_SECONDS);
+    return json(await latest(env), 200, FRESH_SECONDS);
   } catch (error) {
     console.error("update check failed", error?.name, error?.message);
     return json({ error: "Couldn't reach App Store Connect." }, 502, RETRY_SECONDS);

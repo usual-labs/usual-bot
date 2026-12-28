@@ -62,7 +62,7 @@ export interface Contact {
   sectionId?: string
   /** The section's name as last saved on the Bot, for rebuilding it on another device. */
   sectionName?: string
-  /** Snoozed in this browser until then (`ChatSnoozes`): out of the sidebar's sections. Not kept with the roster, and absent while the chat needs you. */
+  /** Snoozed in this app until then (`ChatSnoozes`): out of the sidebar's sections. Not kept with the roster, and absent while the chat needs you. */
   snoozedUntil?: number
   /** When a snooze ended, which puts the chat at the top until something newer comes. */
   returnedAt?: number

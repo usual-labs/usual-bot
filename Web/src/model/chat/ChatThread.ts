@@ -100,7 +100,7 @@ export class ChatThread extends Observable {
   unreadOnGateway = false
   /** When the chat was marked unread, here or on another device. Until you open it again it shows unread, with no count, even while on screen. */
   markedUnreadAt: number | null = null
-  /** The message Mark as Unread was chosen on, in this browser, which opening the chat goes back to. */
+  /** The message Mark as Unread was chosen on, in this app, which opening the chat goes back to. */
   returnPoint: ReturnPoint | null = null
   /** The live session the gateway routes this chat's events to; `null` while offline or not open yet. */
   sessionId: string | null = null
@@ -174,7 +174,7 @@ export class ChatThread extends Observable {
   botDeliveries: BotDelivery[] | null = null
   /** The messages to other Bots this chat had sent when `botDeliveries` was asked for. */
   botDeliveriesChecked = new Set<string>()
-  /** Messages waiting for the running reply to end, in the order they'll go, then any held in this browser. */
+  /** Messages waiting for the running reply to end, in the order they'll go, then any held in this app. */
   queue: QueuedMessage[] = []
   /** The gateway holds its own queue on Stop (`hold_queue`; Hermes 1.0): its lists of what waits carry `queue_held` (`threadHeldQueue.ts`). */
   ownerHoldsQueue = false
@@ -451,7 +451,7 @@ export class ChatThread extends Observable {
     this.context.sent?.()
   }
 
-  /** A voice call in this chat came up and lasted `seconds`: its line in the chat, which only this browser keeps. */
+  /** A voice call in this chat came up and lasted `seconds`: its line in the chat, which only this app keeps. */
   addVoiceCall(seconds: number) {
     this.state.addVoiceCall(seconds)
     this.update()

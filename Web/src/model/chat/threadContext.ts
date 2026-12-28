@@ -39,7 +39,7 @@ export interface ThreadContext {
   gatewayAddress?(): string
   /** You sent a message here. */
   sent?(): void
-  /** What waits to send changed, for this browser to keep beside the drafts (`threadOutbox.ts`). */
+  /** What waits to send changed, for this app to keep beside the drafts (`threadOutbox.ts`). */
   outboxChanged?(outbox: QueuedMessage[]): void
   /** How `/restart` restarts Hermes (`threadRestart.ts`). */
   restarter?(): HermesRestarter | null

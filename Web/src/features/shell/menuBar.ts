@@ -1,5 +1,5 @@
 /**
- * What Usual Bot Desktop's menu bar can do in this page now: an item is on while something here listens for
+ * What the Mac app's menu bar can do in this page now: an item is on while something here listens for
  * its shortcut (`useShortcut`), and the ones that change say so with `useMenuWords`. In a browser there's
  * no menu bar and nothing is sent.
  */

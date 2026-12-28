@@ -114,20 +114,19 @@ test.describe('wide page', () => {
   })
 
   test('collapses the sidebar to the rail, and goes from chat to chat by key', async ({ page }) => {
-    const appKey = mod === 'Meta' ? 'Control+Meta' : 'Control+Alt'
     await page.goto('/g/demo-work/c/forge')
     await expect(row(page, 'Forge')).toBeVisible()
-    await page.keyboard.press(`${appKey}+s`)
+    await page.keyboard.press(mod === 'Meta' ? 'Control+Meta+s' : 'Control+Alt+s')
     await expect(sidebar(page)).toHaveCSS('width', '88px')
     // Pinned first, then each section in order: Atlas, Scribe, Forge, Ops…
-    await page.keyboard.press('Alt+ArrowDown')
+    await page.keyboard.press('Control+Tab')
     await expect(page).toHaveURL(/\/c\/ops$/)
-    await page.keyboard.press('Alt+Digit1')
+    await page.keyboard.press(`${mod}+Digit1`)
     await expect(page).toHaveURL(/\/c\/atlas$/)
     // From the first, up goes round to the last: Scout, at the end of Other, as snoozed Tutor isn't in the order.
-    await page.keyboard.press('Alt+ArrowUp')
+    await page.keyboard.press('Control+Shift+Tab')
     await expect(page).toHaveURL(/\/c\/scout$/)
-    await page.keyboard.press(`${appKey}+s`)
+    await page.keyboard.press(mod === 'Meta' ? 'Control+Meta+s' : 'Control+Alt+s')
     await expect(sidebar(page)).toHaveCSS('width', '280px')
   })
 

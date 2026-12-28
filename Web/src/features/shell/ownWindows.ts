@@ -3,25 +3,13 @@
  * shows just its chat, or a Bot's computer or browser.
  */
 import { parseRoute, routeContactId, routeGatewayId, routeHasPanel } from '@/features/shell/routes'
-import { desktopTrials, isDesktop } from '@/lib/desktop'
+import { desktopTrials } from '@/lib/desktop'
 import { ownWindowKind, ownWindowName } from '@/lib/ownWindow'
 import { otherPages } from '@/model/gateway/otherPages'
 
-/** The Mac's chat windows open at 620 by 760 (Desktop/src/windows.ts opens its own). */
-const windowSize = { width: 620, height: 760 }
-
-/** Open in New Window. A chat that has one comes forward in it. */
+/** Open in New Window. The app finds the window of a chat that has one (Desktop/src/windows.ts), and a browser goes by its name. */
 export function openInOwnWindow(path: string) {
-  // The app finds the chat's window itself.
-  if (isDesktop) return void window.open(path, '_blank')
-  const { width, height } = windowSize
-  const left = Math.max(0, window.screenX + 60)
-  const top = Math.max(0, window.screenY + 60)
-  // Without an address, a window that's there already keeps its page.
-  const opened = window.open('', ownWindowName(path), `popup,width=${width},height=${height},left=${left},top=${top}`)
-  if (!opened) return
-  if (opened.location.href === 'about:blank') opened.location.replace(path)
-  else opened.focus()
+  window.open(path, desktopTrials ? '_blank' : ownWindowName(path))
 }
 
 /** `path` in the main window, which comes forward; a new tab when there's none. */

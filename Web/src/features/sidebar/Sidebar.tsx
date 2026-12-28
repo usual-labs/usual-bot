@@ -12,8 +12,6 @@ import { emptyListText, offersTryAgain } from '@/gateway/linkStatus'
 import { withShortcut } from '@/features/shell/keyboard'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
-import { UpdateNotices } from '@/features/shell/UpdateBanner'
-import type { UpdateWatch } from '@/features/shell/updates'
 import { ContactList } from '@/features/sidebar/ContactList'
 import { SidebarFooter } from '@/features/sidebar/SidebarFooter'
 import { FilterButton } from '@/features/sidebar/SidebarFilter'
@@ -36,7 +34,6 @@ export interface SidebarWidthControl {
 export function Sidebar({
   app,
   gateway,
-  watch,
   size,
   selected,
   numbers,
@@ -44,7 +41,6 @@ export function Sidebar({
 }: {
   app: AppModel
   gateway: GatewayModel
-  watch: UpdateWatch
   size: SidebarWidthControl
   selected: string | null
   numbers: Map<string, number>
@@ -61,7 +57,7 @@ export function Sidebar({
       className={cn('relative flex h-full shrink-0 flex-col bg-window select-none', !size.isDragging && 'motion-safe:transition-[width] motion-safe:duration-250')}
       style={{ width: size.width }}
     >
-      {/* Its empty left holds Usual Bot Desktop's traffic lights, and dragging it moves that window. */}
+      {/* Its empty left holds the Mac app's traffic lights, and dragging it moves that window. */}
       <div className={cn('desktop-drag flex h-[54px] shrink-0 items-center', isRail ? 'justify-center' : 'justify-end px-2.5')}>
         {!isRail && (
           <div className="flex items-center gap-0.5 rounded-full bg-floating p-0.5 shadow-float">
@@ -97,7 +93,6 @@ export function Sidebar({
 
       <footer className={cn('flex shrink-0 flex-col gap-2 pt-2 pb-[9px]', isRail ? 'items-center' : 'px-2.5')}>
         {isRail && size.canLeaveRail && <IconButton size={32} label="Expand Sidebar" tip={withShortcut('Expand Sidebar', 'toggleSidebar')} icon={PanelLeft} onClick={shell.toggleSidebar} />}
-        <UpdateNotices watch={watch} compact={isRail} />
         <SidebarFooter app={app} gateway={gateway} compact={isRail} width={size.width} />
       </footer>
 

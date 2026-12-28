@@ -88,7 +88,7 @@ export class ThreadReadState {
     this.readBeforeLoad = null
   }
 
-  /** Mark as Unread. Stays until you open the chat again, even while it's on screen, and opening it goes back to `item` in this browser. */
+  /** Mark as Unread. Stays until you open the chat again, even while it's on screen, and opening it goes back to `item` in this app. */
   markUnread(this: ChatThread, item?: ReadableItem | null) {
     this.markedUnreadAt = Date.now()
     this.returnPoint = returnPointFor(item)

@@ -262,7 +262,7 @@ export function UserBubbleContent({ text, itemId = null, detects = false, said =
   )
 }
 
-/** A file you sent: an image as a thumbnail from this browser's copy or the gateway's, anything else as its name. Either opens in the viewer. */
+/** A file you sent: an image as a thumbnail from this app's copy or the gateway's, anything else as its name. Either opens in the viewer. */
 function AttachmentTile({ attachment }: { attachment: AttachmentRef }) {
   const source = useMediaSource()
   const isImage = attachment.kind === 'image' || fileKind(attachment.path) === 'image'

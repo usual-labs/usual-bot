@@ -14,7 +14,6 @@ const nameButton = (page: Page, name: string) =>
     .filter({ has: page.getByRole('heading', { level: 1, name }) })
 // Chromium on Linux and Windows takes Ctrl where a Mac takes ⌘.
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
-const appKey = mod === 'Meta' ? 'Control+Meta' : 'Control+Alt'
 
 test.describe('wide page', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
@@ -23,7 +22,7 @@ test.describe('wide page', () => {
     await page.goto('/g/demo-work/c/ops')
     // Keys work once the page has drawn the chat.
     await expect(page.getByRole('heading', { level: 1, name: 'Ops' })).toBeVisible()
-    await page.keyboard.press(`${appKey}+i`)
+    await page.keyboard.press(`${mod}+i`)
     const profile = page.getByRole('complementary', { name: 'Ops’s Profile' })
     await expect(profile.getByRole('heading', { level: 2, name: 'Ops' })).toBeVisible()
     await expect(page).toHaveURL(/\/c\/ops\/profile$/)
@@ -86,7 +85,7 @@ test.describe('wide page', () => {
   test('makes a room and opens it', async ({ page }) => {
     await page.goto('/g/demo-work')
     await expect(sidebar(page).getByRole('button', { name: /^Forge\b/ })).toBeVisible()
-    await page.keyboard.press(`${appKey}+Shift+n`)
+    await page.keyboard.press(`${mod}+Shift+n`)
     const dialog = page.getByRole('dialog', { name: 'New Room' })
     await expect(dialog).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled()
@@ -125,7 +124,7 @@ test.describe('wide page', () => {
   test('switches the appearance in Settings', async ({ page }) => {
     await page.goto('/g/demo-work/c/forge')
     await expect(page.getByRole('heading', { level: 1, name: 'Forge' })).toBeVisible()
-    await page.keyboard.press(`${appKey}+Comma`)
+    await page.keyboard.press(`${mod}+Comma`)
     const settings = page.getByRole('dialog', { name: 'Settings' })
     await expect(settings.getByRole('tab', { name: 'General', selected: true })).toBeVisible()
     await settings.getByRole('combobox', { name: 'Theme' }).click()
@@ -146,7 +145,7 @@ test.describe('wide page', () => {
   test('lists the keys in the shortcut sheet', async ({ page }) => {
     await page.goto('/g/demo-work/c/forge')
     await expect(page.getByRole('heading', { level: 1, name: 'Forge' })).toBeVisible()
-    await page.keyboard.press(`${appKey}+Slash`)
+    await page.keyboard.press(`${mod}+Slash`)
     const sheet = page.getByRole('dialog', { name: 'Keyboard Shortcuts' })
     await expect(sheet).toBeVisible()
     for (const name of ['Essentials', 'Chat', 'Navigation', 'Window']) await expect(sheet.getByRole('region', { name })).toBeVisible()

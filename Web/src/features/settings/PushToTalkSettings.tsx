@@ -2,7 +2,7 @@
  * Settings › General › Push to Talk, the key, who hears you, and whether the reply is read aloud. It needs
  * a keyboard, so a phone has none.
  *
- * Usual Bot Desktop hears the key in any app once Input Monitoring is on, as the Mac app does. A page
+ * the Mac app hears the key in any app once Input Monitoring is on, as the Mac app does. A page
  * in a browser hears it only while it's in front, so there it says that instead, and with nobody
  * picked it talks to the chat on screen, as a browser has no Quick Message.
  */
@@ -39,7 +39,7 @@ function ThisPage() {
   )
 }
 
-/** Usual Bot Desktop's: a key it hears whatever app is in front. */
+/** The Mac app's: a key it hears whatever app is in front. */
 export function EveryApp({ bridge }: { bridge: DesktopTrials }) {
   const [key, setKey] = useState<DesktopTalkKey | null>(() => talkKey.get()?.value ?? null)
   const [status, setStatus] = useState<DesktopTalkStatus | null>(null)

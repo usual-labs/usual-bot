@@ -1,4 +1,4 @@
-/** Push to talk's key in Usual Bot Desktop, heard in every app: Settings › General chooses it, and the pill names it. */
+/** Push to talk's key in the Mac app, heard in every app: Settings › General chooses it, and the pill names it. */
 import { local } from '@/lib/storage'
 import { type HoldKeyCode, pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 import type { DesktopTalkKey, DesktopTalkStatus, DesktopTrials } from '@shared/desktopTrials'

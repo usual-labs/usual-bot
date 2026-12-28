@@ -30,7 +30,7 @@ export class ChatPreferences extends Observable {
     return local.get(chatPreferenceKeys.advancedView) === '1'
   }
 
-  /** Whether a view was picked in this browser, so "You're in" doesn't ask again. */
+  /** Whether a view was picked in this app, so "You're in" doesn't ask again. */
   get viewChosen(): boolean {
     return local.get(chatPreferenceKeys.advancedView) !== null
   }

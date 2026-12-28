@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ApiFailure } from '@/api'
+import { api, ApiFailure } from '@/api'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoApp } from '@/demo'
@@ -9,7 +9,6 @@ import { PageStartHosts } from '@/features/connect/StartHosts'
 import { FirstRunFlow } from '@/features/connect/Welcome'
 import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesSection'
 import { AppLockCover } from '@/features/lock/AppLockCover'
-import { loadAppInfo } from '@/features/notifications/pwa'
 import { routeGatewayId, parseRoute } from '@/features/shell/routes'
 import { KeychainWait, SavedSignInsLocked } from '@/features/shell/SavedSignIns'
 import { ChatWindow } from '@/features/shell/ChatWindow'
@@ -20,12 +19,12 @@ import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
 import { AppProvider } from '@/model/react'
-import { isDesktop, serverGone } from '@/lib/desktop'
+import { desktop, serverGone } from '@/lib/desktop'
 import { isOwnWindow } from '@/lib/ownWindow'
 import type { SavedSignInLock } from '@shared/api'
 
 /**
- * Loads what the server knows (gateways, build, update) into the app model, then shows sign-in
+ * Loads what the server knows (gateways, build) into the app model, then shows sign-in
  * until a gateway is signed in, and the app after that. Demo mode (`USUALBOT_DEMO=1`) never connects.
  */
 export function App() {
@@ -37,11 +36,10 @@ export function App() {
     let made: AppModel | null = null
     let stopKeeping = () => {}
     let cancelled = false
-    // The last answer kept in this browser when the server can't be reached: the offline copy still shows.
-    loadAppInfo().then(
+    api.app().then(
       (info) => {
         if (cancelled) return
-        // Usual Bot Desktop's sign-ins that the Keychain couldn't open: no app until the person chooses.
+        // Sign-ins that the Keychain couldn't open: no app until the person chooses.
         if (info.locked) return setLocked(info.locked)
         made = info.demo ? createDemoApp(info) : new AppModel(info)
         // The gateway in use is the main window's choice.
@@ -71,8 +69,8 @@ export function App() {
 
   return (
     <TooltipProvider delayDuration={500}>
-      {/* Usual Bot Desktop's title bar: first, so what's clickable below it stays clickable (styles.css). */}
-      {isDesktop && <div className="desktop-titlebar" aria-hidden="true" />}
+      {/* The window's title bar: first, so what's clickable below it stays clickable (styles.css). */}
+      {desktop && <div className="desktop-titlebar" aria-hidden="true" />}
       {locked ? (
         <SavedSignInsLocked reason={locked} onStartedOver={() => window.location.reload()} />
       ) : app ? (
@@ -83,8 +81,8 @@ export function App() {
       ) : (
         <div className="grid h-full place-items-center text-secondary-ink">{problem ? <p className="max-w-sm text-center">{problem}</p> : null}</div>
       )}
-      {isDesktop && <KeychainWait />}
-      {isDesktop && <AppLockCover />}
+      {desktop && <KeychainWait />}
+      {desktop && <AppLockCover />}
       <Toaster />
     </TooltipProvider>
   )

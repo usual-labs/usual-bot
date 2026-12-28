@@ -6,7 +6,7 @@
  *
  * Reading a chat here stamps the gateway's time on it, once per new reply; Mark as Unread sets it to
  * 0. The gateway sends `sessions.changed` when any conversation changes, naming which from Hermes
- * 1.0, so this browser then looks again: first the small `mutation-snapshot`, then the chat's whole record
+ * 1.0, so this app then looks again: first the small `mutation-snapshot`, then the chat's whole record
  * (system prompt included, about 90 KB) only when the revision moved, as every write moves it.
  * Chats unread here are looked at on every change; the rest, which only Mark as Unread elsewhere can
  * change, at most every `sweepIntervalMs`. Rooms have no read time in Hermes, so they stay per browser.
@@ -37,9 +37,9 @@ export class ReadSync {
   isUnsupported = false
   sweepIntervalMs = 30_000
 
-  /** Each chat's revision when this browser last knew its read time, by stored session. */
+  /** Each chat's revision when this app last knew its read time, by stored session. */
   private revisions = new Map<string, number>()
-  /** Chats that may have been read elsewhere since this browser last looked. */
+  /** Chats that may have been read elsewhere since this app last looked. */
   private stale = new Set<string>()
   private writing = new Set<string>()
   private isLooking = false

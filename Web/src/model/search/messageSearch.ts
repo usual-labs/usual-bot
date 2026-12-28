@@ -38,7 +38,7 @@ export interface MessageHit {
   needle: string[]
 }
 
-/** Found by the gateway in history this browser hasn't loaded. */
+/** Found by the gateway in history this app hasn't loaded. */
 export function isEarlier(hit: MessageHit): boolean {
   return hit.itemId === null
 }

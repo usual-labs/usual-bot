@@ -1,6 +1,6 @@
 /**
  * Opens links to the app itself, the web's part of `AppModel.open(_:)`: a `usualbot://` link, or an
- * address of this page's that names a chat, clicked in a message or passed on by Usual Bot Desktop.
+ * address of this page's that names a chat, clicked in a message or passed on by the Mac app.
  * One that comes while the app is locked, or before you've signed in, waits (`linkInbox`).
  */
 import { createElement, type MouseEvent, useEffect } from 'react'

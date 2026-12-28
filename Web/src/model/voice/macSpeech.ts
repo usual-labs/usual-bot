@@ -1,4 +1,4 @@
-/** The Mac's own ears and voice, over Usual Bot Desktop's bridge (`shared/desktopSpeech.ts`). */
+/** The Mac's own ears and voice, over the Mac app's bridge (`shared/desktopSpeech.ts`). */
 import type { DesktopSpeech, DesktopSpeechLists } from '@shared/desktopSpeech'
 import { desktop } from '@/lib/desktop'
 import { Observable } from '@/model/observable'

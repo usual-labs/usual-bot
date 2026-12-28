@@ -17,7 +17,7 @@ import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { routeHasPanel } from '@/features/shell/routes'
 import type { ShellUI } from '@/features/shell/ShellContext'
 import { useShortcut } from '@/features/shell/useShortcuts'
-import { isDesktop } from '@/lib/desktop'
+import { desktop } from '@/lib/desktop'
 import type { AppModel } from '@/model/AppModel'
 import { hasUnread } from '@/model/contact'
 import { useModel } from '@/model/observable'
@@ -39,10 +39,10 @@ export function useMenuCommands({ app, gateway, shell, openChat, order, isPhone 
   const panelShown = routeHasPanel(useShellRoute())
   const contact = openChat === null ? null : gateway.contact(openChat)
   useWindowCommands({ gateway, shell, openChat })
-  useShortcut('addPhone', () => shell.showDialog((close) => <AddPhoneDialog gateway={app.activeGateway ?? gateway.summary} open onOpenChange={(open) => !open && close()} />), isDesktop)
-  useShortcut('bringOver', () => openBringOver(), isDesktop)
-  useShortcut('unreadOnly', () => unreadOnly.toggle(), isDesktop && !isPhone)
-  useShortcut('markAllRead', () => markAllRead(gateway), isDesktop && gateway.sidebarContacts.some(hasUnread))
+  useShortcut('addPhone', () => shell.showDialog((close) => <AddPhoneDialog gateway={app.activeGateway ?? gateway.summary} open onOpenChange={(open) => !open && close()} />), desktop !== null)
+  useShortcut('bringOver', () => openBringOver(), desktop !== null)
+  useShortcut('unreadOnly', () => unreadOnly.toggle(), desktop !== null && !isPhone)
+  useShortcut('markAllRead', () => markAllRead(gateway), desktop !== null && gateway.sidebarContacts.some(hasUnread))
 
   useMenuWords('unreadOnly', { ticked: useUnreadOnly().on })
   useMenuWords('toggleSidebar', { label: shell.isRail ? 'Expand Sidebar' : 'Collapse Sidebar' })
@@ -60,14 +60,14 @@ function useWindowCommands({ gateway, shell, openChat }: { gateway: GatewayModel
   const navigation = useShellNavigation()
   const contact = openChat === null ? null : gateway.contact(openChat)
 
-  useShortcut('checkHermes', () => navigation.openSettings('gateway'), isDesktop)
-  useShortcut('plugins', () => navigation.openSettings('plugins'), isDesktop)
-  useShortcut('askHermes', () => askHermes(), isDesktop)
-  useShortcut('reportProblem', () => reportProblem(), isDesktop)
+  useShortcut('checkHermes', () => navigation.openSettings('gateway'), desktop !== null)
+  useShortcut('plugins', () => navigation.openSettings('plugins'), desktop !== null)
+  useShortcut('askHermes', () => askHermes(), desktop !== null)
+  useShortcut('reportProblem', () => reportProblem(), desktop !== null)
   const { state: diagnostics } = useModel(desktopDiagnostics)
   useShortcut('markSlowMoment', () => desktopDiagnostics.markSlowMoment() && void toast('Slow moment marked', { duration: 2_000 }), diagnostics?.records === true)
-  useShortcut('copyChatLink', () => openChat !== null && copyChatLink(gateway, openChat), isDesktop && openChat !== null)
-  useShortcut('allowed', () => navigation.openProfile('allowed'), isDesktop && contact?.kind === 'agent')
+  useShortcut('copyChatLink', () => openChat !== null && copyChatLink(gateway, openChat), desktop !== null && openChat !== null)
+  useShortcut('allowed', () => navigation.openProfile('allowed'), desktop !== null && contact?.kind === 'agent')
   useMenuWords('terminal', { label: shell.terminalShown ? 'Hide Terminal' : 'Show Terminal' })
 
   // View › Notifications, which is read as it's picked.

@@ -7,7 +7,7 @@
  * new pass with the current one as `rejectedToken`, so the answer is always a new one.
  */
 import { MAX_GATEWAYS } from '../shared/api.js'
-import { isAllowedGateway, normalizeAddress } from './address.js'
+import { normalizeAddress } from './address.js'
 import { GatewayError, type GatewaySession, signInRequired } from './gateway.js'
 import type { SavedGateway, SavedState, Tokens } from './savedState.js'
 
@@ -93,13 +93,9 @@ async function machineAddress(home: GatewaySession, request: AddCloudMachine): P
 /**
  * Adds a running machine as a gateway, signed in with a pass from `home`. A machine already on
  * this server is answered as it is. Starting one that's asleep is the page's, after it asked.
- * `allowed` is the deployer's `USUALBOT_ALLOWED_GATEWAYS`, which a machine keeps to like any gateway.
  */
-export async function addCloudMachine(store: SavedState, home: GatewaySession, request: AddCloudMachine, allowed: readonly string[] = []): Promise<SavedGateway> {
+export async function addCloudMachine(store: SavedState, home: GatewaySession, request: AddCloudMachine): Promise<SavedGateway> {
   const address = await machineAddress(home, request)
-  if (!isAllowedGateway(allowed, address)) {
-    throw new GatewayError(403, 'not_allowed', 'This server only connects to the gateways its deployer allowed (USUALBOT_ALLOWED_GATEWAYS).')
-  }
   const existing = (await store.read()).gateways.find((gateway) => gateway.address === address)
   if (existing?.tokens) return existing
   const tokens = await mintPass(home, request.machine, request.account)

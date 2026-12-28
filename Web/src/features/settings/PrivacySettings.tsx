@@ -1,5 +1,5 @@
 /**
- * Settings › Privacy's app lock, in Usual Bot Desktop. Turning it off asks first; turning it on doesn't, as
+ * Settings › Privacy's app lock, in the Mac app. Turning it off asks first; turning it on doesn't, as
  * the next lock asks anyway. A browser has nothing to ask with, so it has no such page.
  */
 import type { DesktopLockDelay } from '@shared/desktopTrials'

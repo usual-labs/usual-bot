@@ -34,13 +34,13 @@ export interface MessageActions {
   undo: (item: TranscriptItem) => void
   /** Chats only: Mark as Unread from this message, which opening the chat again goes back to. `null` hides it. */
   markUnread: ((item: TranscriptItem) => void) | null
-  /** Pin and Unpin, kept in this browser (`messagePins`); absent hides them. */
+  /** Pin and Unpin, kept in this app (`messagePins`); absent hides them. */
   pins?: MessagePins | null
   /** Copy Link: the page's address for the message (`chatLinks.ts`); absent hides it. */
   copyLink?: ((item: TranscriptItem) => void) | null
 }
 
-/** Pin and Unpin in a message's menu. Kept in this browser with the chat's draft: Hermes has no pins, so another browser or device doesn't see them. */
+/** Pin and Unpin in a message's menu. Kept in this app with the chat's draft: Hermes has no pins, so another browser or device doesn't see them. */
 export interface MessagePins {
   canPin: (item: TranscriptItem) => boolean
   isPinned: (item: TranscriptItem) => boolean

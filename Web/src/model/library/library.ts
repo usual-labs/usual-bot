@@ -1,7 +1,7 @@
 /**
- * Every file, image and link in the chats and rooms this browser holds, newest first. Built from what's
+ * Every file, image and link in the chats and rooms this app holds, newest first. Built from what's
  * loaded: each Bot Chat's history once attached (the offline copy's last messages until then) and each
- * room's log. Chats this browser holds only part of are named in `partial`, so the Library can say their
+ * room's log. Chats this app holds only part of are named in `partial`, so the Library can say their
  * older items aren't here. Each chat is read again only from where it grew.
  */
 import { refName, splitAttachments } from '@/model/chat/attachment'
@@ -46,9 +46,9 @@ export interface LibraryItem {
 export interface LibraryContents {
   /** Newest first; those with no time after, chats in order of last activity. */
   items: LibraryItem[]
-  /** Chats and rooms whose older messages aren't in this browser, so their older items are missing. */
+  /** Chats and rooms whose older messages aren't in this app, so their older items are missing. */
   partial: string[]
-  /** Not connected: only what this browser keeps is here. */
+  /** Not connected: only what this app keeps is here. */
   isOffline: boolean
 }
 
@@ -276,7 +276,7 @@ export function libraryContents(model: GatewayModel): LibraryContents {
   return { items, partial, isOffline: !isOnline }
 }
 
-/** `contact`'s items in transcript order, and whether this browser holds only part of its chat; `null` when nothing of it is loaded. */
+/** `contact`'s items in transcript order, and whether this app holds only part of its chat; `null` when nothing of it is loaded. */
 function libraryItems(model: GatewayModel, index: LibraryIndex, contact: Contact): { items: LibraryItem[]; partial: boolean } | null {
   const thread = contact.kind === 'agent' ? model.threads.get(contact.id) : undefined
   const room = contact.kind === 'room' ? model.room(contact.id) : null

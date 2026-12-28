@@ -11,7 +11,7 @@ import { IconButton } from '@/components/IconButton'
 import { local } from '@/lib/storage'
 
 export interface PanelSpec {
-  /** Where this browser keeps its width. */
+  /** Where this app keeps its width. */
   key: string
   ideal: number
   min: number

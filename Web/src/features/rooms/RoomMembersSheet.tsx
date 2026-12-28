@@ -33,7 +33,7 @@ export function RoomMembersSheet({
   agents: Contact[]
   /** The room's Bots on this gateway now, by contact ID. */
   current: string[]
-  /** Members not listed, which this sheet keeps: on other gateways, or Bots gone from this browser's list. */
+  /** Members not listed, which this sheet keeps: on other gateways, or Bots gone from this app's list. */
   others: number
   /** The lead, which can't leave while it leads. */
   lead: string | null

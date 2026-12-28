@@ -1,5 +1,5 @@
 /**
- * What Usual Bot Desktop's trials add to the page, over everything (StartHosts.tsx): the log's
+ * What the Mac app's trials add to the page, over everything (StartHosts.tsx): the log's
  * watchers that need the app's model, and in the main window its side of the other windows. Loaded
  * only in the app.
  */

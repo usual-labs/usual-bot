@@ -4,7 +4,7 @@
  *
  * A browser has no speech recognizer of its own (docs/agents/web.md › Not on the web), so there it
  * has no On-device engine: Automatic is GPT-Live when the Bot's gateway is set to it and can run it,
- * and Gateway otherwise. On the phone and in Usual Bot Desktop Automatic never picks Gateway,
+ * and Gateway otherwise. On the phone and in the Mac app Automatic never picks Gateway,
  * because Gateway sends your voice off the device and may cost money; in a browser that's the only
  * way a call can hear you, and the settings say so.
  */

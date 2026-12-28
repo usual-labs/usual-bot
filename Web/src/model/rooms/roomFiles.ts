@@ -93,7 +93,7 @@ export async function sendWithFiles(room: RoomThread, text: string, files: Attac
       event_id: clientId,
       payload: { text: words, thread_id: clientId, attachments: sent.map(fileManifest) }
     })
-    // What you sent is in this browser already: it shows without being read back.
+    // What you sent is in this app already: it shows without being read back.
     files.forEach((file, index) => {
       cache.downloaded.set(sent[index].attachmentId, file.data)
       cache.uploadIds.delete(file.id)
@@ -136,7 +136,7 @@ async function upload(room: RoomThread, file: Attachment, link: Link, cache: Fil
   }
 }
 
-/** A file's bytes: from this browser when it has them, else from the gateway. Files of 4 MB or less are kept while the page is open. */
+/** A file's bytes: from this app when it has them, else from the gateway. Files of 4 MB or less are kept while the page is open. */
 export async function roomFileData(room: RoomThread, file: RoomFile): Promise<Blob> {
   const known = await keptRoomFile(room, file)
   if (known) return known

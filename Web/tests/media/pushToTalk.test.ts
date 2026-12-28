@@ -9,7 +9,7 @@ import { GatewayTranscriber } from '@/model/voice/transcription'
 import { fakeHTTP, settle } from './fakes'
 import { socketFactory } from './fakeSocket'
 
-const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [], allowedGateways: [] }
+const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [] }
 
 class FakeMicrophone {
   onPCM: ((pcm: Uint8Array) => void) | null = null

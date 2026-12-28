@@ -1,6 +1,6 @@
 /**
  * A file a message names, fetched from the gateway once and kept a while, so a message scrolled away and
- * back (or a chat opened again) doesn't fetch it again. Images you sent show from this browser's copy until
+ * back (or a chat opened again) doesn't fetch it again. Images you sent show from this app's copy until
  * the gateway has them.
  */
 import { createContext, useContext, useEffect, useState } from 'react'

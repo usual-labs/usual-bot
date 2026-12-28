@@ -5,13 +5,12 @@
 import { expect, type Page, test } from '@playwright/test'
 
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
-const appKey = mod === 'Meta' ? 'Control+Meta' : 'Control+Alt'
 
 /** Settings › Gateway on Home, from Hermes's chat. */
 async function connectionSettings(page: Page) {
   await page.goto('/g/demo-home/c/default')
   await expect(page.getByRole('heading', { level: 1, name: 'Hermes' })).toBeVisible()
-  await page.keyboard.press(`${appKey}+Comma`)
+  await page.keyboard.press(`${mod}+Comma`)
   const settings = page.getByRole('dialog', { name: 'Settings' })
   await settings.getByRole('tab', { name: 'Gateway' }).click()
   await expect(page).toHaveURL(/\/settings\/gateway$/)

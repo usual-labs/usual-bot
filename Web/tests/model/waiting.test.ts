@@ -7,7 +7,7 @@ import { rowSpeech } from '@/features/sidebar/speech'
 import { makeContact } from '@/model/contact'
 import { sidebarWaitingRows, waitingCount, waitingLead } from '@/model/sidebar/waiting'
 
-const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [], allowedGateways: [] }
+const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [] }
 
 function work() {
   const app = createDemoApp(info, new URLSearchParams())

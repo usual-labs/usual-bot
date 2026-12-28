@@ -6,7 +6,7 @@ import { isOneOffSchedule, plainWords } from '@/model/routines/schedule'
 import { dateAndTime, relativeTime } from '@/features/profile/ProfileParts'
 
 /**
- * The schedule in words, its times named with their clock when that isn't this browser's: a job
+ * The schedule in words, its times named with their clock when that isn't this app's: a job
  * set up elsewhere runs on the gateway's.
  */
 export function scheduleWords(routine: Routine, device = deviceZone()): string {

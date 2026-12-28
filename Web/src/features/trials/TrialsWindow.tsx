@@ -1,5 +1,5 @@
 /**
- * Usual Bot Desktop's Trials window: what to try, what's measured while you do, and whether it felt
+ * the Mac app's Trials window: what to try, what's measured while you do, and whether it felt
  * right. The main window keeps the record (mainDesk.ts), so closing this one stops nothing.
  */
 import { useEffect, useState } from 'react'

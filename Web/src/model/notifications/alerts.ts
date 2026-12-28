@@ -2,7 +2,7 @@
  * What this page says itself about what a Bot did while you weren't looking, and the number on the app's
  * icon.
  *
- * Once the gateway pushes to this browser, messages and requests come that way; the page's own
+ * Once the gateway pushes to this app, messages and requests come that way; the page's own
  * alerts then cover only what push doesn't (a background task, a goal ending). Without push they
  * cover everything: an in-tab alert while the tab shows, the browser's notification while it's
  * hidden (when notifications are allowed), as the Mac alerts while the app runs.
@@ -18,11 +18,11 @@ export interface AlertSituation {
   kind: AgentAlert['kind']
   /** The choice for this kind is on (`NotificationChoices.isWanted`). */
   wanted: boolean
-  /** The gateway notifies this browser (Settings › Connection). */
+  /** The gateway notifies this app (Settings › Connection). */
   notifies: boolean
   /** The chat's level or mute leaves this out (`ChatAlertRules.allows`). */
   muted: boolean
-  /** The gateway pushes to this browser (`PushDevice.isActive`). */
+  /** The gateway pushes to this app (`PushDevice.isActive`). */
   pushActive: boolean
   /** The tab is showing. */
   pageVisible: boolean

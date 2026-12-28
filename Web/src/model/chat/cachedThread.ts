@@ -30,7 +30,7 @@ export interface CachedThread {
   usage?: unknown
 }
 
-/** What a room keeps between visits: rooms have no read time in Hermes, so their read state is this browser's. */
+/** What a room keeps between visits: rooms have no read time in Hermes, so their read state is this app's. */
 export interface CachedRoom {
   lastViewed?: number | null
   unreadCount: number

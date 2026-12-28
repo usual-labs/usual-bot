@@ -26,7 +26,7 @@ export const addTokens = (a: Tokens, b: Tokens): Tokens => ({
 })
 
 export interface UsageDay {
-  /** The start of the day in this browser's time zone, in ms. */
+  /** The start of the day in this app's time zone, in ms. */
   date: number
   tokens: Tokens
 }

@@ -6,7 +6,7 @@ import { registerDemo } from '@/demo/registry'
 import { alertsOf } from '@/model/notifications/alertRules'
 import { pinnedBlockId, unassignedBlockId } from '@/model/sidebar/blocks'
 
-const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [], allowedGateways: [] }
+const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [] }
 
 function started() {
   const app = createDemoApp(info, new URLSearchParams())

@@ -47,7 +47,7 @@ function callbackCode(next: string | undefined, state: string): string {
 export const signInRequired = () =>
   new GatewayError(401, 'sign_in_required', 'Sign in to this gateway again: its sign-in ended or was revoked.')
 
-export const unknownGateway = () => new GatewayError(404, 'unknown_gateway', thisDevice ? 'That gateway isn’t in Usual Bot any more.' : 'That gateway isn’t on this server any more.')
+export const unknownGateway = () => new GatewayError(404, 'unknown_gateway', 'That gateway isn’t in Usual Bot any more.')
 
 interface Pending {
   verifier: string
@@ -252,7 +252,7 @@ export class GatewaySession {
       throw new GatewayError(
         502,
         'unreachable',
-        `Couldn’t reach the gateway at ${(await this.saved()).address}. Check that it’s running and that ${thisDevice ? `${thisDevice} can reach it (on a tailnet, Tailscale has to be on)` : 'this server can reach it (on a tailnet, Tailscale has to be on here)'}.`
+        `Couldn’t reach the gateway at ${(await this.saved()).address}. Check that it’s running and that ${thisDevice} can reach it (on a tailnet, Tailscale has to be on).`
       )
     }
   }

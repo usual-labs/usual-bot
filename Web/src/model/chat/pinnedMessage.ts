@@ -1,5 +1,5 @@
 /**
- * A message you pinned in a chat or room, kept in this browser with the chat's draft (`ChatKeeps`): Hermes
+ * A message you pinned in a chat or room, kept in this app with the chat's draft (`ChatKeeps`): Hermes
  * has no pins. It's found again by the gateway's row when the message has one, and by its words and time
  * otherwise: item IDs start again each time a chat loads, and a message that arrived live has no row until
  * the chat reloads.

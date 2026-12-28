@@ -1,12 +1,12 @@
 /**
- * What this browser wants to hear about. Kept per browser (docs/agents/web.md › Storage); the plugin gets a
- * copy with every `PUT /devices/<id>`, so this browser's copy is the one that counts and a device the
+ * What this app wants to hear about. Kept per browser (docs/agents/web.md › Storage); the plugin gets a
+ * copy with every `PUT /devices/<id>`, so this app's copy is the one that counts and a device the
  * plugin forgot comes back as it was.
  *
- * Per gateway, also per browser: this browser's device ID with that gateway's plugin, and whether
+ * Per gateway, also per browser: this app's device ID with that gateway's plugin, and whether
  * that gateway notifies here at all (Settings › Connection › Notifications). `wipeGateway` deletes
  * those when the gateway is signed out (`GatewayStore.wipe`). Each chat's level and mute are the
- * gateway's (`alertRules.ts`), which replaced this browser's mute list (`mutedKey`).
+ * gateway's (`alertRules.ts`), which replaced this app's mute list (`mutedKey`).
  */
 import { local } from '@/lib/storage'
 import type { AgentAlert } from '@/model/chat/cachedThread'
@@ -25,25 +25,22 @@ export const choiceKeys = {
   needsYou: 'needsYouNotifications',
   tasks: 'taskNotifications',
   sound: 'notificationSound',
-  previews: 'notificationPreviews',
-  /** The web's own: this browser hears even while a Mac or iPhone is signed up (the plugin's `always`). */
-  always: 'notifyAlways'
+  previews: 'notificationPreviews'
 } as const
 
 export type Choice = keyof typeof choiceKeys
 
-/** What a `PUT /devices/<id>` carries about this browser's choices (Integrations/usual-bot/README.md). */
+/** What a `PUT /devices/<id>` carries about this app's choices (Integrations/usual-bot/README.md). */
 export interface DeviceChoices {
   message: boolean
   needs_you: boolean
   previews: boolean
   sound: boolean
-  always: boolean
   muted: string[]
 }
 
 export const deviceKey = (gatewayId: string) => `pushDevice.${gatewayId}`
-/** The mute list this browser kept before the gateway kept each chat's rules; `alertRules.ts` takes it in. */
+/** The mute list this app kept before the gateway kept each chat's rules; `alertRules.ts` takes it in. */
 export const mutedKey = (gatewayId: string) => `muted.${gatewayId}`
 export const notifiesKey = (gatewayId: string) => `notifies.${gatewayId}`
 
@@ -52,10 +49,9 @@ export class NotificationChoices extends Observable {
     super()
   }
 
-  /** On unless turned off, as `@AppStorage`'s `true` defaults; Always starts off, as the plugin's does. */
+  /** On unless turned off. */
   get(choice: Choice): boolean {
-    const value = this.store.get(choiceKeys[choice])
-    return choice === 'always' ? value === '1' : value !== '0'
+    return this.store.get(choiceKeys[choice]) !== '0'
   }
 
   set(choice: Choice, on: boolean) {
@@ -76,21 +72,20 @@ export class NotificationChoices extends Observable {
     return this.get('messages') || this.get('needsYou') || this.get('tasks')
   }
 
-  /** This browser's choices as the plugin takes them, with the chats silenced here (`ChatAlertRules.silenced`: none once the gateway keeps the rules). */
+  /** This app's choices as the plugin takes them, with the chats silenced here (`ChatAlertRules.silenced`: none once the gateway keeps the rules). */
   device(muted: string[] = []): DeviceChoices {
     return {
       message: this.get('messages'),
       needs_you: this.get('needsYou'),
       previews: this.get('previews'),
       sound: this.get('sound'),
-      always: this.get('always'),
       muted: [...muted].sort()
     }
   }
 
   // MARK: - Per gateway
 
-  /** This browser's ID with the gateway's plugin, made the first time it's asked for. */
+  /** This app's ID with the gateway's plugin, made the first time it's asked for. */
   deviceId(gatewayId: string): string {
     const known = this.store.get(deviceKey(gatewayId))
     if (known) return known
@@ -104,12 +99,12 @@ export class NotificationChoices extends Observable {
     this.store.set(deviceKey(gatewayId), id)
   }
 
-  /** The ID without making one: `null` when this browser never had one with the gateway. */
+  /** The ID without making one: `null` when this app never had one with the gateway. */
   knownDeviceId(gatewayId: string): string | null {
     return this.store.get(deviceKey(gatewayId))
   }
 
-  /** Whether the gateway notifies this browser at all (Settings › Connection). On unless turned off. */
+  /** Whether the gateway notifies this app at all (Settings › Connection). On unless turned off. */
   notifies(gatewayId: string): boolean {
     return this.store.get(notifiesKey(gatewayId)) !== '0'
   }
@@ -120,14 +115,14 @@ export class NotificationChoices extends Observable {
     this.changed()
   }
 
-  /** Forgets what this browser kept for a gateway: signed out, here or elsewhere. */
+  /** Forgets what this app kept for a gateway: signed out, here or elsewhere. */
   wipeGateway(gatewayId: string) {
     for (const key of [deviceKey(gatewayId), mutedKey(gatewayId), notifiesKey(gatewayId)]) this.store.set(key, null)
     this.changed()
   }
 }
 
-/** This browser's choices. */
+/** This app's choices. */
 export const notificationChoices = new NotificationChoices()
 
 /** A store in memory, for tests and for a browser that refuses storage. */

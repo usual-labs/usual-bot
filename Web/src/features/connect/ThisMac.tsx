@@ -1,5 +1,5 @@
 /**
- * The Hermes on this Mac, offered to connect to when it answers. Usual Bot Desktop's main process looks
+ * The Hermes on this Mac, offered to connect to when it answers. The Mac app's main process looks
  * (Desktop/src/thisMac.ts); in a browser nothing looks and nothing here shows.
  */
 import type { HermesHere } from '@shared/desktop'

@@ -12,7 +12,7 @@ import type { Attachment } from '@/model/chat/attachment'
 /** The longest side of the picture: enough to read a screen, and well under the gateway's 25 MB. */
 const maxPixels = 2560
 
-/** Whether this browser can share the screen with a page. */
+/** Whether this app can share the screen with a page. */
 export function canSnapshotScreen(): boolean {
   return typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function'
 }
@@ -35,7 +35,7 @@ export async function snapshotScreen(taken: readonly string[]): Promise<Attachme
   } catch (error) {
     const name = (error as { name?: string } | null)?.name
     if (name === 'NotAllowedError' || name === 'AbortError') return null
-    throw new ScreenSnapshotProblem(`The browser didn’t share the screen: ${(error as Error)?.message ?? String(error)}`)
+    throw new ScreenSnapshotProblem(`macOS didn’t share the screen: ${(error as Error)?.message ?? String(error)}`)
   }
   try {
     const track = stream.getVideoTracks()[0]

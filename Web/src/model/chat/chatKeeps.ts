@@ -1,5 +1,5 @@
 /**
- * What this browser keeps beside a chat's draft that Hermes has no place for, the pins of each chat and
+ * What this app keeps beside a chat's draft that Hermes has no place for, the pins of each chat and
  * room (`PinnedMessage`). In localStorage, one entry per gateway, deleted with the gateway's other keeps
  * when it signs out. The demo keeps them only while the page is open, as its drafts.
  *
@@ -69,7 +69,7 @@ export class ChatKeeps extends Observable {
 
 const keeps = new WeakMap<GatewayModel, ChatKeeps>()
 
-/** What this browser keeps beside the drafts of a gateway model's chats. */
+/** What this app keeps beside the drafts of a gateway model's chats. */
 export function chatKeeps(model: GatewayModel): ChatKeeps {
   let found = keeps.get(model)
   if (!found) {

@@ -1,7 +1,7 @@
 /**
  * A chat's menu in the sidebar, on right-click, touch and hold, and its ⋯ button.
  *
- * Mark as Read or Unread (a room only Mark as Read, and only in this browser: rooms have no read
+ * Mark as Read or Unread (a room only Mark as Read, and only in this app: rooms have no read
  * time in Hermes), its Notifications, then Snooze, pin and where to file it, then Hide
  * Bot. A snoozed chat offers Bring Back Now in place of pinning and filing: it comes back first.
  * Features add their own items with `registerRowMenu`: Bot editing its Rename…, Change Picture…
@@ -101,7 +101,7 @@ export function rowMenuEntries(context: RowMenuContext): MenuEntry[] {
   return entries
 }
 
-/** Snooze's choices, or Bring Back Now for a snoozed chat. A pinned chat is kept in view on purpose, so it has neither. Snoozes stay in this browser. */
+/** Snooze's choices, or Bring Back Now for a snoozed chat. A pinned chat is kept in view on purpose, so it has neither. Snoozes stay in this app. */
 function snoozeEntries({ gateway, contact }: RowMenuContext): MenuEntry[] {
   const snoozes = snoozesOf(gateway)
   if (contact.snoozedUntil !== undefined) {
@@ -134,7 +134,7 @@ function snoozeEntries({ gateway, contact }: RowMenuContext): MenuEntry[] {
           })
         ),
         separator,
-        { kind: 'note', label: thisDevice ? `Snoozes stay on ${thisDevice}` : 'Snoozes stay in this browser' }
+        { kind: 'note', label: `Snoozes stay on ${thisDevice}` }
       ]
     }
   ]

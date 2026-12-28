@@ -11,7 +11,6 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import { refName } from '@/model/chat/attachment'
 import { shownFileName } from '@/model/chat/pastedText'
 import { canEditQueued, isSendingQueued, queuedFiles, type QueuedMessage } from '@/model/chat/queuedMessage'
-import { thisDevice } from '@/lib/desktop'
 
 const andList = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
 
@@ -28,7 +27,7 @@ export function queuedRowState(
     canEdit: ready && canEditQueued(message),
     canSendNow: ready && thread.canSendNow(message),
     canRemove: ready,
-    editHint: canEditQueued(message) ? 'Moves it to the message box' : `Can’t edit: its files are from before ${thisDevice ? 'Usual Bot' : 'this page'} last opened`,
+    editHint: canEditQueued(message) ? 'Moves it to the message box' : `Can’t edit: its files are from before Usual Bot last opened`,
     sendNowOff: ready ? sendNowOff(thread, message) : null,
     sendNowHint: thread.isHeldByStop(message)
       ? 'Resume sends them in order'

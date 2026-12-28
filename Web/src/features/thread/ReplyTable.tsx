@@ -91,7 +91,7 @@ export function ReplyTable({ children, node }: { children?: ReactNode; node?: un
         setCopied(true)
         announce('Copied')
       },
-      () => announce('Couldn’t copy the table. Your browser didn’t allow it.')
+      () => announce('Couldn’t copy the table.')
     )
   }
   const shown: ShownTable = {

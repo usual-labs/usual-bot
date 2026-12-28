@@ -18,7 +18,6 @@ import { snoozeEnd, snoozeLengths, snoozesOf } from '@/model/sidebar/snoozes'
 import { snoozeChoice, snoozedUntilWords } from '@/model/sidebar/snoozeWording'
 import { markRoomRead } from '@/model/sidebar/unread'
 import { cn } from '@/lib/utils'
-import { isDesktop } from '@/lib/desktop'
 
 export interface SwipeAction {
   label: string
@@ -92,7 +91,7 @@ function SnoozeDialog({ gateway, contact, close }: { gateway: GatewayModel; cont
       <DialogContent {...content} className="bg-floating shadow-float sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Snooze {contact.name}</DialogTitle>
-          <DialogDescription>It leaves the list until then, or until it needs you. {isDesktop ? 'Snoozes stay on this Mac.' : 'Snoozes stay in this browser.'}</DialogDescription>
+          <DialogDescription>It leaves the list until then, or until it needs you. Snoozes stay on this Mac.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2">
           {snoozeLengths.map((length) => (

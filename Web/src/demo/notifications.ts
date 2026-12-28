@@ -1,5 +1,5 @@
 /**
- * The notifications' demo. Settings › Notifications shows this browser signed up with the plugin
+ * The notifications' demo. Settings › Notifications shows this app signed up with the plugin
  * (`PushDevice.showDemo`); push itself needs a real gateway. `?demo-alert` shows the alert a Bot
  * waiting on you makes while Usual Bot is in front, a moment after the page opens, from a chat that
  * isn't on screen: Forge's approval, which a hidden tab's notification can answer; `?demo-alert=message`

@@ -1,5 +1,5 @@
 /**
- * Usual Bot Desktop, an experiment: the web client (Web/) in a Mac window. The app runs the web
+ * the Mac app, an experiment: the web client (Web/) in a Mac window. The app runs the web
  * client's own server on a loopback port, lets only its own window reach it, and shows the page.
  * docs/agents/desktop.md has the why and the traps.
  */

@@ -1,5 +1,5 @@
 /**
- * How a Bot's browser is shown in this browser. One choice for every Bot, kept per browser; an open browser
+ * How a Bot's browser is shown in this app. One choice for every Bot, kept per browser; an open browser
  * view picks it up straight away.
  */
 import { useState } from 'react'

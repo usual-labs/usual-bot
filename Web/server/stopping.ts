@@ -8,7 +8,7 @@ const savingMs = 500
 /**
  * Stops the server. On its own, it says goodbye to each socket and lets a request finish.
  *
- * In Usual Bot Desktop only a save is waited for. The app holds everything while this process ends,
+ * In the Mac app only a save is waited for. The app holds everything while this process ends,
  * for up to two seconds (Electron's `UtilityProcess.kill`), and the sockets run through the app: one
  * still open would wait for an answer that can't come, with the app frozen on screen all that time.
  */

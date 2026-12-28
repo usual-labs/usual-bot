@@ -1,5 +1,5 @@
 /**
- * Settings › General's Mac parts, in Usual Bot Desktop only. Opening at login, and the key that opens Quick
+ * Settings › General's Mac parts, in the Mac app only. Opening at login, and the key that opens Quick
  * Message in any app, which you record by pressing it.
  */
 import type { DesktopExtras, DesktopQuickKey, DesktopQuickKeyChange } from '@shared/desktopTrials'

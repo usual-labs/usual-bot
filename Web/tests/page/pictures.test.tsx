@@ -65,6 +65,6 @@ describe('a pile of pictures', () => {
     const picture = document.querySelector('img[data-picture]')
     expect(picture).not.toBeNull()
     await page.menu(picture!)
-    for (const name of ['Copy', 'Download', 'Show in Chat']) expect(page.has(name)).toBe(true)
+    for (const name of ['Copy', 'Save As', 'Show in Chat']) expect(page.has(name)).toBe(true)
   })
 })

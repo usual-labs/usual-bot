@@ -1,5 +1,5 @@
 /**
- * Searching messages on the gateway in use. What this browser holds is searched at once; the gateway is
+ * Searching messages on the gateway in use. What this app holds is searched at once; the gateway is
  * asked for older history as you type, and its finds join as they arrive.
  *
  * One searcher per gateway model (`messageSearcher(model)`), made when first asked for.
@@ -19,7 +19,7 @@ export type MessageSearchStatus =
   | 'idle'
   /** Waiting for the gateway to search older messages. */
   | 'searching'
-  /** Not connected, so only what this browser holds is searched. */
+  /** Not connected, so only what this app holds is searched. */
   | 'offline'
 
 const trimmed = (query: string) => query.trim()
@@ -42,7 +42,7 @@ export class MessageSearcher {
 
   /**
    * Messages in every chat and room that hold all of `query`'s words, at most `limit`, newest first,
-   * then the gateway's finds in history this browser doesn't hold (`lookUp`). Messages with no time
+   * then the gateway's finds in history this app doesn't hold (`lookUp`). Messages with no time
    * (an old offline copy's) come last, chats in order of last activity. Each chat's history is
    * searched once loaded (the offline copy's last messages until then), and each room's log. Empty
    * for a query too short to search. Hidden Bots aren't in `contacts`, so they're left out.
@@ -87,7 +87,7 @@ export class MessageSearcher {
   }
 
   /**
-   * The gateway's finds for `query`, less the ones this browser's own search has: a chat whose
+   * The gateway's finds for `query`, less the ones this app's own search has: a chat whose
    * whole history is loaded has all its matches already, and a find that turns out to be loaded
    * becomes an ordinary result.
    */
@@ -119,7 +119,7 @@ export class MessageSearcher {
    * Asks the gateway, once typing pauses, for messages matching `query` in the Bot Chats this
    * browser holds only part of. Replaces the search before it; a query too short to search just
    * ends it. Each Bot's find joins `hits` as it arrives. A gateway without the search endpoint, or
-   * one that's offline, leaves the search to this browser, silently.
+   * one that's offline, leaves the search to this app, silently.
    */
   lookUp(query: string) {
     const search = this.gatewaySearch
@@ -155,7 +155,7 @@ export class MessageSearcher {
           if (!current()) return
           if (isMissingEndpoint(error)) {
             // An older Hermes without the endpoint (its `/api/sessions/{id}` route answers "Session
-            // not found"): search in this browser only from now on. A profile removed meanwhile
+            // not found"): search in this app only from now on. A profile removed meanwhile
             // answers "Profile '…' does not exist." and only skips it.
             search.isUnsupported = true
             search.clear()

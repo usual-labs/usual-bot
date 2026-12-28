@@ -1,6 +1,6 @@
-/** The web's keys (src/features/shell/keyboard.ts): matching, formatting and ⌥1–9. */
+/** The app's keys (src/features/shell/keyboard.ts): matching, formatting and ⌘1–9. */
 import { describe, expect, it } from 'vitest'
-import { chatNumber, combosOf, desktopShortcuts, formatCombo, isAppleKeyboard, isPlain, keyOf, type KeyLike, matches, numberKeyLabel, shortcutLabels, shortcuts, webShortcuts, withShortcut } from '@/features/shell/keyboard'
+import { chatNumber, combosOf, formatCombo, isAppleKeyboard, isPlain, keyOf, type KeyLike, matches, numberKeyLabel, shortcutLabels, shortcuts, withShortcut } from '@/features/shell/keyboard'
 
 function key(key: string, code: string, modifiers: Partial<Pick<KeyLike, 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>> = {}): KeyLike {
   return { key, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...modifiers }
@@ -25,16 +25,10 @@ describe('matches', () => {
     expect(matches(search, key('k', 'KeyK', { ctrlKey: true }))).toBe(false)
   })
 
-  it('takes Ctrl for ⌘ off a Mac, and the Windows key too', () => {
-    const [ctrl, meta] = combosOf(shortcuts.search, false)
+  it('takes Ctrl for ⌘ off a Mac', () => {
+    const [ctrl] = combosOf(shortcuts.search, false)
     expect(matches(ctrl, key('k', 'KeyK', { ctrlKey: true }))).toBe(true)
-    expect(matches(meta, key('k', 'KeyK', { metaKey: true }))).toBe(true)
-  })
-
-  it('puts ⌃⌘ (Ctrl+Alt elsewhere) where the browser keeps ⌘', () => {
-    expect(matches(combosOf(shortcuts.newBot, true)[0], key('n', 'KeyN', { metaKey: true, ctrlKey: true }))).toBe(true)
-    expect(matches(combosOf(shortcuts.newBot, true)[0], key('n', 'KeyN', { metaKey: true }))).toBe(false)
-    expect(matches(combosOf(shortcuts.newRoom, false)[0], key('N', 'KeyN', { ctrlKey: true, altKey: true, shiftKey: true }))).toBe(true)
+    expect(matches(ctrl, key('k', 'KeyK', { metaKey: true }))).toBe(false)
   })
 
   it('matches ? by the character, whatever the layout needs to type it', () => {
@@ -45,12 +39,14 @@ describe('matches', () => {
 })
 
 describe('chatNumber', () => {
-  it('is ⌥ and a digit by its place on the keyboard', () => {
-    expect(chatNumber(key('¡', 'Digit1', { altKey: true }))).toBe(1)
-    expect(chatNumber(key('9', 'Digit9', { altKey: true }))).toBe(9)
-    expect(chatNumber(key('0', 'Digit0', { altKey: true }))).toBeNull()
-    expect(chatNumber(key('1', 'Digit1', { altKey: true, metaKey: true }))).toBeNull()
-    expect(chatNumber(key('1', 'Digit1'))).toBeNull()
+  it('is ⌘ and a digit by its place on the keyboard, and leaves ⌥1–9 alone', () => {
+    expect(chatNumber(key('3', 'Digit3', { metaKey: true }), true)).toBe(3)
+    expect(chatNumber(key('£', 'Digit3', { altKey: true }), true)).toBeNull()
+    expect(chatNumber(key('0', 'Digit0', { metaKey: true }), true)).toBeNull()
+    expect(chatNumber(key('3', 'Digit3', { metaKey: true, shiftKey: true }), true)).toBeNull()
+    expect(chatNumber(key('3', 'Digit3', { ctrlKey: true }), false)).toBe(3)
+    expect(chatNumber(key('1', 'Digit1'), true)).toBeNull()
+    expect([numberKeyLabel(true), numberKeyLabel(false)]).toEqual(['⌘', 'Ctrl+'])
   })
 })
 
@@ -63,9 +59,9 @@ describe('formatCombo', () => {
   })
 
   it('lists both keys for the shortcut sheet, and one for the rest', () => {
-    expect(shortcutLabels(shortcuts.keyboardShortcuts, true)).toEqual(['?', '⌃⌘/'])
+    expect(shortcutLabels(shortcuts.keyboardShortcuts, true)).toEqual(['?', '⌘/'])
     expect(shortcutLabels(shortcuts.stopReply, true)).toEqual(['⌘.'])
-    expect(shortcutLabels(shortcuts.goToChat, false)).toEqual(['Alt+1–9'])
+    expect(shortcutLabels(shortcuts.goToChat, false)).toEqual(['Ctrl+1–9'])
     expect(withShortcut('Search', 'search', true)).toBe('Search (⌘K)')
     expect(withShortcut('Search', 'search', false)).toBe('Search (Ctrl+K)')
   })
@@ -78,35 +74,11 @@ describe('formatCombo', () => {
   })
 })
 
-describe('Usual Bot Desktop’s keys', () => {
-  const mac = (id: keyof typeof desktopShortcuts) => shortcutLabels(desktopShortcuts[id], true)
-
-  it('are the Mac app’s where the web had ⌃⌘', () => {
-    expect(mac('newBot')).toEqual(['⌘N'])
-    expect(mac('newRoom')).toEqual(['⇧⌘N'])
-    expect(mac('settings')).toEqual(['⌘,'])
-    expect(mac('details')).toEqual(['⌘I'])
-    expect(mac('terminal')).toEqual(['⌘J'])
-    expect(mac('findInChat')).toEqual(['⌘F'])
-    expect(mac('library')).toEqual(['⇧⌘L'])
-    expect(mac('exportChat')).toEqual(['⇧⌘E'])
-    expect(mac('stopReply')).toEqual(['⌘.'])
-    expect(mac('previousChat')).toEqual(['⌃⇧Tab'])
-    expect(mac('nextChat')).toEqual(['⌃Tab'])
-    expect(mac('keyboardShortcuts')).toEqual(['?', '⌘/'])
-  })
-
-  it('give a key to what has none on the web', () => {
-    expect(mac('routines')).toEqual(['⇧⌘R'])
-    expect(mac('openInNewWindow')).toEqual(['⌥⌘O'])
-    expect(shortcutLabels(webShortcuts.openInNewWindow, true)).toEqual([])
-    expect(shortcutLabels(webShortcuts.routines, true)).toEqual([])
-  })
-
-  it('never give two shortcuts the same key', () => {
+describe('the table', () => {
+  it('never gives two shortcuts the same key', () => {
     for (const apple of [true, false]) {
       const seen = new Map<string, string>()
-      for (const [id, spec] of Object.entries(desktopShortcuts)) {
+      for (const [id, spec] of Object.entries(shortcuts)) {
         for (const combo of combosOf(spec, apple)) {
           const name = formatCombo(combo, apple)
           // ? opens the sheet; Tab and the arrows are each one shortcut's.
@@ -117,33 +89,20 @@ describe('Usual Bot Desktop’s keys', () => {
     }
   })
 
-  it('match ⌃Tab by its key', () => {
-    expect(matches(desktopShortcuts.nextChat.mac[0], key('Tab', 'Tab', { ctrlKey: true }))).toBe(true)
-    expect(matches(desktopShortcuts.previousChat.mac[0], key('Tab', 'Tab', { ctrlKey: true, shiftKey: true }))).toBe(true)
+  it('matches ⌃Tab by its key', () => {
+    expect(matches(shortcuts.nextChat.mac[0], key('Tab', 'Tab', { ctrlKey: true }))).toBe(true)
+    expect(matches(shortcuts.previousChat.mac[0], key('Tab', 'Tab', { ctrlKey: true, shiftKey: true }))).toBe(true)
   })
 
-  it('open a chat with ⌘1–9 and leave ⌥1–9 alone', () => {
-    expect(chatNumber(key('3', 'Digit3', { metaKey: true }), 'meta', true)).toBe(3)
-    expect(chatNumber(key('£', 'Digit3', { altKey: true }), 'meta', true)).toBeNull()
-    expect(chatNumber(key('3', 'Digit3', { ctrlKey: true }), 'meta', false)).toBe(3)
-    expect(chatNumber(key('3', 'Digit3', { metaKey: true, shiftKey: true }), 'meta', true)).toBeNull()
-    expect(numberKeyLabel(true, 'meta')).toBe('⌘')
-    expect(numberKeyLabel(true, 'alt')).toBe('⌥')
-  })
-
-  it('are not in use in a browser', () => {
-    expect(shortcuts).toBe(webShortcuts)
-  })
 })
 
 describe('⌥ in a combo', () => {
   it('reads the key from its place, as ⌥ types another character or a dead key', () => {
-    const newWindow = desktopShortcuts.openInNewWindow.mac[0]
+    const newWindow = shortcuts.openInNewWindow.mac[0]
     // ⌥⌘O on a US Mac keyboard, and as a dead key.
     expect(matches(newWindow, key('ø', 'KeyO', { altKey: true, metaKey: true }))).toBe(true)
     expect(matches(newWindow, key('Dead', 'KeyO', { altKey: true, metaKey: true }))).toBe(true)
     // A layout where ⌥ still gives a plain-looking letter from another key.
     expect(matches(newWindow, key('o', 'KeyB', { altKey: true, metaKey: true }))).toBe(false)
-    expect(matches(webShortcuts.findInChat.mac[0], key('ƒ', 'KeyF', { altKey: true, metaKey: true }))).toBe(true)
   })
 })

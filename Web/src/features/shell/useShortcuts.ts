@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { pageMenu } from '@/features/shell/menuBar'
-import { chatNumber, combosOf, holdsNumberKey, isAppleKeyboard, isPlain, matches, numberKey, type ShortcutId, shortcuts } from '@/features/shell/keyboard'
+import { chatNumber, combosOf, holdsNumberKey, isAppleKeyboard, isPlain, matches, type ShortcutId, shortcuts } from '@/features/shell/keyboard'
 import { desktop } from '@/lib/desktop'
 import { pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 
@@ -86,7 +86,7 @@ function run(id: ShortcutId, event: KeyboardEvent): void | false {
 }
 
 /**
- * Usual Bot Desktop's menu bar: an item picked with the pointer does what its key does. Its keys
+ * The app's menu bar: an item picked with the pointer does what its key does. Its keys
  * aren't registered with the menu, so a key still reaches the page once, through the listener above.
  */
 export function useDesktopCommands() {
@@ -103,11 +103,11 @@ export function useDesktopCommands() {
 }
 
 /**
- * Whether ⌥ (Alt elsewhere; ⌘ in Usual Bot Desktop) is held by itself a moment, so the sidebar
- * shows the number that opens each chat. Long enough that ⌥-typed letters don't flash the
- * numbers; once they show, they stay while the key does, to go from chat to chat.
+ * Whether ⌘ is held by itself a moment, so the sidebar shows the number that opens each chat. Long enough
+ * that a shortcut doesn't flash the numbers; once they show, they stay while the key does, to go from chat
+ * to chat.
  */
-export function useOptionHeld(): boolean {
+export function useCommandHeld(): boolean {
   const [held, setHeld] = useState(false)
   useEffect(() => {
     let pending: ReturnType<typeof setTimeout> | null = null
@@ -118,12 +118,11 @@ export function useOptionHeld(): boolean {
       shown = value
       setHeld(value)
     }
-    // ⌥ on the web, ⌘ in Usual Bot Desktop (Ctrl off a Mac).
     const apple = isAppleKeyboard()
-    const modifier = numberKey === 'alt' ? 'Alt' : apple ? 'Meta' : 'Control'
-    const alone = (event: KeyboardEvent) => holdsNumberKey(event, numberKey, apple)
+    const modifier = apple ? 'Meta' : 'Control'
+    const alone = (event: KeyboardEvent) => holdsNumberKey(event, apple)
     const down = (event: KeyboardEvent) => {
-      // Right ⌥ held to talk isn't ⌥ held for a chat's number.
+      // The key held to talk isn't held for a chat's number.
       if (!alone(event) || event.code === pushToTalkChoices.key) return set(false)
       if (event.key === modifier) {
         if (!shown && !pending) pending = setTimeout(() => set(true), 250)

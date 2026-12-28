@@ -1,10 +1,10 @@
 /**
  * The saved gateways: listing, adding, renaming and removing them, and who one says you are. Our
- * server's routes call these, and so does the iPhone trial, on the phone (Mobile/src/phone/gateways.ts),
+ * server's routes call these, and so does the iPhone app (Mobile/src/phone/gateways.ts),
  * so nothing here is Node's.
  */
 import { type AccountInfo, type AddGatewayRequest, type GatewaySummary, MAX_GATEWAYS, type SharedSettings } from '../shared/api.js'
-import { isAllowedGateway, normalizeAddress } from './address.js'
+import { normalizeAddress } from './address.js'
 import { newGatewayName } from './cloud.js'
 import { GatewayError, type GatewaySession, unknownGateway } from './gateway.js'
 import type { SavedGateway, SavedState } from './savedState.js'
@@ -21,15 +21,12 @@ export const summaryOf = (gateway: SavedGateway): GatewaySummary => ({
 })
 
 /** Adds the gateway at an address, signed out; one already there is given back as it is. */
-export async function addGateway(store: SavedState, request: AddGatewayRequest, allowed: readonly string[] = []): Promise<GatewaySummary> {
+export async function addGateway(store: SavedState, request: AddGatewayRequest): Promise<GatewaySummary> {
   let address: string
   try {
     address = normalizeAddress(request.address)
   } catch (error) {
     throw new GatewayError(400, 'bad_address', (error as Error).message)
-  }
-  if (!isAllowedGateway(allowed, address)) {
-    throw new GatewayError(403, 'not_allowed', 'This server only connects to the gateways its deployer allowed (USUALBOT_ALLOWED_GATEWAYS).')
   }
   const added = await store.update((state) => {
     const existing = state.gateways.find((gateway) => gateway.address === address)

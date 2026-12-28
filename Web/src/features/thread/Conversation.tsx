@@ -338,7 +338,7 @@ function useChatActions(gateway: GatewayModel, contact: Contact, thread: ChatThr
   }, [gateway, contact, thread, name, decides])
 }
 
-/** Where a chat's media comes from: the Bot's files on the gateway, or images you sent from this browser. */
+/** Where a chat's media comes from: the Bot's files on the gateway, or images you sent from this app. */
 function useMediaContext(gateway: GatewayModel, contact: Contact, thread: ChatThread, openFile: (file: ViewedFile) => void, { open: openPicture, openPile }: Pick<ReturnType<typeof usePictureViewer>, 'open' | 'openPile'>): MediaSource {
   const opener = useRef(openFile)
   useEffect(() => {

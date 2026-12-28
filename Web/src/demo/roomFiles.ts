@@ -26,7 +26,7 @@ export const demoRoomFiles = [
 async function hero(): Promise<Blob> {
   const canvas = typeof document === 'undefined' ? null : document.createElement('canvas')
   const context = canvas?.getContext('2d')
-  if (!canvas || !context) throw new Error('This browser couldn’t make the demo’s file.')
+  if (!canvas || !context) throw new Error('Usual Bot couldn’t make the demo’s file.')
   canvas.width = 640
   canvas.height = 360
   const gradient = context.createLinearGradient(0, 360, 640, 0)
@@ -45,7 +45,7 @@ async function hero(): Promise<Blob> {
   context.moveTo(157, 189)
   context.lineTo(166, 198)
   context.stroke()
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('This browser couldn’t make the demo’s file.'))), 'image/png'))
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Usual Bot couldn’t make the demo’s file.'))), 'image/png'))
 }
 
 /** The room has the files' bytes, as the Mac's demo room has them downloaded. */

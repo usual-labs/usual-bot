@@ -9,7 +9,7 @@
  *
  * From the Welcome (FirstRunFlow) it has Back and a line about the way in chosen (`note`). A setup
  * code said yes to (`setup`) skips the address: it's added, with the code's name, at once. A failed
- * sign-in shows its `UB-SIGNIN-…` code with Report a Problem. In Usual Bot Desktop the Hermes on
+ * sign-in shows its `UB-SIGNIN-…` code with Report a Problem. In the Mac app the Hermes on
  * this Mac is offered first, when one answers (`ThisMac.tsx`).
  */
 import type { AppInfo, GatewaySummary, SignInProvider } from '@shared/api'
@@ -26,7 +26,7 @@ import { HermesHereRow, useHermesHere } from '@/features/connect/ThisMac'
 import { useApp } from '@/model/react'
 import { type GatewaySetup, gatewaySetups, setupChoice, setupWords } from '@/model/setup/gatewaySetup'
 import hermesMark from '@artwork/hermes-mark.png'
-import { isDesktop, newTab } from '@/lib/desktop'
+import { newTab } from '@/lib/desktop'
 
 export function ConnectView({
   info,
@@ -62,7 +62,7 @@ export function ConnectView({
   const [gateway, setGateway] = useState<GatewaySummary | undefined>(given)
   // A gateway added in this form, not one the server already kept: going back forgets it.
   const [added, setAdded] = useState(false)
-  const [address, setAddress] = useState(setup?.address ?? info.allowedGateways[0] ?? '')
+  const [address, setAddress] = useState(setup?.address ?? '')
   const [providers, setProviders] = useState<SignInProvider[] | null>(null)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -174,7 +174,7 @@ export function ConnectView({
               {here && <HermesHereRow here={here} disabled={busy} onConnect={() => connectHere(here.address)} />}
               {signedOut.length > 0 && (
                 <section aria-label="Signed out" className="grid gap-2">
-                  <p className="text-[12.5px] text-secondary-ink">{isDesktop ? 'Signed out on this Mac.' : 'Signed out on this server.'} Choose one to sign in again.</p>
+                  <p className="text-[12.5px] text-secondary-ink">Signed out on this Mac. Choose one to sign in again.</p>
                   {signedOut.map((item) => (
                     <div key={item.id} className="flex items-center gap-2">
                       <Button type="button" variant="secondary" className="min-w-0 flex-1 justify-start" disabled={busy} onClick={() => choose(item)}>
@@ -185,7 +185,7 @@ export function ConnectView({
                         variant="ghost"
                         size="icon"
                         aria-label={`Remove ${gatewayName(item)}`}
-                        title={isDesktop ? 'Remove from this Mac' : 'Remove from this server'}
+                        title={'Remove from this Mac'}
                         disabled={busy}
                         onClick={() =>
                           void run(async () => {
@@ -218,7 +218,7 @@ export function ConnectView({
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
                 />
-                <p className="text-[12.5px] text-secondary-ink">The address of your Hermes gateway’s Webapp, as {isDesktop ? 'this Mac' : 'this server'} reaches it.</p>
+                <p className="text-[12.5px] text-secondary-ink">The address of your Hermes gateway’s Webapp, as this Mac reaches it.</p>
                 <Button type="submit" disabled={busy || !address.trim()}>
                   Continue
                 </Button>
@@ -335,7 +335,7 @@ export function ConnectView({
         )}
 
         <p className="mt-8 text-center text-[12px] text-secondary-ink">
-          Usual Bot isn’t affiliated with Nous Research. Your sign-in stays on {isDesktop ? 'this Mac' : 'this server'} and your gateway.
+          Usual Bot isn’t affiliated with Nous Research. Your sign-in stays on this Mac and your gateway.
         </p>
       </div>
     </main>

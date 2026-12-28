@@ -13,7 +13,7 @@ import { closeReason, gatewayPathAllowed, refusal } from './security.js'
 import { StateStore } from './state.js'
 import { stopServer } from './stopping.js'
 
-/** The Node entry point: the Docker image runs this. Static files, the API and the socket relay. */
+/** Where the server starts, in the Mac app (Desktop/src/server.ts) and while developing: static files, the API and the socket relay. */
 const store = new StateStore(config.dataDir, desktopCodec)
 const { app, session } = createApp(store)
 
@@ -28,8 +28,6 @@ app.use('*', async (c, next) => {
   if (c.res.headers.get('content-type')?.startsWith('text/html') && !c.req.path.startsWith('/api/')) c.header('Cache-Control', 'no-cache')
 })
 app.use('/*', serveStatic({ root: relativeToCwd(config.staticDir) }))
-// A share reaches the server only when the installed app's service worker didn't take it: open the page, which says nothing came.
-app.post('/share', (c) => c.redirect('/?share=1', 303))
 app.get('*', async (c) => {
   if (c.req.path.startsWith('/api/')) return c.json({ error: 'not_found', message: 'No such API.' }, 404)
   // A build file that isn't there (an older page after an update) is missing, not the page.
@@ -57,7 +55,7 @@ const sockets = new WebSocketServer({ noServer: true, perMessageDeflate: true, m
 server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
   void (async () => {
     const reason =
-      refusal({ host: request.headers.host, origin: request.headers.origin, secFetchSite: request.headers['sec-fetch-site'] as string | undefined }, config.hosts) ??
+      refusal({ host: request.headers.host, origin: request.headers.origin, secFetchSite: request.headers['sec-fetch-site'] as string | undefined }) ??
       (isDesktop && !carriesSecret(request.headers.cookie) ? 'Usual Bot Desktop answers only its own window.' : null)
     const url = new URL(request.url ?? '/', 'http://local')
     const match = /^\/api\/gateways\/([^/]+)\/(ws|socket)$/.exec(url.pathname)

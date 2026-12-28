@@ -1,5 +1,5 @@
 /**
- * The page's shortcuts on one sheet (? or ⌃⌘/), with this keyboard's keys: ⌘ on a Mac, Ctrl elsewhere. The
+ * The page's shortcuts on one sheet (? or ⌘/), with this keyboard's keys: ⌘ on a Mac, Ctrl elsewhere. The
  * rows come from `keyboard.ts`, so the sheet and the keys can't disagree.
  */
 import { useEffect, useState } from 'react'
@@ -10,14 +10,14 @@ import { isAppleKeyboard, shortcutLabels, shortcuts, shortcutSections, type Shor
 import { useShell } from '@/features/shell/ShellContext'
 import { sendShortcut, useCommandReturn } from '@/features/composer/sendKey'
 import { talkKey } from '@/features/trials/talkKeys'
-import { desktopTrials, isDesktop } from '@/lib/desktop'
+import { desktopTrials } from '@/lib/desktop'
 import { useModel } from '@/model/observable'
 import { holdKeyChoices, pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 
 export function ShortcutsSheet() {
   const shell = useShell()
   const apple = isAppleKeyboard()
-  // A row with no key here (Open in a new window, on the web) isn't listed.
+  // A row with no key isn't listed.
   const specs: ShortcutSpec[] = Object.values(shortcuts).filter((spec) => spec === shortcuts.send || shortcutLabels(spec, apple).length > 0)
   // Send follows Settings › General's "Send messages with".
   const send = sendShortcut(useCommandReturn(), apple)
@@ -30,7 +30,7 @@ export function ShortcutsSheet() {
       <DialogContent showCloseButton={false} className="flex max-h-[min(640px,calc(100%-2rem))] flex-col gap-0 rounded-[20px] border-0 bg-floating p-0 shadow-float sm:max-w-[480px]">
         <DialogHeader className="px-6 pt-5 pb-3 text-left">
           <DialogTitle className="text-[15px]">Keyboard Shortcuts</DialogTitle>
-          <DialogDescription className="text-[12.5px]">{isDesktop ? 'In Usual Bot Desktop, as in the Mac app.' : apple ? 'On a Mac keyboard.' : 'Ctrl stands for ⌘ on this keyboard.'}</DialogDescription>
+          <DialogDescription className="sr-only">Every key Usual Bot answers to.</DialogDescription>
         </DialogHeader>
         <div className="thin-scroll min-h-0 flex-1 overflow-y-auto px-6 pb-2">
           {shortcutSections.filter((section) => specs.some((spec) => spec.section === section)).map((section) => (
@@ -82,7 +82,7 @@ function SettingsKey({ title, hint, label }: { title: string; hint: string; labe
   )
 }
 
-/** Quick Message's key, asked for as the sheet opens; `null` in a browser, and while it's off. */
+/** Quick Message's key, asked for as the sheet opens; `null` while it's off. */
 function useQuickKey(isOpen: boolean): string | null {
   const [label, setLabel] = useState<string | null>(null)
   useEffect(() => {

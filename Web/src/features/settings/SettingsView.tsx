@@ -1,5 +1,5 @@
 /**
- * Preferences for this browser; Bot and gateway administration stay in Hermes.
+ * Preferences for this app; Bot and gateway administration stay in Hermes.
  *
  * A wide page is the Mac's Settings window: a tab for each page across the top, each a grouped
  * form. A phone is iPhone's: the gateways first (the one in use opens Connection, another switches
@@ -33,7 +33,7 @@ export const settingsPages: Array<{ id: SettingsPage; title: string; icon: Lucid
   { id: 'general', title: 'General', icon: Settings },
   { id: 'notifications', title: 'Notifications', icon: Bell },
   { id: 'voice', title: 'Voice', icon: AudioLines },
-  // The app lock, which only Usual Bot Desktop has.
+  // The app lock, which only the Mac app has.
   ...(appLock.state ? [{ id: 'privacy' as const, title: 'Privacy', icon: Lock }] : []),
   { id: 'gateway', title: 'Gateway', icon: Network },
   { id: 'usage', title: 'Usage', icon: ChartColumn },

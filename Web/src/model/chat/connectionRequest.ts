@@ -77,7 +77,7 @@ export interface ConnectionRequest {
   ending: ConnectionEnding | null
 }
 
-/** A connection request on screen, and what this browser is doing about it. */
+/** A connection request on screen, and what this app is doing about it. */
 export interface ConnectionCard {
   request: ConnectionRequest
   /** Apps whose sign-in page was opened here: their card waits for you to finish there. */

@@ -1,4 +1,4 @@
-/** The page's own alerts, in the tab or as the browser's notification, and taking them down. */
+/** The app's own alerts, in the window or as a notification, and taking them down. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppInfo } from '@shared/api'
 import { createDemoApp } from '@/demo'
@@ -6,13 +6,14 @@ import type { AgentAlert } from '@/model/chat/cachedThread'
 import { memoryStore, NotificationChoices } from '@/model/notifications/choices'
 import { NotificationCenter } from '@/model/notifications/center'
 import { alertsOf } from '@/model/notifications/alertRules'
-import { type NotificationHome, pageHome } from '@/model/notifications/home'
-import type { PushPlatform } from '@/model/notifications/platform'
+import { type NotificationHome, windowHome } from '@/model/notifications/home'
 import type { NotificationShelf, ShownNotification } from '@/model/notifications/shelf'
 import { announceResult, refreshInbox, routineInbox } from '@/model/routines/inbox'
 import type { DemoInbox } from '@/demo/inbox'
 
-const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [], allowedGateways: [] }
+const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [] }
+
+type Heard = Parameters<NotificationHome['listen']>[0]
 
 function setUp(home?: Partial<NotificationHome>) {
   const app = createDemoApp(info, new URLSearchParams())
@@ -25,25 +26,17 @@ function setUp(home?: Partial<NotificationHome>) {
       const notification: ShownNotification = { tag: options.tag, data: options.data, close: () => showing.splice(showing.indexOf(notification), 1) }
       showing.push(notification)
     },
-    shown: async () => [...showing],
-    remember: async () => undefined
-  }
-  const platform: PushPlatform = {
-    support: () => 'ready',
-    permission: () => 'granted',
-    requestPermission: async () => 'granted',
-    subscribe: async () => ({ endpoint: 'https://push.example.com/x', keys: {} }),
-    unsubscribe: async () => undefined,
-    deviceName: () => 'Chrome on Mac'
+    shown: async () => [...showing]
   }
   const choices = new NotificationChoices(memoryStore())
-  const center = new NotificationCenter(app, { choices, platform, shelf, ...(home ? { home: { ...pageHome, ...home } } : {}), presenceSender: () => ({ send: async () => undefined }) })
+  let opened: Heard['opened'] = () => undefined
+  const center = new NotificationCenter(app, { choices, canNotify: () => true, shelf, home: { ...windowHome, listen: (heard) => ((opened = heard.opened), () => undefined), ...home }, presenceSender: () => ({ send: async () => undefined }) })
   center.start()
   const inTab: string[] = []
   center.events.on('inTab', ({ words }) => inTab.push(words.title))
   const model = app.active!
   const say = (contactId: string, alert: AgentAlert) => model.events.emit('alert', { contact: model.contact(contactId)!, alert })
-  return { app, center, choices, model, posted, showing, inTab, say }
+  return { app, center, choices, model, posted, showing, inTab, say, open: (about: ShownNotification['data']) => opened(about!) }
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -53,7 +46,7 @@ afterEach(() => {
 })
 
 describe('NotificationCenter', () => {
-  it('says it in the tab while the page shows', async () => {
+  it('says it in the window while it shows', async () => {
     const { inTab, posted, say } = setUp()
     say('forge', { id: '1', kind: 'needsYou', preview: 'Can I deploy?' })
     await settle()
@@ -61,7 +54,7 @@ describe('NotificationCenter', () => {
     expect(posted).toEqual([])
   })
 
-  it('posts the browser’s notification while the page is hidden, naming the gateway with two', async () => {
+  it('posts a notification while the window is hidden, naming the gateway with two', async () => {
     vi.stubGlobal('document', { visibilityState: 'hidden' })
     const { posted, choices, say } = setUp()
     choices.set('sound', false)
@@ -96,7 +89,7 @@ describe('NotificationCenter', () => {
 
   it('tells of a routine’s result as it lands, apart from the Bot’s chat, and opens the Inbox', async () => {
     vi.stubGlobal('document', { visibilityState: 'hidden' })
-    const { center, model, posted } = setUp()
+    const { center, model, open, posted } = setUp()
     const inbox = routineInbox(model)
     // What a gateway's Inbox does; the demo's stays as it was made.
     inbox.announce = (result) => announceResult(model, result)
@@ -113,7 +106,7 @@ describe('NotificationCenter', () => {
     expect(posted).toHaveLength(1)
     const opened: unknown[] = []
     center.events.on('open', (event) => opened.push(event))
-    ;(center as unknown as { workerSaid(message: unknown): void }).workerSaid({ type: 'usualbot:open', gateway: 'demo-work', chat: 'atlas', inbox: true })
+    open({ gateway: 'demo-work', chat: 'atlas', inbox: true })
     expect(opened).toEqual([{ gatewayId: 'demo-work', chat: 'atlas', inbox: true }])
   })
 
@@ -161,11 +154,5 @@ describe('NotificationCenter', () => {
     app.events.emit('activeChanged', null)
     await settle()
     expect(badges.at(-1)).toBe(0)
-  })
-
-  it('shows this browser signed up in the demo, without sending anything', () => {
-    const { center } = setUp()
-    expect(center.device?.status).toBe('connected')
-    expect(center.device?.isDemo).toBe(true)
   })
 })

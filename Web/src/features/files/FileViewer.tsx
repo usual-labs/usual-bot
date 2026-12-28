@@ -1,7 +1,7 @@
 /**
  * A file from a chat beside the conversation (the whole page on a phone): an image, a PDF, a
  * Markdown document, plain text or code, audio or video, with Share and Save As (Download in a browser). The file comes down whole
- * first, as the Mac's does, and is shown from this browser's copy: the gateway's download is
+ * first, as the Mac's does, and is shown from this app's copy: the gateway's download is
  * typed `application/octet-stream`, which a browser would only offer to save. Anything else is a
  * file to download.
  */
@@ -17,7 +17,6 @@ import { loadFile, type ViewedFile } from '@/features/files/fileSource'
 import { describeError } from '@/gateway/errors'
 import { profileOf } from '@/model/contact'
 import { useGateway } from '@/model/react'
-import { isDesktop } from '@/lib/desktop'
 
 /** Text past this shows its start, with a note: a browser can't lay out a gigabyte log. */
 const textLimit = 2 * 1024 * 1024
@@ -106,8 +105,8 @@ export function FileViewer(props: { gatewayId: string; file: ViewedFile; onClose
 }
 
 function brokenWords(kind: FileKind): string {
-  const who = isDesktop ? 'Usual Bot' : 'This browser'
-  return `${who} can’t ${kind === 'image' ? 'show this image' : 'play this file'}. You can still ${isDesktop ? 'save' : 'download'} it.`
+  const who = 'Usual Bot'
+  return `${who} can’t ${kind === 'image' ? 'show this image' : 'play this file'}. You can still save it.`
 }
 
 function Shown({ kind, name, phase }: { kind: FileKind; name: string; phase: Extract<Phase, { kind: 'ready' }> }) {
@@ -152,12 +151,12 @@ function Shown({ kind, name, phase }: { kind: FileKind; name: string; phase: Ext
         </>
       )
     case 'other':
-      return <Note text={`Usual Bot can’t show this kind of file. ${isDesktop ? 'Save' : 'Download'} it to open it in another app.`} />
+      return <Note text={`Usual Bot can’t show this kind of file. Save it to open it in another app.`} />
   }
 }
 
 function CutNote() {
-  return <p className="border-b border-border bg-bubble px-4 py-2 text-[12px] text-secondary-ink">Showing the first 2 MB. {isDesktop ? 'Save' : 'Download'} the file to see the rest.</p>
+  return <p className="border-b border-border bg-bubble px-4 py-2 text-[12px] text-secondary-ink">Showing the first 2 MB. Save the file to see the rest.</p>
 }
 
 function Note({ text }: { text: string }) {

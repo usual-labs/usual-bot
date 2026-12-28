@@ -1,4 +1,4 @@
-/** How many dialogs are up, for what waits behind them (Usual Bot Desktop's menu bar). */
+/** How many dialogs are up, for what waits behind them (the Mac app's menu bar). */
 import { useEffect } from 'react'
 import { Observable } from '@/model/observable'
 

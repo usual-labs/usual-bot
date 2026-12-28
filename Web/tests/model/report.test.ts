@@ -104,7 +104,7 @@ describe('problem reports', () => {
   it('says only what kind of address the gateway has', () => {
     expect(addressKind('http://100.101.102.103:9119')).toBe('a Tailscale address, over http')
     expect(addressKind('http://192.168.1.20:9119')).toBe('a local network address, over http')
-    expect(addressKind('http://127.0.0.1:9119')).toBe('the Usual Bot server’s own machine, over http')
+    expect(addressKind('http://127.0.0.1:9119')).toBe('this Mac, over http')
     expect(addressKind('https://hermes.example.com')).toBe('hermes.example.com (a public address, not the real one), over https')
   })
 

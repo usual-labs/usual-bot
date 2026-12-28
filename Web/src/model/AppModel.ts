@@ -1,8 +1,8 @@
 /**
  * The gateways this deployment is signed in to, at most two, and the one in use. As on the Mac, one
- * is in use at a time and the one you leave disconnects fully; this browser keeps its offline copy,
+ * is in use at a time and the one you leave disconnects fully; this app keeps its offline copy,
  * drafts and folding for coming back (decisions.md › Gateways). The sign-ins live on our server, so
- * every browser of the deployment sees the same gateways; which one is in use is this browser's.
+ * every browser of the deployment sees the same gateways; which one is in use is this app's.
  */
 import { type AppInfo, type GatewaySummary, MAX_GATEWAYS } from '@shared/api'
 import { api } from '@/api'
@@ -15,7 +15,6 @@ import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { GatewayStore } from '@/model/gateway/store'
 import { type OfflineCache, offlineCache } from '@/model/offline/OfflineCache'
 import { Observable } from '@/model/observable'
-import { thisDevice } from '@/lib/desktop'
 
 /** The calls to our server the app model makes; tests pass a fake. */
 export interface AppApi {
@@ -50,12 +49,12 @@ export interface AppModelEvents {
   alertsCleared: { gatewayId: string; contactId: string | null }
   /** The gateway in use changed; `null` when there's none. */
   activeChanged: GatewayModel | null
-  /** A sign-in in this browser added a gateway, now in use: what the Welcome's choice leads to follows (`firstRun.ts`). */
+  /** A sign-in in this app added a gateway, now in use: what the Welcome's choice leads to follows (`firstRun.ts`). */
   gatewayAdded: GatewaySummary
 }
 
 const activeKey = 'activeGateway'
-/** The gateways this browser has kept anything for, so it can wipe one signed out elsewhere. */
+/** The gateways this app has kept anything for, so it can wipe one signed out elsewhere. */
 const knownKey = 'knownGateways'
 
 export class AppModel extends Observable {
@@ -73,7 +72,7 @@ export class AppModel extends Observable {
   gatewaysWithNews = new Set<string>()
   /** Why the last reload, rename or sign-out failed, in words. Clear it once shown. */
   problem: string | null = null
-  /** Whether the gateway in use here is the one this browser opens on next: not in a chat's own window. */
+  /** Whether the gateway in use here is the one this app opens on next: not in a chat's own window. */
   keepsChoice = true
   readonly events = new Emitter<AppModelEvents>()
 
@@ -100,7 +99,7 @@ export class AppModel extends Observable {
     return new AppModel(await (options.api ?? api).app(), options)
   }
 
-  /** Forgets what this browser kept for gateways signed out elsewhere, then opens the one in use last time. */
+  /** Forgets what this app kept for gateways signed out elsewhere, then opens the one in use last time. */
   start() {
     void this.forgetSignedOut()
     const signedIn = this.signedIn
@@ -188,7 +187,7 @@ export class AppModel extends Observable {
       this.activate(added)
       this.events.emit('gatewayAdded', added)
     } else if (active && !summary?.signedIn) {
-      await this.signInEnded(active.id, thisDevice ? 'You were signed out of this gateway. Sign in again.' : 'You were signed out of this gateway, perhaps in another browser. Sign in again.')
+      await this.signInEnded(active.id, 'You were signed out of this gateway. Sign in again.')
       return
     } else if (!this.active && this.connect === null && this.signedIn[0]) {
       this.activate(this.signedIn[0])
@@ -213,7 +212,7 @@ export class AppModel extends Observable {
 
   /**
    * Signs out of a gateway (the one in use by default) for every browser of this deployment, and
-   * deletes what this browser kept for it; then goes on to the other one, if there is one. As on
+   * deletes what this app kept for it; then goes on to the other one, if there is one. As on
    * the Mac, signing out takes the gateway off the list.
    */
   async signOut(id = this.active?.id) {
@@ -286,7 +285,7 @@ export class AppModel extends Observable {
     return () => offs.forEach((off) => off())
   }
 
-  /** Lets go of the gateway in use; its model saves what this browser keeps. */
+  /** Lets go of the gateway in use; its model saves what this app keeps. */
   private leave() {
     const model = this.active
     if (!model) return
@@ -298,7 +297,7 @@ export class AppModel extends Observable {
   }
 
   /**
-   * The gateway wants you to sign in again: what this browser kept for it goes, and the connect
+   * The gateway wants you to sign in again: what this app kept for it goes, and the connect
    * screen asks, with Cancel going to the other gateway if there is one. Our server keeps the
    * gateway, signed out, so signing in again is one step.
    */
@@ -318,7 +317,7 @@ export class AppModel extends Observable {
     this.changed()
   }
 
-  /** Deletes what this browser kept for gateways no longer signed in, here or in another browser. */
+  /** Deletes what this app kept for gateways no longer signed in, here or in another browser. */
   private async forgetSignedOut() {
     if (this.isDemo) return
     const signedIn = this.signedIn.map((gateway) => gateway.id)

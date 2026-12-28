@@ -3,7 +3,7 @@
  * read state, the sidebar's arrangement, drafts and the offline copy. The Mac keeps all of this on
  * its one `AppModel` and empties it when you switch; here `AppModel` makes one `GatewayModel` for
  * the gateway in use and lets it go when you leave, which disconnects it fully (decisions.md ›
- * Gateways). What this browser keeps (offline copy, drafts, folding, last chat) stays for coming back.
+ * Gateways). What this app keeps (offline copy, drafts, folding, last chat) stays for coming back.
  * The roster loop, event routing and the offline copy live beside this file.
  */
 import type { GatewaySummary } from '@shared/api'
@@ -169,7 +169,7 @@ export class GatewayModel extends Observable {
     link.start()
   }
 
-  /** Leaves the gateway: disconnects, and saves what this browser keeps for coming back. */
+  /** Leaves the gateway: disconnects, and saves what this app keeps for coming back. */
   stop() {
     if (!this.started) return
     this.started = false
@@ -184,7 +184,7 @@ export class GatewayModel extends Observable {
     this.store.stop()
   }
 
-  /** Leaves the gateway and deletes what this browser kept for it: signing out, or its sign-in ended. */
+  /** Leaves the gateway and deletes what this app kept for it: signing out, or its sign-in ended. */
   async forget() {
     this.forgetting = true
     this.store.discard()
@@ -377,7 +377,7 @@ export class GatewayModel extends Observable {
 
   /**
    * The chat or room on screen, or `null`; the view sets it as a chat appears and goes. A Bot's chat
-   * is made and opened here, even one with no Bot Chat yet, and this browser keeps it for next time.
+   * is made and opened here, even one with no Bot Chat yet, and this app keeps it for next time.
    */
   setVisibleContact(id: string | null) {
     if (id === this.visibleContactId) return
@@ -398,7 +398,7 @@ export class GatewayModel extends Observable {
     this.changed()
   }
 
-  /** The chat this browser had open last time, if it's still listed. */
+  /** The chat this app had open last time, if it's still listed. */
   get lastChat(): string | null {
     const id = this.isDemo ? null : local.get(GatewayStore.lastChatKey(this.id))
     return id !== null && this.contact(id) ? id : null

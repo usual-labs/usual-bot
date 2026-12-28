@@ -154,7 +154,7 @@ export class ThreadDemo {
   /**
    * Where the demo says files went, kept so the page can show them back. A voice note gets a folder
    * of its own, as each one sent is a new file the player mustn't mix up with the last, and plays
-   * from this browser's copy.
+   * from this app's copy.
    */
   demoRefs(this: ChatThread, attachments: Attachment[]): AttachmentRef[] {
     return attachments.map((attachment) => {

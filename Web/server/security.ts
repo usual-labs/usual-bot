@@ -1,18 +1,16 @@
 import { isIP } from 'node:net'
 
 /**
- * There's no login here: whoever opens the page owns the gateways. So the server
- * does what the gateway does for its own page. It answers only at host names it trusts, which stops
- * DNS rebinding, and only to its own page, so another website open in the same browser can't drive
+ * There's no login here: whoever reaches the page owns the gateways. So the server answers only on this
+ * machine, which stops DNS rebinding, and only to its own page, so a website open in a browser can't drive
  * it (and, through it, a Bot's terminal).
  */
-export function hostAllowed(hostHeader: string | undefined | null, extra: readonly string[]): boolean {
+export function hostAllowed(hostHeader: string | undefined | null): boolean {
   const host = hostname(hostHeader)
   if (!host) return false
   // A rebinding attack needs a domain name; an IP address can't be one.
   if (isIP(host)) return true
-  if (host === 'localhost' || host.endsWith('.ts.net')) return true
-  return extra.some((allowed) => allowed.toLowerCase() === host)
+  return host === 'localhost'
 }
 
 export interface SiteHeaders {
@@ -22,9 +20,9 @@ export interface SiteHeaders {
 }
 
 /** Why a request is refused, or null when it came from this server's own page (or not from a browser). */
-export function refusal(headers: SiteHeaders, extra: readonly string[]): string | null {
-  if (!hostAllowed(headers.host, extra)) {
-    return `This server isn’t set up to be opened at ${headers.host ?? 'that address'}. Add it to USUALBOT_HOSTS.`
+export function refusal(headers: SiteHeaders): string | null {
+  if (!hostAllowed(headers.host)) {
+    return `Usual Bot’s server doesn’t answer at ${headers.host ?? 'that address'}.`
   }
   const site = headers.secFetchSite?.toLowerCase()
   if (site && site !== 'same-origin' && site !== 'none') return 'Requests from other websites are refused.'

@@ -2,7 +2,7 @@
  * A short form that shows everything a report sends, and sends nothing until you choose: Save (a download),
  * Copy, or a GitHub issue opened in a new tab for you to read and submit. There's no upload.
  *
- * Usual Bot Desktop offers a picture of its window, and Share. A browser has neither: a page can't
+ * the Mac app offers a picture of its window, and Share. A browser has neither: a page can't
  * picture itself without asking for the screen.
  */
 import type { DesktopAbout } from '@shared/desktop'
@@ -17,7 +17,7 @@ import { useModel } from '@/model/observable'
 import type { ErrorCode } from '@/model/report/errorCode'
 import { problemReport, reportedHermesVersion, reportIssue, reportSections, reportText } from '@/model/report/problemReport'
 import { useApp } from '@/model/react'
-import { desktop, isDesktop, newTab } from '@/lib/desktop'
+import { desktop, newTab } from '@/lib/desktop'
 import { cn } from '@/lib/utils'
 
 /** Follows `reportRequests`: mounted once, over the app and the connect screen. */
@@ -29,7 +29,7 @@ export function ReportProblemHost() {
       <DialogContent className="max-h-[min(720px,calc(100%-32px))] overflow-y-auto bg-floating shadow-float sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Report a Problem</DialogTitle>
-          <DialogDescription>Everything the report includes is below. Nothing leaves {isDesktop ? 'this Mac' : 'this page'} until you choose how to send it.</DialogDescription>
+          <DialogDescription>Everything the report includes is below. Nothing leaves this Mac until you choose how to send it.</DialogDescription>
         </DialogHeader>
         {shown && <ReportForm code={shown.code} screenshot={shown.screenshot} />}
       </DialogContent>
@@ -162,7 +162,7 @@ function ReportForm({ code, screenshot }: { code: ErrorCode | null; screenshot: 
               </span>
             )}
             <span>
-              Nothing leaves {isDesktop ? 'this Mac' : 'this page'} until you choose here. A GitHub issue puts the report in its link, so GitHub and your browser history get it before you submit, and anyone can read it after. Usual Bot
+              Nothing leaves this Mac until you choose here. A GitHub issue puts the report in its link, so GitHub and your browser history get it before you submit, and anyone can read it after. Usual Bot
               isn’t made by Nous Research: report Hermes’s own problems to Hermes.
             </span>
           </span>

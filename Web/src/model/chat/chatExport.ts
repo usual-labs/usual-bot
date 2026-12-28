@@ -1,6 +1,6 @@
 /**
  * A Bot Chat as Hermes renders it (`session.export`, its `/save`), as Markdown, a web page or JSON, for
- * this browser to download. The gateway writes nothing. Bot Chats only, as on the Mac: a room has no
+ * this app to download. The gateway writes nothing. Bot Chats only, as on the Mac: a room has no
  * session to export.
  */
 import { errorWords } from '@/gateway/errors'

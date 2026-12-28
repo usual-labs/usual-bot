@@ -180,7 +180,7 @@ export function RoutineEditor({
             </p>
           </>
         ) : (
-          // An existing routine keeps its clock; a new one keeps this browser's.
+          // An existing routine keeps its clock; a new one keeps this app's.
           <p className="text-[12.5px] text-secondary-ink">{plainWords(schedule, undefined, routine ? otherClock(routine) : null)}</p>
         )}
       </SheetSection>

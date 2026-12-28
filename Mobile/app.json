@@ -5,7 +5,7 @@
     "scheme": "usualbottrial",
     "version": "0.0.1",
     "orientation": "portrait",
-    "icon": "../Web/public/icon-512.png",
+    "icon": "../Web/artwork/app-icon/icon-1024.png",
     "userInterfaceStyle": "automatic",
     "platforms": [
       "ios"

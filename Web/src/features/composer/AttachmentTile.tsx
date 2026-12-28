@@ -70,7 +70,7 @@ export function AttachmentTile({ attachment, onOpen }: { attachment: Attachment;
   )
 }
 
-/** A video as a still with its length in the corner. One this browser can't play goes by its name (`onFail`). */
+/** A video as a still with its length in the corner. One this app can't play goes by its name (`onFail`). */
 function VideoTile({ attachment, onFail }: { attachment: Attachment; onFail: () => void }) {
   const [url, setUrl] = useState<string | null>(null)
   const [seconds, setSeconds] = useState<number | null>(null)

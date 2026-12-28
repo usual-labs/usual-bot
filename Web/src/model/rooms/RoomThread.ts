@@ -274,7 +274,7 @@ export class RoomThread extends RoomThreadSettings {
         this.unreadCount += newReplies
         this.announceNewestReply()
       }
-      // The first load sets the baseline: replies from before this browser saw the room aren't new.
+      // The first load sets the baseline: replies from before this app saw the room aren't new.
       if (this.visible || this.lastViewed === null) this.lastViewed = Date.now()
       if (this.visible) this.unreadCount = 0
       await this.readStatus(link)
@@ -300,7 +300,7 @@ export class RoomThread extends RoomThreadSettings {
     return JSON.stringify([phase, failure, room, status, settings, routingModes, maxContinues, unreadCount])
   }
 
-  /** A reply counts as unread when it arrived after you last looked; the first load of a room this browser never showed counts nothing. */
+  /** A reply counts as unread when it arrived after you last looked; the first load of a room this app never showed counts nothing. */
   private isNew(event: RoomEvent): boolean {
     return this.lastViewed !== null && event.createdAt !== null && event.createdAt > this.lastViewed
   }

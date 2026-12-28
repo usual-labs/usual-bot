@@ -4,7 +4,7 @@
  * profile, runs it in its chat, where you see each command and approve it. For Grok Bot the app reads the
  * export files itself for the preview, and sends them with the message.
  *
- * A Grok Bot import is kept, in this browser, until its Bots are here and you've seen them.
+ * A Grok Bot import is kept, in this app, until its Bots are here and you've seen them.
  */
 import { local } from '@/lib/storage'
 import { GatewayStore } from '@/model/gateway/store'
@@ -48,7 +48,7 @@ export function arrivalNames(arrival: BringOverArrival): string {
 
 const key = 'bringOver.pending'
 
-/** The import in progress, in this browser. The demo's lasts as long as the page. */
+/** The import in progress, in this app. The demo's lasts as long as the page. */
 class BringOverStore extends Observable {
   private demo: BringingOver | null = null
 

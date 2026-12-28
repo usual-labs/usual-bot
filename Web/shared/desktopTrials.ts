@@ -1,5 +1,5 @@
 /**
- * The part of the page's bridge to Usual Bot Desktop that the trials added (docs/agents/desktop.md ›
+ * The part of the page's bridge to the Mac app that the trials added (docs/agents/desktop.md ›
  * Trials): the log, the Trials window, the ⌥Space panel, push to talk from other apps, the menu bar
  * item, and what macOS adds around an app. The rest is in `desktop.ts`.
  */

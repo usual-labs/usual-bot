@@ -1,5 +1,5 @@
 /**
- * The other pages of Usual Bot open in this browser or app: tabs, and chats in windows of their own. The
+ * The other pages of Usual Bot open in this app or app: tabs, and chats in windows of their own. The
  * Mac app has one model for all its windows (`windowChats`, `keyChatWindow`); here each page has its own,
  * so they tell each other the four things that have to agree: which one is in front, the chat each one
  * shows, when you last used one of them, and whether it's you who took over a Bot's computer in another.

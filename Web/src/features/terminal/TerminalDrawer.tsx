@@ -1,7 +1,7 @@
 /**
  * A Bot's shell and the commands it ran, in a drawer under its chat. The shell shows it while
  * `useShell().terminalShown` and the Bot has a terminal (`useTerminalButton`), and toggles it from the
- * name's menu, the profile and ⌘J or ⌃`. Its height (`terminalHeight`) and tab are this browser's own.
+ * name's menu, the profile and ⌘J or ⌃`. Its height (`terminalHeight`) and tab are this app's own.
  */
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { BotTerminal } from '@/features/terminal/BotTerminal'

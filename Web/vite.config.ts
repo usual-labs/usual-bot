@@ -16,7 +16,6 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       '@vendor/hermes': fileURLToPath(new URL('./vendor/hermes', import.meta.url)),
       '@shared': fileURLToPath(new URL('./shared', import.meta.url)),
-      // Bot pictures and the Hermes mark come from the Apple apps' resources, so there's one set.
       '@artwork': fileURLToPath(new URL('./artwork', import.meta.url))
     }
   },

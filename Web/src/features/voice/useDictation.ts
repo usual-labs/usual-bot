@@ -1,6 +1,6 @@
 /**
  * The message box's dictation: the words go into the box as you speak, after what's there, and typing stops
- * it rather than be written over. ⌘D in Usual Bot Desktop (⌃⌘M in a browser, which keeps ⌘D) starts and
+ * it rather than be written over. ⌘D in the Mac app (⌃⌘M in a browser, which keeps ⌘D) starts and
  * stops it: press it, or hold it while you talk and let go to stop.
  */
 import { useEffect, useMemo, useRef } from 'react'
