@@ -4,7 +4,7 @@
  * and stays at the end while you're there.
  */
 import { useHeaderHeight } from '@react-navigation/elements'
-import { KeyboardAwareLegendList, useKeyboardChatComposerInset, useKeyboardScrollToEnd } from '@legendapp/list/keyboard'
+import { KeyboardAwareLegendList, useKeyboardChatComposerInset } from '@legendapp/list/keyboard'
 import type { LegendListRef } from '@legendapp/list/react-native'
 import { type ComponentRef, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, StyleSheet, Text, View } from 'react-native'
@@ -22,6 +22,7 @@ import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { noteShown } from '../watch/opening'
 import { useScrollWatch } from '../watch/useScrollWatch'
+import { AfterSend } from './afterSend'
 import type { Marks } from './place'
 import { type ChatRow, holds } from './rows'
 import { Details, TimesPull } from './Swipes'
@@ -37,6 +38,9 @@ const nearPoints = 60
 const screensAbove = 2
 /** After rows came in, for the list to have put you back where you were. */
 const settleMs = 250
+/** This many at the end are always drawn: the way down to a new message is known from anywhere. */
+const keptRows = 4
+const ends = { bottom: keptRows }
 /** How far above the message box the floor behind it fades out. */
 const fade = 24
 
@@ -79,7 +83,8 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
   const list = useRef<LegendListRef>(null)
   const box = useRef<ComponentRef<typeof View>>(null)
   const { contentInsetEndAdjustment, onComposerLayout } = useKeyboardChatComposerInset(list, box, 64 + under)
-  const { freeze, scrollMessageToEnd } = useKeyboardScrollToEnd({ listRef: list })
+  const [afterSend] = useState(() => new AfterSend())
+  const isUp = useRef(false)
   const { expectMove, handlers } = useScrollWatch('chat', chat)
   const [isFar, setFar] = useState(false)
   const [atEnd, setAtEnd] = useState(true)
@@ -126,6 +131,7 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
     const left = contentSize.height + contentInset.bottom - layoutMeasurement.height - contentOffset.y
     setFar(left > farPoints)
     setAtEnd(left < nearPoints)
+    isUp.current = left >= nearPoints
     if (contentOffset.y < screensAbove * layoutMeasurement.height) onStart?.()
   }
   // A chat that opens near its start, or is still near it after a page came, has no scroll to go by.
@@ -145,9 +151,15 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
     (closesKeyboard: boolean) => {
       sentTap()
       expectMove('end')
-      void scrollMessageToEnd({ animated: true, closeKeyboard: closesKeyboard })
+      const before = latest.current.length
+      const isDrawn = () => {
+        const now = latest.current.length
+        const at = list.current?.getState()
+        return now > before && Array.from({ length: keptRows }, (_, up) => now - 1 - up).every((index) => index < 0 || at?.sizeAtIndex(index) !== undefined)
+      }
+      void afterSend.sent({ isDrawn, toEnd: isUp.current ? () => list.current?.scrollToEnd({ animated: !isCalm }) : null, closesKeyboard })
     },
-    [expectMove, scrollMessageToEnd]
+    [expectMove, afterSend, isCalm]
   )
 
   return (
@@ -163,7 +175,6 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
             scrollIndicatorInsets={{ top: bar - insets.top, bottom: 0 }}
             contentInsetEndAdjustment={contentInsetEndAdjustment}
             keyboardOffset={lift}
-            freeze={freeze}
             data={rows}
             keyExtractor={(row) => row.key}
             getItemType={(row) => (row.kind === 'item' ? row.item.content.kind : row.kind)}
@@ -175,6 +186,7 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
             ListHeaderComponent={header ? <>{header}</> : undefined}
             estimatedItemSize={160}
             drawDistance={500}
+            alwaysRender={ends}
             onLoad={({ elapsedTimeInMs }) => noteShown(chat, rows.length, elapsedTimeInMs)}
             onScroll={scrolled}
             onScrollBeginDrag={handlers.onScrollBeginDrag}
