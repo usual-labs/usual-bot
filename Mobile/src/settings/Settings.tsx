@@ -14,7 +14,7 @@ import { Group, LinkRow, PageScroll, Row } from '../kit/rows'
 import { navigation } from '../navigation'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
-import { screensFrom } from '../updates'
+import { openUpdate, screensFrom, useNewScreens } from '../updates'
 import { GatewayPage } from './GatewayPage'
 import { GeneralPage } from './GeneralPage'
 import { NotificationsPage } from './NotificationsPage'
@@ -41,6 +41,7 @@ export const settingsPages: Record<'gateway' | 'usage' | 'general' | 'notificati
 export const openSettingsPage = (page: keyof typeof settingsPages) => openSheet(settingsPages[page])
 
 function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; close: () => void }) {
+  const hasUpdate = useNewScreens() !== null
   const app = useApp()
   const gateway = useActiveGateway()
   const { push } = usePages()
@@ -83,6 +84,7 @@ function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; clo
         <Row label="Privacy" symbol="hand.raised" opens onPress={open('privacy')} />
       </Group>
       <Group title="About Usual Bot" footer={independenceLine}>
+        {hasUpdate && <Row label="Update Usual Bot" detail="A new version is ready" symbol="arrow.down.circle" onPress={go(openUpdate)} />}
         <LinkRow label="User Guide" symbol="book" href={userGuideURL} />
         <LinkRow label="Source Code" symbol="chevron.left.forwardslash.chevron.right" href={repository} />
         <LinkRow label="Licenses and Credits" symbol="doc.text" href={`${repository}#license`} />

@@ -1,12 +1,16 @@
 /**
  * New screens without an install: the app asks our own Cloudflare Worker (`Services/app-updates`)
- * when it opens and when you come back to it, gets what's new behind what you're doing, and changes
- * over when you tap.
+ * when it opens and when you come back to it, gets what's new behind what you're doing, and asks to
+ * change over (`UpdateScreen.tsx`). Put off, they're used the next time the app starts.
  */
 import * as Updates from 'expo-updates'
 import { useEffect } from 'react'
-import { AppState } from 'react-native'
+import { AppState, Keyboard } from 'react-native'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
+import { calls } from './call/current'
+import { navigation } from './navigation'
+import { idleSeconds } from './phone/idle'
+import type { Theme } from './theme'
 
 /** Off in a build that loads its screens from your Mac. */
 const isOn = Updates.isEnabled && !__DEV__
@@ -26,15 +30,49 @@ async function look() {
   }
 }
 
-/** Whether new screens are here and waiting, and what to call to change over. */
-export function useNewScreens(): { isReady: boolean; use: () => void } {
-  const { isUpdatePending } = Updates.useUpdates()
+/** The new screens that are here and waiting, by their ID; `null` without any. */
+export function useNewScreens(): string | null {
+  const { isUpdatePending, downloadedUpdate } = Updates.useUpdates()
+  return isUpdatePending ? (downloadedUpdate?.updateId ?? 'new') : null
+}
+
+/** Not Now, until there are newer ones. */
+let putOff: string | null = null
+
+export function putOffUpdate(id: string | null) {
+  watch('update.put_off')
+  putOff = id
+}
+
+export const openUpdate = () => navigation.navigate('Update')
+
+/** Long enough that it doesn't come up under a finger on its way to a chat. */
+const stillSeconds = 2
+
+/** Looks for new screens, and asks about them while `isFree`: nothing else is on screen or being typed. */
+export function useAskToUpdate(isFree: boolean) {
+  const id = useNewScreens()
   useEffect(() => {
     void look()
     const listener = AppState.addEventListener('change', (state) => state === 'active' && void look())
     return () => listener.remove()
   }, [])
-  return { isReady: isOn && isUpdatePending, use: () => void (watch('update.use'), Updates.reloadAsync()) }
+  useEffect(() => {
+    if (id === null || id === putOff || !isFree) return
+    const timer = setInterval(() => {
+      if (AppState.currentState !== 'active' || calls.current || Keyboard.isVisible() || idleSeconds() < stillSeconds) return
+      clearInterval(timer)
+      watch('update.asked')
+      openUpdate()
+    }, 500)
+    return () => clearInterval(timer)
+  }, [id, isFree])
+}
+
+/** Starts the app again on the new screens. Rejects when it can't. */
+export async function changeOver(theme: Theme) {
+  watch('update.use')
+  await Updates.reloadAsync({ reloadScreenOptions: { backgroundColor: theme.pane, fade: true, spinner: { enabled: true, color: theme.secondary } } })
 }
 
 /** Which screens these are, for telling whether a change has arrived. */

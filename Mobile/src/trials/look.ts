@@ -13,6 +13,7 @@ import { openChat, whenChatsAreUp } from '../navigation'
 import { openProfile } from '../profile/BotProfile'
 import { openRoomDetails } from '../rooms/RoomDetails'
 import { openSettings, openSettingsPage, settingsPages } from '../settings/Settings'
+import { openUpdate } from '../updates'
 import { lookAtPage } from './lookPages'
 
 export async function lookAsked(): Promise<URL | null> {
@@ -39,6 +40,7 @@ export function look(app: AppModel, { pathname, searchParams }: URL) {
       else if (at === 'settings') openSettings(() => {})
       else if (at === 'new') openNewMessage(gateway)
       else if (at === 'waiting') openWaiting(gateway)
+      else if (at === 'update') openUpdate()
       else if (at !== null && at in settingsPages) openSettingsPage(at as keyof typeof settingsPages)
       else if (at !== null) lookAtPage(gateway, chat, at)
     }, 900)

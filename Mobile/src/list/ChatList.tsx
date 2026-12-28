@@ -3,6 +3,7 @@
  * their sections by newest message, and last the snoozed. A search lists its matches together, and
  * the messages that match under them.
  */
+import { useIsFocused } from '@react-navigation/native'
 import type { NativeStackScreenProps } from '@react-navigation/native-stack'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
@@ -28,7 +29,7 @@ import { openSettings } from '../settings/Settings'
 import type { Screens } from '../screens'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
-import { useNewScreens } from '../updates'
+import { useAskToUpdate } from '../updates'
 import { noteOpening } from '../watch/opening'
 import { ChatRow } from './ChatRow'
 import { CrashCard } from './CrashCard'
@@ -40,6 +41,8 @@ import { PinnedTiles } from './PinnedTiles'
 import { WaitingEntry } from './Waiting'
 
 const snoozedId = 'snoozed'
+/** The search field iOS keeps at the foot of the list, over whatever is there, and a gap. */
+const searchBar = 54
 
 type Item = { key: string } & ({ kind: 'tiles'; contacts: Contact[] } | { kind: 'heading'; block: SidebarBlock; title: string; isFolded: boolean } | { kind: 'none' } | { kind: 'chat'; contact: Contact })
 
@@ -65,7 +68,7 @@ export function ChatList({ navigation, onDemo }: NativeStackScreenProps<Screens,
 function Chats({ gateway, query }: { gateway: GatewayModel; query: string }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  const newScreens = useNewScreens()
+  const isFocused = useIsFocused()
   useSections()
   const filter = useUnreadOnly()
   const [showsSnoozed, setShowsSnoozed] = useState(false)
@@ -78,6 +81,7 @@ function Chats({ gateway, query }: { gateway: GatewayModel; query: string }) {
   const byId = new Map([...gateway.hiddenBots, ...contacts].map((contact) => [contact.id, contact]))
   const membersOf = (contact: Contact) => contact.memberIds.flatMap((id) => byId.get(id) ?? [])
   const isSearching = query.trim() !== ''
+  useAskToUpdate(isFocused && !isSearching)
   const isFiltering = filter.on && !isSearching
   const kept = isFiltering ? contacts.filter((contact) => unreadFilterShows(contact, null)) : contacts
   const found = isSearching ? sections.ordered(contacts.filter((contact) => contactMatches(contact, query))) : []
@@ -149,7 +153,7 @@ function Chats({ gateway, query }: { gateway: GatewayModel; query: string }) {
           return <Heading gateway={gateway} block={block} title={title} isFolded={isFolded} toggle={() => (block.id === snoozedId ? setShowsSnoozed(!showsSnoozed) : sections.toggleFolded(block.id || unassignedBlockId))} />
         }}
       />
-      <View style={[styles.foot, { bottom: insets.bottom + 8 }]} pointerEvents="box-none">
+      <View style={[styles.foot, { bottom: insets.bottom + searchBar }]} pointerEvents="box-none">
         {jump && (
           <Pressable
             onPress={() => list.current?.scrollToIndex({ index: items.findIndex(({ key }) => key === jump.target), viewPosition: 0.5, animated: true })}
@@ -161,7 +165,6 @@ function Chats({ gateway, query }: { gateway: GatewayModel; query: string }) {
             <Text style={styles.pillWords}>{jump.count} unread</Text>
           </Pressable>
         )}
-        {newScreens.isReady && <Button title="New version ready. Tap to use it" prominent onPress={newScreens.use} />}
       </View>
     </View>
   )

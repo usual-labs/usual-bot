@@ -31,6 +31,7 @@ import { useTheme } from './src/theme'
 import { look, lookAsked } from './src/trials/look'
 import { TrialBar } from './src/trials/TrialBar'
 import { TrialsScreen } from './src/trials/TrialsScreen'
+import { UpdateScreen } from './src/UpdateScreen'
 
 const Stack = createNativeStackNavigator<Screens>()
 
@@ -133,6 +134,7 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
         <Stack.Screen name="Sheet" component={SheetScreen as never} options={({ route }) => ({ headerShown: false, presentation: route.params.isFull ? 'fullScreenModal' : 'formSheet', sheetAllowedDetents: route.params.fits ? 'fitToContents' : [1], sheetGrabberVisible: route.params.fits, contentStyle: { backgroundColor: theme.window } })} />
         <Stack.Screen name="Trials" component={TrialsScreen} options={{ title: 'Trials', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="Moving" component={MovingScreen} options={{ title: 'Moving Over', headerBackButtonDisplayMode: 'minimal' }} />
+        <Stack.Screen name="Update" component={UpdateScreen} options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="NotificationTest" component={NotificationTest} options={{ title: 'Notification Test', headerBackButtonDisplayMode: 'minimal' }} />
       </Stack.Navigator>
       {onScreen.name !== 'Trials' && <TrialBar onOpen={() => navigation.navigate('Trials')} />}

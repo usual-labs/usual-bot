@@ -23,6 +23,11 @@ export function tinted(tint: string, alpha: number): string {
   return colour ? `rgba(${Math.round(colour.red * 255)}, ${Math.round(colour.green * 255)}, ${Math.round(colour.blue * 255)}, ${alpha})` : tint
 }
 
+/** The app icon's framing, for a circle `size` across: 104% wide, 3% right of centre, its foot running off the bottom. */
+export function MainFace({ size }: { size: number }) {
+  return <Image source={mainPicture} style={[styles.fill, { transform: [{ translateX: 0.03 * size }, { translateY: 0.0626 * size }, { scale: 1.04 }] }]} contentFit="contain" />
+}
+
 type Shown = Pick<Contact, 'id' | 'tint' | 'activity' | 'kind' | 'details'>
 
 export function BotAvatar({ contact, size, showsStatus = true, picture }: { contact: Shown; size: number; showsStatus?: boolean; /** Instead of the one it has: a picture being chosen. */ picture?: string | null }) {
@@ -38,8 +43,7 @@ export function BotAvatar({ contact, size, showsStatus = true, picture }: { cont
         {shown ? (
           <Image source={shown} style={styles.fill} contentFit="cover" />
         ) : isMain ? (
-          // The app icon's framing: 104% wide, 3% right of centre, its foot running off the bottom.
-          <Image source={mainPicture} style={[styles.fill, { transform: [{ translateX: 0.03 * size }, { translateY: 0.0626 * size }, { scale: 1.04 }] }]} contentFit="contain" />
+          <MainFace size={size} />
         ) : (
           // The art keeps a clear margin: this fills more of the circle.
           <Image source={avatarPicture(contact.id)} style={[styles.fill, { transform: [{ scale: 1.15 }] }]} contentFit="contain" />

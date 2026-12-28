@@ -15,6 +15,7 @@ export type Screens = {
   NotificationTest: undefined
   Trials: undefined
   Moving: undefined
+  Update: undefined
   /** A file a message names, or one that's on this phone already. */
   File: GatewayFile | { uri: string; name: string }
   /** Pictures full size, kept beside it (`files/gallery.ts`). */
