@@ -25,6 +25,11 @@ moving over from today's app.
   ([Services/app-updates](../Services/app-updates/README.md)). A new package with native code, or a
   change to `app.json`, needs an install first: the app takes only screens made for its own build
   (`fingerprint.config.js`).
+- `patches/` holds fixes a package's own release doesn't have yet. `@legendapp/list` 3.10.0 took its
+  height for zero, so a chat dropped by the keyboard's height after a send
+  ([#615](https://github.com/LegendApp/legend-list/issues/615)). Drop the patch, and its line in
+  `fingerprint.config.js`, with the first release that has their #616. A patch to native code needs an
+  install, so it never goes in that list.
 
 ## Decisions
 

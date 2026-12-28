@@ -138,13 +138,13 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
     return () => clearTimeout(timer)
   }, [onStart, made, rows.length])
   const toNewest = () => {
-    expectMove()
+    expectMove('end')
     void list.current?.scrollToEnd({ animated: !isCalm })
   }
   const sent = useCallback(
     (closesKeyboard: boolean) => {
       sentTap()
-      expectMove()
+      expectMove('end')
       void scrollMessageToEnd({ animated: true, closeKeyboard: closesKeyboard })
     },
     [expectMove, scrollMessageToEnd]

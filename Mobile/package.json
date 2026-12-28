@@ -64,5 +64,10 @@
     "jest-expo": "58.0.18",
     "test-renderer": "1",
     "typescript": "~6.0.3"
+  },
+  "pnpm": {
+    "patchedDependencies": {
+      "@legendapp/list@3.10.0": "patches/@legendapp__list@3.10.0.patch"
+    }
   }
 }

@@ -4,10 +4,15 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@legendapp/list@3.10.0':
+    hash: jyfjwhnlfhbvhvxxee4mz7bbki
+    path: patches/@legendapp__list@3.10.0.patch
+
 dependencies:
   '@legendapp/list':
     specifier: 3.10.0
-    version: 3.10.0(react-native@0.88.2)(react@19.3.0)
+    version: 3.10.0(patch_hash=jyfjwhnlfhbvhvxxee4mz7bbki)(react-native@0.88.2)(react@19.3.0)
   '@novnc/novnc':
     specifier: 1.7.0
     version: 1.7.0
@@ -2186,7 +2191,7 @@ packages:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  /@legendapp/list@3.10.0(react-native@0.88.2)(react@19.3.0):
+  /@legendapp/list@3.10.0(patch_hash=jyfjwhnlfhbvhvxxee4mz7bbki)(react-native@0.88.2)(react@19.3.0):
     resolution: {integrity: sha512-bGeLzFu1JCxnTcn0JoqWxXL5E1KCzJJaP5RRO+p7iRaS3N7e/eW1HL+J/Nelj5LeQn8T7u9LQqFesEJJpbKdXw==}
     peerDependencies:
       react: '*'
@@ -2202,6 +2207,7 @@ packages:
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
       use-sync-external-store: 1.7.0(react@19.3.0)
     dev: false
+    patched: true
 
   /@novnc/novnc@1.7.0:
     resolution: {integrity: sha512-ucEJOx4T2avIRCleodk7YobZj5O2Ga2AeLfQ69A/yjG9HHba2+PDgwSkN3FttrmG+70ZGx21sElNFouK13RzyA==}

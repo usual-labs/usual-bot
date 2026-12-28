@@ -1,0 +1,176 @@
+diff --git a/keyboard.js b/keyboard.js
+index d810cffa6b3ed42e485810eea16affec8df2d6e0..cd522d219d5b173082970e9631cd047af4e43455 100644
+--- a/keyboard.js
++++ b/keyboard.js
+@@ -187,7 +187,8 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+   const scrollRef = Reanimated.useAnimatedRef();
+   const combinedScrollRef = useCombinedRef(scrollRef, refScrollView);
+   const scrollOffset = Reanimated.useScrollViewOffset(scrollRef);
+-  const dimensions = Reanimated.useSharedValue({ content: 0, viewport: 0 });
++  const contentHeight = Reanimated.useSharedValue(0);
++  const viewportHeight = Reanimated.useSharedValue(0);
+   const frozenClose = Reanimated.useSharedValue(false);
+   const closeOffset = Reanimated.useSharedValue(0);
+   const endScrollFreeze = typeof freeze === "object" ? getEndScrollFreeze(freeze) : void 0;
+@@ -255,9 +256,9 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+       "worklet";
+       var _a2;
+       const padding = keyboardInset + ((_a2 = contentInsetEndAdjustment == null ? void 0 : contentInsetEndAdjustment.value) != null ? _a2 : 0);
+-      return staticBottomInset + Math.min(dimensions.value.viewport, Math.max(blankSpace.value, padding));
++      return staticBottomInset + Math.min(viewportHeight.value, Math.max(blankSpace.value, padding));
+     },
+-    [blankSpace, contentInsetEndAdjustment, dimensions, staticBottomInset]
++    [blankSpace, contentInsetEndAdjustment, staticBottomInset, viewportHeight]
+   );
+   const onContentInsetChange = React.useCallback(
+     (insets) => {
+@@ -293,7 +294,7 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+       prepare: () => {
+         var _a2;
+         const report = (_a2 = refLegendList.current) == null ? void 0 : _a2.reportContentInsetForScrollInternal;
+-        if (isHorizontal || !dimensions.value.viewport || keyboard.value.height === 0 || !report) return false;
++        if (isHorizontal || !viewportHeight.value || keyboard.value.height === 0 || !report) return false;
+         report({ ...reportedInsets.current, bottom: getEndInset() });
+         return true;
+       },
+@@ -307,7 +308,7 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+     return () => {
+       keyboardCloses.delete(freeze);
+     };
+-  }, [dimensions, freeze, getEndInset, isHorizontal, keyboard]);
++  }, [freeze, getEndInset, isHorizontal, keyboard, viewportHeight]);
+   Reanimated.useAnimatedReaction(
+     () => frozenClose.value && (endScrollFreeze == null ? void 0 : endScrollFreeze.value) === "immediate" && typeof freeze === "object" && freeze.value ? { height: keyboard.value.height, scroll: scrollOffset.value } : null,
+     (current, previous) => {
+@@ -315,10 +316,10 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+         frozenClose.value = false;
+         return;
+       }
+-      if (isHorizontal || !dimensions.value.viewport) return;
++      if (isHorizontal || !viewportHeight.value) return;
+       closeOffset.value = Math.min(closeOffset.value, current.scroll);
+       const keyboardInset = Math.max(0, current.height - (keyboardOffset != null ? keyboardOffset : 0) * keyboard.value.progress);
+-      const contentEnd = dimensions.value.content - dimensions.value.viewport;
++      const contentEnd = contentHeight.value - viewportHeight.value;
+       const keyboardEndInset = getEndInset(keyboardInset);
+       const inset = Math.max(getEndInset(), Math.min(keyboardEndInset, closeOffset.value - contentEnd));
+       if (current.height === 0 && (previous == null ? void 0 : previous.height) !== 0) Reanimated.runOnJS(reportClosingInset)(getEndInset());
+@@ -342,12 +343,12 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+           onContentInsetChange,
+           onContentSizeChange: (width, height) => {
+             var _a2;
+-            dimensions.value = { ...dimensions.value, content: height };
++            contentHeight.value = height;
+             (_a2 = scrollProps.onContentSizeChange) == null ? void 0 : _a2.call(scrollProps, width, height);
+           },
+           onLayout: (event) => {
+             var _a2;
+-            dimensions.value = { ...dimensions.value, viewport: event.nativeEvent.layout.height };
++            viewportHeight.value = event.nativeEvent.layout.height;
+             (_a2 = scrollProps.onLayout) == null ? void 0 : _a2.call(scrollProps, event);
+           }
+         }
+@@ -356,12 +357,13 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+     [
+       applyWorkaroundForContentInsetHitTestBug,
+       blankSpace,
++      contentHeight,
+       contentInsetEndAdjustment,
+-      dimensions,
+       freeze,
+       keyboardLiftBehavior,
+       keyboardOffset,
+-      onContentInsetChange
++      onContentInsetChange,
++      viewportHeight
+     ]
+   );
+   const AnimatedLegendListInternal = reanimated.AnimatedLegendList;
+diff --git a/keyboard.mjs b/keyboard.mjs
+index c7d63f8ba5504839e0ada19ec4ceb268c7f4014e..14f64ac577719f830736865c6795ea87c026b29d 100644
+--- a/keyboard.mjs
++++ b/keyboard.mjs
+@@ -163,7 +163,8 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+   const scrollRef = useAnimatedRef();
+   const combinedScrollRef = useCombinedRef(scrollRef, refScrollView);
+   const scrollOffset = useScrollViewOffset(scrollRef);
+-  const dimensions = useSharedValue({ content: 0, viewport: 0 });
++  const contentHeight = useSharedValue(0);
++  const viewportHeight = useSharedValue(0);
+   const frozenClose = useSharedValue(false);
+   const closeOffset = useSharedValue(0);
+   const endScrollFreeze = typeof freeze === "object" ? getEndScrollFreeze(freeze) : void 0;
+@@ -231,9 +232,9 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+       "worklet";
+       var _a2;
+       const padding = keyboardInset + ((_a2 = contentInsetEndAdjustment == null ? void 0 : contentInsetEndAdjustment.value) != null ? _a2 : 0);
+-      return staticBottomInset + Math.min(dimensions.value.viewport, Math.max(blankSpace.value, padding));
++      return staticBottomInset + Math.min(viewportHeight.value, Math.max(blankSpace.value, padding));
+     },
+-    [blankSpace, contentInsetEndAdjustment, dimensions, staticBottomInset]
++    [blankSpace, contentInsetEndAdjustment, staticBottomInset, viewportHeight]
+   );
+   const onContentInsetChange = useCallback(
+     (insets) => {
+@@ -269,7 +270,7 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+       prepare: () => {
+         var _a2;
+         const report = (_a2 = refLegendList.current) == null ? void 0 : _a2.reportContentInsetForScrollInternal;
+-        if (isHorizontal || !dimensions.value.viewport || keyboard.value.height === 0 || !report) return false;
++        if (isHorizontal || !viewportHeight.value || keyboard.value.height === 0 || !report) return false;
+         report({ ...reportedInsets.current, bottom: getEndInset() });
+         return true;
+       },
+@@ -283,7 +284,7 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+     return () => {
+       keyboardCloses.delete(freeze);
+     };
+-  }, [dimensions, freeze, getEndInset, isHorizontal, keyboard]);
++  }, [freeze, getEndInset, isHorizontal, keyboard, viewportHeight]);
+   useAnimatedReaction(
+     () => frozenClose.value && (endScrollFreeze == null ? void 0 : endScrollFreeze.value) === "immediate" && typeof freeze === "object" && freeze.value ? { height: keyboard.value.height, scroll: scrollOffset.value } : null,
+     (current, previous) => {
+@@ -291,10 +292,10 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+         frozenClose.value = false;
+         return;
+       }
+-      if (isHorizontal || !dimensions.value.viewport) return;
++      if (isHorizontal || !viewportHeight.value) return;
+       closeOffset.value = Math.min(closeOffset.value, current.scroll);
+       const keyboardInset = Math.max(0, current.height - (keyboardOffset != null ? keyboardOffset : 0) * keyboard.value.progress);
+-      const contentEnd = dimensions.value.content - dimensions.value.viewport;
++      const contentEnd = contentHeight.value - viewportHeight.value;
+       const keyboardEndInset = getEndInset(keyboardInset);
+       const inset = Math.max(getEndInset(), Math.min(keyboardEndInset, closeOffset.value - contentEnd));
+       if (current.height === 0 && (previous == null ? void 0 : previous.height) !== 0) runOnJS(reportClosingInset)(getEndInset());
+@@ -318,12 +319,12 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+           onContentInsetChange,
+           onContentSizeChange: (width, height) => {
+             var _a2;
+-            dimensions.value = { ...dimensions.value, content: height };
++            contentHeight.value = height;
+             (_a2 = scrollProps.onContentSizeChange) == null ? void 0 : _a2.call(scrollProps, width, height);
+           },
+           onLayout: (event) => {
+             var _a2;
+-            dimensions.value = { ...dimensions.value, viewport: event.nativeEvent.layout.height };
++            viewportHeight.value = event.nativeEvent.layout.height;
+             (_a2 = scrollProps.onLayout) == null ? void 0 : _a2.call(scrollProps, event);
+           }
+         }
+@@ -332,12 +333,13 @@ var KeyboardAwareLegendList = typedForwardRef(function KeyboardAwareLegendList2(
+     [
+       applyWorkaroundForContentInsetHitTestBug,
+       blankSpace,
++      contentHeight,
+       contentInsetEndAdjustment,
+-      dimensions,
+       freeze,
+       keyboardLiftBehavior,
+       keyboardOffset,
+-      onContentInsetChange
++      onContentInsetChange,
++      viewportHeight
+     ]
+   );
+   const AnimatedLegendListInternal = AnimatedLegendList;

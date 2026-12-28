@@ -7,13 +7,15 @@ import { native } from '../../modules/trial-watch'
 const restMs = 180
 /** A move this big that no finger and no jump of ours asked for is one you'd notice. */
 const jumpPoints = 12
+/** A drop this big between two events is no part of a glide to the end. */
+const dropPoints = 100
 
 /**
  * Measures a list: how many frames came late in each scroll, and whether what you were reading
  * moved by itself. Only while something scrolls, so it costs nothing at rest.
  */
 export function useScrollWatch(name: string, chat: string | null) {
-  const state = useRef({ y: 0, height: 0, isScrolling: false, byFinger: false, expected: 0, timer: null as ReturnType<typeof setTimeout> | null, ms: stopwatch(), from: 0 })
+  const state = useRef({ y: 0, height: 0, isScrolling: false, byFinger: false, expected: 0, toEnd: false, timer: null as ReturnType<typeof setTimeout> | null, ms: stopwatch(), from: 0 })
 
   const end = useCallback(async () => {
     const now = state.current
@@ -42,8 +44,8 @@ export function useScrollWatch(name: string, chat: string | null) {
     }
     return {
       /** Call before the app itself moves the list. */
-      expectMove: () => {
-        state.current.expected = Date.now()
+      expectMove: (to?: 'end') => {
+        Object.assign(state.current, { expected: Date.now(), toEnd: to === 'end' })
       },
       handlers: {
         onScrollBeginDrag: () => begin(true),
@@ -53,11 +55,12 @@ export function useScrollWatch(name: string, chat: string | null) {
           const moved = contentOffset.y - now.y
           const grew = Math.round(contentSize.height - now.height)
           const isOurs = Date.now() - now.expected < 1_000
-          if (!now.byFinger && !isOurs && now.height > 0 && Math.abs(moved) > jumpPoints) watch('chat.jumped', { list: name, chat, points: Math.round(moved), grew })
+          const isJump = isOurs ? now.toEnd && -moved > dropPoints : Math.abs(moved) > jumpPoints
+          if (!now.byFinger && now.height > 0 && isJump) watch('chat.jumped', { list: name, chat, points: Math.round(moved), grew, going_to_end: isOurs })
+          if (now.byFinger || isOurs) begin(false)
           now.y = contentOffset.y
           now.height = contentSize.height
-          if (!now.byFinger && !isOurs) return
-          begin(false)
+          if (!now.isScrolling) return
           if (now.timer) clearTimeout(now.timer)
           now.timer = setTimeout(() => void end(), restMs)
         }
