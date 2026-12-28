@@ -14,6 +14,7 @@ export const apps = {
     canOfferAgain: false,
     publish: 'Run <code>pnpm publish-update</code> in Mobile/.',
     goesBack: (label) => `iPhones that have it go back to the one from ${label}, the next time the app is open and nobody is using it.`,
+    goesBackWhen: 'when it’s next open',
     staysPut: 'iPhones that have it keep it until you publish a fix: there’s no version before it for this install.',
     offerAgain: 'To offer it again, publish it again from the Mac.',
     foot: 'Each iPhone counts once a day, when it looks for updates. Days are in UTC.'
@@ -32,6 +33,7 @@ export const apps = {
     canOfferAgain: true,
     publish: 'Run <code>pnpm publish-update</code> in Desktop/.',
     goesBack: (label) => `Macs that have it download ${label} within the hour and ask to restart. It also comes back when the app is next quit.`,
+    goesBackWhen: 'within the hour',
     staysPut: 'Macs that have it keep it until you publish a fix: there’s no version before it.',
     offerAgain: 'You can offer it again here.',
     foot: 'Each Mac counts once a day, when it looks for updates. Days are in UTC.'

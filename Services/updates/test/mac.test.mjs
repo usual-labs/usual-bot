@@ -87,6 +87,7 @@ describe('the Mac’s page', () => {
     await press('stop', '0.24.1')
     const stopped = await look()
     assert.match(stopped, /Stopped \d/)
+    assert.match(stopped, /<small>0\.24\.0<\/small>.*?<p class="tag live">/s)
     assert.match(stopped, /action="\/versions\/offer".*Offer Again/s)
     assert.equal((await press('stop', '0.24.0')).status, 409)
     // A phone's version has no such way.

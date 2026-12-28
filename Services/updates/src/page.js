@@ -45,7 +45,7 @@ function newestCard(parts) {
     figure('Counted today', all, noun(all)),
     figure('On this version', all === 0 ? '–' : `${Math.round((count / all) * 100)}%`, all === 0 ? 'of today’s' : `${count} ${noun(count)}`),
     ...(app.saysWhatFailed ? [figure('Didn’t start', failed, `${noun(failed)} so far`, failed > 0 ? 'bad' : '')] : []),
-    figure('Goes back to', back ? text(app.label(back, when)) : 'Nothing', !back ? (runtime ? 'the first for this install' : 'the first one') : isStopped ? 'when it’s next open' : 'if you stop it', 'words')
+    figure('Goes back to', back ? text(app.label(back, when)) : 'Nothing', !back ? (runtime ? 'the first for this install' : 'the first one') : isStopped ? app.goesBackWhen : 'if you stop it', 'words')
   ]
   return `<section class="panel newest${isStopped ? ' is-stopped' : ''}">
 <div class="top"><div><p class="state">${isStopped ? `Stopped ${when(at)}` : 'Live'}</p><h2>${text(newest.words) || 'No description'}</h2>
@@ -65,17 +65,19 @@ const stopQuestion = (parts, version, back) => `<div popover id="stop-${text(ver
 
 /** Every version, newest first: what became of it, who has it today and whether it started. */
 function history({ installs, versions, stops, rows, today, all, noun }) {
-  const newest = installs[0]?.newest.id
+  const [install] = installs
+  // What anybody new gets. A way back has its own ID, and the time of the version it is.
+  const live = !install ? null : stops.has(install.newest.id) ? install.back?.at : install.newest.at
   const inUse = (id) => rows.some(({ version, apps: count }) => version === id && count > 0)
   // Older installs' own are below; those still in use belong here too.
   const own = new Set(installs.slice(0, 1).flatMap((install) => [install.newest, ...install.past]).map(({ id }) => id))
   const listed = versions.filter(({ id }) => own.has(id) || inUse(id))
   if (listed.length === 0) return ''
-  const row = ({ id, label, words }) => {
+  const row = ({ id, label, words, at }) => {
     const { count } = counted(today, id)
     const { failed } = counted(rows, id)
     const share = all === 0 ? 0 : Math.round((count / all) * 100)
-    const state = stops.has(id) ? ['stopped', 'Stopped'] : id === newest ? ['live', 'Live'] : ['', id === 'installed' ? '' : 'Replaced']
+    const state = stops.has(id) ? ['stopped', 'Stopped'] : at !== null && at === live ? ['live', 'Live'] : ['', id === 'installed' ? '' : 'Replaced']
     return `<li><div class="name"><b>${text(words || label)}</b><small>${words ? text(label) : ''}</small></div>
 ${all === 0 ? '<div></div>' : `<div class="share" role="img" aria-label="${share}% today, ${count} ${noun(count)}"><span><i style="width:${share}%"></i></span><em>${share}%</em></div>`}
 <p class="fails${failed > 0 ? ' bad' : ''}">${failed > 0 ? `${failed} didn’t start` : ''}</p><p class="tag ${state[0]}">${state[1]}</p></li>`
