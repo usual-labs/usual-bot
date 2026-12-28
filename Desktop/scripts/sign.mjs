@@ -36,6 +36,12 @@ export function teamOf(path) {
   return team?.[1] ?? null
 }
 
+/** Whether `identity` (a name or SHA-1) is a Developer ID: an app other people download. */
+export function isDeveloperId(identity) {
+  const { stdout } = spawnSync('security', ['find-identity', '-v', '-p', 'codesigning'], { encoding: 'utf8' })
+  return stdout.split('\n').some((line) => line.includes('"Developer ID Application:') && line.toLowerCase().includes(identity.toLowerCase()))
+}
+
 const list = (dir, wanted) => (existsSync(dir) ? readdirSync(dir).filter(wanted).map((name) => join(dir, name)) : [])
 
 /**
@@ -45,8 +51,8 @@ const list = (dir, wanted) => (existsSync(dir) ? readdirSync(dir).filter(wanted)
 export function signApp(appPath, { identity, id, prepare }) {
   const contents = join(appPath, 'Contents')
   const helper = join(contents, 'MacOS', 'usual-bot-helper')
-  // Notarizing will want Apple's timestamp; a development certificate has no use for one.
-  const how = identity ? ['--force', '--options', 'runtime', '--timestamp=none', '--sign', identity] : ['--force', '--sign', '-']
+  // Notarizing wants Apple's timestamp, which needs the network; a development certificate has no use for one.
+  const how = identity ? ['--force', '--options', 'runtime', isDeveloperId(identity) ? '--timestamp' : '--timestamp=none', '--sign', identity] : ['--force', '--sign', '-']
   const sign = (path, allowed, extra = []) => codesign([...how, ...(identity && allowed ? ['--entitlements', allowed] : []), ...extra, path])
 
   // The first signature says whose certificate it is. Electron's own helper apps are `<id>.helper`.

@@ -21,6 +21,7 @@
     "smoke": "node scripts/smoke.mjs",
     "helper:test": "taskpolicy -c utility swift test --package-path helper",
     "package": "node scripts/package.mjs",
+    "disk-image": "node scripts/disk-image.mjs",
     "rehearse:update": "node scripts/rehearse-update.mjs"
   },
   "dependencies": {

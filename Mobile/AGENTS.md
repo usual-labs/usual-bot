@@ -161,5 +161,6 @@ touch, the network gone in the middle of a reply, and a page put back after swit
 
 Built and tested without a phone, and not yet used on one: calls with the phone locked, Siri after a
 restart, the share sheet with a large video (it has 120 MB), the camera and code scanner, making a video smaller, a hardware keyboard, light
-mode, VoiceOver, large text, logging to Health, and real push: Apple's sandbox still answers `TopicDisallowed` for the
-trial's bundle ID, with a key that covers every topic.
+mode, VoiceOver, large text, logging to Health, and real push: Apple answers `TopicDisallowed` for the
+trial's bundle ID. The team's key covers every topic by Apple's own page, yet only today's app gets past it: the
+team's other apps are refused like made-up names. The trial needs a key made for it.

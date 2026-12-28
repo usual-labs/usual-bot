@@ -258,8 +258,11 @@ how it felt. What stands behind it, and why:
   over signed out, as another app can't read the Mac app's Keychain items. A gateway with a path in
   its address can't come: the web client refuses one (`server/address.ts`).
 
-Waits for an Apple Developer account's **Developer ID**: notarizing, so another Mac can open it.
-`scripts/sign.mjs` then needs `--timestamp` in place of `--timestamp=none`.
+**A download for other Macs waits for a Developer ID certificate**, which only the Apple team's Account
+Holder can make; Xcode's signing in the cloud is refused to anyone else. Then package with it in `USUALBOT_DESKTOP_SIGN` and run
+`pnpm disk-image` (`scripts/disk-image.mjs`), which has Apple check the app and the disk image. Tried so far only with
+`--local`, without Apple. `syspolicy_check notary-submission` has one warning, about Squirrel's `ShipIt`,
+which every Electron app has. An app that updates itself has to keep one certificate: the first Developer ID build is a new install.
 
 ## Not verified
 
@@ -267,8 +270,8 @@ Waits for an Apple Developer account's **Developer ID**: notarizing, so another 
 helper's own tests, the extensions' build, `codesign --verify`, and that the rehearsal's update
 satisfies the older build's requirement. Seen working on a real gateway: chats and sending, a GPT-Live
 call, dictation on this Mac, Read Aloud, swipe to reply, dropping a file, the PDF viewer, the Quick Message
-panel, push to talk and unlocking with Touch ID. Nobody has seen the Trials window, the menu bar item, the
-Share sheet or the widget drawn. Unknown until someone uses it:
+panel, push to talk and unlocking with Touch ID. Its menu bar item works too. Nobody has seen the Trials
+window, the Share sheet or the widget drawn. Unknown until someone uses it:
 
 - **The shared folder:** the app writes to it, by its log. The extensions reading it hasn't been seen.
 - **Quick Message and push to talk:** whether the panel keeps the other app in front over full-screen
@@ -291,17 +294,18 @@ Share sheet or the widget drawn. Unknown until someone uses it:
   and alerts.
 - **The hardened runtime** in Chromium, and Squirrel's restart.
 
-**Memory is over its limit while in front.** The trial allows 700 MB. With a nearly full-screen window
-on a 5K screen the app takes 750 MB to 1 GB in use, and 520 to 600 MB a minute after you turn to
-another app. The log's `memory_mb` is Activity Monitor's Memory, which the helper reads, because
-Electron's own `workingSetSize` leaves graphics out. Where it goes:
+**Memory goes over its limit in short peaks.** The trial allows 700 MB. Over two days of real use on a 5K screen
+(5,321 samples), half the time in front it took under 620 MB, and a fifth of it over 700, mostly for about
+10 seconds after changing chats, scrolling or coming back to the app; the most was 1.1 GB. Behind it takes about 510 MB, and
+eight hours open overnight added nothing. The log's `memory_mb` is Activity Monitor's Memory, which the
+helper reads, because Electron's own `workingSetSize` leaves graphics out. Where it goes:
 
-- **Graphics, 320 to 580 MB in use and 150 behind.** The window's own two buffers are about 110 MB at
+- **Graphics, about 180 MB at rest, 320 to 640 in a peak and 65 behind: all of a peak is this.** The window's own two buffers are about 110 MB at
   that size. The rest is parts of the page drawn ahead of scrolling, for which Chromium's allowance
   grows with the screen: about 1.5 GB on a 5K one (`GetGpuMemoryPolicy` in its
   `layer_tree_settings.cc`). `--force-gpu-mem-available-mb` lowers it. Too low, and fast scrolling
   shows blanks.
-- **The panel's page, 64 MB, and the pill's, 41 MB**, always there: each loads the whole client's code
+- **The panel's page and the pill's, 85 to 105 MB together**, always there: each loads the whole client's code
   though it shows little of it (split `main.tsx`, or give both one light page).
 - **The main window's page, about 150 MB, and about 130 MB of processes around it.**
 

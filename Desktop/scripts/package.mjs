@@ -1,6 +1,6 @@
 // `pnpm package`: an arm64 Usual Bot Desktop.app in release/, with the web client's built files,
 // the Swift helper and Apple's extensions inside. Signed with `USUALBOT_DESKTOP_SIGN` when it names a
-// certificate, else ad hoc. No Developer ID, so no notarization: it opens on this Mac.
+// certificate, else ad hoc. It opens on this Mac; scripts/disk-image.mjs makes the one for other Macs.
 // `--out=<folder>` puts it there instead: replacing an app that's open breaks it.
 // `USUALBOT_DESKTOP_FEED` is the address of the feed it updates from (scripts/make-update.mjs).
 import { appVersion, assemble, finish } from './app.mjs'
