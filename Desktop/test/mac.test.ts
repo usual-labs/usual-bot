@@ -144,14 +144,12 @@ describe('what the extensions left', () => {
 
 describe('what packaging wrote into the app', () => {
   it('is checked, and nothing without it', () => {
-    assert.deepEqual(bundledFrom(null), { group: null, feed: null, demo: false })
-    assert.deepEqual(bundledFrom('{"group":"ABCDE12345.usualbotdesktop","feed":"https://hermes.example.com/feed.json","demo":true}'), {
+    assert.deepEqual(bundledFrom(null), { group: null, feed: null })
+    assert.deepEqual(bundledFrom('{"group":"ABCDE12345.usualbotdesktop","feed":"https://hermes.example.com/mac"}'), {
       group: 'ABCDE12345.usualbotdesktop',
-      feed: 'https://hermes.example.com/feed.json',
-      demo: true
+      feed: 'https://hermes.example.com/mac'
     })
-    assert.deepEqual(bundledFrom('{"group":"../x","feed":"http://hermes.example.com/feed.json"}'), { group: null, feed: null, demo: false })
-    assert.equal(bundledFrom('{"feed":"http://127.0.0.1:8791/feed.json"}').feed, 'http://127.0.0.1:8791/feed.json')
+    assert.deepEqual(bundledFrom('{"group":"../x","feed":"http://hermes.example.com/mac"}'), { group: null, feed: null })
   })
 })
 

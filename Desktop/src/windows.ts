@@ -99,7 +99,7 @@ export class Windows {
       crashes.push(Date.now())
       if (comesBack(crashes, Date.now())) setTimeout(() => !window.isDestroyed() && contents.reload(), 500)
     })
-    contents.on('preload-error', (_event, path, error) => console.error(`[usual-bot-desktop] The bridge (${path}) failed:`, error.message))
+    contents.on('preload-error', (_event, path, error) => console.error(`[usual-bot] The bridge (${path}) failed:`, error.message))
   }
 
   /** Says which window a page is in, for the log. */

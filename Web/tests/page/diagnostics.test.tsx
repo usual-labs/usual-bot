@@ -89,7 +89,7 @@ describe('after a crash', () => {
   })
 })
 
-describe('Report a Problem in Usual Bot Desktop', () => {
+describe('Report a Problem in Usual Bot', () => {
   it('pictures the window first, and shares it only when you include it', async () => {
     desk.snapshot = new Uint8Array([1, 2, 3])
     const page = await open('/settings/general')

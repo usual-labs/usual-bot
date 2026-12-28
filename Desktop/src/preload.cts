@@ -60,7 +60,6 @@ const mac: DesktopMac = {
   setOpensAtLogin: (on) => ipcRenderer.invoke('desktop:login', on),
   showLoginItems: () => ipcRenderer.send('desktop:login-items'),
   update: () => ipcRenderer.invoke('desktop:update'),
-  checkForUpdate: () => ipcRenderer.send('desktop:update-check'),
   installUpdate: () => ipcRenderer.send('desktop:update-install'),
   onUpdate: (handler) => listen('desktop:update', handler)
 }

@@ -2,7 +2,7 @@ import AppIntents
 import ExtensionFoundation
 import Foundation
 
-/// Usual Bot Desktop's actions in Shortcuts and Siri, the Mac app's own (App/Shortcuts). Electron has
+/// Usual Bot's actions in Shortcuts and Siri, the Mac app's own (App/Shortcuts). Electron has
 /// no App Intents, so they're in an extension: it asks you, and the app does it (`Asks`).
 @main struct ShortcutsExtension: AppIntentsExtension {}
 
@@ -70,7 +70,7 @@ struct AskBot: AppIntent {
 /// Opens a chat or room in the app.
 struct OpenChat: AppIntent {
     static let title: LocalizedStringResource = "Open a Chat"
-    static let description = IntentDescription("Opens a Bot’s chat or a room in Usual Bot Desktop.")
+    static let description = IntentDescription("Opens a Bot’s chat or a room in Usual Bot.")
 
     @Parameter(title: "Chat")
     var chat: ChatEntity

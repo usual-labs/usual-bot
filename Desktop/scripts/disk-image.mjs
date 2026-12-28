@@ -22,7 +22,7 @@ function run(command, args) {
 
 const isLocal = process.argv.includes('--local')
 const [given, folder = join(desktopDir, 'release')] = process.argv.slice(2).filter((argument) => !argument.startsWith('--'))
-const app = resolve(given ?? join(desktopDir, 'release', 'Usual Bot Desktop-darwin-arm64', 'Usual Bot Desktop.app'))
+const app = resolve(given ?? join(desktopDir, 'release', 'Usual Bot-darwin-arm64', 'Usual Bot.app'))
 const identity = process.env.USUALBOT_DESKTOP_SIGN?.trim()
 const profile = process.env.USUALBOT_DESKTOP_NOTARY?.trim()
 if (!isLocal) {
@@ -46,14 +46,14 @@ try {
     // Apple's answer inside the app: it opens on a Mac that's offline too.
     run('xcrun', ['stapler', 'staple', app])
   }
-  const version = run('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', join(app, 'Contents', 'Info.plist')]).trim()
   const contents = join(work, 'contents')
   mkdirSync(contents)
   run('ditto', [app, join(contents, basename(app))])
   symlinkSync('/Applications', join(contents, 'Applications'))
   mkdirSync(folder, { recursive: true })
-  const image = join(resolve(folder), `Usual-Bot-Desktop-${version}.dmg`)
-  run('hdiutil', ['create', '-volname', 'Usual Bot Desktop', '-srcfolder', contents, '-format', 'ULFO', '-fs', 'APFS', '-ov', image])
+  // The same name every time: the download page links to the newest release's.
+  const image = join(resolve(folder), 'Usual-Bot.dmg')
+  run('hdiutil', ['create', '-volname', 'Usual Bot', '-srcfolder', contents, '-format', 'ULFO', '-fs', 'APFS', '-ov', image])
   if (!isLocal) {
     run('codesign', ['--sign', identity, '--timestamp', image])
     notarize(image)

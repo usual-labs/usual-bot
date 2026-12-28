@@ -11,7 +11,7 @@ describe('a sample', () => {
         { pid: 1, type: 'Browser', cpu: { percentCPUUsage: 1.24 }, memory: { workingSetSize: 100 * 1024 } },
         { pid: 2, type: 'Tab', cpu: { percentCPUUsage: 2 }, memory: { workingSetSize: 200 * 1024 } },
         { pid: 3, type: 'Tab', cpu: { percentCPUUsage: 0 }, memory: { workingSetSize: 50 * 1024 } },
-        { pid: 4, type: 'Utility', name: 'Usual Bot Desktop Server', cpu: { percentCPUUsage: 0 }, memory: { workingSetSize: 60 * 1024 } },
+        { pid: 4, type: 'Utility', name: 'Usual Bot Server', cpu: { percentCPUUsage: 0 }, memory: { workingSetSize: 60 * 1024 } },
         { pid: 5, type: 'Utility', name: 'Audio Service', cpu: { percentCPUUsage: 0 }, memory: { workingSetSize: 20 * 1024 } }
       ],
       new Map(),

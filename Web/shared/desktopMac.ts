@@ -152,8 +152,10 @@ export interface DesktopLockChange {
 
 export type DesktopUpdate =
   | { state: 'off'; why: 'noFeed' | 'notPackaged' }
-  | { state: 'idle' | 'checking' | 'none' | 'downloading' }
-  | { state: 'ready'; version: string }
+  | { state: 'idle' | 'checking' | 'none' }
+  | { state: 'downloading'; version: string }
+  /** `isBack`: this version was stopped, and the one before is ready to come back. `words` say what's new in it. */
+  | { state: 'ready'; version: string; words: string; isBack: boolean }
   | { state: 'failed'; words: string }
 
 type Stop = () => void
@@ -221,7 +223,6 @@ export interface DesktopMac {
   /** System Settings › General › Login Items. */
   showLoginItems?(): void
   update(): Promise<DesktopUpdate>
-  checkForUpdate(): void
   installUpdate(): void
   onUpdate(handler: (update: DesktopUpdate) => void): Stop
 }

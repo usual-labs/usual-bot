@@ -4,7 +4,7 @@
  */
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, safeStorage, session } from 'electron'
+import { app, BrowserWindow, safeStorage, session } from 'electron'
 import { stopwatch, watch } from '../../Web/src/model/watch/watch.js'
 import { readBundled } from './bundled.js'
 import { desktopCookie } from './cookie.js'
@@ -23,7 +23,7 @@ import { askForPage } from './pagePrompt.js'
 import { grantPagePermissions } from './permissions.js'
 import { type RunningServer, startServer, webBuilt } from './server.js'
 import { SettingsFile } from './settings.js'
-import { Updates } from './updates.js'
+import { UpdateDesk } from './updateDesk.js'
 import { recordsNow, startDiagnostics } from './watch/diagnosticsDesk.js'
 import { stackFeature } from './watch/freezes.js'
 import { type LogFile } from './watch/logFile.js'
@@ -33,24 +33,23 @@ import { Windows } from './windows.js'
 
 const bundled = readBundled(app.getAppPath())
 const launch = launchFrom(process.env)
-if (bundled.demo) launch.demo = true
 
 // Each kind of run keeps everything apart: the page's storage, the server's sign-ins, the window's
 // place and the one-instance lock. A demo never sees real sign-ins.
 if (launch.dataDir) app.setPath('userData', launch.dataDir)
-else if (launch.demo) app.setPath('userData', join(app.getPath('appData'), 'Usual Bot Desktop Demo'))
+else if (launch.demo) app.setPath('userData', join(app.getPath('appData'), 'Usual Bot Demo'))
 
 const options = app.isPackaged ? chromiumOptions(process.argv.slice(1)) : []
 if (options.length > 0) {
   // Before Chromium acts on them. The build closes Node's own ways in (scripts/fuses.mjs).
-  console.error(`Usual Bot Desktop doesn’t open with options (${options.join(', ')}). Open it without them.`)
+  console.error(`Usual Bot doesn’t open with options (${options.join(', ')}). Open it without them.`)
   app.exit(1)
 } else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   // Each kind of run has its own logs too: a demo's never mix with a real day's, and the smoke test
   // leaves none in ~/Library.
-  const logs = launch.dataDir ? join(launch.dataDir, 'Logs') : join(homedir(), 'Library', 'Logs', 'Usual Bot Desktop', ...(launch.demo ? ['Demo'] : []))
+  const logs = launch.dataDir ? join(launch.dataDir, 'Logs') : join(homedir(), 'Library', 'Logs', 'Usual Bot', ...(launch.demo ? ['Demo'] : []))
   const settings = new SettingsFile(join(app.getPath('userData'), 'desktop.json'))
   // Now, not once it's ready: macOS hands over the link that started the app while it starts.
   const links = new LinkQueue()
@@ -75,17 +74,26 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
   watchPower()
   if (launch.hidden) app.setActivationPolicy('accessory')
   app.setAboutPanelOptions({
-    applicationName: 'Usual Bot Desktop',
+    applicationName: 'Usual Bot',
     applicationVersion: app.getVersion(),
     version: `Electron ${process.versions.electron}`,
     credits: 'Not affiliated with Nous Research.'
   })
 
+  const windows: { current: Windows | null } = { current: null }
+  // Before anything that could fail: a version that can't start needs another most.
+  const updates = new UpdateDesk(launch.demo || launch.hidden ? { ...bundled, feed: null } : bundled, settings, () => windows.current && (windows.current.quitting = true))
+  const fail = (message: string) => {
+    watch('problem.start', { ms: sinceLaunch() })
+    console.error(`[usual-bot] ${message}`)
+    if (launch.hidden) app.exit(1)
+    else void updates.cannotStart(message)
+  }
+
   // The packaged app carries the web client's built files in `web/`; a checkout uses Web/ beside it.
   const webDir = app.isPackaged ? join(app.getAppPath(), 'web') : join(app.getAppPath(), '..', 'Web')
   if (!webBuilt(webDir)) return fail(`The web client isn’t built in ${webDir}. Run \`pnpm dev\` in Desktop/, which builds it.`)
 
-  const windows: { current: Windows | null } = { current: null }
   // The demo keeps no sign-ins, and the smoke test must never meet a Keychain prompt.
   const keychain =
     launch.demo || launch.hidden
@@ -104,7 +112,7 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
       onExit: (code) => {
         watch('server.exit', { code, quitting: windows.current?.quitting ?? false })
         if (windows.current?.quitting) return
-        fail(`Usual Bot Desktop’s server stopped (exit code ${code}). Open the app again.`)
+        fail(`Usual Bot’s server stopped (exit code ${code}). Open the app again.`)
       }
     })
   } catch (error) {
@@ -128,14 +136,7 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
   startPageLog(ipc, (contents) => all.kindOf(contents))
   startDiagnostics({ ipc, log, settings, windows: () => windows.current })
   const mac = startMac({ windows: all, settings, ipc, bundled, origin: door.origin, preload, lock: { path: join(app.getPath('userData'), 'lock.json'), keychain }, links, quiet: launch.hidden })
-  const updates = new Updates(
-    ipc,
-    bundled,
-    (update) => {
-      for (const window of BrowserWindow.getAllWindows()) window.webContents.send('desktop:update', update)
-    },
-    () => (all.quitting = true)
-  )
+  updates.serve(ipc)
   startHandOff(ipc)
   ipc.handle('desktop:zoom', 1, () => all.zoom)
   ipc.on('desktop:zoom-choose', (step) => typeof step === 'number' && all.setZoom(step))
@@ -157,7 +158,7 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
       },
       choose: loadScreensFrom,
       showPanel: () => mac.panel.show(),
-      checkForUpdate: () => updates.check(),
+      checkForUpdate: () => void updates.check(() => all.reveal()),
       restartWithGraphics: graphics.isOff
         ? () => {
             graphics.turnOn()
@@ -190,11 +191,4 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
   })
   // Windows close; the app stays, as Mac apps do.
   app.on('window-all-closed', () => undefined)
-}
-
-function fail(message: string) {
-  watch('problem.start', { ms: sinceLaunch() })
-  console.error(`[usual-bot-desktop] ${message}`)
-  if (!launch.hidden) dialog.showErrorBox('Usual Bot Desktop can’t start', message)
-  app.exit(1)
 }

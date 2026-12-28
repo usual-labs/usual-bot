@@ -1,5 +1,5 @@
-// Puts a Usual Bot Desktop.app together: the web client's built files, the app, its Swift helper and
-// Apple's extensions. `pnpm package` and the update rehearsal both make theirs here.
+// Puts a Usual Bot.app together: the web client's built files, the app, its Swift helper and
+// Apple's extensions. scripts/package.mjs uses it.
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -62,13 +62,13 @@ export async function assemble({ name, id, version, out = release, helper, exten
     asar: false,
     prune: true,
     ignore: [/^\/(src|test|scripts|release|helper|extensions)(\/|$)/, /^\/out\/(icon|extensions|entitlements)/, /^\/(tsconfig\.json|eslint\.config\.js|\.npmrc|\.gitignore|AGENTS\.md|CLAUDE\.md)$/, /\.map$/],
-    // An extension opens it to say something is waiting; never the Mac app's own link type.
-    protocols: extensions.length > 0 ? [{ name: 'Usual Bot Desktop', schemes: ['usualbotdesktop'] }] : [],
+    // Its extensions open the first, which is this app's alone. The second is Usual Bot's everywhere: setup codes, chats, copied links.
+    protocols: extensions.length > 0 ? [{ name: 'Usual Bot', schemes: ['usualbotdesktop', 'usualbot'] }] : [],
     extendInfo: {
-      NSMicrophoneUsageDescription: 'Usual Bot Desktop listens for voice notes, dictation and calls with your Bots.',
+      NSMicrophoneUsageDescription: 'Usual Bot listens for voice notes, dictation and calls with your Bots.',
       // The helper asks, and macOS stops a program that asks without this.
       NSSpeechRecognitionUsageDescription: 'Turn what you say into message text, on this device when it can.',
-      NSCameraUsageDescription: 'Usual Bot Desktop uses the camera when you scan something for a Bot.'
+      NSCameraUsageDescription: 'Usual Bot uses the camera when you scan something for a Bot.'
     }
   })
   const app = join(outDir, `${name}.app`)
@@ -83,17 +83,15 @@ export async function assemble({ name, id, version, out = release, helper, exten
   return app
 }
 
-/** `feed` is where it looks for updates; `demo` keeps it to the demo, whatever it's opened with. */
-export function finish(app, { id, feed = null, demo = false }) {
+/** `feed` is where it looks for updates (Services/updates). */
+export function finish(app, { id, feed = null }) {
   const identity = process.env.USUALBOT_DESKTOP_SIGN?.trim() || null
   const signed = signApp(app, {
     identity,
     id,
-    prepare(shared) {
-      // The rehearsal's demo has no extensions, and must stay out of the real one's shared folder.
-      const group = existsSync(join(app, 'Contents', 'PlugIns')) ? shared : null
+    prepare(group) {
       // Read at launch by src/bundled.ts, and by each extension from its own Info.plist.
-      writeFileSync(join(app, 'Contents', 'Resources', 'app', 'web', 'bundled.json'), JSON.stringify({ group, feed, demo }) + '\n')
+      writeFileSync(join(app, 'Contents', 'Resources', 'app', 'web', 'bundled.json'), JSON.stringify({ group, feed }) + '\n')
       for (const extension of ['PlugIns/Share.appex', 'PlugIns/Widget.appex', 'Extensions/Shortcuts.appex']) {
         const info = join(app, 'Contents', extension, 'Contents', 'Info.plist')
         if (group && existsSync(info)) must('plutil', ['-replace', 'UsualBotDesktopGroup', '-string', group, info])

@@ -15,7 +15,7 @@ enum SharedFolder {
     struct Unavailable: LocalizedError {
         var errorDescription: String? {
             String(
-                localized: "This copy of Usual Bot Desktop can’t take anything from other apps. Open the signed one.")
+                localized: "This copy of Usual Bot can’t take anything from other apps. Open the signed one.")
         }
     }
 

@@ -11,7 +11,7 @@ const has = (command, args) => spawnSync(command, args, { stdio: 'ignore' }).sta
 export function buildHelper() {
   const dir = join(desktopDir, 'helper')
   if (process.platform !== 'darwin' || !has('xcrun', ['--find', 'swift'])) {
-    console.warn('No Swift here, so Usual Bot Desktop runs without its helper: no key to hold and no selected text.')
+    console.warn('No Swift here, so Usual Bot runs without its helper: no key to hold and no selected text.')
     return null
   }
   run('swift', ['build', '-c', 'release', '--arch', 'arm64'], dir)

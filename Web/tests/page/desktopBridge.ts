@@ -36,7 +36,7 @@ const did =
 
 const mac = {
   window: 'main' as DesktopWindowKind,
-  ...Object.fromEntries(['log', 'panelDrawn', 'closePanel', 'sizePanel', 'open', 'setTalking', 'setGlance', 'checkForUpdate', 'installUpdate', 'showLoginItems'].map((name) => [name, did(name)])),
+  ...Object.fromEntries(['log', 'panelDrawn', 'closePanel', 'sizePanel', 'open', 'setTalking', 'setGlance', 'installUpdate', 'showLoginItems'].map((name) => [name, did(name)])),
   ...Object.fromEntries(['onPanel', 'onOpen', 'onTalk', 'onAnswer', 'onIncoming', 'onUpdate'].map((name) => [name, listen(name)])),
   update: async () => ({ state: 'off', why: 'notPackaged' }),
   allow: async (permission: string) => (did('allow')(permission), false),

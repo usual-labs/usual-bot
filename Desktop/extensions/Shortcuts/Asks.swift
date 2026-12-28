@@ -61,9 +61,9 @@ enum Asks {
         // Still there, the app never saw it, and now it won't.
         if (try? files.removeItem(at: question)) != nil {
             throw ShortcutFailure(
-                String(localized: "Usual Bot Desktop didn’t open in time, so nothing was done. Try again."))
+                String(localized: "Usual Bot didn’t open in time, so nothing was done. Try again."))
         }
-        throw ShortcutFailure(String(localized: "Usual Bot Desktop didn’t answer in time. Check the chat."))
+        throw ShortcutFailure(String(localized: "Usual Bot didn’t answer in time. Check the chat."))
     }
 }
 

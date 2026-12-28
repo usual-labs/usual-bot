@@ -36,7 +36,7 @@ export async function launch(mode) {
   })
   let exited = false
   app.on('exit', () => (exited = true))
-  console.log(`Started Usual Bot Desktop (pid ${app.pid}) in demo mode, ${mode}, with data in ${dataDir}`)
+  console.log(`Started Usual Bot (pid ${app.pid}) in demo mode, ${mode}, with data in ${dataDir}`)
 
   return {
     pid: app.pid,

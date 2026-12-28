@@ -25,7 +25,7 @@ beforeEach(() => {
   pushToTalkChoices.choose(null)
 })
 
-describe('Settings › General in Usual Bot Desktop', () => {
+describe('Settings › General in Usual Bot', () => {
   it('has the Mac’s own sections, and zoom', async () => {
     await general()
     expect(sections()).toEqual(expect.arrayContaining(['Mac', 'Quick Message', 'Push to Talk']))

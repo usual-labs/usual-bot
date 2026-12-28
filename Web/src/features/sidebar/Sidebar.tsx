@@ -1,6 +1,6 @@
 /**
  * The chats on the left of a wide page: Sidebar toggle, Search, Filter and New at the top; the list; then
- * the update notes and the connection with what needs you at the foot (SidebarFooter.tsx). Drag its edge to resize it; narrower than a list fits, it's the rail of avatars.
+ * the Mac app's own update and the connection with what needs you at the foot (SidebarFooter.tsx). Drag its edge to resize it; narrower than a list fits, it's the rail of avatars.
  */
 import { PanelLeft, Plus, Search, UserPlus, Users } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, useRef } from 'react'
@@ -13,6 +13,7 @@ import { withShortcut } from '@/features/shell/keyboard'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
 import { ContactList } from '@/features/sidebar/ContactList'
+import { MacUpdateCard } from '@/features/sidebar/MacUpdateCard'
 import { SidebarFooter } from '@/features/sidebar/SidebarFooter'
 import { FilterButton } from '@/features/sidebar/SidebarFilter'
 import { dragged, settledWidth } from '@/features/sidebar/sidebarWidth'
@@ -93,6 +94,7 @@ export function Sidebar({
 
       <footer className={cn('flex shrink-0 flex-col gap-2 pt-2 pb-[9px]', isRail ? 'items-center' : 'px-2.5')}>
         {isRail && size.canLeaveRail && <IconButton size={32} label="Expand Sidebar" tip={withShortcut('Expand Sidebar', 'toggleSidebar')} icon={PanelLeft} onClick={shell.toggleSidebar} />}
+        <MacUpdateCard isRail={isRail} />
         <SidebarFooter app={app} gateway={gateway} compact={isRail} width={size.width} />
       </footer>
 

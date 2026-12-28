@@ -52,8 +52,8 @@ export interface OwnSpeech {
 /** Where to turn on what's off, in words. */
 export function speechOffText(off: SpeechOff): string {
   return off === 'speech'
-    ? 'Speech recognition is off for Usual Bot Desktop. Allow it in System Settings › Privacy & Security › Speech Recognition, then try again.'
-    : 'The microphone is off for Usual Bot Desktop. Allow it in System Settings › Privacy & Security › Microphone, then try again.'
+    ? 'Speech recognition is off for Usual Bot. Allow it in System Settings › Privacy & Security › Speech Recognition, then try again.'
+    : 'The microphone is off for Usual Bot. Allow it in System Settings › Privacy & Security › Microphone, then try again.'
 }
 
 /** Cancelled (216), asked to end (301), or nobody spoke (1110): an end that isn't worth a message. */

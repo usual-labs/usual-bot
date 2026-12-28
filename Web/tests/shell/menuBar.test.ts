@@ -1,4 +1,4 @@
-/** What Usual Bot Desktop's menu bar can do in the page (src/features/shell/menuBar.ts). */
+/** What Usual Bot's menu bar can do in the page (src/features/shell/menuBar.ts). */
 import type { DesktopMenuState } from '@shared/desktop'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type MenuEntry, separator } from '@/components/menu'

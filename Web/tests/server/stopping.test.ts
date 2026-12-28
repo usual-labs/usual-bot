@@ -1,4 +1,4 @@
-/** How the server stops: at once inside Usual Bot Desktop, which holds everything until it has. */
+/** How the server stops: at once inside Usual Bot, which holds everything until it has. */
 import { createServer } from 'node:http'
 import { type AddressInfo, connect, type Socket } from 'node:net'
 import { afterEach, expect, it } from 'vitest'

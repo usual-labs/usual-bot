@@ -1,13 +1,12 @@
 /**
- * `/versions`: what each iPhone install gets, who's on what, and Stop. It can only choose between
- * versions the publisher's Mac has signed (`published.back`), so whoever gets in here can't put code on
- * a phone.
+ * `/versions`: what each app gets, who's on what, and Stop. It can only choose between versions already
+ * signed on the publisher's Mac, so whoever gets in here can't put code on a phone or a Mac.
  */
 import { isLetIn } from './access.js'
+import { apps } from './apps.js'
 import { totals } from './counts.js'
-import { everyInstall } from './installs.js'
 import { versionsHTML } from './page.js'
-import { allStops, stop } from './stops.js'
+import { allStops, offerAgain, stop } from './stops.js'
 import { clock } from './words.js'
 
 const safe = {
@@ -21,22 +20,29 @@ const safe = {
 export async function versionsPage(request, env, letIn = isLetIn, now = Date.now()) {
   if (!(await letIn(request, env))) return new Response('Not found', { status: 404 })
   const url = new URL(request.url)
-  const page = async (problem = null) => {
+  const page = async (name, problem = null) => {
     const length = url.searchParams.get('days') === '30' ? 30 : 14
-    const [installs, stops, { days, rows }] = await Promise.all([everyInstall(env, url), allStops(env), totals(env, length, now)])
-    return versionsHTML({ installs, stops, days, rows, when: clock(request.cf?.timezone), problem })
+    const stops = await allStops(env)
+    const [installs, { days, rows }] = await Promise.all([apps[name].everyInstall(env, url, stops), totals(env, name, length, now)])
+    return versionsHTML({ name, installs, stops, days, rows, when: clock(request.cf?.timezone), problem })
   }
 
-  if (url.pathname === '/versions/stop') {
+  if (url.pathname === '/versions/stop' || url.pathname === '/versions/offer') {
     if (request.method !== 'POST') return new Response('Use POST', { status: 405, headers: { allow: 'POST' } })
     // Signed in or not, another site can't press it.
     if (request.headers.get('origin') !== url.origin) return new Response('Not from here', { status: 403 })
-    const id = (await request.formData()).get('id')
-    const installs = await everyInstall(env, url)
-    if (!installs.some(({ newest }) => newest.id === id)) return new Response(await page('That version isn’t the newest any more, so there was nothing to stop.'), { status: 409, headers: safe })
-    await stop(env, id)
-    return new Response(null, { status: 303, headers: { location: '/versions' } })
+    const form = await request.formData()
+    const id = form.get('id')
+    const name = named(form.get('app'))
+    const isStop = url.pathname === '/versions/stop'
+    if (!isStop && !apps[name].canOfferAgain) return new Response('Not found', { status: 404 })
+    const installs = await apps[name].everyInstall(env, url, await allStops(env))
+    if (!installs.some(({ newest }) => newest.id === id)) return new Response(await page(name, `That version isn’t the newest any more, so there was nothing to ${isStop ? 'stop' : 'offer again'}.`), { status: 409, headers: safe })
+    await (isStop ? stop : offerAgain)(env, id)
+    return new Response(null, { status: 303, headers: { location: `/versions?app=${name}` } })
   }
   if (url.pathname !== '/versions' || request.method !== 'GET') return new Response('Not found', { status: 404 })
-  return new Response(await page(), { headers: safe })
+  return new Response(await page(named(url.searchParams.get('app'))), { headers: safe })
 }
+
+const named = (app) => (app === 'mac' ? 'mac' : 'iphone')

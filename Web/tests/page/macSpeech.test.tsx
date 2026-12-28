@@ -115,7 +115,7 @@ describe('the message box', () => {
     mac.permission = 'speechOff'
     await page.press('Dictate')
     await page.settle()
-    expect(page.text()).toContain('Speech recognition is off for Usual Bot Desktop.')
+    expect(page.text()).toContain('Speech recognition is off for Usual Bot.')
     await page.press('Open Settings')
     expect(desk.did.at(-1)).toEqual(['speechSettings', 'speech'])
   })

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** A Bot's computer and its browser in Usual Bot Desktop: windows of their own (ChatWindow.tsx), as the Mac app's. */
+/** A Bot's computer and its browser in Usual Bot: windows of their own (ChatWindow.tsx), as the Mac app's. */
 import './browser'
 import { inWindow } from './desktopBridge'
 import { openPage } from './openPage'

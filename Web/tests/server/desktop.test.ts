@@ -1,4 +1,4 @@
-/** Usual Bot Desktop's guard (server/desktop.ts) and the state file's Keychain hook (server/state.ts). */
+/** Usual Bot's guard (server/desktop.ts) and the state file's Keychain hook (server/state.ts). */
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

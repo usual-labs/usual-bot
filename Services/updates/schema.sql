@@ -1,4 +1,4 @@
--- Versions of the iPhone app's screens that phones shouldn't get any more.
+-- Versions nobody should get any more: the iPhone app's screens by their ID, a Mac version by its number.
 CREATE TABLE IF NOT EXISTS stops (
   id TEXT PRIMARY KEY,
   at INTEGER NOT NULL
@@ -14,3 +14,12 @@ CREATE TABLE IF NOT EXISTS counts (
   failed INTEGER NOT NULL,
   PRIMARY KEY (day, app, version)
 ) WITHOUT ROWID;
+
+-- The Mac app's versions, added by Desktop/scripts/publish-update.mjs. `url` is where the app is, in a zip.
+CREATE TABLE IF NOT EXISTS mac (
+  version TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  words TEXT NOT NULL,
+  made_from TEXT NOT NULL,
+  at INTEGER NOT NULL
+);

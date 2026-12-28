@@ -52,7 +52,7 @@ export function createApp(store: StateStore) {
   })
 
   // In the Mac app, only the app's own window, which carries this launch's secret (server/desktop.ts).
-  if (isDesktop) app.use('*', async (c, next) => (carriesSecret(c.req.header('cookie')) ? next() : c.text('Usual Bot Desktop answers only its own window.', 403)))
+  if (isDesktop) app.use('*', async (c, next) => (carriesSecret(c.req.header('cookie')) ? next() : c.text('Usual Bot answers only its own window.', 403)))
 
   app.use('/api/*', async (c, next) => {
     const reason = refusal({ host: c.req.header('host'), origin: c.req.header('origin'), secFetchSite: c.req.header('sec-fetch-site') })

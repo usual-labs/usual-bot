@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Usual Bot Desktop's links: what Copy Link copies, and one that comes while the app is locked. */
+/** Usual Bot's links: what Copy Link copies, and one that comes while the app is locked. */
 import './browser'
 import { desk } from './desktopBridge'
 import { openPage } from './openPage'

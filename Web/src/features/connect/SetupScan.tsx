@@ -134,7 +134,7 @@ function ScannerDialog({ open, onOpenChange, found, picture }: { open: boolean; 
         const denied = error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError')
         setProblem(
           denied
-            ? { title: 'Usual Bot Can’t Use the Camera', text: 'Allow the camera for Usual Bot Desktop in System Settings › Privacy & Security › Camera, or type the address instead.' }
+            ? { title: 'Usual Bot Can’t Use the Camera', text: 'Allow the camera for Usual Bot in System Settings › Privacy & Security › Camera, or type the address instead.' }
             : { title: 'The Camera Isn’t Available', text: 'Usual Bot can’t use a camera right now. Type the address instead, or read the code from a picture.' }
         )
       })

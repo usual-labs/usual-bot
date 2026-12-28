@@ -118,7 +118,7 @@ function listen(server: ReturnType<typeof createServer>, wanted: number | undefi
 
 /** Shown in the window while the other server is down; it looks again every two seconds. */
 function nobodyHome(origin: string): string {
-  return `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="2"><title>Usual Bot Desktop</title>
+  return `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="2"><title>Usual Bot</title>
 <style>:root{color-scheme:light dark}body{font:14px/1.5 system-ui;margin:0;height:100vh;display:grid;place-items:center;text-align:center;-webkit-app-region:drag}p{margin:4px 0}</style>
 <div><p><b>Nothing answers at ${origin.replace(/[<>&"]/g, '')}.</b></p><p>Start that server, or choose View › Load Screens From › This App.</p></div>`
 }

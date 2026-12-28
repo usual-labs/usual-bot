@@ -56,8 +56,8 @@ struct WaitingView: View {
 
     /// Why there's nothing to list, when that's so.
     private var unavailable: Text? {
-        guard let glance = entry.glance else { return Text("Open Usual Bot Desktop to see who’s waiting on you.") }
-        return glance.signedIn ? nil : Text("Sign in to Usual Bot Desktop to see your Bots here.")
+        guard let glance = entry.glance else { return Text("Open Usual Bot to see who’s waiting on you.") }
+        return glance.signedIn ? nil : Text("Sign in to Usual Bot to see your Bots here.")
     }
 
     private var small: some View {

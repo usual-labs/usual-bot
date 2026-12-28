@@ -5,10 +5,8 @@ import { join } from 'node:path'
 export interface Bundled {
   /** The app group shared with the extensions, named after the certificate's team. */
   group: string | null
-  /** Where updates are looked for. */
+  /** Our service's address for updates. */
   feed: string | null
-  /** The update rehearsal's builds open the demo: they must never meet real sign-ins. */
-  demo: boolean
 }
 
 export function bundledFrom(text: string | null): Bundled {
@@ -18,23 +16,14 @@ export function bundledFrom(text: string | null): Bundled {
   } catch {
     // An app without it works as before.
   }
-  const { group, feed, demo } = value
+  const { group, feed } = value
   return {
     group: typeof group === 'string' && /^[A-Z0-9]{10}\.[\w.-]+$/.test(group) ? group : null,
-    feed: typeof feed === 'string' && isFeed(feed) ? feed : null,
-    demo: demo === true
+    feed: typeof feed === 'string' && isFeed(feed) ? feed : null
   }
 }
 
-/** Updates come over https, or from this Mac in the rehearsal: Squirrel checks the signature, not the way there. */
-function isFeed(address: string): boolean {
-  try {
-    const url = new URL(address)
-    return url.protocol === 'https:' || (url.protocol === 'http:' && url.hostname === '127.0.0.1')
-  } catch {
-    return false
-  }
-}
+const isFeed = (address: string) => URL.parse(address)?.protocol === 'https:'
 
 export function readBundled(appPath: string): Bundled {
   try {

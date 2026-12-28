@@ -1,4 +1,4 @@
-/** The Mac's ears and voice on Usual Bot Desktop's bridge. Import it right after `./desktopBridge`, as an app from a checkout has none. */
+/** The Mac's ears and voice on Usual Bot's bridge. Import it right after `./desktopBridge`, as an app from a checkout has none. */
 import { desk } from './desktopBridge'
 import type { DesktopSaid, DesktopSpeech, DesktopSpeechPermission, DesktopWords } from '@shared/desktopSpeech'
 

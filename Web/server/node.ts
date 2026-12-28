@@ -56,7 +56,7 @@ server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) =>
   void (async () => {
     const reason =
       refusal({ host: request.headers.host, origin: request.headers.origin, secFetchSite: request.headers['sec-fetch-site'] as string | undefined }) ??
-      (isDesktop && !carriesSecret(request.headers.cookie) ? 'Usual Bot Desktop answers only its own window.' : null)
+      (isDesktop && !carriesSecret(request.headers.cookie) ? 'Usual Bot answers only its own window.' : null)
     const url = new URL(request.url ?? '/', 'http://local')
     const match = /^\/api\/gateways\/([^/]+)\/(ws|socket)$/.exec(url.pathname)
     if (reason || !match) {

@@ -26,6 +26,8 @@ export interface DesktopSettings {
   keepsCrashes?: boolean
   /** The Electron whose graphics kept crashing: with it, the app starts without the graphics chip (graphics.ts). */
   graphicsOffFor?: string | null
+  /** The day this Mac last counted among those on its version, in UTC (updates.ts). */
+  counted?: { day: string; version: string }
 }
 
 export class SettingsFile {
@@ -61,7 +63,7 @@ export class SettingsFile {
       writeFileSync(temporary, JSON.stringify(this.value, null, 2))
       renameSync(temporary, this.path)
     } catch (error) {
-      console.error('[usual-bot-desktop] Couldn’t save the window’s place:', error instanceof Error ? error.message : error)
+      console.error('[usual-bot] Couldn’t save the window’s place:', error instanceof Error ? error.message : error)
     }
   }
 }

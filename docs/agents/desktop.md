@@ -263,14 +263,15 @@ Help › Trials lists what to try (`Web/src/model/watch/macTrials.ts`), measures
 how it felt. What stands behind it, and why:
 
 - **Every launch has a log** while Settings › General › Record diagnostics is on, which it is from the
-  start here, unlike the Mac app: `~/Library/Logs/Usual Bot Desktop/` (`Demo/` for the demo), kept 7
+  start here, unlike the Mac app: `~/Library/Logs/Usual Bot/` (`Demo/` for the demo), kept 7
   days and up to 200 MB. It takes event names, times, counts and codes, never what was said, a Bot's
   name, an address or a window's title; a failure's words go through `safeWords`. The page watches
   itself from outside (`Web/src/model/watch/`: it wraps `WebSocket`, `getUserMedia` and the calls'
   `start`), so the chats' own code has little logging in it and a browser runs none of it.
-- **Updates are Electron's own** (Squirrel.Mac) from a static `feed.json` and a zip
-  (`scripts/make-update.mjs`), so any web server can host them. It takes only an app signed by the
-  same certificate. `USUALBOT_DESKTOP_FEED` puts the address in a build; without it nothing looks.
+- **Updates are Electron's own** (Squirrel.Mac), told by our service which version to get
+  ([Services/updates](../../Services/updates/README.md)). It takes only an app signed by the same certificate.
+  Squirrel's `serverType: 'json'` refuses to go to an older version, so going back from a stopped one needs
+  its other mode. A downloaded update can't be called off: the version that's running is downloaded over it.
 - **Moving over from the Mac app is rehearsed on made-up files only** (`moveOver.ts`). Gateways come
   over signed out, as another app can't read the Mac app's Keychain items. A gateway with a path in
   its address can't come: the web client refuses one (`server/address.ts`).
@@ -284,7 +285,7 @@ which every Electron app has. An app that updates itself has to keep one certifi
 ## Not verified
 
 **Most of what's around the window was built without opening the app**: types, lint, unit tests, the
-helper's own tests, the extensions' build, `codesign --verify`, and that the rehearsal's update
+helper's own tests, the extensions' build, `codesign --verify`, and that an update
 satisfies the older build's requirement. Seen working on a real gateway: chats and sending, a GPT-Live
 call, dictation on this Mac, Read Aloud, swipe to reply, dropping a file, the PDF viewer, the Quick Message
 panel, push to talk and unlocking with Touch ID. Its menu bar item works too. Nobody has seen the Trials

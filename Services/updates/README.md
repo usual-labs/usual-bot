@@ -1,11 +1,13 @@
 # Usual Bot's updates
 
-One Cloudflare Worker for everything the apps ask about newer versions. It does two jobs:
+One Cloudflare Worker for everything the apps ask about newer versions. It does three jobs:
 
-- **Says which build is the newest,** for TestFlight builds. An app can't ask TestFlight that, so the
-  Worker asks App Store Connect.
-- **Gives the React Native app its new screens** without an install, and has a page that can stop a bad
-  version.
+- **Tells the Mac app which version it should be on,** and where to download it.
+- **Gives the iPhone app its new screens** without an install.
+- **Says which TestFlight build is the newest,** for the Swift apps people still have. An app can't ask
+  TestFlight that, so the Worker asks App Store Connect.
+
+It also has a page that can stop a bad version of either app.
 
 It answers at `bot.usual.dev`, which is built into every app, so that address has to stay.
 
@@ -14,16 +16,19 @@ It answers at `bot.usual.dev`, which is built into every app, so that address ha
 | Address | Who asks | What for |
 |---|---|---|
 | `GET /v1/latest` | TestFlight builds | The newest build of each app |
-| `GET /manifest` | The React Native app | Whether there are newer screens |
-| `GET /files/<name>` | The React Native app | The code and pictures of those screens |
+| `GET /mac?version=<its own>` | The Mac app | Which version it should have instead |
+| `GET /mac/<version>` | The Mac app's updater | Where that version is |
+| `GET /manifest` | The iPhone app | Whether there are newer screens |
+| `GET /files/<name>` | The iPhone app | The code and pictures of those screens |
 | `GET /versions` | A maintainer, signed in | What's published, and who's on what |
 | `POST /versions/stop` | That page | Stops a version |
+| `POST /versions/offer` | That page | Offers a stopped Mac version again |
 
 Anything else answers 404, `Not found`.
 
 ### `GET /v1/latest`
 
-Nothing is sent but the address. Only the SwiftUI apps' TestFlight builds ask.
+Nothing is sent but the address. Only the Swift apps' TestFlight builds ask, so it stays for as long as people have them.
 
 ```json
 {
@@ -43,6 +48,27 @@ Nothing is sent but the address. Only the SwiftUI apps' TestFlight builds ask.
 The answer is cached for an hour. When App Store Connect can't be reached it's 502,
 `{ "error": "Couldn't reach App Store Connect." }`, cached for five minutes, and the app keeps what it
 knew. Anything but GET and HEAD is 405, `{ "error": "Use GET." }`.
+
+### `GET /mac`
+
+The app asks 5 seconds after it opens and then every hour. `count=1` comes with the first check of a day, and
+`was=<version>` when it was counted under another version that day. Nothing else is sent.
+
+- **204, empty:** it has the version it should.
+- **200:** it should have this one instead: a newer version, or the one before when its own was stopped.
+
+  ```json
+  {
+    "url": "https://github.com/usual-labs/usual-bot/releases/download/v0.24.1/Usual-Bot-0.24.1.zip",
+    "name": "0.24.1",
+    "notes": "Faster chat list",
+    "pub_date": "2026-12-28T16:53:19Z"
+  }
+  ```
+- **400:** the version is missing or misshapen. **405:** not GET or HEAD.
+
+`GET /mac/<version>` has the same answer for one version, for the updater inside the app (Squirrel), which
+downloads it. 404 when that version was stopped or never published.
 
 ### `GET /manifest`
 
@@ -92,15 +118,34 @@ for good by whoever downloads them. Cloudflare serves them without running the W
 
 ### `GET /versions`
 
-A web page: what's published, how many apps are on what for the last 14 days (`?days=30` for 30), and a
-Stop for each install's newest version. 404 for anyone Cloudflare Access didn't sign in.
+A web page: what's published, how many apps are on what for the last 14 days (`?days=30` for 30), and Stop.
+The iPhone's first, and the Mac's at `?app=mac`. 404 for anyone Cloudflare Access didn't sign in.
 
 ### `POST /versions/stop`
 
-Sends the form field `id`, the version to stop. 303 back to `/versions` when it's stopped, 409 with the page
+Sends the form fields `app` (`mac` or `iphone`) and `id`, the version to stop. 303 back to `/versions` when it's stopped, 409 with the page
 when that version isn't the newest any more, 403 when another site sent it, 404 when nobody is signed in.
 
-## Publish new screens
+## Publish a Mac version
+
+From `Desktop/`, once the version is packaged and Apple has checked it (`pnpm package`, `pnpm disk-image`)
+and its GitHub release exists, with `gh` and Wrangler signed in:
+
+```sh
+pnpm publish-update --words="Faster chat list"
+```
+
+It puts the app on the GitHub release, then adds a row to the database. It doesn't deploy the Worker.
+
+- **What's published is never replaced.** Macs tell versions apart by their number, so a fix is a new version.
+- **Every version stays on GitHub:** an older one is what a stopped one goes back to.
+- **A Mac takes only an app signed with the same certificate,** so whoever changes the database can send it to
+  an older version of ours, and to nothing else.
+- **To try it on one Mac,** add `--here` to an app packaged with a number below the ones that are out
+  (`USUALBOT_VERSION=0.0.2 pnpm package`): the download stays in `/Users/Shared`. The next real version
+  takes these out of the list.
+
+## Publish new iPhone screens
 
 From `Mobile/`, with Wrangler signed in to the account that holds the Worker (set
 `CLOUDFLARE_ACCOUNT_ID` if your login sees several):
@@ -127,26 +172,35 @@ pnpm publish-update --words="Faster chat list"   # what's new, in place of the l
 
 ## Stop a version
 
-Press Stop at `bot.usual.dev/versions`. From then on nobody else gets it, and a phone that has it goes
-back to the version before by itself: the next time the app is open on its list of chats and nobody has
-touched it for a moment, or when it next starts. To offer a stopped version again, publish it again.
+Press Stop at `bot.usual.dev/versions`. From then on nobody else gets it, and those who have it go back to the
+version before.
+
+**A Mac** downloads the version before within the hour, or when you choose Check for Updates, and asks to
+restart. It also comes back when the app is next quit. Offer Again undoes a stop.
+
+- **It opens what the newer one saved,** so a version has to leave its files readable for the one before it.
+- **A version that can't start** still offers to look for an update, before it needs anything else to work.
+- **GitHub still gives it to new people:** its release is the newest there, and the download page links to
+  that. Make the one before the latest release again, or publish a fix.
+
+**An iPhone** goes back by itself: the next time the app is open on its list of chats and nobody has touched it
+for a moment, or when it next starts. To offer a stopped version again, publish it again.
 
 - **The way back is signed when a version is published**, not when it's stopped: the version phones
   have at that moment, over again, dated a second after the new one (`Mobile/scripts/back.mjs`). The page
   has no key and only chooses between the two, so a break-in there can't put code on a phone either.
 - **The first version for an install has no way back.** Stopping it keeps it from other phones; those
   that have it wait for a fix.
-- **Only iPhone screens.** An installed app can't be pulled back, and the Mac app doesn't fetch its own
-  updates yet.
+- **Only the screens.** The app itself comes from Apple, and an installed one can't be pulled back.
 - **Who gets in** is Cloudflare Access's to say, and the Worker checks its signature again
   (`src/access.js`), so the page is shut when Access is missing. It's for the members of the Cloudflare
   account.
 
 ## What it keeps
 
-Which versions were stopped, and how many iPhones were on each version each day: a row per day and
-version in D1 (`schema.sql`), and nothing about the phone. The foot of Settings says so
-(`Mobile/src/versionCount.ts`). Nothing at all is kept about a `/v1/latest`.
+The Mac's versions, which versions were stopped, and how many iPhones and Macs were on each version each day: a
+row per day and version in D1 (`schema.sql`), and nothing about the phone or the Mac. Settings says so in
+both. Nothing at all is kept about a `/v1/latest`.
 
 **Anyone can send made-up counts,** as with any open counter: it's a guide, not an audit. The limit, 10 a
 minute for one address, is loose: Cloudflare refused 49 of 60 sent over one connection, and none of 80
@@ -174,12 +228,12 @@ sent over a new one each.
 3. **The page:** in Zero Trust, make a self-hosted application for `<your address>/versions` with a policy
    for whoever may stop a version, and put its team domain and audience tag in `wrangler.toml`.
 4. **Deploy:** `pnpm publish-update` in `Mobile/`, as above, or `npx wrangler@4 deploy` here once `public/`
-   is there. A fork that has only the SwiftUI apps makes an empty `public/`.
+   is there. A fork that has only the Mac app makes an empty `public/`.
 5. **Check it:** `curl -s https://bot.usual.dev/v1/latest` shows the latest build numbers, which
    should match TestFlight.
 
 A fork with its own bundle ID sets `BUNDLE_ID` and the routes, its own address in
-`USUAL_UPDATES_URL_YES` (`Config/Shared.xcconfig`) and `updates.url` in `Mobile/app.json`, and makes its
+`USUALBOT_DESKTOP_FEED` when it packages the Mac app and in `updates.url` in `Mobile/app.json`, and makes its
 own signing key: `npx expo-updates codesigning:generate`.
 
 Tests: `node --test Services/updates/test/*.test.mjs`, from the top of the repository.

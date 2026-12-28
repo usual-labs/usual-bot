@@ -4,7 +4,7 @@ import type { DesktopIncoming } from '../../../Web/shared/desktopMac.js'
 
 /** What the extensions open: only this app has it, whatever else takes `usualbot://` (scripts/app.mjs). */
 const ownScheme = 'usualbotdesktop:'
-/** The Mac app's, for when this app takes its place: macOS doesn't send them here yet. */
+/** And the links people have: setup codes, copied chats. */
 const schemes = [ownScheme, 'usualbot:']
 
 export type OpenedLink =

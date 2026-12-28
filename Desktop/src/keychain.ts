@@ -97,4 +97,4 @@ export class Keychain {
   }
 }
 
-const noKey = () => new KeychainError('denied', 'macOS didn’t let Usual Bot Desktop use its key in the Keychain.')
+const noKey = () => new KeychainError('denied', 'macOS didn’t let Usual Bot use its key in the Keychain.')

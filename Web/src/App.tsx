@@ -11,6 +11,7 @@ import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesS
 import { AppLockCover } from '@/features/lock/AppLockCover'
 import { routeGatewayId, parseRoute } from '@/features/shell/routes'
 import { KeychainWait, SavedSignInsLocked } from '@/features/shell/SavedSignIns'
+import { MacGoBack } from '@/features/sidebar/MacUpdateCard'
 import { ChatWindow } from '@/features/shell/ChatWindow'
 import { Shell } from '@/features/shell/Shell'
 import { AppModel } from '@/model/AppModel'
@@ -82,6 +83,7 @@ export function App() {
         <div className="grid h-full place-items-center text-secondary-ink">{problem ? <p className="max-w-sm text-center">{problem}</p> : null}</div>
       )}
       {desktop && <KeychainWait />}
+      {desktop && !isOwnWindow() && <MacGoBack />}
       {desktop && <AppLockCover />}
       <Toaster />
     </TooltipProvider>

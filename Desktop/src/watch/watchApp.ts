@@ -35,11 +35,11 @@ export function startLog(folder: string, records: boolean): LogFile {
   })
   process.on('uncaughtException', (error) => {
     watch('problem.main', { words: safeWords(error) })
-    console.error('[usual-bot-desktop]', error)
+    console.error('[usual-bot]', error)
   })
   process.on('unhandledRejection', (reason) => {
     watch('problem.main_promise', { words: safeWords(reason) })
-    console.error('[usual-bot-desktop]', reason)
+    console.error('[usual-bot]', reason)
   })
   app.on('render-process-gone', (_event, contents, details) => watch('crash.page', { reason: details.reason, code: details.exitCode, page: contents.id }))
   app.on('child-process-gone', (_event, details) => watch('crash.process', { type: details.type, service: details.name ?? null, reason: details.reason, code: details.exitCode }))

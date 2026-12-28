@@ -53,7 +53,7 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
   const child = utilityProcess.fork(join(options.webDir, 'dist-server', 'server', 'node.js'), [], {
     cwd: options.webDir,
     env,
-    serviceName: 'Usual Bot Desktop Server',
+    serviceName: 'Usual Bot Server',
     stdio: 'pipe'
   })
   // In the terminal as it is, and in the log without its addresses.

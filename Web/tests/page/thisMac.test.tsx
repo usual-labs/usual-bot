@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The Hermes on this Mac, offered on the Welcome and connect screens of Usual Bot Desktop. */
+/** The Hermes on this Mac, offered on the Welcome and connect screens of Usual Bot. */
 import './browser'
 import { desk } from './desktopBridge'
 import { act } from 'react'

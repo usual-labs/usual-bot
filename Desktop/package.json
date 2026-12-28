@@ -1,6 +1,6 @@
 {
   "name": "usual-bot-desktop",
-  "productName": "Usual Bot Desktop",
+  "productName": "Usual Bot",
   "description": "Usual Bot for Mac, in Electron.",
   "private": true,
   "version": "0.0.0",
@@ -22,7 +22,7 @@
     "helper:test": "taskpolicy -c utility swift test --package-path helper",
     "package": "node scripts/package.mjs",
     "disk-image": "node scripts/disk-image.mjs",
-    "rehearse:update": "node scripts/rehearse-update.mjs"
+    "publish-update": "node scripts/publish-update.mjs"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",

@@ -27,7 +27,7 @@ export function microphoneUnavailable(): string | null {
 export function microphoneProblem(error: unknown): string {
   const name = (error as { name?: string } | null)?.name
   if (name === 'NotAllowedError' || name === 'SecurityError') {
-    return 'The microphone is off for Usual Bot Desktop. Allow it in System Settings › Privacy & Security › Microphone, then try again.'
+    return 'The microphone is off for Usual Bot. Allow it in System Settings › Privacy & Security › Microphone, then try again.'
   }
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No microphone is connected.'
   if (name === 'NotReadableError' || name === 'AbortError') {
