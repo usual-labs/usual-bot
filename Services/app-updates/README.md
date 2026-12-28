@@ -26,6 +26,9 @@ pnpm publish-update            # --dry-run builds and signs, and publishes nothi
 - **`public/` is what's live**, made by the script and not committed. Publish from the Mac that has
   it: from another, older native builds stop being offered anything (they keep the screens they have).
 - **To go back**, publish the older commit again. The app only ever moves to a newer publish.
+- **New screens that fail before anything shows** are dropped by Expo, which starts the older ones and
+  doesn't try them again. The app says so in its log (`problem.update_failed`, with the update's first
+  eight characters) and in Settings. A failure after that is an ordinary crash: publish a fix.
 
 A fork changes the route in `wrangler.toml` and `updates.url` in `Mobile/app.json`, and makes its own
 key: `npx expo-updates codesigning:generate`.

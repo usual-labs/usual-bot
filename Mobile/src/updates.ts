@@ -11,6 +11,7 @@ import { calls } from './call/current'
 import { navigation } from './navigation'
 import { idleSeconds } from './phone/idle'
 import type { Theme } from './theme'
+import { hasFailedUpdate, noteWaiting } from './updateOutcome'
 
 /** Off in a build that loads its screens from your Mac. */
 const isOn = Updates.isEnabled && !__DEV__
@@ -19,12 +20,14 @@ async function look() {
   if (!isOn) return
   const ms = stopwatch()
   try {
-    const { isAvailable } = await Updates.checkForUpdateAsync()
-    watch('update.looked', { ms: ms(), found: isAvailable })
-    if (!isAvailable) return
+    const found = await Updates.checkForUpdateAsync()
+    // `updatePreviouslyFailed`: it's there, and Expo won't try it on this phone again.
+    watch('update.looked', { ms: ms(), found: found.isAvailable, why: 'reason' in found && found.reason !== Updates.UpdateCheckResultNotAvailableReason.NO_UPDATE_AVAILABLE_ON_SERVER ? found.reason : null })
+    if (!found.isAvailable) return
     // Just after publishing, our server can answer the second question with the old screens: none came then.
-    const { isNew } = await Updates.fetchUpdateAsync()
+    const { isNew, manifest } = await Updates.fetchUpdateAsync()
     watch('update.got', { ms: ms(), new: isNew })
+    if (isNew && 'createdAt' in manifest) noteWaiting(manifest.id, manifest.createdAt)
   } catch (error) {
     // No network, or our server is out of reach: the next time you open the app tries again.
     watch('update.failed', { ms: ms(), words: safeWords(error) })
@@ -80,5 +83,6 @@ export async function changeOver(theme: Theme) {
 export function screensFrom(): string {
   if (!isOn) return 'Screens from this Mac'
   const { createdAt } = Updates
-  return createdAt ? `Screens from ${createdAt.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Screens from the install'
+  const from = createdAt ? `Screens from ${createdAt.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Screens from the install'
+  return hasFailedUpdate() ? `${from}. A newer version didn’t start, so this one came back.` : from
 }
