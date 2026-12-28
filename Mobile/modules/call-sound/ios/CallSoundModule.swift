@@ -13,10 +13,10 @@ public final class CallSoundModule: Module, @unchecked Sendable {
 
     OnCreate { [weak self] in
       guard let self else { return }
-      self.speech.onWords = { [weak self] token, words, ended, error in
+      self.speech.onWords = { [weak self] token, words, ended, closes, error in
         self?.sendEvent(
           "onWords",
-          ["token": token, "words": words, "ended": ended, "domain": error?.domain as Any, "code": error?.code as Any])
+          ["token": token, "words": words, "ended": ended, "closes": closes, "domain": error?.domain as Any, "code": error?.code as Any])
       }
     }
     OnDestroy { self.sound?.close() }

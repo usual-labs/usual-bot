@@ -9,16 +9,18 @@ import { useHold } from '../chat/hold'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { usePicture } from './pictureOf'
-import { Files } from './source'
+import { Files, sentPicture } from './source'
 
 /** The size of each first picture seen: one scrolled back to has its place at once. */
 const seen = new Map<string, PileSize>()
 
-export function PicturePile({ paths }: { paths: readonly string[] }) {
+/** `isYours`: at the right, where what you send is. */
+export function PicturePile({ paths, isYours = false }: { paths: readonly string[]; isYours?: boolean }) {
   const hold = useHold()
   const source = useContext(Files)
   const first = paths[0]!
-  const [pixels, setPixels] = useState<PileSize | null>(seen.get(first) ?? null)
+  const own = (source && sentPicture(source, first)?.uri) ?? first
+  const [pixels, setPixels] = useState<PileSize | null>(seen.get(first) ?? seen.get(own) ?? null)
   const size = pictureSize(pixels)
   const room = pileRoom(size, paths.length)
   const open = () => {
@@ -26,7 +28,7 @@ export function PicturePile({ paths }: { paths: readonly string[] }) {
     source?.openPile(paths, source.profile)
   }
   return (
-    <Pressable {...hold} onPress={open} accessibilityRole="imagebutton" accessibilityLabel={pileLabel(paths.length)} accessibilityHint="Opens the first" style={[styles.pile, { width: size.width, aspectRatio: size.width / size.height, marginTop: room.above, marginBottom: room.below }]}>
+    <Pressable {...hold} onPress={open} accessibilityRole="imagebutton" accessibilityLabel={pileLabel(paths.length)} accessibilityHint="Opens the first" style={[styles.pile, isYours && styles.yours, { width: size.width, aspectRatio: size.width / size.height, marginTop: room.above, marginBottom: room.below }]}>
       {turnedCards(paths.length).map(({ picture, x, y, degrees }) => (
         <Card key={paths[picture]} path={paths[picture]!} style={{ transform: [{ translateX: x }, { translateY: y }, { rotate: `${degrees}deg` }] }} />
       ))}
@@ -35,6 +37,7 @@ export function PicturePile({ paths }: { paths: readonly string[] }) {
         isFront
         onPixels={(found) => {
           seen.set(first, found)
+          seen.set(own, found)
           setPixels(found)
         }}
       />
@@ -65,6 +68,7 @@ function Card({ path, isFront = false, style, onPixels }: { path: string; isFron
 
 const styles = StyleSheet.create({
   pile: { alignSelf: 'flex-start', maxWidth: '100%' },
+  yours: { alignSelf: 'flex-end' },
   card: { ...StyleSheet.absoluteFill, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   front: { borderWidth: StyleSheet.hairlineWidth },
   count: { position: 'absolute', right: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 8, backgroundColor: 'rgba(0, 0, 0, 0.6)' },

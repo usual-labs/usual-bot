@@ -20,10 +20,10 @@ export function connectionNoticeText(state: Pick<LinkState, 'hasNetwork' | 'prob
   return `${problem} This is ${subject} as of ${time}.`
 }
 
-/** Whether the strip shows: the gateway has been out of reach for 10 seconds. */
-export function useConnectionNoticed(state: LinkState): boolean {
+/** Whether the strip shows: the gateway has been out of reach for 10 seconds. `from`: only the time since then counts, and `null` is not yet. */
+export function useConnectionNoticed(state: LinkState, from: number | null = 0): boolean {
   const [shown, setShown] = useState(false)
-  const since = state.offlineSince
+  const since = state.offlineSince === null || from === null ? null : Math.max(state.offlineSince, from)
   useEffect(() => {
     if (since === null) return setShown(false)
     const waited = Date.now() - since

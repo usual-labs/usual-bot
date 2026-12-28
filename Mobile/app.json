@@ -32,6 +32,10 @@
         "NSCalendarsFullAccessUsageDescription": "A Bot you let use your calendar can see your events and add new ones.",
         "NSRemindersFullAccessUsageDescription": "A Bot you let use your reminders can see them, add new ones and tick them off.",
         "NSContactsUsageDescription": "A Bot you let use your contacts can look up a person’s details.",
+        "NSHealthShareUsageDescription": "A Bot you let read your health data can answer questions about your activity, sleep, workouts and more.",
+        "NSHealthUpdateUsageDescription": "A Bot you let log health data can add what you tell it, such as a glass of water or your weight.",
+        "NSAlarmKitUsageDescription": "A Bot you let set alarms and timers can make this iPhone ring, also in Silent mode.",
+        "NSSupportsLiveActivities": true,
         "NSLocationWhenInUseUsageDescription": "A Bot you let use your location can ask where you are while Usual Bot Trial is open.",
         "NSUserActivityTypes": [
           "INSendMessageIntent"
@@ -49,6 +53,7 @@
           "$(AppIdentifierPrefix)labs.usual.UsualBot.trial.shared"
         ],
         "aps-environment": "development",
+        "com.apple.developer.healthkit": true,
         "com.apple.developer.usernotifications.time-sensitive": true,
         "com.apple.developer.usernotifications.communication": true
       }

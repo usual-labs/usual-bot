@@ -101,7 +101,7 @@ export function hearLinks(app: AppModel): () => void {
   void takeShared(app)
   const listeners = [
     ...(notifications ? [notifications.addListener('onTap', () => void tapped())] : []),
-    ...(parts ? [parts.addListener('onQuickAction', () => void picked())] : []),
+    ...(parts ? [parts.addListener('onQuickAction', () => void picked()), parts.addListener('onPutBack', ({ points }) => watch('page.put_back', { points: Math.round(points) }))] : []),
     Linking.addEventListener('url', ({ url }) => void openLink(app, url)),
     AppState.addEventListener('change', (state) => state === 'active' && void takeShared(app))
   ]

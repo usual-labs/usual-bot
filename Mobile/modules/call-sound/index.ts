@@ -5,8 +5,8 @@ type Events = {
   onHeard: (heard: { level: number; pcm: string }) => void
   /** The microphone stopped under the call and won't start again. */
   onGaveUp: () => void
-  /** What the phone's own recognition has of your turn so far. */
-  onWords: (heard: { token: number; words: string; ended: boolean; domain: string | null; code: number | null }) => void
+  /** What the phone's own recognition has of the sentence you're saying: after a pause it starts over with the next. `closes`: that sentence is done (none in a build from before it was added). */
+  onWords: (heard: { token: number; words: string; ended: boolean; closes?: boolean; domain: string | null; code: number | null }) => void
 }
 
 declare class CallSound extends NativeModule<Events> {

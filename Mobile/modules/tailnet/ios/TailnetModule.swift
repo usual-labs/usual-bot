@@ -12,10 +12,11 @@ public final class TailnetModule: Module, @unchecked Sendable {
     hostName: "usual-bot-trial-iphone", logFile: .cachesDirectory.appending(path: "tailscale.log"))
   private var listener: Task<Void, Never>?
   private let sockets = Sockets()
+  private lazy var way = Way(tailnet: tailnet) { [weak self] ms, found in self?.sendEvent("onNeighbours", ["ms": ms, "found": found]) }
 
   public func definition() -> ModuleDefinition {
     Name("BuiltInTailnet")
-    Events("onState", "onSocket")
+    Events("onState", "onSocket", "onNeighbours")
 
     OnCreate { [weak self] in
       guard let self else { return }
@@ -38,7 +39,7 @@ public final class TailnetModule: Module, @unchecked Sendable {
     AsyncFunction("signOut") { () async throws in try await self.tailnet.signOut() }
 
     AsyncFunction("request") { (url: URL, method: String, headers: [String: String], body: Data?, follows: Bool) async throws -> [String: Any] in
-      let (data, response) = try await self.tailnet.session().data(
+      let (data, response) = try await self.way.session().data(
         for: Self.request(url, method: method, headers: headers, body: body), delegate: follows ? nil : StaysPut())
       let answer = response as? HTTPURLResponse
       return [
@@ -49,7 +50,7 @@ public final class TailnetModule: Module, @unchecked Sendable {
 
     // For pictures and files, whose bytes needn't pass through the app's code.
     AsyncFunction("download") { (url: URL, headers: [String: String], place: URL) async throws -> Int in
-      let (file, response) = try await self.tailnet.session().download(for: Self.request(url, method: "GET", headers: headers, body: nil))
+      let (file, response) = try await self.way.session().download(for: Self.request(url, method: "GET", headers: headers, body: nil))
       let status = (response as? HTTPURLResponse)?.statusCode ?? 0
       guard (200..<300).contains(status) else { return status }
       try FileManager.default.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -60,7 +61,7 @@ public final class TailnetModule: Module, @unchecked Sendable {
 
     AsyncFunction("openSocket") { (id: Int, url: URL, headers: [String: String]) async in
       do {
-        self.sockets.open(id, Self.request(url, method: "GET", headers: headers, body: nil), on: try await self.tailnet.session())
+        self.sockets.open(id, Self.request(url, method: "GET", headers: headers, body: nil), on: try await self.way.session())
       } catch {
         self.sockets.failed(id, error)
       }
@@ -71,7 +72,7 @@ public final class TailnetModule: Module, @unchecked Sendable {
 
     // A web page's own requests, for a Bot's computer: every web view's, so only while it's shown.
     AsyncFunction("proxyPages") { (on: Bool) async throws in
-      let proxies = on ? try await self.tailnet.session().configuration.proxyConfigurations : []
+      let proxies = on ? try await self.way.session().configuration.proxyConfigurations : []
       await MainActor.run { WKWebsiteDataStore.default().proxyConfigurations = proxies }
     }
   }
@@ -111,6 +112,40 @@ public final class TailnetModule: Module, @unchecked Sendable {
     case .running(let device): ["kind": "running", "name": device.name, "address": device.address ?? ""]
     case .failed(let reason): ["kind": "failed", "reason": reason]
     }
+  }
+}
+
+/// The tailnet once it can reach something. Tailscale says it runs as soon as it has read what it kept
+/// on disk, a few tenths of a second before it hears which machines there are. What's sent in between
+/// goes out over the phone's own network, where nobody answers, and gives up five seconds later.
+private actor Way {
+  private let tailnet: Tailnet
+  private let heard: @Sendable (_ ms: Int, _ found: Bool) -> Void
+  private var known: ObjectIdentifier?
+  private let longest: Duration = .seconds(3)
+
+  init(tailnet: Tailnet, heard: @escaping @Sendable (Int, Bool) -> Void) {
+    self.tailnet = tailnet
+    self.heard = heard
+  }
+
+  func session() async throws -> URLSession {
+    let session = try await tailnet.session()
+    let id = ObjectIdentifier(session)
+    guard known != id else { return session }
+    let clock = ContinuousClock()
+    let from = clock.now
+    var found = await !tailnet.peers().isEmpty
+    while !found, known != id, clock.now - from < longest {
+      try await Task.sleep(for: .milliseconds(40))
+      found = await !tailnet.peers().isEmpty
+    }
+    // The first of those waiting says how long it was.
+    if known != id {
+      known = id
+      heard(Int((clock.now - from) / .milliseconds(1)), found)
+    }
+    return session
   }
 }
 

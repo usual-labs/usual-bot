@@ -18,9 +18,11 @@ jest.mock('../modules/share-box', () => ({ native: { keepBots: async () => false
 const mockRan: Array<{ operation: string; grants: string[]; calendars: string[] }> = []
 jest.mock('../modules/phone-data', () => ({
   native: {
-    permissions: async () => ({ calendar: 'allowed', reminders: 'allowed', contacts: 'denied', location: 'notAsked' }),
+    permissions: async () => ({ calendar: 'allowed', reminders: 'allowed', contacts: 'denied', location: 'notAsked', health: 'allowed', healthLog: 'allowed', alarms: 'allowed' }),
     ask: async (kind: string) => (kind === 'contacts' ? 'denied' : 'allowed'),
     calendars: async () => [{ id: 'home', title: 'Home', writable: true }],
+    healthMetrics: () => ['steps', 'sleep'],
+    healthLogs: async () => ['water'],
     run: async (operation: string, _args: string, grants: string[], calendars: string[]) => {
       mockRan.push({ operation, grants, calendars })
       return JSON.stringify({ status: 'ok', observed_at: '2026-12-27T12:00:00Z', data: { events: [] } })
@@ -231,6 +233,35 @@ describe('what Bots can use', () => {
     // Off again: the gateway hears that nothing is shared.
     await phoneAccess.set('scout', 'readsCalendar', false)
     expect(told.at(-1)).toMatchObject({ what: 'PUT /devices/phone', body: { grants: [] } })
+  })
+
+  it('has the chat that’s open take the phone’s tools in, once, after a reply that runs', async () => {
+    const app = await open()
+    const thread = app.active!.existingThread('scout')!
+    thread.state.isRunning = true
+    await phoneAccess.set('scout', 'readsCalendar', true)
+    await phoneAccess.set('scout', 'location', true)
+    expect(phoneAccess.chats.scout).toBe('telling')
+    expect(gateway.called('reload.mcp')).toEqual([])
+    thread.state.isRunning = false
+    await until('the chat to hear', () => phoneAccess.chats.scout === 'told')
+    expect(gateway.called('reload.mcp').map(({ params }) => params)).toEqual([{ session_id: thread.sessionId, profile: 'scout', confirm: true }])
+    // Off and on again, and what Hermes offers only then.
+    await phoneAccess.set('scout', 'readsReminders', true)
+    await phoneAccess.set('scout', 'changesReminders', true)
+    await until('the second time', () => gateway.called('reload.mcp').length === 2)
+    for (const key of ['readsCalendar', 'location', 'readsReminders', 'changesReminders'] as const) await phoneAccess.set('scout', key, false)
+    expect(gateway.called('reload.mcp')).toHaveLength(2)
+  })
+
+  it('shares Health by its categories, and only those iOS lets it log', async () => {
+    await open()
+    await phoneAccess.set('scout', 'readsHealth', true)
+    expect(told.findLast(({ what }) => what.startsWith('PUT'))!.body).toMatchObject({ grants: ['health.read'], scope: { health_metrics: ['steps', 'sleep'], health_write_metrics: [] } })
+    await phoneAccess.set('scout', 'logsHealth', true)
+    await phoneAccess.set('scout', 'alarms', true)
+    expect(told.findLast(({ what }) => what.startsWith('PUT'))!.body).toMatchObject({ grants: ['alarms.manage', 'health.read', 'health.write'], scope: { health_write_metrics: ['water'] } })
+    for (const key of ['readsHealth', 'logsHealth', 'alarms'] as const) await phoneAccess.set('scout', key, false)
   })
 
   it('stays off when iOS says no', async () => {

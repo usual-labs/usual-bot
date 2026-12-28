@@ -17,13 +17,14 @@ import { Symbol } from '../Symbol'
 import { inkOf, useTheme } from '../theme'
 import { Bubble, IsMember, sideRoom } from './Bubble'
 import { Said, Titled, wordsOf, Yours } from './Bubbles'
-import { Code, Exchange, Fold, Line, Progress, Report, TheBot, Took, Working } from './Lines'
+import { GoingRow } from './GoingRow'
+import { Code, Exchange, Fold, Line, Progress, Report, Took, Working } from './Lines'
 import { usePlace } from './place'
 import { Reply } from './Reply'
 import { type Author, type ChatRow, type ItemRow, sameRow } from './rows'
 import { XPosts } from './XPosts'
 
-/** Rows drawn, by kind: while a reply is written only the live one should be. */
+/** Rows drawn, by kind: while a reply is written none should be. */
 const drawn = new Tally('rows.drawn')
 
 /** `cards` and `failure` are drawn by whose chat it is. */
@@ -52,6 +53,8 @@ export const Row = memo(
         return <Dated row={{ date: row.date, isNew: false }}>{special(row)}</Dated>
       case 'cards':
         return special(row)
+      case 'going':
+        return <GoingRow going={row.going} />
       case 'sending': {
         const files = row.message.files ?? []
         return (
@@ -227,20 +230,11 @@ function TalkRow({ row }: { row: Extract<ChatRow, { kind: 'exchange' }> }) {
   return <Exchange exchange={row.exchange} items={row.items} isRunning={row.isRunning} contact={contact} isFound={isFound} />
 }
 
-/** What the Bot is writing or doing now. */
-function Live({ row: { draft, working, todos, helpers } }: { row: Extract<ChatRow, { kind: 'live' }> }) {
+function Live({ row: { todos, helpers } }: { row: Extract<ChatRow, { kind: 'live' }> }) {
   const { thread } = usePlace()
-  const contact = useContext(TheBot)
   return (
-    <View style={[styles.row, styles.live]}>
-      {(todos.length > 0 || helpers.length > 0) && <Progress todos={todos} helpers={helpers} thread={thread} />}
-      {draft !== '' ? (
-        <View style={styles.reply}>
-          <Reply text={draft} isWriting />
-        </View>
-      ) : (
-        working && <Working words={working} contact={contact} />
-      )}
+    <View style={styles.row}>
+      <Progress todos={todos} helpers={helpers} thread={thread} />
     </View>
   )
 }
@@ -286,7 +280,6 @@ const styles = StyleSheet.create({
   member: { flexDirection: 'row', gap: 8 },
   answers: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 38, marginBottom: 2 },
   mark: { width: 2, height: 16, borderRadius: 1, opacity: 0.7 },
-  live: { gap: 8 },
   sending: { opacity: 0.6 },
   under: { alignSelf: 'flex-end', fontSize: 13 },
   unsent: { gap: 4 },

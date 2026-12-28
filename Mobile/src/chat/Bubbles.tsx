@@ -108,7 +108,7 @@ export function Yours({ text: raw, item = null, files }: { text: string; item?: 
   const pictures = attachments.filter((file) => file.kind === 'image' || fileKind(file.path) === 'image')
   return (
     <View style={styles.yours}>
-      {pictures.length > 1 ? <PicturePile paths={pictures.map(({ path }) => path)} /> : pictures.map(({ path }) => <FileView key={path} path={path} />)}
+      {pictures.length > 1 ? <PicturePile paths={pictures.map(({ path }) => path)} isYours /> : pictures.map(({ path }) => <FileView key={path} path={path} />)}
       {attachments.map((file) => !pictures.includes(file) && <Attached key={file.path} file={file} transcript={transcript} />)}
       {files}
       {parts.length > 0 && (

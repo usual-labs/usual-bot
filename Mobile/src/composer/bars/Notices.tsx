@@ -9,7 +9,7 @@ import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { isUsedUp, type PlanLimitWarning, roomWarningText } from '@/model/usage/planLimit'
 import { Bar, BarAction, BarIcon } from './Bar'
 
-/** Once it's been out of reach a while (`useConnectionNoticed`). */
+/** Once it's been out of reach a while (`useUnreachable`). */
 export function ConnectionBar({ gateway, subject, asOf }: { gateway: GatewayModel; subject: string; asOf: number | null }) {
   const { linkState } = gateway
   const words = connectionNoticeText(linkState, subject, asOf)

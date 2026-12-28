@@ -74,7 +74,7 @@ const thread: CallThread = { canSend: true, isRunning: false, items: [], draft: 
 describe('the phone’s own speech', () => {
   it('hears in the language you choose while it listens, and speaks with your voice and speed', async () => {
     jest.useFakeTimers()
-    let hear: (heard: { token: number; words: string; ended: boolean; domain: null; code: null }) => void = () => {}
+    let hear: (heard: { token: number; words: string; ended: boolean; closes?: boolean; domain: null; code: null }) => void = () => {}
     const ears = {
       open: async () => ({ level: 0, muted: false, cancelsEcho: true, keepListening: () => true, close: () => {} }) as never,
       askSpeech: async () => true,
@@ -90,10 +90,14 @@ describe('the phone’s own speech', () => {
     Object.assign(speaking, { effectiveLanguage: 'de-DE', speed: 1.5, voice: 'com.apple.anna' })
     jest.advanceTimersByTime(200)
     expect(ears.hear).toHaveBeenLastCalledWith('de-DE', true, expect.any(Number))
-    hear({ token: ears.hear.mock.calls.at(-1)![2], words: 'Wie spät ist es', ended: false, domain: null, code: null })
+    const heard = { token: ears.hear.mock.calls.at(-1)![2], ended: false, domain: null, code: null }
+    hear({ ...heard, words: 'Guten Morgen', closes: true })
+    jest.advanceTimersByTime(800)
+    // A breath: the recognition starts over, and what came before still counts.
+    hear({ ...heard, words: 'Wie spät ist es' })
     jest.advanceTimersByTime(1_200)
     expect(call.phase.kind).toBe('thinking')
-    expect(replies.send).toHaveBeenCalledWith('Wie spät ist es')
+    expect(replies.send).toHaveBeenCalledWith('Guten Morgen Wie spät ist es')
     await jest.advanceTimersByTimeAsync(10)
     replies.draft = 'Es ist drei Uhr. '
     await jest.advanceTimersByTimeAsync(200)

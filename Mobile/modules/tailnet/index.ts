@@ -9,7 +9,12 @@ export type TailnetState =
 
 export type SocketEvent = { id: number; kind: 'open' } | { id: number; kind: 'text'; data: string } | { id: number; kind: 'data'; data: string } | { id: number; kind: 'close'; code: number; reason: string }
 
-type Events = { onState: (state: TailnetState) => void; onSocket: (event: SocketEvent) => void }
+type Events = {
+  onState: (state: TailnetState) => void
+  onSocket: (event: SocketEvent) => void
+  /** How long after it ran it knew another machine, or that it gave up waiting for one. */
+  onNeighbours: (heard: { ms: number; found: boolean }) => void
+}
 
 declare class BuiltInTailnet extends NativeModule<Events> {
   start(): Promise<void>

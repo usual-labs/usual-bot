@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'PhoneData'
   s.version        = '1.0.0'
-  s.summary        = 'This iPhone’s calendar, reminders, contacts and location, for a Bot you let use them.'
+  s.summary        = 'This iPhone’s calendar, reminders, contacts, location, Health and alarms, for a Bot you let use them.'
   s.author         = 'Usual'
   s.homepage       = 'https://github.com/usual-labs/usual-bot'
   s.license        = { type: 'Apache-2.0' }

@@ -10,12 +10,14 @@ import { widgetSuccession } from '@/features/thread/transcriptRows'
 import type { ReadableItem } from '@/model/chat/readState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { makeContact, profileOf } from '@/model/contact'
+import { useModel } from '@/model/observable'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 import { pausedIn, RoomCards } from '../cards/RoomCards'
 import { useRoomActions } from '../chat/actions'
 import type { ChatProps } from '../chat/BotChat'
 import { FindBars } from '../chat/FindBars'
 import { Frame } from '../chat/Frame'
+import { goingOut } from '../chat/going'
 import { Bots } from '../chat/Lines'
 import { type Place, PlaceContext } from '../chat/place'
 import { Row } from '../chat/Row'
@@ -36,6 +38,7 @@ function readable({ id, content, date }: TranscriptItem): ReadableItem {
 }
 
 export function RoomChat({ gateway, contact, room, item, link, taken, onPlace }: ChatProps & { room: RoomThread }) {
+  useModel(goingOut)
   const { advancedView } = useChatPreferences()
   const { id, name } = contact
   const { items } = room.state
@@ -86,7 +89,7 @@ export function RoomChat({ gateway, contact, room, item, link, taken, onPlace }:
   const newLine = useMemo(() => newLineOf(room, items.map(readable)), [room, items, room.newLine])
   const said = useMemo(() => roomSaid({ items, load: 0, advanced: advancedView, newLine }, room, authorOf), [items, advancedView, newLine, room, authorOf])
   const needsYou = approvals > 0 || room.retries.length > 0 || pausedIn(room) !== null
-  const rows = isOpen ? roomRows(room, said, authorOf, needsYou) : nothing
+  const rows = isOpen ? roomRows(room, said, authorOf, needsYou, goingOut.of(id)) : nothing
   const received = useMemo(() => receivedCount(items), [items])
   const replies = useMemo(() => replyCount(items), [items])
   const showDetails = useCallback(() => openRoomDetails(gateway, id), [gateway, id])

@@ -2,7 +2,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useComposerState } from '@/features/composer/composerState'
-import { useConnectionNoticed } from '@/features/composer/ConnectionNotice'
 import { roomCantSend, roomPlaceholder } from '@/features/composer/placeholder'
 import { type Mention, roomSkillCommands } from '@/features/composer/slash'
 import { type Contact, profileOf } from '@/model/contact'
@@ -14,6 +13,7 @@ import type { RoomThread } from '@/model/rooms/RoomThread'
 import { usePlace } from '../chat/place'
 import { useTheme } from '../theme'
 import { ConnectionBar, PlanLimitBar, useRoomLimit } from './bars/Notices'
+import { useUnreachable } from './bars/useUnreachable'
 import { Box } from './Box'
 import { draftText } from './boxText'
 
@@ -49,7 +49,7 @@ function Ready({ gateway, contact, room, onSent }: { gateway: GatewayModel; cont
   const draft = useModel(gateway.drafts.entry(id))
   const members = contact.memberIds.flatMap((member) => gateway.contact(member) ?? [])
   const isWorking = room.working.size > 0
-  const isUnreachable = useConnectionNoticed(gateway.linkState)
+  const isUnreachable = useUnreachable(gateway.linkState)
   const limit = useRoomLimit(gateway, members, isWorking)
   const commands = useRoomSkills(gateway, members)
   const mentions = room.state.members.map((member): Mention => {

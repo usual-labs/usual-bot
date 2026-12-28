@@ -56,7 +56,7 @@ async function panelFor(chat: unknown = idle) {
 }
 
 describe('a message from the ⌥Space panel', () => {
-  it('shows the reply as it comes, and the next one in the same conversation', async () => {
+  it('shows the reply once it’s whole, and the next one in the same conversation', async () => {
     const { gateway, send, sendings, answers, replies } = await panelFor()
     void send('What’s next?')
     expect((await gateway.answer(1, 'prompt.submit', { status: 'streaming' })).text).toBe('What’s next?')
@@ -65,7 +65,8 @@ describe('a message from the ⌥Space panel', () => {
     expect(answers.at(-1)!.items.map(({ content }) => content.kind)).toEqual(['user'])
     gateway.deliver(event('message.start'))
     gateway.deliver(event('message.delta', { text: 'The launch' }))
-    await until(() => answers.at(-1)!.draft === 'The launch', 'the first words')
+    await until(() => answers.at(-1)!.working === 'Typing', 'that it’s writing')
+    expect(JSON.stringify(answers)).not.toContain('The launch')
     expect(answers.at(-1)!.isAnswering).toBe(true)
     gateway.deliver(event('message.delta', { text: ', on Thursday.' }))
     gateway.deliver(event('message.complete', { status: 'complete', text: 'The launch, on Thursday.' }))

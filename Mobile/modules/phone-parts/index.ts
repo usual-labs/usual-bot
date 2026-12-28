@@ -51,7 +51,7 @@ export interface MeasuredRun {
   lead?: number
 }
 
-declare class PhoneParts extends NativeModule<{ onCode: (code: { text: string }) => void; onQuickAction: () => void; onVideo: (video: { id: string; share: number }) => void }> {
+declare class PhoneParts extends NativeModule<{ onCode: (code: { text: string }) => void; onQuickAction: () => void; onVideo: (video: { id: string; share: number }) => void; /** A page had moved while the app was away, by this much. */ onPutBack: (page: { points: number }) => void }> {
   canScanDocuments(): Promise<boolean>
   canScanCodes(): Promise<boolean>
   /** The pages as one PDF and the words on them beside it, or nothing when you cancel. */

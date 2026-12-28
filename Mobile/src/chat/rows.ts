@@ -1,7 +1,7 @@
 /**
  * What a chat or a room shows, in order, worked out by the web's own rules (`transcriptRows.ts`).
- * What's said is worked out once and kept (`saidRows`): a reply being written makes the end of the
- * list again for every word, and a long chat's hundreds of messages with it would be work for nothing.
+ * What's said is worked out once and kept (`chatSaid`): a reply on its way changes the end of the
+ * list often, and a long chat's hundreds of messages with it would be work for nothing.
  */
 import type { MemberColor } from '@/features/rooms/memberColor'
 import { dateLabels } from '@/features/thread/dateLabels'
@@ -19,6 +19,7 @@ import type { Contact } from '@/model/contact'
 import type { PendingRoomMessage } from '@/model/rooms/roomContext'
 import type { RoomFile } from '@/model/rooms/roomMessages'
 import type { RoomThread } from '@/model/rooms/RoomThread'
+import type { Going } from './going'
 
 /** Who wrote a room member's message. A member who left keeps its name. */
 export interface Author {
@@ -58,14 +59,16 @@ export type ChatRow =
   | ItemRow
   /** Another Bot's message and everything done for it, in one line. */
   | { kind: 'exchange'; key: string; exchange: BotExchange; items: readonly TranscriptItem[]; date: string | undefined; isNew: boolean; isRunning: boolean }
-  /** What the Bot is writing or doing now. */
-  | { kind: 'live'; key: 'live'; draft: string; working: WorkingWords | null; todos: readonly Todo[]; helpers: readonly Helper[] }
+  /** Advanced: how far the Bot is with its steps, and who helps it. What it's writing isn't shown: a reply comes once it's whole. */
+  | { kind: 'live'; key: 'live'; todos: readonly Todo[]; helpers: readonly Helper[] }
   /** Yours, not with the gateway yet: what you send goes behind these, so they have to show. */
   | { kind: 'unsent'; key: string; message: QueuedMessage; failed: boolean; words: string }
   /** What waits on you. */
   | { kind: 'cards'; key: 'cards' }
   /** The last reply didn't finish: what happened, where its notice would be. */
   | { kind: 'failure'; key: string; failure: TurnFailure; date: string | undefined }
+  /** Shared from another app, and not with the gateway yet. */
+  | { kind: 'going'; key: string; going: Going }
   /** Rooms: yours, until the room has it. */
   | { kind: 'sending'; key: string; message: PendingRoomMessage }
   /** Rooms: a member at work, or `null` for "someone". */
@@ -127,20 +130,19 @@ export function chatSaid({ items, load, advanced, newLine, cardsAt, failure, tim
 
 const none: readonly RoomFile[] = []
 
-/** What follows a Bot's chat: the reply being written, and yours that wait. The cards are among what's said. */
-export function chatRows(thread: ChatThread, said: readonly ChatRow[], cardsAt: number, advanced: boolean): ChatRow[] {
+/** What follows a Bot's chat: how far it is, and yours that wait. That it's working is under its name, not here. The cards are among what's said. */
+export function chatRows(thread: ChatThread, said: readonly ChatRow[], cardsAt: number, advanced: boolean, going: readonly Going[] = []): ChatRow[] {
   const { state } = thread
   // Waiting on you with nothing said since, it isn't thinking.
   const isThinking = state.isRunning && !thread.turnIsForABot && (!thread.needsYou || cardsAt < state.all.length)
   const isTold = state.items.at(-1)?.content.kind === 'activity' && advanced
-  const doing = isThinking ? workingWords(state) : null
-  const working = isTold ? null : doing
+  const doing = isTold && isThinking ? workingWords(state) : null
   const { todos, helpers } = advanced && !thread.turnIsForABot ? { todos: state.live.countedTodos, helpers: state.live.helpers } : { todos: [], helpers: [] }
-  const live: ChatRow[] = state.isRunning && (state.draft !== '' || working || todos.length > 0 || helpers.length > 0) ? [{ kind: 'live', key: 'live', draft: thread.turnIsForABot ? '' : state.draft, working, todos, helpers }] : []
+  const live: ChatRow[] = state.isRunning && (todos.length > 0 || helpers.length > 0) ? [{ kind: 'live', key: 'live', todos, helpers }] : []
   // What's live follows the newest message, so it's above cards nothing has followed yet.
   const rows: ChatRow[] = said.filter((row) => row.kind !== 'cards')
   const newest = rows.at(-1)
-  if (isTold && doing && newest?.kind === 'item') rows[rows.length - 1] = { ...newest, working: doing }
+  if (doing && newest?.kind === 'item') rows[rows.length - 1] = { ...newest, working: doing }
   const cards = said.findIndex((row) => row.kind === 'cards')
   if (!thread.needsYou || cards < 0) rows.push(...live)
   else if (cards === said.length - 1) rows.push(...live, said[cards]!)
@@ -152,8 +154,10 @@ export function chatRows(thread: ChatThread, said: readonly ChatRow[], cardsAt: 
     const status = thread.outboxStatus(message)
     rows.push({ kind: 'unsent', key: message.id, message, failed: status?.kind === 'notSent', words: outboxWords(status) })
   }
-  return rows
+  return [...rows, ...going.map(goingRow)]
 }
+
+const goingRow = (going: Going): ChatRow => ({ kind: 'going', key: going.id, going })
 
 /** All of a Bot's chat in one go, for where nothing is kept: the tests. */
 export function wholeChat(thread: ChatThread, advanced = false): ChatRow[] {
@@ -195,8 +199,8 @@ export function roomSaid({ items, load, advanced, newLine }: Said, room: RoomThr
 }
 
 /** What follows a room: yours on the way, who's replying, and what waits on you. */
-export function roomRows(room: RoomThread, said: readonly ChatRow[], authorOf: AuthorOf, needsYou: boolean): ChatRow[] {
-  const rows: ChatRow[] = [...said, ...room.pending.map((message): ChatRow => ({ kind: 'sending', key: message.id, message }))]
+export function roomRows(room: RoomThread, said: readonly ChatRow[], authorOf: AuthorOf, needsYou: boolean, going: readonly Going[] = []): ChatRow[] {
+  const rows: ChatRow[] = [...said, ...room.pending.map((message): ChatRow => ({ kind: 'sending', key: message.id, message })), ...going.map(goingRow)]
   for (const id of [...room.working].sort()) {
     const author = authorOf(id)
     if (!author) continue

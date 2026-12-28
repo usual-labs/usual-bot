@@ -6,6 +6,7 @@
 import { Directory, File, Paths } from 'expo-file-system'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { extensionOf } from '@/features/files/fileKind'
+import { refusalWords } from '@/features/files/fileSource'
 import { describeError } from '@/gateway/errors'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { download } from '../phone/api'
@@ -30,6 +31,13 @@ export const Files = createContext<FileSource | null>(null)
 export type FilePhase = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ready'; file: File } | { kind: 'failed'; message: string }
 
 const got = new Map<string, Promise<File>>()
+
+/** Why a file didn't come. What gets it says no more than the gateway's status, each in its own way: Tailscale, iOS's download, the picture view. */
+export function fileProblem(error: unknown): string {
+  const words = describeError(error)
+  const status = /\b[45]\d\d\b/.exec(words)?.[0]
+  return status ? refusalWords(Number(status)) : words
+}
 
 /** Picture files you sent are still on this phone. */
 export const sentPicture = (source: FileSource, path: string): File | undefined => source.sentImages?.get(path) as unknown as File | undefined
@@ -73,7 +81,7 @@ export function useFile(path: string, wanted: boolean): { phase: FilePhase; retr
     setPhase({ kind: 'loading' })
     getFile(source, path).then(
       (file) => !left && setPhase({ kind: 'ready', file }),
-      (error: unknown) => !left && setPhase({ kind: 'failed', message: describeError(error) })
+      (error: unknown) => !left && setPhase({ kind: 'failed', message: fileProblem(error) })
     )
     return () => {
       left = true

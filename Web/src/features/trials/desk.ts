@@ -57,8 +57,6 @@ export interface PanelAnswer {
   items: TranscriptItem[]
   /** A room's: each member's name. */
   authors: Record<string, string>
-  /** The words still being written. */
-  draft: string
   /** "Working", "Typing" or who is replying. */
   working: string | null
   approvals: Array<{ prompt: ApprovalPrompt; asker: string }>

@@ -27,6 +27,7 @@ class BuiltInTailscale extends Observable {
   /** Called once, by the app's start. */
   listen() {
     native?.addListener('onState', (state) => this.became(state))
+    native?.addListener('onNeighbours', ({ ms, found }) => watch('tailscale.peers', { ms, found }))
     // Once everything else has heard that you left, and said what goes on.
     page.onVisibility(() => void Promise.resolve().then(() => this.rest()))
   }

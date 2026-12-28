@@ -55,17 +55,20 @@ struct PhonePartsFailure: Error, LocalizedError {
 public final class PhonePartsModule: Module {
   public func definition() -> ModuleDefinition {
     Name("PhoneParts")
-    Events("onCode", "onQuickAction", "onVideo")
+    Events("onCode", "onQuickAction", "onVideo", "onPutBack")
 
     OnCreate { [weak self] in
       let quick = { () -> Void in self?.sendEvent("onQuickAction") }
       let code = { (text: String) -> Void in self?.sendEvent("onCode", ["text": text]) }
       let video = { (id: String, share: Double) -> Void in self?.sendEvent("onVideo", ["id": id, "share": share]) }
+      let putBack = { (points: CGFloat) -> Void in self?.sendEvent("onPutBack", ["points": points]) }
       try? FileManager.default.removeItem(at: Videos.folder)
       DispatchQueue.main.async {
         Videos.tell = video
         QuickActions.tell = quick
         CodeScan.shared.found = code
+        PagePlaces.shared.tell = putBack
+        PagePlaces.shared.watch()
       }
     }
 

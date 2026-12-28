@@ -40,7 +40,7 @@ const shell: ShellUI = {
 
 export default function QuickPanelAnswer({ answer, bot, gateway, isDemo, isOnline, open, say }: { answer: PanelAnswer; bot: PanelBot; gateway: string; isDemo: boolean; isOnline: boolean; open: () => void; say: (message: ToMain) => void }) {
   const scroll = useRef<HTMLDivElement>(null)
-  // Its newest words stay in sight as they come.
+  // What's newest stays in sight.
   useLayoutEffect(() => {
     if (scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
   })
@@ -65,7 +65,6 @@ export default function QuickPanelAnswer({ answer, bot, gateway, isDemo, isOnlin
           {answer.items.map((item) => (
             <Item key={item.id} item={item} bot={bot.name} authors={answer.authors} />
           ))}
-          {answer.draft !== '' && <MessageBody text={answer.draft} place={null} />}
           {answer.working !== null && <p className="text-[13px] text-secondary-ink">{answer.working}</p>}
           {answer.failure && (
             <CardSurface label={answer.failure.title}>

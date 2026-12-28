@@ -147,6 +147,16 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
     expectMove('end')
     void list.current?.scrollToEnd({ animated: !isCalm })
   }
+  // Shared from another app while this chat was open further up, or at the first message you hadn't read.
+  const last = rows.at(-1)
+  const shared = last?.kind === 'going' ? last.key : null
+  useEffect(() => {
+    if (shared === null) return
+    const timer = setTimeout(() => isUp.current && toNewest(), settleMs)
+    return () => clearTimeout(timer)
+    // Once for each.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared])
   const sent = useCallback(
     (closesKeyboard: boolean) => {
       sentTap()

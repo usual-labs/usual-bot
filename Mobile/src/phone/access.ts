@@ -1,7 +1,8 @@
 /**
- * What Bots may use on this iPhone: its calendar, reminders, contacts and location, through Hermes
- * Mobile's `mobile_*` tools. A port of HermesKit's `PhoneAccess.swift` and `HermesMobile.swift`; the
- * part that touches the phone is that app's own Swift (`modules/phone-data`). A Bot's request waits on
+ * What Bots may use on this iPhone: its calendar, reminders, contacts, location, Health and alarms,
+ * through Hermes Mobile's `mobile_*` tools. A port of HermesKit's `PhoneAccess.swift` and
+ * `HermesMobile.swift`; the part that touches the phone is Swift (`modules/phone-data`), and all of
+ * it but Health and alarms is that app's own. A Bot's request waits on
  * the gateway until this claims and answers it: when a chat shows a phone tool start, screen or not,
  * and when you come back to the app.
  */
@@ -10,16 +11,21 @@ import { AppState } from 'react-native'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { local } from '@/lib/storage'
 import type { AppModel } from '@/model/AppModel'
+import { profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { Observable } from '@/model/observable'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { native, type Permission, type PhoneKind } from '../../modules/phone-data'
+import { until } from '../outside/until'
 import { gatewayFetch } from './api'
 import { base64Of } from './base64'
 
 const path = '/api/plugins/hermes-mobile-app-connector'
 const protocolVersion = 2
 const tokenHeader = 'X-Hermes-Mobile-Device-Token'
+/** How long a reply under way is waited for before a chat's tools change. */
+const tellingMs = 10 * 60_000
+const reloadMs = 120_000
 const secureOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }
 
 export interface Choices {
@@ -29,6 +35,9 @@ export interface Choices {
   changesReminders?: boolean
   contacts?: boolean
   location?: boolean
+  readsHealth?: boolean
+  logsHealth?: boolean
+  alarms?: boolean
 }
 
 export const switches: Array<{ key: keyof Choices; title: string; kind: PhoneKind; grant: string }> = [
@@ -37,7 +46,10 @@ export const switches: Array<{ key: keyof Choices; title: string; kind: PhoneKin
   { key: 'readsReminders', title: 'See your reminders', kind: 'reminders', grant: 'reminders.read' },
   { key: 'changesReminders', title: 'Add and change reminders', kind: 'reminders', grant: 'reminders.write' },
   { key: 'contacts', title: 'Look up contacts', kind: 'contacts', grant: 'contacts.read' },
-  { key: 'location', title: 'See where you are, with the app open', kind: 'location', grant: 'location.read' }
+  { key: 'location', title: 'See where you are, with the app open', kind: 'location', grant: 'location.read' },
+  { key: 'readsHealth', title: 'Read your health data', kind: 'health', grant: 'health.read' },
+  { key: 'logsHealth', title: 'Log health data', kind: 'healthLog', grant: 'health.write' },
+  { key: 'alarms', title: 'Set alarms and timers', kind: 'alarms', grant: 'alarms.manage' }
 ]
 const operationGrants: Record<string, string> = {
   'calendar.events': 'calendar.read',
@@ -47,7 +59,13 @@ const operationGrants: Record<string, string> = {
   'reminders.complete': 'reminders.write',
   'reminders.update': 'reminders.write',
   'contacts.search': 'contacts.read',
-  'location.current': 'location.read'
+  'location.current': 'location.read',
+  'health.summary': 'health.read',
+  'health.log': 'health.write',
+  'alarms.list': 'alarms.manage',
+  'alarms.create': 'alarms.manage',
+  'alarms.cancel': 'alarms.manage',
+  'timers.start': 'alarms.manage'
 }
 
 interface PhoneRequest {
@@ -62,9 +80,15 @@ class PhoneAccess extends Observable {
   /** `missing`: a Hermes before 0.23.6, or its phone plugin turned off. */
   phase: 'unknown' | 'ready' | 'missing' | 'failed' = 'unknown'
   problem: string | null = null
+  /** How often a Bot set or cancelled an alarm or a timer. */
+  alarmsSet = 0
   saving = new Set<string>()
+  /** By profile: whether the chat that's open knows of the phone yet (`tellChat`). `later`: only a new one will. */
+  chats: Record<string, 'telling' | 'told' | 'later'> = {}
   private gateway: GatewayModel | null = null
   private registered = new Set<string>()
+  /** Their tools changed, and their chats haven't heard. */
+  private untold = new Set<string>()
   private answering = new Map<string, boolean>()
   private stops: Array<() => void> = []
 
@@ -86,6 +110,8 @@ class PhoneAccess extends Observable {
     this.choices = this.gateway ? local.getJSON<Record<string, Choices>>(this.key, {}) : {}
     this.phase = 'unknown'
     this.registered.clear()
+    this.untold.clear()
+    this.chats = {}
     this.changed()
     if (!this.gateway) return
     this.stops = [
@@ -122,6 +148,8 @@ class PhoneAccess extends Observable {
       return this.changed()
     }
     watch('phone.switch', { what: key, on: isOn })
+    // Hermes offers all the phone's tools once anything is shared, but the one that changes reminders.
+    if (isOn && (key === 'changesReminders' || !this.profiles.includes(profile))) this.untold.add(profile)
     this.choices = { ...this.choices, [profile]: { ...this.choices[profile], [key]: isOn } }
     local.setJSON(this.key, this.choices)
     this.saving = new Set([...this.saving, profile])
@@ -168,7 +196,7 @@ class PhoneAccess extends Observable {
   private async register(profile: string) {
     await this.check()
     if (this.phase !== 'ready') throw new Error(`Hermes Mobile: ${this.phase}`)
-    const [{ id, token }, { grants, calendars }] = await Promise.all([credentials(this.gateway!.id), this.scope(profile)])
+    const [{ id, token }, { grants, calendars }, logs] = await Promise.all([credentials(this.gateway!.id), this.scope(profile), native!.healthLogs()])
     const ms = stopwatch()
     await this.call(`/devices/${id}?profile=${encodeURIComponent(profile)}`, {
       method: 'PUT',
@@ -176,12 +204,51 @@ class PhoneAccess extends Observable {
         name: 'iPhone (Usual Bot Trial)',
         grants: [...grants].sort(),
         token,
-        scope: { calendar_ids: calendars.map((calendar) => calendar.id), calendars, health_metrics: [], contact_fields: grants.includes('contacts.read') ? ['address', 'birthday', 'email', 'phone'] : [] },
+        scope: {
+          calendar_ids: calendars.map((calendar) => calendar.id),
+          calendars,
+          health_metrics: grants.includes('health.read') ? native!.healthMetrics() : [],
+          health_write_metrics: grants.includes('health.write') ? logs : [],
+          contact_fields: grants.includes('contacts.read') ? ['address', 'birthday', 'email', 'phone'] : []
+        },
         features: ['reminders.query', 'reminders.update']
       }
     })
     this.registered.add(profile)
     watch('phone.registered', { grants: grants.length, ms: ms() })
+    if (grants.length > 0 && this.untold.delete(profile)) void this.tellChat(profile)
+  }
+
+  /**
+   * Hermes settles a chat's tools when it starts, and leaves out the phone's until something is
+   * shared: a Bot given the calendar in the middle of a chat looked for it on the gateway instead.
+   * Reloading the chat's tools, as Apps does after a change, takes them in.
+   */
+  private async tellChat(profile: string) {
+    const gateway = this.gateway!
+    const contact = gateway.contacts.find((bot) => bot.kind === 'agent' && profileOf(bot) === profile)
+    // With no chat yet, the first one starts with them.
+    if (!contact?.chatId) return
+    const say = (now: 'telling' | 'told' | 'later') => {
+      if (gateway !== this.gateway) return
+      this.chats = { ...this.chats, [profile]: now }
+      this.changed()
+    }
+    say('telling')
+    const ms = stopwatch()
+    try {
+      const thread = gateway.thread(contact)
+      if (!thread.isAttached) gateway.openThread(contact)
+      // Not under a reply that's running.
+      if (!(await until(() => thread.canSend && !thread.state.isRunning, Date.now() + tellingMs))) throw new Error('The chat stayed busy.')
+      const answer = await gateway.onlineLink!.request<{ status?: string } | null>('reload.mcp', { session_id: thread.sessionId, profile, confirm: true }, reloadMs)
+      if (answer?.status !== 'reloaded') throw new Error(`Hermes said ${answer?.status ?? 'nothing'}.`)
+      watch('phone.chat_told', { ms: ms() })
+      say('told')
+    } catch (error) {
+      watch('problem.phone_chat', { words: safeWords(error), ms: ms() })
+      say('later')
+    }
   }
 
   /** Claims and answers what every Bot with access asked for. */
@@ -237,8 +304,12 @@ class PhoneAccess extends Observable {
     const result =
       grant !== undefined && !grants.includes(grant)
         ? JSON.stringify({ status: 'unavailable', observed_at: new Date().toISOString(), error: 'The user hasn’t shared this with you on their iPhone. They can turn it on in Usual Bot Trial, under What Bots Can Use.' })
-        : await native!.run(request.operation, JSON.stringify(request.arguments), grants, calendars.map((calendar) => calendar.id), state === 'active')
+        : await native!.run(request.operation, JSON.stringify(request.arguments), grants, calendars.map((calendar) => calendar.id), profile, state === 'active')
     const ran = ms()
+    if (operationGrants[request.operation] === 'alarms.manage' && request.operation !== 'alarms.list') {
+      this.alarmsSet++
+      this.changed()
+    }
     const { id, token } = await credentials(this.gateway!.id)
     await this.call(`/devices/${id}/results/${encodeURIComponent(request.id)}?profile=${encodeURIComponent(profile)}`, { method: 'POST', token, body: { lease: request.lease, result: JSON.parse(result) as unknown } })
     watch('phone.answered', { what: request.operation, status: (JSON.parse(result) as { status: string }).status, phone_ms: ran, ms: ms(), app: state })

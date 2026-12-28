@@ -1,4 +1,4 @@
-/** A chat with a Bot: what's been said, the reply being written, and the message box. */
+/** A chat with a Bot: what's been said, and the message box. */
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { announce } from '@/components/announce'
 import { composerShown } from '@/features/composer/composerState'
@@ -21,6 +21,7 @@ import { useChatActions } from './actions'
 import { openProfile } from '../profile/BotProfile'
 import { FindBars } from './FindBars'
 import { Frame } from './Frame'
+import { goingOut } from './going'
 import { Bots, TheBot, WaitingAsks } from './Lines'
 import { type Place, PlaceContext } from './place'
 import { Row } from './Row'
@@ -44,8 +45,7 @@ export interface ChatProps {
 }
 
 export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }: ChatProps & { thread: ChatThread }) {
-  // A reply's words come apart from the rest of the chat (`StreamSignal`).
-  useModel(thread.streaming)
+  useModel(goingOut)
   const { advancedView } = useChatPreferences()
   const { id, name } = contact
   const { all: items, items: recent, failure, replyTimes, isRunning } = thread.state
@@ -81,7 +81,7 @@ export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }
   const newLine = newLineOf(thread, thread.readableItems())
   const isForABot = isRunning && thread.turnIsForABot
   const said = useMemo(() => chatSaid({ items, load, advanced: advancedView, newLine, cardsAt, failure, times: replyTimes, isForABot }), [items, load, advancedView, newLine, cardsAt, failure, replyTimes, isForABot])
-  const rows = isOpen ? chatRows(thread, said, cardsAt, advancedView) : nothing
+  const rows = isOpen ? chatRows(thread, said, cardsAt, advancedView, goingOut.of(id)) : nothing
   // Older messages coming in at the top aren't news.
   const received = useMemo(() => receivedCount(recent), [recent])
   const replies = useMemo(() => replyCount(recent), [recent])

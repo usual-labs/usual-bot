@@ -74,8 +74,7 @@ class Place {
   follow(changed: () => void): () => void {
     const { gateway, room, thread } = this
     const stops = [gateway.subscribe(changed)]
-    // `streaming` has the words as they come; the chat itself says when it starts and ends.
-    if (thread) stops.push(thread.subscribe(changed), thread.streaming.subscribe(changed))
+    if (thread) stops.push(thread.subscribe(changed))
     if (room) stops.push(room.subscribe(changed))
     return () => stops.forEach((stop) => stop())
   }
@@ -144,7 +143,7 @@ export function answerOf(place: Place, start: number): PanelAnswer {
   const { gateway, contact, room, thread } = place
   const showsTools = chatPreferences.advancedView
   const items = place.items.slice(Math.min(start, place.items.length)).filter((item) => showsTools || !isToolActivity(item))
-  const common = { bot: contact.id, path: contactPath(gateway.id, contact.id), items, draft: '', authors: {}, questions: [], failure: null }
+  const common = { bot: contact.id, path: contactPath(gateway.id, contact.id), items, authors: {}, questions: [], failure: null }
   if (room) {
     const names = [...room.working].map((id) => room.state.name(id)).sort()
     return {
@@ -164,8 +163,6 @@ export function answerOf(place: Place, start: number): PanelAnswer {
   return {
     ...common,
     profile: profileOf(contact),
-    // The last item is a copy: the chat changes its own in place.
-    draft: state.draft,
     working: state.isRunning && !thread.needsYou ? workingWords(state).text : null,
     approvals: thread.approvals.map((prompt) => ({ prompt, asker: contact.name })),
     questions: [...thread.questions],
@@ -235,14 +232,14 @@ export class QuickChat {
   private follow(place: Place, start: number) {
     this.newMessage()
     const since = stopwatch()
-    let words = false
+    let hasReply = false
     const look = () => {
       this.isTelling = false
       if (this.shown?.place !== place) return
       const answer = answerOf(place, start)
-      if (!words && (answer.draft !== '' || answer.items.some(({ content }) => content.kind === 'assistant'))) {
-        words = true
-        watch('panel.first_words', { ms: since() })
+      if (!hasReply && answer.items.some(({ content }) => content.kind === 'assistant')) {
+        hasReply = true
+        watch('panel.reply', { ms: since() })
       }
       const now = JSON.stringify(answer)
       if (now === this.before) return

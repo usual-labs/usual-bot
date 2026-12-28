@@ -4,6 +4,7 @@
  */
 import type { GatewayTranscriber, TranscriptionStream } from '@/model/voice/transcription'
 import { MicrophoneProblem } from '@/model/voice/microphone'
+import { mergeWords, Utterances } from '@/model/voice/utterances'
 import { stopwatch, watch } from '@/model/watch/watch'
 import { native } from '../../modules/call-sound'
 import { deviceLanguage } from './device'
@@ -17,15 +18,15 @@ class OnDeviceStream {
   private mine = 0
   /** Words of recognitions that ended by themselves while you talked on. */
   private before = ''
-  private now = ''
+  private now = new Utterances()
   private over: (() => void) | null = null
   private isFinishing = false
   private readonly ms = stopwatch()
-  private readonly listener = native?.addListener('onWords', ({ token, words, ended, code }) => {
+  private readonly listener = native?.addListener('onWords', ({ token, words, ended, closes, code }) => {
     if (token !== this.mine) return
     if (words !== '') {
-      if (this.now === '' && this.before === '') watch('dictation.first_words', { ms: this.ms() })
-      this.now = words
+      if (this.words === '') watch('dictation.first_words', { ms: this.ms() })
+      this.now.adding(words, closes ?? false)
       this.onWords(this.words)
     }
     if (!ended) return
@@ -33,14 +34,14 @@ class OnDeviceStream {
     if (code !== null) watch('dictation.recognition_ended', { code })
     // A long pause ends one: listen on, after what there is.
     this.before = this.words
-    this.now = ''
+    this.now = new Utterances()
     this.hear()
   })
 
   constructor(private readonly onWords: (words: string) => void) {}
 
   private get words() {
-    return [this.before, this.now].filter((part) => part !== '').join(' ')
+    return mergeWords(this.before, this.now.text)
   }
 
   private hear() {

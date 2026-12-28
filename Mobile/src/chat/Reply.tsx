@@ -7,7 +7,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native'
 import { fileKind } from '@/features/files/fileKind'
 import { messageBlocks, namedFiles } from '@/features/thread/markdownBlocks'
 import type { TableModel } from '@/features/thread/tableTools'
-import { type DetectedItem, detected } from '@/model/chat/detectedText'
+import { detected } from '@/model/chat/detectedText'
 import { gatherPictures } from '@/model/chat/picturePile'
 import type { WidgetDirective } from '@/model/chat/widgetDirective'
 import { FileView } from '../files/FileView'
@@ -47,23 +47,22 @@ export function segmentsOf(parts: readonly Part[]): Segment[] {
   return segments.map((segment) => (segment.kind === 'bubble' && segment.parts.length === 1 && segment.parts[0]!.kind === 'pictures' ? { ...segment, kind: 'bare' } : segment))
 }
 
-const none: readonly DetectedItem[] = []
 /** The list's own sides, and a room member's picture beside its message. */
 const listSides = 2 * 16
 const besidePicture = 38
 const widest = 560
 
-/** `item` and `author`: the message, and the room member who wrote it. While it's being written, its dates and the like aren't looked for: they change with each word. */
-export const Reply = memo(function Reply({ text, item = null, author = null, said = null, spoken, isWriting = false, joinsAbove = false, joinsBelow = false }: { text: string; item?: number | null; author?: string | null; said?: number | null; spoken?: Record<string, string>; isWriting?: boolean; joinsAbove?: boolean; joinsBelow?: boolean }) {
+/** `item` and `author`: the message, and the room member who wrote it. */
+export const Reply = memo(function Reply({ text, item = null, author = null, said = null, spoken, joinsAbove = false, joinsBelow = false }: { text: string; item?: number | null; author?: string | null; said?: number | null; spoken?: Record<string, string>; joinsAbove?: boolean; joinsBelow?: boolean }) {
   const window = useWindowDimensions()
   const isMember = useContext(IsMember)
   const segments = useMemo(() => segmentsOf(partsOf(text)), [text])
-  const items = isWriting ? none : detected(text, said)
+  const items = detected(text, said)
   const room = Math.min(widest, window.width - listSides - sideRoom - (isMember ? besidePicture : 0))
   const drawn = (parts: readonly Part[]) =>
     parts.map((part, index) =>
       part.kind === 'words' ? (
-        <Text key={index} text={part.text} items={items} isWriting={isWriting} />
+        <Text key={index} text={part.text} items={items} />
       ) : part.kind === 'widget' ? (
         <Widget key={index} directive={part.directive} item={item} author={author} />
       ) : part.kind === 'file' ? (

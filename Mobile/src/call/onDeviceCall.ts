@@ -8,6 +8,7 @@ import { Observable } from '@/model/observable'
 import { appleSpeed, type VoicePreferences, voicePreferences } from '@/model/voice/callSettings'
 import { callLevelCount, callLine, replyText, type CallEngine, type CallLine, type CallPhase, type CallThread } from '@/model/voice/callThread'
 import { SpokenReply } from '@/model/voice/spokenReply'
+import { Utterances } from '@/model/voice/utterances'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { native as sound } from '../../modules/call-sound'
 import { PhoneMicrophone, phonePlayer } from '../phone/microphone'
@@ -22,11 +23,21 @@ const quietEnds = new Set([216, 301, 1110])
 
 export const endedWhileLocked = 'The call ended: the microphone stopped while the phone was locked.'
 
+interface Heard {
+  token: number
+  words: string
+  ended: boolean
+  /** What you said before a pause is whole: the next words begin another sentence. */
+  closes?: boolean
+  domain: string | null
+  code: number | null
+}
+
 interface PhoneEars {
   open(): Promise<PhoneMicrophone>
   askSpeech(): Promise<boolean>
   hear(language: string, onDevice: boolean, token: number): boolean
-  onWords(listener: (heard: { token: number; words: string; ended: boolean; domain: string | null; code: number | null }) => void): { remove(): void }
+  onWords(listener: (heard: Heard) => void): { remove(): void }
   say(text: string, language: string, speed: number, voice: string | null): Promise<boolean>
 }
 
@@ -55,6 +66,8 @@ export class OnDeviceCall extends Observable implements CallEngine {
   private token = 0
   private isOnDevice = true
   private hearsIn = ''
+  /** What this recognition heard: after a short pause its words start over. */
+  private said = new Utterances()
   private failures = 0
   private reply = new SpokenReply()
   private replyStart: number | null = null
@@ -135,12 +148,14 @@ export class OnDeviceCall extends Observable implements CallEngine {
 
   private listen() {
     this.token++
+    this.said = new Utterances()
     this.hearsIn = this.speaking.effectiveLanguage
     if (!this.ears.hear(this.hearsIn, this.isOnDevice, this.token)) this.fail('This iPhone can’t recognise speech in your language right now. Choose Gateway to talk anyway.')
   }
 
-  private recognized({ token, words, ended, domain, code }: { token: number; words: string; ended: boolean; domain: string | null; code: number | null }) {
+  private recognized({ token, words: latest, ended, closes = false, domain, code }: Heard) {
     if (token !== this.token || this.loop === null) return
+    const words = latest === '' ? '' : this.said.adding(latest, closes)
     const heardWords = words !== '' || this.heard !== ''
     if (ended) {
       watch('call.recognition_end', { code, domain, on_device: this.isOnDevice, words: heardWords, away: AppState.currentState !== 'active' })

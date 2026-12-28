@@ -1,6 +1,5 @@
 /** What floats over a chat's message box now, each once: `BarStrip` decides which shows. */
 import type { ComposerBar } from '@/features/composer/ComposerBars'
-import { useConnectionNoticed } from '@/features/composer/ConnectionNotice'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { usePlanLimitShown } from '@/features/usage/dismissedLimits'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -16,11 +15,12 @@ import { GoalBar } from './Goal'
 import { ConnectionBar, PlanLimitBar } from './Notices'
 import { Queue } from './Queue'
 import { SideQuestions } from './SideQuestions'
+import { useUnreachable } from './useUnreachable'
 import { BranchesBar, ProcessesBar } from './Work'
 
 export function useChatBars(gateway: GatewayModel, contact: Contact, thread: ChatThread): ComposerBar[] {
   const { advancedView } = useChatPreferences()
-  const isUnreachable = useConnectionNoticed(gateway.linkState)
+  const isUnreachable = useUnreachable(gateway.linkState)
   const limit = thread.planLimitWarning
   const showsLimit = usePlanLimitShown(limit)
   const { name } = contact

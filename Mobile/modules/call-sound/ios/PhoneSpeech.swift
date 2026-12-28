@@ -5,8 +5,9 @@ import Speech
 /// else's: Apple's speech recognition on the call's microphone, and its voices into the call's player,
 /// so the echo cancelling covers them.
 final class PhoneSpeech: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
-  /// `ended` once this recognition is over: after silence, about a minute, or a failure.
-  var onWords: ((_ token: Int, _ words: String, _ ended: Bool, _ error: NSError?) -> Void)?
+  /// `ended` once this recognition is over: after silence, about a minute, or a failure. `closes` when
+  /// the words are a whole sentence: after a pause Apple starts over with the next, in the same one.
+  var onWords: ((_ token: Int, _ words: String, _ ended: Bool, _ closes: Bool, _ error: NSError?) -> Void)?
   private var recognizer: SFSpeechRecognizer?
   private var recognition: SFSpeechRecognitionTask?
   private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -35,7 +36,9 @@ final class PhoneSpeech: NSObject, AVSpeechSynthesizerDelegate, @unchecked Senda
     sound.listen(into: request)
     self.request = request
     recognition = recognizer.recognitionTask(with: request) { [weak self] result, error in
-      self?.onWords?(token, result?.bestTranscription.formattedString ?? "", error != nil || result?.isFinal == true, error as NSError?)
+      self?.onWords?(
+        token, result?.bestTranscription.formattedString ?? "", error != nil || result?.isFinal == true,
+        result?.speechRecognitionMetadata != nil, error as NSError?)
     }
     return true
   }

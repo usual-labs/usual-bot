@@ -1,9 +1,8 @@
 /** Where the picture view takes a picture from: it loads the gateway's by itself, and keeps them. */
 import { useContext, useEffect, useRef, useState } from 'react'
-import { describeError } from '@/gateway/errors'
 import { safeWords, watch } from '@/model/watch/watch'
 import { pictureSource } from '../phone/api'
-import { Files, type FileSource, sentPicture } from './source'
+import { fileProblem, Files, type FileSource, sentPicture } from './source'
 
 export interface PictureSource {
   uri: string
@@ -29,7 +28,7 @@ export function usePicture(path: string, profile?: string | null): { picture: Pi
       (picture) => !left && setFound({ picture, problem: null }),
       (error: unknown) => {
         watch('problem.picture', { words: safeWords(error) })
-        if (!left) setFound({ picture: null, problem: describeError(error) })
+        if (!left) setFound({ picture: null, problem: fileProblem(error) })
       }
     )
     return () => {
@@ -44,5 +43,7 @@ export function usePicture(path: string, profile?: string | null): { picture: Pi
   useEffect(() => {
     if (isOnline && failedBefore.current) setAttempt((value) => value + 1)
   }, [isOnline])
-  return { ...found, failed: (why) => setFound({ picture: null, problem: `Couldn’t load it. ${why}` }), retry: () => setAttempt((value) => value + 1) }
+  // Not while there's no connection: it comes by itself once there is.
+  const waits = found.problem !== null && source !== null && !source.isDemo && !source.isOnline
+  return { ...(waits ? { picture: null, problem: null } : found), failed: (why) => setFound({ picture: null, problem: fileProblem(why) }), retry: () => setAttempt((value) => value + 1) }
 }

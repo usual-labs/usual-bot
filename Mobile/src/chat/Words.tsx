@@ -84,7 +84,7 @@ export function linksIn(markdown: string): Map<string, string | null> {
 }
 
 /** Markdown as it is. `selects`: its words can be picked, and `quote` answers what you pick. */
-export function Text({ text, items = none, isWriting = false, selects = false, quote, letters: own }: { text: string; items?: readonly DetectedItem[]; isWriting?: boolean; selects?: boolean; quote?: (words: string) => void; /** Its size, where that isn't the chat's. */ letters?: Letters }) {
+export function Text({ text, items = none, selects = false, quote, letters: own }: { text: string; items?: readonly DetectedItem[]; selects?: boolean; quote?: (words: string) => void; /** Its size, where that isn't the chat's. */ letters?: Letters }) {
   const theme = useTheme()
   const chosen = useLetters()
   const letters = own ?? chosen
@@ -93,7 +93,7 @@ export function Text({ text, items = none, isWriting = false, selects = false, q
   const found = useMemo(() => recognised(items), [items])
   // Picking words, you get the ones the reply wrote.
   const links = useMemo(() => (selects ? new Map<string, string | null>() : linksIn(text)), [text, selects])
-  const states = useLinkStates(isWriting || links.size === 0 ? '' : text)
+  const states = useLinkStates(links.size === 0 ? '' : text)
   const icons = useLinkIcons()
   const looks = [...links].flatMap(([url, words]) => {
     const look = linkLook(url, words ?? '…', states, theme)
@@ -140,7 +140,6 @@ export function Text({ text, items = none, isWriting = false, selects = false, q
       enableLinkPreview={selects}
       enableTaskListItemToggle={false}
       enableBlockContextMenu={selects}
-      streamingAnimation={isWriting}
       onLinkPress={press}
       onLinkLongPress={selects ? undefined : pressLong}
       linkPillContent={labelled?.content}

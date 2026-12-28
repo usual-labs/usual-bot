@@ -80,6 +80,15 @@ moving over from today's app.
   one as shot is over every upload limit, and Expo's picker can only choose a quality, not a size to fit.
   The photo library is opened by our own few lines too, because Expo's says nothing until the last
   video has come from iCloud.
+- **A reply shows once it's written**, as in today's app: the model still keeps the draft, for a call's
+  voice, and no chat draws it.
+- **A photo or file on its way has a row of its own in the chat** (`chat/going.ts`), from the share sheet
+  or the message box, until the gateway has it. One that can't go lands in the message box, never nowhere.
+- **Health and alarms are ours in Swift** (`PhoneHealth.swift`, `PhoneAlarms.swift`), answering what Hermes's own
+  phone tools ask. Its connector has nothing for Home, so that would need a tool of our own.
+- **Turning on the first thing a Bot may use tells its chat** (`access.ts`, `reload.mcp`): Hermes fixes a
+  chat's tools when it starts, so the Bot would go looking on its own computer instead. The next reply
+  costs more, because the whole conversation is read again, and the page says so.
 - **Everything is logged** (`Web/src/model/watch`, `modules/trial-watch`): names of events, times,
   counts and codes, in `Documents/Log`, never what was said, a name or an address. Swift notes by posting
   `UsualWatch`. A trial (`Documents/trials.json`) sums up what was measured while it ran.
@@ -130,6 +139,12 @@ moving over from today's app.
   the link tries again by itself, which would start a node for iOS to freeze. New work in the background
   goes through `staying` or `work.ts`, which hold it.
 - **Metro needs a plain name in `import()`.** Vite takes a computed one; the phone's bundle fails.
+- **Tailscale answers a request before it knows the other machines**, and that first one then waits about
+  5 s to be tried again. `TailnetModule.swift` waits for a neighbour, once each start.
+- **React Native loses a page's place when iOS takes the app's picture for the switcher**, and only on pages whose insets
+  iOS sets. `PagePlaces.swift` puts it back on return.
+- **`expo prebuild` leaves an `ios/` that already has the share sheet as it is.** After changing
+  `plugins/native.js`, `native/` or the rights in `app.json`, run it with `--clean`.
 - **A wide table keeps every sideways swipe**, also at its start, where the SwiftUI app replies: the
   gesture library can't ask a native scroll view where it is. The words around it swipe.
 - **Tests end with `--forceExit`**: the models keep timers and sockets, as an open app does.
@@ -146,4 +161,4 @@ in half a second with ten Bots listed in one. The demo's main screens have been 
 Built and tested without a phone, and not yet used on one: calls with the phone locked, Siri after a
 restart, the share sheet with a large video (it has 120 MB), Tailscale after the app was away, the
 computer by touch, the camera and code scanner, making a video smaller, a hardware keyboard, light
-mode, VoiceOver, large text, and real push.
+mode, VoiceOver, large text, Health and alarms, and real push.

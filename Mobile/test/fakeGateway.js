@@ -140,6 +140,8 @@ class FakeGateway {
           // Hermes files what you say under this name.
           this.room.events.push({ seq: this.room.events.length + 1, event_id: `user:${createHash('sha256').update(params.event_id).digest('hex')}`, kind: 'message.user', actor: { kind: 'user', id: 'me' }, payload: params.payload, created_at: 1_700_000_000 })
           return reply({ ok: true })
+        case 'reload.mcp':
+          return reply({ status: 'reloaded' })
         case 'display.status':
           if (this.hasScreens) return reply(this.screen())
           return tell({ jsonrpc: '2.0', id, error: { code: -32601, message: `unknown method: ${method}` } })
