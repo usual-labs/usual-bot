@@ -8,7 +8,8 @@
  *   node scripts/release-numbers.mjs --plugin-for 1.2.3
  *                                                 the plugin that goes with a release already out
  *
- * The version is `scripts/version.sh`'s. The plugin takes it only when the plugin changed since the
+ * The version is `scripts/version.sh`'s, or the next minor above the plugin's when that's higher: the
+ * plugin was at 0.23.0 while the apps were at 0.15, so they first meet at 0.24.0. The plugin takes it only when the plugin changed since the
  * release before: updating it restarts Hermes. Then this makes a commit with the number written into
  * the plugin's files, on no branch, held by the tag `plugin-v<version>`, and pushes that tag: it's
  * what the apps have Hermes install. `main` never changes.
@@ -118,16 +119,26 @@ function stamped(root, commit, path, version) {
   return text.replace(line, `$1${version}$2`)
 }
 
-/** The plugin for release `version` of HEAD: the last release's when nothing in it changed, or a new commit with that number. */
-export function pluginOf(root, version, { dryRun = false } = {}) {
+/** The next minor version after `version`. */
+function nextMinor(version) {
+  const [major, minor] = version.split('.').map(Number)
+  return `${major}.${minor + 1}.0`
+}
+
+/**
+ * A release of HEAD, whose version would be `next` going by the apps alone. Its plugin is the last
+ * release's when nothing in it changed (`isNew: false`), or a new commit with this release's number.
+ */
+export function releaseOf(root, next, { dryRun = false } = {}) {
   const last = newestPlugin(tagsHere(root))
-  if (last && pluginAt(root, 'HEAD', '0.0.0') === pluginAt(root, last.ref, '0.0.0')) return { ...last, isNew: false }
-  // Apps compare numbers, so a plugin under the last one's would never reach anyone.
+  const isNew = !last || pluginAt(root, 'HEAD', '0.0.0') !== pluginAt(root, last.ref, '0.0.0')
+  // Apps compare numbers: a new plugin that isn't above the last one's would never reach anyone. The
+  // same plugin may have this very number, from a release that got no further.
   const newest = last?.version ?? pluginYaml(root)
-  if (compareVersions(version, newest) <= 0) {
-    throw new Error(`The plugin is at ${newest} already, so a release with a changed plugin has to be above it, not ${version}. Run it again with VERSION_BUMP=minor or VERSION_BUMP=major.`)
-  }
-  if (dryRun) return { version, ref: null, isNew: true }
+  const above = compareVersions(next, newest)
+  const version = above > 0 || (above === 0 && !isNew) ? next : nextMinor(newest)
+  if (!isNew) return { version, plugin: last, isNew }
+  if (dryRun) return { version, plugin: { version, ref: null }, isNew }
   const work = mkdtempSync(join(tmpdir(), 'usual-bot-plugin-'))
   try {
     // Its own index: neither the checkout nor what's staged in it is touched.
@@ -140,7 +151,7 @@ export function pluginOf(root, version, { dryRun = false } = {}) {
     const tree = git(root, ['write-tree'], { env }).trim()
     const ref = git(root, ['commit-tree', tree, '-p', 'HEAD', '-m', `Usual Bot plugin ${version}`]).trim()
     git(root, ['tag', `${tagPrefix}${version}`, ref])
-    return { version, ref, isNew: true }
+    return { version, plugin: { version, ref }, isNew }
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
@@ -151,8 +162,9 @@ function make(root, dryRun) {
   const before = madeFor(root)
   if (before && !dryRun) return { ...before, again: true }
   if (!dryRun) git(root, ['fetch', '--quiet', 'origin', `refs/tags/${tagPrefix}*:refs/tags/${tagPrefix}*`])
-  const version = execFileSync('sh', ['scripts/version.sh'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
-  const { isNew, ...plugin } = pluginOf(root, version, { dryRun })
+  const next = execFileSync('sh', ['scripts/version.sh'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
+  const { version, plugin, isNew } = releaseOf(root, next, { dryRun })
+  if (version !== next) console.error(`${version} rather than ${next}: every part has the same number, and the plugin’s is higher already.`)
   if (dryRun) return { version, plugin, isNew }
   // On GitHub before any app names it: Hermes fetches it from there.
   if (isNew) git(root, ['push', '--quiet', 'origin', `refs/tags/${tagPrefix}${plugin.version}`])

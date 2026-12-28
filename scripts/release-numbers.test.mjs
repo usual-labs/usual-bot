@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
-import { pluginFor, pluginOf, releaseNumbers } from './release-numbers.mjs'
+import { pluginFor, releaseNumbers, releaseOf } from './release-numbers.mjs'
 
 const made = []
 after(() => made.forEach((path) => rmSync(path, { recursive: true, force: true })))
@@ -45,8 +45,8 @@ function repository() {
 test('a release writes its number into the plugin on a commit of its own, and leaves the branch alone', () => {
   const { root, git } = repository()
   const head = git('rev-parse', 'HEAD')
-  const { version, ref, isNew } = pluginOf(root, '1.0.0')
-  assert.deepEqual([version, isNew], ['1.0.0', true])
+  const { version, plugin: { version: number, ref }, isNew } = releaseOf(root, '1.0.0')
+  assert.deepEqual([version, number, isNew], ['1.0.0', '1.0.0', true])
   assert.match(git('show', `${ref}:${plugin}/plugin.yaml`), /version: "1\.0\.0"/)
   assert.match(git('show', `${ref}:${plugin}/__init__.py`), /VERSION = "1\.0\.0"/)
   assert.equal(JSON.parse(git('show', `${ref}:${plugin}/dashboard/manifest.json`)).version, '1.0.0')
@@ -59,55 +59,65 @@ test('a release writes its number into the plugin on a commit of its own, and le
 
 test('a release that changes nothing in the plugin keeps the last one, so nobody’s Hermes restarts', () => {
   const { root, write, commit } = repository()
-  const first = pluginOf(root, '1.0.0')
+  const first = releaseOf(root, '1.0.0').plugin
   write('app.txt', 'two\n')
   commit('The app only')
-  assert.deepEqual(pluginOf(root, '1.0.1'), { version: '1.0.0', ref: first.ref, isNew: false })
+  assert.deepEqual(releaseOf(root, '1.0.1'), { version: '1.0.1', plugin: first, isNew: false })
   write(`${plugin}/README.md`, 'More about it.\n')
   write(`${plugin}/tests/test_push.py`, 'assert True\n')
   commit('Its words and tests only')
-  assert.equal(pluginOf(root, '1.0.2').ref, first.ref)
+  assert.equal(releaseOf(root, '1.0.2').plugin.ref, first.ref)
   // A number typed by hand changes nothing that runs.
   write(`${plugin}/__init__.py`, 'VERSION = "0.24.0"\n')
   commit('A typed number')
-  assert.equal(pluginOf(root, '1.0.3').ref, first.ref)
+  assert.equal(releaseOf(root, '1.0.3').plugin.ref, first.ref)
 })
 
 test('a changed, new or deleted file is a new plugin with that release’s number', () => {
   const { root, git, write, commit } = repository()
-  pluginOf(root, '1.0.0')
+  releaseOf(root, '1.0.0')
   write(`${plugin}/push.py`, 'send = 2\n')
   commit('Changed')
-  const second = pluginOf(root, '1.1.0')
-  assert.deepEqual([second.version, second.isNew], ['1.1.0', true])
+  const second = releaseOf(root, '1.1.0')
+  assert.deepEqual([second.plugin.version, second.isNew], ['1.1.0', true])
   write(`${plugin}/rooms.py`, 'x = 1\n')
   commit('New')
-  assert.equal(pluginOf(root, '1.2.0').version, '1.2.0')
+  assert.equal(releaseOf(root, '1.2.0').plugin.version, '1.2.0')
   git('rm', '-q', `${plugin}/rooms.py`)
   commit('Deleted')
-  assert.equal(pluginOf(root, '1.10.0').version, '1.10.0')
+  assert.equal(releaseOf(root, '1.10.0').plugin.version, '1.10.0')
   write('app.txt', 'three\n')
   commit('The app only')
-  assert.equal(pluginOf(root, '1.10.1').version, '1.10.0')
+  assert.equal(releaseOf(root, '1.10.1').plugin.version, '1.10.0')
 })
 
-test('a release that isn’t above the plugin’s number is refused, and leaves no tag', () => {
-  const { root, git } = repository()
-  assert.throws(() => pluginOf(root, '0.16.0'), /at 0\.23\.0 already.*VERSION_BUMP/s)
-  assert.throws(() => pluginOf(root, '0.23.0'), /above it/)
-  assert.equal(git('tag', '--list'), '')
+test('a release that isn’t above the plugin’s number takes the next minor above it', () => {
+  const { root, write, commit } = repository()
+  assert.equal(releaseOf(root, '0.23.0', { dryRun: true }).version, '0.24.0')
+  // The first: the apps were at 0.15 and the plugin at 0.23. 1.0.0 only comes by hand.
+  const first = releaseOf(root, '0.15.9')
+  assert.deepEqual([first.version, first.plugin.version], ['0.24.0', '0.24.0'])
+  // The same release again, after a build of it failed and something in the app was fixed.
+  write('app.txt', 'two\n')
+  commit('The app only')
+  assert.deepEqual(releaseOf(root, '0.24.0'), { version: '0.24.0', plugin: first.plugin, isNew: false })
+  // Or something in the plugin: the plugin with that number is out already.
+  write(`${plugin}/push.py`, 'send = 2\n')
+  commit('Changed')
+  assert.equal(releaseOf(root, '0.24.0', { dryRun: true }).version, '0.25.0')
+  assert.equal(releaseOf(root, '0.24.1', { dryRun: true }).version, '0.24.1')
 })
 
 test('a plugin file that stopped saying its version stops the release', () => {
   const { root, write, commit } = repository()
   write(`${plugin}/__init__.py`, 'version = "0.23.0"\n')
   commit('Renamed')
-  assert.throws(() => pluginOf(root, '1.0.0'), /__init__\.py has no version/)
+  assert.throws(() => releaseOf(root, '1.0.0'), /__init__\.py has no version/)
 })
 
 test('saying what it would be makes nothing', () => {
   const { root, git } = repository()
-  assert.deepEqual(pluginOf(root, '1.0.0', { dryRun: true }), { version: '1.0.0', ref: null, isNew: true })
+  assert.deepEqual(releaseOf(root, '1.0.0', { dryRun: true }), { version: '1.0.0', plugin: { version: '1.0.0', ref: null }, isNew: true })
   assert.equal(git('tag', '--list'), '')
 })
 

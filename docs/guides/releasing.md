@@ -105,10 +105,12 @@ take over. Their numbers are ready:
    which every build from that commit reads. Running it again for the same commit changes nothing.
 2. Build: `pnpm package` in `Desktop/`, `pnpm publish-update` in `Mobile/`. Each carries the number and the plugin's
    exact commit. The iPhone's store build isn't connected yet: `expo.version` in `Mobile/app.json` is `0.0.1`.
-3. Tag the release with `scripts/version.sh --tag`, as above, once it's out. The web image takes its plugin from the
+3. Tag the release with `scripts/version.sh --tag`, as above, once it's out, with the version in `release-numbers.json`. The web image takes its plugin from the
    plugin's tag.
 
-**The first one needs `VERSION_BUMP=major`.** The plugin is at 0.23.0 already, and the number they share has to be above it.
+**The first one will be 0.24.0,** whatever `scripts/version.sh` says: the plugin is at 0.23.0 already, and the number they
+share has to be above it. The script does that by itself. Don't use `VERSION_BUMP=major` for it: 1.0.0 waits for the
+maintainer's word.
 
 ## Uploading
 

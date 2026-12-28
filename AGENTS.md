@@ -34,7 +34,7 @@ The likely defect is a change that works where you tested and is missing elsewhe
 
 - **Never type a version, anywhere.** A release works one out from what merged and gives it to the Mac app, the
   iPhone app, the web version and the plugin (`scripts/release-numbers.mjs`). In the code they stay `0.0.0`, and a
-  build that needs its number asks `releaseNumbers()`.
+  build that needs its number asks `releaseNumbers()`. 1.0.0 comes only when the maintainer says so.
 - **The plugin never drifts from the apps.** A release's apps install that release's exact plugin and update an older
   one by themselves. So a plugin change must also work with the release before it, as an iPhone and a Mac don't
   update at the same moment, and an app must work with the plugin before its own until the update is in.

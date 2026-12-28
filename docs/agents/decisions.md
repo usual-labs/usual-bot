@@ -2912,10 +2912,12 @@ read at Hermes `2bd378ed1b`.
   none, and keeps its Update button. Whoever pins it by hand (`--ref`) gets updates too.
 - **Never backwards.** The number is compared, not the commit: a device that lags behind leaves a newer plugin alone and
   says "Newer than this app".
-- **The first shared number has to be above 0.23.0**, the plugin's when this was decided, while the apps were at 0.15: use
-  `VERSION_BUMP=major`. The script refuses less, as no app would offer such a plugin.
-- **Not on every Hermes:** `ref` and the pin are in 0.23.0 and later, but only 1.0 says what's running. Before it, Update
-  stays a button.
+- **They first meet at 0.24.0.** The plugin was at 0.23.0 when this was decided and the apps at 0.15, and no app offers a
+  plugin with a lower number than the last. So a release takes the next minor above the plugin's when its own number
+  isn't above it. 1.0.0 comes only when the maintainer says so, and they said not yet (28 December 2026).
+- **Not on every Hermes:** `ref` and the pin are in 0.23.0 and later, but only 1.0 says what's running, across every Bot
+  and routine. Before it, `/api/status` counts one gateway's replies (`active_agents`), so a restart that went by it could
+  cut off another Bot's. There Update stays a button.
 - Hermes updates plugins by itself too, but skips ours: one installed from a folder of a repository has no `.git` there.
   Its catalog would, after a review of each version by its maintainers.
 - Run for real on 28 December 2026: Hermes 1.0.6 in Docker, 0.22.0 pinned, then 0.23.0 put in by the app's own code with
