@@ -3,6 +3,7 @@ import { type PageCommandId, pageCommands } from './commands.js'
 import type { DesktopMenuChoice, DesktopMenuState } from '../../Web/shared/desktop.js'
 import { watch } from '../../Web/src/model/watch/watch.js'
 import type { PageIPC } from './fromPage.js'
+import { type GraphicsChoice, graphicsChoices } from './graphics.js'
 import { menuStateFrom, needsRebuild } from './menuState.js'
 import type { Windows } from './windows.js'
 
@@ -15,6 +16,8 @@ export interface PageChoices {
   readonly recent: readonly string[]
   choose: (page: string | null) => void
   ask: () => void
+  readonly graphics: GraphicsChoice
+  chooseGraphics: (choice: GraphicsChoice) => void
   showTrials: () => void
   showPanel: () => void
   checkForUpdate: () => void
@@ -223,6 +226,19 @@ export class MenuBar {
           {
             label: 'Load Screens From',
             submenu: [screens('This App', null), ...servers.map((address) => screens(address.replace(/^http:\/\//, ''), address)), { type: 'separator' }, { label: 'Another Server', click: pages.ask }]
+          },
+          {
+            label: 'Graphics Memory',
+            submenu: [
+              ...graphicsChoices.map((choice): MenuItemConstructorOptions => ({
+                label: { normal: 'Normal', less: 'Less', least: 'Least' }[choice],
+                type: 'radio',
+                checked: pages.graphics === choice,
+                click: () => pages.graphics !== choice && pages.chooseGraphics(choice)
+              })),
+              { type: 'separator' },
+              { label: 'Choosing One Restarts the App', enabled: false }
+            ]
           },
           { role: 'reload' },
           ...(app.isPackaged ? [] : ([{ role: 'toggleDevTools' }] satisfies MenuItemConstructorOptions[]))

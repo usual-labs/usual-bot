@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { Rect } from './bounds.js'
 import type { SavedChat } from './chatWindows.js'
+import type { GraphicsChoice } from './graphics.js'
 
 /** What the app itself remembers, beside the page's own storage: the window's place, the zoom and where the screens come from. */
 export interface DesktopSettings {
@@ -21,6 +22,8 @@ export interface DesktopSettings {
   /** Push to talk's key in other apps, and the permissions macOS was already asked for (mac/). */
   talkKey?: string | null
   asked?: string[]
+  /** View ▸ Graphics Memory (`graphics.ts`). */
+  graphics?: GraphicsChoice
   /** Settings › General › Diagnostics. Unset is on for both: while the app is an experiment, a day's log is what tells what went wrong. */
   records?: boolean
   keepsCrashes?: boolean

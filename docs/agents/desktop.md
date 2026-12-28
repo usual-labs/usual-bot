@@ -309,7 +309,9 @@ helper reads, because Electron's own `workingSetSize` leaves graphics out. Where
   though it shows little of it (split `main.tsx`, or give both one light page).
 - **The main window's page, about 150 MB, and about 130 MB of processes around it.**
 
-None of these has been tried.
+**View › Graphics Memory** is a test of the first (`graphics.ts`): 256 MB or 162 for each page in place of Chromium's own. It
+restarts the app, whose log says which in `start.ready`. Nobody has compared them yet; the winner becomes the
+only behaviour and the menu goes. The other two haven't been tried.
 
 `pnpm smoke` runs the app in demo mode with its window hidden: it lists the demo's Bots, opens a
 chat, reaches its server and sockets with the secret, its server refuses requests, sockets and the

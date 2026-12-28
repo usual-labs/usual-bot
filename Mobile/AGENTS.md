@@ -46,6 +46,7 @@ moving over from today's app.
 - **Sign-ins are in the Keychain; the offline copy is in Caches**, so neither is backed up.
 - **Updates come from our own Worker, signed**, not from Expo's service: no account, no price per
   user, and only the key's owner can change the app.
+- **The app only works upright**, unlike today's, which turns with the iPhone: the maintainer's choice.
 - **It has its own bundle ID** (`labs.usual.UsualBot.trial`), so it installs beside Usual Bot.
 - **`ios/` isn't committed.** `expo prebuild` makes it from `app.json`.
 - **An answer typed on a notification is kept on the phone before anything is sent** (`answers.ts`), in
@@ -163,4 +164,5 @@ Built and tested without a phone, and not yet used on one: calls with the phone 
 restart, the share sheet with a large video (it has 120 MB), the camera and code scanner, making a video smaller, a hardware keyboard, light
 mode, VoiceOver, large text, logging to Health, and real push: Apple answers `TopicDisallowed` for the
 trial's bundle ID. The team's key covers every topic by Apple's own page, yet only today's app gets past it: the
-team's other apps are refused like made-up names. The trial needs a key made for it.
+team's other apps are refused like made-up names. The trial needs a key made for it: a topic-specific
+one, which Apple offers only for a single environment (Sandbox, for a build signed here).

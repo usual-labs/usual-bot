@@ -6,9 +6,12 @@ import { batteryOf, lowPowerOf, sampleFields } from './samples.js'
 
 /**
  * What the main process sees of the trials: starting up, the windows, the Mac's power, crashes and
- * a sample of memory, processor and battery every ten seconds.
+ * a sample of memory, processor and battery every ten seconds, and every two at first.
  */
 const sampleMs = 10_000
+/** Closer together at first: View ▸ Graphics Memory is compared in the minutes after a restart, and a peak can last less than ten seconds. */
+const firstSampleMs = 2_000
+const firstMs = 180_000
 
 /** Milliseconds since the app's process started, not since this file loaded. */
 export const sinceLaunch = () => Math.round(performance.now())
@@ -93,7 +96,7 @@ export function watchPower() {
 const run = (args: string[]) =>
   new Promise<string>((resolve) => execFile('/usr/bin/pmset', args, { timeout: 3_000 }, (error, text) => resolve(error ? '' : text)))
 
-/** A `sample` now and every ten seconds, with what `footprints` says each process takes. Returns the way to stop. */
+/** A `sample` now and again as above, with what `footprints` says each process takes. Returns the way to stop. */
 export function startSamples(footprints: (pids: number[]) => Promise<ReadonlyMap<number, number>>): () => void {
   let going = false
   const sample = async () => {
@@ -113,7 +116,11 @@ export function startSamples(footprints: (pids: number[]) => Promise<ReadonlyMap
       going = false
     }
   }
-  void sample()
-  const timer = setInterval(() => void sample(), sampleMs)
-  return () => clearInterval(timer)
+  let timer: ReturnType<typeof setTimeout>
+  const next = () => {
+    void sample()
+    timer = setTimeout(next, sinceLaunch() < firstMs ? firstSampleMs : sampleMs)
+  }
+  next()
+  return () => clearTimeout(timer)
 }
