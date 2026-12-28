@@ -15,8 +15,8 @@ let package = Package(
         .binaryTarget(
             name: "TailscaleKit",
             url:
-                "https://github.com/usual-labs/tailscalekit-build/releases/download/libtailscale-ac7ed43/TailscaleKit.xcframework.zip",
-            checksum: "1c308de0376ca9ad96e9eed4a58831ec450d6d7c6c0b6572ce90a250cb71e7cb"),
+                "https://github.com/usual-labs/tailscalekit-build/releases/download/libtailscale-6e39932/TailscaleKit.xcframework.zip",
+            checksum: "5ae79d92ee2816fab665f62186dc07d7947d013cc85c109e4640eaaaf9db55af"),
         .target(name: "Tailnet", dependencies: [.target(name: "TailscaleKit", condition: .when(platforms: [.iOS]))]),
     ]
 )

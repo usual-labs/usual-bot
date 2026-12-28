@@ -791,6 +791,10 @@ recommendation → prevention and status. Once fixed, keep only the trap and how
   (Tailscale Serve). A Webapp that answers on its IP but whose `webapp.public_url` names another
   address may refuse that sign-in; type the public address instead. The rows can't show a Bot count
   as the design did: `/api/status` lists no profiles before sign-in.
+- **A gateway named by an ordinary host name looks it up with the tailnet's DNS first** (Tailscale
+  1.106.3, `tsnet/dns_lookup.go`; source finding, unverified live). A 100.x address or MagicDNS name
+  is answered locally as before. If the tailnet sets DNS servers and they fail, the lookup fails:
+  it doesn't fall back to the phone's DNS.
 
 ## Crash reports
 
