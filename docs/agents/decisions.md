@@ -2881,7 +2881,7 @@ read at Hermes `2bd378ed1b`.
   any rule that takes words out.
 - **Built-in Tailscale closes before the app sleeps:** every stop for the background holds the
   app's own background time (`BackgroundTime`) until the node's `close()` returns or iOS's expiry,
-  so iOS doesn't freeze a shutdown halfway. Tailscale 1.104.1 watches a shutdown, and every
+  so iOS doesn't freeze a shutdown halfway. Tailscale 1.106.3 watches a shutdown, and every
   LocalAPI call and control update, for a lock held 30 s once it has run 5 s, and aborts the app
   ("ipnlocal: watchdog timeout"); a frozen shutdown resumed with dead sockets is the suspected way
   in, not proven.
