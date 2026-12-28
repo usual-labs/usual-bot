@@ -2,10 +2,10 @@
  * Settings › Privacy's app lock, in the Mac app. Turning it off asks first; turning it on doesn't, as
  * the next lock asks anyway. A browser has nothing to ask with, so it has no such page.
  */
-import type { DesktopLockDelay } from '@shared/desktopTrials'
+import type { DesktopLockDelay } from '@shared/desktopMac'
 import { SettingsPicker, SettingsSection, SettingsToggle } from '@/features/settings/parts'
 import { appLock } from '@/lib/appLock'
-import { desktopTrials } from '@/lib/desktop'
+import { desktopMac } from '@/lib/desktop'
 import { useModel } from '@/model/observable'
 
 const delays: Array<{ value: DesktopLockDelay; label: string }> = [
@@ -18,7 +18,7 @@ const delays: Array<{ value: DesktopLockDelay; label: string }> = [
 export function PrivacySettings() {
   const { state } = useModel(appLock)
   if (!state) return null
-  const change = desktopTrials?.lock?.change
+  const change = desktopMac?.lock?.change
   return (
     <SettingsSection
       title="App Lock"

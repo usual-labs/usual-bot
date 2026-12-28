@@ -1,6 +1,6 @@
 /**
  * What iOS says about a crash, kept on this phone and offered to you once. iOS hands its reports to Swift,
- * which leaves them beside the log (`modules/trial-watch`). Only what's listed here is kept of one, so what
+ * which leaves them beside the log (`modules/phone-log`). Only what's listed here is kept of one, so what
  * Apple adds later stays out, even when it would have been harmless.
  */
 import * as Crypto from 'expo-crypto'
@@ -8,7 +8,7 @@ import { Directory, File, Paths } from 'expo-file-system'
 import { local } from '@/lib/storage'
 import { Observable } from '@/model/observable'
 import { safeWords, watch } from '@/model/watch/watch'
-import { native } from '../../modules/trial-watch'
+import { native } from '../../modules/phone-log'
 
 const keptDays = 30
 const keptCount = 5
@@ -127,7 +127,7 @@ class CrashReports extends Observable {
         new File(keptFolder(), name).write(text)
         known.add(name)
       }
-      // What it said of the crash is kept now, or not wanted. Freezes stay, for the trial.
+      // What it said of the crash is kept now, or not wanted. Freezes stay, for an export.
       const { crashDiagnostics: _, ...rest } = payload
       if (Object.values(rest).some(Array.isArray)) raw.write(JSON.stringify(rest))
       else raw.delete()

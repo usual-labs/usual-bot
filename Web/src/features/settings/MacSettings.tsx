@@ -2,13 +2,13 @@
  * Settings › General's Mac parts, in the Mac app only. Opening at login, and the key that opens Quick
  * Message in any app, which you record by pressing it.
  */
-import type { DesktopExtras, DesktopQuickKey, DesktopQuickKeyChange } from '@shared/desktopTrials'
+import type { DesktopExtras, DesktopQuickKey, DesktopQuickKeyChange } from '@shared/desktopMac'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
 import { Button } from '@/components/ui/button'
 import { SettingsActions, SettingsNote, SettingsRow, SettingsSection, SettingsToggle } from '@/features/settings/parts'
 import { shortcutFrom } from '@/features/settings/shortcutRecorder'
-import { desktopTrials } from '@/lib/desktop'
+import { desktopMac } from '@/lib/desktop'
 import { cn } from '@/lib/utils'
 
 export function MacSettings() {
@@ -31,7 +31,7 @@ function useLook(look: () => void) {
 
 function LoginSection() {
   const [extras, setExtras] = useState<DesktopExtras | null>(null)
-  useLook(useCallback(() => void desktopTrials?.extras().then(setExtras), []))
+  useLook(useCallback(() => void desktopMac?.extras().then(setExtras), []))
   if (!extras) return null
   return (
     <SettingsSection title="Mac" footer="Usual Bot stays in the menu bar after you close its window.">
@@ -39,11 +39,11 @@ function LoginSection() {
         label="Launch at login"
         checked={extras.opensAtLogin || extras.loginNeedsApproval}
         disabled={!extras.packaged}
-        onChange={(on) => void desktopTrials?.setOpensAtLogin(on).then(setExtras)}
+        onChange={(on) => void desktopMac?.setOpensAtLogin(on).then(setExtras)}
       />
       {extras.loginNeedsApproval && (
         <SettingsActions>
-          <Button type="button" size="sm" variant="outline" onClick={() => desktopTrials?.showLoginItems?.()}>
+          <Button type="button" size="sm" variant="outline" onClick={() => desktopMac?.showLoginItems?.()}>
             Approve in Login Items
           </Button>
         </SettingsActions>
@@ -53,7 +53,7 @@ function LoginSection() {
 }
 
 export function QuickMessageSection() {
-  const quickKey = desktopTrials?.quickKey
+  const quickKey = desktopMac?.quickKey
   const [state, setState] = useState<DesktopQuickKey | null>(null)
   /** Said here before the app is asked: a press that can't be a shortcut. */
   const [problem, setProblem] = useState<string | null>(null)

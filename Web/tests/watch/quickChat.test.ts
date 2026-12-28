@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { FromMain, PanelAnswer, PanelSending } from '@/features/trials/desk'
-import { QuickChat, readiness } from '@/features/trials/quickChat'
+import type { FromMain, PanelAnswer, PanelSending } from '@/features/desk/desk'
+import { QuickChat, readiness } from '@/features/desk/quickChat'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'

@@ -208,7 +208,6 @@ export class NotificationCenter extends Observable {
   // MARK: - Alerts (`heard`, `clear`)
 
   private async heard(gatewayId: string, contact: Contact, alert: AgentAlert) {
-    if (this.home.hears?.(gatewayId, contact.id) === false) return
     const model = this.model?.id === gatewayId ? this.model : null
     // A reply in the chat in front of you, even once you've stepped away: no alert or sound.
     if (alert.kind === 'message' && model?.isPageVisible && model.isFocused && model.visibleContactId === contact.id) return
@@ -221,7 +220,7 @@ export class NotificationCenter extends Observable {
       notifies: this.choices.notifies(gatewayId),
       muted: !allows(alert.kind === 'needsYou'),
       heldBack: alert.isComputerAsk === true && !allows(false),
-      pushActive: this.home.isPushed?.(gatewayId, contact.id) === true,
+      pushActive: this.home.isPushed?.(gatewayId) === true,
       pageVisible: this.home.isInFront(),
       canNotify: this.canNotify()
     })

@@ -3,8 +3,8 @@
  * name says so, which it keeps through a reload. In the Mac app a Bot's computer and its browser have
  * windows of their own too; a browser shows them over the page.
  */
-import type { DesktopOwnWindow } from '@shared/desktopTrials'
-import { desktopTrials } from '@/lib/desktop'
+import type { DesktopOwnWindow } from '@shared/desktopMac'
+import { desktopMac } from '@/lib/desktop'
 
 /** What a chat's browser window is called, so opening the chat again finds it. */
 export const ownWindowName = (path: string) => `usualbot-chat:${path}`
@@ -14,7 +14,7 @@ const kinds: readonly string[] = ['chat', 'computer', 'browser'] satisfies Deskt
 /** What this window is for, when it isn't a main one. */
 export function ownWindowKind(): DesktopOwnWindow | null {
   if (typeof window === 'undefined') return null
-  if (desktopTrials) return kinds.includes(desktopTrials.window) ? (desktopTrials.window as DesktopOwnWindow) : null
+  if (desktopMac) return kinds.includes(desktopMac.window) ? (desktopMac.window as DesktopOwnWindow) : null
   return window.name.startsWith('usualbot-chat:') ? 'chat' : null
 }
 

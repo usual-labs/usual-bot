@@ -1,8 +1,7 @@
 import { join } from 'node:path'
 import { app, Menu, type MenuItemConstructorOptions, nativeImage, Tray } from 'electron'
-import type { DesktopGlance, DesktopWaitingAnswer, DesktopWaitingRow } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopGlance, DesktopWaitingAnswer, DesktopWaitingRow } from '../../../Web/shared/desktopMac.js'
 import { watch } from '../../../Web/src/model/watch/watch.js'
-import { markKey, type RunningTrial } from '../trials/desk.js'
 import { waitingItems } from './glance.js'
 
 export interface MenuBarState {
@@ -11,7 +10,6 @@ export interface MenuBarState {
   /** The ⌥Space panel's key, and push to talk's line, when there is one. */
   panelKey: string | null
   talk: string | null
-  trial: RunningTrial | null
 }
 
 export interface MenuBarActions {
@@ -22,7 +20,6 @@ export interface MenuBarActions {
   showApp: () => void
   showSettings: () => void
   reportProblem: () => void
-  mark: () => void
 }
 
 /**
@@ -46,7 +43,7 @@ export class MenuBarItem {
     const key = JSON.stringify(state)
     if (key === this.last) return
     this.last = key
-    const { glance, trial, actions } = { ...state, actions: this.actions }
+    const { glance, actions } = { ...state, actions: this.actions }
     const count = glance.signedIn ? glance.waiting.length : 0
     this.tray.setTitle(count > 0 ? ` ${count}` : '')
     this.tray.setToolTip(count > 0 ? `Usual Bot, ${count} waiting on you` : 'Usual Bot')
@@ -60,7 +57,6 @@ export class MenuBarItem {
     const template: MenuItemConstructorOptions[] = [
       ...waiting,
       ...(waiting.length > 0 ? ([{ type: 'separator' }] satisfies MenuItemConstructorOptions[]) : []),
-      ...(trial ? ([line(`Trial ${trial.number}: ${trial.title}`), { label: `Mark This Moment (${markKey.label})`, click: actions.mark }, { type: 'separator' }] satisfies MenuItemConstructorOptions[]) : []),
       { label: state.panelKey ? `Quick Message (${state.panelKey})` : 'Quick Message', click: actions.showPanel },
       ...(state.talk ? [line(state.talk)] : []),
       { label: 'Open Usual Bot', click: actions.showApp },

@@ -151,7 +151,7 @@ struct AskBotIntent: AppIntent {
 
 struct OpenChatIntent: AppIntent {
   static let title: LocalizedStringResource = "Open a Chat"
-  static let description = IntentDescription("Opens a Bot’s chat or a room in Usual Bot Trial.")
+  static let description = IntentDescription("Opens a Bot’s chat or a room in Usual Bot.")
   static let supportedModes: IntentModes = .foreground(.immediate)
 
   @Parameter(title: "Chat") var chat: ChatEntity
@@ -160,7 +160,7 @@ struct OpenChatIntent: AppIntent {
 
   @MainActor
   func perform() async throws -> some IntentResult {
-    var link = URLComponents(string: "usualbottrial://chat")!
+    var link = URLComponents(string: "labs.usual.UsualBot://chat")!
     link.queryItems = chat.fields.map { URLQueryItem(name: $0.key, value: $0.value) }
     await UIApplication.shared.open(link.url!)
     return .result()
@@ -200,19 +200,21 @@ struct RunRoutineIntent: AppIntent {
   }
 }
 
-/// For the Action button or a tap on the back: something's wrong now, whatever is on screen.
-struct MarkMomentIntent: AppIntent {
-  static let title: LocalizedStringResource = "Mark This Moment"
-  static let description = IntentDescription("Notes in the trial’s log that something was wrong just now.")
+/// Notes in Settings › Diagnostics that this moment felt slow, with what's on screen. Runs without
+/// bringing anything forward, so Back Tap or the Action button marks the screen you're on.
+struct MarkSlowMomentIntent: AppIntent {
+  static let title: LocalizedStringResource = "Mark a Slow Moment"
+  static let description = IntentDescription("Notes in Usual Bot's diagnostics that this moment felt slow. Needs Record diagnostics on.")
   static let supportedModes: IntentModes = .background
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
-    _ = try await AppCode.shared.run("mark", within: 10)
-    return .result(dialog: "Marked.")
+    let marked = try await AppCode.shared.run("mark", within: 10)["marked"] as? String
+    guard marked == "true" else { return .result(dialog: "Turn on Record diagnostics in Usual Bot's Settings first.") }
+    return .result(dialog: "Slow moment marked.")
   }
 }
 
-struct TrialShortcuts: AppShortcutsProvider {
+struct UsualBotShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
     AppShortcut(
       intent: MessageBotIntent(),
@@ -234,16 +236,16 @@ struct TrialShortcuts: AppShortcutsProvider {
       intent: RunRoutineIntent(), phrases: ["Run a routine in \(.applicationName)"], shortTitle: "Run a Routine",
       systemImageName: "clock.arrow.circlepath")
     AppShortcut(
-      intent: MarkMomentIntent(), phrases: ["Mark this moment in \(.applicationName)"], shortTitle: "Mark This Moment",
-      systemImageName: "flag")
+      intent: MarkSlowMomentIntent(), phrases: ["Mark a slow moment in \(.applicationName)"],
+      shortTitle: "Mark Slow Moment", systemImageName: "gauge.with.needle")
   }
 }
 
 /// Found by its name (`ShareBoxModule`): a module can't see the app's own code.
-@objc(TrialShortcutNames)
-final class TrialShortcutNames: NSObject {
+@objc(UsualBotShortcutNames)
+final class UsualBotShortcutNames: NSObject {
   /// The Bots changed, so Siri should learn their names.
-  @objc static func refresh() { TrialShortcuts.updateAppShortcutParameters() }
+  @objc static func refresh() { UsualBotShortcuts.updateAppShortcutParameters() }
 }
 
 struct Refusal: Error, CustomLocalizedStringResourceConvertible {

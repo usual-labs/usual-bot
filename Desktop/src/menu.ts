@@ -15,7 +15,6 @@ export interface PageChoices {
   readonly recent: readonly string[]
   choose: (page: string | null) => void
   ask: () => void
-  showTrials: () => void
   showPanel: () => void
   checkForUpdate: () => void
   /** While the app draws without the graphics chip after crashes (`graphics.ts`): the way back. */
@@ -222,12 +221,17 @@ export class MenuBar {
           { type: 'separator' },
           { role: 'togglefullscreen' },
           { type: 'separator' },
-          {
-            label: 'Load Screens From',
-            submenu: [screens('This App', null), ...servers.map((address) => screens(address.replace(/^http:\/\//, ''), address)), { type: 'separator' }, { label: 'Another Server', click: pages.ask }]
-          },
           { role: 'reload' },
-          ...(app.isPackaged ? [] : ([{ role: 'toggleDevTools' }] satisfies MenuItemConstructorOptions[]))
+          // While developing: the screens as they're written, from `pnpm live`'s server.
+          ...(app.isPackaged
+            ? []
+            : ([
+                {
+                  label: 'Load Screens From',
+                  submenu: [screens('This App', null), ...servers.map((address) => screens(address.replace(/^http:\/\//, ''), address)), { type: 'separator' }, { label: 'Another Server', click: pages.ask }]
+                },
+                { role: 'toggleDevTools' }
+              ] satisfies MenuItemConstructorOptions[]))
         ]
       },
       {
@@ -267,9 +271,7 @@ export class MenuBar {
           { type: 'separator' },
           page('markSlowMoment'),
           page('reportProblem'),
-          ...(pages.restartWithGraphics ? [{ label: 'Restart with Graphics Acceleration', click: pages.restartWithGraphics }] : []),
-          { type: 'separator' },
-          { label: 'Trials', click: pages.showTrials }
+          ...(pages.restartWithGraphics ? [{ label: 'Restart with Graphics Acceleration', click: pages.restartWithGraphics }] : [])
         ]
       }
     ]

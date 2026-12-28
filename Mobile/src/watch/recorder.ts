@@ -1,12 +1,12 @@
 /**
- * Sends the trials' log (`Web/src/model/watch`) to its file on the phone, which Swift writes
- * (`modules/trial-watch`), and lets the trials measure what Swift noted by itself. Started before
+ * Sends the log (`Web/src/model/watch`) to its file on the phone, which Swift writes while you record
+ * diagnostics (`modules/phone-log`), and tells the rest of the app what Swift noted by itself. Started before
  * anything else, so a failure while the app starts is in it too.
  */
 import { AppState } from 'react-native'
 import { lineText, onWatch, safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { onTrace } from '@/model/report/trace'
-import { native } from '../../modules/trial-watch'
+import { native } from '../../modules/phone-log'
 import { tailscale } from '../phone/tailnet'
 
 const beatMs = 500

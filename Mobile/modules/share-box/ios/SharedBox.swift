@@ -1,8 +1,7 @@
 import Foundation
-import Security
 
-// What the app and its share sheet have in common, in a Keychain group: an App Group would need its own
-// App ID. In both targets, so nothing here may use Expo (`plugins/native.js` adds it to the extension).
+// What the app and its share sheet have in common, in their App Group's folder. In both targets, so
+// nothing here may use Expo (`plugins/native.js` adds it to the extension).
 
 public struct SharedBot: Codable, Hashable, Sendable {
   public let gateway: String
@@ -16,12 +15,8 @@ public struct SharedBot: Codable, Hashable, Sendable {
 public struct SharedItem: Codable, Sendable {
   public struct File: Codable, Sendable {
     public let name: String
-    public let bytes: Int
 
-    public init(name: String, bytes: Int) {
-      self.name = name
-      self.bytes = bytes
-    }
+    public init(name: String) { self.name = name }
   }
 
   public let id: String
@@ -54,102 +49,70 @@ public struct SharedItem: Codable, Sendable {
 
 /// The Bots to offer in the share sheet and to Siri, as the app last knew them.
 public enum SharedBots {
+  private static var file: URL? { SharedFolder.root?.appending(path: "Shared/bots.json") }
+
   public static func read() -> [SharedBot] {
-    SharedKeychain.read("bots").flatMap { try? JSONDecoder().decode([SharedBot].self, from: $0) } ?? []
+    file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([SharedBot].self, from: $0) } ?? []
   }
 
   /// `false` when they're the same as before.
   public static func write(_ bots: [SharedBot]) -> Bool {
-    guard bots != read(), let data = try? JSONEncoder().encode(bots) else { return false }
-    return SharedKeychain.write("bots", data)
+    guard let file, bots != read(), let data = try? JSONEncoder().encode(bots) else { return false }
+    return (try? SharedFolder.write(data, to: file)) != nil
   }
 }
 
+/// Each in a folder of its own: its files, then `item.json`, so one that's half written isn't there yet.
 public enum SharedItems {
-  /// `false` when the Keychain wouldn't take it all; nothing is left behind then.
-  public static func put(_ item: SharedItem, files: [Data]) -> Bool {
-    for (index, data) in files.enumerated() where !SharedKeychain.write("file.\(item.id).\(index)", data) {
-      drop(item)
-      return false
+  private static var folder: URL? { SharedFolder.root?.appending(path: "Shared/Items", directoryHint: .isDirectory) }
+  private static func place(_ index: Int, in folder: URL) -> URL { folder.appending(path: "file-\(index)") }
+
+  /// Moves `files` in. Nothing is left behind when it can't take them all.
+  public static func put(_ item: SharedItem, files: [URL]) throws {
+    guard let folder = folder?.appending(path: item.id, directoryHint: .isDirectory) else { throw CocoaError(.fileWriteNoPermission) }
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      for (index, file) in files.enumerated() {
+        try FileManager.default.moveItem(at: file, to: place(index, in: folder))
+        try? FileManager.default.setAttributes(
+          [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: place(index, in: folder).path)
+      }
+      try SharedFolder.write(JSONEncoder().encode(item), to: folder.appending(path: "item.json"))
+    } catch {
+      try? FileManager.default.removeItem(at: folder)
+      throw error
     }
-    guard let data = try? JSONEncoder().encode(item), SharedKeychain.write("item.\(item.id)", data) else {
-      drop(item)
-      return false
-    }
-    return true
   }
 
   public static func all() -> [SharedItem] {
-    SharedKeychain.accounts().filter { $0.hasPrefix("item.") }
-      .compactMap { SharedKeychain.read($0).flatMap { try? JSONDecoder().decode(SharedItem.self, from: $0) } }
+    guard let folder, let folders = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return [] }
+    return folders.compactMap { try? JSONDecoder().decode(SharedItem.self, from: Data(contentsOf: $0.appending(path: "item.json"))) }
       .sorted { $0.sent < $1.sent }
   }
 
-  public static func file(_ index: Int, of item: SharedItem) -> Data? { SharedKeychain.read("file.\(item.id).\(index)") }
+  /// Hands a file over: it's gone from here.
+  public static func move(_ index: Int, of item: SharedItem, to file: URL) throws {
+    guard let folder else { return }
+    try FileManager.default.moveItem(at: place(index, in: folder.appending(path: item.id)), to: file)
+  }
 
   public static func drop(_ item: SharedItem) {
-    for index in item.files.indices { SharedKeychain.delete("file.\(item.id).\(index)") }
-    SharedKeychain.delete("item.\(item.id)")
+    if let folder { try? FileManager.default.removeItem(at: folder.appending(path: item.id)) }
   }
 }
 
-public enum SharedKeychain {
-  private static let service = "Usual Bot Trial share"
+public enum SharedFolder {
+  /// The App Group's, which every target's Info.plist names.
+  public static let root: URL? = (Bundle.main.object(forInfoDictionaryKey: "UsualShareGroup") as? String)
+    .flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
 
-  /// The team's, which only the signature knows: read off an item of this process's own.
-  private static let group: String? = {
-    let probe: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "Usual Bot Trial team", kSecAttrAccount as String: "team",
-    ]
-    var found: CFTypeRef?
-    var query = probe
-    query[kSecReturnAttributes as String] = true
-    var status = SecItemCopyMatching(query as CFDictionary, &found)
-    if status == errSecItemNotFound {
-      query[kSecValueData as String] = Data()
-      query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-      status = SecItemAdd(query as CFDictionary, &found)
-    }
-    guard status == errSecSuccess, let own = (found as? [String: Any])?[kSecAttrAccessGroup as String] as? String,
-      let team = own.split(separator: ".").first
-    else { return nil }
-    return "\(team).labs.usual.UsualBot.trial.shared"
-  }()
-
-  private static func query(_ account: String?) -> [String: Any]? {
-    guard let group else { return nil }
-    var query: [String: Any] = [
-      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccessGroup as String: group,
-    ]
-    if let account { query[kSecAttrAccount as String] = account }
-    return query
-  }
-
-  static func read(_ account: String) -> Data? {
-    guard var query = query(account) else { return nil }
-    query[kSecReturnData as String] = true
-    var found: CFTypeRef?
-    return SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess ? found as? Data : nil
-  }
-
-  static func write(_ account: String, _ data: Data) -> Bool {
-    guard var query = query(account) else { return false }
-    SecItemDelete(query as CFDictionary)
-    query[kSecValueData as String] = data
-    query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-    return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
-  }
-
-  static func delete(_ account: String) {
-    if let query = query(account) { SecItemDelete(query as CFDictionary) }
-  }
-
-  static func accounts() -> [String] {
-    guard var query = query(nil) else { return [] }
-    query[kSecReturnAttributes as String] = true
-    query[kSecMatchLimit as String] = kSecMatchLimitAll
-    var found: CFTypeRef?
-    guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess else { return [] }
-    return (found as? [[String: Any]] ?? []).compactMap { $0[kSecAttrAccount as String] as? String }
+  /// Whole or not at all, readable once the phone has been unlocked since it started, and in no backup.
+  public static func write(_ data: Data, to file: URL) throws {
+    var folder = file.deletingLastPathComponent()
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try? folder.setResourceValues(values)
+    try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
   }
 }

@@ -1,5 +1,5 @@
 /**
- * How the chats behave on screen, for the trials' log: how long one takes to show, whether its
+ * How the chats behave on screen, for the app's log: how long one takes to show, whether its
  * messages move by themselves, and how smooth a scroll was. It looks at the page from outside, so
  * nothing in the chat's own code knows about it.
  */

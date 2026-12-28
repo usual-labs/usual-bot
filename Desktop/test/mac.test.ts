@@ -10,7 +10,6 @@ import { HoldTimer } from '../src/mac/holdTimer.js'
 import { prepareAsks, takeAsks, writeAnswer } from '../src/mac/asks.js'
 import { rosterFrom, writePictures } from '../src/mac/roster.js'
 import { LinkQueue, openedLink, takeIncoming } from '../src/mac/incoming.js'
-import { RunsFile } from '../src/trials/runsFile.js'
 
 describe('the helper’s lines', () => {
   it('are read whole, however they arrive', () => {
@@ -153,23 +152,6 @@ describe('what packaging wrote into the app', () => {
     })
     assert.deepEqual(bundledFrom('{"group":"../x","feed":"http://hermes.example.com/feed.json"}'), { group: null, feed: null, demo: false })
     assert.equal(bundledFrom('{"feed":"http://127.0.0.1:8791/feed.json"}').feed, 'http://127.0.0.1:8791/feed.json')
-  })
-})
-
-describe('the trials’ file', () => {
-  it('keeps a list, and never something else over it', () => {
-    const root = mkdtempSync(join(tmpdir(), 'usual-bot-runs-'))
-    try {
-      const file = new RunsFile(join(root, 'in', 'trials.json'))
-      assert.equal(file.read(), null)
-      assert.ok(file.write('[{"key":"a"}]'))
-      assert.ok(!file.write('{"not":"a list"}'))
-      assert.ok(!file.write('[1'))
-      assert.ok(!file.write(3))
-      assert.equal(file.read(), '[{"key":"a"}]')
-    } finally {
-      rmSync(root, { recursive: true, force: true })
-    }
   })
 })
 

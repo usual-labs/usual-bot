@@ -1,6 +1,6 @@
 /**
  * What the chat logic asks of the page it runs in: is it showing, are you at it, has it a network.
- * The iPhone trial has no page and answers the same from iOS (`Mobile/src/phone/page.ts`), so the
+ * The iPhone app has no page and answers the same from iOS (`Mobile/src/phone/page.ts`), so the
  * logic in `src/model` and `src/gateway` asks here rather than reading `document` or `navigator`.
  */
 const hasDocument = typeof document !== 'undefined'

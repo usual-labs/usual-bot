@@ -1,7 +1,7 @@
 {
   "name": "usual-bot-desktop",
   "productName": "Usual Bot Desktop",
-  "description": "Usual Bot for the web in a Mac window: an experiment.",
+  "description": "Usual Bot for Mac, in Electron.",
   "private": true,
   "version": "0.0.0",
   "type": "module",

@@ -93,7 +93,7 @@ moving over from today's app.
 - **Turning on the first thing a Bot may use tells its chat** (`access.ts`, `reload.mcp`): Hermes fixes a
   chat's tools when it starts, so the Bot would go looking on its own computer instead. The next reply
   costs more, because the whole conversation is read again, and the page says so.
-- **Everything is logged** (`Web/src/model/watch`, `modules/trial-watch`): names of events, times,
+- **Everything is logged** (`Web/src/model/watch`, `modules/phone-log`): names of events, times,
   counts and codes, in `Documents/Log`, never what was said, a name or an address. Swift notes by posting
   `UsualWatch`. A trial (`Documents/trials.json`) sums up what was measured while it ran.
 - **The move is rehearsed with data today's own code wrote** (`src/moving/madeUp.json`), in the places

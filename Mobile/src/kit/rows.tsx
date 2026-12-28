@@ -7,7 +7,7 @@ import { useTheme } from '../theme'
 import { Menu, type MenuEntry } from './Menu'
 import { type Icon, symbolOf } from './symbols'
 
-/** How far down pages open: only `trials/look.ts` moves it, to see a page that's scrolled. */
+/** How far down pages open: only `demo/look.ts` moves it, to see a page that's scrolled. */
 export const pagesOpen: { at?: { x: number; y: number } } = {}
 
 export function PageScroll({ children, ref, ...props }: ScrollViewProps & { ref?: Ref<ScrollView> }) {

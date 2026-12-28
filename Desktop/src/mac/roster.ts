@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import type { DesktopPictures, DesktopRoster } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopPictures, DesktopRoster } from '../../../Web/shared/desktopMac.js'
 import { writeWhole } from './asks.js'
 
 const most = 500

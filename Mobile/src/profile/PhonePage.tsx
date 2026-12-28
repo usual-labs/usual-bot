@@ -10,7 +10,7 @@ import { useBot } from './useBot'
 
 const readsNote = 'What the Bot reads goes into the chat and to its model provider.'
 
-const sections: Array<{ title: string; footer?: string; items: Array<{ key: keyof Choices; label: string; detail?: string; ask: (name: string) => string; note: string }> }> = [
+const sections: Array<{ title: string; footer?: string; items: Array<{ key: Exclude<keyof Choices, 'calendars'>; label: string; detail?: string; ask: (name: string) => string; note: string }> }> = [
   {
     title: 'Calendar',
     items: [
@@ -84,7 +84,7 @@ export function PhonePage({ gateway, id }: { gateway: GatewayModel; id: string }
         </Group>
       )}
       {sections.map(({ title, footer, items }) => (
-        <Group key={title} title={title} footer={footer}>
+        <Group key={title} title={title} footer={title === 'Calendar' && choices?.calendars ? 'Only the calendars you chose before. Turn these off and on again to share them all.' : footer}>
           {items.map((item) => (
             <Toggle key={item.key} label={item.label} detail={item.detail} isOn={choices?.[item.key] === true} disabled={access.saving.has(profile)} onChange={(isOn) => void change(item, isOn)} />
           ))}

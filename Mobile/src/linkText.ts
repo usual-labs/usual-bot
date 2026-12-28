@@ -5,8 +5,9 @@
 import * as Crypto from 'expo-crypto'
 import { linkedMessage, type MessageRef } from '@/model/links/messageRef'
 
-/** The scheme iOS gives this app. */
-export const scheme = 'usualbottrial'
+/** As the links people have already. The app's own (Shortcuts, the share sheet) use its bundle ID, which no other app can take. */
+export const scheme = 'usualbot'
+const ownScheme = 'labs.usual.usualbot'
 
 export type AppLink =
   | { kind: 'chat'; chat: string; text: string | null; gateway: string | null; message: MessageRef | null; name: string | null }
@@ -25,7 +26,7 @@ export function readLink(link: string): AppLink | null {
   } catch {
     return null
   }
-  if (url.protocol !== `${scheme}:` && url.protocol !== 'usualbot:') return null
+  if (![`${scheme}:`, `${ownScheme}:`].includes(url.protocol.toLowerCase())) return null
   const { searchParams: query } = url
   switch (url.hostname.toLowerCase()) {
     case 'share':

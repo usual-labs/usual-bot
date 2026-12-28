@@ -3,8 +3,8 @@ import { jumped, scrollFrames } from '@/model/watch/chatWatch'
 import { sendLog } from '@/model/watch/deviceLog'
 import { lateBeat, requestShape } from '@/model/watch/pageWatch'
 import { underrunMs } from '@/model/watch/voiceWatch'
-import { onWatch, watch } from '@/model/watch/watch'
-import type { DesktopLogLine } from '@shared/desktopTrials'
+import { watch } from '@/model/watch/watch'
+import type { DesktopLogLine } from '@shared/desktopMac'
 
 describe('the page’s own lines', () => {
   it('call a late beat late only while the page shows, and a sleep a pause', () => {
@@ -48,26 +48,18 @@ describe('the page’s own lines', () => {
 })
 
 describe('the page’s log', () => {
-  it('goes to the app in batches, and the app’s own lines don’t go round', () => {
+  it('goes to the app in batches', () => {
     vi.useFakeTimers()
     const sent: DesktopLogLine[][] = []
-    let fromApp: (lines: DesktopLogLine[]) => void = () => undefined
-    const stop = sendLog({ window: 'main', log: (lines) => void sent.push(lines), onLines: (handler) => ((fromApp = handler), () => undefined) })
-    const heard: string[] = []
-    const stopHearing = onWatch((line) => heard.push(line.event))
+    const stop = sendLog({ log: (lines) => void sent.push(lines) })
     watch('chat.shown', { ms: 120 })
     watch('scroll.done')
     expect(sent).toEqual([])
     vi.advanceTimersByTime(600)
     expect(sent.map((lines) => lines.map((line) => line.event))).toEqual([['chat.shown', 'scroll.done']])
-    fromApp([{ at: 5, event: 'sample', fields: { memory_mb: 300 } }])
-    vi.advanceTimersByTime(600)
-    expect(heard).toEqual(['chat.shown', 'scroll.done', 'sample'])
-    expect(sent).toHaveLength(1)
     // A failure doesn't wait: the page may be about to go.
     watch('problem.error', { words: 'x' })
     expect(sent).toHaveLength(2)
-    stopHearing()
     stop()
     vi.useRealTimers()
   })

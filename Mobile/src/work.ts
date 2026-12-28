@@ -1,20 +1,21 @@
 /** What Siri, Shortcuts (`native/app`), a notification's buttons, a push and iOS itself wake the app for, done with no screen open. */
+import { AppState } from 'react-native'
 import { itemText } from '@/model/chat/transcriptItem'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { answerTiming, answerWhenLoaded, notAnswerable, outcomeWords, parseResponse } from '@/model/notifications/answers'
 import { lastReply } from '@/model/voice/pushToTalk'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { native, type Work } from '../modules/notification-answers'
+import { native as log } from '../modules/phone-log'
 import { sendAnswer } from './answers'
 import { runningApp } from './brain'
 import { callWhenFree } from './call/asked'
-import { openChat } from './navigation'
+import { navigation, openChat } from './navigation'
 import { settleOutside } from './outside'
 import { checkIn, warmUp } from './outside/background'
 import { until } from './outside/until'
 import { phoneAccess } from './phone/access'
 import { tailscale } from './phone/tailnet'
-import { trials } from './trials/trials'
 
 /** Kept back from what iOS gives, for saying how it went. */
 const spareMs = 1_500
@@ -54,10 +55,6 @@ async function run(work: Work) {
 }
 
 export async function doWork(work: Work): Promise<Record<string, string>> {
-  if (work.kind === 'mark') {
-    trials.mark()
-    return {}
-  }
   if (work.kind === 'phone') {
     await phoneAccess.answerWoken(work.until - spareMs)
     return {}
@@ -82,12 +79,21 @@ export async function doWork(work: Work): Promise<Record<string, string>> {
       return { routines: JSON.stringify(await routines(deadline)) }
     case 'runRoutine':
       return { name: await runRoutine(work.fields, deadline) }
+    case 'mark':
+      return { marked: String(markSlowMoment()) }
   }
-  const outcome = await sendAnswer({ id: work.id, gateway, chat, name, text, at: work.at, since: work.at }, {})
+  const outcome = await sendAnswer({ id: work.id, gateway, chat, name, text, at: work.at }, {})
   if (outcome.kind === 'failed') throw new CantDo(outcome.reason)
   if (outcome.kind === 'kept') throw new CantDo('Usual Bot couldn’t reach your gateway in time. Your message goes when you next open the app.')
   if (work.kind === 'message') return { said: outcome.isQueued ? 'queued' : 'sent' }
   return { answer: (await reply(chat, text.trim(), deadline)) ?? `${name} is still working on it. The answer will be in the chat.` }
+}
+
+/** You say this felt slow: a line with what was on screen. `false` while nothing records. */
+function markSlowMoment(): boolean {
+  if (!log?.records?.()) return false
+  watch('moment.marked', { screen: navigation.isReady() ? (navigation.getCurrentRoute()?.name ?? null) : null, app: AppState.currentState })
+  return true
 }
 
 /** The gateway it was chosen on, once it's the one in use. */

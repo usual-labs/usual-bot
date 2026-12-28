@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { DesktopIncoming } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopIncoming } from '../../../Web/shared/desktopMac.js'
 
-/** The trial's own link type, apart from the Mac app's (scripts/app.mjs has macOS send them here). */
+/** What the extensions open: only this app has it, whatever else takes `usualbot://` (scripts/app.mjs). */
 const ownScheme = 'usualbotdesktop:'
 /** The Mac app's, for when this app takes its place: macOS doesn't send them here yet. */
 const schemes = [ownScheme, 'usualbot:']

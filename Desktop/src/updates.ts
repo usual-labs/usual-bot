@@ -1,5 +1,5 @@
 import { app, autoUpdater } from 'electron'
-import type { DesktopUpdate } from '../../Web/shared/desktopTrials.js'
+import type { DesktopUpdate } from '../../Web/shared/desktopMac.js'
 import { safeWords, stopwatch, watch } from '../../Web/src/model/watch/watch.js'
 import type { Bundled } from './bundled.js'
 import type { PageIPC } from './fromPage.js'

@@ -1,12 +1,17 @@
 import ExpoModulesCore
+import Intents
 import Security
 
-/// Where today's Usual Bot keeps its sign-ins, drafts and settings (HermesKit's `KeychainTokenStore`,
-/// `Drafts` and `GatewayList`), so the app that takes its place can bring them over. In this trial the
-/// places are the trial's own and hold only what the rehearsal put there: iOS lets no app into another's.
+/// What the SwiftUI app kept on this phone, for `src/moving` to bring over: this app has its bundle ID, so
+/// iOS gives it the same folders, settings and Keychain. It can go once nobody comes from there any more.
 public final class OldAppModule: Module {
-  private static let service = "Usual Bot gateway sign-in"
-  private static let drafts = URL.applicationSupportDirectory.appending(path: "UsualBot/Drafts", directoryHint: .isDirectory)
+  /// By gateway address: the sign-in, and what Hermes Mobile knows the phone by.
+  private static let signIns = "Usual Bot gateway sign-in"
+  private static let phones = "Usual Bot phone access"
+  private static let folder = URL.applicationSupportDirectory.appending(path: "UsualBot", directoryHint: .isDirectory)
+  private static let drafts = folder.appending(path: "Drafts", directoryHint: .isDirectory)
+  /// Settings that only it reads. Those with a gateway's address in their name go too.
+  private static let settings = ["gateways", "gatewayAddress", "selectedContact", "pushToTalkRecipient", "builtInTailscale"]
 
   struct Unreadable: Error, CustomStringConvertible {
     let description: String
@@ -15,10 +20,16 @@ public final class OldAppModule: Module {
   public func definition() -> ModuleDefinition {
     Name("OldApp")
 
-    // JSON: `{defaults, drafts, signIns}`. Throws rather than answer half: what it doesn't mention is lost for good.
+    Function("state") { () -> String in
+      if Self.isLocked { return "locked" }
+      return Self.defaults.keys.contains { $0 == "gateways" || $0 == "gatewayAddress" } ? "some" : "none"
+    }
+
+    // JSON: `{defaults, drafts, signIns, phones}`. Throws rather than answer half: what it doesn't mention is lost for good.
     AsyncFunction("read") { () throws -> String in
+      if Self.isLocked { throw Unreadable(description: "The iPhone hasn’t been unlocked since it started.") }
       var defaults: [String: Any] = [:]
-      for (key, value) in UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "") ?? [:] {
+      for (key, value) in Self.defaults {
         // A list is JSON inside data.
         let plain = (value as? Data).map { String(data: $0, encoding: .utf8) ?? "" } ?? value
         if JSONSerialization.isValidJSONObject([plain]) { defaults[key] = plain }
@@ -29,44 +40,52 @@ public final class OldAppModule: Module {
           files[file.lastPathComponent] = String(decoding: try Data(contentsOf: file), as: UTF8.self)
         }
       }
-      let all: [String: Any] = ["defaults": defaults, "drafts": files, "signIns": try Self.signIns()]
+      let all: [String: Any] = [
+        "defaults": defaults, "drafts": files, "signIns": try Self.kept(Self.signIns), "phones": try Self.kept(Self.phones),
+      ]
       return String(decoding: try JSONSerialization.data(withJSONObject: all), as: UTF8.self)
     }
 
-    // The rehearsal's: made-up things, in the same places.
-    AsyncFunction("put") { (json: String) throws in
-      guard let all = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] else { return }
-      for (key, value) in all["defaults"] as? [String: Any] ?? [:] {
-        // As the app keeps them: the lists are data, the rest plain.
-        let isList = key == "gateways" || key.hasPrefix("chatSnoozes-")
-        UserDefaults.standard.set(isList ? Data((value as? String ?? "").utf8) : value, forKey: key)
+    AsyncFunction("clear") { () async throws in
+      for place in [Self.folder, .cachesDirectory.appending(path: "UsualBot"), Self.group?.appending(path: "Share")].compactMap({ $0 })
+      where FileManager.default.fileExists(atPath: place.path) {
+        try FileManager.default.removeItem(at: place)
       }
-      try FileManager.default.createDirectory(at: Self.drafts, withIntermediateDirectories: true)
-      for (name, text) in all["drafts"] as? [String: String] ?? [:] {
-        try Data(text.utf8).write(to: Self.drafts.appending(path: name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+      for service in [Self.signIns, Self.phones] { SecItemDelete(Self.query(service) as CFDictionary) }
+      // The share sheet's suggestions, which name its chats another way.
+      try? await INInteraction.deleteAll()
+      // Last: they say there's something to clear.
+      for key in Self.defaults.keys where Self.settings.contains(key) || key.contains("://") {
+        UserDefaults.standard.removeObject(forKey: key)
       }
-      for (address, tokens) in all["signIns"] as? [String: String] ?? [:] {
-        var item = Self.query
-        item[kSecAttrAccount as String] = address
-        item[kSecValueData as String] = Data(tokens.utf8)
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let status = SecItemAdd(item as CFDictionary, nil)
-        guard status == errSecSuccess else { throw Unreadable(description: "The Keychain didn’t take a sign-in (\(status)).") }
-      }
-    }
-
-    AsyncFunction("clear") { (keys: [String]) in
-      for key in keys { UserDefaults.standard.removeObject(forKey: key) }
-      try? FileManager.default.removeItem(at: Self.drafts)
-      SecItemDelete(Self.query as CFDictionary)
     }
   }
 
-  private static var query: [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] }
+  private static var defaults: [String: Any] {
+    UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "") ?? [:]
+  }
+
+  private static var group: URL? {
+    (Bundle.main.object(forInfoDictionaryKey: "UsualShareGroup") as? String)
+      .flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }
+  }
+
+  /// The settings' own file is there and can't be opened: `UserDefaults` then says there are none.
+  private static var isLocked: Bool {
+    let file = URL.libraryDirectory.appending(path: "Preferences/\(Bundle.main.bundleIdentifier ?? "").plist")
+    guard FileManager.default.fileExists(atPath: file.path) else { return false }
+    guard let handle = try? FileHandle(forReadingFrom: file) else { return true }
+    defer { try? handle.close() }
+    return (try? handle.read(upToCount: 1)) == nil
+  }
+
+  private static func query(_ service: String) -> [String: Any] {
+    [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
+  }
 
   /// Each gateway's, by its address.
-  private static func signIns() throws -> [String: String] {
-    var query = query
+  private static func kept(_ service: String) throws -> [String: String] {
+    var query = query(service)
     query[kSecMatchLimit as String] = kSecMatchLimitAll
     query[kSecReturnAttributes as String] = true
     query[kSecReturnData as String] = true
@@ -74,9 +93,11 @@ public final class OldAppModule: Module {
     let status = SecItemCopyMatching(query as CFDictionary, &found)
     if status == errSecItemNotFound { return [:] }
     guard status == errSecSuccess, let items = found as? [[String: Any]] else {
-      throw Unreadable(description: status == errSecInteractionNotAllowed ? "The iPhone hasn’t been unlocked since it started." : "The Keychain didn’t answer (\(status)).")
+      throw Unreadable(description: "The Keychain didn’t answer (\(status)).")
     }
-    return items.reduce(into: [:]) { byAddress, item in
+    // One that couldn't leave the app's own group for the one it shared with the share sheet is the older of the two.
+    let shared = { (item: [String: Any]) in (item[kSecAttrAccessGroup as String] as? String)?.hasPrefix("group.") == true }
+    return (items.filter { !shared($0) } + items.filter(shared)).reduce(into: [:]) { byAddress, item in
       if let address = item[kSecAttrAccount as String] as? String, let data = item[kSecValueData as String] as? Data {
         byAddress[address] = String(decoding: data, as: UTF8.self)
       }

@@ -1,6 +1,6 @@
 {
   "name": "usual-bot-mobile",
-  "description": "Usual Bot's iPhone trial in React Native: an experiment.",
+  "description": "Usual Bot for iPhone, in React Native.",
   "private": true,
   "version": "0.0.0",
   "main": "index.ts",

@@ -1,5 +1,5 @@
 /**
- * Every step of a call, dictation and the microphone, for the trials' log. The engines
+ * Every step of a call, dictation and the microphone, for the app's log. The engines
  * (`model/voice`) don't know: this goes in front of the browser's own calls and the engines'
  * starts, once. Never what was said, nor a microphone's name.
  */

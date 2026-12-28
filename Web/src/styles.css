@@ -314,7 +314,7 @@
 }
 
 /*
- * the Mac app (Desktop/): its window has no title bar. The traffic lights sit in the sidebar's
+ * The Mac app (Desktop/): its window has no title bar. The traffic lights sit in the sidebar's
  * empty top left, the top of the window moves it (`.desktop-titlebar`, and the sidebar's and the
  * chat's top rows), and what can be clicked there still clicks. `html.desktop-app` is set only there.
  */

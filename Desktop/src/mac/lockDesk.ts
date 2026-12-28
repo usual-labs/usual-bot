@@ -1,6 +1,6 @@
 import { uptime } from 'node:os'
 import { app, BrowserWindow, powerMonitor, systemPreferences } from 'electron'
-import type { DesktopLock, DesktopLockChange } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopLock, DesktopLockChange } from '../../../Web/shared/desktopMac.js'
 import { watch } from '../../../Web/src/model/watch/watch.js'
 import type { PageIPC } from '../fromPage.js'
 import { AppLock, lockDelays } from './appLock.js'

@@ -8,8 +8,6 @@ declare class RealPush extends NativeModule<Record<never, never>> {
   /** What the notification extension reads: `device`, `gateways` or `badge`. */
   kept(account: string): Promise<string | null>
   keep(account: string, text: string | null): Promise<boolean>
-  /** Files, by Bot: those of one gateway at a time. */
-  keepPictures(gateway: string, pictures: Record<string, string>): Promise<boolean>
 }
 
 /** `null` in the tests, and in a build from before it was added. */

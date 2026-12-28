@@ -1,6 +1,6 @@
-/** Usual Bot Desktop's side of `window.usualBotDesktop`, for a page's test. Import it before anything of the page's: the page reads the bridge as it loads. */
+/** The Mac app's side of `window.usualBotDesktop`, for a page's test. Import it before anything of the page's: the page reads the bridge as it loads. */
 import type { DesktopDiagnostics, HermesHere } from '@shared/desktop'
-import type { DesktopLock, DesktopQuickKey, DesktopQuickKeyChange, DesktopTalkKey, DesktopTalkStatus, DesktopWindowKind } from '@shared/desktopTrials'
+import type { DesktopLock, DesktopQuickKey, DesktopQuickKeyChange, DesktopTalkKey, DesktopTalkStatus, DesktopWindowKind } from '@shared/desktopMac'
 import { act } from 'react'
 
 type Handler = (value: never) => void
@@ -34,11 +34,10 @@ const did =
   (value?: unknown): void =>
     void desk.did.push([name, value])
 
-const trials = {
+const mac = {
   window: 'main' as DesktopWindowKind,
-  ...Object.fromEntries(['log', 'showLog', 'writeRuns', 'setRunning', 'panelDrawn', 'closePanel', 'sizePanel', 'open', 'setTalking', 'setGlance', 'checkForUpdate', 'installUpdate', 'showLoginItems'].map((name) => [name, did(name)])),
-  ...Object.fromEntries(['onLines', 'onMark', 'onPanel', 'onOpen', 'onTalk', 'onAnswer', 'onIncoming', 'onUpdate'].map((name) => [name, listen(name)])),
-  readRuns: async () => null,
+  ...Object.fromEntries(['log', 'panelDrawn', 'closePanel', 'sizePanel', 'open', 'setTalking', 'setGlance', 'checkForUpdate', 'installUpdate', 'showLoginItems'].map((name) => [name, did(name)])),
+  ...Object.fromEntries(['onPanel', 'onOpen', 'onTalk', 'onAnswer', 'onIncoming', 'onUpdate'].map((name) => [name, listen(name)])),
   update: async () => ({ state: 'off', why: 'notPackaged' }),
   allow: async (permission: string) => (did('allow')(permission), false),
   quickKey: {
@@ -69,7 +68,7 @@ const trials = {
 }
 
 /** Which of the app's windows the page is in. */
-export const inWindow = (kind: DesktopWindowKind) => void (trials.window = kind)
+export const inWindow = (kind: DesktopWindowKind) => void (mac.window = kind)
 
 Object.assign(window, {
   usualBotDesktop: {
@@ -97,6 +96,6 @@ Object.assign(window, {
     snapshot: async () => desk.snapshot,
     about: async () => ({ version: '1.2.3', electron: '45.7.0', system: 'macOS 27.3', device: 'Mac15,6' }),
     zoom: { steps: [0.9, 1, 1.1], read: async () => 1, choose: did('zoom'), onChange: listen('zoom') },
-    trials
+    mac
   }
 })

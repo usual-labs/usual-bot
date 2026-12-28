@@ -2,7 +2,7 @@
  * Quick Message's key in any app. ⌥Space until you record another, or ⌃⌥Space while something else has it;
  * off if you turn it off.
  */
-import type { DesktopQuickKey, DesktopQuickKeyChange } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopQuickKey, DesktopQuickKeyChange } from '../../../Web/shared/desktopMac.js'
 
 /** A key as Electron takes it, and as menus show it. */
 export interface QuickCombo {

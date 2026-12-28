@@ -6,7 +6,7 @@ import UIKit
 /// told of the task before the app has launched, and asked again each time the app is left.
 @MainActor enum CheckIn {
   /// Also in `app.json`, or asking for it fails.
-  nonisolated static let id = "labs.usual.UsualBot.trial.check-in"
+  nonisolated static let id = "labs.usual.UsualBot.check-in"
 
   static func start() {
     BGTaskScheduler.shared.register(forTaskWithIdentifier: id, using: .main) { task in

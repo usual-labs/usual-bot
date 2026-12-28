@@ -2,7 +2,6 @@ import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Link } from '@/gateway/link'
 import { TurnWatch, watchLink } from '@/model/watch/gatewayWatch'
-import { measuredWords, type TrialRun, Trials } from '@/model/watch/trials'
 import { lineText, onWatch, safeWords, watch } from '@/model/watch/watch'
 
 const heard: string[] = []
@@ -47,27 +46,6 @@ describe('a reply', () => {
     say('message.delta', 2900, 'lo')
     say('message.complete', 3000)
     expect(heard).toEqual(['turn.start chat=1234 wait_ms=400', 'turn.first chat=1234 ms=900', 'turn.done chat=1234 ms=3000 first_ms=900 pieces=2 chars=5 gap_ms=2000 tools=0'])
-  })
-})
-
-describe('a trial', () => {
-  it('measures what the log says while it runs, and goes on after the app starts again', () => {
-    vi.useFakeTimers()
-    let saved: TrialRun[] = []
-    const store = { read: () => structuredClone(saved), write: (runs: TrialRun[]) => (saved = structuredClone(runs)) }
-    const list = [{ id: 'long-chat', number: 2, title: 'Longest chat', steps: [], passes: '' }]
-    const trials = new Trials(list, store)
-    watch('hang', { ms: 900 })
-    trials.start('long-chat')
-    watch('hang', { ms: 300 })
-    watch('chat.shown', { ms: 80 })
-    watch('sample', { memory_mb: 210, battery: 80, heat: 'fair' })
-    trials.mark()
-    const again = new Trials(list, store)
-    expect(again.running?.trial).toBe('long-chat')
-    trials.end('wrong', ' jumped once ')
-    expect(saved[0]).toMatchObject({ verdict: 'wrong', note: 'jumped once', measures: { hangs: 1, worstHang: 300, marks: 1 } })
-    expect(measuredWords(saved[0]!.measures)).toEqual(['Chats opened in 80 ms, slowest 80 ms', 'Froze 1×, longest 300 ms', 'Memory up to 210 MB', 'Got warm (fair)', '1 moment marked'])
   })
 })
 

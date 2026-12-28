@@ -56,7 +56,7 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
     serviceName: 'Usual Bot Desktop Server',
     stdio: 'pipe'
   })
-  // Still in the terminal, as before, and in the trials' log without its addresses.
+  // In the terminal as it is, and in the log without its addresses.
   for (const [name, stream, terminal] of [
     ['server.out', child.stdout, process.stdout],
     ['server.err', child.stderr, process.stderr]

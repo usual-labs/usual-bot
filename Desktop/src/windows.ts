@@ -6,15 +6,13 @@ import { destinationOf, navigationOf } from './policy.js'
 import type { SettingsFile } from './settings.js'
 import { lightsPosition, titleBarRoom } from './titleBar.js'
 import { watch } from '../../Web/src/model/watch/watch.js'
-import type { DesktopWindowKind } from '../../Web/shared/desktopTrials.js'
+import type { DesktopWindowKind } from '../../Web/shared/desktopMac.js'
 import { comesBack } from './watch/crashReports.js'
 import { watchWindow } from './watch/watchApp.js'
 import { nearestStep, zoomedIn, zoomedOut } from './zoom.js'
 
 /** The window's colour before the page draws: `--window` in Web/src/styles.css, so nothing flashes white. */
 const background = { light: '#f5f5f5', dark: '#101010' }
-
-const trialsSize = { width: 640, height: 780 }
 
 export interface WindowsOptions {
   origin: string
@@ -35,7 +33,6 @@ export class Windows {
   quitting = false
   /** Those with one chat, computer or browser each, and which. */
   private readonly chats = new Map<BrowserWindow, OwnWindow>()
-  private trials: BrowserWindow | null = null
   /** The ⌥Space panel and push to talk's pill, made elsewhere (mac/panel.ts). */
   private readonly panels = new Map<number, DesktopWindowKind>()
 
@@ -108,7 +105,6 @@ export class Windows {
   /** Says which window a page is in, for the log. */
   kindOf(contents: Electron.WebContents): DesktopWindowKind | null {
     if (contents === this.main?.webContents) return 'main'
-    if (contents === this.trials?.webContents) return 'trials'
     return this.panels.get(contents.id) ?? [...this.chats].find(([window]) => !window.isDestroyed() && window.webContents === contents)?.[1].kind ?? null
   }
 
@@ -198,14 +194,6 @@ export class Windows {
     for (const { kind, path, bounds } of savedChats(settings.get().chats, screens)) this.makeOwn({ kind, path }, bounds ?? ownWindowSizes[kind].opens)
   }
 
-  /** View ▸ Trials: what to try, and what was measured (Web/src/features/trials). */
-  openTrials() {
-    if (this.trials && !this.trials.isDestroyed()) return void this.reveal(this.trials)
-    const window = this.make(trialsSize, `${this.options.origin}/?window=trials`, 'trials')
-    this.trials = window
-    window.on('closed', () => (this.trials = null))
-  }
-
   /** The window in front, or the main one, shown; never in the smoke test. */
   reveal(window: BrowserWindow | null = null): BrowserWindow | null {
     const target = window ?? this.main ?? this.createMain()
@@ -220,13 +208,13 @@ export class Windows {
   /** Where a menu item acts: the window in front, else the main one. */
   front(): BrowserWindow | null {
     const focused = BrowserWindow.getFocusedWindow()
-    // The Trials window has no chats, and the panel isn't a place for a menu's command.
-    return focused && focused !== this.trials && !this.panels.has(focused.webContents.id) ? focused : this.main
+    // The panel isn't a place for a menu's command.
+    return focused && !this.panels.has(focused.webContents.id) ? focused : this.main
   }
 
   /** Every window's page again, as when the screens come from another server. */
   reload() {
-    for (const window of [this.main, this.trials, ...this.chats.keys()]) if (window && !window.isDestroyed()) window.webContents.reloadIgnoringCache()
+    for (const window of [this.main, ...this.chats.keys()]) if (window && !window.isDestroyed()) window.webContents.reloadIgnoringCache()
   }
 
   sendCommand(command: string) {
@@ -241,7 +229,7 @@ export class Windows {
     const zoom = change === 'in' ? zoomedIn(this.zoom) : change === 'out' ? zoomedOut(this.zoom) : change === 'reset' ? 1 : nearestStep(change)
     this.options.settings.set({ zoom })
     watch('zoom.chosen', { zoom })
-    for (const window of [this.main, this.trials, ...this.chats.keys()]) if (window && !window.isDestroyed()) this.applyZoom(window)
+    for (const window of [this.main, ...this.chats.keys()]) if (window && !window.isDestroyed()) this.applyZoom(window)
   }
 
   /** The page's zoom, and the traffic lights moved to match it (titleBar.ts). */

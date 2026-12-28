@@ -77,7 +77,7 @@ struct OwnNote: Record {
   }
 
   static func isReading(_ info: [AnyHashable: Any]) -> Bool {
-    guard let reading, let chat = (info["contact"] ?? info["chat"]) as? String else { return false }
+    guard let reading, let chat = info["contact"] as? String else { return false }
     return reading.chat == chat && (info["gateway"] as? String).map { $0 == reading.gateway } ?? true
   }
 }

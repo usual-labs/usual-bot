@@ -57,23 +57,16 @@ const say = async (chat: string, alert: AgentAlert) => {
 const message = (id: string): AgentAlert => ({ id, kind: 'message', preview: 'Draft ready.' })
 
 describe('notifications', () => {
-  it('says nothing about a chat the other app on this phone tells about', async () => {
-    await say('scribe', message('1'))
-    expect(mockShown).toEqual([])
-  })
-
   it('shows each message by itself, with the Bot’s picture and a reply on it', async () => {
-    jest.spyOn(push, 'hears').mockImplementation((_, chat) => chat === 'scribe')
     await say('scribe', message('1'))
     await say('scribe', message('2'))
     await say('forge', message('3'))
-    expect(mockShown.map(({ tag, chat }) => [tag, chat])).toEqual([['1', 'scribe'], ['2', 'scribe']])
+    expect(mockShown.map(({ tag, chat }) => [tag, chat])).toEqual([['1', 'scribe'], ['2', 'scribe'], ['3', 'forge']])
     expect(mockShown[0]).toMatchObject({ category: 'usualbot.message', name: 'Scribe', sender: 'Scribe', picture: expect.stringContaining('scribe') })
     expect(mockShown[0]!.body).toContain('Draft ready.')
   })
 
   it('shows no words and no face when previews are off', async () => {
-    jest.spyOn(push, 'hears').mockReturnValue(true)
     notificationChoices.set('previews', false)
     await say('scribe', message('1'))
     notificationChoices.set('previews', true)
@@ -82,14 +75,12 @@ describe('notifications', () => {
   })
 
   it('says which room a Bot spoke in, under its name', async () => {
-    jest.spyOn(push, 'hears').mockReturnValue(true)
     const room = app.active!.contacts.find(({ kind }) => kind === 'room')!
     await say(room.id, { ...message('1'), sender: 'scribe', subtitle: 'Scribe' })
     expect(mockShown[0]).toMatchObject({ title: 'Scribe', subtitle: `Work · ${room.name}`, body: 'Draft ready.', sender: 'Scribe' })
   })
 
   it('tells of a result in the Inbox, which opens its Bot’s chat', async () => {
-    jest.spyOn(push, 'hears').mockReturnValue(true)
     const result = { ...routineInbox(app.active!).results.find(({ profile }) => profile === 'ops')!, unread: true, running: false, preview: 'Three things to know.' }
     announceResult(app.active!, result)
     await settle()
@@ -103,14 +94,12 @@ describe('notifications', () => {
   })
 
   it('leaves what the gateway pushes to the push', async () => {
-    jest.spyOn(push, 'hears').mockReturnValue(true)
     jest.spyOn(push, 'isPushed').mockReturnValue(true)
     await say('scribe', message('1'))
     expect(mockShown).toEqual([])
   })
 
   it('takes a chat’s down once you’ve read it, and tells iOS which one you’re reading', async () => {
-    jest.spyOn(push, 'hears').mockReturnValue(true)
     await say('scribe', message('1'))
     app.active!.setVisibleContact('scribe')
     await settle()

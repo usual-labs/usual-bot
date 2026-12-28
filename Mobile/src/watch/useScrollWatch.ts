@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Keyboard, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { stopwatch, watch } from '@/model/watch/watch'
-import { native } from '../../modules/trial-watch'
+import { native } from '../../modules/phone-log'
 
 /** Still for this long, a scroll is over. */
 const restMs = 180

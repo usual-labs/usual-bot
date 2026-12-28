@@ -1,56 +1,56 @@
-/** Real notifications for one Bot: this phone hears about that Bot only, and the other devices about the rest. */
+/** Notifications through Apple: what the gateway's plugin and the relay hear from this phone. */
 import '../src/phone/globals'
-import { runningApp, stopApp } from '../src/brain'
 import { notificationChoices } from '@/model/notifications/choices'
+import { runningApp, stopApp } from '../src/brain'
 import { api } from '../src/phone/api'
-import { every, push } from '../src/push/push'
+import { push } from '../src/push/push'
 import { FakeGateway } from './fakeGateway'
 import { installGateway } from './network'
 
 const mockKept = new Map<string, string>()
+const mockApple = { token: 'ab'.repeat(32) }
 jest.mock('../modules/notification-answers', () => ({ native: { allow: async () => true, permission: async () => 'authorized', shown: async () => [], show: async () => {}, remove: async () => {}, reading: async () => {}, addListener: () => ({ remove: () => {} }) } }))
 jest.mock('../modules/notification-answers/push', () => ({
   realPush: {
-    environment: () => 'sandbox',
-    register: async () => 'ab'.repeat(32),
+    environment: () => 'production',
+    register: async () => mockApple.token,
     kept: async (account: string) => mockKept.get(account) ?? null,
-    keep: async (account: string, text: string) => Boolean(mockKept.set(account, text)),
-    keepPictures: async (_gateway: string, pictures: object) => Boolean((mockPictures = Object.keys(pictures)))
+    keep: async (account: string, text: string) => Boolean(mockKept.set(account, text))
   }
 }))
-let mockPictures: string[] = []
-jest.mock('../src/outside/pictures', () => ({ drawnPicture: async () => 'picture.png', tintHex: () => '#000000' }))
 
-interface Device {
-  id: string
-  muted: string[]
-  relay?: string
-}
 const plugin = '/api/plugins/usual-bot'
+type Device = Record<string, unknown> & { id: string }
 let gateway: FakeGateway
-/** What the gateway's plugin keeps: a Mac that hears everything, and an iPhone that muted a room. */
+/** What the gateway's plugin keeps. */
 let devices: Map<string, Device>
-let signUps: number
+/** What the relay was asked, and how it answers a phone it knows. */
+let relayed: Array<{ method: string; path: string; body: Record<string, unknown> }>
+let relayKnows: boolean
+let pluginBreaks: boolean
 
 beforeEach(async () => {
   await stopApp()
   for (const { id } of (await api.app()).gateways) await api.removeGateway(id)
   mockKept.clear()
+  mockApple.token = 'ab'.repeat(32)
   gateway = new FakeGateway()
-  gateway.others = ['ada', 'max']
-  devices = new Map([
-    ['mac', { id: 'mac', muted: [] }],
-    ['iphone', { id: 'iphone', muted: ['room:planning'] }]
-  ])
-  signUps = 0
+  devices = new Map([['mac', { id: 'mac' }]])
+  relayed = []
+  relayKnows = true
+  pluginBreaks = false
   const http = gateway.http.bind(gateway)
   gateway.http = (method, url, headers, body) => {
     const json = (value: object, status = 200) => ({ status, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) })
-    if (url.host === 'push-trial.usual.dev') return json({ id: 'trial', secret: 'secret', sendKey: `key-${++signUps}` }, 201)
+    if (url.host === 'push.usual.dev') {
+      relayed.push({ method, path: url.pathname, body: JSON.parse(body) as Record<string, unknown> })
+      return method === 'POST' ? json({ id: `phone-${relayed.length}`, secret: 'secret', sendKey: 'send' }, 201) : json({}, relayKnows ? 200 : 404)
+    }
     if (!url.pathname.startsWith(plugin)) return http(method, url, headers, body)
     const id = url.pathname.split('/devices/')[1]
-    if (method === 'GET' && url.pathname.endsWith('/settings')) return json({ devices: [...devices.values()] })
-    if (id && method === 'PUT') devices.set(id, { ...(devices.get(id) ?? { id, muted: [] }), ...(JSON.parse(body) as object) })
+    if (method === 'GET' && url.pathname.endsWith('/settings')) return json({ version: '0.23.0', devices: [...devices.values()] })
+    if (id && pluginBreaks) return json({ detail: 'The disk is full.' }, 500)
+    if (id && method === 'PUT') devices.set(id, { ...devices.get(id), id, ...(JSON.parse(body) as object) })
     if (id && method === 'DELETE') devices.delete(id)
     return json({ ok: true })
   }
@@ -64,86 +64,72 @@ afterAll(stopApp)
 const until = async (what: string, done: () => boolean) => {
   for (const start = Date.now(); !done(); await new Promise((resolve) => setTimeout(resolve, 10))) if (Date.now() - start > 8_000) throw new Error(`Timed out: ${what}`)
 }
-const open = async (bots = 3) => {
+const open = async () => {
   const app = await runningApp()
-  await until('the Bots', () => app.active!.contacts.length === bots)
-  return app
+  await until('an answer', () => push.phase === 'on' || push.phase === 'failed')
+  return app.active!
 }
-const muted = () => Object.fromEntries([...devices.values()].map(({ id, muted }) => [id, [...muted].sort()]))
 
-it('tells this phone about the chosen Bot only, and the others about all but it, until it’s off', async () => {
+it('signs up by itself, and leaves the talking to the gateway', async () => {
+  const { id } = await open()
+  expect([push.phase, push.problem, push.isPushed(id)]).toEqual(['on', null, true])
+  expect(relayed).toEqual([{ method: 'POST', path: '/v1/devices', body: { token: 'ab'.repeat(32), environment: 'production', wake: true } }])
+  expect(devices.get('phone-1')).toMatchObject({ relay: 'https://push.usual.dev', name: 'iPhone', platform: 'iphone', send_key: 'send', gateway: id, message: true, previews: true })
+  expect(devices.has('mac')).toBe(true)
+})
+
+it('takes over the place the app before it had, so nothing notifies twice', async () => {
+  mockKept.set('device', JSON.stringify({ id: 'before', secret: 'its secret', sendKey: 'its key', sealKey: 'seal', token: 'ab'.repeat(32), environment: 'production', wakes: true }))
   await open()
-  await push.turnOn('scout')
-  expect([push.phase, push.bot, push.problem]).toEqual(['on', 'scout', null])
-  expect(devices.get('trial')).toMatchObject({ relay: 'https://push-trial.usual.dev', send_key: 'key-1' })
-  expect(muted()).toEqual({ mac: ['scout'], iphone: ['room:planning', 'scout'], trial: ['ada', 'max'] })
-
-  await push.turnOff()
-  expect([push.phase, push.bot]).toEqual(['off', null])
-  expect(muted()).toEqual({ mac: [], iphone: ['room:planning'] })
+  expect(relayed).toEqual([])
+  expect(devices.get('before')).toMatchObject({ send_key: 'its key', seal_key: 'seal' })
+  expect(devices.size).toBe(2)
 })
 
-it('tells this phone about every chat once it’s the only app, but not what you turned off', async () => {
-  const app = await open()
-  const { id } = app.active!
-  await push.turnOn('scout')
-  expect([push.hears(id, 'scout'), push.hears(id, 'ada')]).toEqual([true, false])
-  expect(mockPictures).toEqual(['scout'])
-
-  await push.turnOn(every)
-  // The Mac hears about Scout again: nothing is this phone's alone.
-  expect(muted()).toEqual({ mac: [], iphone: ['room:planning'], trial: [] })
-  expect([push.hears(id, 'scout'), push.hears(id, 'ada')]).toEqual([true, true])
-  expect(mockPictures.sort()).toEqual(['ada', 'max', 'scout'])
-  await push.turnOff()
+it('tells the relay when Apple calls the phone something else, and signs up again when it’s forgotten', async () => {
+  await open()
+  await stopApp()
+  mockApple.token = 'cd'.repeat(32)
+  await open()
+  expect(relayed.at(-1)).toMatchObject({ method: 'PUT', path: '/v1/devices/phone-1', body: { token: 'cd'.repeat(32) } })
+  await stopApp()
+  mockApple.token = 'ef'.repeat(32)
+  relayKnows = false
+  await open()
+  expect(relayed.at(-1)!.method).toBe('POST')
+  expect(JSON.parse(mockKept.get('device')!)).toMatchObject({ id: 'phone-4', token: 'ef'.repeat(32) })
 })
 
-it('tells the gateway when you choose otherwise, and hides what Bots say', async () => {
-  const app = await open()
-  await push.turnOn('scout')
-  expect(devices.get('trial')).toMatchObject({ previews: true })
+it('tells the gateway when you choose otherwise', async () => {
+  await open()
   notificationChoices.set('previews', false)
-  await until('the choice', () => (devices.get('trial') as { previews?: boolean }).previews === false)
+  await until('the choice', () => devices.get('phone-1')!.previews === false)
   notificationChoices.set('previews', true)
-  await until('the choice back', () => (devices.get('trial') as { previews?: boolean }).previews === true)
-  expect(app.active!.onlineLink).not.toBeNull()
-  await push.turnOff()
+  await until('the choice back', () => devices.get('phone-1')!.previews === true)
 })
 
-it('hands the Bot back to your other devices when you sign out', async () => {
-  const app = await open()
-  await push.turnOn('scout')
-  await app.signOut(app.active!.id)
-  await until('the others to hear again', () => !devices.get('mac')!.muted.includes('scout'))
-  expect(muted()).toEqual({ mac: [], iphone: ['room:planning'] })
+it('leaves the gateway’s list while its notifications are off, and comes back', async () => {
+  const { id } = await open()
+  notificationChoices.setNotifies(id, false)
+  await until('leaving', () => !devices.has('phone-1'))
+  expect(push.isPushed(id)).toBe(false)
+  notificationChoices.setNotifies(id, true)
+  await until('coming back', () => devices.has('phone-1') && push.isPushed(id))
 })
 
-it('leaves a device that already muted the Bot as it was', async () => {
-  devices.get('iphone')!.muted.push('scout')
-  await open()
-  await push.turnOn('scout')
-  await push.turnOff()
-  expect(muted()).toEqual({ mac: [], iphone: ['room:planning', 'scout'] })
-})
-
-it('stays on after a restart, and keeps a Bot made meanwhile quiet here', async () => {
-  await open()
-  await push.turnOn('scout')
-  await stopApp()
-  gateway.others.push('new')
-  await open(4)
-  await until('the new Bot to go quiet', () => devices.get('trial')!.muted.includes('new'))
+it('says why it couldn’t, says the news itself meanwhile, and tries again when asked', async () => {
+  pluginBreaks = true
+  const { id } = await open()
+  expect([push.phase, push.problem, push.isPushed(id)]).toEqual(['failed', 'The disk is full.', false])
+  pluginBreaks = false
+  push.tryAgain()
   await until('on', () => push.phase === 'on')
-  expect(signUps).toBe(1)
-  await push.turnOff()
+  expect(push.isPushed(id)).toBe(true)
 })
 
-it('turns itself off when the Bot is deleted', async () => {
-  await open()
-  await push.turnOn('ada')
-  await stopApp()
-  gateway.others = ['max']
-  await open(2)
-  await until('off', () => push.phase === 'off' && push.bot === null)
-  expect(muted()).toEqual({ mac: [], iphone: ['room:planning'] })
+it('is off the list once you sign out', async () => {
+  const { id } = await open()
+  await (await runningApp()).signOut(id)
+  await until('leaving', () => !devices.has('phone-1'))
+  expect(push.isPushed(id)).toBe(false)
 })

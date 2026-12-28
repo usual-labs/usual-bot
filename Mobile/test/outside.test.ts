@@ -51,7 +51,7 @@ beforeEach(async () => {
   gateway.http = (method, url, headers, body) => {
     if (!url.pathname.startsWith(plugin)) return http(method, url, headers, body)
     const json = (value: object, status = 200) => ({ status, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value) })
-    const what = `${method} ${url.pathname.slice(plugin.length).replace(/usual-trial-[^/]+/, 'phone')}`
+    const what = `${method} ${url.pathname.slice(plugin.length).replace(/usual-[^/]+/, 'phone')}`
     told.push({ what, body: body ? (JSON.parse(body) as Record<string, unknown>) : {}, token: headers['x-hermes-mobile-device-token'] })
     if (what === 'GET /setup') return json({ protocol_version: 2 })
     if (what === 'PUT /devices/phone') knowsPhone = true

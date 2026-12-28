@@ -7,7 +7,8 @@
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { notAnswerable } from '@/model/notifications/answers'
-import { type AnswerSteps, native, type TypedAnswer } from '../modules/notification-answers'
+import { watch } from '@/model/watch/watch'
+import { native, type TypedAnswer } from '../modules/notification-answers'
 import { runningApp } from './brain'
 import { sendInRoom } from './outside/rooms'
 import { noteMessaged } from './outside/suggestions'
@@ -20,6 +21,19 @@ const limitMs = 22_000
 /** An app that just started is still reading its saved chats. */
 const restoreMs = 3_000
 const pollMs = 25
+
+/** When each thing had happened, for the log. */
+interface AnswerSteps {
+  /** The app's code was running. */
+  code?: number
+  /** The answer was kept on this phone. */
+  kept?: number
+  connected?: number
+  /** The chat was ready to send in. */
+  ready?: number
+  /** The gateway had the answer. */
+  taken?: number
+}
 
 /** `isQueued`: the Bot was replying, so it's next. `kept` goes the next time the app is open. */
 export type AnswerOutcome = { kind: 'sent'; isQueued?: boolean } | { kind: 'kept' } | { kind: 'failed'; reason: string }
@@ -38,8 +52,8 @@ async function takeAnswers() {
 async function answer(typed: TypedAnswer) {
   const steps: AnswerSteps = { code: Math.max(codeAt, typed.at) }
   const outcome = await sendAnswer(typed, steps).catch((error: unknown): AnswerOutcome => ({ kind: 'failed', reason: error instanceof Error ? error.message : String(error) }))
-  const { title, body } = outcomeWords(outcome, typed.name, (steps.taken ?? Date.now()) - typed.since)
-  await native!.finish(typed.id, title, body, steps)
+  watch('answer.done', { how: outcome.kind, ...Object.fromEntries(Object.entries(steps).map(([step, at]) => [`${step}_ms`, at - typed.at])) })
+  await native!.finish(typed.id, problemWords(outcome, typed.name))
 }
 
 /** Sends it as a message in the Bot's chat, and notes when each thing had happened in `steps`. */
@@ -95,10 +109,9 @@ function howItWent(thread: ChatThread, id: string, text: string): AnswerOutcome 
   return null
 }
 
-export function outcomeWords(outcome: AnswerOutcome, name: string, tookMs: number): { title: string; body: string } {
-  if (outcome.kind === 'sent') return { title: `${name} got your answer`, body: `It took ${seconds(tookMs)}.` }
+/** Nothing when it went, as with any message. */
+function problemWords(outcome: AnswerOutcome, name: string): { title: string; body: string } | null {
+  if (outcome.kind === 'sent') return null
   if (outcome.kind === 'kept') return { title: `Your answer to ${name} is waiting`, body: 'Usual Bot couldn’t reach your gateway in time. It goes when you next open the app.' }
   return { title: `Your answer to ${name} didn’t send`, body: outcome.reason }
 }
-
-export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`

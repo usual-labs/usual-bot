@@ -2,24 +2,24 @@
  * Settings › General › Push to Talk, the key, who hears you, and whether the reply is read aloud. It needs
  * a keyboard, so a phone has none.
  *
- * the Mac app hears the key in any app once Input Monitoring is on, as the Mac app does. A page
+ * The Mac app hears the key in any app once Input Monitoring is on, as the Mac app does. A page
  * in a browser hears it only while it's in front, so there it says that instead, and with nobody
  * picked it talks to the chat on screen, as a browser has no Quick Message.
  */
-import type { DesktopTalkKey, DesktopTalkStatus, DesktopTrials } from '@shared/desktopTrials'
+import type { DesktopTalkKey, DesktopTalkStatus, DesktopMac } from '@shared/desktopMac'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { isAppleKeyboard } from '@/features/shell/keyboard'
 import { SettingsActions, SettingsNote, SettingsPicker, SettingsSection, SettingsToggle } from '@/features/settings/parts'
-import { chooseTalkKey, talkKey, talkKeyChoices } from '@/features/trials/talkKeys'
+import { chooseTalkKey, talkKey, talkKeyChoices } from '@/features/desk/talkKeys'
 import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
 import { PushToTalk } from '@/model/voice/pushToTalk'
 import { holdKeyChoices, pushToTalkChoices, type HoldKeyCode } from '@/model/voice/pushToTalkKey'
-import { desktopTrials } from '@/lib/desktop'
+import { desktopMac } from '@/lib/desktop'
 
 export function PushToTalkSettings() {
-  return desktopTrials ? <EveryApp bridge={desktopTrials} /> : <ThisPage />
+  return desktopMac ? <EveryApp bridge={desktopMac} /> : <ThisPage />
 }
 
 function ThisPage() {
@@ -40,7 +40,7 @@ function ThisPage() {
 }
 
 /** The Mac app's: a key it hears whatever app is in front. */
-export function EveryApp({ bridge }: { bridge: DesktopTrials }) {
+export function EveryApp({ bridge }: { bridge: DesktopMac }) {
   const [key, setKey] = useState<DesktopTalkKey | null>(() => talkKey.get()?.value ?? null)
   const [status, setStatus] = useState<DesktopTalkStatus | null>(null)
   // How it stands now, and again when you come back from System Settings.

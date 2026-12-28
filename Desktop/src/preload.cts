@@ -6,7 +6,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { DesktopBridge } from '../../Web/shared/desktop.js'
 import type { DesktopSpeech } from '../../Web/shared/desktopSpeech.js'
-import type { DesktopLock, DesktopTrials, DesktopWindowKind } from '../../Web/shared/desktopTrials.js'
+import type { DesktopLock, DesktopMac, DesktopWindowKind } from '../../Web/shared/desktopMac.js'
 
 function listen<T>(channel: string, handler: (value: T) => void): () => void {
   const listener = (_event: IpcRendererEvent, value: T) => handler(value)
@@ -19,15 +19,9 @@ function listen<T>(channel: string, handler: (value: T) => void): () => void {
 /** The app says which window this is as it makes it (windows.ts): a sandboxed preload can read that before the page runs. */
 const kind = (process.argv.find((argument) => argument.startsWith('--usual-window='))?.slice('--usual-window='.length) ?? 'main') as DesktopWindowKind
 
-const trials: DesktopTrials = {
+const mac: DesktopMac = {
   window: kind,
   log: (lines) => ipcRenderer.send('desktop:log', lines),
-  onLines: (handler) => listen('desktop:lines', handler),
-  showLog: () => ipcRenderer.send('desktop:show-log'),
-  readRuns: () => ipcRenderer.invoke('desktop:read-runs'),
-  writeRuns: (text) => ipcRenderer.send('desktop:write-runs', text),
-  setRunning: (trial) => ipcRenderer.send('desktop:running', trial),
-  onMark: (handler) => listen('desktop:mark', handler),
   onPanel: (handler) => listen('desktop:panel', handler),
   panelDrawn: (room) => ipcRenderer.send('desktop:panel-drawn', room),
   closePanel: () => ipcRenderer.send('desktop:panel-close'),
@@ -133,7 +127,7 @@ const bridge: DesktopBridge = {
   },
   snapshot: () => ipcRenderer.invoke('desktop:snapshot'),
   about: () => ipcRenderer.invoke('desktop:about'),
-  trials
+  mac
 }
 
 contextBridge.exposeInMainWorld('usualBotDesktop', bridge)

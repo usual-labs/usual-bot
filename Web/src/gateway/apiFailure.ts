@@ -1,6 +1,6 @@
 /**
  * What a call that failed throws, and reading the gateway's own JSON answers: the same whether they
- * come through our server (`src/api.ts`) or straight from the gateway, as on the iPhone trial
+ * come through our server (`src/api.ts`) or straight from the gateway, as on the iPhone
  * (`Mobile/src/phone/api.ts`, which stands in for `@/api` there).
  */
 export class ApiFailure extends Error {

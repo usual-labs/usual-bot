@@ -7,7 +7,7 @@ import { LogFile } from './logFile.js'
 import { batteryOf, lowPowerOf, sampleFields } from './samples.js'
 
 /**
- * What the main process sees of the trials: starting up, the windows, the Mac's power, crashes and
+ * What the main process writes to the log: starting up, the windows, the Mac's power, crashes and
  * a sample of memory, processor and battery every ten seconds, and every two at first.
  */
 const sampleMs = 10_000
@@ -121,8 +121,8 @@ export function watchPower() {
 const run = (args: string[]) =>
   new Promise<string>((resolve) => execFile('/usr/bin/pmset', args, { timeout: 3_000 }, (error, text) => resolve(error ? '' : text)))
 
-/** A `sample` now and again as above, with what `footprints` says each process takes. Returns the way to stop. */
-export function startSamples(footprints: (pids: number[]) => Promise<ReadonlyMap<number, number>>): () => void {
+/** A `sample` now and again as above while `isOn`, with what `footprints` says each process takes. Returns the way to stop. */
+export function startSamples(isOn: () => boolean, footprints: (pids: number[]) => Promise<ReadonlyMap<number, number>>): () => void {
   let going = false
   const sample = async () => {
     // One slow answer from macOS mustn't pile up more.
@@ -143,7 +143,7 @@ export function startSamples(footprints: (pids: number[]) => Promise<ReadonlyMap
   }
   let timer: ReturnType<typeof setTimeout>
   const next = () => {
-    void sample()
+    if (isOn()) void sample()
     timer = setTimeout(next, sinceLaunch() < firstMs ? firstSampleMs : sampleMs)
   }
   next()

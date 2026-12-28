@@ -1,5 +1,5 @@
 /**
- * What the Electron and iPhone trials write down while they run (Desktop/, Mobile/): one short line
+ * What the Mac and iPhone apps write down while you record diagnostics: one short line
  * for each thing that happened, with its timings, for a file on the device. In a browser nobody
  * listens, and a line costs nothing.
  *

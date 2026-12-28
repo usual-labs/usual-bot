@@ -11,7 +11,7 @@ import { PhoneMicrophone } from '../phone/microphone'
 import { openPhoneSocket } from '../phone/openSocket'
 import type { BoxText } from './boxText'
 
-const key = 'trial.dictation'
+const key = 'dictation'
 export type Ears = 'phone' | 'gateway'
 export const dictationEars = (): Ears => (local.get(key) === 'gateway' ? 'gateway' : 'phone')
 export const setDictationEars = (ears: Ears) => local.set(key, ears === 'gateway' ? ears : null)

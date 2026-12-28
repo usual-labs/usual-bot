@@ -83,5 +83,5 @@ export const onDeviceTranscriber = {
 
 /** Asks for speech recognition before the first dictation. */
 export async function askToHear() {
-  if (native && !(await native.askSpeech())) throw new MicrophoneProblem('Speech recognition is off for Usual Bot Trial. Turn it on in Settings › Apps › Usual Bot Trial, then try again.')
+  if (native && !(await native.askSpeech())) throw new MicrophoneProblem('Speech recognition is off for Usual Bot. Turn it on in Settings › Apps › Usual Bot, then try again.')
 }

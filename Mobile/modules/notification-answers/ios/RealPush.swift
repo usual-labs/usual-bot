@@ -4,7 +4,7 @@ import Security
 import UserNotifications
 
 /// Notifications through Apple. The gateway seals each one for this phone, a relay hands it on without
-/// reading it, and the notification extension (the Usual Bot app's own, `plugins/native.js`) opens it
+/// reading it, and the notification extension (`native/push`) opens it
 /// with the key kept here in the Keychain group both share.
 @MainActor
 final class RealPush {
@@ -15,7 +15,12 @@ final class RealPush {
   /// Which of Apple's services this copy may use, by the profile it was signed with. `nil` when it may use neither.
   nonisolated static let environment: String? = {
     guard let profile = try? Data(contentsOf: Bundle.main.bundleURL.appending(path: "embedded.mobileprovision")) else {
-      return nil
+      // TestFlight and the App Store leave no profile in the app, and use production. Nor does the Simulator have one.
+      #if targetEnvironment(simulator)
+        return nil
+      #else
+        return "production"
+      #endif
     }
     guard let start = profile.range(of: Data("<?xml".utf8)),
       let end = profile.range(of: Data("</plist>".utf8), in: start.lowerBound..<profile.endIndex),
@@ -29,7 +34,7 @@ final class RealPush {
   func register() async throws -> String {
     try await withCheckedThrowingContinuation { continuation in
       asking.append(continuation)
-      if asking.count == 1 { UIApplication.shared.registerForRemoteNotifications() }
+      UIApplication.shared.registerForRemoteNotifications()
     }
   }
 
@@ -85,7 +90,7 @@ func watchNote(_ event: String, _ fields: [String: Any]) {
 }
 
 /// What the notification extension reads, under the names it knows: `device` (the keys), `gateways`
-/// (their names), `badge` and `picture`.
+/// (their names) and `badge`.
 enum PushKeychain {
   private static func query(_ account: String) -> [String: Any] {
     var query: [String: Any] = [
@@ -147,18 +152,5 @@ public final class RealPushModule: Module {
 
     AsyncFunction("keep") { (account: String, text: String?) -> Bool in PushKeychain.write(account, text) }
 
-    // The Bots' pictures for their notifications, which the extension lays out in a folder (`PictureFolder.swift`).
-    AsyncFunction("keepPictures") { (gateway: String, pictures: [String: URL]) throws -> Bool in
-      let small = pictures.compactMapValues {
-        UIImage(contentsOfFile: $0.path)?.preparingThumbnail(of: CGSize(width: 64, height: 64))?.pngData()
-      }
-      let kept = try JSONEncoder().encode(KeptPictures(gateway: gateway, pictures: small))
-      return PushKeychain.write("picture", String(decoding: kept, as: UTF8.self))
-    }
   }
-}
-
-private struct KeptPictures: Encodable {
-  let gateway: String
-  let pictures: [String: Data]
 }

@@ -48,9 +48,9 @@ async function open(...words: string[]) {
   for (const word of words) await pressText(word)
 }
 
-it('lists the gateways, its pages and the trial’s own', async () => {
+it('lists the gateways and its pages', async () => {
   await open()
-  for (const words of ['Leave the Demo', 'Add Gateway', 'Usage', 'General', 'Notifications', 'Voice', 'Privacy', 'Report a Problem', 'Trials']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
+  for (const words of ['Leave the Demo', 'Add Gateway', 'Usage', 'General', 'Notifications', 'Voice', 'Privacy', 'Report a Problem']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
   for (const gateway of app.gateways) expect(screen.getAllByText(gateway.name).length).toBeGreaterThan(0)
   const other = app.gateways.find((gateway) => gateway.id !== app.active!.id)!
   await pressText(other.name)

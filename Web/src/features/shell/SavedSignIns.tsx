@@ -1,5 +1,5 @@
 /**
- * the Mac app seals its saved sign-ins with a key in the Mac's Keychain (Desktop/src/keychain.ts).
+ * The Mac app seals its saved sign-ins with a key in the Mac's Keychain (Desktop/src/keychain.ts).
  * macOS can ask before handing the key over, and that prompt is out of the page's sight: these say
  * what it's waiting for, and what to do when the sign-ins can't be opened. The web never shows them.
  */

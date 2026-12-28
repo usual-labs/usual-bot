@@ -3,17 +3,16 @@ import '../src/phone/globals'
 import type { TypedAnswer } from '../modules/notification-answers'
 import { hearAnswers } from '../src/answers'
 import { runningApp, stopApp } from '../src/brain'
-import { recordDetail } from '../src/NotificationTest'
 import { api } from '../src/phone/api'
 import { FakeGateway } from './fakeGateway'
 import { installGateway } from './network'
 
-const mockPhone = { waiting: [] as TypedAnswer[], told: [] as Array<{ id: string; title: string; body: string; steps: Record<string, number> }>, nudge: () => {} }
+const mockPhone = { waiting: [] as TypedAnswer[], told: [] as Array<{ id: string; problem: { title: string; body: string } | null }>, nudge: () => {} }
 jest.mock('../modules/notification-answers', () => ({
   native: {
     addListener: (_name: string, listener: () => void) => void (mockPhone.nudge = listener),
     take: async () => mockPhone.waiting.shift() ?? null,
-    finish: async (id: string, title: string, body: string, steps: Record<string, number>) => void mockPhone.told.push({ id, title, body, steps })
+    finish: async (id: string, problem: { title: string; body: string } | null) => void mockPhone.told.push({ id, problem })
   }
 }))
 
@@ -37,17 +36,15 @@ afterAll(stopApp)
 const until = async (what: string, done: () => boolean, ms = 8_000) => {
   for (const start = Date.now(); !done(); await new Promise((resolve) => setTimeout(resolve, 10))) if (Date.now() - start > ms) throw new Error(`Timed out: ${what}`)
 }
-const typed = (text: string, at = Date.now()): TypedAnswer => ({ id: `answer-${text}`, gateway: gatewayId, chat: 'scout', name: 'Scout', text, at, since: at })
+const typed = (text: string, at = Date.now()): TypedAnswer => ({ id: `answer-${text}`, gateway: gatewayId, chat: 'scout', name: 'Scout', text, at })
 const sent = () => gateway.called('prompt.submit').map((call) => call.params)
 
-it('starts the app for an answer, sends it and says how long it took', async () => {
+it('starts the app for an answer and sends it, with no word when it went', async () => {
   mockPhone.waiting = [typed('On my way')]
   hearAnswers()
   await until('the answer', () => mockPhone.told.length > 0)
   expect(sent().map((params) => params.text)).toEqual(['On my way'])
-  expect(mockPhone.told[0]).toMatchObject({ id: 'answer-On my way', title: 'Scout got your answer', body: expect.stringMatching(/^It took \d\.\d s\.$/) })
-  const { code, kept, connected, ready, taken } = mockPhone.told[0]!.steps
-  expect([code, kept, connected, ready, taken]).toEqual([code, kept, connected, ready, taken].sort())
+expect(mockPhone.told).toEqual([{ id: 'answer-On my way', problem: null }])
 
   // The app is running now: the next one goes on the same connection.
   await until('the chat', () => network.dialled.length === 1)
@@ -87,7 +84,7 @@ it('finds out that the connection died while the phone slept, and sends the answ
   mockPhone.waiting = [typed('Still here')]
   hearAnswers()
   await until('the answer', () => mockPhone.told.length > 0, 12_000)
-  expect(mockPhone.told[0]!.title).toBe('Scout got your answer')
+  expect(mockPhone.told[0]!.problem).toBeNull()
   expect(sent().map((params) => params.text)).toEqual(['Still here'])
   expect(network.dialled).toHaveLength(2)
 }, 15_000)
@@ -104,7 +101,7 @@ it('keeps an answer it couldn’t send, and sends it once the next time the app 
   mockPhone.waiting = [typed('Later', Date.now() - 21_000)]
   hearAnswers()
   await until('the answer', () => mockPhone.told.length > 0)
-  expect(mockPhone.told[0]).toMatchObject({ title: 'Your answer to Scout is waiting' })
+  expect(mockPhone.told[0]).toMatchObject({ problem: { title: 'Your answer to Scout is waiting' } })
   expect(sent()).toEqual([])
 
   // iOS ended the app; you open it later.
@@ -119,19 +116,12 @@ it('says why an answer can’t go', async () => {
   mockPhone.waiting = [{ ...typed('Hi'), gateway: 'another' }]
   hearAnswers()
   await until('the refusal', () => mockPhone.told.length > 0)
-  expect(mockPhone.told[0]).toMatchObject({ title: 'Your answer to Scout didn’t send', body: 'You’ve signed out of the gateway it’s from.' })
+  expect(mockPhone.told[0]).toMatchObject({ problem: { title: 'Your answer to Scout didn’t send', body: 'You’ve signed out of the gateway it’s from.' } })
 
   mockPhone.waiting = [typed('/new')]
   mockPhone.nudge()
   await until('the command', () => mockPhone.told.length > 1)
-  expect(mockPhone.told[1]!.body).toBe('Commands go from the chat, so this one is in its message box.')
+  expect(mockPhone.told[1]!.problem!.body).toBe('Commands go from the chat, so this one is in its message box.')
   expect((await runningApp()).active!.drafts.text('scout')).toBe('/new')
   expect(sent()).toEqual([])
-})
-
-it('says where the time went', () => {
-  const at = new Date(2026, 11, 27, 9, 5, 0).getTime()
-  const record = { id: '1', name: 'Scout', at: at + 300, since: at, launch: at + 200, hadWindow: false, startedCode: true }
-  expect(recordDetail({ ...record, steps: { code: at + 900, connected: at + 1_600, taken: at + 2_100 } })).toMatch(/The app was closed\. Starting 0\.9 s, connecting 0\.7 s, sending 0\.5 s\.$/)
-  expect(recordDetail({ ...record, startedCode: false })).toMatch(/The app was asleep or open\.$/)
 })

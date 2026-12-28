@@ -58,7 +58,7 @@ export function tooOld(files: readonly KeptFile[], now: number, limits = diagnos
 }
 
 /** Lines that must be on disk even if the app dies right after. */
-const urgent = /^(problem\.|crash\.|window\.frozen|graphics\.|server\.exit|app\.quit|trial\.)/
+const urgent = /^(problem\.|crash\.|window\.frozen|graphics\.|server\.exit|app\.quit)/
 
 /** How many of the newest lines a crash report takes along. */
 const recentCount = 150

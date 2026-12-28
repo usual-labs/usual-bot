@@ -5,7 +5,7 @@ import { App } from '@/App'
 // Running routines reach the sidebar only if this loads before a gateway starts.
 import '@/model/profile/ProfileFeatures'
 import { apply as applyAppearance } from '@/theme/appearance'
-import { desktop, desktopTrials, isDesktopExtraWindow } from '@/lib/desktop'
+import { desktop, desktopMac, isDesktopExtraWindow } from '@/lib/desktop'
 import { isOwnWindow } from '@/lib/ownWindow'
 import { page } from '@/lib/page'
 import { otherPages } from '@/model/gateway/otherPages'
@@ -31,8 +31,8 @@ window.addEventListener('focus', markSeen)
 window.addEventListener('blur', markSeen)
 
 // The app's log starts with the page; its small windows have a page of their own instead of the chats.
-if (desktopTrials) void import('@/features/trials/watching').then(({ startWatching }) => startWatching(desktopTrials!))
-const DesktopWindow = isDesktopExtraWindow ? lazy(() => import('@/features/trials/DesktopWindow')) : null
+if (desktopMac) void import('@/features/desk/watching').then(({ startWatching }) => startWatching(desktopMac!))
+const DesktopWindow = isDesktopExtraWindow ? lazy(() => import('@/features/desk/DesktopWindow')) : null
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

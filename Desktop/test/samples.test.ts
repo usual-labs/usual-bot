@@ -5,7 +5,7 @@ import { batteryOf, lowPowerOf, sampleFields } from '../src/watch/samples.js'
 const around = { battery: 78, charging: false, lowPower: false, heat: 'nominal', shown: 1, focused: true }
 
 describe('a sample', () => {
-  it('adds up every process, by kind, under the names a trial measures', () => {
+  it('adds up every process, by kind, under the log’s names', () => {
     const fields = sampleFields(
       [
         { pid: 1, type: 'Browser', cpu: { percentCPUUsage: 1.24 }, memory: { workingSetSize: 100 * 1024 } },

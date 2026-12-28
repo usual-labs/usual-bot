@@ -7,7 +7,7 @@ const { basename, join } = require('node:path')
 
 const extensions = [
   {
-    name: 'UsualBotTrialShare',
+    name: 'UsualBotShare',
     id: 'Share',
     plist: 'native/share/Info.plist',
     rights: 'native/share/Share.entitlements',
@@ -15,14 +15,14 @@ const extensions = [
     sources: ['native/share/ShareViewController.swift', 'modules/share-box/ios/SharedBox.swift']
   },
   {
-    name: 'UsualBotTrialPush',
-    id: 'Push',
+    name: 'UsualBotNotifications',
+    id: 'NotificationService',
     plist: 'native/push/Info.plist',
     rights: 'native/push/Push.entitlements',
-    sources: ['NotificationService', 'NotificationPictures', 'OnceDelivery', 'PictureFolder'].map((name) => `native/push/${name}.swift`)
+    sources: ['NotificationService', 'NotificationPictures', 'OnceDelivery'].map((name) => `native/push/${name}.swift`)
   },
   {
-    name: 'UsualBotTrialWidgets',
+    name: 'UsualBotWidgets',
     id: 'Widgets',
     plist: 'native/widgets/Info.plist',
     rights: 'native/widgets/Widgets.entitlements',
@@ -79,7 +79,7 @@ module.exports = (config, { iosVersion }) => {
           SWIFT_VERSION: '5.0',
           CODE_SIGN_STYLE: 'Automatic',
           MARKETING_VERSION: config.version,
-          CURRENT_PROJECT_VERSION: '1',
+          CURRENT_PROJECT_VERSION: config.ios.buildNumber,
           GENERATE_INFOPLIST_FILE: 'NO',
           APPLICATION_EXTENSION_API_ONLY: 'YES'
         })

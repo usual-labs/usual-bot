@@ -6,7 +6,7 @@
  * It also locks by itself once `delay` has passed while you're away, for a window left visible
  * behind another app. What opens while the app is away, such as the ⌥Space panel, calls `refresh` first.
  */
-import type { DesktopLock, DesktopLockDelay } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopLock, DesktopLockDelay } from '../../../Web/shared/desktopMac.js'
 
 export interface LockSettings {
   isOn: boolean

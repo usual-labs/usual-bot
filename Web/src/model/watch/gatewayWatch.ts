@@ -1,6 +1,6 @@
 /**
  * Every call to the gateway, every reply it sends and every change of the link, with its timings,
- * for the trials' log (`watch.ts`). It holds which call and how long, never what was in it.
+ * for the app's log (`watch.ts`). It holds which call and how long, never what was in it.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { field } from '@/gateway/json'

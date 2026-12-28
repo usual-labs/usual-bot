@@ -12,9 +12,6 @@ export type Screens = {
   Chats: undefined
   /** A Bot's chat or a room; `item` is a message to go to, and `link` one a link named. */
   Chat: { id: string; name: string; item?: number; link?: MessageRef }
-  NotificationTest: undefined
-  Trials: undefined
-  Moving: undefined
   Update: undefined
   /** A file a message names, or one that's on this phone already. */
   File: GatewayFile | { uri: string; name: string }

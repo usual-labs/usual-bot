@@ -3,10 +3,10 @@
  * gateway, and there's no Mac window around it.
  */
 import type { DesktopBridge } from '@shared/desktop'
-import type { DesktopTrials } from '@shared/desktopTrials'
+import type { DesktopMac } from '@shared/desktopMac'
 
 export const desktop = null as DesktopBridge | null
-export const desktopTrials = null as DesktopTrials | null
+export const desktopMac = null as DesktopMac | null
 export const isDesktopExtraWindow = false
 export const thisDevice: string = 'this iPhone'
 export const newTab = 'in Safari'

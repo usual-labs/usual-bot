@@ -94,7 +94,7 @@ it('shows a reply once it’s whole', async () => {
   await act(async () => openChat('tutor', 'Tutor'))
   await screen.findByPlaceholderText('Ask Tutor')
   const thread = app.active!.thread('tutor')
-  await act(async () => thread.send('Is the trial working?'))
+  await act(async () => thread.send('Is the backup working?'))
   await waitFor(() => expect(thread.state.draft).not.toBe(''), { timeout: 10_000, interval: 5 })
   const part = thread.state.draft.trim()
   expect(screen.queryByText(part, { exact: false })).toBeNull()

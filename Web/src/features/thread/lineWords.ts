@@ -1,6 +1,6 @@
 /**
  * What the one-line reports in a chat say (`ReportLines.tsx`), apart from how they're drawn: the
- * iPhone trial (`Mobile/`) says the same.
+ * iPhone app (`Mobile/`) says the same.
  */
 import type { BotAnswer, BotAsk } from '@/model/chat/botTalk'
 import type { Helper } from '@/model/chat/liveActivity'

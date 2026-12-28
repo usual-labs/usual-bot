@@ -11,6 +11,7 @@ import { watch } from '@/model/watch/watch'
 import { runningApp, startDemo, stopApp } from './src/brain'
 import { CallHost } from './src/call/CallHost'
 import { ChatList } from './src/list/ChatList'
+import { look, lookAsked } from './src/demo/look'
 import { Boundary } from './src/kit/Boundary'
 import { PageScreen, SheetScreen, softEdges } from './src/kit/pages'
 import { ChatScreen } from './src/ChatScreen'
@@ -18,9 +19,7 @@ import { Connect } from './src/Connect'
 import { Button } from './src/Controls'
 import { FileScreen, fileTitle } from './src/FileScreen'
 import { PictureScreen } from './src/files/PictureScreen'
-import { NotificationTest } from './src/NotificationTest'
 import { followChatRequests, hearLinks, openChatOf } from './src/links'
-import { MovingScreen } from './src/moving/MovingScreen'
 import { chatOnScreen, navigation, screensReady } from './src/navigation'
 import { crashReports } from './src/outside/crashReports'
 import { noteTouch } from './src/phone/idle'
@@ -28,9 +27,6 @@ import { BrowserScreen } from './src/screen/BrowserScreen'
 import { ComputerScreen } from './src/screen/ComputerScreen'
 import type { Screens } from './src/screens'
 import { useTheme } from './src/theme'
-import { look, lookAsked } from './src/trials/look'
-import { TrialBar } from './src/trials/TrialBar'
-import { TrialsScreen } from './src/trials/TrialsScreen'
 import { UpdateScreen } from './src/UpdateScreen'
 
 const Stack = createNativeStackNavigator<Screens>()
@@ -132,12 +128,8 @@ function Main({ onDemo }: { onDemo: (shows: boolean) => void }) {
         <Stack.Screen name="Browser" component={BrowserScreen} options={({ route }) => ({ title: `${route.params.name}’s Browser`, headerBackButtonDisplayMode: 'minimal' })} />
         <Stack.Screen name="Page" component={PageScreen as never} options={{ title: '', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="Sheet" component={SheetScreen as never} options={({ route }) => ({ headerShown: false, presentation: route.params.isFull ? 'fullScreenModal' : 'formSheet', sheetAllowedDetents: route.params.fits ? 'fitToContents' : [1], sheetGrabberVisible: route.params.fits, contentStyle: { backgroundColor: theme.window } })} />
-        <Stack.Screen name="Trials" component={TrialsScreen} options={{ title: 'Trials', headerBackButtonDisplayMode: 'minimal' }} />
-        <Stack.Screen name="Moving" component={MovingScreen} options={{ title: 'Moving Over', headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="Update" component={UpdateScreen} options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
-        <Stack.Screen name="NotificationTest" component={NotificationTest} options={{ title: 'Notification Test', headerBackButtonDisplayMode: 'minimal' }} />
       </Stack.Navigator>
-      {onScreen.name !== 'Trials' && <TrialBar onOpen={() => navigation.navigate('Trials')} />}
     </NavigationContainer>
   )
   return (

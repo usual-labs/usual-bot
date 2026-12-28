@@ -33,7 +33,7 @@ export interface State {
   gateways: SavedGateway[]
 }
 
-/** Where the sign-ins are kept: `StateStore`'s file here, the Keychain in the iPhone trial. */
+/** Where the sign-ins are kept: `StateStore`'s file here, the Keychain in the iPhone app. */
 export interface SavedState {
   read(): Promise<State>
   /** Runs `change` on the current state and saves the result before the next change starts. */

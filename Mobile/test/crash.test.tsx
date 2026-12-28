@@ -9,10 +9,10 @@ import { crashReports, scrubbed } from '../src/outside/crashReports'
 const said = (day: string) => ({
   timeStampBegin: `${day} 10:00:00 +0000`,
   timeStampEnd: `${day} 10:41:00 +0000`,
-  hangDiagnostics: [{ secret: 'kept for the trial' }],
+  hangDiagnostics: [{ secret: 'kept for nobody' }],
   crashDiagnostics: [
     {
-      callStackTree: { callStackPerThread: true, callStacks: [{ threadAttributed: true, note: 'secret', callStackRootFrames: [{ binaryName: 'UsualBotTrial', address: 7, secret: 1, subFrames: [{ binaryName: 'UIKit', secret: 2 }] }] }] },
+      callStackTree: { callStackPerThread: true, callStacks: [{ threadAttributed: true, note: 'secret', callStackRootFrames: [{ binaryName: 'UsualBot', address: 7, secret: 1, subFrames: [{ binaryName: 'UIKit', secret: 2 }] }] }] },
       diagnosticMetaData: { appVersion: '1.0', regionFormat: 'NL', pid: 4, signal: 11, terminationReason: 'at /private/var/x talking to hermes.example.com', exceptionReason: { exceptionName: 'NSRangeException', composedMessage: 'secret words' } }
     }
   ]
@@ -30,7 +30,7 @@ it('keeps only what’s safe of a report', async () => {
   expect(JSON.parse(text)).toMatchObject({
     kind: 'Usual Bot crash report',
     diagnosticMetaData: { appVersion: '1.0', signal: 11, exceptionReason: { exceptionName: 'NSRangeException' }, terminationReason: 'at [removed] talking to [removed]' },
-    callStackTree: { callStacks: [{ threadAttributed: true, callStackRootFrames: [{ binaryName: 'UsualBotTrial', address: 7, subFrames: [{ binaryName: 'UIKit' }] }] }] }
+    callStackTree: { callStacks: [{ threadAttributed: true, callStackRootFrames: [{ binaryName: 'UsualBot', address: 7, subFrames: [{ binaryName: 'UIKit' }] }] }] }
   })
   // What iOS said of freezes in the same report stays with the log.
   const log = JSON.parse(new File(Paths.document, 'Log', 'report-1.json').textSync()) as object

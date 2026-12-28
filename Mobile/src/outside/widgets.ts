@@ -1,4 +1,5 @@
 /** Keeps the widgets current while the app runs: who waits on you and who works. Each says itself when that was. */
+import { Appearance } from 'react-native'
 import type { AppModel } from '@/model/AppModel'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -46,11 +47,12 @@ export function followWidgets(app: AppModel) {
       const [light, dark] = await Promise.all([drawnPicture(gateway!, bot), drawnPicture(gateway!, bot, true)])
       if (light && dark) pictures[bot.id] = [light, dark]
     }
-    const now = JSON.stringify([glance, pictures, pictureLooks(gateway)])
+    const isDark = Appearance.getColorScheme() === 'dark'
+    const now = JSON.stringify([glance, pictures, pictureLooks(gateway), gateway?.id, isDark])
     if (now === told) return
     told = now
     try {
-      if (await native!.keepGlance(glance, pictures)) watch('widgets.told', { waiting: glance.waiting.length, working: glance.working.length, online: glance.isOnline })
+      if (await native!.keepGlance(glance, pictures, gateway?.id ?? '', isDark)) watch('widgets.told', { waiting: glance.waiting.length, working: glance.working.length, online: glance.isOnline })
     } catch (error) {
       watch('problem.widgets', { words: safeWords(error) })
     }

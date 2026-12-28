@@ -13,10 +13,8 @@ export interface NotificationHome {
   isInFront(): boolean
   /** The number on the app's icon. */
   setBadge(count: number): void
-  /** Whether it may say something about this chat at all. Everything, when left out. */
-  hears?(gatewayId: string, chat: string): boolean
-  /** The gateway pushes about this chat, so the app needn't say it. */
-  isPushed?(gatewayId: string, chat: string): boolean
+  /** The gateway pushes to this device, so the app needn't say it. */
+  isPushed?(gatewayId: string): boolean
 }
 
 export const windowHome: NotificationHome = {

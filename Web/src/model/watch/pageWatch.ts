@@ -1,5 +1,5 @@
 /**
- * What the page's own thread does, for the trials' log: freezes, code that runs late, slow keys and
+ * What the page's own thread does, for the app's log: freezes, code that runs late, slow keys and
  * clicks, failures, and whether the page shows and has a network. Never what was typed or shown.
  */
 import { type LongFrame, slowFrame } from '@/model/watch/slowFrames'

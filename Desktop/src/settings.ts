@@ -21,7 +21,7 @@ export interface DesktopSettings {
   /** Push to talk's key in other apps, and the permissions macOS was already asked for (mac/). */
   talkKey?: string | null
   asked?: string[]
-  /** Settings › General › Diagnostics. Unset is on for both: while the app is an experiment, a day's log is what tells what went wrong. */
+  /** Settings › General › Diagnostics: the log is off until you turn it on, crash reports on until you turn them off. */
   records?: boolean
   keepsCrashes?: boolean
   /** The Electron whose graphics kept crashing: with it, the app starts without the graphics chip (graphics.ts). */

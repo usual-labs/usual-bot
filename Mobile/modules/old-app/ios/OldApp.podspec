@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'OldApp'
   s.version        = '1.0.0'
-  s.summary        = 'What today’s Usual Bot keeps on the phone, for moving it over.'
+  s.summary        = 'What the SwiftUI app kept on the phone, for moving it over.'
   s.author         = 'Usual'
   s.homepage       = 'https://github.com/usual-labs/usual-bot'
   s.license        = { type: 'Apache-2.0' }

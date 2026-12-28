@@ -36,7 +36,7 @@ public struct PhoneResult: Sendable {
 /// In the Bot's terms: it passes them on.
 enum PhoneWords {
   static let notShared =
-    "The user hasn't shared this with you on their iPhone. They can turn it on in Usual Bot Trial, under What Bots Can Use."
+    "The user hasn't shared this with you on their iPhone. They can turn it on in Usual Bot, under What Bots Can Use."
   static let notSupported = "Usual Bot on the iPhone can't do this yet."
   static let notInForeground =
     "Location works only while Usual Bot is open on the iPhone. Ask the user to open it, then try again."

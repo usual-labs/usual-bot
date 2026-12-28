@@ -1,4 +1,4 @@
-import type { DesktopGlance, DesktopWaitingRow } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopGlance, DesktopWaitingRow } from '../../../Web/shared/desktopMac.js'
 
 export const noGlance: DesktopGlance = { signedIn: false, online: false, waiting: [], working: [] }
 

@@ -33,7 +33,7 @@ function ReportProblem({ code }: { code: ErrorCode | null }) {
   // Read once on opening, and when the version comes: the log moves on while you write.
   const report = useMemo(() => {
     const now = Date.now()
-    const made = problemReport(app, code, { version, now, place: { app: `Usual Bot for iPhone, the trial. ${screensFrom()}`, browser: `iPhone, iOS ${Platform.Version}` } })
+    const made = problemReport(app, code, { version, now, place: { app: `Usual Bot for iPhone. ${screensFrom()}`, browser: `iPhone, iOS ${Platform.Version}` } })
     // Each starts with how long ago it was, so the longest ago comes first.
     return { ...made, events: [...made.events, ...(app.isDemo ? [] : phoneEvents(made.minutes, now))].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0)) }
   }, [app, code, version])

@@ -16,7 +16,7 @@ export interface SharedItem {
   name: string
   text: string
   files: Array<{ name: string; uri: string }>
-  /** Files the Keychain didn't give back. */
+  /** Files that weren't there any more. */
   lost: number
   opened: number
   sent: number
@@ -46,8 +46,8 @@ declare class ShareBox extends NativeModule<Record<never, never>> {
   /** The Bots and rooms the share sheet and Siri offer. `true` when they changed. */
   keepBots(bots: KnownBot[]): Promise<boolean>
   take(): Promise<SharedItem[]>
-  /** What the widgets show, and every Bot's picture as files, for light and for dark. `true` when it changed. */
-  keepGlance(glance: Glance, pictures: Record<string, [light: string, dark: string]>): Promise<boolean>
+  /** What the widgets show, and every Bot's picture as files, for light and for dark, which notifications of `gateway` have too. `true` when it changed. */
+  keepGlance(glance: Glance, pictures: Record<string, [light: string, dark: string]>, gateway: string, dark: boolean): Promise<boolean>
 }
 
 /** `null` in the tests, and in a build from before it was added. */

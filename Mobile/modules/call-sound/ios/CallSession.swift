@@ -1,7 +1,7 @@
 import AVFoundation
 
 /// The phone's sound as a call has it: through the loudspeaker or a headset, and everything that
-/// happens to it, for the trials' log. It says the kind of a device, never its name.
+/// happens to it, for the log. It says the kind of a device, never its name.
 final class CallSession {
   static let shared = CallSession()
   private var observers: [NSObjectProtocol] = []

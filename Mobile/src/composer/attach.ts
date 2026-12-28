@@ -37,7 +37,7 @@ const inWords: Record<Source, (longestVideo: number) => Promise<Picked>> = {
   },
   async camera(longestVideo) {
     const { granted } = await ImagePicker.requestCameraPermissionsAsync()
-    if (!granted) throw new Error('The camera is off for Usual Bot Trial. Turn it on in Settings › Apps › Usual Bot Trial, then try again.')
+    if (!granted) throw new Error('The camera is off for Usual Bot. Turn it on in Settings › Apps › Usual Bot, then try again.')
     const { assets } = await ImagePicker.launchCameraAsync({ mediaTypes: ['images', 'videos'], quality: 0.85, videoMaxDuration: Math.floor(longestVideo) })
     const taken = assets?.[0]
     if (!taken) return { files: [] }

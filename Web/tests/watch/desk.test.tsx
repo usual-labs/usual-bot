@@ -5,21 +5,17 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoApp } from '@/demo'
-import { withClips } from '@/features/trials/clips'
-import { type FromMain, openDesk } from '@/features/trials/desk'
-import { runMainDesk, savedRuns } from '@/features/trials/mainDesk'
-import { cycled, QuickPanel } from '@/features/trials/QuickPanel'
-import { resultsText } from '@/features/trials/results'
-import { deliverShared } from '@/features/trials/sharedDelivery'
-import { TrialsWindow } from '@/features/trials/TrialsWindow'
+import { withClips } from '@/features/desk/clips'
+import { type FromMain, openDesk } from '@/features/desk/desk'
+import { runMainDesk } from '@/features/desk/mainDesk'
+import { cycled, QuickPanel } from '@/features/desk/QuickPanel'
+import { deliverShared } from '@/features/desk/sharedDelivery'
 import type { AppModel } from '@/model/AppModel'
 import { Observable } from '@/model/observable'
 import { AppProvider } from '@/model/react'
 import { sidebarWaitingRows } from '@/model/sidebar/waiting'
-import { macTrials } from '@/model/watch/macTrials'
-import { noMeasures } from '@/model/watch/trials'
 import type { AppInfo } from '@shared/api'
-import type { DesktopAsk, DesktopGlance, DesktopGrab, DesktopIncoming, DesktopRoster, DesktopTrials } from '@shared/desktopTrials'
+import type { DesktopAsk, DesktopGlance, DesktopGrab, DesktopIncoming, DesktopRoster, DesktopMac } from '@shared/desktopMac'
 import { until } from '../chat/gateway'
 
 class NoApp extends Observable {
@@ -29,7 +25,7 @@ class NoApp extends Observable {
 const info = { demo: true, gateways: [], build: { version: '1.0', build: 1 } } as unknown as AppInfo
 
 /** The app's side of the bridge, with what the page asked of it. */
-function fakeBridge(window: DesktopTrials['window'] = 'main') {
+function fakeBridge(window: DesktopMac['window'] = 'main') {
   const did: Array<[string, unknown?]> = []
   const handlers: Record<string, (value?: never) => void> = {}
   const on = (name: string) => (handler: (value: never) => void) => {
@@ -38,11 +34,9 @@ function fakeBridge(window: DesktopTrials['window'] = 'main') {
   }
   const bridge = {
     window,
-    readRuns: async () => null,
     extras: async () => ({ packaged: false, opensAtLogin: false, loginNeedsApproval: false, extensions: [], shared: false }),
     update: async () => ({ state: 'off', why: 'notPackaged' }),
     chooseTalkKey: async () => 'watching',
-    onMark: on('mark'),
     onOpen: on('open'),
     onIncoming: on('incoming'),
     onTalk: on('talk'),
@@ -51,8 +45,8 @@ function fakeBridge(window: DesktopTrials['window'] = 'main') {
     answerAsk: (_id: string, answer: unknown) => void did.push(['answerAsk', answer]),
     onPanel: on('panel'),
     onUpdate: on('update'),
-    ...Object.fromEntries(['writeRuns', 'setRunning', 'setGlance', 'setRoster', 'setPictures', 'setTalking', 'open', 'closePanel', 'sizePanel', 'panelDrawn', 'showLog'].map((name) => [name, (value: unknown) => did.push([name, value])]))
-  } as unknown as DesktopTrials
+    ...Object.fromEntries(['setGlance', 'setRoster', 'setPictures', 'setTalking', 'open', 'closePanel', 'sizePanel', 'panelDrawn'].map((name) => [name, (value: unknown) => did.push([name, value])]))
+  } as unknown as DesktopMac
   return { bridge, did, last: (name: string) => did.findLast(([what]) => what === name)?.[1], fire: (name: string, value?: unknown) => handlers[name]?.(value as never) }
 }
 
@@ -180,40 +174,8 @@ describe('the main window’s side', () => {
   })
 })
 
-describe('the Trials window', () => {
-  it('starts a trial, marks a moment and ends it, with the record in the main window', async () => {
-    const main = startDesk()
-    const { bridge } = fakeBridge('trials')
-    const host = document.body.appendChild(document.createElement('div'))
-    const root = createRoot(host)
-    cleanups.push(() => act(() => root.unmount()))
-    await act(async () => root.render(<TrialsWindow bridge={bridge} />))
-    const press = (label: string | RegExp) => {
-      const button = [...host.querySelectorAll('button')].find((candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent ?? '').match(label))
-      if (!button) throw new Error(`No button ${label}`)
-      return act(async () => button.click())
-    }
-    const shows = (words: string) => act(() => until(() => host.textContent!.includes(words), words))
-    for (const trial of macTrials) expect(host.textContent).toContain(trial.title)
-    await shows('Not run yet')
-    await act(() => until(() => !host.querySelector<HTMLButtonElement>('button[aria-label^="Start trial 3,"]')!.disabled, 'the record'))
-    await press(/^Start trial 3,/)
-    await shows('Running: 3. A normal day')
-    expect(main.last('setRunning')).toEqual({ number: 3, title: 'A normal day in Electron' })
-    // ⌃⌥⌘M, then the button.
-    main.fire('mark')
-    await press('Mark This Moment')
-    await shows('2 moments marked')
-    await press(/^Done$/)
-    await press('Felt Wrong')
-    await shows('Felt wrong')
-    expect(main.last('setRunning')).toBeNull()
-    expect(savedRuns(main.last('writeRuns') as string)).toMatchObject([{ trial: 'day', verdict: 'wrong', measures: { marks: 2 } }])
-  })
-})
-
 describe('the ⌥Space panel', () => {
-  async function openPanel(more: Partial<DesktopTrials> = {}) {
+  async function openPanel(more: Partial<DesktopMac> = {}) {
     const main = startDesk()
     const { bridge, did, fire } = fakeBridge('quick')
     Object.assign(bridge, more)
@@ -357,25 +319,6 @@ describe('the ⌥Space panel', () => {
     ])
     expect(text).toBe('Selected in Safari:\n> First\n>\n> Third\n\nWhat does this mean?')
     expect(pictures.map(({ name }) => name)).toEqual(['A-B window.png', 'A-B window 2.png', 'Screen area.png'])
-  })
-})
-
-describe('the record', () => {
-  it('copies as text, a trial that never ran with what it waits for', () => {
-    const run = { key: 'k', trial: 'calls', started: 0, ended: 125_000, verdict: 'right' as const, note: 'Loud', measures: { ...noMeasures(), soundRestarts: 1 } }
-    const text = resultsText(macTrials, [run], '1.2.3')
-    expect(text).toMatch(/^Usual Bot Desktop 1\.2\.3 trials\n\nTrial 3: A normal day in Electron\nNot run\n/)
-    expect(text).toMatch(/Trial 11: Calls and dictation on the Mac\nFelt right, .+, for 2 min\n- Sound restarted 1×\nNote: Loud/)
-  })
-
-  it('survives a file cut short', () => {
-    expect(savedRuns('[{"key":"a"')).toEqual([])
-    expect(savedRuns('[null, {"key":"a","trial":"day","started":5}]')).toMatchObject([{ key: 'a', ended: null, measures: { hangs: 0 } }])
-  })
-
-  it('has the plan’s numbers, in plain words', () => {
-    expect(macTrials.map((trial) => trial.number)).toEqual([3, 10, 11, 12, 13, 14])
-    for (const trial of macTrials) for (const words of [trial.title, trial.passes, trial.waitsFor ?? '', ...trial.steps]) expect(words).not.toMatch(/['"—]/)
   })
 })
 

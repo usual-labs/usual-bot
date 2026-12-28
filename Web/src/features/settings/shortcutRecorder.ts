@@ -1,5 +1,5 @@
 /** A key press as a shortcut for any app. */
-import type { DesktopQuickKeyChange } from '@shared/desktopTrials'
+import type { DesktopQuickKeyChange } from '@shared/desktopMac'
 
 export interface PressedKey {
   code: string

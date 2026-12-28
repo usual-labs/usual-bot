@@ -135,11 +135,13 @@ describe('NotificationCenter', () => {
     expect(showing).toEqual([])
   })
 
-  it('keeps to the chats its place lets it speak of, and leaves alone what’s pushed there', async () => {
-    const { posted, inTab, say } = setUp({ isInFront: () => false, hears: (_, chat) => chat !== 'forge', isPushed: (_, chat) => chat === 'tutor' })
+  it('leaves what its gateway pushes to the push', async () => {
+    let isPushed = true
+    const { posted, inTab, say } = setUp({ isInFront: () => false, isPushed: () => isPushed })
     say('forge', { id: '7', kind: 'message', preview: 'Hi' })
-    say('tutor', { id: '8', kind: 'message', preview: 'Hi' })
-    say('scribe', { id: '9', kind: 'message', preview: 'Hi' })
+    await settle()
+    isPushed = false
+    say('scribe', { id: '8', kind: 'message', preview: 'Hi' })
     await settle()
     expect([posted.map(({ data }) => data?.chat), inTab]).toEqual([['scribe'], []])
   })

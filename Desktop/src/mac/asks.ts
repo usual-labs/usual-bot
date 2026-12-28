@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { DesktopAnswer, DesktopAsk } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopAnswer, DesktopAsk } from '../../../Web/shared/desktopMac.js'
 
 /**
  * How Shortcuts talks with the app: the extension leaves `Asks/<id>.json` in the folder they share, and

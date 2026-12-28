@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import type { DesktopLockDelay } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopLockDelay } from '../../../Web/shared/desktopMac.js'
 import { lockDelays, type LockSettings, type LockStore } from './appLock.js'
 
 /** What `Keychain` gives: text sealed with the app's key in the Keychain. */

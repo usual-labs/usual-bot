@@ -92,8 +92,7 @@ const home: NotificationHome = {
   // iOS shows a banner over the app.
   isInFront: () => false,
   setBadge: (count) => void parts?.setBadge?.(count),
-  hears: (gatewayId, chat) => push.hears(gatewayId, chat),
-  isPushed: (gatewayId, chat) => push.isPushed(gatewayId, chat)
+  isPushed: (gatewayId) => push.isPushed(gatewayId)
 }
 
 /** Follows the app: what it says, what it takes down, and the number on its icon. */

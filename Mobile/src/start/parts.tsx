@@ -36,12 +36,11 @@ export function Buttons({ children }: { children: ReactNode }) {
   return <View style={styles.buttons}>{children}</View>
 }
 
-/** The trial's own line, and whose app this isn't. */
+/** What's good to know under a screen, and whose app this isn't. */
 export function Fine({ children }: { children?: string }) {
   const theme = useTheme()
   return (
     <View style={styles.fine}>
-      <Text style={[styles.small, { color: theme.secondary }]}>This is the React Native trial, beside your real Usual Bot. It works with your real Bots: what you send here is sent.</Text>
       {children !== undefined && <Text style={[styles.small, { color: theme.secondary }]}>{children}</Text>}
       <Text style={[styles.small, { color: theme.secondary }]}>{independenceLine}</Text>
     </View>

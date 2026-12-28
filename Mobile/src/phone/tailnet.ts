@@ -11,10 +11,10 @@ import { native, type SocketEvent, type TailnetState } from '../../modules/tailn
 import { bytesOf } from './base64'
 import { page } from './page'
 
-const key = 'trial.tailscale'
+const key = 'tailscale'
 
 class BuiltInTailscale extends Observable {
-  isOn = native !== null && local.get(key) === 'on'
+  isOn = false
   state: TailnetState = { kind: 'stopped' }
   problem: string | null = null
   /** Something that has to go on with the app away, such as a call: iOS lets it run then. */
@@ -26,6 +26,7 @@ class BuiltInTailscale extends Observable {
 
   /** Called once, by the app's start. */
   listen() {
+    this.isOn = native !== null && local.get(key) === 'on'
     native?.addListener('onState', (state) => this.became(state))
     native?.addListener('onNeighbours', ({ ms, found }) => watch('tailscale.peers', { ms, found }))
     // Once everything else has heard that you left, and said what goes on.

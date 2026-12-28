@@ -6,7 +6,7 @@ import { watch } from '@/model/watch/watch'
 import { native, type KnownBot } from '../modules/share-box'
 import { local } from '@/lib/storage'
 
-const key = 'trial.knownBots'
+const key = 'knownBots'
 
 export function shareKnownBots(app: AppModel) {
   if (!native) return

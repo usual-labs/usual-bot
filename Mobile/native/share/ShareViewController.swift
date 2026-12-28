@@ -31,62 +31,90 @@ final class ShareViewController: UIViewController {
     typealias Open = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, (@convention(block) (Bool) -> Void)?) -> Void
     let open = unsafeBitCast(method_getImplementation(method), to: Open.self)
     return await withCheckedContinuation { continuation in
-      open(application, selector, NSURL(string: "usualbottrial://share")!, NSDictionary()) { continuation.resume(returning: $0) }
+      open(application, selector, NSURL(string: "labs.usual.UsualBot://share")!, NSDictionary()) { continuation.resume(returning: $0) }
     }
   }
 }
 
-/// What came in: words and links as text, the rest as files.
+/// What came in: words and links as text, the rest as files, copied and never read whole: iOS gives this
+/// little memory.
 private struct Shared {
   var text = ""
-  var files: [(name: String, data: Data)] = []
-  var problem: String?
+  var files: [(name: String, url: URL)] = []
+  var problems: [String] = []
 
-  /// More than this doesn't go through a Keychain, which is all the trial has.
-  static let limit = 12 * 1024 * 1024
+  /// Hermes takes no more in one message.
+  private static let limit = 50 * 1024 * 1024
 
   static func load(_ providers: [NSItemProvider]) async -> Shared {
     var shared = Shared()
     var words: [String] = []
+    var refused = 0
     for provider in providers {
-      if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
-        if let data = await data(provider, .image), let picture = smaller(data) { shared.files.append((name(provider, "Photo", "jpg"), picture)) }
-      } else if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) || provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) || provider.hasItemConformingToTypeIdentifier(UTType.pdf.identifier) {
-        let kind = provider.registeredTypeIdentifiers.compactMap { UTType($0) }.first { $0 != .fileURL && $0.conforms(to: .data) } ?? .data
-        if let data = await data(provider, kind) { shared.files.append((name(provider, "File", kind.preferredFilenameExtension ?? ""), data)) }
+      let types = provider.registeredContentTypes
+      let isFile = types.contains { $0.conforms(to: .fileURL) }
+      // A text file from Files offers its text too, and should come as the file.
+      let type = types.first { !$0.conforms(to: .url) && ($0.conforms(to: .data) || $0.conforms(to: .package)) && (isFile || !$0.conforms(to: .text)) }
+      if let type = type ?? (isFile ? .data : nil) {
+        switch await copy(provider, type) {
+        case .copied(let name, let url): shared.files.append((name, url))
+        case .tooLarge(let name, let bytes):
+          shared.problems.append("\(name) is \(max(51, bytes / 1024 / 1024)) MB, so it’s left out. Files can be up to 50 MB.")
+        case nil: refused += 1
+        }
       } else if let link = try? await provider.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL {
         words.append(link.absoluteString)
       } else if let text = try? await provider.loadItem(forTypeIdentifier: UTType.plainText.identifier) as? String {
         words.append(text)
+      } else {
+        refused += 1
       }
     }
     shared.text = words.joined(separator: "\n\n")
-    if shared.files.reduce(0, { $0 + $1.data.count }) > limit {
-      shared.files = []
-      shared.problem = "That’s over 12 MB, which the trial’s share sheet can’t pass on. Open the trial and add it in the chat."
+    if refused > 0 {
+      shared.problems.append(providers.count == 1 ? "Usual Bot can’t take this kind of item." : "Usual Bot can’t take \(refused) of these, so they’re left out.")
     }
     return shared
   }
 
-  private static func data(_ provider: NSItemProvider, _ type: UTType) async -> Data? {
-    await withCheckedContinuation { continuation in
-      _ = provider.loadDataRepresentation(for: type) { data, _ in continuation.resume(returning: data) }
+  private enum Copy {
+    case copied(String, URL)
+    case tooLarge(String, Int)
+  }
+
+  private static func copy(_ provider: NSItemProvider, _ type: UTType) async -> Copy? {
+    let suggested = provider.suggestedName
+    return await withCheckedContinuation { continuation in
+      _ = provider.loadFileRepresentation(for: type) { url, _, _ in
+        // The file is gone once this returns, so it's copied here.
+        continuation.resume(returning: url.flatMap { copied($0, suggested, type) })
+      }
     }
   }
 
+  private static func copied(_ url: URL, _ suggested: String?, _ type: UTType) -> Copy? {
+    let scoped = url.startAccessingSecurityScopedResource()
+    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+    let ending = url.pathExtension.isEmpty ? type.preferredFilenameExtension ?? "" : url.pathExtension
+    // Photos names its copies by an ID; the suggested name is the one you know.
+    let base = suggested.map { ($0 as NSString).pathExtension.lowercased() == ending.lowercased() ? ($0 as NSString).deletingPathExtension : $0 }
+      ?? url.deletingPathExtension().lastPathComponent
+    let place = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    if type.conforms(to: .image), type != .gif, smaller(url, to: place) { return .copied("\(base).jpg", place) }
+    let name = ending.isEmpty ? base : "\(base).\(ending)"
+    if let bytes = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, bytes > limit { return .tooLarge(name, bytes) }
+    return (try? FileManager.default.copyItem(at: url, to: place)) == nil ? nil : .copied(name, place)
+  }
+
   /// At most 2,560 points across, as JPEG: read at that size, never whole.
-  private static func smaller(_ data: Data) -> Data? {
+  private static func smaller(_ file: URL, to place: URL) -> Bool {
     let options: [CFString: Any] = [
       kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 2560,
     ]
-    guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
-    else { return nil }
-    return UIImage(cgImage: image).jpegData(compressionQuality: 0.85)
-  }
-
-  private static func name(_ provider: NSItemProvider, _ otherwise: String, _ ending: String) -> String {
-    let base = provider.suggestedName.map { ($0 as NSString).deletingPathExtension } ?? otherwise
-    return ending.isEmpty ? base : "\(base).\(ending)"
+    guard let source = CGImageSourceCreateWithURL(file as CFURL, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+      let jpeg = UIImage(cgImage: image).jpegData(compressionQuality: 0.85)
+    else { return false }
+    return (try? jpeg.write(to: place)) != nil
   }
 }
 
@@ -107,13 +135,13 @@ private struct ShareScreen: View {
   var body: some View {
     NavigationStack {
       Form {
-        if let words = problem ?? shared?.problem { Section { Text(words).foregroundStyle(.red) } }
+        ForEach([problem].compactMap { $0 } + (shared?.problems ?? []), id: \.self) { words in Section { Text(words).foregroundStyle(.red) } }
         Section { TextField("Message", text: $text, axis: .vertical).lineLimit(2...8) }
         if let files = shared?.files, !files.isEmpty {
           Section { ForEach(files.indices, id: \.self) { Label(files[$0].name, systemImage: "paperclip").lineLimit(1) } }
         }
         Section("To") {
-          if bots.isEmpty { Text("Open Usual Bot Trial once so it can list your Bots here.") }
+          if bots.isEmpty { Text("Open Usual Bot once so it can list your Bots here.") }
           ForEach(bots, id: \.self) { bot in
             Button { chosen = bot } label: {
               HStack {
@@ -127,7 +155,7 @@ private struct ShareScreen: View {
           }
         }
       }
-      .navigationTitle("Usual Bot Trial")
+      .navigationTitle("Usual Bot")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) }
@@ -148,14 +176,16 @@ private struct ShareScreen: View {
     guard let chosen, let shared else { return }
     let item = SharedItem(
       id: UUID().uuidString, gateway: chosen.gateway, chat: chosen.id, name: chosen.name, text: text,
-      files: shared.files.map { .init(name: $0.name, bytes: $0.data.count) }, opened: opened, sent: Date().timeIntervalSince1970 * 1000,
+      files: shared.files.map { .init(name: $0.name) }, opened: opened, sent: Date().timeIntervalSince1970 * 1000,
       memoryMB: Self.memoryMB)
-    guard SharedItems.put(item, files: shared.files.map(\.data)) else {
-      problem = "It couldn’t be handed to the app. Try something smaller."
+    do {
+      try SharedItems.put(item, files: shared.files.map(\.url))
+    } catch {
+      problem = "Couldn’t hand this to Usual Bot. \(error.localizedDescription)"
       return
     }
     Task {
-      if await openApp() { done() } else { problem = "It’s waiting. Open Usual Bot Trial to send it." }
+      if await openApp() { done() } else { problem = "It’s waiting. Open Usual Bot to send it." }
     }
   }
 

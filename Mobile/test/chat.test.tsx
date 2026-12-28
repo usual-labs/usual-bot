@@ -46,8 +46,8 @@ describe('the phone’s chats', () => {
     const box = await openChat('Tutor')
     // Empty, its button calls.
     expect(screen.getByLabelText('Call Tutor')).toBeTruthy()
-    await send(box, 'Is the trial working?')
-    expect(screen.getByText('Is the trial working?')).toBeTruthy()
+    await send(box, 'Is the backup working?')
+    expect(screen.getByText('Is the backup working?')).toBeTruthy()
 
     // While it works, words steer it or wait for its end; without any the button stops it.
     expect(screen.getByLabelText('Stop Tutor')).toBeTruthy()
@@ -61,7 +61,7 @@ describe('the phone’s chats', () => {
 
   it('shows the whole reply, once', async () => {
     const box = await openChat('Tutor')
-    await send(box, 'Is the trial working?')
+    await send(box, 'Is the backup working?')
     await replied()
     const last = app.active!.thread('tutor').state.items.findLast((item) => item.content.kind === 'assistant')
     expect(screen.getAllByText((last!.content as { text: string }).text)).toHaveLength(1)
@@ -69,7 +69,7 @@ describe('the phone’s chats', () => {
 
   it('queues what you write while a reply runs, and gives it back to change', async () => {
     const box = await openChat('Tutor')
-    await send(box, 'Is the trial working?')
+    await send(box, 'Is the backup working?')
     await fireEvent.changeText(box, 'For later')
     await fireEvent.press(screen.getByLabelText('Queue'))
     expect(screen.getByLabelText('Queued message: For later')).toBeTruthy()
@@ -90,7 +90,7 @@ describe('the phone’s chats', () => {
 
   it('sends a long paste as text while a reply runs, and drops it from the box', async () => {
     const box = await openChat('Tutor')
-    await send(box, 'Is the trial working?')
+    await send(box, 'Is the backup working?')
     await act(async () => attached.add('tutor', [pastedText('A log line\n'.repeat(3))]))
     await send(box, 'What does this say?')
     await waitFor(() => expect(attached.of('tutor')).toEqual([]))
@@ -108,7 +108,7 @@ describe('the phone’s chats', () => {
 
   it('replies to a message you swipe far enough, and shows what it quotes', async () => {
     const box = await openChat('Tutor')
-    await send(box, 'Is the trial working?')
+    await send(box, 'Is the backup working?')
     await replied()
     const draft = app.active!.drafts.entry('tutor')
 

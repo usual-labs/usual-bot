@@ -10,7 +10,7 @@ import type { SavedGateway, SavedState, Tokens } from './savedState.js'
  * reads the code from its reply; nothing ever listens on that address. Other providers need the browser on
  * the gateway's own page, and the user pastes where it ended.
  *
- * The iPhone trial runs this file as it is, on the phone (Mobile/src/phone/api.ts): it, and what
+ * The iPhone app runs this file as it is, on the phone (Mobile/src/phone/api.ts): it, and what
  * it imports, use nothing of Node's.
  */
 export const REDIRECT = 'http://127.0.0.1:53682/callback'

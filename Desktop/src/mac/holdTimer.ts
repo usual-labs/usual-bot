@@ -1,4 +1,4 @@
-import type { DesktopTalkKey } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopTalkKey } from '../../../Web/shared/desktopMac.js'
 
 export const talkKeyLabels: Record<DesktopTalkKey, string> = { rightOption: 'Right ⌥', rightCommand: 'Right ⌘', rightControl: 'Right ⌃', fn: 'Fn' }
 

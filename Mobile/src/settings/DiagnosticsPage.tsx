@@ -4,7 +4,7 @@ import { Share } from 'react-native'
 import { fileSizeWords } from '@/lib/fileSize'
 import { useModel } from '@/model/observable'
 import { safeWords, watch } from '@/model/watch/watch'
-import { type LogFile, native } from '../../modules/trial-watch'
+import { type LogFile, native } from '../../modules/phone-log'
 import { confirm } from '../kit/dialogs'
 import type { Page } from '../kit/pages'
 import { Group, Note, PageScroll, Row, Toggle } from '../kit/rows'
@@ -70,6 +70,7 @@ function DiagnosticsPage() {
             }}
           />
         )}
+        {records && <Note>When something feels slow, run Mark a Slow Moment from Shortcuts, Back Tap or the Action button.</Note>}
         {(isSaved || records) && <Row label="Saved" value={savedWords(files)} />}
         <Toggle label="Keep crash reports" detail="Saves a report on this iPhone when the app quits unexpectedly. Never messages, names or keys." isOn={keeps} onChange={(on) => crashReports.setKeeps(on)} />
         {kept.map((report) => (

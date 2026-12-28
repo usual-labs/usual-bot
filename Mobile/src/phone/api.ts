@@ -10,6 +10,7 @@ import type { AddCloudMachineRequest, AddGatewayRequest, AppInfo, PasswordSignIn
 import { xPostAddress } from '@shared/xPosts'
 import { downloadPath } from '@/features/files/fileSource'
 import { ApiFailure, jsonInit, readJSON } from '@/gateway/apiFailure'
+import { numbers } from '../pages/made/numbers'
 import { deviceLanguage } from './device'
 import { KeychainState } from './signIns'
 import { goesThrough, tailnetDownload } from './tailnet'
@@ -36,7 +37,7 @@ async function call<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-const build = { version: 'trial', build: 0, commit: '' }
+const build = { version: numbers.version, build: 0, commit: '' }
 
 export const api = {
   app: () => call(async (): Promise<AppInfo> => ({ build, demo: false, gateways: (await store.read()).gateways.map(summaryOf) })),

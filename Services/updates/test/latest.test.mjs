@@ -1,4 +1,4 @@
-/** `/v1/latest`, which today's TestFlight apps and web images ask, and what's at no address at all. */
+/** `/v1/latest`, which the apps from before 0.24 ask, and what's at no address at all. */
 import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
 import { afterEach, beforeEach, describe, it } from 'node:test'
@@ -23,11 +23,7 @@ const builds = {
 const answers = () => ({
   '/v1/apps': { data: [{ id: '2', attributes: { bundleId: 'com.example.Bot.Notifications' } }, { id: '1', attributes: { bundleId: 'com.example.Bot' } }] },
   '/v1/betaGroups': { data: [{ id: 'g', attributes: { name: 'Testers' } }] },
-  '/v1/builds': builds,
-  '/token': { token: 't' },
-  '/v2/usual-labs/usual-bot-web/tags/list': { tags: ['latest', '202612270000', '202612280000'] },
-  '/v2/usual-labs/usual-bot-web/manifests/202612280000': { config: { digest: 'c' } },
-  '/v2/usual-labs/usual-bot-web/blobs/c': { config: { Labels: { 'org.opencontainers.image.version': '0.15.8' } } }
+  '/v1/builds': builds
 })
 
 const real = { fetch: globalThis.fetch, caches: globalThis.caches, error: console.error }
@@ -59,10 +55,10 @@ const ask = async (path, init) => {
 describe('the newest build', () => {
   const newest = { version: '0.15.8', build: '202612280000' }
 
-  it('is the newest one approved for testers, and the newest web image', async () => {
+  it('is the newest one approved for testers', async () => {
     const answer = await ask('/v1/latest')
     assert.deepEqual([answer.status, answer.headers.get('content-type'), answer.headers.get('cache-control')], [200, 'application/json', 'public, max-age=3600'])
-    assert.deepEqual(await answer.json(), { app: '1', macos: newest, ios: newest, web: newest })
+    assert.deepEqual(await answer.json(), { app: '1', macos: newest, ios: newest })
   })
 
   it('is asked of Apple once for everyone', async () => {
@@ -70,11 +66,6 @@ describe('the newest build', () => {
     const before = asked
     assert.deepEqual((await (await ask('/v1/latest?who=me')).json()).macos, newest)
     assert.equal(asked, before)
-  })
-
-  it('still comes for the apps when the web’s can’t be read', async () => {
-    delete said['/token']
-    assert.deepEqual(await (await ask('/v1/latest')).json(), { app: '1', macos: newest, ios: newest, web: null })
   })
 
   it('is asked again soon when Apple doesn’t answer', async () => {

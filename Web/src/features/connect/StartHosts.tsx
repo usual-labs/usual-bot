@@ -11,14 +11,14 @@ import { SetupConfirmationHost } from '@/features/connect/SetupConfirmation'
 import { YoureInHost } from '@/features/connect/YoureInDialog'
 import { ReportProblemHost } from '@/features/report/ReportProblemDialog'
 import { useSetupLinks } from '@/features/shell/appLinks'
-import { desktopTrials } from '@/lib/desktop'
+import { desktopMac } from '@/lib/desktop'
 import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
 import { traceApp } from '@/model/report/trace'
 import { useActiveGateway, useApp } from '@/model/react'
 
-/** The Mac app's trials: a browser never loads them. */
-const DesktopHosts = desktopTrials ? lazy(() => import('@/features/trials/DesktopHosts')) : null
+/** The Mac app's own parts: a browser never loads them. */
+const DesktopHosts = desktopMac ? lazy(() => import('@/features/desk/DesktopHosts')) : null
 
 export function PageStartHosts() {
   const app = useApp()

@@ -12,21 +12,21 @@ import { chatOnScreen, navigation } from '../src/navigation'
 
 describe('what a link asks for', () => {
   it('reads each kind, and nothing it doesn’t know', () => {
-    expect(readLink('usualbottrial://chat/forge?gateway=abc&message=10&text=Hi%20there')).toMatchObject({ kind: 'chat', chat: 'forge', gateway: 'abc', text: 'Hi there' })
+    expect(readLink('usualbot://chat/forge?gateway=abc&message=10&text=Hi%20there')).toMatchObject({ kind: 'chat', chat: 'forge', gateway: 'abc', text: 'Hi there' })
     expect(readLink('usualbot://chat/r%3A1')).toMatchObject({ kind: 'chat', chat: 'r:1', text: null, gateway: null })
     // Shortcuts name the chat in the query.
-    expect(readLink('usualbottrial://chat?chat=forge')).toMatchObject({ kind: 'chat', chat: 'forge' })
-    expect(readLink('usualbottrial://new')).toEqual({ kind: 'new' })
-    expect(readLink('usualbottrial://waiting')).toEqual({ kind: 'waiting' })
-    expect(readLink('usualbottrial://setup?address=https%3A%2F%2Fhermes.example.com&name=Home')).toEqual({ kind: 'setup', address: 'https://hermes.example.com', name: 'Home' })
-    for (const other of ['usualbottrial://setup', 'usualbottrial://chat', 'usualbottrial://else', 'https://chat/forge', 'not a link']) expect(readLink(other)).toBeNull()
+    expect(readLink('labs.usual.UsualBot://chat?chat=forge')).toMatchObject({ kind: 'chat', chat: 'forge' })
+    expect(readLink('usualbot://new')).toEqual({ kind: 'new' })
+    expect(readLink('usualbot://waiting')).toEqual({ kind: 'waiting' })
+    expect(readLink('usualbot://setup?address=https%3A%2F%2Fhermes.example.com&name=Home')).toEqual({ kind: 'setup', address: 'https://hermes.example.com', name: 'Home' })
+    for (const other of ['usualbot://setup', 'usualbot://chat', 'usualbot://else', 'https://chat/forge', 'not a link']) expect(readLink(other)).toBeNull()
   })
 
   it('is found in a reply’s words, and opens here', () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue()
     expect(withAppLinks('See usualbot://chat/forge. Not `usualbot://new`, [this](usualbot://waiting) or usualbot://else')).toBe('See <usualbot://chat/forge>. Not `usualbot://new`, [this](usualbot://waiting) or usualbot://else')
     tapLink('usualbot://chat/forge')
-    expect(open).toHaveBeenCalledWith('usualbottrial://chat/forge')
+    expect(open).toHaveBeenCalledWith('usualbot://chat/forge')
     open.mockRestore()
   })
 
@@ -64,7 +64,7 @@ describe('where a link goes', () => {
   })
 
   it('asks who to write to, and opens what you pick', async () => {
-    await open('usualbottrial://new')
+    await open('usualbot://new')
     expect(await screen.findByText('Choose a Bot or room.')).toBeTruthy()
     const { name, id } = app.active!.sidebarContacts.find((contact) => contact.kind === 'agent' && contact.snoozedUntil === undefined)!
     await fireEvent.press(screen.getAllByText(name).at(-1)!)
@@ -79,7 +79,7 @@ describe('where a link goes', () => {
   })
 
   it('shows what waits on you', async () => {
-    await open('usualbottrial://waiting')
+    await open('usualbot://waiting')
     await waitFor(() => expect(navigation.getCurrentRoute()?.name).not.toBe('Chats'))
     expect((await screen.findAllByText('Allow Once')).length).toBeGreaterThan(0)
   })

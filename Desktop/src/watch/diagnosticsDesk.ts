@@ -20,7 +20,7 @@ function model(): string {
   }
 }
 
-export const recordsNow = (settings: SettingsFile) => settings.get().records !== false
+export const recordsNow = (settings: SettingsFile) => settings.get().records === true
 
 /** The last run's newest lines: this one's file is the newest, so it's the one before. */
 function linesBefore(log: LogFile): string[] {

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, watch as watchFolder } from 'node:f
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, shell } from 'electron'
-import type { DesktopAnswer, DesktopExtras, DesktopIncoming } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopAnswer, DesktopExtras, DesktopIncoming } from '../../../Web/shared/desktopMac.js'
 import { stopwatch, watch } from '../../../Web/src/model/watch/watch.js'
 import type { Bundled } from '../bundled.js'
 import type { PageIPC } from '../fromPage.js'

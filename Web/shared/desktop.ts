@@ -1,11 +1,11 @@
 /**
- * The contract between the page and the Mac app (`Desktop/`, an experiment): the Electron
- * app runs our server inside itself and shows the page in its own window. Its preload script hands
- * the page `window.usualBotDesktop`; in a browser there's none and nothing here is used.
+ * The contract between the page and the Mac app (`Desktop/`), which runs our server inside itself and
+ * shows the page in its own window. Its preload script hands the page `window.usualBotDesktop`; there's
+ * none in the tests' browser, and nothing here is used there.
  */
 
 import type { DesktopSpeech } from './desktopSpeech.js'
-import type { DesktopTrials } from './desktopTrials.js'
+import type { DesktopMac } from './desktopMac.js'
 
 /** The cookie the app's window sends with every request; the server refuses anything without it. */
 export const desktopCookie = 'usualbot_desktop'
@@ -202,6 +202,6 @@ export interface DesktopBridge {
   /** This window as a PNG, for a problem report. `null` while there's nothing to picture. */
   snapshot?(): Promise<Uint8Array | null>
   about?(): Promise<DesktopAbout>
-  /** What the trials need (`desktopTrials.ts`). An app from before them has none. */
-  readonly trials?: DesktopTrials
+  /** What the Mac adds around the chats (`desktopMac.ts`). */
+  readonly mac?: DesktopMac
 }

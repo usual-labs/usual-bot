@@ -1,4 +1,4 @@
-import type { DesktopOwnWindow } from '../../Web/shared/desktopTrials.js'
+import type { DesktopOwnWindow } from '../../Web/shared/desktopMac.js'
 import { type Rect, restoredBounds } from './bounds.js'
 
 interface Size {

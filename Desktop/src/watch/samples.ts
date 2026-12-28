@@ -22,8 +22,7 @@ function kindOf(metric: Metric): string {
 
 /**
  * One `sample` line: the whole app's memory and each kind of process's, and the processor since the
- * last sample, in percent of one core. `memory_mb`, `battery` and `heat` are the names
- * Web/src/model/watch/trials.ts measures by. `footprints` is Activity Monitor's Memory by process, from
+ * last sample, in percent of one core. `footprints` is Activity Monitor's Memory by process, from
  * the helper; without it the working set, which leaves out most of the graphics and counts what
  * processes share more than once.
  */

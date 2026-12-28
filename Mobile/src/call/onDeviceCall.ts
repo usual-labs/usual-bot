@@ -105,7 +105,7 @@ export class OnDeviceCall extends Observable implements CallEngine {
       if (this.phase.kind !== 'starting') return microphone.close()
       this.microphone = microphone
       microphone.muted = this.isMuted
-      if (!(await this.ears.askSpeech())) return this.fail('Speech recognition is off for Usual Bot Trial. Turn it on in Settings › Apps › Usual Bot Trial, then call again.')
+      if (!(await this.ears.askSpeech())) return this.fail('Speech recognition is off for Usual Bot. Turn it on in Settings › Apps › Usual Bot, then call again.')
     } catch (error) {
       return this.fail(error instanceof Error ? error.message : String(error))
     }

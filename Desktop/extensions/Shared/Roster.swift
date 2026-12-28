@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Who there is to message, as the app last wrote it (`DesktopRoster` in Web/shared/desktopTrials.ts):
+/// Who there is to message, as the app last wrote it (`DesktopRoster` in Web/shared/desktopMac.ts):
 /// the Share menu's list and what Shortcuts offers, without starting the app.
 struct Roster: Decodable {
     struct Chat: Decodable, Identifiable, Hashable {

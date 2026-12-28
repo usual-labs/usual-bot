@@ -1,5 +1,5 @@
 import { BrowserWindow, screen } from 'electron'
-import type { DesktopWindowKind } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopWindowKind } from '../../../Web/shared/desktopMac.js'
 import { watchWindow } from '../watch/watchApp.js'
 import type { Windows } from '../windows.js'
 

@@ -11,6 +11,7 @@ export class KeptText {
   private values: Record<string, string> | null = null
   private writing: Promise<void> = Promise.resolve()
   private isPlanned = false
+  private failure: unknown = null
 
   constructor(name: string) {
     this.file = new File(Paths.document, name)
@@ -33,9 +34,10 @@ export class KeptText {
     this.save()
   }
 
-  /** Once everything so far is on the phone. */
-  saved(): Promise<void> {
-    return this.writing
+  /** Once everything so far is on the phone. Rejects when it couldn't be put there. */
+  async saved(): Promise<void> {
+    await this.writing
+    if (this.failure !== null) throw this.failure
   }
 
   forget() {
@@ -44,9 +46,14 @@ export class KeptText {
   }
 
   private get all(): Record<string, string> {
+    if (this.values) return this.values
     // The new one alone is there when the app was stopped between the two steps.
-    this.values ??= read(this.file) ?? read(this.next) ?? {}
-    return this.values
+    for (const file of [this.file, this.next]) {
+      const found = read(file)
+      if (found === 'locked') return {}
+      if (found) return (this.values = found)
+    }
+    return (this.values = {})
   }
 
   /** The changes of one moment are one write; a change during a write gets the next. */
@@ -55,19 +62,31 @@ export class KeptText {
     this.isPlanned = true
     this.writing = this.writing.then(async () => {
       this.isPlanned = false
+      // Not read yet, as the phone is locked: what's there stays, rather than what little is known now.
+      if (!this.values) return
       try {
-        await this.next.write(JSON.stringify(this.all))
+        await this.next.write(JSON.stringify(this.values))
         await new File(this.next.uri).move(this.file, { overwrite: true })
+        this.failure = null
       } catch (error) {
+        this.failure = error
         console.warn('[usual-bot] Couldn’t keep a setting', error)
       }
     })
   }
 }
 
-function read(file: File): Record<string, string> | null {
+/** `locked`: it's there, but iOS gives it to nobody before the phone's first unlock since it started. */
+function read(file: File): Record<string, string> | 'locked' | null {
+  if (!file.exists) return null
+  let text: string
   try {
-    return file.exists ? (JSON.parse(file.textSync()) as Record<string, string>) : null
+    text = file.textSync()
+  } catch {
+    return 'locked'
+  }
+  try {
+    return JSON.parse(text) as Record<string, string>
   } catch {
     return null
   }

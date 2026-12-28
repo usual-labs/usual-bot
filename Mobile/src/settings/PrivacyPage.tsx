@@ -121,7 +121,7 @@ function BotsPhone({ gateway }: { gateway: GatewayModel }) {
           {problem && <Note tone="danger">{problem}</Note>}
         </Group>
       )}
-      <Group footer="A Bot can use what you turn on even with the app closed, when Siri or a notification starts it. These choices are the trial’s own.">
+      <Group footer="A Bot can use what you turn on even with the app closed, when Siri or a notification starts it.">
         {bots.map((bot) => (
           <Row key={bot.id} label={bot.name} leading={<BotAvatar contact={bot} size={34} />} value={phoneSummary(choices[profileOf(bot)])} opens onPress={() => open(bot)} />
         ))}

@@ -15,8 +15,10 @@ import { Observable } from '@/model/observable'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { native, type Permission, type PhoneKind } from '../../modules/phone-data'
 import { until } from '../outside/until'
+import { push } from '../push/push'
 import { gatewayFetch } from './api'
 import { base64Of } from './base64'
+import { phoneKey, secureOptions } from './phoneKey'
 
 const path = '/api/plugins/hermes-mobile-app-connector'
 const protocolVersion = 2
@@ -24,7 +26,6 @@ const tokenHeader = 'X-Hermes-Mobile-Device-Token'
 /** How long a reply under way is waited for before a chat's tools change. */
 const tellingMs = 10 * 60_000
 const reloadMs = 120_000
-const secureOptions = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY }
 
 export interface Choices {
   readsCalendar?: boolean
@@ -36,9 +37,13 @@ export interface Choices {
   readsHealth?: boolean
   logsHealth?: boolean
   alarms?: boolean
+  /** Only these of the phone's calendars, chosen in the app before this one. Turning the calendar off and on shares them all. */
+  calendars?: string[]
 }
+type Switch = Exclude<keyof Choices, 'calendars'>
+const usesCalendar = (choices: Choices | undefined) => choices?.readsCalendar === true || choices?.addsEvents === true
 
-export const switches: Array<{ key: keyof Choices; title: string; kind: PhoneKind; grant: string }> = [
+export const switches: Array<{ key: Switch; title: string; kind: PhoneKind; grant: string }> = [
   { key: 'readsCalendar', title: 'See your calendar', kind: 'calendar', grant: 'calendar.read' },
   { key: 'addsEvents', title: 'Add events', kind: 'calendar', grant: 'calendar.write' },
   { key: 'readsReminders', title: 'See your reminders', kind: 'reminders', grant: 'reminders.read' },
@@ -85,6 +90,8 @@ class PhoneAccess extends Observable {
   chats: Record<string, 'telling' | 'told' | 'later'> = {}
   private gateway: GatewayModel | null = null
   private registered = new Set<string>()
+  /** By profile: which of the gateway's devices it wakes for that Bot, and whether it does. */
+  private wakes = new Map<string, string>()
   /** Their tools changed, and their chats haven't heard. */
   private untold = new Set<string>()
   private answering = new Map<string, boolean>()
@@ -99,6 +106,9 @@ class PhoneAccess extends Observable {
     this.follow(app.active)
     app.events.on('activeChanged', (gateway) => this.follow(gateway))
     AppState.addEventListener('change', (state) => state === 'active' && void this.answerAll())
+    push.subscribe(() => {
+      for (const profile of this.registered) void this.letWake(profile)
+    })
   }
 
   private follow(gateway: GatewayModel | null) {
@@ -108,6 +118,7 @@ class PhoneAccess extends Observable {
     this.choices = this.gateway ? local.getJSON<Record<string, Choices>>(this.key, {}) : {}
     this.phase = 'unknown'
     this.registered.clear()
+    this.wakes.clear()
     this.untold.clear()
     this.chats = {}
     this.changed()
@@ -115,6 +126,7 @@ class PhoneAccess extends Observable {
     this.stops = [
       this.gateway.events.on('online', () => {
         this.registered.clear()
+        this.wakes.clear()
         void this.answerAll()
       }),
       this.gateway.events.on('event', (event) => {
@@ -128,27 +140,29 @@ class PhoneAccess extends Observable {
   }
 
   private get key() {
-    return `trial.phoneAccess.${this.gateway?.id}`
+    return `phoneAccess.${this.gateway?.id}`
   }
 
   private get profiles() {
-    return Object.keys(this.choices).filter((profile) => Object.values(this.choices[profile]!).some(Boolean))
+    return Object.keys(this.choices).filter((profile) => Object.values(this.choices[profile]!).some((value) => value === true))
   }
 
   /** Turns one thing on or off for a Bot. iOS is asked the first time; refused, it stays off. */
-  async set(profile: string, key: keyof Choices, isOn: boolean) {
+  async set(profile: string, key: Switch, isOn: boolean) {
     if (!native || !this.gateway) return
     this.problem = null
     const { kind } = switches.find((item) => item.key === key)!
     if (isOn && (await native.ask(kind)) !== 'allowed') {
       watch('phone.refused', { kind })
-      this.problem = 'iOS doesn’t let the trial use that. Turn it on in Settings › Apps › Usual Bot Trial.'
+      this.problem = 'iOS doesn’t let Usual Bot use that. Turn it on in Settings › Apps › Usual Bot.'
       return this.changed()
     }
     watch('phone.switch', { what: key, on: isOn })
     // Hermes offers all the phone's tools once anything is shared, but the one that changes reminders.
     if (isOn && (key === 'changesReminders' || !this.profiles.includes(profile))) this.untold.add(profile)
-    this.choices = { ...this.choices, [profile]: { ...this.choices[profile], [key]: isOn } }
+    const now = { ...this.choices[profile], [key]: isOn }
+    if (isOn && !usesCalendar(this.choices[profile])) delete now.calendars
+    this.choices = { ...this.choices, [profile]: now }
     local.setJSON(this.key, this.choices)
     this.saving = new Set([...this.saving, profile])
     this.changed()
@@ -185,7 +199,9 @@ class PhoneAccess extends Observable {
 
   /** What `profile` shares now, as far as iOS allows. */
   private async scope(profile: string) {
-    const [permissions, calendars] = await Promise.all([native!.permissions(), native!.calendars()])
+    const [permissions, all] = await Promise.all([native!.permissions(), native!.calendars()])
+    const only = this.choices[profile]?.calendars
+    const calendars = only ? all.filter(({ id }) => only.includes(id)) : all
     const grants = switches.filter(({ key, kind }) => this.choices[profile]?.[key] === true && (permissions as Record<string, Permission>)[kind] === 'allowed').map(({ grant }) => grant)
     const sharesCalendar = grants.some((grant) => grant.startsWith('calendar.')) && calendars.length > 0
     return { grants: sharesCalendar ? grants : grants.filter((grant) => !grant.startsWith('calendar.')), calendars: sharesCalendar ? calendars : [] }
@@ -199,7 +215,7 @@ class PhoneAccess extends Observable {
     await this.call(`/devices/${id}?profile=${encodeURIComponent(profile)}`, {
       method: 'PUT',
       body: {
-        name: 'iPhone (Usual Bot Trial)',
+        name: 'iPhone',
         grants: [...grants].sort(),
         token,
         scope: {
@@ -214,7 +230,22 @@ class PhoneAccess extends Observable {
     })
     this.registered.add(profile)
     watch('phone.registered', { grants: grants.length, ms: ms() })
+    void this.letWake(profile)
     if (grants.length > 0 && this.untold.delete(profile)) void this.tellChat(profile)
+  }
+
+  /** Has the Usual Bot plugin wake this phone when that Bot uses it, as Hermes Mobile's own push reaches Nous's app only. */
+  private async letWake(profile: string) {
+    const gateway = this.gateway!
+    const device = push.deviceOn(gateway.id)
+    if (!device || push.phase !== 'on') return
+    const phone = this.profiles.includes(profile)
+    const now = `${device} ${phone}`
+    if (this.wakes.get(profile) === now) return
+    this.wakes.set(profile, now)
+    const response = await gatewayFetch(gateway.id, `${gateway.plugin.path}/devices/${device}?profile=${encodeURIComponent(profile)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phone }) }).catch(() => null)
+    watch('phone.wakes', { on: phone, ok: response?.ok ?? false })
+    if (!response?.ok) this.wakes.delete(profile)
   }
 
   /**
@@ -301,7 +332,7 @@ class PhoneAccess extends Observable {
     const state = AppState.currentState
     const result =
       grant !== undefined && !grants.includes(grant)
-        ? JSON.stringify({ status: 'unavailable', observed_at: new Date().toISOString(), error: 'The user hasn’t shared this with you on their iPhone. They can turn it on in Usual Bot Trial, under What Bots Can Use.' })
+        ? JSON.stringify({ status: 'unavailable', observed_at: new Date().toISOString(), error: 'The user hasn’t shared this with you on their iPhone. They can turn it on in Usual Bot, under What Bots Can Use.' })
         : await native!.run(request.operation, JSON.stringify(request.arguments), grants, calendars.map((calendar) => calendar.id), profile, state === 'active')
     const ran = ms()
     if (operationGrants[request.operation] === 'alarms.manage' && request.operation !== 'alarms.list') {
@@ -322,7 +353,7 @@ const known = new Map<string, Promise<{ id: string; token: string }>>()
 function credentials(gatewayId: string): Promise<{ id: string; token: string }> {
   let found = known.get(gatewayId)
   if (!found) {
-    found = readOrMake(`phoneAccess.${gatewayId.replace(/[^\w.-]/g, '_')}`)
+    found = readOrMake(phoneKey(gatewayId))
     known.set(gatewayId, found)
     found.catch(() => known.delete(gatewayId))
   }
@@ -333,7 +364,7 @@ async function readOrMake(key: string) {
   const saved = await SecureStore.getItemAsync(key, secureOptions)
   if (saved) return JSON.parse(saved) as { id: string; token: string }
   const token = base64Of(crypto.getRandomValues(new Uint8Array(48))).replaceAll('+', '-').replaceAll('/', '_')
-  const made = { id: `usual-trial-${crypto.randomUUID()}`, token }
+  const made = { id: `usual-${crypto.randomUUID()}`, token }
   await SecureStore.setItemAsync(key, JSON.stringify(made), secureOptions)
   return made
 }

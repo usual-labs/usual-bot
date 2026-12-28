@@ -1,7 +1,6 @@
 /**
- * the Mac app, an experiment: the web client (Web/) in a Mac window. The app runs the web
- * client's own server on a loopback port, lets only its own window reach it, and shows the page.
- * docs/agents/desktop.md has the why and the traps.
+ * The Mac app: `Web/`'s page in a window. It runs the page's own server on a loopback port, lets only its own
+ * windows reach it, and shows the page. docs/agents/desktop.md has the why and the traps.
  */
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -24,8 +23,6 @@ import { askForPage } from './pagePrompt.js'
 import { grantPagePermissions } from './permissions.js'
 import { type RunningServer, startServer, webBuilt } from './server.js'
 import { SettingsFile } from './settings.js'
-import { TrialsDesk } from './trials/desk.js'
-import { RunsFile } from './trials/runsFile.js'
 import { Updates } from './updates.js'
 import { recordsNow, startDiagnostics } from './watch/diagnosticsDesk.js'
 import { stackFeature } from './watch/freezes.js'
@@ -81,7 +78,7 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
     applicationName: 'Usual Bot Desktop',
     applicationVersion: app.getVersion(),
     version: `Electron ${process.versions.electron}`,
-    credits: 'An experiment: Usual Bot for the web in a Mac window. Not affiliated with Nous Research.'
+    credits: 'Not affiliated with Nous Research.'
   })
 
   // The packaged app carries the web client's built files in `web/`; a checkout uses Web/ beside it.
@@ -128,11 +125,9 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
   const all = new Windows({ origin: door.origin, preload, settings, hidden: launch.hidden, painting: launch.painting })
   windows.current = all
   const ipc = new PageIPC(door.origin)
-  startPageLog(ipc, log, (contents) => all.kindOf(contents), () => all.mainContents)
+  startPageLog(ipc, (contents) => all.kindOf(contents))
   startDiagnostics({ ipc, log, settings, windows: () => windows.current })
-  let trials: TrialsDesk | null = null
-  const mac = startMac({ windows: all, settings, ipc, bundled, origin: door.origin, preload, lock: { path: join(app.getPath('userData'), 'lock.json'), keychain }, links, trials: () => trials, quiet: launch.hidden })
-  trials = new TrialsDesk(ipc, new RunsFile(join(app.getPath('userData'), 'trials.json')), () => all.mainContents, mac.refresh, !launch.hidden)
+  const mac = startMac({ windows: all, settings, ipc, bundled, origin: door.origin, preload, lock: { path: join(app.getPath('userData'), 'lock.json'), keychain }, links, quiet: launch.hidden })
   const updates = new Updates(
     ipc,
     bundled,
@@ -161,12 +156,8 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
         return settings.get().pages ?? []
       },
       choose: loadScreensFrom,
-      showTrials: () => all.openTrials(),
       showPanel: () => mac.panel.show(),
-      checkForUpdate: () => {
-        updates.check()
-        all.openTrials()
-      },
+      checkForUpdate: () => updates.check(),
       restartWithGraphics: graphics.isOff
         ? () => {
             graphics.turnOn()
@@ -180,7 +171,7 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
   )
   all.createMain()
   all.reopenChats()
-  startSamples(mac.footprints)
+  startSamples(() => log.records, mac.footprints)
 
   app.on('second-instance', () => all.reveal())
   app.on('activate', () => all.reveal())

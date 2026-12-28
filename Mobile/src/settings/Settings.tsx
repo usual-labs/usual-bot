@@ -1,4 +1,4 @@
-/** Settings: the gateways, how the app looks and tells you things, what it is, and what's the trial's own. */
+/** Settings: the gateways, how the app looks and tells you things, and what it is. */
 import { StyleSheet, View } from 'react-native'
 import { independenceLine, userGuideURL } from '@/features/settings/About'
 import { connectionStatus } from '@/features/settings/connectionStatus'
@@ -7,14 +7,12 @@ import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import { reportProblem } from '@/features/report/reportRequests'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useActiveGateway, useApp } from '@/model/react'
-import { native as notifications } from '../../modules/notification-answers'
 import '../help/requests'
 import { openSheet, type Page, usePages } from '../kit/pages'
 import { Group, LinkRow, PageScroll, Row } from '../kit/rows'
-import { navigation } from '../navigation'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
-import { countedWords, openUpdate, screensFrom, useNewScreens } from '../updates'
+import { countedWords, openUpdate, useNewScreens } from '../updates'
 import { GatewayPage } from './GatewayPage'
 import { GeneralPage } from './GeneralPage'
 import { NotificationsPage } from './NotificationsPage'
@@ -83,17 +81,12 @@ function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; clo
         <Row label="Voice" symbol="waveform" opens onPress={open('voice')} />
         <Row label="Privacy" symbol="hand.raised" opens onPress={open('privacy')} />
       </Group>
-      <Group title="About Usual Bot" footer={independenceLine}>
+      <Group title="About Usual Bot" footer={`${independenceLine} ${countedWords}`.trim()}>
         {hasUpdate && <Row label="Update Usual Bot" detail="A new version is ready" symbol="arrow.down.circle" onPress={go(openUpdate)} />}
         <LinkRow label="User Guide" symbol="book" href={userGuideURL} />
         <LinkRow label="Source Code" symbol="chevron.left.forwardslash.chevron.right" href={repository} />
         <LinkRow label="Licenses and Credits" symbol="doc.text" href={`${repository}#license`} />
         <Row label="Report a Problem" symbol="exclamationmark.bubble" onPress={() => reportProblem()} hint="Shows everything a report would include, for you to read before sending" />
-      </Group>
-      <Group title="The trial" footer={`${screensFrom().replace(/\.$/, '')}. ${countedWords}`.trim()}>
-        <Row label="Trials" symbol="checklist" opens onPress={go(() => navigation.navigate('Trials'))} />
-        {active && notifications && !app.isDemo && <Row label="Test a Notification" symbol="bell" opens onPress={go(() => navigation.navigate('NotificationTest'))} />}
-        {!app.isDemo && <Row label="Look at the Demo" symbol="sparkles" onPress={go(() => onDemo(true))} />}
       </Group>
     </PageScroll>
   )

@@ -11,7 +11,7 @@ import { stopwatch, watch } from '@/model/watch/watch'
 import { native } from '../../modules/call-sound'
 import { bytesOf } from './base64'
 
-const off = 'The microphone is off for Usual Bot Trial. Turn it on in Settings › Apps › Usual Bot Trial, then try again.'
+const off = 'The microphone is off for Usual Bot. Turn it on in Settings › Apps › Usual Bot, then try again.'
 
 export class PhoneMicrophone {
   onPCM: ((pcm: Uint8Array) => void) | null = null
@@ -43,7 +43,7 @@ export class PhoneMicrophone {
   }
 
   static async open(options: Pick<MicrophoneOptions, 'echoCancellation' | 'record'>): Promise<PhoneMicrophone> {
-    if (!native) throw new MicrophoneProblem('This build can’t use the microphone. Install the newest Usual Bot Trial.')
+    if (!native) throw new MicrophoneProblem('This build can’t use the microphone. Install the newest Usual Bot.')
     if (!(await native.askMicrophone())) throw new MicrophoneProblem(off)
     const ms = stopwatch()
     const { cancelsEcho } = await native.open(options.echoCancellation, options.record)

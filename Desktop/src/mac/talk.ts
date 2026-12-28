@@ -1,5 +1,5 @@
 import { app, BrowserWindow } from 'electron'
-import type { DesktopTalkKey, DesktopTalkStatus } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopTalkKey, DesktopTalkStatus } from '../../../Web/shared/desktopMac.js'
 import { stopwatch, watch } from '../../../Web/src/model/watch/watch.js'
 import type { PageIPC } from '../fromPage.js'
 import type { SettingsFile } from '../settings.js'
@@ -15,7 +15,7 @@ const pill = { width: 480, height: 272 }
 
 /**
  * Push to talk from any app: the helper hears the key, the main window's page listens and sends
- * (Web/src/features/trials/TalkHost.tsx), and a pill floats at the bottom of the screen meanwhile.
+ * (Web/src/features/desk/TalkHost.tsx), and a pill floats at the bottom of the screen meanwhile.
  */
 export class Talk {
   status: DesktopTalkStatus = 'off'

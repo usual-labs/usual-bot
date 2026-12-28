@@ -4,16 +4,16 @@
  * there, and the words stay the Mac's.
  */
 import type { DesktopBridge, DesktopTitleBar } from '@shared/desktop'
-import type { DesktopTrials } from '@shared/desktopTrials'
+import type { DesktopMac } from '@shared/desktopMac'
 
 export const desktop: DesktopBridge | null =
   typeof window === 'undefined' ? null : ((window as { usualBotDesktop?: DesktopBridge }).usualBotDesktop ?? null)
 
-/** The rest of the bridge (`shared/desktopTrials.ts`): the log, the ⌥Space panel, push to talk and more. */
-export const desktopTrials: DesktopTrials | null = desktop?.trials ?? null
+/** The rest of the bridge (`shared/desktopMac.ts`): the log, the ⌥Space panel, push to talk and more. */
+export const desktopMac: DesktopMac | null = desktop?.mac ?? null
 
-/** A window of the app's with a page of its own (features/trials/DesktopWindow.tsx) instead of the chats. */
-export const isDesktopExtraWindow = desktopTrials !== null && ['trials', 'quick', 'talk'].includes(desktopTrials.window)
+/** A window of the app's with a page of its own (features/desk/DesktopWindow.tsx) instead of the chats. */
+export const isDesktopExtraWindow = desktopMac !== null && ['quick', 'talk'].includes(desktopMac.window)
 
 /** The device that dials the gateway, as a sentence calls it. The phone has its own (`Mobile/src/phone/device.ts`). */
 export const thisDevice: string = 'this Mac'

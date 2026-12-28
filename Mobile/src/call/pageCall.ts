@@ -68,7 +68,7 @@ export class PageCall extends Observable implements CallEngine {
 
   async start() {
     if (this.phase.kind !== 'starting' || this.needsPage) return
-    if (!sound || !(await sound.askMicrophone())) return this.fail('The microphone is off for Usual Bot Trial. Turn it on in Settings › Apps › Usual Bot Trial, then call again.')
+    if (!sound || !(await sound.askMicrophone())) return this.fail('The microphone is off for Usual Bot. Turn it on in Settings › Apps › Usual Bot, then call again.')
     await sound.openSession().catch(() => undefined)
     if ((this.phase as CallPhase).kind !== 'starting') return
     this.needsPage = true
@@ -178,7 +178,7 @@ export class PageCall extends Observable implements CallEngine {
       case 'unsupported':
         return this.fail('This Hermes uses a voice protocol Usual Bot doesn’t know. Update Usual Bot, or choose another engine in call settings.')
       case 'failed':
-        return this.fail(message.name === 'NotAllowedError' ? 'The microphone is off for Usual Bot Trial. Turn it on in Settings.' : 'The call couldn’t start.')
+        return this.fail(message.name === 'NotAllowedError' ? 'The microphone is off for Usual Bot. Turn it on in Settings.' : 'The call couldn’t start.')
       case 'closed':
         watch('live.closed', { reason: text('reason'), seconds: Number(message.seconds ?? 0) })
         this.needsPage = false

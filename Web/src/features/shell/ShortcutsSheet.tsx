@@ -9,8 +9,8 @@ import { Kbd } from '@/components/ui/kbd'
 import { isAppleKeyboard, shortcutLabels, shortcuts, shortcutSections, type ShortcutSpec } from '@/features/shell/keyboard'
 import { useShell } from '@/features/shell/ShellContext'
 import { sendShortcut, useCommandReturn } from '@/features/composer/sendKey'
-import { talkKey } from '@/features/trials/talkKeys'
-import { desktopTrials } from '@/lib/desktop'
+import { talkKey } from '@/features/desk/talkKeys'
+import { desktopMac } from '@/lib/desktop'
 import { useModel } from '@/model/observable'
 import { holdKeyChoices, pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 
@@ -23,7 +23,7 @@ export function ShortcutsSheet() {
   const send = sendShortcut(useCommandReturn(), apple)
   // Push to talk's key, once Settings › General chose one.
   const pushToTalkKey = useModel(pushToTalkChoices).key
-  const holdKey = desktopTrials ? talkKey.get() : holdKeyChoices(apple).find((choice) => choice.code === pushToTalkKey)
+  const holdKey = desktopMac ? talkKey.get() : holdKeyChoices(apple).find((choice) => choice.code === pushToTalkKey)
   const quickKey = useQuickKey(shell.shortcutsSheet)
   return (
     <Dialog open={shell.shortcutsSheet} onOpenChange={shell.setShortcutsSheet}>
@@ -56,7 +56,7 @@ export function ShortcutsSheet() {
                     </div>
                   ))}
                 {section === 'Chat' && holdKey && <SettingsKey title="Push to talk" hint="Hold, let go to send" label={holdKey.shortLabel} />}
-                {section === 'Essentials' && desktopTrials?.quickKey && <SettingsKey title="Quick Message from any app" hint={quickKey ? 'Change it in Settings' : 'Off. Turn it on in Settings'} label={quickKey} />}
+                {section === 'Essentials' && desktopMac?.quickKey && <SettingsKey title="Quick Message from any app" hint={quickKey ? 'Change it in Settings' : 'Off. Turn it on in Settings'} label={quickKey} />}
               </dl>
             </section>
           ))}
@@ -86,7 +86,7 @@ function SettingsKey({ title, hint, label }: { title: string; hint: string; labe
 function useQuickKey(isOpen: boolean): string | null {
   const [label, setLabel] = useState<string | null>(null)
   useEffect(() => {
-    if (isOpen) void desktopTrials?.quickKey?.read().then((state) => setLabel(state?.label ?? null))
+    if (isOpen) void desktopMac?.quickKey?.read().then((state) => setLabel(state?.label ?? null))
   }, [isOpen])
   return label
 }

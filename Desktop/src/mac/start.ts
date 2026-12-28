@@ -1,11 +1,10 @@
 import { existsSync } from 'node:fs'
 import { app, globalShortcut, shell, systemPreferences } from 'electron'
-import type { DesktopGlance, DesktopQuickKey, DesktopQuickKeyChange } from '../../../Web/shared/desktopTrials.js'
+import type { DesktopGlance, DesktopQuickKey, DesktopQuickKeyChange } from '../../../Web/shared/desktopMac.js'
 import { watch } from '../../../Web/src/model/watch/watch.js'
 import type { Bundled } from '../bundled.js'
 import type { PageIPC } from '../fromPage.js'
 import type { SettingsFile } from '../settings.js'
-import type { TrialsDesk } from '../trials/desk.js'
 import type { Windows } from '../windows.js'
 import { Extras } from './extras.js'
 import { glanceFrom, noGlance, widgetGlance } from './glance.js'
@@ -23,8 +22,6 @@ import { Talk } from './talk.js'
 
 export interface MacParts {
   panel: QuickPanel
-  /** Draws the menu bar item again: a trial started or ended. */
-  refresh: () => void
   /** Shows the main window at an address of the page's. */
   openPath: (path: string) => void
   /** What each process takes, in MB, as Activity Monitor says; empty without the helper. */
@@ -41,7 +38,6 @@ export interface MacOptions {
   /** Where the app lock's setting is kept, sealed with the Keychain; `null` for the demo and the smoke test. */
   lock: { path: string; keychain: Sealer | null }
   links: LinkQueue
-  trials: () => TrialsDesk | null
   quiet: boolean
 }
 
@@ -123,13 +119,12 @@ export function startMac(options: MacOptions): MacParts {
         showPanel: () => panel.show(),
         showApp: () => void windows.reveal(),
         showSettings: () => command('settings'),
-        reportProblem: () => command('reportProblem'),
-        mark: () => options.trials()?.mark()
+        reportProblem: () => command('reportProblem')
       })
   const refresh = () => {
     const { key, status } = talk
     const hold = key === null ? null : status === 'watching' ? `Hold ${talkKeyLabels[key]} to Talk` : status === 'needsPermission' ? 'Hold to Talk needs Input Monitoring, in Settings' : null
-    item?.show({ glance, isLocked: lock.isLocked, panelKey: quickKey.label, talk: hold, trial: options.trials()?.running ?? null })
+    item?.show({ glance, isLocked: lock.isLocked, panelKey: quickKey.label, talk: hold })
   }
   ipc.on('desktop:glance', (raw) => {
     glance = glanceFrom(raw)
@@ -155,7 +150,6 @@ export function startMac(options: MacOptions): MacParts {
   }
   return {
     panel,
-    refresh,
     openPath,
     async footprints(pids) {
       const memory = (await helper.ask('memory', { pids }))?.memory ?? []

@@ -35,24 +35,25 @@ public final class ShareBoxModule: Module {
 
     AsyncFunction("keepBots") { (bots: [BotRecord]) -> Bool in
       let changed = SharedBots.write(bots.map { SharedBot(gateway: $0.gateway, gatewayName: $0.gatewayName, id: $0.id, name: $0.name, isRoom: $0.isRoom) })
-      if changed, let names = NSClassFromString("TrialShortcutNames") as? NSObject.Type {
+      if changed, let names = NSClassFromString("UsualBotShortcutNames") as? NSObject.Type {
         DispatchQueue.main.async { _ = names.perform(NSSelectorFromString("refresh")) }
       }
       return changed
     }
 
     // Who waits and who works, for the widgets, which are drawn again only when that changed. `pictures`
-    // are files by Bot, of every Bot there is: for light and for dark.
-    AsyncFunction("keepGlance") { (glance: GlanceRecord, pictures: [String: [URL]]) -> Bool in
-      let store = GlanceStore()
+    // are files by Bot, of every Bot `gateway` has: for light and for dark. Notifications show them too, `dark` or not.
+    AsyncFunction("keepGlance") { (glance: GlanceRecord, pictures: [String: [URL]], gateway: String, dark: Bool) -> Bool in
+      guard let store = GlanceStore.appGroup() else { return false }
       let new = Glance(
         isSignedIn: glance.isSignedIn, isOnline: glance.isOnline, waiting: glance.waiting.map(\.chat), working: glance.working.map(\.chat))
       var changed = !new.sameContent(as: store.read()) && store.write(new)
       store.keepPictures(of: Set(pictures.keys))
+      store.describePictures(gateway: gateway, dark: dark)
       for (id, files) in pictures {
-        for (file, dark) in zip(files, [false, true]) {
+        for (file, isDark) in zip(files, [false, true]) {
           guard let picture = UIImage(contentsOfFile: file.path)?.preparingThumbnail(of: CGSize(width: 78, height: 78))?.pngData() else { continue }
-          if store.writePicture(picture, for: id, dark: dark) { changed = true }
+          if store.writePicture(picture, for: id, dark: isDark) { changed = true }
         }
       }
       if changed { WidgetCenter.shared.reloadAllTimelines() }
@@ -66,9 +67,8 @@ public final class ShareBoxModule: Module {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var files: [[String: Any]] = []
         for (index, file) in item.files.enumerated() {
-          guard let data = SharedItems.file(index, of: item) else { continue }
           let place = folder.appending(path: "\(index)-\(file.name.replacingOccurrences(of: "/", with: "-"))")
-          try data.write(to: place)
+          guard (try? SharedItems.move(index, of: item, to: place)) != nil else { continue }
           files.append(["name": file.name, "uri": place.absoluteString])
         }
         SharedItems.drop(item)

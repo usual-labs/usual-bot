@@ -154,7 +154,7 @@ function NameRow({ summary }: { summary: GatewaySummary }) {
 function SignOut({ id, name }: { id: string; name: string }) {
   const app = useApp()
   const signOut = async () => {
-    if (!(await confirm({ title: `Sign out of ${name}?`, message: 'Only the trial on this iPhone signs out. Your real Usual Bot stays signed in.', action: 'Sign Out', destructive: true }))) return
+    if (!(await confirm({ title: `Sign out of ${name}?`, message: signOutNote, action: 'Sign Out', destructive: true }))) return
     const ms = stopwatch()
     await app.signOut(id)
     watch('gateway.signed_out', { ms: ms(), ok: app.problem === null })
