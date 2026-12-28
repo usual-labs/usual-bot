@@ -107,6 +107,9 @@ jest.mock('expo-file-system', () => {
     get exists() {
       return this.list().length > 0
     }
+    get size() {
+      return this.list().reduce((sum, file) => sum + file.textSync().length, 0)
+    }
     delete() {
       for (const file of this.list()) file.delete()
     }

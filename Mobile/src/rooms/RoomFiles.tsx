@@ -6,12 +6,14 @@ import { fileSizeWords } from '@/lib/fileSize'
 import { describeError } from '@/gateway/errors'
 import { opensFiles } from '@/model/rooms/roomFiles'
 import type { RoomFile } from '@/model/rooms/roomMessages'
+import { useModel } from '@/model/observable'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 import { useHold } from '../chat/hold'
 import { usePlace } from '../chat/place'
 import { showPictures } from '../files/gallery'
 import { sayProblem } from '../kit/dialogs'
 import { openMadeFile } from '../navigation'
+import { copies } from '../phone/copies'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { getRoomFile } from './roomFile'
@@ -35,6 +37,7 @@ function Tile({ file, room }: { file: RoomFile; room: RoomThread }) {
   const isPicture = file.kind === 'image'
   const [small, setSmall] = useState<string | null>(null)
   const [isLoading, setLoading] = useState(false)
+  const { clearing } = useModel(copies)
   useEffect(() => {
     if (!isPicture || !opens) return
     let left = false
@@ -46,7 +49,7 @@ function Tile({ file, room }: { file: RoomFile; room: RoomThread }) {
     return () => {
       left = true
     }
-  }, [room, file, isPicture, opens])
+  }, [room, file, isPicture, opens, clearing])
 
   const open = async () => {
     setLoading(true)

@@ -1,7 +1,9 @@
 /** Where the picture view takes a picture from: it loads the gateway's by itself, and keeps them. */
 import { useContext, useEffect, useRef, useState } from 'react'
+import { useModel } from '@/model/observable'
 import { safeWords, watch } from '@/model/watch/watch'
 import { pictureSource } from '../phone/api'
+import { copies } from '../phone/copies'
 import { fileProblem, Files, type FileSource, sentPicture } from './source'
 
 export interface PictureSource {
@@ -20,6 +22,7 @@ export function usePicture(path: string, profile?: string | null): { picture: Pi
   const source = useContext(Files)
   const [found, setFound] = useState<{ picture: PictureSource | null; problem: string | null }>({ picture: null, problem: null })
   const [attempt, setAttempt] = useState(0)
+  const { clearing } = useModel(copies)
   const isOnline = source?.isOnline ?? false
   useEffect(() => {
     if (!source) return
@@ -36,7 +39,7 @@ export function usePicture(path: string, profile?: string | null): { picture: Pi
     }
     // The source is made again as the chat changes; what names the picture is these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, profile, attempt, source?.gatewayId, source?.profile])
+  }, [path, profile, attempt, clearing, source?.gatewayId, source?.profile])
   // Back online, one that failed is asked for again.
   const failedBefore = useRef(false)
   failedBefore.current = found.problem !== null

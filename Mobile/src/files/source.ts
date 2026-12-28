@@ -8,8 +8,10 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { extensionOf } from '@/features/files/fileKind'
 import { refusalWords } from '@/features/files/fileSource'
 import { describeError } from '@/gateway/errors'
+import { useModel } from '@/model/observable'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
 import { download } from '../phone/api'
+import { copies } from '../phone/copies'
 
 export interface FileSource {
   gatewayId: string
@@ -31,6 +33,7 @@ export const Files = createContext<FileSource | null>(null)
 export type FilePhase = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ready'; file: File } | { kind: 'failed'; message: string }
 
 const got = new Map<string, Promise<File>>()
+copies.follow(got)
 
 /** Why a file didn't come. What gets it says no more than the gateway's status, each in its own way: Tailscale, iOS's download, the picture view. */
 export function fileProblem(error: unknown): string {
@@ -75,6 +78,7 @@ export function useFile(path: string, wanted: boolean): { phase: FilePhase; retr
   const source = useContext(Files)
   const [phase, setPhase] = useState<FilePhase>({ kind: 'idle' })
   const [attempt, setAttempt] = useState(0)
+  const { clearing } = useModel(copies)
   useEffect(() => {
     if (!wanted || !source) return
     let left = false
@@ -88,7 +92,7 @@ export function useFile(path: string, wanted: boolean): { phase: FilePhase; retr
     }
     // The source is made again as the chat changes; what names the file is these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, wanted, attempt, source?.gatewayId, source?.profile])
+  }, [path, wanted, attempt, clearing, source?.gatewayId, source?.profile])
   // Back online, one that failed is asked for again.
   const isOnline = source?.isOnline ?? false
   const failedBefore = useRef(false)

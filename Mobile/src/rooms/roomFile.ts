@@ -5,8 +5,10 @@ import { keptRoomFile, readRoomFile } from '@/model/rooms/roomFiles'
 import type { RoomFile } from '@/model/rooms/roomMessages'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
+import { copies } from '../phone/copies'
 
 const got = new Map<string, Promise<File>>()
+copies.follow(got)
 
 export function getRoomFile(room: RoomThread, file: RoomFile): Promise<File> {
   const known = got.get(file.attachmentId)

@@ -18,6 +18,7 @@ import { usePages } from '../kit/pages'
 import { Foot, Group, Note, PageScroll, Picker, Row, Toggle } from '../kit/rows'
 import { appearance, type Look, setAppearance } from '../phone/appearance'
 import { diagnosticsPage } from './DiagnosticsPage'
+import { storagePage } from './StoragePage'
 import { viewRows } from './viewChoice'
 
 export function GeneralPage() {
@@ -80,6 +81,7 @@ export function GeneralPage() {
         />
       </Group>
       <Group>
+        <Row label="Storage" symbol="internaldrive" opens onPress={() => push(storagePage)} />
         <Row label="Diagnostics" symbol="stethoscope" opens onPress={() => push(diagnosticsPage)} />
       </Group>
     </PageScroll>
