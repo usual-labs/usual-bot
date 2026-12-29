@@ -207,13 +207,6 @@
    ]
   },
   {
-   "name": "expo-dev-client",
-   "licence": "MIT",
-   "texts": [
-    1
-   ]
-  },
-  {
    "name": "expo-document-picker",
    "licence": "MIT",
    "texts": [

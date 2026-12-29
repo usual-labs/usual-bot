@@ -116,6 +116,8 @@ React Native and Expo, in `Mobile/`, over the brain in `Web/src/model`. How to w
 - **A package asked for from `Web/` comes from `Mobile/node_modules`**, or the app would hold two
   Reacts. A new package in the shared files has to be added here too, or stubbed (`src/stubs`).
 - **Metro needs a plain name in `import()`.** Vite takes a computed one; the phone's bundle fails.
+- **No `expo-dev-client`, though Expo's guides suggest it.** It puts a second link name (`exp+usual-bot`) and a local
+  network entry (`_expo._tcp`) in every build, released ones too. A developer's build finds Metro without it.
 - **Tests end with `--forceExit`**: the models keep timers and sockets, as an open app does.
 
 ### The network

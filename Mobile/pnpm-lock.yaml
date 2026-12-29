@@ -38,9 +38,6 @@ dependencies:
   expo-crypto:
     specifier: ~58.0.9
     version: 58.0.9(expo@58.1.5)
-  expo-dev-client:
-    specifier: ~58.0.23
-    version: 58.0.23(expo@58.1.5)(react-native@0.88.2)
   expo-document-picker:
     specifier: ~58.0.5
     version: 58.0.5(expo@58.1.5)
@@ -76,7 +73,7 @@ dependencies:
     version: 58.0.4(expo@58.1.5)
   expo-updates:
     specifier: ~58.0.25
-    version: 58.0.25(expo-dev-client@58.0.23)(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)
+    version: 58.0.25(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)
   expo-video:
     specifier: ~58.0.14
     version: 58.0.14(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)
@@ -3976,53 +3973,6 @@ packages:
       expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
     dev: false
 
-  /expo-dev-client@58.0.23(expo@58.1.5)(react-native@0.88.2):
-    resolution: {integrity: sha512-UHzfjCMgTu+ofeLH1obGzAksKE5euIeOjvyCFkMi4ii8HMGGFvKgv9hCV0U5QTnYJh96q+LmvVKjI6OLG65O3Q==}
-    peerDependencies:
-      expo: '*'
-    dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
-      expo-dev-launcher: 58.1.1(expo@58.1.5)(react-native@0.88.2)
-      expo-dev-menu: 58.0.13(expo@58.1.5)(react-native@0.88.2)
-      expo-dev-menu-interface: 58.0.2(expo@58.1.5)
-      expo-manifests: 58.0.1(expo@58.1.5)
-      expo-updates-interface: 58.0.1(expo@58.1.5)
-    transitivePeerDependencies:
-      - react-native
-    dev: false
-
-  /expo-dev-launcher@58.1.1(expo@58.1.5)(react-native@0.88.2):
-    resolution: {integrity: sha512-K5JWLxyjU899lS8wZQEdpsI51DHL/eTZlF7cz8TAlZlkrR50va5aU84onCFVq1gSxMs9gwC/s07tuzi7QR807w==}
-    peerDependencies:
-      expo: '*'
-      react-native: '*'
-    dependencies:
-      '@expo/schema-utils': 58.0.3
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
-      expo-dev-menu: 58.0.13(expo@58.1.5)(react-native@0.88.2)
-      expo-manifests: 58.0.1(expo@58.1.5)
-      react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
-    dev: false
-
-  /expo-dev-menu-interface@58.0.2(expo@58.1.5):
-    resolution: {integrity: sha512-9InDNbxNWz4cQN7dsvD2+GBd4IFfsnfkWJHMHxwpoa8U3crHxc6oeV5VV4Zgg8uC2IdNjWmhNqtgC2Vdnq/JVg==}
-    peerDependencies:
-      expo: '*'
-    dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
-    dev: false
-
-  /expo-dev-menu@58.0.13(expo@58.1.5)(react-native@0.88.2):
-    resolution: {integrity: sha512-7p1wBpNV8g7hV7GGj8/sllwQi07jJDneZDKZuGpjNL8MIYn7FfjnZbiJIVtP8vZZfb7WHKJFykCbAQCHIM36DQ==}
-    peerDependencies:
-      expo: '*'
-      react-native: '*'
-    dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
-      expo-dev-menu-interface: 58.0.2(expo@58.1.5)
-      react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
-    dev: false
-
   /expo-document-picker@58.0.5(expo@58.1.5):
     resolution: {integrity: sha512-DHv8GhjDwu2BbDWhV2j52iaqwWsA9P7n5nAwreiKRGQSxv0wpF/C0Cqpqj1B72io8E2KXddwxxKPWVPlV/kgtA==}
     peerDependencies:
@@ -4239,7 +4189,7 @@ packages:
       expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
     dev: false
 
-  /expo-updates@58.0.25(expo-dev-client@58.0.23)(expo@58.1.5)(react-native@0.88.2)(react@19.3.0):
+  /expo-updates@58.0.25(expo@58.1.5)(react-native@0.88.2)(react@19.3.0):
     resolution: {integrity: sha512-ug2uv17Gs9M0a+GzS0VjYRIiO6Zx71Ectcs2n/bahar2/cIgONlQYG7RdqbVy1F4qMtgYy+BXjYDecjBlYAyTQ==}
     hasBin: true
     peerDependencies:
@@ -4260,7 +4210,6 @@ packages:
       chalk: 4.1.2
       debug: 4.4.3
       expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
-      expo-dev-client: 58.0.23(expo@58.1.5)(react-native@0.88.2)
       expo-eas-client: 58.0.2
       expo-manifests: 58.0.1(expo@58.1.5)
       expo-structured-headers: 58.0.1
