@@ -7,9 +7,10 @@
 #   --fast     without the browser tests and the Swift
 #   types      the brain's and both apps' types and lint
 #   tests      the brain's and the Mac's screens' tests. What follows goes to Vitest: --shard=1/2
-#   phone      the iPhone app's tests, and that its list of licenses is what's in it
+#   phone      the iPhone app's tests. What follows goes to Jest: --shard=1/2
 #   screens    the Mac's screens clicked through in a browser, in the demo. What follows goes to Playwright
-#   rest       the page built, and the Mac app's own tests, the plugin's, the services' and the scripts'
+#   rest       the page built, the Mac app's own tests, the plugin's, the services' and the scripts', and that
+#              the iPhone app's list of licenses is what's in it
 #   mac        the Mac app's Swift: the helper's tests, and the share, widget and Shortcuts parts built
 #   apps       both apps built, unsigned: after a change to anything native. Makes Mobile/ios afresh
 set -eu
@@ -35,7 +36,8 @@ tests() {
 
 phone() {
     packages Web Mobile
-    (cd Mobile && pnpm test && pnpm licences --check)
+    # Without what the app notes as it runs, which is most of the output: `pnpm test` shows it.
+    (cd Mobile && pnpm exec jest --forceExit --silent "$@")
 }
 
 screens() {
@@ -44,7 +46,7 @@ screens() {
 }
 
 rest() {
-    packages Web Desktop
+    packages Web Desktop Mobile
     # Electron's own program downloads on first use, not here: nothing here opens it.
     (cd Web && pnpm build)
     (cd Desktop && pnpm test)
@@ -53,6 +55,7 @@ rest() {
     scripts/test-upload-retry.sh
     python3 -m unittest discover -s Integrations/usual-bot/tests
     python3 -m unittest discover -s scripts/tests -p 'test_*.py'
+    (cd Mobile && pnpm licences --check)
 }
 
 mac() {

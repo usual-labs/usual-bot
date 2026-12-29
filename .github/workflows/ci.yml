@@ -86,11 +86,15 @@ jobs:
           PART: ${{ matrix.part }}
 
   phone:
-    name: iPhone tests
+    name: iPhone tests, part ${{ matrix.part }}
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'phone')
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/2, 2/2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -98,7 +102,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - run: corepack enable && scripts/check.sh phone
+      - run: corepack enable && scripts/check.sh phone "--shard=$PART"
+        env:
+          PART: ${{ matrix.part }}
 
   screens:
     name: Screen tests, part ${{ matrix.part }}
