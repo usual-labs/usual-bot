@@ -10,8 +10,10 @@ Confirm a call against a real gateway before building on it.
 
 ## Scope
 
-- **The apps need iOS 26 and macOS 26 (Apple silicon),** so they can use the system's own controls
-  and Liquid Glass without a second look for older systems.
+- **The iPhone app needs iOS 26,** so it can use the system's own controls and Liquid Glass without a second
+  look for older systems. **The Mac app needs Apple silicon, and what people read names no minimum macOS** (the
+  maintainer's call, 29 December 2026): the 26 was the Swift app's. Electron runs from macOS 13 and the app's
+  Swift parts from 14, but nobody has tried it on anything before 26.
 - **Screens for the setup most people need, a message for the rest.** Connecting, models and
   keys, the plugin, updates, routines, MCP servers and making, renaming and
   deleting Bots have screens. Everything else goes to the main Bot as a message you read before it
