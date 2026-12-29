@@ -2,7 +2,7 @@
  * Where notifications are heard from and shown: the Mac app's window. The phone's app has its own
  * (`Mobile/src/outside/notifications.ts`).
  */
-import { desktop } from '@/lib/desktop'
+import { desktop, isAtMac } from '@/lib/desktop'
 import type { NotificationData } from '@/model/notifications/shelf'
 
 export interface NotificationHome {
@@ -13,6 +13,11 @@ export interface NotificationHome {
   isInFront(): boolean
   /** The number on the app's icon. */
   setBadge(count: number): void
+  /**
+   * You're at the Mac, in any app. The gateway can't push to it, so who hears first is said here. `null`, or
+   * no answer, where that isn't so: a phone, a browser.
+   */
+  isAtMac?(): boolean | null
   /** The gateway pushes to this device, so the app needn't say it. */
   isPushed?(gatewayId: string): boolean
 }
@@ -39,5 +44,7 @@ export const windowHome: NotificationHome = {
   // The window can show behind another app: then it's a Mac notification.
   isInFront: () => typeof document === 'undefined' || (document.visibilityState === 'visible' && document.hasFocus()),
 
-  setBadge: (count) => desktop?.setBadge(count)
+  setBadge: (count) => desktop?.setBadge(count),
+
+  isAtMac
 }

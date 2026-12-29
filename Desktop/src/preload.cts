@@ -45,6 +45,10 @@ const mac: DesktopMac = {
     change: (change) => ipcRenderer.invoke('desktop:lock-change', change),
     unlock: () => ipcRenderer.invoke('desktop:unlock')
   },
+  atMac: {
+    atStart: ipcRenderer.sendSync('desktop:at-mac-now') === true,
+    onChange: (handler) => listen('desktop:at-mac', handler)
+  },
   setGlance: (glance) => ipcRenderer.send('desktop:glance', glance),
   onAnswer: (handler) => listen('desktop:answer', handler),
   setRoster: (roster) => ipcRenderer.send('desktop:roster', roster),

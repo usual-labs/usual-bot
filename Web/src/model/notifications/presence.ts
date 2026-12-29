@@ -34,6 +34,8 @@ export interface PresenceInputs {
   focused: boolean
   /** Seconds since your last input in this page (`idleSeconds`). */
   idleSeconds: number
+  /** You're at this Mac, if in another app: it tells you itself, so the gateway has your iPhone wait. */
+  atMac: boolean
   /** How notifications title each chat: Bots by profile and rooms as `room:<id>`. */
   names: Record<string, string>
 }
@@ -45,12 +47,12 @@ export interface PresenceSender {
 
 /**
  * What a report says for these inputs: the chat only while the tab's in front and you may be reading
- * it, active only while it's used. A chat you're reading keeps this app in use, or the plugin
+ * it, active only while it's used, or the Mac it's on. A chat you're reading keeps this app in use, or the plugin
  * would let its pushes through.
  */
-export function presenceOf(inputs: Pick<PresenceInputs, 'visible' | 'focused' | 'idleSeconds'>): { chat: string | null; active: boolean } {
+export function presenceOf(inputs: Pick<PresenceInputs, 'visible' | 'focused' | 'idleSeconds' | 'atMac'>): { chat: string | null; active: boolean } {
   const reading = inputs.focused && inputs.visible !== null && inputs.idleSeconds <= awayFromReadingSeconds
-  return { chat: reading ? inputs.visible : null, active: reading || (inputs.focused && inputs.idleSeconds < awayAfterSeconds) }
+  return { chat: reading ? inputs.visible : null, active: reading || inputs.atMac || (inputs.focused && inputs.idleSeconds < awayAfterSeconds) }
 }
 
 export class PresenceReporter {

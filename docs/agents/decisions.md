@@ -1068,9 +1068,13 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   device since the message (`seen.json`); reading another chat doesn't stop the rest. The wait is a
   sleeping thread in the gateway, so restarting the gateway loses the late pushes. A device muting the
   chat isn't first even in use. With no device ever in use, all hear at once.
-- **The Mac app counts too, though the plugin can't push to it:** it isn't signed up, but says when
-  you're using it, and tells you itself. While you do, every iPhone waits the 20 s and hears no interim
-  messages. A Mac you used last and left makes nobody wait: it may be asleep, or quit.
+- **The Mac app counts too, though the plugin can't push to it.** It says each thing itself, so who hears first
+  is settled from its side. While you're at the Mac, in any app, it reports itself in use (`atMac.ts`): every
+  iPhone waits the 20 s and hears no interim messages. Counting only Usual Bot's own window, as the first Electron
+  build did, rang both at once whenever another app was in front. Once the Mac is locked, asleep or ten minutes
+  without input, it's the other way round: the iPhone hears at once, and the Mac says it 20 s later unless it was
+  read or answered by then (`later.ts`). With its notifications off for that gateway, the Mac makes nobody wait.
+  Using the iPhone within ten minutes of the Mac still rings both: only the plugin knows, and it can't tell the Mac.
 - **The app reports what you're reading every few seconds while a chat is open or you're using it,
   and leaving once** (`presence.ts`). On the Mac, a window left in front isn't in use after a minute
   with no input (two with a chat open, which you may be reading), or it would hold the phone back for

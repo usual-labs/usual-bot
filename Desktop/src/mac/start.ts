@@ -12,6 +12,7 @@ import { Grabs } from './grabs.js'
 import { Helper, helperPath } from './helper.js'
 import type { LinkQueue } from './incoming.js'
 import { talkKeyLabels } from './holdTimer.js'
+import { startAtMac } from './atMac.js'
 import { readLockOwner, startLock } from './lockDesk.js'
 import type { Sealer } from './lockFile.js'
 import { MenuBarItem } from './menuBarItem.js'
@@ -68,6 +69,7 @@ export function startMac(options: MacOptions): MacParts {
     ask: () => systemPreferences.askForMediaAccess('microphone')
   } as const
   const speech = new SpeechDesk(ipc, helper, microphone, app.isPackaged && !options.quiet && existsSync(helperPath()), (pane) => void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${pane}`))
+  startAtMac(ipc)
   const lock = startLock({ ipc, helper, ...options.lock, panelIsOpen: () => panel.isOpen, changed: () => refresh() })
   const panel: QuickPanel = new QuickPanel(windows, page, helper, ipc, () => lock, () => quickKey.label)
   const quickKey: QuickKey = new QuickKey(

@@ -37,6 +37,14 @@ export const desktopTitleBar = {
   }
 }
 
+let isAt = desktopMac?.atMac?.atStart ?? null
+desktopMac?.atMac?.onChange((now) => {
+  isAt = now
+})
+
+/** Whether you're at this Mac, in any app. `null` when it can't be told: a browser, or an app from before it. */
+export const isAtMac = (): boolean | null => isAt
+
 /** Where a link out of Usual Bot opens: the default browser (Desktop/src/policy.ts). */
 export const newTab = 'in your browser'
 

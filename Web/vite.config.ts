@@ -8,6 +8,8 @@ import { releaseNumbers } from '../scripts/release-numbers.mjs'
 const api = `http://127.0.0.1:${process.env.USUALBOT_API_PORT ?? 8788}`
 
 const { version, plugin } = releaseNumbers()
+// Tests are the same on a release's own commit as on any other.
+if (process.env.VITEST) plugin.ref = null
 
 /**
  * `licences.json`, for Settings › About: every package in the page as it was just built. The styles name

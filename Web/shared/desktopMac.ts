@@ -210,6 +210,12 @@ export interface DesktopMac {
     unlock(): Promise<boolean>
   }
 
+  /** Whether you're at this Mac, in any app. An app from before it has none. */
+  readonly atMac?: {
+    readonly atStart: boolean
+    onChange(handler: (isAt: boolean) => void): Stop
+  }
+
   // Around the app
   setGlance(glance: DesktopGlance): void
   /** Answered from the menu bar item. */
