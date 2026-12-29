@@ -43,11 +43,6 @@ export class KeptText {
     if (this.failure !== null) throw this.failure
   }
 
-  forget() {
-    for (const file of [this.file, this.next]) if (file.exists) file.delete()
-    this.values = null
-  }
-
   private get all(): Record<string, string> {
     if (this.values) return this.values
     // The new one alone is there when the app was stopped between the two steps.

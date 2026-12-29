@@ -61,34 +61,6 @@ function helperOutcome(status: string | undefined): HelperStatus {
   return status === 'interrupted' ? 'stopped' : 'failed'
 }
 
-/** Hermes's "{face} {verb}..." line, from its own CLI. A Hermes skin can change both lists. */
-export interface Mood {
-  /** Kaomoji such as "( •_•)>⌐■-■": shown, but not read aloud. */
-  face: string | null
-  verb: string
-}
-
-/** Takes only that shape, so another message on this event isn't shown as a mood. */
-export function parseMood(text: string): Mood | null {
-  let value = text.trim()
-  if (!value.endsWith('...') && !value.endsWith('…')) return null
-  value = value.replace(/[.…]+$/u, '')
-  // The verb is the last words made of letters alone; faces always hold a symbol.
-  const words = value.split(' ').filter((word) => word !== '')
-  const verb: string[] = []
-  while (words.length > 0 && /^\p{L}+$/u.test(words[words.length - 1])) verb.unshift(words.pop()!)
-  if (verb.length === 0) return null
-  return { verb: verb.join(' '), face: words.length === 0 ? null : words.join(' ') }
-}
-
-/** Hermes's explained waits and reconnects, without their leading symbol. */
-export function waitText(text: string): string | null {
-  const value = text.trim()
-  const wait = /^[⏳⚠↻⚙]\S*\s*((still\s+)?waiting on|loading|processing prompt|no (output|response)|model returned|rate limited|provider (overloaded|temporarily unavailable))/iu
-  if (!wait.test(value)) return null
-  return value.replace(/^\P{L}+/u, '')
-}
-
 /** Whether a status line says the chat left its model for a fallback. */
 export function isFallback(payload: unknown): boolean {
   if (str(field(payload, 'kind')) === 'fallback') return true
@@ -98,61 +70,17 @@ export function isFallback(payload: unknown): boolean {
 export class LiveActivity {
   todos: Todo[] = []
   helpers: Helper[] = []
-  /** The face and verb Hermes picks at random for each model call, such as "(¬‿¬) pondering". */
-  mood: Mood | null = null
-  /** A provider wait in Hermes's words. */
-  private wait: string | null = null
-  private compressing = false
-  private reasoning = ''
   /** Newest to-do snapshot seen; it outlives the turn, as an older one could still arrive. */
   private todoRevision = 0
-
-  /** What the turn is waiting on, when that's something other than the model thinking. */
-  get status(): string | null {
-    return this.compressing ? 'Summarising the chat…' : this.wait
-  }
-
-  /** The latest line of the Bot's reasoning, when Hermes is set to share it. */
-  get thought(): string | null {
-    const lines = this.reasoning.split(/\r?\n/).filter((line) => line !== '')
-    return nonBlank(lines[lines.length - 1]) ?? null
-  }
 
   /** The list once it's worth showing: cancelled items count for nothing. */
   get countedTodos(): Todo[] {
     return this.todos.filter((todo) => todo.status !== 'cancelled')
   }
 
-  /** A key that changes whenever anything shown changes, for telling the views. */
-  get signature(): string {
-    return JSON.stringify([this.todos, this.helpers, this.mood, this.wait, this.compressing, this.thought])
-  }
-
   apply(event: GatewayEvent) {
     const payload: unknown = event.payload
     switch (event.type as string) {
-      case 'status.update':
-        switch (str(field(payload, 'kind'))) {
-          case 'compacting':
-          case 'compressing':
-            this.compressing = true
-            break
-          case 'compacted':
-          case 'ready':
-            this.compressing = false
-            break
-        }
-        break
-      case 'thinking.delta': {
-        // One per model call: a face and verb, or an explained wait. An empty one ends both.
-        const text = str(field(payload, 'text')) ?? ''
-        this.wait = waitText(text)
-        if (this.wait === null) this.mood = parseMood(text)
-        break
-      }
-      case 'reasoning.delta':
-        this.reasoning = (this.reasoning + (str(field(payload, 'text')) ?? '')).slice(-600)
-        break
       case 'todo.updated':
         this.restoreTodos(payload)
         break
@@ -167,22 +95,11 @@ export class LiveActivity {
     }
   }
 
-  /** The turn moved on to its reply or a tool: whatever it was waiting on is over. */
-  moveOn() {
-    this.wait = null
-    this.mood = null
-    this.reasoning = ''
-  }
-
   /** A helper Hermes sent to the background outlasts a turn that finished; one stopped or failed takes its helpers with it. */
   endTurn(finished = false) {
     const helpers = finished ? this.helpers.filter((helper) => helper.status === 'running') : []
     this.todos = []
     this.helpers = helpers
-    this.mood = null
-    this.wait = null
-    this.compressing = false
-    this.reasoning = ''
   }
 
   dropFinishedHelpers() {

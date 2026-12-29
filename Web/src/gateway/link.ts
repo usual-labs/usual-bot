@@ -15,8 +15,9 @@ import type { RejoinPoint } from '@/model/chat/botChat'
 import { Observable } from '@/model/observable'
 
 /**
- * Hermes's own TypeScript client (vendored), announcing itself as Usual Bot's web app. Hermes
- * stamps each turn with this (`client.capabilities`); `webapp` is the kind it knows for browsers.
+ * Hermes's own TypeScript client (vendored), announcing itself as Usual Bot, the same on the Mac and the
+ * iPhone. Hermes stamps each turn with this (`client.capabilities`), and `webapp` is the kind it knows for
+ * a client of its Webapp.
  */
 class UsualGatewayClient extends JsonRpcGatewayClient {
   protected override clientIdentity(): CanonicalClientIdentity {
@@ -88,9 +89,8 @@ const probeTimeoutMs = 4_000
 const helloWaitMs = 10_000
 
 /**
- * One gateway's live connection through our server's relay, kept up like the Mac's link
- * (decisions.md › A bad network): jittered backoff, reconnect when the network comes back or the
- * tab returns, and a sign-in that ended (close code 4401) stops retrying until the user signs in.
+ * One gateway's live connection, on the Mac through our server's relay (decisions.md › A bad network):
+ * jittered backoff, reconnect when the network comes back or the app returns, and a sign-in that ended (close code 4401) stops retrying until the user signs in.
  */
 export class GatewayLink extends Observable implements Link {
   readonly client: UsualGatewayClient
@@ -179,10 +179,6 @@ export class GatewayLink extends Observable implements Link {
 
   get isOnline() {
     return this.status === 'online'
-  }
-
-  get isStopped() {
-    return this.stopped
   }
 
   /** The gateway keeps `client.activity` reports (`client.capabilities`); send none otherwise. */
@@ -342,7 +338,7 @@ export class GatewayLink extends Observable implements Link {
   }
 
   /**
-   * The gateway answers a socket's calls one at a time, so `client.hello` goes first, as on the Mac:
+   * The gateway answers a socket's calls one at a time, so `client.hello` goes first:
    * when the last ready frame offered it and chats have a place to catch up from, the link says it's
    * online only once this socket's ready frame and hello are answered. Otherwise it's online at once,
    * as before Hermes 1.0. The offer comes only in the ready frame, after the socket opens, so it's

@@ -19,7 +19,7 @@ import { CardButton } from '@/features/thread/cards/Card'
 /**
  * Over the message box when the Bot's newest reply asks you to do a step on its computer (sign in, a
  * code, a payment): the Bot's own sentence, and what to do. Hermes sends no event for this
- * (`computerAsk.ts`), and nothing on the gateway waits for the card. Like the Mac's, it shows a
+ * (`computerAsk.ts`), and nothing on the gateway waits for the card. It shows a
  * still of the screen, so a gateway without `display.thumbnail` shows no card.
  */
 /** The Bot's screen and its still, shared with the header's button and the screen panel. */

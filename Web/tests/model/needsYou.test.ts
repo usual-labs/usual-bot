@@ -66,10 +66,10 @@ describe('Needs You in the demo', () => {
     expect(browserIsOff([false], [false])).toBe(false)
   })
 
-  it('asks for a restart after the demo’s install, and its restart ends it', async () => {
+  it('stops asking for a restart once Hermes restarted', async () => {
     const checkup = demo()
     checkup.pollMs = 0
-    await checkup.installThePlugin()
+    checkup.showDemoPlugin('restart')
     expect(pluginRestartOwed(checkup)).toBe(true)
     expect(await checkup.restartToFinish()).toBe(true)
     expect(pluginRestartOwed(checkup)).toBe(false)

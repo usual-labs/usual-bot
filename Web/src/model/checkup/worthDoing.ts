@@ -1,9 +1,6 @@
 /**
  * Something missing on the gateway, with one thing to do about it, for Settings › Gateway, You're In and
  * the sidebar's Needs You.
- *
- * The Mac's "iPhone can't connect" (a loopback gateway) isn't one here: our server dials the
- * gateway, so every browser reaches it however it's bound.
  */
 import type { GatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { isOffered } from '@/model/checkup/hermesUpdate'
@@ -26,13 +23,10 @@ export type WorthDoing =
   | { kind: 'configProblems'; count: number }
   | { kind: 'pluginUpdates'; count: number }
 
-const isRunning = (checkup: GatewayCheckup) => checkup.pluginProgress?.kind === 'installing' || checkup.pluginProgress?.kind === 'restarting'
-const isBusy = (checkup: GatewayCheckup) => isRunning(checkup) || checkup.pluginProgress?.kind === 'failed'
-
-/** The plugin's update waits for Hermes to restart: the app installed it, the plugin says so, or it refused a report for older code (409). Not while its install runs or just failed. */
+/** The plugin's update waits for Hermes to restart: the app installed it, the plugin says so, or it refused a report for older code (409). */
 export function pluginRestartOwed(checkup: GatewayCheckup): boolean {
   const plugin = checkup.model.plugin
-  return (plugin.restartOwed || plugin.reportsRefused) && !isBusy(checkup)
+  return plugin.restartOwed || plugin.reportsRefused
 }
 
 /** Bots that lack the plugin or have it off. An older Hermes that can't list them says only whether the main Bot's answers. */
@@ -59,10 +53,10 @@ function pluginNeedsUpdate(checkup: GatewayCheckup): boolean {
 /** At most one row for the plugin: a restart owed, then broken, then missing, then an update. */
 function pluginRow(checkup: GatewayCheckup): WorthDoing | null {
   const away = checkup.model.plugin.reportsFailing
-  if (pluginRestartOwed(checkup) || (away && !isBusy(checkup))) return { kind: 'pluginRestart', notificationsAway: away }
+  if (pluginRestartOwed(checkup) || away) return { kind: 'pluginRestart', notificationsAway: away }
   if (pluginIsBroken(checkup)) return { kind: 'pluginBroken', profiles: ['default'] }
   const missing = pluginMissingProfiles(checkup)
-  if (missing.length > 0 || checkup.pluginProgress) return { kind: 'pluginMissing', profiles: missing }
+  if (missing.length > 0) return { kind: 'pluginMissing', profiles: missing }
   return pluginNeedsUpdate(checkup) ? { kind: 'usualPluginUpdate', version: UsualPlugin.version } : null
 }
 
@@ -85,16 +79,14 @@ export function worthDoing(checkup: GatewayCheckup): WorthDoing[] {
 export function worthDoingNow(checkup: GatewayCheckup): WorthDoing[] {
   return worthDoing(checkup).filter((row) => {
     switch (row.kind) {
-      case 'pluginMissing':
-        return row.profiles.length > 0 && !isRunning(checkup)
-      case 'pluginBroken':
-        return !isRunning(checkup)
       case 'usualPluginUpdate':
         return false
       case 'pluginRestart':
         return !checkup.isRestarting
       case 'hermesUpdate':
         return checkup.update !== null && isOffered(checkup.update) && checkup.updateProgress === null
+      case 'pluginMissing':
+      case 'pluginBroken':
       case 'configProblems':
         return true
       case 'pluginUpdates':

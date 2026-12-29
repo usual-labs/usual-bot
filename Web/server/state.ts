@@ -28,11 +28,10 @@ export class StateLocked extends Error {
 }
 
 /**
- * Everything the server remembers, in one JSON file on the data volume: gateway
- * sign-ins and the settings every browser shares. One account and a few kilobytes don't need a
- * database. Writes go to a temporary file that's renamed over the old one, so a crash never leaves
- * half a file, and they're queued, so two tabs refreshing a token can't interleave. Only the
- * server's user can read it: it holds gateway sign-ins.
+ * Everything the server remembers, in one JSON file: gateway sign-ins and the settings every window
+ * shares. A few kilobytes don't need a database. Writes go to a temporary file that's renamed over the
+ * old one, so a crash never leaves half a file, and they're queued, so two windows refreshing a token
+ * can't interleave. Only you can read it: it holds gateway sign-ins.
  */
 export class StateStore implements SavedState {
   private state: State | null = null

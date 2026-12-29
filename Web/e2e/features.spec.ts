@@ -150,7 +150,7 @@ test.describe('wide page', () => {
     await expect(sheet).toBeVisible()
     for (const name of ['Essentials', 'Chat', 'Navigation', 'Window']) await expect(sheet.getByRole('region', { name })).toBeVisible()
     await expect(sheet.getByRole('term').filter({ hasText: /^Stop the reply$/ })).toBeVisible()
-    // Only keys that do something on the web: the ⌥Space panel isn't here.
+    // Only keys that work without the Mac app: the ⌥Space panel isn't here.
     await expect(sheet.getByText(/Quick message/i)).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(sheet).toBeHidden()

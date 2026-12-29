@@ -1,7 +1,6 @@
 /**
- * In-window alerts for chats that aren't on screen
- * (the Mac's banners while you're in the app), and opening the chat a notification names, switching
- * gateway when it's the other one's. Mounted once by the shell; `notificationCenter` does the rest.
+ * In-window alerts for chats that aren't on screen, and opening the chat a notification names,
+ * switching gateway when it's the other one's. Mounted once by the shell; `notificationCenter` does the rest.
  */
 import { useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router'

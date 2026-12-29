@@ -155,10 +155,6 @@ export function parseEndpoints(value: unknown): ModelEndpoint[] {
   })
 }
 
-export function isMissingRoute(error: unknown): boolean {
-  return error instanceof GatewayHTTPFailure && (error.status === 404 || error.status === 405)
-}
-
 /** Where the model reaches the gateway: its HTTP API and its socket, each null while it can't. */
 export interface ModelSetupAccess {
   http(): GatewayHTTP | null

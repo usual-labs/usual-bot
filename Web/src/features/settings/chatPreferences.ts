@@ -17,7 +17,7 @@ export const chatPreferenceKeys = {
   showsRoutineResults: 'showRoutineResults',
   /** Off: a post on X a reply links to shows only as a link (`XPostCard`). */
   showsXPosts: 'showXPosts',
-  /** On: ⌘Return (Ctrl+Return off a Mac) sends and Return adds a line. The Mac's only. */
+  /** On: ⌘Return (Ctrl+Return off a Mac) sends and Return adds a line. Not on the iPhone. */
   commandReturnToSend: 'commandReturnToSend',
   /** Labs, off: the rail of days and your messages beside a conversation (`ChatRail`). */
   showsOutline: 'labs.chatOutline'

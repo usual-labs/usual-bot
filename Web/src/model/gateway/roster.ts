@@ -53,7 +53,7 @@ export class RosterClock {
   }
 }
 
-/** Reads the roster now and then while the link `connection` is up, as the Mac's `stayConnected` does. */
+/** Reads the roster now and then while the link `connection` is up. */
 export async function readRosterWhileOnline(model: GatewayModel, connection: number) {
   let first = true
   // An answer goes first, unless it's to a Bot only this can tell us of.

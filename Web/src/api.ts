@@ -9,7 +9,7 @@ import type {
   SharedSettings,
   SignInProvider
 } from '@shared/api'
-import { ApiFailure, jsonInit, readJSON } from '@/gateway/apiFailure'
+import { ApiFailure } from '@/gateway/apiFailure'
 import { serverGone } from '@/lib/desktop'
 
 export { ApiFailure }
@@ -64,10 +64,6 @@ export const api = {
 /** The gateway's own HTTP API through our server, which adds the sign-in. `path` starts with /api/. */
 export function gatewayFetch(gatewayId: string, path: string, init?: RequestInit): Promise<Response> {
   return fetch(`/api/gateways/${gatewayId}/http${path}`, init)
-}
-
-export async function gatewayJSON<T>(gatewayId: string, path: string, init: RequestInit = {}): Promise<T> {
-  return readJSON<T>(await gatewayFetch(gatewayId, path, jsonInit(init)))
 }
 
 /** A same-origin socket address under our server, `ws:` or `wss:` to match the page. */

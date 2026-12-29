@@ -1,4 +1,4 @@
-// The phone runs the web client's own logic from Web/src: this says where those files are, and gives
+// The phone runs the brain from Web/src: this says where those files are, and gives
 // the few that expect a browser something that works here.
 const { getDefaultConfig } = require('expo/metro-config')
 const path = require('node:path')

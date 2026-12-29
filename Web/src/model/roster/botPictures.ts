@@ -89,13 +89,6 @@ export class BotPictures extends Observable {
     if (this.stored.delete(contactId)) this.changed()
   }
 
-  clear() {
-    this.stored.clear()
-    this.checked.clear()
-    this.checkedOn = null
-    this.changed()
-  }
-
   private async load(id: string, profile: string, revision: number, isPhoto: boolean, rpc: RPC) {
     let result: { found?: boolean; data?: unknown } | null
     try {

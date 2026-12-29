@@ -46,7 +46,6 @@ import type { SidebarBlock } from '@/model/sidebar/blocks'
 import { SidebarSections } from '@/model/sidebar/SidebarSections'
 
 export type { GatewayModelEvents, GatewayModelOptions, RoomFactory, ThreadFactory } from '@/model/gateway/types'
-export { backgroundOpens } from '@/model/gateway/chats'
 
 export class GatewayModel extends Observable {
   readonly id: string
@@ -102,7 +101,7 @@ export class GatewayModel extends Observable {
   /** The demo's link state (`?demo-link-down`). */
   demoLink: LinkState | null = null
 
-  /** @internal The offline copy and the deployment's settings. */
+  /** @internal The offline copy and the settings every window shares. */
   readonly store: GatewayStore
   /** @internal */
   readonly rosterClock = new RosterClock()
@@ -386,7 +385,7 @@ export class GatewayModel extends Observable {
     const contact = id === null ? null : this.contact(id)
     if (contact?.kind === 'agent') {
       // Made even while offline: a Bot with no Bot Chat yet is then kept, and opened when the link
-      // comes back (`attachChats`), as the Mac's view makes it on screen.
+      // comes back (`attachChats`).
       this.thread(contact)
       this.openThread(contact)
     }
@@ -495,11 +494,6 @@ export class GatewayModel extends Observable {
   /** Why Bots can't be made or changed right now, in words; `null` when they can. */
   get botEditingUnavailable(): string | null {
     return editingUnavailable(this, 'bots')
-  }
-
-  /** Why a room can't be changed right now; `null` when it can. */
-  get roomEditingUnavailable(): string | null {
-    return editingUnavailable(this, 'rooms')
   }
 
   /** The profile names on the gateway, which a new Bot can't take. */

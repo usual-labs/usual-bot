@@ -12,7 +12,7 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   GitHub's runner (`/Applications/Xcode_<version>.app`), fails there if it's missing, and warns on a
   Mac with another one. With Xcode 26.6 on CI and 27 on the Mac, code that built locally failed on CI
   three times in twelve days. When the pinned Xcode moves to another runner image, change `runs-on` in
-  every workflow that uses it.
+  `native.yml`.
 - **GitHub's macOS runners sometimes never start.** A job waits about 15 minutes and ends cancelled
   with "The job was not acquired by Runner of type hosted", though nothing is wrong with the change.
   Re-run it; it isn't a failure to investigate. On 24 and 25 December 2026 it hit about every other
@@ -23,16 +23,10 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   name: renaming it also needs the repository's branch rule updated. Filtering that workflow itself by
   path (`paths:`) would leave the required check pending forever on a skipped pull request; skip jobs
   instead. A check that reads a new folder needs that folder in `scripts/ci-jobs.mjs`.
-- **GitHub runs at most five macOS jobs at once for the repository**, and pull requests queued behind
-  each other and main when CI took three of them a run. A run on main is never cancelled either: when
-  main cancelled its older run, merges every 10 to 30 minutes meant no run on main ever finished.
+- **A run on main is never cancelled:** when main cancelled its older run, merges every 10 to 30 minutes meant
+  none ever finished.
 - **A browser test that finds things by a key's name has to say it for a Mac and for the rest.** The tests run
   as Chrome on Linux, where ⌘ is Ctrl.
-- **Don't `security import` a signing `.p12` whole.** Certificates made from one signing request
-  share a private key, which Keychain Access writes into the `.p12` once per certificate. Importing
-  it stops at the second copy, still exits 0, and leaves out the certificates after it. Split the
-  `.p12` with `/usr/bin/openssl` and import each certificate and each distinct key. Homebrew's OpenSSL
-  3 reads Keychain Access's `.p12` only with `-legacy`.
 - Workflow actions are pinned to full commit SHAs. When adding an action, check both the pin and the
   repository's Actions allow-list.
 - `CODEOWNERS` applies from the base branch, so a pull request that adds an owner isn't gated by it.
@@ -47,7 +41,7 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   into the wait, yet no later look found it, with no request in flight; right after the wait gave up the
   page drew Scribe's long history in a burst. So the page was most likely busy rendering that history
   (`pnpm dev`, React's development build) for the rest of the wait. About 60 local runs didn't repeat
-  it. Read `browser-test-traces` before changing the test.
+  it. Read the run's `screen-test-traces-…` before changing the test.
 
 ## Mac
 
@@ -278,8 +272,8 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   pictures to know whose Bots the PNGs are, and `appearance` (`dark` or `light`) to pick one. Removing
   every file that isn't a picture would drop those, and a later push would show no picture, or the
   other appearance's.
-- **After installing the plugin, restart the gateway, and the dashboard too if you run one.** A
-  legacy dashboard's Bot Chats run the hooks in that process, and `hermes gateway restart` leaves the old
+- **After installing the plugin by hand, restart the gateway, and a separate `hermes dashboard` too if you run
+  one:** it serves the plugin's routes from a process of its own. `hermes gateway restart` leaves the old
   gateway running until its turns end, still on the old code.
 - **An install that names no commit puts a pinned plugin's old version back, and says it worked.** Hermes
   keeps a pin when the same source is installed again without `ref` (`plugins_cmd_install.py`; seen on

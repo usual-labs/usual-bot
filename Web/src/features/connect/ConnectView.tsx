@@ -214,7 +214,7 @@ export function ConnectView({
                   autoComplete="url"
                   autoCapitalize="off"
                   spellCheck={false}
-                  placeholder="100.101.102.103:9119 or hermes.example.com"
+                  placeholder="100.101.102.103:9120 or hermes.example.com"
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
                 />

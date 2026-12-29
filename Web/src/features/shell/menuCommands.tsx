@@ -25,7 +25,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { alertsOf } from '@/model/notifications/alertRules'
 import { markAllRead, unreadOnly, useUnreadOnly } from '@/model/sidebar/unread'
 
-/** The menu bar for a window of its own: Settings opens in the main one, and what needs the sidebar is off, as on the Mac. `showsChat` is false for a Bot's computer or browser. */
+/** The menu bar for a window of its own: Settings opens in the main one, and what needs the sidebar is off. `showsChat` is false for a Bot's computer or browser. */
 export function useOwnWindowCommands({ gateway, shell, contactId, showsChat }: { gateway: GatewayModel; shell: ShellUI; contactId: string; showsChat: boolean }) {
   const navigation = useShellNavigation()
   const { advancedView } = useChatPreferences()

@@ -1,5 +1,5 @@
 /**
- * The page an inline widget or a diagram runs in: the web client's own frames (`Web/shared`), inside
+ * The page an inline widget or a diagram runs in: the Mac's own frames (`Web/shared`), inside
  * a page of ours with nothing else on it. What's in the frame can't reach ours, only the port it was
  * handed. It can call the app itself, as any frame in a web view can, so what's really from the port
  * says `token`, which only our page knows.

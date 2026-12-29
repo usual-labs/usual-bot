@@ -123,7 +123,7 @@ function Profile({ gateway, contact, layout, onClose, page: shownPage, onPageCha
     <div
       className={phone ? 'relative flex h-full min-h-0 flex-col bg-window' : 'relative flex h-full min-h-0 flex-col bg-pane'}
       onKeyDown={(event) => {
-        // Esc and ⌘[ go back to the Bot from a page, as on the Mac.
+        // Esc and ⌘[ go back to the Bot from a page.
         if (!body || event.defaultPrevented) return
         if (event.key === 'Escape' || (event.key === '[' && (event.metaKey || event.ctrlKey))) {
           event.preventDefault()

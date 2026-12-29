@@ -417,13 +417,13 @@ sending also puts the keyboard away, and so does a tap anywhere in the chat; tap
   on it, or pick **Pin** and tap to drop numbered pins, each with a short note. **Undo** takes back
   the last line or pin and **Clear** starts again; **Cancel** leaves the picture as it was. When you
   send, the marked-up picture goes with its notes as text ("Notes on screen.png: 1: this button is
-  cut off; 2: …"), so the Bot reads what each pin means. This works in chats and rooms; the ⌥Space
-  panel doesn't send files, so it has no mark-up.
+  cut off; 2: …"), so the Bot reads what each pin means. This works in chats and rooms, not in
+  the ⌥Space panel.
 - **Widgets.** A Bot can write a small web page, such as a chart or a calculator, that runs inside
   its message, as in Hermes's desktop app. Use it right there; it takes the chat's colours, light or
-  dark. Links in it open in your browser. Bots in rooms know how to make them; Bot Chats show them
-  too, but Bots there aren't told about them yet. In the ⌥Space panel a widget shows as a card:
-  open the chat to use it. If its file can't be read, the card says why.
+  dark. Links in it open in your browser. Bots in rooms know how to make them, and so do Bots in chats
+  once the [Usual Bot plugin](#the-usual-bot-plugin) is on your gateway. In the ⌥Space panel a widget
+  shows as a card: open the chat to use it. If its file can't be read, the card says why.
 - **Widgets that answer back.** A button in a widget can ask the Bot to do something, such as clear
   old logs. That goes to the Bot without showing as your message, and the widget changes when the Bot
   has done it. If the Bot is still replying, it waits in the queue as "From a widget", where you can
@@ -1166,10 +1166,9 @@ taller. It stays open as you move between Bots, and remembers its height and tab
 - **Shell** opens a shell on your gateway's computer, as the gateway's user, in the folder the Bot
   runs its commands in, with `HERMES_HOME` set to the Bot's profile. Click it and type: Control
   keys, arrows and Tab work as in Terminal, ⌘V pastes, and ⌘ shortcuts stay Usual Bot's.
-  Right-click to copy everything shown. It's a shell for typing commands; full-screen programs such
-  as `vim`, `top` and `less` don't draw properly in it. Hiding the drawer or opening another chat
-  leaves the shell running. Typing `exit` ends it, and **New Shell** starts another. If the
-  connection drops, the gateway stops what ran in it. Commands you type here don't go to the Bot
+  Right-click to copy everything shown. Full-screen programs such as `vim`, `top` and `less` work too.
+  Hiding the drawer or opening another chat leaves the shell running. Typing `exit` ends it, and
+  **New Shell** starts another. If the connection drops, the gateway stops what ran in it. Commands you type here don't go to the Bot
   and cost nothing.
 - **The Bot's Commands** lists the commands the Bot ran in this chat, with what they printed and how
   they ended. A chat opened again later shows the commands without their output, because Hermes
@@ -1621,7 +1620,7 @@ Voice and Privacy, and About Usual Bot at the end. Preferences stay on this devi
   device, timed out or was withdrawn, a notification says so and nothing is sent; if Usual Bot can't
   reach your gateway in time, one says that, and a reply waits in the chat to send once you're
   connected (or, if the chat can't hold it, in its message box). Answering needs your iPhone
-  unlocked, except Don't Allow. On iPhone an approval's notification is time-sensitive, so it can come
+  unlocked. On iPhone an approval's notification is time-sensitive, so it can come
   through a Focus that allows that. Questions asking several things at once, secrets and passwords,
   and a room's approvals still open Usual Bot. The icon, in the Dock and on the Home Screen, shows how
   many replies you haven't read, leaving out chats you muted.
@@ -1758,8 +1757,9 @@ use, the first row in Settings.
   Keys and sign-ins are the main Bot's. Bots made in Usual Bot share its sign-ins but got a copy
   of its keys when they were made. Offline, the page shows what it last read and changes wait. On
   a Hermes without these settings the row doesn't show.
-- Install and Update each ask first, in one sentence. Offline, the page says it checks again when
-  you're back. Parts an older Hermes can't do don't show.
+- What changes Hermes from here asks first, in one sentence: an update to Hermes or to another plugin,
+  and a restart. The Usual Bot plugin's **Install** and **Update** write a message to your main Bot
+  instead. Offline, the page says it checks again when you're back. Parts an older Hermes can't do don't show.
 - Below the checkup are **Ask Hermes**, **Bring Over from Another Bot** and the connection: the
   gateway's name (for this device only), its notifications on this device, its address, its status,
   who you're signed in as, and **Sign Out**. On the Mac, the gateways to switch between and **Add

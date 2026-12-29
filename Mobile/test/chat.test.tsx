@@ -8,7 +8,7 @@ import { startDemo } from '../src/brain'
 import { wholeChat } from '../src/chat/rows'
 import { attached, pastedText } from '../src/composer/attached'
 
-describe('the web client’s logic on the phone', () => {
+describe('the brain on the phone', () => {
   it('has the demo’s Bots, and their long chats once those have loaded', async () => {
     const app = startDemo()
     const gateway = app.active!

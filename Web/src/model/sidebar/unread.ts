@@ -1,7 +1,6 @@
 /**
  * The sidebar's Unread filter keeps chats with something unread or waiting on you; the chat open
- * stays listed, so reading it doesn't pull it out from under you. The filter is kept per browser,
- * as the Mac keeps it per device.
+ * stays listed, so reading it doesn't pull it out from under you. The filter is kept on this device.
  */
 import { local } from '@/lib/storage'
 import { announce } from '@/components/announce'

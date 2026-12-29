@@ -7,9 +7,6 @@
  * plugin hears the chats silenced outright as this app's mute list, which every plugin with Web
  * Push honours. A level of "Only When It Needs Me" can't be said that way, so with an older plugin
  * its pushes still come.
- *
- * They replace the web's per-browser mute list (`muted.<gateway>`): what that held becomes "muted
- * until you turn it back on" the first time a gateway's rules load.
  */
 import type { GatewayHTTP } from '@/gateway/http'
 import { local } from '@/lib/storage'
@@ -31,7 +28,6 @@ import {
   sameAlerts,
   settled
 } from '@/model/notifications/chatAlerts'
-import { mutedKey } from '@/model/notifications/choices'
 import { Observable } from '@/model/observable'
 import type { PluginStatus } from '@/model/plugin'
 import { thisDevice } from '@/lib/desktop'
@@ -47,19 +43,11 @@ interface Stored {
 export interface AlertRuleStore {
   load(gatewayId: string): Stored | null
   save(gatewayId: string, stored: Stored | null): void
-  /** The old per-browser mute list, which the rules replace: read once, then gone. */
-  takeLegacyMutes(gatewayId: string): string[]
 }
 
 export const browserAlertRuleStore: AlertRuleStore = {
   load: (gatewayId) => local.getJSON<Stored | null>(alertRulesKey(gatewayId), null),
-  save: (gatewayId, stored) => local.setJSON(alertRulesKey(gatewayId), stored ?? undefined),
-  takeLegacyMutes(gatewayId) {
-    const list = local.getJSON<unknown>(mutedKey(gatewayId), null)
-    if (list === null) return []
-    local.set(mutedKey(gatewayId), null)
-    return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : []
-  }
+  save: (gatewayId, stored) => local.setJSON(alertRulesKey(gatewayId), stored ?? undefined)
 }
 
 /** Browsers run a timeout longer than about 24 days at once; a far end is looked at again daily. */
@@ -76,8 +64,6 @@ export class ChatAlertRules extends Observable {
 
   private gatewayId: string | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
-  /** Old mutes not yet on a gateway that keeps rules. */
-  private legacy: string[] = []
 
   constructor(
     private readonly http: () => GatewayHTTP | null = () => null,
@@ -182,8 +168,6 @@ export class ChatAlertRules extends Observable {
     const stored = this.store.load(gatewayId)
     const chats = new Map<string, ChatAlerts>()
     for (const [chat, rules] of Object.entries(stored?.chats ?? {})) chats.set(chat, parseAlerts(rules))
-    this.legacy = this.store.takeLegacyMutes(gatewayId)
-    for (const chat of this.legacy) if (!chats.has(chat)) chats.set(chat, { level: 'all', muted: true })
     this.show(chats, stored?.onGateway === true)
   }
 
@@ -195,12 +179,7 @@ export class ChatAlertRules extends Observable {
     this.isSettled = true
     if (entries) {
       const now = this.now()
-      const chats = new Map([...entries].filter(([, rules]) => !isAll(rules, now)))
-      const moving = this.legacy.filter((chat) => !chats.has(chat))
-      this.legacy = []
-      this.show(chats, true)
-      // Muted here before the gateway kept rules: muted for every device now.
-      for (const chat of moving) void this.setAlerts(chat, { level: 'all', muted: true }).catch(() => undefined)
+      this.show(new Map([...entries].filter(([, rules]) => !isAll(rules, now))), true)
     } else if (this.onGateway) {
       // The plugin went back to an older one: start from this app's own again.
       this.show(new Map(), false)
@@ -289,8 +268,5 @@ export function alertsOf(model: GatewayModel): ChatAlertRules {
   return made
 }
 
-// Signing out forgets them, as the Mac's `forgetAlerts` does; the gateway keeps its own.
-GatewayStore.onWipe((gatewayId) => {
-  browserAlertRuleStore.save(gatewayId, null)
-  local.set(mutedKey(gatewayId), null)
-})
+// Signing out forgets them; the gateway keeps its own.
+GatewayStore.onWipe((gatewayId) => browserAlertRuleStore.save(gatewayId, null))

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiFailure } from '@/api'
 import { replyLinks, trackedIn } from '@/features/thread/replyLinks'
 import { GatewayHTTPFailure } from '@/gateway/http'
-import { readTrackedStatus, spokenTracked, type TrackedLink, trackedLabel, trackedLink, trackedPath } from '@/model/chat/trackedLink'
+import { readTrackedStatus, type TrackedLink, trackedLabel, trackedLink, trackedPath } from '@/model/chat/trackedLink'
 import { failedFor, freshFor, TrackedLinkStore } from '@/model/chat/trackedLinkStore'
 
 describe('trackedLink', () => {
@@ -77,11 +77,6 @@ describe('trackedLink', () => {
     // No name of its own: the kind's.
     expect(readTrackedStatus({ stateType: 'completed' }, issue)?.name).toBe('Done')
     expect(readTrackedStatus({ stateType: 'merged' }, issue)).toBeNull()
-  })
-
-  it('says the state to a screen reader', () => {
-    expect(spokenTracked({ kind: 'pullRequest', owner: 'acme', repo: 'web', number: 12 }, { state: 'merged', name: 'Merged', title: 'Add search' })).toBe('Pull request 12, Merged: Add search')
-    expect(spokenTracked({ kind: 'linearIssue', workspace: 'acme', identifier: 'ENG-4' }, null)).toBe('ENG-4')
   })
 })
 

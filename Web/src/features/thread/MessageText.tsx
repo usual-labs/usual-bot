@@ -34,8 +34,8 @@ import { gatherPictures } from '@/model/chat/picturePile'
 import type { WidgetDirective } from '@/model/chat/widgetDirective'
 import { trackedKey } from '@/model/chat/trackedLink'
 
-// Single dollars stay money: "$5 to $10" is a price far more often than maths in a chat. The
-// Mac's own rules for `$…$`, `\(…\)` and `\[…\]` rewrite those into `$$` first (`withMath`).
+// Single dollars stay money: "$5 to $10" is a price far more often than maths in a chat. `withMath`
+// finds the `$…$`, `\(…\)` and `\[…\]` that are maths, and rewrites those into `$$` first.
 const math = createMathPlugin({ singleDollarTextMath: false })
 
 function Link({ href, children }: ComponentProps<'a'>) {

@@ -6,7 +6,7 @@
  * `POST /api/plugins/usual-bot/links` (plugin 0.19.0 and later), then turn the plugin on in every
  * linked Bot. Hermes refuses to install over a slot that's a link, so a linked Bot is only ever
  * turned on. Where the route doesn't answer (an older plugin, or a Webapp serving another profile)
- * each Bot gets its own copy, as before, and a later Install or Update turns copies into links.
+ * each Bot gets its own copy, as before, and a later update turns copies into links.
  */
 import { describeError, errorWords } from '@/gateway/errors'
 import type { GatewayHTTP } from '@/gateway/http'

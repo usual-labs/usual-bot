@@ -5,7 +5,7 @@
  * Once the gateway pushes to this app, messages and requests come that way; the page's own
  * alerts then cover only what push doesn't (a background task, a goal ending). Without push they
  * cover everything: an in-tab alert while the tab shows, the browser's notification while it's
- * hidden (when notifications are allowed), as the Mac alerts while the app runs.
+ * hidden (when notifications are allowed).
  */
 import type { AgentAlert } from '@/model/chat/cachedThread'
 import type { Contact } from '@/model/contact'

@@ -36,10 +36,6 @@ export function bool(value: unknown): boolean | undefined {
   return typeof value === 'boolean' ? value : undefined
 }
 
-export function obj(value: unknown): JSONObject | undefined {
-  return isObject(value) ? value : undefined
-}
-
 /**
  * A string that holds a JSON object, as that object; anything else as it is
  * (`JSONValue.unwrappingObjectString`). Some tool results arrive that way, as an interrupted

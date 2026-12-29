@@ -33,11 +33,6 @@ export function parseWidgetDirective(line: string): WidgetDirective | null {
   return { file, ...(height !== undefined && Number.isFinite(height) ? { height } : {}) }
 }
 
-/** Whether `line` is a directive, or the start of one a gateway preview cut short. */
-export function startsWidget(line: string): boolean {
-  return line.trim().startsWith(widgetOpening)
-}
-
 /**
  * `key="value"`, `key='value'` or `key=value`, separated by spaces, as remark-directive reads them.
  * `#id` and `.class` shorthands mean nothing here and are skipped.

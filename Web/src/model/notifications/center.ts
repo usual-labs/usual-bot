@@ -190,7 +190,7 @@ export class NotificationCenter extends Observable {
   }
 
   private followBadge(model: GatewayModel) {
-    // Its title is the chat's name alone, as the Mac's.
+    // Its title is the chat's name alone.
     if (this.pages.isOwn) return
     const count = this.badge(model)
     if (count === null) return
@@ -236,7 +236,7 @@ export class NotificationCenter extends Observable {
     if (way === 'inTab') return this.events.emit('inTab', { gatewayId, contact, alert, words })
     // Nobody's at this Mac: your iPhone hears first.
     if (this.home.isAtMac?.() === false && !(await this.later.stands({ gatewayId, chat: contact.id, alertId: alert.id }))) return
-    // With two gateways, the notification says which one, as the Mac's subtitle does.
+    // With two gateways, the notification says which one.
     const gateway = this.app.gateways.length > 1 ? this.app.gateways.find((item) => item.id === gatewayId) : undefined
     const named = gateway ? gateway.name || displayAddress(gateway.address) : null
     // A request the app has can be answered from its notification, as a pushed one can.
@@ -245,7 +245,7 @@ export class NotificationCenter extends Observable {
     // With previews off, a question's buttons would say what was asked.
     if (ask?.kind === 'question' && !this.choices.get('previews')) ask = { kind: 'question', choices: [] }
     const typed = typedAnswer(alert.kind, ask)
-    // Previews off leave a message without its picture too, as the Mac does.
+    // Previews off leave a message without its picture too.
     const icon = alert.kind === 'message' && this.choices.get('previews') && model ? await this.pictures.of(model, contact, alert.sender) : null
     await this.shelf.show(words.title, {
       ...(named || words.subtitle ? { subtitle: [named, words.subtitle].filter(Boolean).join(' · ') } : {}),

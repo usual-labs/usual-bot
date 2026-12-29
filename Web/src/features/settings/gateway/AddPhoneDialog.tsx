@@ -2,9 +2,8 @@
  * Add iPhone, the gateway in use as a setup code for the iPhone's Scan Code or Camera. The code holds the
  * address and name, never the sign-in.
  *
- * The Mac checks the iPhone can reach the address and that Hermes asks for a sign-in. The page
- * can't: our server reaches the gateway, not this app, so it says so. An address only the
- * server's own machine answers on is called out, since no iPhone can use it.
+ * This Mac can't tell whether the iPhone reaches the address, and says so. One that only this Mac answers
+ * on is called out, since no iPhone can use it.
  */
 import { QRCode } from '@/components/QRCode'
 import { Button } from '@/components/ui/button'

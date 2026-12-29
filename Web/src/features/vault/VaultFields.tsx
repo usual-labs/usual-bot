@@ -2,8 +2,8 @@
  * A masked field for a password, master password, card detail or code, and a plain one to go with it. The
  * chat's vault cards use them too.
  *
- * The title is the field's placeholder and its screen-reader label, never a label beside it, as on
- * the Mac. A masked field's text is never shown, and stays out of the browser's autofill,
+ * The title is the field's placeholder and its screen-reader label, never a label beside it.
+ * A masked field's text is never shown, and stays out of the browser's autofill,
  * autocorrection and spell check; password managers are told to leave it alone too.
  */
 import { useId } from 'react'

@@ -106,7 +106,7 @@ function FormatOption({ value, label }: { value: string; label: string }) {
   )
 }
 
-/** Hands the file to the browser to save, as the Mac's save panel would. The copy holds the whole chat, maybe with its secrets, so it's let go of once the browser has it. */
+/** Hands the file to the browser to save. The copy holds the whole chat, maybe with its secrets, so it's let go of once the browser has it. */
 function download(content: string, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }))
   const link = document.createElement('a')

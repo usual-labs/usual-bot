@@ -23,8 +23,6 @@ export interface ShortcutSpec {
   other: Combo[]
   /** What the sheet shows instead of the combos, for keys the menu bar or a feature keeps. */
   label?: { mac: string[]; other: string[] }
-  /** Also while typing in a field. Every shortcut with ⌘, ⌃ or ⌥ does; plain keys never do. */
-  inFields?: boolean
 }
 
 /** ⌘X on a Mac and Ctrl+X elsewhere, with ⇧ or ⌥ too. */
@@ -158,12 +156,6 @@ export function matches(combo: Combo, event: KeyLike): boolean {
 
 export function combosOf(spec: ShortcutSpec, apple = isAppleKeyboard()): Combo[] {
   return apple ? spec.mac : spec.other
-}
-
-/** The shortcut `event` presses, among `ids`. */
-export function shortcutFor<Id extends string>(event: KeyLike, specs: Record<Id, ShortcutSpec>, ids: Iterable<Id>, apple = isAppleKeyboard()): Id | null {
-  for (const id of ids) if (combosOf(specs[id], apple).some((combo) => matches(combo, event))) return id
-  return null
 }
 
 /** What's held with 1 to 9 to open a chat, beside its number: "⌘", or "Ctrl+" off a Mac. */

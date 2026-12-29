@@ -3,8 +3,8 @@
  * whoever scans it still signs in the usual way.
  *
  * The code is a `usualbot://setup?address=<url>&name=<name>` link, so an iPhone's Camera opens it in
- * the app. Anything else in the link is ignored. On the web the address is checked once more by our
- * server, which dials it (`server/address.ts`): it refuses plain http on the public internet, and an
+ * the app. Anything else in the link is ignored. The address is checked once more
+ * where it's dialled (`server/address.ts`): that refuses plain http on the public internet, and an
  * address with a path, with its own words.
  */
 import { MAX_GATEWAYS } from '@shared/api'

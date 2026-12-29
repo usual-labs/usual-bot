@@ -49,7 +49,7 @@ export interface RowProps {
   swipes?: Swipes | null
 }
 
-/** Opens on press with a mouse, as the Mac's rows do (`OpensOnPress`), and on click otherwise. */
+/** Opens on press with a mouse, as a Mac's lists do, and on click otherwise. */
 export function pressHandlers(open: () => void) {
   return {
     onPointerDown: (event: PointerEvent) => {

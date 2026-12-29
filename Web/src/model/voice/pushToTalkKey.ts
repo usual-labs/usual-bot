@@ -85,7 +85,7 @@ interface Talk {
   cancel(): void
 }
 
-/** Keys that only change others: holding ⇧ with the key isn't a press of another key, as on the Mac. */
+/** Keys that only change others: holding ⇧ with the key isn't a press of another key. */
 const modifiers = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'Fn', 'FnLock', 'Hyper', 'Super', 'OS'])
 
 /**

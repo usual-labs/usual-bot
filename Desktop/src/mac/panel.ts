@@ -45,5 +45,5 @@ export function makePanel(windows: Windows, options: { origin: string; preload: 
   return window
 }
 
-/** The screen with the pointer, as the Mac app's panel and pill choose it. */
+/** The screen with the pointer, for the panel and the pill. */
 export const pointerArea = () => screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea

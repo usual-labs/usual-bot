@@ -4,7 +4,7 @@
  */
 import * as Clipboard from 'expo-clipboard'
 import { memo, useCallback, useContext, useMemo } from 'react'
-import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native'
+import { Linking } from 'react-native'
 import { EnrichedMarkdownText, type MarkdownRenderers } from 'react-native-enriched-markdown'
 import { announce } from '@/components/announce'
 import type { MenuEntry } from '@/components/menu'
@@ -192,11 +192,3 @@ export function showDetected(item: DetectedItem, source: FileSource | null) {
   }
   showSheet(entries, text)
 }
-
-export const Waiting = () => (
-  <View style={styles.waiting}>
-    <ActivityIndicator />
-  </View>
-)
-
-const styles = StyleSheet.create({ waiting: { height: 120, alignItems: 'center', justifyContent: 'center' } })

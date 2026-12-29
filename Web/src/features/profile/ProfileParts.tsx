@@ -164,7 +164,7 @@ export function relativeTime(time: number, now = Date.now(), capitalised = true)
   return capitalised ? words.charAt(0).toUpperCase() + words.slice(1) : words
 }
 
-/** "6 Dec 2026, 09:00", as the Mac's abbreviated date and short time. */
+/** "6 Dec 2026, 09:00". */
 export function dateAndTime(time: number): string {
   return new Date(time).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 }

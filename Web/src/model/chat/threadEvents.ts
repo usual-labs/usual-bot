@@ -99,6 +99,12 @@ export class ThreadEvents {
       if (this.isVisible) this.lastViewed = Date.now()
       return
     }
+    // Only the reply's time takes these: nothing shows them, and a model that shares its reasoning sends many a second.
+    if (type === 'thinking.delta' || type === 'reasoning.delta') {
+      this.state.apply(event)
+      if (this.isVisible) this.lastViewed = Date.now()
+      return
+    }
     // A gateway that can't list helpers stops them all with the reply. Marked before the reply ends,
     // so they're kept in the chat as stopped rather than left out.
     if (type === 'message.complete' && field(payload, 'status') === 'interrupted' && !this.helperControls) this.state.live.stopRunningHelpers()
@@ -152,14 +158,13 @@ export class ThreadEvents {
   /**
    * A reply's words, which the views show from `state.draft` as `streaming` pings: they change the
    * state without telling the views, so a reply doesn't lay the chat out again a few words at a time.
-   * The views hear only of what they show: the turn's thinking line giving way, or words starting.
+   * The views hear only of what they show: words starting.
    */
   applyWords(this: ChatThread, event: GatewayEvent) {
-    const live = this.state.live.signature
     const started = this.state.showsWords
     this.state.apply(event)
     this.streaming.ping()
-    if (this.state.live.signature !== live || this.state.showsWords !== started) this.update()
+    if (this.state.showsWords !== started) this.update()
   }
 
   /** A request for this chat's session. True when it's shown: approvals, questions, secrets and vault prompts. */

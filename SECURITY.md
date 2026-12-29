@@ -21,7 +21,7 @@ anonymous.
 Problems in this repository's code, for example:
 
 - how the apps sign in, store and refresh tokens (`Web/server`, `Desktop/src/keychain.ts`, `Mobile/src/phone/signIns.ts`);
-- the loopback sign-in listener and its `state` and PKCE checks;
+- a sign-in finishing with an address or code that isn't its own (the `state` and PKCE checks);
 - sending a sign-in or token over plain `http`, or to the wrong host;
 - another program or website reaching the server inside the Mac app, or a page in the app reaching more than it should;
 - the offline copy, notifications or logs exposing conversations;

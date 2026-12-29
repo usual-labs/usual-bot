@@ -1,8 +1,7 @@
 /**
  * Settings › Gateway's Models and keys row and page, what powers Hermes: whether it works, the free model,
  * the default model, accounts, keys and your own servers. Hidden on a Hermes without the model routes. The
- * row opens the page in place of the Gateway page, as the Mac's settings pane does (`?page=models`,
- * `GatewaySubpage`).
+ * row opens the page in place of the Gateway page (`?page=models`).
  *
  * `ModelSetupSheet` is the same page in a dialog, for "I'm new" and a failed reply's card.
  */

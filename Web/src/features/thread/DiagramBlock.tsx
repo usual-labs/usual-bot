@@ -3,7 +3,7 @@
  * shows until the frame says it's drawn, and for good if it fails: offline before the browser kept the
  * renderer, a syntax error, or too slow. Drawn, a bar over it has Copy and Show Code.
  *
- * The frame runs only on screen, and stops 20 s after it scrolls away, as on the Mac. The
+ * The frame runs only on screen, and stops 20 s after it scrolls away. The
  * transcript also unmounts rows far off screen, so each diagram's drawn height is remembered: one
  * coming back holds its place while it draws again, instead of growing from its code.
  */

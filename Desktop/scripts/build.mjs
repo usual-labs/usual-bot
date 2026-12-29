@@ -1,4 +1,4 @@
-// Builds what the app runs: the web client (Web/: the page and its server) and the app itself.
+// Builds what the app runs: Web/ (the page and its server) and the app itself.
 // At low priority where macOS has `taskpolicy`, as the repository's scripts do: the developer's
 // Hermes gateway may share this Mac.
 import { spawnSync } from 'node:child_process'

@@ -1,6 +1,5 @@
 /**
- * Where features add their own demo state (routines, skills, files, transcripts…), as the Mac's
- * `showWorkDemo` fills its lists. A feature calls `registerDemo` from its own `src/demo/<feature>.ts`
+ * Where features add their own demo state (routines, skills, files, transcripts…). A feature calls `registerDemo` from its own `src/demo/<feature>.ts`
  * and that file is imported from `src/demo/index.ts`, so the demo shows it from the first paint.
  * Each extension runs on every demo gateway model as it's shown (switching rebuilds it).
  */

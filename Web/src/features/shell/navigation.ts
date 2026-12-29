@@ -15,7 +15,6 @@ import {
   messageJump,
   parseRoute,
   roomPath,
-  routeContactId,
   routeGatewayId,
   routinesPath,
   routeHasPanel,
@@ -77,7 +76,7 @@ function leave(navigate: NavigateFunction, location: Location, fallback: string)
 
 export interface ShellNavigation {
   openGateway(gatewayId: string): void
-  /** A Bot's chat or a room. On a wide page the side panel stays open from chat to chat, as on the Mac. */
+  /** A Bot's chat or a room. On a wide page the side panel stays open from chat to chat. */
   openContact(contactId: string, options?: { gatewayId?: string; panel?: boolean; messageId?: string | number; replace?: boolean }): void
   /** An address of this page's: a chat a link names. */
   openPath(path: string): void
@@ -147,7 +146,7 @@ export function useShellNavigation(): ShellNavigation {
       openScreen: (kind) => {
         if (route.kind !== 'chat') return
         const path = chatPath(route.gatewayId, route.contactId, { screen: kind })
-        // A window of its own, as the Mac's; one that's open comes forward.
+        // A window of its own; one that's open comes forward.
         openInOwnWindow(path)
       },
       closeScreen: () => {
@@ -193,11 +192,6 @@ export function lastChatPath(app: { active: { id: string; lastChat: string | nul
   const active = app.active
   if (!active) return null
   return active.lastChat ? contactPath(active.id, active.lastChat) : gatewayPath(active.id)
-}
-
-/** The contact the address opens, if any. */
-export function useRouteContactId(): string | null {
-  return routeContactId(useShellRoute())
 }
 
 export { chatPath, contactPath, gatewayPath, roomPath, routinesPath, settingsPath }

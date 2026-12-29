@@ -167,13 +167,6 @@ describe('the checkup on a gateway', () => {
     expect(checkup.worthDoing.map((row) => row.kind)).toContain('hermesUpdate')
   })
 
-  it('says to restart Hermes where it runs when it has no restart route', async () => {
-    const { checkup, link } = await setUp({ 'POST /api/plugins/usual-bot/links': () => ({ ok: true, profiles: [{ name: 'forge', result: 'linked' }] }) })
-    link.answers['plugins.manage'] = () => ({ ok: true, restart_required: true })
-    await checkup.installThePlugin()
-    expect(checkup.pluginProgress).toEqual({ kind: 'needsRestart' })
-  })
-
   it('fails an update Hermes refused to start, with its words', async () => {
     const { checkup } = await setUp({ 'POST /api/hermes/update': () => ({ ok: false, message: 'Managed elsewhere.' }) })
     checkup.startUpdate()

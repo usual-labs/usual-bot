@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GatewayHTTPFailure } from '@/gateway/http'
-import { Dictation, placingWords, showingWords } from '@/model/voice/dictation'
+import { Dictation } from '@/model/voice/dictation'
+import { placingWords, showingWords } from '@/model/voice/dictationGateway'
 import { floatToPCM16 } from '@/model/voice/pcm16'
 import { SpeechStream, readSpeechMessage, type SpeechEvent } from '@/model/voice/speech'
 import { GatewayTranscriber, readStreamMessage, transcriptionProblem, TranscriptionStream } from '@/model/voice/transcription'
@@ -178,7 +179,6 @@ describe('Dictation', () => {
     sockets.last.closeFromServer(4401)
     dictation.stop()
     expect(dictation.state.kind).toBe('transcribing')
-    expect(dictation.holdsSending).toBe(true)
     for (let index = 0; index < 5; index++) await settle()
     expect(box).toBe('Hi check the backups')
     expect(dictation.state.kind).toBe('idle')
