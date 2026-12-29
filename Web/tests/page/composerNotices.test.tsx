@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** What sits by the message box: the limit notice's Switch Model, a reply to selected words, and what a paste left out. */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { openPage, type Page } from './openPage'
 import { act } from 'react'
 
@@ -11,8 +11,8 @@ function setValue(field: HTMLTextAreaElement, words: string) {
 
 /** Selects the first of `words` in the chat. */
 async function select(page: Page, words: string) {
-  // Messages are drawn a moment after the chat opens.
-  for (let tries = 0; tries < 40 && !document.querySelector('main')?.textContent?.includes(words); tries++) await page.settle(25)
+  // The demo's long history arrives a moment after the chat opens, and draws every message again: words selected before it are let go of.
+  await act(async () => vi.waitFor(() => expect(page.app.active!.thread('tutor').transcriptLoad).toBe(1), { timeout: 10_000 }))
   const chat = document.querySelector('main')!
   // jsdom lays nothing out: the chat is a window's size, and the words are inside it.
   chat.getBoundingClientRect = () => new DOMRect(0, 0, 900, 700)
