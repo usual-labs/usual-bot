@@ -142,36 +142,41 @@ function SettingsWindow({ page }: { page: SettingsPage }) {
           </button>
         )}
       </div>
-      <div ref={scroller} onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 36)} className="thin-scroll relative min-h-0 overflow-y-auto">
-        {/* The title stays in sight once the big one scrolls away; clear of the close button. */}
-        <div aria-hidden="true" className={cn('sticky top-0 z-[5] flex h-12 items-center justify-center border-b px-14 text-[13.5px] font-medium text-ink transition-colors', scrolled && !searching ? 'border-border bg-window' : 'border-transparent bg-transparent text-transparent')}>
+      <div className="flex min-h-0 flex-col">
+        {/*
+         * A row of its own above the page, a little taller than the close button: the scroll bar starts
+         * under the button, and the line comes once the big title has scrolled away.
+         */}
+        <div aria-hidden="true" className={cn('flex h-14 shrink-0 items-center justify-center border-b px-14 text-[13.5px] font-medium text-ink transition-colors', scrolled && !searching ? 'border-border' : 'border-transparent text-transparent')}>
           {searching ? '' : settingsTitles[page]}
         </div>
-        {searching ? (
-          <div className="mx-auto w-full max-w-[600px] px-6 pb-8">
-            <SettingsSearchResults
-              query={query}
-              onOpen={(result) => {
-                setQuery('')
-                jump(result.page, result.section)
-                navigation.openSettings(result.page)
-              }}
-            />
-          </div>
-        ) : (
-          settingsGroups
-            .flatMap(({ pages }) => pages)
-            .map((id) => (
-              <TabsPrimitive.Content key={id} value={id} className="mx-auto -mt-3 w-full max-w-[600px] px-6 pb-8 outline-none">
-                {id === page && (
-                  <>
-                    <h2 className="mb-4 text-[20px] font-semibold text-ink">{settingsTitles[id]}</h2>
-                    {id === 'usage' ? <div className="-mx-4">{content(id, false)}</div> : content(id, false)}
-                  </>
-                )}
-              </TabsPrimitive.Content>
-            ))
-        )}
+        <div ref={scroller} onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 28)} className="thin-scroll relative min-h-0 flex-1 overflow-y-auto">
+          {searching ? (
+            <div className="mx-auto w-full max-w-[600px] px-6 pb-8">
+              <SettingsSearchResults
+                query={query}
+                onOpen={(result) => {
+                  setQuery('')
+                  jump(result.page, result.section)
+                  navigation.openSettings(result.page)
+                }}
+              />
+            </div>
+          ) : (
+            settingsGroups
+              .flatMap(({ pages }) => pages)
+              .map((id) => (
+                <TabsPrimitive.Content key={id} value={id} className="mx-auto w-full max-w-[600px] px-6 pb-8 outline-none">
+                  {id === page && (
+                    <>
+                      <h2 className="mb-4 text-[20px] font-semibold text-ink">{settingsTitles[id]}</h2>
+                      {id === 'usage' ? <div className="-mx-4">{content(id, false)}</div> : content(id, false)}
+                    </>
+                  )}
+                </TabsPrimitive.Content>
+              ))
+          )}
+        </div>
       </div>
     </TabsPrimitive.Root>
   )
