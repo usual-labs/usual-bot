@@ -40,14 +40,19 @@ test.describe('phone', () => {
     for (const name of ['General', 'Connect Apps', 'Help & About']) await expect(page.getByRole('button', { name })).toBeVisible()
     await page.getByRole('button', { name: 'General' }).click()
     await expect(page).toHaveURL(/\/settings\/general$/)
-    await expect(page.getByText('Hidden Bots')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Hidden Bots' })).toBeVisible()
     await page.getByRole('button', { name: 'Settings' }).click()
     await expect(page).toHaveURL(/\/settings$/)
   })
   test('brings Scout and Penny over from Grok Bot', async ({ page }) => {
     test.setTimeout(60_000)
     await page.goto('/g/demo-home/c/default')
-    await page.goto('/settings/gateway')
+    await expect(page.locator('[data-slot=message-box]')).toBeVisible()
+    // Without a reload, which would start the demo on Work again: Home's main Bot does the bringing over.
+    await page.evaluate(() => {
+      window.history.pushState(null, '', '/settings/gateway')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
     await page.getByRole('button', { name: 'Bring Over Another Bot' }).click()
     const sources = page.getByRole('dialog', { name: 'Where are you coming from?' })
     await sources.getByRole('button', { name: 'Grok Bot' }).click()
