@@ -7,7 +7,7 @@ get the app, get your Hermes gateway ready, and sign in.
 
 ### On the Mac
 
-You need macOS 26 or later and a Mac with Apple silicon (M1 or newer).
+You need a Mac with Apple silicon (M1 or newer).
 
 1. Download Usual Bot from **[usual.dev/bot](https://usual.dev/bot)**.
 2. Open the disk image and drag **Usual Bot** into **Applications**.

@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img alt="macOS 26+" src="https://img.shields.io/badge/macOS-26%2B-000000?logo=apple">
+  <img alt="macOS" src="https://img.shields.io/badge/macOS-000000?logo=apple">
   <img alt="iOS 26+" src="https://img.shields.io/badge/iOS-26%2B-000000?logo=apple">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white">
   <img alt="Electron and React Native" src="https://img.shields.io/badge/UI-Electron%20%2B%20React%20Native-47848F?logo=electron&logoColor=white">
@@ -40,7 +40,7 @@ its chat, and you see the message before it goes.
 ## Install
 
 - **Mac:** download it from **[usual.dev/bot](https://usual.dev/bot)**, open the disk image and drag Usual Bot into
-  Applications. It's checked by Apple and updates itself. Needs macOS 26 or later and Apple silicon. With
+  Applications. It's checked by Apple and updates itself. Needs Apple silicon. With
   [Homebrew](https://brew.sh): `brew install --cask usual-labs/tap/usual-bot`.
 - **iPhone:** **[join the beta](https://testflight.apple.com/join/y1wPqfUH)** on TestFlight, with Apple's
   [TestFlight](https://apps.apple.com/app/testflight/id899247664) app installed first. Needs iOS 26 or later.
@@ -155,7 +155,7 @@ The [user guide](docs/guides/user-guide.md) walks through each of these.
 - **Sign-in on the gateway.** It needs a sign-in method (username and password, or OAuth); Usual
   Bot uses its browser sign-in for apps (`native_pkce` in `/api/status`).
 - **Tested with** Hermes Agent 0.22.7 to 0.23.3 (the Webapp), and 0.21.5 and 0.22.5 (the dashboard).
-- **A Mac** with macOS 26 and Apple silicon, or **an iPhone** with iOS 26, or later.
+- **A Mac** with Apple silicon, or **an iPhone** with iOS 26 or later.
 
 ## Documentation
 
