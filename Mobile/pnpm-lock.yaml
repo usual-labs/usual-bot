@@ -28,7 +28,7 @@ dependencies:
     version: 7.21.0(@react-navigation/native@7.5.1)(react-native-safe-area-context@5.11.1)(react-native-screens@4.31.0)(react-native@0.88.2)(react@19.3.0)
   expo:
     specifier: ~58.1.5
-    version: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+    version: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
   expo-audio:
     specifier: ~58.0.12
     version: 58.0.12(expo-asset@58.0.21)(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)
@@ -113,11 +113,11 @@ dependencies:
 
 devDependencies:
   '@babel/plugin-transform-dynamic-import':
-    specifier: '7'
-    version: 7.29.17(@babel/core@7.29.21)
+    specifier: '8'
+    version: 8.1.5(@babel/core@7.29.21)
   '@babel/plugin-transform-typescript':
-    specifier: 7.29.20
-    version: 7.29.20(@babel/core@7.29.21)
+    specifier: 8.1.8
+    version: 8.1.8(@babel/core@7.29.21)
   '@testing-library/react-native':
     specifier: 14.1.1
     version: 14.1.1(jest@30.5.2)(react-native@0.88.2)(react@19.3.0)(test-renderer@1.3.4)
@@ -140,12 +140,12 @@ devDependencies:
     specifier: '1'
     version: 1.3.4(@types/react@19.3.4)(react@19.3.0)
   typescript:
-    specifier: ~6.0.3
-    version: 6.0.3
+    specifier: ~7.1.2
+    version: 7.1.2
 
 packages:
 
-  /2g@1.0.1(typescript@6.0.3):
+  /2g@1.0.1(typescript@7.1.2):
     resolution: {integrity: sha512-+uViadKOS/wwR4pFu5g8TPn3QHpKqoX19JHCnp8k/3cLpImdcXozwvZA6Q/5PeW3AcU8neL8faaMidBcv7o8CA==}
     hasBin: true
     peerDependencies:
@@ -154,7 +154,7 @@ packages:
       typescript:
         optional: true
     dependencies:
-      typescript: 6.0.3
+      typescript: 7.1.2
 
   /@asamuzakjp/css-color@3.2.0:
     resolution: {integrity: sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==}
@@ -173,6 +173,14 @@ packages:
       '@babel/helper-validator-identifier': 7.29.20
       js-tokens: 4.0.0
       picocolors: 1.1.1
+
+  /@babel/code-frame@8.1.8:
+    resolution: {integrity: sha512-hGrKOLATDcAKhbZEZOvVCXmdPaDKNoD415hYBRtZ8uzfDmibQ9kYYOnemmQ/jQMrcocBrZc2cXuSyEjQB3+6nw==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    dependencies:
+      '@babel/helper-validator-identifier': 8.1.8
+      js-tokens: 10.0.3
+    dev: true
 
   /@babel/compat-data@7.29.17:
     resolution: {integrity: sha512-pC/HCNB1loXYCLB9S7FDieWKJiXH8LJTUGFvVAm+7hWUKBjL07EcvVITNH9KlXdS/TTSbChZHZCYx/yag6LbRw==}
@@ -210,11 +218,30 @@ packages:
       '@jridgewell/trace-mapping': 0.3.31
       jsesc: 3.1.0
 
+  /@babel/generator@8.1.9:
+    resolution: {integrity: sha512-Xifz+mfkJT1FhZ2H5UhimkjQ1vn97uJPaKWL5UQcm7EIHFzIOiO39xuhjAS58oe/nT0xvNs96+B2rbuQ/Ydiqg==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    dependencies:
+      '@babel/parser': 8.1.9
+      '@babel/types': 8.1.8
+      '@jridgewell/gen-mapping': 0.4.0-beta.0
+      '@jridgewell/trace-mapping': 0.3.31
+      '@types/jsesc': 3.0.3
+      jsesc: 3.1.0
+    dev: true
+
   /@babel/helper-annotate-as-pure@7.29.17:
     resolution: {integrity: sha512-fvR+p3NNtZADSaekH7R5hVcv8uv0kDCXWlro7XVlH867QOLHs+u1e6NVcmCX7TUJNL9nqIVwNcz0Um3Glo0niQ==}
     engines: {node: '>=6.9.0'}
     dependencies:
       '@babel/types': 7.29.20
+
+  /@babel/helper-annotate-as-pure@8.1.5:
+    resolution: {integrity: sha512-cRAn+9zU9NkP5tMcp39us190dtl6zxdKeOsqL/TaKeRuO63PvZWmAOWD9W+bP+RjeS9oucfqo1XnULeZdj2+1w==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    dependencies:
+      '@babel/types': 8.1.8
+    dev: true
 
   /@babel/helper-compilation-targets@7.29.17:
     resolution: {integrity: sha512-6uFqkZstBw0lSRaEr/7HNuqURHubX4BvnN0FbbIBNFa5/nUcKLp5AFubCcUlbik9mI/Ztsz3mdjjpqoF3dVqrA==}
@@ -242,6 +269,22 @@ packages:
       semver: 6.3.2
     transitivePeerDependencies:
       - supports-color
+
+  /@babel/helper-create-class-features-plugin@8.1.8(@babel/core@7.29.21):
+    resolution: {integrity: sha512-DgA5BEMIZp7wXCvIKhlq5k9JRn4BfjGsFmxvHoLA0dkwkkl3R6fa7xIvDbNMADAmKiUbkeMYT2G62xnQAgn3jA==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    peerDependencies:
+      '@babel/core': ^8.0.0
+    dependencies:
+      '@babel/core': 7.29.21
+      '@babel/helper-annotate-as-pure': 8.1.5
+      '@babel/helper-member-expression-to-functions': 8.1.8
+      '@babel/helper-optimise-call-expression': 8.1.5
+      '@babel/helper-replace-supers': 8.1.5(@babel/core@7.29.21)
+      '@babel/helper-skip-transparent-expression-wrappers': 8.1.8
+      '@babel/traverse': 8.1.8
+      verkit: 0.5.0
+    dev: true
 
   /@babel/helper-create-regexp-features-plugin@7.29.20(@babel/core@7.29.21):
     resolution: {integrity: sha512-VV8kHpBHYpG7NivtWcr5dOz9QwBjWACcxYV0/LWP56PMU3TWl2w2h121ExKnEHKQuA5mov5cuEWlYOg1tEC9Aw==}
@@ -272,6 +315,11 @@ packages:
     resolution: {integrity: sha512-SeQUwFlH8hH1vjUmBFeqwxt6Nsjp01MKEZOtZPJ86lpA4GBdb/o0dShjC+Awf7v74/+84KIL1RiJ4TOJj6gU+A==}
     engines: {node: '>=6.9.0'}
 
+  /@babel/helper-globals@8.1.7:
+    resolution: {integrity: sha512-2JrqTL6rVuypSl7S124PRHaqZd1oKcwpoK+jCC27YSE0ecHLKL1SV/ZkqXj3nEAK3VoH411VwHfrFL17ynzm5Q==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    dev: true
+
   /@babel/helper-member-expression-to-functions@7.29.18:
     resolution: {integrity: sha512-o6pvKH62awhMKXgjTDXfKdUBM6ZIaKoeqKHuZiADWQnOl3H+L8vLp5CdL5BgMSD5scUe220RgdFZ3jfKsWhEgQ==}
     engines: {node: '>=6.9.0'}
@@ -281,6 +329,15 @@ packages:
       '@babel/types': 7.29.20
     transitivePeerDependencies:
       - supports-color
+
+  /@babel/helper-member-expression-to-functions@8.1.8:
+    resolution: {integrity: sha512-R/UY3uTIpY/7128S+lFZoy7fBHJQpNQ+AZ0oqN6dV3YUGOCy8ClbWs4rfcMLazUH1GspJvyW1N0R6wH2HtlX+w==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    dependencies:
+      '@babel/helper-skip-transparent-expression-wrappers': 8.1.8
+      '@babel/traverse': 8.1.8
+      '@babel/types': 8.1.8
+    dev: true
 
   /@babel/helper-module-imports@7.29.17:
     resolution: {integrity: sha512-bLxkfvUEHeWShbadKTm7EfDCkosXZh6PjWEa9bYiCuob24c0nm388ara2Hz6KisGaXe+XCsi6VyfJNSJjeUUwg==}
@@ -310,9 +367,25 @@ packages:
     dependencies:
       '@babel/types': 7.29.20
 
+  /@babel/helper-optimise-call-expression@8.1.5:
+    resolution: {integrity: sha512-ON7qYxgfy+9wxVvdAx0tCjIQpCR/l3N02NHAqvGa8SQSiJRL5iMWAaDKSPBjAIvbmXKz/ozonoSXNFdcJavxnA==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    dependencies:
+      '@babel/types': 8.1.8
+    dev: true
+
   /@babel/helper-plugin-utils@7.29.17:
     resolution: {integrity: sha512-pdztM6tDPJu52CYy07frAD1XpDAvndtxPhPyehcarNv5Pyq5hutWmTVXd0XIPaI749vUIJ+vxG6KYWoVExn+lg==}
     engines: {node: '>=6.9.0'}
+
+  /@babel/helper-plugin-utils@8.1.5(@babel/core@7.29.21):
+    resolution: {integrity: sha512-X3E0eEi4cxf7qho5pHWZcfbLOdbky490crz+HUzEKZAIJUrd6ug/4L/5GuFljOEPF46dojslJ6/pdhmrzTfDEw==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    peerDependencies:
+      '@babel/core': ^8.0.0
+    dependencies:
+      '@babel/core': 7.29.21
+    dev: true
 
   /@babel/helper-remap-async-to-generator@7.29.17(@babel/core@7.29.21):
     resolution: {integrity: sha512-F9ozmdIK2VONOv/sGnx7hVvA/bEUHMxSnoeaBN/E3FjZ7PnrUqJx7jnRH8qtqvw4mj37qpex00Fc0Bcu1C4RiQ==}
@@ -340,6 +413,18 @@ packages:
     transitivePeerDependencies:
       - supports-color
 
+  /@babel/helper-replace-supers@8.1.5(@babel/core@7.29.21):
+    resolution: {integrity: sha512-f5N2EJZTpGTY8qNiXZBLB4zWVOv9L57A6qI4X3phFk/BQo4kbFKXs/Si0m1XmpNYiTDQb6Vz9Tv2KoFk9WX0rA==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    peerDependencies:
+      '@babel/core': ^8.0.0
+    dependencies:
+      '@babel/core': 7.29.21
+      '@babel/helper-member-expression-to-functions': 8.1.8
+      '@babel/helper-optimise-call-expression': 8.1.5
+      '@babel/traverse': 8.1.8
+    dev: true
+
   /@babel/helper-skip-transparent-expression-wrappers@7.29.17:
     resolution: {integrity: sha512-Qu080ZNwb6ZDozXfjjWvPTy+6dTWanQgmBHb/wIivl3yeZvvE27UWBEdn5d6U1WOide3kh+/B+7Xm0tvI/+Ygg==}
     engines: {node: '>=6.9.0'}
@@ -349,13 +434,31 @@ packages:
     transitivePeerDependencies:
       - supports-color
 
+  /@babel/helper-skip-transparent-expression-wrappers@8.1.8:
+    resolution: {integrity: sha512-KZ1AmNfGrP2/HVyAEi83okHN6IjUh+HO90Zvt+CqhZQRBgm6SU3dQ050Ewhic733cXsYEJMvoXRBRponraf4pQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    dependencies:
+      '@babel/traverse': 8.1.8
+      '@babel/types': 8.1.8
+    dev: true
+
   /@babel/helper-string-parser@7.29.20:
     resolution: {integrity: sha512-sPRQqeKNPZPktD7DhGmytVyH0Ay2SSAMww5db18ElaHSYjeQAJU6sDteBQSNRK9lJyOMPReVD5AzsFDAE2vhew==}
     engines: {node: '>=6.9.0'}
 
+  /@babel/helper-string-parser@8.1.8:
+    resolution: {integrity: sha512-yChLiSYYpijYyl5NaJLhLMhO6gklmgKBG1BwibczlNPZ1U2PHMbv/y32xaHRabHOYVnicMkJdjRuXz0YrEXrjA==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    dev: true
+
   /@babel/helper-validator-identifier@7.29.20:
     resolution: {integrity: sha512-k1kpe/n+l8pQW3pgxjRZQbnesfk1DSQpVV7pQ98VEe0EtK4LD79cFg576z6epzA/5WsKv5Gm866TD2tkH2+kvA==}
     engines: {node: '>=6.9.0'}
+
+  /@babel/helper-validator-identifier@8.1.8:
+    resolution: {integrity: sha512-AsMTyD+ItvJOXOuGcAWztopWLgcJ1lm8EJzuaPLRF73jsQoQav09idG8ytLXKVixDZuaaU/x0Udp8+c9ixlj9w==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    dev: true
 
   /@babel/helper-validator-option@7.29.17:
     resolution: {integrity: sha512-Pr+bjfbd4TYVax16KyHVyElTnid5nbWQWQvA/dPlESoKVZ8B4eTAUhoqug/mtD9hWAEgIQIOyvjUBMI9HjdrGw==}
@@ -384,6 +487,14 @@ packages:
     hasBin: true
     dependencies:
       '@babel/types': 7.29.20
+
+  /@babel/parser@8.1.9:
+    resolution: {integrity: sha512-TzWdWYNtpmAFzJ/CVivK0FpOSUuh0DpYrPYFPp7jFv3TzNEmPJwLDtPXLx/4owCcQPQTdvIFJDRIl6Xpf5fmXw==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    hasBin: true
+    dependencies:
+      '@babel/types': 8.1.8
+    dev: true
 
   /@babel/plugin-proposal-decorators@7.29.17(@babel/core@7.29.21):
     resolution: {integrity: sha512-Rj1cf4Q2AOL4hG1D3ggTUXuiXvSFXM1yTExSdTkkceOLa/CeLUL4c9d7gJUPrNldahfN/Lx1Hot7kdiFICMJlA==}
@@ -597,6 +708,16 @@ packages:
       '@babel/core': 7.29.21
       '@babel/helper-plugin-utils': 7.29.17
 
+  /@babel/plugin-syntax-typescript@8.1.5(@babel/core@7.29.21):
+    resolution: {integrity: sha512-H4x4MM9ebY9XBOU2YuQ2L2W7/N1ltsnAdqKaC3AMU3nz2zswzF+WuQLRvcCPkpENQ4Ksl/woRAoxCjvw5k9YKQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    peerDependencies:
+      '@babel/core': ^8.0.0
+    dependencies:
+      '@babel/core': 7.29.21
+      '@babel/helper-plugin-utils': 8.1.5(@babel/core@7.29.21)
+    dev: true
+
   /@babel/plugin-transform-arrow-functions@7.29.17(@babel/core@7.29.21):
     resolution: {integrity: sha512-q2MPYTsdY9ct1Iae6m1Dzs0H0PkDoavQtTtEvnvUdkE2xr8pcMnHLNVEdzH9KCDKg7fGxxQgir8mZhpQCIYTcA==}
     engines: {node: '>=6.9.0'}
@@ -693,14 +814,14 @@ packages:
     transitivePeerDependencies:
       - supports-color
 
-  /@babel/plugin-transform-dynamic-import@7.29.17(@babel/core@7.29.21):
-    resolution: {integrity: sha512-eFBofeV+TMF2mLxkyGWL3yTYqwjX43v5BP5i7lGEVbKZPupLOrQuHrz6KpAYq0JA5oMRYfgkdAQ/PtdZFa984w==}
-    engines: {node: '>=6.9.0'}
+  /@babel/plugin-transform-dynamic-import@8.1.5(@babel/core@7.29.21):
+    resolution: {integrity: sha512-nNuwhvp44ynTGdvn3jfOHsexGL7bZ50NsVgecnrB8njlrFZTgQkG1ynwZ0vTl1iToGV9hrsgtYXNzwTZD8jHdA==}
+    engines: {node: ^22.18.0 || >=24.11.0}
     peerDependencies:
-      '@babel/core': ^7.0.0-0
+      '@babel/core': ^8.0.0
     dependencies:
       '@babel/core': 7.29.21
-      '@babel/helper-plugin-utils': 7.29.17
+      '@babel/helper-plugin-utils': 8.1.5(@babel/core@7.29.21)
     dev: true
 
   /@babel/plugin-transform-export-namespace-from@7.29.17(@babel/core@7.29.21):
@@ -956,6 +1077,20 @@ packages:
     transitivePeerDependencies:
       - supports-color
 
+  /@babel/plugin-transform-typescript@8.1.8(@babel/core@7.29.21):
+    resolution: {integrity: sha512-qpwuUll3SnsKZL85pL4iuRfXNTRYZ7qbX1/Uc3OYyhcRQ0FlRp+0FbNRisSW7mceiHxtg0rIZkYhDgEV7kGBjw==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    peerDependencies:
+      '@babel/core': ^8.0.0
+    dependencies:
+      '@babel/core': 7.29.21
+      '@babel/helper-annotate-as-pure': 8.1.5
+      '@babel/helper-create-class-features-plugin': 8.1.8(@babel/core@7.29.21)
+      '@babel/helper-plugin-utils': 8.1.5(@babel/core@7.29.21)
+      '@babel/helper-skip-transparent-expression-wrappers': 8.1.8
+      '@babel/plugin-syntax-typescript': 8.1.5(@babel/core@7.29.21)
+    dev: true
+
   /@babel/plugin-transform-unicode-property-regex@7.29.17(@babel/core@7.29.21):
     resolution: {integrity: sha512-EOLDjq6FzuPVbfoJO2ad9PmegP5lfJ/O6Fi3l2ZK4qaUZeIaz6Qas51w3CMTYcZrZMnOuhNFGdr3J90qUBlxgQ==}
     engines: {node: '>=6.9.0'}
@@ -1003,6 +1138,15 @@ packages:
       '@babel/parser': 7.29.21
       '@babel/types': 7.29.20
 
+  /@babel/template@8.1.5:
+    resolution: {integrity: sha512-TQ93WXLEzq68PqHYWlw/vvB73czGWcwWM0zTwvojSrXcf08hMormBOzGWeYAUt0d1RhzususbwCmF9WAynnPdQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    dependencies:
+      '@babel/code-frame': 8.1.8
+      '@babel/parser': 8.1.9
+      '@babel/types': 8.1.8
+    dev: true
+
   /@babel/traverse@7.29.20:
     resolution: {integrity: sha512-yJWBUn9KwtMmRXwyAd0fSntKcxke1Mre5zP58Img03DpZnp1Rz/w4OFAn0y/7Jz3EaaonB8ENwe68URV8d8Rhg==}
     engines: {node: '>=6.9.0'}
@@ -1017,12 +1161,33 @@ packages:
     transitivePeerDependencies:
       - supports-color
 
+  /@babel/traverse@8.1.8:
+    resolution: {integrity: sha512-vQWYv4POkUnxVKHzKnpuBdwGkDRo6e1mIwoXEVJFknD1j9cHQ6IMkELzKdwvLAVQwbthDemHYe+HeIGxlHUaFA==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    dependencies:
+      '@babel/code-frame': 8.1.8
+      '@babel/generator': 8.1.9
+      '@babel/helper-globals': 8.1.7
+      '@babel/parser': 8.1.9
+      '@babel/template': 8.1.5
+      '@babel/types': 8.1.8
+      obug: 3.0.0
+    dev: true
+
   /@babel/types@7.29.20:
     resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
     engines: {node: '>=6.9.0'}
     dependencies:
       '@babel/helper-string-parser': 7.29.20
       '@babel/helper-validator-identifier': 7.29.20
+
+  /@babel/types@8.1.8:
+    resolution: {integrity: sha512-w3mTVpalNxUkJYefGAdlRZv+58cxy/DbyR1/78a98hZosWRkGxWGy4Kj4kuMxB0N25vOrKo26G1TU4N+43Loqw==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    dependencies:
+      '@babel/helper-string-parser': 8.1.8
+      '@babel/helper-validator-identifier': 8.1.8
+    dev: true
 
   /@bcoe/v8-coverage@0.2.3:
     resolution: {integrity: sha512-0hYQ8SB4Db5zvZB4axdMHGwEaQjkZzFjQiN9LVYvIFB2nSUHW9tYpxWriPrWDASIxiaXax83REcLxuSdnGPZtw==}
@@ -1305,7 +1470,7 @@ packages:
     dev: true
     optional: true
 
-  /@expo/cli@58.1.27(@expo/dom-webview@58.0.2)(expo-constants@58.0.16)(expo-font@58.0.12)(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3):
+  /@expo/cli@58.1.27(@expo/dom-webview@58.0.2)(expo-constants@58.0.16)(expo-font@58.0.12)(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2):
     resolution: {integrity: sha512-toeA/NxUA4BoWAHNY8+DshOSxmMNHEMpCUqA3c1TLYwmBqgeN5AKnCSzIRSRshqfAOQ+FrCgCFJ4R+Jq1WrmeA==}
     hasBin: true
     peerDependencies:
@@ -1321,30 +1486,30 @@ packages:
       react-native:
         optional: true
     dependencies:
-      2g: 1.0.1(typescript@6.0.3)
+      2g: 1.0.1(typescript@7.1.2)
       '@expo/code-signing-certificates': 0.0.7
-      '@expo/config': 58.0.14(typescript@6.0.3)
-      '@expo/config-plugins': 58.0.15(typescript@6.0.3)
+      '@expo/config': 58.0.14(typescript@7.1.2)
+      '@expo/config-plugins': 58.0.15(typescript@7.1.2)
       '@expo/devcert': 1.2.2
       '@expo/env': 2.6.0
-      '@expo/image-utils': 0.12.7(typescript@6.0.3)
-      '@expo/inline-modules': 0.2.12(typescript@6.0.3)
+      '@expo/image-utils': 0.12.7(typescript@7.1.2)
+      '@expo/inline-modules': 0.2.12(typescript@7.1.2)
       '@expo/json-file': 11.2.1
       '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)
       '@expo/log-box-utils': 58.0.2
       '@expo/metro': 58.1.1
-      '@expo/metro-config': 58.0.29(expo@58.1.5)(typescript@6.0.3)
-      '@expo/metro-file-map': 58.0.10(typescript@6.0.3)
+      '@expo/metro-config': 58.0.29(expo@58.1.5)(typescript@7.1.2)
+      '@expo/metro-file-map': 58.0.10(typescript@7.1.2)
       '@expo/osascript': 2.8.1
       '@expo/package-manager': 1.14.2
       '@expo/platforms': 58.0.1
       '@expo/plist': 0.10.3
-      '@expo/prebuild-config': 58.0.22(typescript@6.0.3)
-      '@expo/require-utils': 58.0.6(typescript@6.0.3)
+      '@expo/prebuild-config': 58.0.22(typescript@7.1.2)
+      '@expo/require-utils': 58.0.6(typescript@7.1.2)
       '@expo/router-server': 58.0.28(expo-constants@58.0.16)(expo-font@58.0.12)(expo-server@58.1.2)(expo@58.1.5)(react@19.3.0)
       '@expo/schema-utils': 58.0.3
       '@expo/spawn-async': 1.8.0
-      '@expo/ws-tunnel': 2.1.2(typescript@6.0.3)(ws@8.23.4)
+      '@expo/ws-tunnel': 2.1.2(typescript@7.1.2)(ws@8.23.4)
       '@expo/xcpretty': 4.4.7
       '@react-native/asset-utils': 0.88.2
       '@react-native/dev-middleware': 0.88.2
@@ -1359,7 +1524,7 @@ packages:
       compression: 1.8.2
       connect: 3.7.0
       dnssd-advertise: 1.1.6
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       expo-server: 58.1.2
       fetch-nodeshim: 0.4.12
       lan-network: 0.2.1
@@ -1403,13 +1568,13 @@ packages:
     dependencies:
       node-forge: 1.5.0
 
-  /@expo/config-plugins@58.0.15(typescript@6.0.3):
+  /@expo/config-plugins@58.0.15(typescript@7.1.2):
     resolution: {integrity: sha512-la0F9EAxsew/JssBVYqZyryYkBNHl7V40NBlOrL8oKFVTN6KnF5vlcY46Rg9jZyXWk+fc423hI1xJFN9nZpKwg==}
     dependencies:
       '@expo/config-types': 58.0.3
       '@expo/json-file': 11.2.1
       '@expo/plist': 0.10.3
-      '@expo/require-utils': 58.0.6(typescript@6.0.3)
+      '@expo/require-utils': 58.0.6(typescript@7.1.2)
       '@expo/sdk-runtime-versions': 1.0.1
       chalk: 4.1.2
       debug: 4.4.3
@@ -1425,14 +1590,14 @@ packages:
   /@expo/config-types@58.0.3:
     resolution: {integrity: sha512-wyfrwkTT/hQHzwyqkXkngKxoOa8L6ovsTP4h/UukS1mTmssee5et6HOPoN5RtawdJPnm5JO28f//C/wXlpka8Q==}
 
-  /@expo/config@58.0.14(typescript@6.0.3):
+  /@expo/config@58.0.14(typescript@7.1.2):
     resolution: {integrity: sha512-obHJsFEAtP7YrYejG5Q+YoGHymLuUGUGqMitjVtYhPHVB+L4l9+qYxCaHfm7ZfXEBY+BE4OLDEIU6pWSwYITJg==}
     dependencies:
-      '@expo/config-plugins': 58.0.15(typescript@6.0.3)
+      '@expo/config-plugins': 58.0.15(typescript@7.1.2)
       '@expo/config-types': 58.0.3
       '@expo/json-file': 11.2.1
       '@expo/platforms': 58.0.1
-      '@expo/require-utils': 58.0.6(typescript@6.0.3)
+      '@expo/require-utils': 58.0.6(typescript@7.1.2)
       resolve-workspace-root: 2.0.1
       semver: 7.8.6
       slugify: 1.6.9
@@ -1463,7 +1628,7 @@ packages:
         optional: true
     dependencies:
       chalk: 4.1.2
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
 
@@ -1474,7 +1639,7 @@ packages:
       react: '*'
       react-native: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
 
@@ -1503,10 +1668,10 @@ packages:
     transitivePeerDependencies:
       - supports-color
 
-  /@expo/image-utils@0.12.7(typescript@6.0.3):
+  /@expo/image-utils@0.12.7(typescript@7.1.2):
     resolution: {integrity: sha512-fuiRQxvvkbj932BamtYh1UKuyRJ5tXBJ3XxpGm5pT4zzynPmygd3RtOQrzIhcsIZGcG6i1n+KvrszYRnk3evqQ==}
     dependencies:
-      '@expo/require-utils': 58.0.6(typescript@6.0.3)
+      '@expo/require-utils': 58.0.6(typescript@7.1.2)
       '@expo/spawn-async': 1.8.0
       chalk: 4.1.2
       jimp-compact: 0.16.1
@@ -1516,10 +1681,10 @@ packages:
       - supports-color
       - typescript
 
-  /@expo/inline-modules@0.2.12(typescript@6.0.3):
+  /@expo/inline-modules@0.2.12(typescript@7.1.2):
     resolution: {integrity: sha512-4CgWHy31Tse+aasLLuKe65woWRyljDKPHXn4P9kauLHqbcyJCZJWQBk4tLNO9aJk9ahrGI1WatPhCcL+x7xCuA==}
     dependencies:
-      '@expo/config-plugins': 58.0.15(typescript@6.0.3)
+      '@expo/config-plugins': 58.0.15(typescript@7.1.2)
     transitivePeerDependencies:
       - supports-color
       - typescript
@@ -1530,10 +1695,10 @@ packages:
       '@babel/code-frame': 7.29.20
       json5: 2.2.3
 
-  /@expo/local-build-cache-provider@58.0.14(typescript@6.0.3):
+  /@expo/local-build-cache-provider@58.0.14(typescript@7.1.2):
     resolution: {integrity: sha512-blree60hf1B0MW7pNtOBuKVozJP05DdyD8snzVC4FbxYj1G6XMGayGhEoYq/KziK5t7EdR2KO8dtvCOD+PGX8A==}
     dependencies:
-      '@expo/config': 58.0.14(typescript@6.0.3)
+      '@expo/config': 58.0.14(typescript@7.1.2)
       chalk: 4.1.2
     transitivePeerDependencies:
       - supports-color
@@ -1556,12 +1721,12 @@ packages:
       '@expo/dom-webview': 58.0.2(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)
       '@expo/log-box-utils': 58.0.2
       anser: 1.4.10
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
       stacktrace-parser: 0.1.11
 
-  /@expo/metro-config@58.0.29(expo@58.1.5)(typescript@6.0.3):
+  /@expo/metro-config@58.0.29(expo@58.1.5)(typescript@7.1.2):
     resolution: {integrity: sha512-M3Za4KePkkvGl8wIk8xXMYzEG8o6lQ6b4qO7x8infNBTQAZ93UEM8jFS1akJykQsuHbXQaiEnCgx4Ogvz2ZWuw==}
     peerDependencies:
       expo: '*'
@@ -1569,16 +1734,16 @@ packages:
       expo:
         optional: true
     dependencies:
-      2g: 1.0.1(typescript@6.0.3)
+      2g: 1.0.1(typescript@7.1.2)
       '@babel/code-frame': 7.29.20
       '@babel/core': 7.29.21
       '@babel/generator': 7.29.21
-      '@expo/config': 58.0.14(typescript@6.0.3)
+      '@expo/config': 58.0.14(typescript@7.1.2)
       '@expo/env': 2.6.0
       '@expo/json-file': 11.2.1
       '@expo/metro': 58.1.1
       '@expo/platforms': 58.0.1
-      '@expo/require-utils': 58.0.6(typescript@6.0.3)
+      '@expo/require-utils': 58.0.6(typescript@7.1.2)
       '@expo/spawn-async': 1.8.0
       '@jridgewell/remapping': 2.3.5
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -1587,7 +1752,7 @@ packages:
       browserslist: 4.30.0
       chalk: 4.1.2
       debug: 4.4.3
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       flow-parser: 0.340.0
       jsc-safe-url: 0.2.4
       lightningcss: 1.33.0
@@ -1602,10 +1767,10 @@ packages:
       - typescript
       - utf-8-validate
 
-  /@expo/metro-file-map@58.0.10(typescript@6.0.3):
+  /@expo/metro-file-map@58.0.10(typescript@7.1.2):
     resolution: {integrity: sha512-GMG9/aKPNsm+NVSlOAPWYOwbOE+zpP3E6R0hGVNCAO+ZSiiEPvdKaL3JdmNIL3Y/AzjD8GLXm0sIJG1ndWEdwg==}
     dependencies:
-      2g: 1.0.1(typescript@6.0.3)
+      2g: 1.0.1(typescript@7.1.2)
       debug: 4.4.3
       fb-watchman: 2.0.4
       invariant: 2.2.4
@@ -1689,24 +1854,24 @@ packages:
       '@xmldom/xmldom': 0.8.15
       xmlbuilder: 15.1.1
 
-  /@expo/prebuild-config@58.0.22(typescript@6.0.3):
+  /@expo/prebuild-config@58.0.22(typescript@7.1.2):
     resolution: {integrity: sha512-RwmC2LiX4os2stj/VqwVMgE7XixjrBYJk1hANQsjtkQsy2eFccqMgKaUlQ1vrYU5mOdT31y8C/jvmOtsbU8A1w==}
     dependencies:
-      '@expo/config': 58.0.14(typescript@6.0.3)
-      '@expo/config-plugins': 58.0.15(typescript@6.0.3)
+      '@expo/config': 58.0.14(typescript@7.1.2)
+      '@expo/config-plugins': 58.0.15(typescript@7.1.2)
       '@expo/config-types': 58.0.3
-      '@expo/image-utils': 0.12.7(typescript@6.0.3)
+      '@expo/image-utils': 0.12.7(typescript@7.1.2)
       '@expo/json-file': 11.2.1
       '@react-native/normalize-colors': 0.88.2
       debug: 4.4.3
-      expo-modules-autolinking: 58.1.1(typescript@6.0.3)
+      expo-modules-autolinking: 58.1.1(typescript@7.1.2)
       resolve-from: 5.0.0
       semver: 7.8.6
     transitivePeerDependencies:
       - supports-color
       - typescript
 
-  /@expo/require-utils@58.0.6(typescript@6.0.3):
+  /@expo/require-utils@58.0.6(typescript@7.1.2):
     resolution: {integrity: sha512-k9Ce7indjY3+nRBNT6wKw7NghN7pP6WhFnYNjuDiAypwjtVgaZHpD9fo0/g3/emDUpM6ebl8Ekz/teyUGfD9og==}
     peerDependencies:
       typescript: ^5.0.0 || ^5.0.0-0 || ^6.0.0 || ^7.0.0
@@ -1717,7 +1882,7 @@ packages:
       '@babel/code-frame': 7.29.20
       '@babel/core': 7.29.21
       '@babel/plugin-transform-modules-commonjs': 7.29.17(@babel/core@7.29.21)
-      typescript: 6.0.3
+      typescript: 7.1.2
     transitivePeerDependencies:
       - supports-color
 
@@ -1744,8 +1909,8 @@ packages:
         optional: true
     dependencies:
       debug: 4.4.3
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
-      expo-constants: 58.0.16(expo@58.1.5)(react-native@0.88.2)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
+      expo-constants: 58.0.16(expo@58.1.5)(react-native@0.88.2)(typescript@7.1.2)
       expo-font: 58.0.12(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)
       expo-server: 58.1.2
       react: 19.3.0
@@ -1767,12 +1932,12 @@ packages:
   /@expo/sudo-prompt@9.3.2:
     resolution: {integrity: sha512-HHQigo3rQWKMDzYDLkubN5WQOYXJJE2eNqIQC2axC2iO3mHdwnIR7FgZVvHWtBwAdzBgAP0ECp8KqS8TiMKvgw==}
 
-  /@expo/ws-tunnel@2.1.2(typescript@6.0.3)(ws@8.23.4):
+  /@expo/ws-tunnel@2.1.2(typescript@7.1.2)(ws@8.23.4):
     resolution: {integrity: sha512-rL1m6Foo2nsgjT2FTXGJv29ctNopCfNxiP1TRntI4ZJt2+CVAi4S91+9eRHyoBdp/0sAM9XGFEt5poVaiHPziQ==}
     peerDependencies:
       ws: ^8.0.0
     dependencies:
-      2g: 1.0.1(typescript@6.0.3)
+      2g: 1.0.1(typescript@7.1.2)
       fetch-nodeshim: 0.4.12
       ws: 8.23.4
     transitivePeerDependencies:
@@ -2154,6 +2319,13 @@ packages:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
       '@jridgewell/trace-mapping': 0.3.31
+
+  /@jridgewell/gen-mapping@0.4.0-beta.0:
+    resolution: {integrity: sha512-JdGNkbE4GlNPYQhM0L95fBQr7ctLZJ276QXQLTad4t1oSdnnCI3fDq9DW3BqYAWv8Wc3+HS+4Gsii1oPMCfz1w==}
+    dependencies:
+      '@jridgewell/sourcemap-codec': 1.6.0
+      '@jridgewell/trace-mapping': 0.3.31
+    dev: true
 
   /@jridgewell/remapping@2.3.5:
     resolution: {integrity: sha512-LI9u/+laYG4Ds1TDKSJW2YPrIlcVYOwi2fUC6xB43lueCjgxV4lffOCZCtYFiH6TNOX+tQKXx97T4IKHbhyHEQ==}
@@ -2820,6 +2992,10 @@ packages:
       parse5: 8.1.1
     dev: true
 
+  /@types/jsesc@3.0.3:
+    resolution: {integrity: sha512-YZZ9ZOAiiSVC6KApWd/fTCDTdTOOMiRU4Lq3/VSmXNPse8IvCVOn5kYRRLu900Ub1lTPurVZFI5unEqLDJR7wg==}
+    dev: true
+
   /@types/node@26.6.12:
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
     dependencies:
@@ -2875,6 +3051,174 @@ packages:
     resolution: {integrity: sha512-qUHkeCyQFxMXg79wQfTtfndEC+N9ZZg76HJftDJp+qH2tV7Gj4OJi7l+PiWwJ+pWtW8GwSmqsDj/oymhrTWXjg==}
     dependencies:
       '@types/yargs-parser': 21.0.3
+
+  /@typescript/typescript-aix-ppc64@7.1.2:
+    resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [ppc64]
+    os: [aix]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-android-arm64@7.1.2:
+    resolution: {integrity: sha512-n2PyVOnlJtU4vqVxi2U3DknIcKjuGwGgXBiOjo3UOmF2isK3a14iZGTeNBjUZSGcmaU2t8OBuEXOtq3oPv5Iqw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [android]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-darwin-arm64@7.1.2:
+    resolution: {integrity: sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [darwin]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-darwin-x64@7.1.2:
+    resolution: {integrity: sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [darwin]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-freebsd-arm64@7.1.2:
+    resolution: {integrity: sha512-HwXqnoIqGZw5Tqkg6rErOfs2LSsvQDJ1+QwoPVVVlS5UI9mUIc0/h+yAO6guvSn4gg9RqfcvxP2kcIIV4CxGGw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [freebsd]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-freebsd-x64@7.1.2:
+    resolution: {integrity: sha512-rrb0b6dPAgqvLCu6/dz7+urwmnikpWlbo7f75GjZTL1yZzM0KTiDH3o+2uKorWW0U2+EoUHnzDxMKKWOFXB/0A==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [freebsd]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-linux-arm64@7.1.2:
+    resolution: {integrity: sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [linux]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-linux-arm@7.1.2:
+    resolution: {integrity: sha512-FyanH4+/SarhqHEKDgTEObfKxoIWAlyMCwU37gAoZY9S3Fz6IOttqXQzL4QWac2hGZglbLw8RWyNiDcU9gGO0Q==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm]
+    os: [linux]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-linux-loong64@7.1.2:
+    resolution: {integrity: sha512-0KSGwfqibTsLMvWZ7Y7jqZNeGYLpi8ckcbW9Ucm9/nuyIrbo305TcQcpDw0Cr+Mq5+LNnCLyYBjAsqtOb9q13w==}
+    engines: {node: '>=16.20.0'}
+    cpu: [loong64]
+    os: [linux]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-linux-mips64el@7.1.2:
+    resolution: {integrity: sha512-XOOBsphHfdsTli6N7YE7NjkEVimdEABnlM1uebgI7nkmPJfJNjWcx9+y90UnKL/vY6w84XriVtClZySTb4VUTQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [mips64el]
+    os: [linux]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-linux-ppc64@7.1.2:
+    resolution: {integrity: sha512-39qp4v0NxL4XMmTpFks6IMSgsDmJnXKXCF7X/QQav3saRdETDIqd2CVN+z3zr/h9xywlwSt3/d+Wf7lmcn3Yow==}
+    engines: {node: '>=16.20.0'}
+    cpu: [ppc64]
+    os: [linux]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-linux-riscv64@7.1.2:
+    resolution: {integrity: sha512-DLoZiLLG20x0PijSJ6dNzxrrzyTNRSzxg5tJQitP1kUp7noNuaZgVR2LGBnv0/wZQzvTNJZZ1JY5Accsu5GLXQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [riscv64]
+    os: [linux]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-linux-s390x@7.1.2:
+    resolution: {integrity: sha512-QM2qw0r6ipAknjGP+MAudLz8A6AWOy+Omy0MI7sFGRfP4XqcHOStZLS4IQa24wyfB6IilEo0jBnEcBpmIcRwyQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [s390x]
+    os: [linux]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-linux-x64@7.1.2:
+    resolution: {integrity: sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [linux]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-netbsd-arm64@7.1.2:
+    resolution: {integrity: sha512-SIdelBM3Ez7gnKRKX7E+G3amRZxOfFOXNBG1+ctQ2o1WwXu1xv9vFUJZMNtEphmAA+X/kn1qMICra3Ere6xnBw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [netbsd]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-netbsd-x64@7.1.2:
+    resolution: {integrity: sha512-2ARc0RcV2C4ZMk5IGY2F7CwxQG109haDqKhW/ipjcqwcpirBA6Hsco80Fd1BEmEsEZZxRCNRsOTYDmry4hmvjg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [netbsd]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-openbsd-arm64@7.1.2:
+    resolution: {integrity: sha512-7jGJg4ONS55EDZ1XM9NjAh8KMzs12d8Z5D9fNmXZCENUV9w9DsbTi6+tuJkZz+duv/2qwG4DN/uAjl/Hjld/mw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [openbsd]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-openbsd-x64@7.1.2:
+    resolution: {integrity: sha512-9eVxgWWbFYKitj1QdWooGuGtkRi9/G0voRkavzDSofnCeKk66fGTRnpl77JoeQvrQURQu2NdbE6W+1giO6Mpnw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [openbsd]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-sunos-x64@7.1.2:
+    resolution: {integrity: sha512-o38jupUDH8Q+JE1i8CKZU4Qo54LTmpwXec0zajQ9L/hxSR/C/9NRYWa1oTM5KOBIAiPKThx5zCWNs0UNEfIeLg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [sunos]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-win32-arm64@7.1.2:
+    resolution: {integrity: sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [win32]
+    requiresBuild: true
+    optional: true
+
+  /@typescript/typescript-win32-x64@7.1.2:
+    resolution: {integrity: sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [win32]
+    requiresBuild: true
+    optional: true
 
   /@ungap/structured-clone@1.4.1:
     resolution: {integrity: sha512-Xbfi8Fb8nlnv2fxnjYiTB2lBaeXxMK6v7n+mQsSAZ6F1I8GA8Bv5j01/rjIPswXU2tRL34ZdWBqMYDpGxPpNcA==}
@@ -3362,7 +3706,7 @@ packages:
       babel-plugin-react-native-web: 0.21.4
       babel-plugin-transform-flow-enums: 0.0.2(@babel/core@7.29.21)
       debug: 4.4.3
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       flow-parser: 0.340.0
       react-refresh: 0.14.2
     transitivePeerDependencies:
@@ -3909,16 +4253,16 @@ packages:
       jest-util: 30.5.1
     dev: true
 
-  /expo-asset@58.0.21(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3):
+  /expo-asset@58.0.21(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2):
     resolution: {integrity: sha512-qaJmuTtswggXdBQfiUdpxrVGM7l+tH8iEDHwVDMuxyCF/kAau8sUGVuWrDKYNW4yAx7Z8ncgsT8s27pXjRH5GA==}
     peerDependencies:
       expo: '*'
       react: '*'
       react-native: '*'
     dependencies:
-      '@expo/image-utils': 0.12.7(typescript@6.0.3)
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
-      expo-constants: 58.0.16(expo@58.1.5)(react-native@0.88.2)(typescript@6.0.3)
+      '@expo/image-utils': 0.12.7(typescript@7.1.2)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
+      expo-constants: 58.0.16(expo@58.1.5)(react-native@0.88.2)(typescript@7.1.2)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
     transitivePeerDependencies:
@@ -3933,8 +4277,8 @@ packages:
       react: '*'
       react-native: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
-      expo-asset: 58.0.21(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
+      expo-asset: 58.0.21(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
     dev: false
@@ -3946,20 +4290,20 @@ packages:
       react: '*'
       react-native: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
     dev: false
 
-  /expo-constants@58.0.16(expo@58.1.5)(react-native@0.88.2)(typescript@6.0.3):
+  /expo-constants@58.0.16(expo@58.1.5)(react-native@0.88.2)(typescript@7.1.2):
     resolution: {integrity: sha512-sVETnE1ktBMclc2Ve3qNrHhOCCio75a9JdghnJYGbqblmKfrrfE+lO9K4g9kNtmslIBLTK9Dyty6PbubkXs3Yw==}
     peerDependencies:
       expo: '*'
       react-native: '*'
     dependencies:
       '@expo/env': 2.6.0
-      '@expo/require-utils': 58.0.6(typescript@6.0.3)
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      '@expo/require-utils': 58.0.6(typescript@7.1.2)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
     transitivePeerDependencies:
       - supports-color
@@ -3970,7 +4314,7 @@ packages:
     peerDependencies:
       expo: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
     dev: false
 
   /expo-document-picker@58.0.5(expo@58.1.5):
@@ -3978,7 +4322,7 @@ packages:
     peerDependencies:
       expo: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
     dev: false
 
   /expo-eas-client@58.0.2:
@@ -3991,7 +4335,7 @@ packages:
       expo: '*'
       react-native: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
 
   /expo-font@58.0.12(expo@58.1.5)(react-native@0.88.2)(react@19.3.0):
@@ -4001,7 +4345,7 @@ packages:
       react: '*'
       react-native: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
 
@@ -4012,7 +4356,7 @@ packages:
       react: '*'
       react-native: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
     dev: false
@@ -4022,7 +4366,7 @@ packages:
     peerDependencies:
       expo: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
     dev: false
 
   /expo-image-loader@58.0.3(expo@58.1.5):
@@ -4030,7 +4374,7 @@ packages:
     peerDependencies:
       expo: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
     dev: false
 
   /expo-image-manipulator@58.0.16(expo@58.1.5)(react-native@0.88.2)(react@19.3.0):
@@ -4040,7 +4384,7 @@ packages:
       react: '*'
       react-native: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       expo-image-loader: 58.0.3(expo@58.1.5)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
@@ -4051,7 +4395,7 @@ packages:
     peerDependencies:
       expo: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       expo-image-loader: 58.0.3(expo@58.1.5)
     dev: false
 
@@ -4066,7 +4410,7 @@ packages:
       react-native-web:
         optional: true
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
       sf-symbols-typescript: 2.2.0
@@ -4082,7 +4426,7 @@ packages:
       expo: '*'
       react: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react: 19.3.0
 
   /expo-manifests@58.0.1(expo@58.1.5):
@@ -4090,16 +4434,16 @@ packages:
     peerDependencies:
       expo: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       expo-json-utils: 58.0.1
     dev: false
 
-  /expo-modules-autolinking@58.1.1(typescript@6.0.3):
+  /expo-modules-autolinking@58.1.1(typescript@7.1.2):
     resolution: {integrity: sha512-umoAZ5GlzkJvGYzbbyJjjkGmCknvsOiqgIue24wVjvdfxS1TdaTP5u9cMG/8zP6w/jShqz/MZvY9L2F+Bundqw==}
     hasBin: true
     dependencies:
       '@expo/platforms': 58.0.1
-      '@expo/require-utils': 58.0.6(typescript@6.0.3)
+      '@expo/require-utils': 58.0.6(typescript@7.1.2)
       '@expo/spawn-async': 1.8.0
       chalk: 4.1.2
       commander: 7.2.0
@@ -4153,7 +4497,7 @@ packages:
       expo: '*'
       react: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react: 19.3.0
     dev: false
 
@@ -4162,7 +4506,7 @@ packages:
     peerDependencies:
       expo: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
     dev: false
 
   /expo-server@58.1.2:
@@ -4174,7 +4518,7 @@ packages:
     peerDependencies:
       expo: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
     dev: false
 
   /expo-structured-headers@58.0.1:
@@ -4186,7 +4530,7 @@ packages:
     peerDependencies:
       expo: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
     dev: false
 
   /expo-updates@58.0.25(expo@58.1.5)(react-native@0.88.2)(react@19.3.0):
@@ -4209,7 +4553,7 @@ packages:
       arg: 4.1.3
       chalk: 4.1.2
       debug: 4.4.3
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       expo-eas-client: 58.0.2
       expo-manifests: 58.0.1(expo@58.1.5)
       expo-structured-headers: 58.0.1
@@ -4230,7 +4574,7 @@ packages:
       react: '*'
       react-native: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
     dev: false
@@ -4241,11 +4585,11 @@ packages:
       expo: '*'
       react-native: '*'
     dependencies:
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
     dev: false
 
-  /expo@58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3):
+  /expo@58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2):
     resolution: {integrity: sha512-vYxFVvTqlrVqWT2scyO9j2WHxRDIJoJ223puF88Q3CbhSoblrUHBrn9VYGT6vd5hjDvdN4OLCqk+HZvA3OrT9g==}
     engines: {node: ^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0}
     hasBin: true
@@ -4270,25 +4614,25 @@ packages:
         optional: true
     dependencies:
       '@babel/runtime': 7.29.20
-      '@expo/cli': 58.1.27(@expo/dom-webview@58.0.2)(expo-constants@58.0.16)(expo-font@58.0.12)(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
-      '@expo/config': 58.0.14(typescript@6.0.3)
-      '@expo/config-plugins': 58.0.15(typescript@6.0.3)
+      '@expo/cli': 58.1.27(@expo/dom-webview@58.0.2)(expo-constants@58.0.16)(expo-font@58.0.12)(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
+      '@expo/config': 58.0.14(typescript@7.1.2)
+      '@expo/config-plugins': 58.0.15(typescript@7.1.2)
       '@expo/devtools': 58.0.2(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)
       '@expo/dom-webview': 58.0.2(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)
       '@expo/fingerprint': 0.22.0
-      '@expo/local-build-cache-provider': 58.0.14(typescript@6.0.3)
+      '@expo/local-build-cache-provider': 58.0.14(typescript@7.1.2)
       '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)
       '@expo/log-box-utils': 58.0.2
       '@expo/metro': 58.1.1
-      '@expo/metro-config': 58.0.29(expo@58.1.5)(typescript@6.0.3)
+      '@expo/metro-config': 58.0.29(expo@58.1.5)(typescript@7.1.2)
       '@ungap/structured-clone': 1.4.1
       babel-preset-expo: 58.0.32(@babel/core@7.29.21)(@babel/runtime@7.29.20)(expo@58.1.5)(react-refresh@0.14.2)
-      expo-asset: 58.0.21(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
-      expo-constants: 58.0.16(expo@58.1.5)(react-native@0.88.2)(typescript@6.0.3)
+      expo-asset: 58.0.21(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
+      expo-constants: 58.0.16(expo@58.1.5)(react-native@0.88.2)(typescript@7.1.2)
       expo-file-system: 58.0.18(expo@58.1.5)(react-native@0.88.2)
       expo-font: 58.0.12(expo@58.1.5)(react-native@0.88.2)(react@19.3.0)
       expo-keep-awake: 58.0.4(expo@58.1.5)(react@19.3.0)
-      expo-modules-autolinking: 58.1.1(typescript@6.0.3)
+      expo-modules-autolinking: 58.1.1(typescript@7.1.2)
       expo-modules-cli: 0.5.0
       expo-modules-core: 58.2.4(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)
       pretty-format: 29.7.0
@@ -4905,7 +5249,7 @@ packages:
       '@jest/globals': 30.5.2
       '@react-native/jest-preset': 0.88.2(@babel/core@7.29.21)(react@19.3.0)
       babel-jest: 30.5.2(@babel/core@7.29.21)
-      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
+      expo: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@7.1.2)
       jest: 30.5.2
       jest-environment-jsdom: 30.5.2
       jest-environment-node: 30.5.2
@@ -5288,6 +5632,10 @@ packages:
 
   /jimp-compact@0.16.1:
     resolution: {integrity: sha512-dZ6Ra7u1G8c4Letq/B5EzAxj4tLFHL+cGtdpR+PVm4yzPDj+lCk+AbivWt1eOM+ikzkowtyV7qSqX6qr3t71Ww==}
+
+  /js-tokens@10.0.3:
+    resolution: {integrity: sha512-hnxC4JqFGFv1VxK/R5b7j+0IrrwQlaGkMk/QDe6Ft3J58/5EPrsIMuvjwoxGwtemG98IKH0XtgE1nBOxfImggA==}
+    dev: true
 
   /js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -6116,6 +6464,11 @@ packages:
     engines: {node: ^22.13.0 || ^24.3.0 || >= 26.0.0}
     dependencies:
       flow-enums-runtime: 0.0.6
+
+  /obug@3.0.0:
+    resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
+    engines: {node: '>=12.20.0'}
+    dev: true
 
   /on-finished@2.3.0:
     resolution: {integrity: sha512-ikqdkGAAyf/X/gPhXGvfgAytDZtDbr+bkNUJ0N9h5MI/dmdgCs3l6hoHrcUv41sRKew3jIwrp4qQDXiK99Utww==}
@@ -7092,10 +7445,32 @@ packages:
     resolution: {integrity: sha512-Ne2YiiGN8bmrmJJEuTWTLJR32nh/JdL1+PSicowtNb0WFpn59GK8/lfD61bVtzguz7b3PBt74nxpv/Pw5po5Rg==}
     engines: {node: '>=8'}
 
-  /typescript@6.0.3:
-    resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
-    engines: {node: '>=14.17'}
+  /typescript@7.1.2:
+    resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
+    engines: {node: '>=16.20.0'}
     hasBin: true
+    optionalDependencies:
+      '@typescript/typescript-aix-ppc64': 7.1.2
+      '@typescript/typescript-android-arm64': 7.1.2
+      '@typescript/typescript-darwin-arm64': 7.1.2
+      '@typescript/typescript-darwin-x64': 7.1.2
+      '@typescript/typescript-freebsd-arm64': 7.1.2
+      '@typescript/typescript-freebsd-x64': 7.1.2
+      '@typescript/typescript-linux-arm': 7.1.2
+      '@typescript/typescript-linux-arm64': 7.1.2
+      '@typescript/typescript-linux-loong64': 7.1.2
+      '@typescript/typescript-linux-mips64el': 7.1.2
+      '@typescript/typescript-linux-ppc64': 7.1.2
+      '@typescript/typescript-linux-riscv64': 7.1.2
+      '@typescript/typescript-linux-s390x': 7.1.2
+      '@typescript/typescript-linux-x64': 7.1.2
+      '@typescript/typescript-netbsd-arm64': 7.1.2
+      '@typescript/typescript-netbsd-x64': 7.1.2
+      '@typescript/typescript-openbsd-arm64': 7.1.2
+      '@typescript/typescript-openbsd-x64': 7.1.2
+      '@typescript/typescript-sunos-x64': 7.1.2
+      '@typescript/typescript-win32-arm64': 7.1.2
+      '@typescript/typescript-win32-x64': 7.1.2
 
   /undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
@@ -7197,6 +7572,11 @@ packages:
   /vary@1.1.2:
     resolution: {integrity: sha512-BNGbWLfd0eUPabhkXUVm0j8uuvREyTh5ovRa/dyow/BqAbZJyC+5fU+IzQOzmAKzYqYRAISoRhdQr3eIZ/PXqg==}
     engines: {node: '>= 0.8'}
+
+  /verkit@0.5.0:
+    resolution: {integrity: sha512-u4J1hr6Y+C/hit34GwL3eIcUf3wngT8TlYUjK7tk0jxydKLAq3sYvifjdTDA6U3KCKRcQCQDGf/srjxfZF3l7g==}
+    engines: {node: '>=18.12.0'}
+    dev: true
 
   /vlq@1.0.1:
     resolution: {integrity: sha512-gQpnTgkubC6hQgdIcRdYGDSDc+SaujOdyesZQMv6JlfQee/9Mp0Qhnys6WxDWvQnL5WZdT7o2Ul187aSt0Rq+w==}
