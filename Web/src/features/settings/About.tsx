@@ -1,13 +1,15 @@
 /** The version, the guide, the source, licences and credits, and that Usual Bot is independent. */
 import type { AppInfo } from '@shared/api'
+import { usualLink } from '@shared/usualLinks'
 import { useState } from 'react'
 import { ReportProblemButton } from '@/features/report/ErrorCodeLine'
 import { LicencesDialog } from '@/features/settings/Licences'
 import { SettingsLink, SettingsSection, SettingsValue } from '@/features/settings/parts'
+import { linkSource } from '@/lib/desktop'
 import { useApp } from '@/model/react'
 
 const repository = 'https://github.com/usual-labs/usual-bot'
-export const userGuideURL = `${repository}/blob/main/docs/guides/user-guide.md`
+export const userGuideURL = usualLink('bot-guide', linkSource)
 
 /** The words that say Usual Bot is its own project. */
 export const independenceLine = 'Usual Bot isn’t affiliated with Nous Research.'

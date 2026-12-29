@@ -9,6 +9,7 @@ export const desktop = null as DesktopBridge | null
 export const desktopMac = null as DesktopMac | null
 export const isDesktopExtraWindow = false
 export const thisDevice: string = 'this iPhone'
+export const linkSource: 'mac' | 'iphone' = 'iphone'
 export const newTab = 'in Safari'
 export const serverGone = 'Can’t reach your gateway. Check your connection.'
 export const isAtMac = (): boolean | null => null

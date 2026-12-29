@@ -9,7 +9,7 @@ get the app, get your Hermes gateway ready, and sign in.
 
 You need a Mac with Apple silicon (M1 or newer).
 
-1. Download Usual Bot from **[usual.dev/bot](https://usual.dev/bot)**.
+1. **[Download Usual Bot](https://l.usual.dev/mac?utm_source=getting-started)**.
 2. Open the disk image and drag **Usual Bot** into **Applications**.
 3. Open it. macOS says it was downloaded from the internet and that Apple checked it; choose **Open**.
 
@@ -27,7 +27,7 @@ two don't notify you. If the old one is from Homebrew, run `brew uninstall --cas
 Usual Bot is in beta on TestFlight, and anyone can join. You need iOS 26 or later.
 
 1. Install Apple's [TestFlight](https://apps.apple.com/app/testflight/id899247664) app.
-2. Open the [Usual Bot beta link](https://testflight.apple.com/join/y1wPqfUH) on the iPhone and choose **Accept**, then
+2. Open the [Usual Bot beta link](https://l.usual.dev/bot-beta?utm_source=getting-started) on the iPhone and choose **Accept**, then
    **Install**.
 3. Open Usual Bot.
 
@@ -143,8 +143,8 @@ Usual Bot opens on **Welcome**, which asks how you're starting:
   and waits: once you turn on **Web Access** in Hermes (Settings › Web Access › Start), its sign-in
   opens by itself. **Copy Install Command for Terminal** is there too. On iPhone, Hermes runs on a
   computer: send yourself the Mac app's link and scan its code, paste a Hermes Cloud machine's
-  address from [Nous Portal](https://portal.nousresearch.com/), or follow Hermes's
-  [installation guide](https://hermes-agent.nousresearch.com/docs/getting-started/installation)
+  address from [Nous Portal](https://l.usual.dev/nous-portal?utm_source=getting-started), or follow Hermes's
+  [installation guide](https://l.usual.dev/hermes-guide?utm_source=getting-started)
   for another computer. Once you're signed in, **What should it help with?** makes your first
   Bot in one tap. If Hermes says it has no model that works, **How should Hermes reply?** comes
   first: **Use Free Model** when Hermes offers Nous's free model, or **Add a Key**.
