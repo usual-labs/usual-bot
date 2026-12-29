@@ -51,9 +51,9 @@
   background: linear-gradient(
     to bottom,
     var(--pane),
-    color-mix(in srgb, var(--pane) 80%, transparent) var(--chat-header-gap),
-    color-mix(in srgb, var(--pane) 30%, transparent) calc(var(--chat-header-gap) + 14px),
-    transparent calc(var(--chat-header-gap) + 28px)
+    color-mix(in srgb, var(--pane) 94%, transparent) var(--chat-header-gap),
+    color-mix(in srgb, var(--pane) 58%, transparent) calc(var(--chat-header-gap) + 14px),
+    transparent calc(var(--chat-header-gap) + 32px)
   );
 }
 .edge-scrim-bottom {
