@@ -1,7 +1,7 @@
 /**
  * A call, Find, and what of the Bot's you can watch live: its computer, its browser and its terminal. One
- * list, drawn as buttons at the top of the Bot's profile, as items in the menu of the name over its chat, and
- * the call, computer and browser as buttons beside that name.
+ * list, drawn as items in the menu of the name over its chat; the call, computer and browser as buttons beside
+ * that name too, and the rest and the call at the top of the Bot's profile.
  */
 import { AudioLines, Globe, type LucideIcon, Monitor, Search, SquareTerminal } from 'lucide-react'
 import type { MenuEntry } from '@/components/menu'

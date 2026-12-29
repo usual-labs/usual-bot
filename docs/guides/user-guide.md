@@ -672,8 +672,8 @@ sending also puts the keyboard away, and so does a tap anywhere in the chat; tap
 
 ### Exporting a chat
 
-**Export Chat** saves a Bot's chat as a file: on iPhone it's in the Bot's profile (tap its name), and on the
-Mac in **File › Export Chat** (⇧⌘E). Choose **Markdown**, a **Web Page (HTML)** or **JSON**. Hermes
+**Export Chat** saves a Bot's chat as a file: on iPhone it's in the **…** menu of the Bot's profile (tap
+its name), and on the Mac in **File › Export Chat** (⇧⌘E). Choose **Markdown**, a **Web Page (HTML)** or **JSON**. Hermes
 writes the file, so it looks as Hermes's own `/save` makes it. **Hide secrets**, on for each export, has
 Hermes mask the keys, tokens and passwords it recognises; read the file before you share it, since it
 can miss some. The Mac then asks where to save; iPhone opens the share sheet, with **Save to Files**.
@@ -692,8 +692,7 @@ in Hermes's own app, Usual Bot doesn't follow it; you'll need to sort that out i
 These work the same in a chat and a room.
 
 - **Find.** Hold down the name at the top of the chat, on the Mac or on iPhone, to open a find bar under
-  it. ⌘F does the same on the Mac, and so does **Find in Chat** (**Find in Room** in a room) on the page the
-  name opens. Type two letters or more: Find looks for
+  it. ⌘F does the same on the Mac. Type two letters or more: Find looks for
   what you typed as one phrase, as Safari does, ignoring case and accents, and it can start or end
   inside a word. Each message holding it gets a yellow mark in the margin, and the bar counts those
   messages ("1 of 12"). The phrase itself is marked too: in bright yellow everywhere it appears in
@@ -710,8 +709,7 @@ These work the same in a chat and a room.
 - **Days and your messages.** On the Mac, with **Show an outline beside long chats** on in Settings ›
   General › Labs (it's off at first: in a long chat its marks crowd together), and when the window
   leaves room beside the messages, a slim rail at the conversation's right marks where each day starts (a line) and each message of yours
-  (a dot). Point at one to see the day or your words, and click to go there. On iPhone, **Go To**
-  on the page the name opens lists the days and your messages in each; tap one to go there.
+  (a dot). Point at one to see the day or your words, and click to go there.
 - **Your previous and next message.** On the Mac, ⌥↑ and ⌥↓ (or **Go › Your Previous Message** and
   **Your Next Message**) step through what you wrote, starting from the newest. While there's text
   in the message box, those keys move through it as usual.
@@ -724,7 +722,7 @@ These work the same in a chat and a room.
   pins, so your other devices don't see them.
 - **What's loaded.** All of this reaches only the messages loaded on this device. A chat too long
   for the gateway to send, or one shown from the offline copy, holds its newest messages only: the
-  find bar says so, the Mac's rail (when it's on) shows **⋮** at its top, and Go To says so too. A quote or pin
+  find bar says so, the Mac's rail (when it's on) shows **⋮** at its top. A quote or pin
   from further back says it isn't loaded here.
 
 ### When Bots talk to each other
@@ -950,8 +948,7 @@ Bot's name above the chat):
   more when that could work; the words land in the box unsent. It never falls back to your device
   on its own. On iPhone, dictation stops when Usual Bot leaves the screen; the words stay in the
   box, and gateway dictation transcribes what it recorded.
-- **Voice calls.** On iPhone, tap the waveform button to call the Bot. On the Mac, click
-  the Bot's name and choose **Call**, or right-click the name and choose **Voice Call**. It hears you, answers aloud as it writes, and stops when
+- **Voice calls.** Press the waveform button at the top right of the chat to call the Bot. It hears you, answers aloud as it writes, and stops when
   you talk over it. The conversation is saved in the chat as usual. In an
   On-device or Gateway call the Bot answers briefly, for speaking (Hermes 1.0.3 or later), and the
   chat keeps your words as you said them.
@@ -1237,9 +1234,8 @@ Library. Rooms can't be exported: Hermes keeps a room as a log, not a chat it ca
 
 Click the Bot's name at the top of the chat (⌘I) to open its profile beside the chat. On iPhone,
 tap the name or flick the chat to the left. On the Mac it starts with buttons for a **Call**,
-**Find**, and the Bot's **Computer**, **Browser** and, where it has one, **Terminal**; right-click the
-name for the same in a menu. On iPhone it has rows for **Find in Chat**, **Go To**, **Export Chat** and
-**Copy Link**. The profile shows this
+**Find** and, where the Bot has one, its **Terminal**; right-click the name for these and more in a menu.
+On iPhone its **…** menu has **Copy Link** and **Export Chat**. The profile shows this
 chat's settings, a row for each part below showing at a glance how many are on, and **Next Up**,
 the Bot's two soonest routines with their switches. A row opens its page; on the Mac, the back
 button (or Esc, or ⌘[) returns to the profile.
@@ -1512,7 +1508,7 @@ ID, such as `room:abc-123`. Encode the text as in a web address: spaces as `%20`
 **Copy Link** puts a link to a chat, a room or one message on the clipboard, to paste into a note,
 a reminder or another chat. Find it in a chat's or room's menu in the sidebar (right-click on the
 Mac, touch and hold on iPhone), by right-clicking the name at the top of a chat on the Mac, in the
-**…** menu at the top on iPhone, in a message's menu, and in the Mac's **File** menu.
+**…** menu of a Bot's profile or a room's page on iPhone, in a message's menu, and in the Mac's **File** menu.
 
 Opening the link opens that chat, on the Mac or on iPhone, and a message link scrolls to the
 message and outlines it for a moment. A message no longer in the chat says "That message is no

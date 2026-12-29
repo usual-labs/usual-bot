@@ -6,7 +6,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useActiveGateway, useRoom, useThread } from '@/model/react'
 import { roomIdOf } from '@/model/rooms/room'
 import { BotChat } from './chat/BotChat'
-import { ChatButtons, ChatName } from './chat/Top'
+import { ChatTop } from './chat/Top'
 import { Button } from './Controls'
 import { RoomChat } from './rooms/RoomChat'
 import type { Screens } from './screens'
@@ -28,11 +28,7 @@ export function ChatScreen({ route, navigation }: NativeStackScreenProps<Screens
   const taken = useCallback(() => navigation.setParams({ item: undefined, link: undefined }), [navigation])
   useLayoutEffect(() => {
     if (!gateway || !contact) return
-    navigation.setOptions({
-      headerTitle: () => <ChatName gateway={gateway} contact={contact} thread={thread} />,
-      // Each button is a pill of its own, so iOS's one around them all goes.
-      unstable_headerRightItems: () => (contact.kind === 'agent' ? [{ type: 'custom', hidesSharedBackground: true, element: <ChatButtons gateway={gateway} contact={contact} /> }] : [])
-    })
+    navigation.setOptions({ headerTitle: () => <ChatTop gateway={gateway} contact={contact} thread={thread} /> })
   }, [navigation, gateway, contact, thread])
   if (gateway && !contact) return <Missing gateway={gateway} isRoom={isRoom} back={() => navigation.goBack()} />
   if (!gateway || !contact) return <View style={[styles.page, { backgroundColor: theme.pane }]} />

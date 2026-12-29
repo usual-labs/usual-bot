@@ -67,7 +67,6 @@ function Ready({ gateway, contact, room, onSent }: { gateway: GatewayModel; cont
       <Box
         gateway={gateway}
         chat={id}
-        name={name}
         profile={null}
         words={draftText(id, draft)}
         quotes={draft.quotes}
@@ -87,7 +86,6 @@ function Ready({ gateway, contact, room, onSent }: { gateway: GatewayModel; cont
         // A message that didn't send comes back here.
         prefill={{ text: room.unsent, take: () => (room.unsent = null), ahead: true }}
         focusRequests={composer.focusRequests}
-        call={null}
         onSent={onSent}
       />
     </>

@@ -20,10 +20,28 @@ import { openRoomDetails } from '../rooms/RoomDetails'
 import { HeaderButton, headerButton, PillGlass, useBotScreens } from '../screen/ways'
 import { useTheme } from '../theme'
 
-/** Who it's with and what's going on; it opens the profile, or the room's details, and held down opens Find. */
-export function ChatName({ gateway, contact, thread }: { gateway: GatewayModel; contact: Contact; thread: ChatThread | null }) {
-  const theme = useTheme()
+/**
+ * The whole bar after Back, as its title. The buttons aren't items at the bar's end: iOS scrolls the chat to its
+ * top on a tap there that isn't on a button of its own, as on the clock.
+ */
+export function ChatTop({ gateway, contact, thread }: { gateway: GatewayModel; contact: Contact; thread: ChatThread | null }) {
   const { width } = useWindowDimensions()
+  const isBot = contact.kind === 'agent'
+  // Back and the space iOS leaves after it, and the bar's margin.
+  const whole = Math.max(width - (16 + 44 + 12) - 16, 0)
+  return (
+    // As wide as there's room for, with the name at its start: one as wide as its words was centred,
+    // and moved as they changed.
+    <View style={[styles.top, { width: whole }]}>
+      <ChatName gateway={gateway} contact={contact} thread={thread} room={isBot ? Math.max(whole - 3 * (headerButton.size + headerButton.gap), 0) : whole} />
+      {isBot && <ChatButtons gateway={gateway} contact={contact} />}
+    </View>
+  )
+}
+
+/** Who it's with and what's going on; it opens the profile, or the room's details, and held down opens Find. */
+function ChatName({ gateway, contact, thread, room }: { gateway: GatewayModel; contact: Contact; thread: ChatThread | null; room: number }) {
+  const theme = useTheme()
   const { advancedView } = useChatPreferences()
   useModel(gateway)
   useModel(thread)
@@ -33,7 +51,6 @@ export function ChatName({ gateway, contact, thread }: { gateway: GatewayModel; 
   const line = nameLineFor({ contact: now, members: members.length, thread, note, advanced: advancedView, phone: true })
   const isBot = now.kind === 'agent'
   const seconds = useSecondsSince(line?.kind === 'reply' || line?.kind === 'background' ? line.since : null)
-  const room = nameRoom(width, isBot ? 3 : 0)
   const finder = useLoadedFinder(now.id)
   const find = () => {
     if (!finder) return
@@ -45,8 +62,6 @@ export function ChatName({ gateway, contact, thread }: { gateway: GatewayModel; 
   const face = isBot && now.activity === 'working' ? { ...now, activity: 'idle' as const } : now
   const spoken = line && (line.kind === 'link' ? linkNoteText[line.note] : spokenNameLine(line, seconds))
   return (
-    // As wide as there's room for, with the name at its start: one as wide as its words was centred,
-    // and moved as they changed.
     <View style={{ width: room, alignItems: 'flex-start' }}>
       <Pressable onPress={() => openDetails(gateway, now)} onLongPress={find} onPressIn={() => setPressed(true)} onPressOut={() => setPressed(false)} accessibilityRole="button" accessibilityLabel={spoken ? `${now.name}. ${spoken}` : now.name} accessibilityHint={isBot ? 'Shows routines and details' : 'Shows who’s in the room'} accessibilityActions={finder ? [{ name: 'find', label: isBot ? 'Find in Chat' : 'Find in Room' }] : []} onAccessibilityAction={({ nativeEvent }) => nativeEvent.actionName === 'find' && find()} style={styles.name}>
         <PillGlass />
@@ -72,8 +87,6 @@ export function ChatName({ gateway, contact, thread }: { gateway: GatewayModel; 
   )
 }
 
-/** The bar between Back and the buttons at the end. */
-const nameRoom = (width: number, buttons: number) => Math.max(width - (16 + 44 + 8) - (buttons * (headerButton.size + headerButton.gap) + 16), 0)
 /** Under this there's only room for the name. */
 const lineNeeds = 90
 const mostLarge = 1.12
@@ -94,8 +107,8 @@ function Mark({ kind }: { kind: StatusMark }) {
 
 const openDetails = (gateway: GatewayModel, contact: Contact) => (contact.kind === 'agent' ? openProfile(gateway, contact.id) : openRoomDetails(gateway, contact.id))
 
-/** A Bot's computer, its browser and a call. A room has none, and all else about a chat is on its page (`ChatTools`). */
-export function ChatButtons({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
+/** A Bot's computer, its browser and a call. A room has none, and all else about a chat is on its page. */
+function ChatButtons({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
   const theme = useTheme()
   const thread = useThread(contact.id)
   const isOnCall = useModel(calls).isWith(gateway.id, contact.id)
@@ -112,6 +125,7 @@ export function ChatButtons({ gateway, contact }: { gateway: GatewayModel; conta
 }
 
 const styles = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   name: { maxWidth: '100%', height: 44, justifyContent: 'center' },
   inside: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 6, paddingRight: 16 },
   pressed: { opacity: 0.6 },

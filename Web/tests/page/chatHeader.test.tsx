@@ -83,10 +83,13 @@ describe('the name over a chat', () => {
     expect(findField()).not.toBeNull()
   })
 
-  it('puts the same actions at the top of the profile', async () => {
+  it('puts a call and Find at the top of the profile, and leaves the computer and browser to the header', async () => {
     const page = await openPage('/g/{gateway}/c/forge/profile')
-    expect(page.has('Voice Call')).toBe(true)
     expect(page.has('Find in Chat')).toBe(true)
+    const named = (label: string) => [...document.querySelectorAll('button')].filter((button) => nameOf(button) === label).length
+    expect(named('Voice Call')).toBe(2)
+    expect(named('Forge’s Computer')).toBe(1)
+    expect(named('Forge’s Browser')).toBe(1)
     expect(page.text()).toContain('Notify Me')
   })
 })

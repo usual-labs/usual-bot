@@ -53,8 +53,6 @@ export interface MessageBoxProps {
   onQuotes: (quotes: DraftQuote[]) => void
   /** Chats only: you're rewriting a message of yours; Send replaces it. */
   editing?: { label: string; stop: () => void } | null
-  /** A phone's chat: the call button in the empty box. */
-  startCall?: (() => void) | null
   /** The call running in this chat (`CallTray`), in the box's card above its row. */
   tray?: ReactNode
   /** While a call runs it has the microphone, so the box offers no mic or call. */

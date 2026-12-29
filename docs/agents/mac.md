@@ -249,7 +249,7 @@ written here. **Only macOS can make that folder**: the app isn't sandboxed, so i
   own app uses (streamdown, shiki, cmdk, xterm, noVNC, dnd-kit).
 - **Only part of a long chat is in the page** (`transcriptWindow.ts`): its newest 24 messages, or from the
   first new one, and earlier ones only from Load earlier messages, never by scrolling. So a test goes to
-  an old message before looking for it, and anything that needs the whole chat (Find, Go To, the outline)
+  an old message before looking for it, and anything that needs the whole chat (Find, the outline)
   reads the model, not the page. The page keeps its own place while text grows (`conversationScroll.ts`,
   with Chromium's scroll anchoring off): a second thing correcting the scroll moves the text under your
   eyes. A `scroll` event comes before that frame's layout, so whatever answers it must allow for rows

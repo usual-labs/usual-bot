@@ -210,7 +210,6 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
         quotes={draft.quotes}
         onQuotes={(quotes) => draft.setQuotes(quotes)}
         editing={edited ? { label: editLabel(thread, edited), stop: () => composer.stopEditing() } : null}
-        startCall={thread.isAttached ? () => shell.startCall(contact.id) : null}
         inCall={shell.calling !== null}
         tray={call.session && call.contactId === contact.id ? <CallTray key={call.contactId} session={call.session} contact={contact} phone={shell.isPhone} onEnd={shell.endCall} /> : null}
         transcriptionContactId={contact.id}

@@ -266,7 +266,6 @@ export function MessageBox(props: MessageBoxProps) {
     hasAttachments: hasAttachments && !pastesAsText,
     dictating,
     inCall: !!props.inCall,
-    canCall: phone && !!props.startCall,
     canQueue: !!props.queue,
     stopsInCorner: !phone && !!props.isChat
   })
@@ -408,7 +407,6 @@ export function MessageBox(props: MessageBoxProps) {
                     stopTip={`${buttons.stop ? 'Stop' : props.stopLabel} (${apple ? '⌘.' : 'Ctrl+.'})`}
                     queueTip={`Sends when this reply ends (${apple ? '⌥↵' : 'Alt+Enter'})`}
                     onStop={props.stop}
-                    onCall={() => props.startCall?.()}
                     onSend={() => submit()}
                     onQueue={() => submit(true)}
                   />

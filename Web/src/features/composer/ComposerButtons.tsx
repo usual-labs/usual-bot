@@ -1,8 +1,8 @@
 /**
- * The prominent one (Send, a call, and Stop on a phone) is a solid circle in the Bot's colour, or ink in a
+ * The prominent one (Send, and Stop on a phone) is a solid circle in the Bot's colour, or ink in a
  * room; the rest are icons on a grey disc, so each reads as a button beside the box's text.
  */
-import { ArrowUp, AudioLines, ListEnd, LoaderCircle, Square } from 'lucide-react'
+import { ArrowUp, ListEnd, LoaderCircle, Square } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -15,15 +15,13 @@ export interface SendState {
   hasAttachments: boolean
   dictating: boolean
   inCall: boolean
-  /** A phone's chat, while a call can start: rooms, a chat not attached and a wide page have no call here. */
-  canCall: boolean
   /** Where there's a queue, while a reply runs. */
   canQueue: boolean
   /** A wide page's chat: while a reply runs, Stop holds the box's corner, and what you'd send sits left of it. */
   stopsInCorner?: boolean
 }
 
-export type SendButtonKind = 'uploading' | 'stop' | 'call' | 'none' | 'send' | 'queue' | 'queueAndSend'
+export type SendButtonKind = 'uploading' | 'stop' | 'none' | 'send' | 'queue' | 'queueAndSend'
 
 export interface CornerButtons {
   kind: SendButtonKind
@@ -32,9 +30,8 @@ export interface CornerButtons {
 }
 
 /**
- * Which of Stop, the call, Queue and Send the box shows. Kept apart so it can be tested.
- * Elsewhere than a wide page's chat, Stop shows while a reply runs and there's nothing to send; the
- * call holds Send's spot until there is; with files during a reply there's no steering, so Queue is
+ * Which of Stop, Queue and Send the box shows. Kept apart so it can be tested.
+ * Elsewhere than a wide page's chat, Stop shows while a reply runs and there's nothing to send; with files during a reply there's no steering, so Queue is
  * the one way they go. Where nothing shows, the mic holds the spot.
  */
 export function cornerButtons(state: SendState): CornerButtons {
@@ -44,7 +41,7 @@ export function cornerButtons(state: SendState): CornerButtons {
   const submits: SendButtonKind = !state.canQueue ? 'send' : state.isRunning && state.hasAttachments ? 'queue' : 'queueAndSend'
   if (stop) return { kind: idle ? 'none' : submits, stop }
   if (state.isRunning && idle) return { kind: 'stop', stop }
-  if (!state.inCall && idle) return { kind: state.canCall && !state.isRunning ? 'call' : 'none', stop }
+  if (!state.inCall && idle) return { kind: 'none', stop }
   return { kind: submits, stop }
 }
 
@@ -123,7 +120,6 @@ export function SendButtons({
   stopTip,
   queueTip,
   onStop,
-  onCall,
   onSend,
   onQueue
 }: {
@@ -141,7 +137,6 @@ export function SendButtons({
   stopTip: string
   queueTip: string
   onStop: () => void
-  onCall: () => void
   onSend: () => void
   onQueue: () => void
 }) {
@@ -161,12 +156,6 @@ export function SendButtons({
         return (
           <ComposerButton label={stopLabel} tip={stopTip} look={phone ? 'prominent' : 'plain'} accent={accent} size={size} onClick={onStop}>
             <Square className="size-3 fill-current" aria-hidden="true" />
-          </ComposerButton>
-        )
-      case 'call':
-        return (
-          <ComposerButton label="Voice Call" look="prominent" accent={accent} size={size} onClick={onCall}>
-            <AudioLines className={icon} strokeWidth={2.25} aria-hidden="true" />
           </ComposerButton>
         )
       case 'none':

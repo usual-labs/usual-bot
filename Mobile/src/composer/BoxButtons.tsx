@@ -20,8 +20,8 @@ export function RoundButton({ symbol, label, hint, onPress, fill, isQuiet = fals
   )
 }
 
-/** Stop, a call, Queue or Send: what the box can do now (`sendButtonKind`). */
-export function SendButtons({ kind, accent, canSend, canCall, stopLabel, name, stop, call, send, queue }: { kind: SendButtonKind; accent: string; canSend: boolean; canCall: boolean; stopLabel: string; name: string; stop: () => void; call: () => void; send: () => void; queue: () => void }): ReactNode {
+/** Stop, Queue or Send: what the box can do now (`sendButtonKind`). */
+export function SendButtons({ kind, accent, canSend, stopLabel, stop, send, queue }: { kind: SendButtonKind; accent: string; canSend: boolean; stopLabel: string; stop: () => void; send: () => void; queue: () => void }): ReactNode {
   switch (kind) {
     case 'uploading':
       return (
@@ -31,8 +31,6 @@ export function SendButtons({ kind, accent, canSend, canCall, stopLabel, name, s
       )
     case 'stop':
       return <RoundButton symbol="stop.fill" size={13} label={stopLabel} fill={accent} onPress={stop} />
-    case 'call':
-      return canCall && <RoundButton symbol="waveform" label={`Call ${name}`} fill={accent} onPress={call} />
     case 'none':
       return null
     default:

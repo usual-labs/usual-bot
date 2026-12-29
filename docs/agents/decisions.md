@@ -183,8 +183,8 @@ Confirm a call against a real gateway before building on it.
 - **The box's corner belongs to what you'd press next.** The mic stays beside Send when there's a
   draft. While a reply runs in a chat, Stop has the corner on the Mac whether or not there's a
   draft, with the mic, Queue and Send left of it; on a line above the box, the developer found it
-  the wrong place. Rooms keep a plain Stop for an empty box. On the Mac a call starts from the Bot's
-  profile, the menu of its name or ⌘K, not from the box; on iPhone an empty box's corner is Call.
+  the wrong place. Rooms keep a plain Stop for an empty box. A call starts from the button over
+  the chat, not from the box, whose corner is the mic until there are words.
 - **Send while a reply runs still steers; Queue is the second button.** The official app follows
   Hermes's `display.busy_input_mode`, whose default is `interrupt` (the terminal's is `queue`).
   Following either would change what Send has always done here without anyone asking, and
@@ -1435,7 +1435,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **A click chooses an item, a double click opens it** in its app, from a copy fetched first; Space is Quick
   Look. Links open in the browser.
 - **Export is Hermes's `session.export`** (0.22.7 or later), in both apps: File › Export Chat (⇧⌘E), and
-  the iPhone chat's menu. It returns the rendered text and writes nothing on the gateway; `session.save`
+  the ⋯ of the iPhone's profile. It returns the rendered text and writes nothing on the gateway; `session.save`
   writes on the gateway host, and REST `/api/sessions/{id}/export` is JSON only with no `redact`, so neither
   is used. It needs the live session (`_live_ref`), so it's off offline, with the reason. A gateway that
   answers "method not found" is told to update.
@@ -1449,7 +1449,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 
 - **Find in the open chat is the app's, over what's loaded,** newest first. Hermes's
   `/api/sessions/{id}/messages/around` and `/messages/{id}` could reach older messages, but the chat can't
-  hold a page apart from the rest (`improvement-ideas.md`). So Find, the rail and Go To say when the chat
+  hold a page apart from the rest (`improvement-ideas.md`). So Find and the rail say when the chat
   isn't all loaded. A pin does load older messages to reach its own. Rooms read their whole log, so they
   never say it.
 - **⌘F finds in the open chat or room;** ⌘K stays the search across chats, and ⌘F falls back to it when no
@@ -1471,8 +1471,8 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **Matches are marked in the words and in the margin:** a bar beside the message shows which ones match
   while scrolling past. On iPhone a code block gets only the bar.
 - **The Mac's rail is in Labs, off by default** (Settings › General › Labs): in a long chat its marks run
-  together into a dark smudge. Labs is where features being tried out go. iPhone has Go To instead, a sheet
-  from the chat's menu.
+  together into a dark smudge. Labs is where features being tried out go. The iPhone had a Go To sheet
+  instead, taken out as one row too many: Find reaches the same places.
 - **⌥↑ and ⌥↓ step through your messages from the last place a jump went,** or from the end. With a draft
   in the message box they stay the box's keys.
 - **A quote finds its original by its words:** the newest earlier message whose letters and digits hold the
@@ -1917,8 +1917,8 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **Over a chat: the name in one pill, and the computer, the browser and a call in one each,** the same on both
   apps. One pill around them all was built and tried beside it, and lost. The words pass clear behind them:
   a solid fade there read as a bar.
-- **The iPhone's chat has no ⋯.** What it held is on the page the name opens, but for what had a section
-  there already. Holding the name opens Find on both apps.
+- **The iPhone's chat has no ⋯.** Copy Link and Export Chat are in the ⋯ of the page the name opens. The
+  computer and the browser are over the chat and not in the profile too, and a call isn’t in the box. Holding the name opens Find on both apps.
 - **Computer and Browser always show, and look the same set up or not.** Paler ones were turned down: nobody
   could work out what they meant. A press on one that isn't set up puts a message in that Bot's box
   (`setUpAsk.ts`), for someone who has never heard of it: the Bot explains first.
@@ -2072,7 +2072,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   before connecting. Open a Chat and Start a Voice Chat only open the app.
 - **Same rules as the message box.** A message sent while a Bot replies is queued, or steers the reply where the
   gateway keeps no queue; slash commands run as typed. Rooms take Message a Bot but not Ask a Bot or a voice
-  chat, which need one Bot's answer. A voice chat starts only when the call button would show.
+  chat, which need one Bot's answer. A voice chat starts only when the call button would work.
 - **Offline, a Shortcut says why and sends nothing,** rather than leaving the message in the chat's outbox: on an
   iPhone in the background it would wait, unseen, until you next opened the app. A message to a chat whose
   outbox still holds earlier ones joins the outbox behind them, as typing would.

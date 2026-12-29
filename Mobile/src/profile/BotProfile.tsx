@@ -24,15 +24,14 @@ import { Group, PageScroll, Row } from '../kit/rows'
 import { conjunction } from '../kit/words'
 import { navigation } from '../navigation'
 import { phoneAccess } from '../phone/access'
-import { useBotScreens } from '../screen/ways'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { AlertsSection } from './AlertsSection'
 import { AllowedPage } from './AllowedPage'
 import { AppsPage } from './AppsPage'
 import { BackUp } from './BackUp'
+import { chatEntries } from './chatEntries'
 import { ChatSection, RunningSection } from './ChatSection'
-import { ChatTools } from './ChatTools'
 import { MachinePage } from './MachinePage'
 import { PhonePage, phoneSummary } from './PhonePage'
 import { RoutinesPage } from './RoutinesPage'
@@ -58,10 +57,18 @@ function BotProfile({ gateway, id, close }: { gateway: GatewayModel; id: string;
 /** About where its name has gone under the bar, which says it from there. */
 const nameGone = 150
 
+/** The ⋯ at a page's top. */
+export function MoreMark() {
+  return (
+    <View style={styles.more}>
+      <Symbol name="ellipsis" size={20} color={useTheme().ink} />
+    </View>
+  )
+}
+
 function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
   const theme = useTheme()
   const thread = useThread(contact.id)
-  const screens = useBotScreens(gateway, contact)
   const routines = useModel(profileFeatures(gateway).routines(contact))
   const online = isOnline(gateway)
   const pages = usePages()
@@ -73,10 +80,8 @@ function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact
   useBar({
     title: isAway ? contact.name : '',
     headerRight: () => (
-      <Menu entries={entries.filter((entry) => !last.includes(entry) && entry !== separator)} label={`Change ${contact.name}`}>
-        <View style={styles.more}>
-          <Symbol name="ellipsis" size={20} color={theme.ink} />
-        </View>
+      <Menu entries={[...chatEntries(gateway, contact, thread), separator, ...entries.filter((entry) => !last.includes(entry) && entry !== separator)]} label={`More about ${contact.name}`}>
+        <MoreMark />
       </Menu>
     )
   })
@@ -103,13 +108,6 @@ function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact
       {contact.details?.description ? <About text={contact.details.description} /> : null}
       {thread && <RunningSection thread={thread} />}
       {thread && <ChatSection gateway={gateway} contact={contact} thread={thread} />}
-      <ChatTools gateway={gateway} contact={contact} thread={thread} />
-      {screens && (
-        <Group>
-          <Row label="Computer" leading={<Tile symbol="display" color="indigo" />} opens onPress={screens.computer.press} hint="Watch its screen or take over" />
-          <Row label="Browser" leading={<Tile symbol="globe" color="blue" />} opens onPress={screens.browser.press} hint="Watch its browser" />
-        </Group>
-      )}
       <AlertsSection gateway={gateway} contact={contact} />
       <Pages gateway={gateway} contact={contact} openRoutines={openRoutines} openComputer={() => navigation.navigate('Computer', { id: contact.id, name: contact.name })} />
       <NextUp list={routines} open={openRoutines} />

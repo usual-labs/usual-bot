@@ -44,8 +44,9 @@ describe('the phone’s chats', () => {
 
   it('opens a chat from the list, sends, and stops the reply', async () => {
     const box = await openChat('Tutor')
-    // Empty, its button calls.
-    expect(screen.getByLabelText('Call Tutor')).toBeTruthy()
+    // Empty, it has the mic alone.
+    expect(screen.getByLabelText('Dictate')).toBeTruthy()
+    expect(screen.queryByLabelText('Send')).toBeNull()
     await send(box, 'Is the backup working?')
     expect(screen.getByText('Is the backup working?')).toBeTruthy()
 
@@ -56,7 +57,8 @@ describe('the phone’s chats', () => {
     expect(screen.getByLabelText('Queue')).toBeTruthy()
     await fireEvent.changeText(box, '')
     await fireEvent.press(screen.getByLabelText('Stop Tutor'))
-    expect(await screen.findByLabelText('Call Tutor')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByLabelText('Stop Tutor')).toBeNull())
+    expect(screen.queryByLabelText('Send')).toBeNull()
   })
 
   it('shows the whole reply, once', async () => {

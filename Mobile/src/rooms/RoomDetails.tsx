@@ -19,11 +19,13 @@ import { type LeadChoice, resolvedLead, routingExplanation, whoAnswers } from '@
 import { watch } from '@/model/watch/watch'
 import { BotAvatar, ContactAvatar } from '../kit/Avatar'
 import { Form } from '../kit/Form'
-import { openPage, usePages } from '../kit/pages'
+import { Menu } from '../kit/Menu'
+import { openPage, useBar, usePages } from '../kit/pages'
 import { Foot, Group, Note, PageScroll, Row, TextRow } from '../kit/rows'
 import { openChat } from '../navigation'
 import { AlertsSection } from '../profile/AlertsSection'
-import { ChatTools } from '../profile/ChatTools'
+import { MoreMark } from '../profile/BotProfile'
+import { chatEntries } from '../profile/chatEntries'
 import { inkOf, useTheme } from '../theme'
 import { roomEntries } from './editRoom'
 import { WhoAnswers } from './WhoAnswers'
@@ -58,6 +60,18 @@ function Details({ gateway, contact, room }: { gateway: GatewayModel; contact: C
     if (isOnline && !gateway.isDemo) void planLimits.refresh(members)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planLimits, isOnline, who])
+
+  const more = chatEntries(gateway, contact, null)
+  useBar({
+    headerRight:
+      more.length === 0
+        ? undefined
+        : () => (
+            <Menu entries={more} label={`More about ${contact.name}`}>
+              <MoreMark />
+            </Menu>
+          )
+  })
 
   const everyone = [...gateway.contacts, ...gateway.hiddenBots].filter((other) => other.kind === 'agent')
   const hidden = new Set(gateway.hiddenBots.map((bot) => bot.id))
@@ -113,7 +127,6 @@ function Details({ gateway, contact, room }: { gateway: GatewayModel; contact: C
       ) : (
         room.phase === 'ready' && <Foot>Every Bot answers, unless you @mention one. Choosing who answers needs Hermes 0.23 or later.</Foot>
       )}
-      <ChatTools gateway={gateway} contact={contact} thread={null} />
       <AlertsSection gateway={gateway} contact={contact} />
       <Group footer={unavailable ?? undefined}>
         {settings && <Row label="Room Settings" disabled={unavailable !== null} opens onPress={editSettings} />}
