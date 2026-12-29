@@ -4,7 +4,7 @@
  * `/api/gateways/:id/http/<gateway path>` and `/api/gateways/:id/ws` unchanged.
  */
 
-/** At most two gateways, one in use, as on the Mac (decisions.md › Gateways). */
+/** At most two gateways, one in use (decisions.md › Gateways). */
 export const MAX_GATEWAYS = 2
 
 export interface BuildInfo {
@@ -17,7 +17,7 @@ export interface BuildInfo {
 export interface GatewaySummary {
   id: string
   name: string
-  /** The address the server dials, e.g. `http://100.101.102.103:9119`. */
+  /** The address the server dials, e.g. `http://100.101.102.103:9120`. */
   address: string
   signedIn: boolean
   provider?: string
@@ -62,11 +62,6 @@ export interface PasswordSignInRequest {
   password: string
 }
 
-export interface BrowserSignInStart {
-  /** Open this on the gateway; it ends on a 127.0.0.1 address that doesn't load. */
-  url: string
-}
-
 export interface BrowserSignInFinish {
   /** The 127.0.0.1 address the browser ended on, pasted by the user. */
   url: string
@@ -75,7 +70,7 @@ export interface BrowserSignInFinish {
 /**
  * The sidebar's arrangement that isn't saved on the Bots themselves. A Bot's own section and pin
  * live in Hermes (`ui_meta['hermes-bots']`), so the official app sees them too; Hermes keeps no
- * list of sections, no order of pins and nothing for rooms, so the deployment keeps those here.
+ * list of sections, no order of pins and nothing for rooms, so those are kept here.
  */
 export interface SharedSidebar {
   /** The sidebar's sections, in order, including empty ones. */
@@ -89,7 +84,7 @@ export interface SharedSidebar {
 }
 
 /**
- * Settings every browser shares, per gateway. A PUT merges its top-level keys into what's kept,
+ * Settings every window shares, per gateway. A PUT merges its top-level keys into what's kept,
  * so each part can be saved on its own.
  */
 export interface SharedSettings extends SharedSidebar {

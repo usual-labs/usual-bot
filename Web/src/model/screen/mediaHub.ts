@@ -1,8 +1,7 @@
 /**
  * Each Bot's shell, computer and browser, made when first asked for and kept while its gateway is the one
  * in use, so hiding the terminal or switching Bots leaves them running. Leaving the gateway closes them
- * all, as the Mac's sign-out does. `display.*` events and the link coming back reach the screens here, as
- * `AppModel.apply(event)` hands them on.
+ * all. `display.*` events and the link coming back reach the screens here.
  */
 import { page } from '@/lib/page'
 import type { AppModel } from '@/model/AppModel'

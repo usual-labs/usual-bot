@@ -2,7 +2,7 @@
  * How the sidebar is arranged. As in the official app, a Bot's section and whether it's pinned are
  * saved on the Bot (`ui_meta['hermes-bots']`), so they follow you between devices and clients. The
  * list of sections, their order, the order of the pinned chats and a room's section and pin are
- * the deployment's: on our server, shared by every browser (`SharedSettings`). Which sections are
+ * kept beside the sign-in, the same in every window (`SharedSettings`). Which sections are
  * folded is this app's own. A section made elsewhere is rebuilt here from the Bots filed under it.
  */
 import type { SharedSidebar } from '@shared/api'
@@ -62,7 +62,7 @@ export class SidebarSections extends Observable {
   /** Saves a Bot's section on the gateway. Set by the gateway model; the demo's do nothing. */
   saveSection: SaveSection = () => Promise.reject(new Error('Not connected to the gateway. Try again once it’s back.'))
   savePin: SavePin = () => Promise.reject(new Error('Not connected to the gateway. Try again once it’s back.'))
-  /** Hears the deployment's part changed, to send it to our server. */
+  /** Hears the shared part changed, to save it. */
   onSharedChange: ((shared: SharedSidebar) => void) | null = null
   /** Hears this app's folding changed, to keep it. */
   onFoldedChange: ((folded: string[]) => void) | null = null
@@ -310,14 +310,14 @@ export class SidebarSections extends Observable {
 
   // MARK: - Storage
 
-  /** What the deployment keeps for this gateway, and this app's folding. */
+  /** What's kept beside this gateway's sign-in, and this app's folding. */
   load(shared: SharedSidebar, folded: string[]) {
     this.adoptShared(shared)
     this.folded = new Set(folded)
     this.changed()
   }
 
-  /** The deployment's part as another browser left it; moves still saving here stay. */
+  /** The shared part as another window left it; moves still saving here stay. */
   adoptShared(shared: SharedSidebar) {
     this.sections = Array.isArray(shared.sections) ? shared.sections.filter((item) => typeof item?.id === 'string' && typeof item.name === 'string') : []
     this.roomSections = new Map(Object.entries(shared.roomSections ?? {}).filter(([, id]) => typeof id === 'string'))
@@ -326,7 +326,7 @@ export class SidebarSections extends Observable {
     this.changed()
   }
 
-  /** The deployment's part, as our server keeps it. */
+  /** The shared part, as it's kept. */
   get shared(): SharedSidebar {
     return { sections: this.sections, roomSections: Object.fromEntries(this.roomSections), pinnedRooms: [...this.pinnedRooms], pinOrder: this.pinOrder }
   }

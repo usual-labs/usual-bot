@@ -9,7 +9,7 @@ import { uuid } from '@/gateway/json'
 import type { Attachment } from '@/model/chat/attachment'
 import { isVoiceNote, voiceNoteFileName, voiceNoteMessage } from '@/model/chat/voiceNote'
 import { Observable } from '@/model/observable'
-import type { OpenMicrophone } from '@/model/voice/dictation'
+import type { OpenMicrophone } from '@/model/voice/dictationGateway'
 import { Microphone, microphoneProblem } from '@/model/voice/microphone'
 import { type GatewayTranscriber, transcriptionProblem } from '@/model/voice/transcription'
 
@@ -22,7 +22,7 @@ export type VoiceNoteTranscript =
   /** The gateway couldn't transcribe it, and why. Sending tries once more, as the reason may be gone by then (a note recorded offline). */
   | { kind: 'failed'; why: string }
 
-/** MP4 first, as the Mac's notes are, then Opus in Ogg or WebM. */
+/** MP4 first, then Opus in Ogg or WebM. */
 const noteTypes = ['audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm']
 
 type Recording = Awaited<ReturnType<OpenMicrophone>>
@@ -43,7 +43,7 @@ export class VoiceNoteRecorder extends Observable {
   durations = new Map<string, number>()
   /** A message is waiting for its note's transcript before it goes. */
   isSending = false
-  /** Words for screen readers, as the Mac's announcements. */
+  /** Words for screen readers. */
   announcement = ''
 
   private recording: Recording | null = null

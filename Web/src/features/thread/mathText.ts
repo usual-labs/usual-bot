@@ -1,11 +1,10 @@
 /**
  * Which parts of a reply are maths.
  *
- * The web typesets with Streamdown's KaTeX plugin (bundled, as in Hermes's desktop app), which reads
- * only `$$…$$`. So a reply's formulas are rewritten into that form first, by the Mac's rules: `$…$`
- * by Pandoc's rule so prices stay text, `\(…\)`, and a formula on its own lines (`$$` or `\[`).
- * The Mac typesets inline maths only in a plain paragraph, because its native text can't hold a
- * formula elsewhere; Streamdown can, so here a list item, quote or table gets its maths too.
+ * The Mac typesets with Streamdown's KaTeX plugin (bundled, as in Hermes's desktop app), which reads
+ * only `$$…$$`. So a reply's formulas are rewritten into that form first: `$…$` by Pandoc's rule so
+ * prices stay text, `\(…\)`, and a formula on its own lines (`$$` or `\[`). The iPhone draws formulas
+ * another way (`Mobile/src/chat/math.ts`) by the same rules.
  */
 
 /** A formula found in a paragraph: where it is, in characters (code points), and its TeX. */

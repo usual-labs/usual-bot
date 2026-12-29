@@ -69,8 +69,3 @@ export function messageBytes(data: unknown): Uint8Array | null {
   if (typeof data === 'string') return new TextEncoder().encode(data)
   return null
 }
-
-/** Whether the page can use the microphone and WebCrypto: https, or localhost. */
-export function isSecurePage(): boolean {
-  return typeof window === 'undefined' || window.isSecureContext !== false
-}

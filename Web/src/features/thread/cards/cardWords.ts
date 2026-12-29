@@ -1,5 +1,5 @@
 /**
- * The words and rules of the cards that wait on you, without their views: the web's cards and the
+ * The words and rules of the cards that wait on you, without their views: the Mac's cards and the
  * iPhone's (`Mobile/src/cards/`) say and answer the same.
  */
 import type { ApprovalKind } from '@/model/chat/approvalWords'

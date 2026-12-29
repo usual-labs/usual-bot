@@ -24,9 +24,6 @@ export interface ApprovalShown {
   readWrite?: boolean
 }
 
-/** The key that picks a choice while its card waits and the message box is empty: only the two safe answers, so a stray digit never allows more than this once. */
-export const approvalKeys: Partial<Record<string, ApprovalChoice>> = { Enter: 'once', '1': 'once', '2': 'deny' }
-
 const icons = { command: SquareTerminal, folder: Folder, site: Globe }
 
 export function ApprovalCard({

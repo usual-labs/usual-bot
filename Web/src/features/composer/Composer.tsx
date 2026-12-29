@@ -73,7 +73,7 @@ function ChatComposer({ gatewayId, contactId }: { gatewayId: string; contactId: 
   const thread = useThread(contactId)
   const draft = useDraft(contactId)
   const contact = gateway?.contact(contactId) ?? null
-  // As on the Mac, the box waits for the chat to load.
+  // The box waits for the chat to load.
   if (!gateway || !thread || !draft || !contact || thread.phase !== 'ready') return null
   return <ChatBox gateway={gateway} thread={thread} draft={draft} contact={contact} />
 }

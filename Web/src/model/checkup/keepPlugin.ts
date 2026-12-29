@@ -11,7 +11,7 @@
 import { describeError } from '@/gateway/errors'
 import { local } from '@/lib/storage'
 import type { AppModel } from '@/model/AppModel'
-import { type GatewayCheckup, gatewayCheckup, pluginIsRunning } from '@/model/checkup/GatewayCheckup'
+import { type GatewayCheckup, gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { updateIsRunning } from '@/model/checkup/hermesUpdate'
 import { installUsualPlugin } from '@/model/checkup/usualPluginInstall'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -161,9 +161,9 @@ export class PluginKeeper {
   }
 }
 
-/** What Hermes doesn't count as running: this device's call between two replies, or an install, update or restart from here. */
+/** What Hermes doesn't count as running: this device's call between two replies, or an update or restart from here. */
 const isHeldHere = (checkup: GatewayCheckup) =>
-  readAloudModel.inCall || checkup.isRestarting || pluginIsRunning(checkup.pluginProgress) || updateIsRunning(checkup.updateProgress) || checkup.plugins.isRunning
+  readAloudModel.inCall || checkup.isRestarting || updateIsRunning(checkup.updateProgress) || checkup.plugins.isRunning
 
 /** Keeps the plugin of whichever gateway is in use. Returns the way to stop. */
 export function keepPlugin(app: AppModel): () => void {

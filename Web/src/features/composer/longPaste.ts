@@ -1,7 +1,6 @@
 /**
  * A long paste goes in as a file, and the box stays as it was. ⌘Z right after puts it back in the
- * box. A browser hands the paste over as an event, so there's no need for the Mac's diffing of the
- * box's text to find it.
+ * box.
  */
 import { useRef } from 'react'
 import { announce } from '@/components/announce'

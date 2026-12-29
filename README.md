@@ -34,8 +34,7 @@ routines, MCP servers and Bots. For anything else, it asks your main Bot to do i
 its chat, and you see the message before it goes.
 
 > [!NOTE]
-> Usual Bot is young. It's tested against Hermes's gateway Webapp and its older dashboard. See
-> [What you need](#what-you-need).
+> Usual Bot is young. See [What you need](#what-you-need) for the Hermes it works with.
 
 ## Install
 
@@ -65,7 +64,7 @@ USUALBOT_DEMO=1 pnpm dev
 ```
 
 That opens a made-up team of Bots, a room and some routines. Nothing is sent anywhere. Without `USUALBOT_DEMO=1` it's the
-real app: enter your gateway's address, for example `https://hermes.example.com`, and sign in on the page that opens.
+real app: enter your gateway's address, for example `https://hermes.example.com`, and sign in.
 [Contributing](CONTRIBUTING.md#getting-set-up) has the rest, the iPhone app too.
 
 ## Screenshots
@@ -150,11 +149,10 @@ The [user guide](docs/guides/user-guide.md) walks through each of these.
 
 - **A Hermes gateway** with its Webapp on (`webapp.enabled`, port 9120), reachable from your
   device: on your tailnet, your home network, or the internet over `https`. Plain `http` is
-  allowed only for private and Tailscale addresses. The older dashboard (`hermes dashboard`, port
-  9119) works too, but there routines and other Bots can't post into your chats.
-- **Sign-in on the gateway.** It needs a sign-in method (username and password, or OAuth); Usual
-  Bot uses its browser sign-in for apps (`native_pkce` in `/api/status`).
-- **Tested with** Hermes Agent 0.22.7 to 0.23.3 (the Webapp), and 0.21.5 and 0.22.5 (the dashboard).
+  allowed only for private and Tailscale addresses.
+- **Sign-in on the gateway.** It needs a sign-in method (username and password, or OAuth) and
+  Hermes's sign-in for apps (`native_pkce` in `/api/status`).
+- **Tested with** Hermes Agent 0.22.7 to 1.0.6.
 - **A Mac** with Apple silicon, or **an iPhone** with iOS 26 or later.
 
 ## Documentation

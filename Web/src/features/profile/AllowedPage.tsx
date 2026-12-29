@@ -1,9 +1,8 @@
 /**
  * What a Bot may do without asking. What you allowed in its chat, and its Always-allow rules, which you can
- * remove. The Mac's chat menu and the line above the message box open it in a sheet; here they open this
- * page of the Bot's profile.
+ * remove. The chat's menu and the line above the message box open it.
  *
- * Registered as the profile's Allowed page, after Vault, as the Mac lists it.
+ * Registered as the profile's Allowed page, after Vault.
  */
 import { ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'

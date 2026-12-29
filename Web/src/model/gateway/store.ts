@@ -11,7 +11,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import type { OfflineCache, OfflineSnapshot } from '@/model/offline/OfflineCache'
 import { roomIdOf } from '@/model/rooms/room'
 
-/** Where the deployment's settings are kept: our server (`api.shared`), or a fake in tests. */
+/** Where the settings kept beside the sign-in are (`api.shared`), or a fake in tests. */
 export interface SharedStore {
   load(gatewayId: string): Promise<SharedSettings>
   save(gatewayId: string, settings: SharedSettings): Promise<void>
@@ -155,10 +155,10 @@ export class GatewayStore {
     this.lastSaved = null
   }
 
-  // MARK: - The deployment's settings
+  // MARK: - The settings every window shares
 
   /**
-   * Reads the sidebar's sections and pins from our server: on connecting, so another browser's
+   * Reads the sidebar's sections and pins kept beside the sign-in: on connecting, so another window's
    * changes show. A change made here that's still on its way wins; the next read brings the rest.
    */
   async loadShared() {
@@ -199,14 +199,5 @@ export class GatewayStore {
       .finally(() => {
         this.sharedSaving--
       })
-  }
-
-  /** Waits for the sidebar changes sent so far, for tests. */
-  async sharedSettled() {
-    if (this.sharedTimer) {
-      clearTimeout(this.sharedTimer)
-      this.sendShared()
-    }
-    while (this.sharedSaving > 0) await new Promise((resolve) => setTimeout(resolve, 1))
   }
 }

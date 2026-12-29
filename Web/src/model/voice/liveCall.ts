@@ -14,8 +14,6 @@ import { SpokenReply } from '@/model/voice/spokenReply'
 import type { VoiceLiveService } from '@/model/voice/voiceLive'
 import { watch } from '@/model/watch/watch'
 
-export { appendChunks, delegationText } from '@/model/voice/liveMedia'
-
 /** What the call needs of its media; a fake in tests. */
 export type LiveMediaPort = Pick<LiveMedia, 'offer' | 'answer' | 'setMuted' | 'speak' | 'think' | 'close' | 'finalized'>
 

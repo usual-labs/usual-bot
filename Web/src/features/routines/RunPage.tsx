@@ -32,7 +32,7 @@ export function RunPage({ list, routine, run, agentName, back }: { list: Routine
     void load()
   }, [load])
   return (
-    // A transcript, not a form: only Back, as on the Mac.
+    // A transcript, not a form: only Back.
     <SheetForm title={routine.name} back={{ label: `Back to ${routine.name}`, perform: back }}>
       <p className={cn('text-[12.5px]', runWentWrong(run) ? 'text-danger' : 'text-secondary-ink')}>
         {runWhen(run)} · {runStatusWords(run.status)}

@@ -9,7 +9,7 @@ import { type Contact, profileOf } from '@/model/contact'
 /** Grok Bot lives in the cloud and packs itself up; the others keep their files on a computer, which Hermes reads, so they have to be on the same one. */
 export type BringOverSource = 'openclaw' | 'grok-bot' | 'openbot' | 'claude-code' | 'codex' | 'cursor'
 
-/** In the Mac's order. The importer's name for each is its ID (`hermes migrate <agent>`). */
+/** In the order they're offered. The importer's name for each is its ID (`hermes migrate <agent>`). */
 export const bringOverSources: BringOverSource[] = ['openclaw', 'grok-bot', 'openbot', 'claude-code', 'codex', 'cursor']
 
 /** Product names, never translated. */

@@ -40,9 +40,6 @@ export function WorthDoingRow({ gateway, row, name }: { gateway: GatewayModel; r
   if (row.kind === 'pluginRestart') return <Row label={title} detail={detail} isBusy={checkup.isRestarting} trailing={!checkup.isRestarting && checkup.canRestart ? button('Restart', () => askToRestart(checkup)) : <></>} />
 
   if (row.kind !== 'hermesUpdate') {
-    const progress = row.kind === 'usualPluginUpdate' ? null : checkup.pluginProgress
-    const isRunning = progress?.kind === 'installing' || progress?.kind === 'restarting'
-    const isDone = progress?.kind === 'done' || progress?.kind === 'needsRestart'
     // Nothing runs, and nothing goes: the message waits in the main Bot's box for you.
     const draft = () => {
       const message = needsYouMessage(row, checkup)
@@ -50,7 +47,7 @@ export function WorthDoingRow({ gateway, row, name }: { gateway: GatewayModel; r
       watch('worth_doing.drafted', { row: row.kind })
       draftForMainBot(gateway, message)
     }
-    return <Row label={title} detail={detail} isBusy={isRunning} trailing={isRunning ? <></> : isDone ? <DoneMark /> : button(row.kind === 'usualPluginUpdate' ? 'Update' : 'Fix', draft)} />
+    return <Row label={title} detail={detail} trailing={button(row.kind === 'usualPluginUpdate' ? 'Update' : 'Fix', draft)} />
   }
 
   const progress = checkup.updateProgress

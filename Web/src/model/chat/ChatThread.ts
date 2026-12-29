@@ -470,13 +470,6 @@ export class ChatThread extends Observable {
     this.update()
   }
 
-  /** Sets what the sidebar shows, telling it only when that changed. */
-  protected summaryChanged(summary: SidebarSummary) {
-    if (sameSummary(summary, this.sidebar)) return
-    this.sidebar = summary
-    this.sidebarChanged()
-  }
-
   /** @internal Something the sidebar shows changed: this chat's views and the sidebar hear it. */
   sidebarChanged() {
     this.changed()

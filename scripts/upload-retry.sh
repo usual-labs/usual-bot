@@ -1,7 +1,7 @@
 # Sourced by scripts/testflight.sh; scripts/test-upload-retry.sh tests it.
 #
-# The first upload of a new version makes App Store Connect create that version, and an upload for
-# the other platform minutes later can arrive while it still is. Apple then answers (2026-12-19):
+# The first upload of a new version makes App Store Connect create that version, and another one
+# minutes later can arrive while it still is. Apple then answers (2026-12-19):
 #   This resource is currently being updated. An update initiated by another request is still in
 #   progress. Please try again later.
 # Only that answer is waited out. "Try again later" alone isn't matched: other failures say it too.

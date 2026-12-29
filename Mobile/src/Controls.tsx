@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native'
 import { useTheme } from './theme'
 
@@ -41,19 +40,6 @@ export function Field(props: TextInputProps & { label: string }) {
       {...input}
       style={[styles.field, { color: theme.ink, backgroundColor: theme.pane, borderColor: theme.border }]}
     />
-  )
-}
-
-/** Something the chat waits on you for, or a failure you can do something about. */
-export function Card({ title, children }: { title: string; children: ReactNode }) {
-  const theme = useTheme()
-  return (
-    <View style={[styles.card, { backgroundColor: theme.floating, borderColor: theme.border }]}>
-      <Text style={[styles.heading, { color: theme.ink }]} accessibilityRole="header">
-        {title}
-      </Text>
-      {children}
-    </View>
   )
 }
 

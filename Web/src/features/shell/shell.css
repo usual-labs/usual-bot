@@ -1,6 +1,6 @@
 /* The shell's own motion and scrollbars. Colours come from the tokens in src/styles.css only. */
 
-/* Lists scroll with a thin bar that keeps out of the way, as the Mac's overlay scrollers do. */
+/* Lists scroll with a thin bar that keeps out of the way. */
 .thin-scroll {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--ink) 22%, transparent) transparent;

@@ -34,12 +34,6 @@ export function requireHTTP(source: HTTPSource): GatewayHTTP {
   return http
 }
 
-export function requireRPC(source: RPCSource): RPC {
-  const rpc = source()
-  if (!rpc) throw new Disconnected()
-  return rpc
-}
-
 /** The gateway's `detail` or `message`, as it wrote it. */
 export function gatewayDetail(error: unknown): string | null {
   if (!(error instanceof GatewayHTTPFailure)) return null

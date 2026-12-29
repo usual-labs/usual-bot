@@ -19,7 +19,7 @@ Mac app (Electron)                          iPhone app (React Native)
                                 │  HTTPS: sign-in, routines, files
                                 │  WebSocket /api/ws: everything said in chats
                                 ▼
-      Hermes gateway's Webapp (hermes gateway, :9120)  or  Hermes dashboard (:9119)
+                 Hermes gateway's Webapp (:9120)
 ```
 
 - **`Web/src/model` is the brain.** What Usual Bot knows and does is written there once, in TypeScript, and both apps
@@ -38,13 +38,13 @@ passes the page's calls and sockets on. The iPhone app isn't a page, so it runs 
 ## Talking to Hermes
 
 Usual Bot speaks the same protocol as the official Hermes desktop app, to the gateway's own web
-listener, the **Webapp** (default port 9120), or to the older **dashboard** (default port 9119). It
-doesn't use the OpenAI-compatible API server, which has no profile list, no per-profile
-chat and no rooms.
+listener, the **Webapp** (default port 9120). It doesn't use the OpenAI-compatible API server, which has
+no profile list, no per-profile chat and no rooms, nor the older dashboard's socket.
 
-**Sign-in** (`Web/server`). The app reads `/api/status`, then runs Hermes's native browser sign-in:
-a PKCE challenge, the gateway's `/auth/native/authorize` page in the browser, and a redirect to a
-one-shot listener on `127.0.0.1`. It exchanges the code for an access token
+**Sign-in** (`Web/server`). The app runs Hermes's sign-in for apps: a PKCE challenge, the gateway's
+`/auth/native/authorize`, and a code. With a password the server does all of it. Other providers need the gateway's
+own page, which ends on a `127.0.0.1` address where nothing listens: the iPhone's web view catches that address,
+and on the Mac you paste it. The code becomes an access token
 and a refresh token, which changes each time it's used: the new one is saved before the new access token is used.
 
 **Connection** (`Web/src/gateway`). `GatewayLink` opens `/api/ws` with a single-use ticket, waits for `gateway.ready`
@@ -52,11 +52,10 @@ and declares what the app can do. It matches answers to calls and splits what co
 questions from the gateway (approvals, secrets, sudo passwords). When it drops, it reconnects by itself, waiting
 longer each time, and re-attaches the open chats.
 
-**Two dialects.** `gateway.ready` says whether the gateway speaks the **legacy** session protocol
-(the dashboard) or the newer **canonical** one (the Webapp). The rest of the app speaks legacy; `canonical.ts`
-translates. Canonical fences each session: calls carry the session's profile, its `revision` and
-`execution_generation`, which move on every turn and edit. Only canonical lets routines and other Bots post
-into an open Bot Chat: the dashboard holds the chat itself, so the gateway can't deliver into it.
+**One protocol, translated.** The Webapp speaks Hermes's **canonical** session protocol. The brain was written for the
+older dashboard's shapes, so `canonical.ts` and `channel.ts` translate between the two. Canonical fences each session:
+calls carry the session's profile, its `revision` and `execution_generation`, which move on every turn and edit. It's
+also what lets routines and other Bots post into an open Bot Chat.
 [canonical-protocol.md](../agents/canonical-protocol.md) has all of it.
 
 **Chats** (`model/chat`). Each contact is a Hermes profile; its chat is the profile's hidden

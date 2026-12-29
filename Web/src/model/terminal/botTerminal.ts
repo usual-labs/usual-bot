@@ -14,9 +14,8 @@ import { messageBytes, relayPath, RelayClose, type SocketFactory, type SocketLik
  * Every message is binary and starts with a tag byte: `0` and bytes (the shell's output; your
  * typing), or `1` and a JSON object (`ready` and `exit` from the plugin; `resize` from here).
  *
- * The Mac draws the shell with its own line screen (`TerminalScreen`); the web hands the bytes to
- * xterm.js, which also answers the shell's questions (cursor position) and marks pastes. So this
- * keeps the output as it came, for a view that opens later to replay.
+ * The Mac hands the bytes to xterm.js, which draws the shell, answers its questions (cursor position)
+ * and marks pastes. So this keeps the output as it came, for a view that opens later to replay.
  */
 export type TerminalAvailability =
   | { kind: 'unknown' }

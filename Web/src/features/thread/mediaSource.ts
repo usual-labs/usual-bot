@@ -143,7 +143,7 @@ export function usePicturePixels(path: string): { pixels: PileSize | null; loade
 
 let playing: HTMLMediaElement | null = null
 
-/** One thing plays at a time, as on the Mac: starting one pauses the other. */
+/** One thing plays at a time: starting one pauses the other. */
 export function startedPlaying(element: HTMLMediaElement) {
   if (playing && playing !== element && !playing.paused) playing.pause()
   playing = element

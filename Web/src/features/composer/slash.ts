@@ -1,7 +1,7 @@
 /**
  * What the message box offers above itself while you type: skills and commands after a `/`, room
  * members after an `@`. Ranking is Hermes's own (`rankSlashItems`), so a query sorts the same as in
- * the official app; the rules for when the menu shows are the Mac's.
+ * the official app; the rules for when the menu shows are ours.
  */
 import { completionToApplyOnSubmit } from '@vendor/hermes/slash-input'
 import { rankSlashItems } from '@vendor/hermes/slash-score'

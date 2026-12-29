@@ -26,7 +26,7 @@ class NotificationPermission extends Observable {
     await this.read()
   }
 
-  /** The first time you're signed in, as the Mac and iPhone apps do. */
+  /** The first time you're signed in, as on the Mac. */
   async askFirst() {
     await this.read()
     if (this.state === 'notDetermined') await this.ask()

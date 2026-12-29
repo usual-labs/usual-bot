@@ -165,8 +165,6 @@ export function micDecibels(samples: Float32Array): number {
 /** The dots' height for a loudness, 0…1: −50 dB and under is flat. */
 export const levelOf = (decibels: number) => Math.min(Math.max((decibels + 50) / 50, 0), 1)
 
-export const micLevel = (samples: Float32Array) => levelOf(micDecibels(samples))
-
 /** Bytes as base64, for a `data:` URL. */
 export function base64(bytes: Uint8Array): string {
   let binary = ''

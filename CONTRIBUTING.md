@@ -4,8 +4,8 @@ Thanks for helping. Bugs, polish, accessibility, translations and Hermes protoco
 welcome, and so are good bug reports.
 
 Usual Bot aims to be easy to start: a messenger for your Hermes Bots that also gets Hermes
-working. It has screens for the setup most people need (connecting, models and keys, messaging
-apps, its plugin, updates, routines, MCP servers and Bots) and asks the main Bot to do the rest in
+working. It has screens for the setup most people need (connecting, models and keys, its plugin,
+updates, routines, MCP servers and Bots) and asks the main Bot to do the rest in
 its chat, so a change that adds a screen for another Hermes setting is unlikely to be merged. If
 you're unsure whether an idea fits, open a feature request first and we'll talk it through before
 you write code.
@@ -133,8 +133,8 @@ For UI changes, add before and after screenshots of the Mac and the iPhone (the 
 light and dark mode if colours changed. Attach them to the pull request rather than committing them.
 
 If people using the app would notice the change, write its changelog entry in the pull request's
-**Changelog** section, and update the matching guide. Don't edit `CHANGELOG.md`: the entries are
-gathered into it at each release, so that open pull requests never conflict over it.
+**Changelog** section, and update the matching guide. Don't edit `CHANGELOG.md`: a maintainer
+gathers the entries into it with `scripts/changelog.sh --file`, so open pull requests never conflict over it.
 
 Changes to workflows, signing, scripts, sign-in and tokens get a maintainer's review
 (`.github/CODEOWNERS`). CI runs on a pull request from a fork once a maintainer approves the run. A pull request is

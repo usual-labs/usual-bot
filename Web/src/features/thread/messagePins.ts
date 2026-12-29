@@ -1,6 +1,6 @@
 /**
  * Pin and Unpin in a message's menu, kept in this app with the chat's draft (`ChatKeeps`). Hermes has
- * no pins, so another browser or device doesn't see them.
+ * no pins, so another device doesn't see them.
  */
 import { announce } from '@/components/announce'
 import type { MessagePins } from '@/features/thread/messageActions'

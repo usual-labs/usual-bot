@@ -4,8 +4,8 @@
  * a moment of "Sent" or why it didn't go. The red dot says the microphone is on, beside the browser's own
  * sign.
  *
- * The Mac's pill floats over every app, at the bottom of the screen; a page's floats over the page,
- * at the top, as the message box is at the bottom.
+ * In the Mac app the pill floats over every app, at the bottom of the screen; in a browser, for developing,
+ * over the page, at the top, as the message box is at the bottom.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CircleAlert, CircleCheck, LoaderCircle, Mic } from 'lucide-react'

@@ -7,7 +7,6 @@ fields are `null` are kept exactly as the gateway sent them.
 | File | Gateway | What it covers |
 | --- | --- | --- |
 | `legacy-connect-roster.jsonl` | Hermes 0.21.5, dashboard socket (legacy protocol) | `gateway.ready`, then one `profiles.list` round trip |
-| `legacy-chat-turn.jsonl` | Hermes 0.21.5, dashboard socket (legacy protocol) | `prompt.submit` and every event of one streamed reply without tools |
 | `canonical-chat-turn.jsonl` | Hermes 0.22.7, gateway listener (canonical protocol) | Making a Bot Chat (`session.list`, `session.create`, `session.resume`), then one streamed reply |
 | `canonical-approval.jsonl` | Hermes 0.22.7, gateway listener (canonical protocol) | A turn that asks to run a command, the `approval.respond` that denied it, and the reply after |
 | `canonical-routine-delivery.jsonl` | Hermes 0.22.7, gateway listener (canonical protocol) | A routine's result arriving in an open Bot Chat, and the `session.history` read after it |
@@ -20,9 +19,7 @@ replies are echoes. Their `session.resume` histories are cut to the last few row
 
 Each line is `{"dir": "in" | "out", "frame": <JSON-RPC frame>}`.
 
-## Recording new fixtures
+## New fixtures
 
-1. Run a Debug build with `USUALBOT_RECORD_FRAMES=1` in its environment. Frames are appended to
-   `usualbot-frames.jsonl` in the app's temporary directory (for the sandboxed Mac app:
-   `~/Library/Containers/<bundle id>/Data/tmp/`).
-2. Replace everything personal before committing: the recording contains your real conversations.
+The apps don't record what a gateway sends. Take a new one from a throwaway gateway with a stand-in model, in the same
+form. If it comes from a real gateway it holds real conversations: replace everything personal before committing.

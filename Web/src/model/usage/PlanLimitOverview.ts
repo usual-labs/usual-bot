@@ -86,12 +86,6 @@ export class PlanLimitOverview extends Observable {
     return { warning: worst, members: warned.filter((item) => item.warning.dismissKey === worst.dismissKey).map((item) => item.member) }
   }
 
-  /** The warning for one Bot's default model. */
-  botWarning(contact: Contact): PlanLimitWarning | null {
-    const plan = this.plans.get(profileOf(contact))
-    return plan ? planLimitWarning(plan.provider, plan.model) : null
-  }
-
   /**
    * Loads the limits of `bots` (every Bot when absent) whose numbers are over five minutes old. A Bot
    * the gateway had no numbers for is asked once more shortly after: Hermes fetches them in the
@@ -130,13 +124,6 @@ export class PlanLimitOverview extends Observable {
   showDemo(plans: Map<string, BotPlan>) {
     this.plans = plans
     for (const profile of plans.keys()) this.loadedAt.set(profile, Number.MAX_SAFE_INTEGER / 2)
-    this.changed()
-  }
-
-  /** Signing out or switching gateway forgets every number. */
-  clear() {
-    this.plans.clear()
-    this.loadedAt.clear()
     this.changed()
   }
 }

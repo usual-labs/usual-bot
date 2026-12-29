@@ -1,4 +1,4 @@
-// `pnpm dev`: builds the web client and the app, then opens the app. `USUALBOT_DEMO=1 pnpm dev` opens
+// `pnpm dev`: builds Web/ and the app, then opens the app. `USUALBOT_DEMO=1 pnpm dev` opens
 // it in demo mode, with its own data folder.
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'

@@ -2,8 +2,7 @@
  * The call's engine, who hears dictation, and Read Aloud's voice, speed and language, kept on this
  * device between calls.
  *
- * A page alone, as in development, has no speech recognizer, so there it
- * has no On-device engine: Automatic is GPT-Live when the Bot's gateway is set to it and can run it,
+ * A page alone, as in development, has no speech recognizer, so there it has no On-device engine: Automatic is GPT-Live when the Bot's gateway is set to it and can run it,
  * and Gateway otherwise. On the phone and in the Mac app Automatic never picks Gateway,
  * because Gateway sends your voice off the device and may cost money; in a browser that's the only
  * way a call can hear you, and the settings say so.
@@ -41,12 +40,6 @@ export const callSpeeds = [0.75, 1, 1.25, 1.5, 1.75, 2] as const
 /** The step nearest `value`, clamped to the slider's ends. */
 export function snappedSpeed(value: number): number {
   return callSpeeds.reduce<number>((nearest, step) => (Math.abs(step - value) < Math.abs(nearest - value) ? step : nearest), callSpeeds[0])
-}
-
-/** One 0.25 step up or down, stopping at 0.75 and 2. */
-export function steppedSpeed(value: number, steps: number): number {
-  const index = callSpeeds.indexOf(snappedSpeed(value) as (typeof callSpeeds)[number])
-  return callSpeeds[Math.min(Math.max(index + steps, 0), callSpeeds.length - 1)]!
 }
 
 /**

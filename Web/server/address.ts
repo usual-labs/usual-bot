@@ -1,16 +1,16 @@
 /**
  * A gateway address as the server dials it: scheme, host and port, no path. Plain http is fine on a tailnet
- * or a home network and refused for public hosts, as on the Mac.
+ * or a home network and refused for public hosts.
  */
 export function normalizeAddress(input: string): string {
   const raw = input.trim().replace(/\/+$/, '')
   if (!raw) throw new Error('Enter the gateway’s address.')
-  // Without a scheme, private and tailnet addresses get http and the rest https, as on the Mac.
+  // Without a scheme, private and tailnet addresses get http and the rest https.
   let url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `http://${raw}`)
   if (!/^[a-z]+:\/\//i.test(raw) && !defaultsToHttp(url.hostname)) url = new URL(`https://${raw}`)
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Use an http or https address.')
   if (url.username || url.password || url.search || url.hash || (url.pathname && url.pathname !== '/')) {
-    throw new Error('Enter only the gateway’s address and port, like http://100.101.102.103:9119.')
+    throw new Error('Enter only the gateway’s address and port, like http://100.101.102.103:9120.')
   }
   if (url.protocol === 'http:' && !isPrivateHost(url.hostname)) {
     throw new Error('A gateway on the internet needs https. Plain http works only on a tailnet or a home network.')

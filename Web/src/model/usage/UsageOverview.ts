@@ -143,13 +143,6 @@ export class UsageOverview extends Observable {
     this.refreshing.delete(period)
     this.changed()
   }
-
-  /** Signing out forgets every number. */
-  clear() {
-    this.snapshots.clear()
-    this.period = 7
-    this.changed()
-  }
 }
 
 /** A 404 for the route itself, as an older Hermes answers. An unknown profile is also a 404, but it says so. */

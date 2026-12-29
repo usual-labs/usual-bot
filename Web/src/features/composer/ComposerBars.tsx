@@ -4,8 +4,8 @@
  * chat. A wide window keeps them stacked in the order they always had.
  *
  * Each bar sits in a `data-composer-bar` wrapper that hides while the bar renders nothing, so the
- * frame can tell from the page whether any bar shows (`composerFrameRoom`), as the Mac's
- * `showsOverComposer` does, without every bar saying so ahead.
+ * frame can tell from the page whether any bar shows (`composerFrameRoom`), without every bar saying
+ * so ahead.
  */
 import { ChevronDown } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'

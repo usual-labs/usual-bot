@@ -54,7 +54,7 @@ Confirm a call against a real gateway before building on it.
   Connect; otherwise the card says to turn on Web Access, or to update a Hermes that asks for a
   sign-in the app can't do. A signed-out Webapp hides `profiles`, so the card can't count Bots. The
   iPhone never probes.
-- **Get Hermes signs in by itself only when Hermes becomes ready while it waits.** One ready at the
+- **Get Hermes opens the sign-in by itself only when Hermes becomes ready while it waits.** One ready at the
   first look waits for Connect, so Back from a sign-in you stopped doesn't start another.
 - **The app doesn't install Hermes.** It links to Hermes's download, copies its installer command
   and links to its guide. The iPhone can't run Hermes, so it offers to send the Mac app's link to
@@ -133,14 +133,14 @@ Confirm a call against a real gateway before building on it.
 
 ### Undo, Edit and Try Again
 
-- **Undo is `session.undo`, then `session.history`.** Editing your last message, and Try Again on
-  the Bot's last reply, are undo plus an ordinary send, as the Ink TUI's `/retry` does. An edit
-  keeps text and `@file:` references; images must be sent again, so Try Again is refused for a
-  message that had one.
-- **Editing an earlier message is `prompt.submit` with `truncate_before_row_id`** and the three
-  confirm flags (`confirm_truncate`, `confirm_deep_truncate`, and `confirm_empty_truncate` for the
-  chat's first message): the app has already asked. How the Webapp takes a cut is in
-  [canonical-protocol.md](canonical-protocol.md). A message sent since the chat opened has no row ID
+- **Undo is a rewind, then `session.history`.** The brain asks for `session.undo`, which `channel.ts`
+  turns into a `rewind` to your last message ([canonical-protocol.md](canonical-protocol.md)). Editing
+  your last message, and Try Again on the Bot's last reply, are undo plus an ordinary send, as the Ink
+  TUI's `/retry` does. An edit keeps text and `@file:` references; images must be sent again, so Try
+  Again is refused for a message that had one.
+- **Editing an earlier message cuts the chat at its row, then sends.** The brain asks for it in one
+  call (`truncate_before_row_id`), which `channel.ts` makes a `rewind` and a plain `prompt.submit`. A
+  message sent since the chat opened has no row ID
   here, so `session.history` is read and the row found by its words, counted from the newest that
   say the same: this device's copy holds lines the gateway's doesn't (an answer to a question, a
   steer).
@@ -1174,8 +1174,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   - The last version is the newest `vX.Y.Z` tag the commit reaches, not a file on `main`, so nothing
     commits or pushes to `main` per release, and the code says `0.0.0`. One annotated tag per release
     carries the build in its message. `v*` tags sit under the "Release tags" ruleset, so each push needs
-    a maintainer's bypass. Uploads to 0.8.0 had only `testflight/<build>` tags, which `version.sh` still
-    reads.
+    a maintainer's bypass.
   - Apple beta-reviews the first build of each version, so external testers may wait on every release
     (accepted). Apple wants builds to rise on every upload, and the UTC time does.
   - No patch releases off a branch: a later build of an older line would be offered as an update and
@@ -2396,16 +2395,16 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   app has none, and keeps its Update button. Whoever pins it by hand (`--ref`) gets updates too.
 - **Never backwards.** The number is compared, not the commit: a device that lags behind leaves a newer plugin alone
   and says "Newer than this app".
-- **They first meet at 0.24.0.** The plugin was at 0.23.0 when this was decided and the apps at 0.15, and no app
-  offers a plugin with a lower number than the last. So a release takes the next minor above the plugin's when its
-  own number isn't above it. 1.0.0 comes only when the maintainer says so, and they said not yet (28 December 2026).
+- **They met at 0.24.0,** where the apps went from 0.15: no app offers a plugin with a lower number than the last,
+  so a release takes the next minor above the plugin's when its own number isn't above it. 1.0.0 comes only when the
+  maintainer says so, and they said not yet (28 December 2026).
 - **Not on every Hermes:** `ref` and the pin are in 0.23.0 and later, but only 1.0 says what's running, across every
   Bot and routine. Before it, `/api/status` counts one gateway's replies (`active_agents`), so a restart that went by
   it could cut off another Bot's. There Update stays a button.
 - **Hermes updates plugins by itself too, but skips ours:** one installed from a folder of a repository has no `.git`
   there. Its catalog would, after a review of each version by its maintainers.
 - **Run for real on 28 December 2026:** Hermes 1.0.6 in Docker, 0.22.0 pinned, then 0.23.0 put in by the app's own code
-  with one restart (about 30 s there). Not yet run: a release made with the script, or two devices at once.
+  with one restart (about 30 s there). Not yet run: two devices at once.
 
 ## Not verified
 

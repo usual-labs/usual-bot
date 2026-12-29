@@ -22,8 +22,4 @@ export class Emitter<Events extends object> {
       }
     }
   }
-
-  clear() {
-    this.listeners.clear()
-  }
 }

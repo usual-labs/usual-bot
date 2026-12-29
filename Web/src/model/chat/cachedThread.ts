@@ -6,7 +6,7 @@
 import type { ReturnPoint } from '@/model/chat/readState'
 import type { SidebarSummary } from '@/model/chat/sidebarSummary'
 
-/** The chat's last messages kept, as on the Mac: enough to scroll back through while the chat loads. */
+/** The chat's last messages kept: enough to scroll back through while the chat loads. */
 export const cachedItemLimit = 150
 
 export interface CachedThread {

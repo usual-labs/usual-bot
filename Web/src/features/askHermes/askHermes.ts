@@ -20,7 +20,7 @@ class AskHermesRequests extends Observable {
   shown: AskHermesRequest | null = null
   /** Goes up with each request shown, so the sheet starts afresh for the next one. */
   serial = 0
-  /** Asked while one was up: each shows once the one before it closes, as on the Mac. */
+  /** Asked while one was up: each shows once the one before it closes. */
   private waiting: AskHermesRequest[] = []
 
   open(request: AskHermesRequest) {

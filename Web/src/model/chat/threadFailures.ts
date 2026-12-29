@@ -60,7 +60,7 @@ export class ThreadFailures {
     }
   }
 
-  /** The page in Hermes's own Webapp where a sign-in or key is fixed. The demo's opens its made-up address, as the Mac's demo does. */
+  /** The page in Hermes's own Webapp where a sign-in or key is fixed. The demo's opens its made-up address. */
   hermesPage(this: ChatThread, failure: TurnFailure): string | null {
     const address = this.context.gatewayAddress?.()
     return address ? hermesPage(failure, address) : null

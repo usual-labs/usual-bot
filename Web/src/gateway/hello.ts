@@ -5,7 +5,7 @@
  * also sets the socket's replay cursor that the chat's `session.resume` writes from
  * (`catchUpBotChat`).
  *
- * Unlike the Mac's, the hello here doesn't replace `client.capabilities`: Hermes's own client (v0.23.6,
+ * The hello doesn't replace `client.capabilities`: Hermes's own client (v0.23.6,
  * vendored) sends that as the ready frame arrives, and the hello applies the same declaration again,
  * key by key (`tui_gateway/connection_capabilities.py`). So it goes only when chats have a place to
  * catch up from. `GatewayLink` decides when.

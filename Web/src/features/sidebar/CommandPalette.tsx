@@ -1,9 +1,8 @@
 /**
  * Find a chat or a message, or run an action, from the keyboard (⌘K, or the sidebar's Search). Chats by
  * their newest message, then the few actions, then the messages that match (`SearchResults`), so a long
- * list of messages doesn't push the actions out of sight. The web's own actions: Keyboard Shortcuts, the
- * other gateway, Add Gateway, the sidebar, a voice call with the open chat's Bot, and Routines (the Mac's
- * ⇧⌘R, which a browser keeps for reloading).
+ * list of messages doesn't push the actions out of sight. The actions are Keyboard Shortcuts, the
+ * other gateway, Add Gateway, the sidebar, a voice call with the open chat's Bot, and Routines.
  */
 import { Command as CommandPrimitive } from 'cmdk'
 import {

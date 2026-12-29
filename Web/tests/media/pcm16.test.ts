@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { floatToPCM16, judgeSamples, micLevel, PCMJoiner, pcm16ToFloat, Resampler, samplesOf, wav } from '@/model/voice/pcm16'
+import { floatToPCM16, judgeSamples, levelOf, micDecibels, PCMJoiner, pcm16ToFloat, Resampler, samplesOf, wav } from '@/model/voice/pcm16'
 
 const sine = (count: number, rate: number, frequency = 220, amplitude = 0.5) => Float32Array.from({ length: count }, (_, index) => amplitude * Math.sin((2 * Math.PI * frequency * index) / rate))
 
@@ -67,9 +67,10 @@ describe('PCM16', () => {
   })
 
   it('measures loudness on a −50 dB scale', () => {
-    expect(micLevel(new Float32Array(100))).toBe(0)
-    expect(micLevel(Float32Array.from({ length: 100 }, () => 1))).toBeCloseTo(1, 2)
-    const soft = micLevel(sine(1600, 16_000, 220, 0.01))
+    const level = (samples: Float32Array) => levelOf(micDecibels(samples))
+    expect(level(new Float32Array(100))).toBe(0)
+    expect(level(Float32Array.from({ length: 100 }, () => 1))).toBeCloseTo(1, 2)
+    const soft = level(sine(1600, 16_000, 220, 0.01))
     expect(soft).toBeGreaterThan(0)
     expect(soft).toBeLessThan(0.4)
   })

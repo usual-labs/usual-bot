@@ -1,9 +1,8 @@
 /**
- * Ask about what's on your screen. The Mac's ⌥Space panel takes the front window or an area you drag out; a
- * page can only ask the browser to share a screen, window or tab (`getDisplayMedia`), where the browser
- * lets it (not on phones). One frame is kept as a picture for the next message, and the sharing stops at
- * once. Nothing is taken until you pick in the browser's own chooser. The Mac's Selected Text has no
- * browser equivalent: a page can't read another app's selection.
+ * Ask about what's on your screen, from the message box. The page asks to share a screen, window or tab
+ * (`getDisplayMedia`). One frame is kept as a picture for the next message, and the sharing stops at once.
+ * Nothing is taken until you pick in the chooser. The ⌥Space panel has its own ways, through macOS: the
+ * front window, or an area you drag out.
  */
 import { toast } from 'sonner'
 import { uuid } from '@/gateway/json'
@@ -17,7 +16,7 @@ export function canSnapshotScreen(): boolean {
   return typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function'
 }
 
-/** "Window.png", "Screen.png" or "Browser tab.png", by what you shared; a number when two would match, as the Mac numbers its window pictures. */
+/** "Window.png", "Screen.png" or "Browser tab.png", by what you shared; a number when two would match. */
 export function snapshotName(surface: string | undefined, taken: readonly string[]): string {
   const base = surface === 'window' ? 'Window' : surface === 'browser' ? 'Browser tab' : 'Screen'
   let name = `${base}.png`

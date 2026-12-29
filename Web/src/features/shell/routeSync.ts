@@ -49,7 +49,7 @@ export function useRouteSync({ app, gateway, route, isPhone }: { app: AppModel; 
     const fix = routeFix(route, app, activeId, lastActive.current)
     if (fix?.kind === 'switch') return app.switchTo(fix.gatewayId)
     if (fix?.kind === 'replace') {
-      // Home on a wide page opens the last chat, as the Mac's window does.
+      // Home on a wide page opens the last chat.
       const last = !isPhone && route.kind === 'home' ? gateway?.lastChat : null
       return void navigate(last && activeId ? contactPath(activeId, last) : fix.path, { replace: true })
     }

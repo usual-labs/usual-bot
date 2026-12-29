@@ -3,10 +3,9 @@
  * name, open or save each, and Show in Chat goes to its message. Built from what this app holds
  * (`library.ts`), and says so when that isn't everything.
  *
- * The desktop app's list works as the Mac's: a click chooses, a double click opens in the file's app
- * and Space shows it in Quick Look. A browser has neither, so there a click opens a new tab (which
- * shows what it can and downloads the rest). Pictures on the web show as an icon: a thumbnail would
- * fetch from a site the message names.
+ * The list works as Finder's: a click chooses, a double click opens in the file's app and Space shows it
+ * in Quick Look. In a browser, for developing, a click opens a new tab. Pictures from the web show as an
+ * icon: a thumbnail would fetch from a site the message names.
  */
 import { ArrowUpRight, Copy, Download, Eye, LibraryBig, LoaderCircle, MessageSquareText, Share, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'

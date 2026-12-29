@@ -119,7 +119,7 @@ export function AmountChoice({ choice, onChange }: { choice: ScheduleChoice; onC
   )
 }
 
-/** A whole number from 1 to 999, as the Mac's stepper allows. Typing may pass through blanks; leaving puts back the last good one. */
+/** A whole number from 1 to 999. Typing may pass through blanks; leaving puts back the last good one. */
 function CountInput({ id, value, onChange }: { id: string; value: number; onChange: (value: number) => void }) {
   const [text, setText] = useState<string | null>(null)
   return (

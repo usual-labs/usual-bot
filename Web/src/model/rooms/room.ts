@@ -76,7 +76,6 @@ export interface RoomEvent {
   id: string
   kind: string
   /** `user`, `member`, `gateway` or `system`. */
-  actorKind: string
   actorId?: string
   payload: unknown
   /** ms since 1970; `null` when the log didn't say. */
@@ -92,7 +91,6 @@ export function parseRoomEvent(value: unknown): RoomEvent | null {
     seq,
     id: typeof value.event_id === 'string' ? value.event_id : `seq-${seq}`,
     kind: value.kind,
-    actorKind: typeof actor.kind === 'string' ? actor.kind : '',
     actorId: typeof actor.id === 'string' ? actor.id : undefined,
     payload: value.payload ?? null,
     createdAt: typeof value.created_at === 'number' ? value.created_at * 1000 : null

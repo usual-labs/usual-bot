@@ -5,11 +5,6 @@ export class CallClock {
   private connectedAt: number | null = null
   private stoppedAt: number | null = null
 
-  /** The call came up: a call that failed or ended while connecting has no time. */
-  get cameUp(): boolean {
-    return this.connectedAt !== null
-  }
-
   take(phase: CallPhase['kind'], now = Date.now()) {
     if (phase === 'starting') return
     if (phase === 'failed' || phase === 'ended') {

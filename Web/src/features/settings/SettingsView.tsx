@@ -1,11 +1,10 @@
 /**
  * Preferences for this app; Bot and gateway administration stay in Hermes.
  *
- * A wide page is the Mac's Settings window: a tab for each page across the top, each a grouped
- * form. A phone is iPhone's: the gateways first (the one in use opens Connection, another switches
- * to it), Usage with them, then the other pages, and About at the end. The shell shows it at
- * `/settings/:tab` over the app, with its close button and Esc. Plugins is a tab here; the Mac opens
- * it as a sheet from the sidebar's puzzle piece, which here opens this tab.
+ * A wide page looks like a Mac's Settings window: a tab for each page across the top, each a grouped form.
+ * A narrow one is a list: the gateways first (the one in use opens Connection, another switches to it),
+ * Usage with them, then the other pages, and About at the end. The shell shows it at `/settings/:tab` over
+ * the app, with its close button and Esc. The sidebar's puzzle piece opens the Plugins tab.
  */
 import { Tabs as TabsPrimitive } from 'radix-ui'
 import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, Lock, type LucideIcon, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
@@ -75,7 +74,7 @@ function content(page: SettingsPage, isPhone: boolean): ReactNode {
   }
 }
 
-/** The Mac's window: the system's Settings tabs across the top. */
+/** On a wide page: tabs across the top. */
 function SettingsWindow({ page }: { page: SettingsPage }) {
   const navigation = useShellNavigation()
   const worthDoing = useWorthDoingCount(useActiveGateway())

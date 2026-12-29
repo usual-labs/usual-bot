@@ -7,9 +7,8 @@
  */
 
 /**
- * The note's file name for what the browser recorded. The Mac's are AAC in MP4 (`Voice note.m4a`);
- * a browser records MP4 where it can (Safari, newer Chrome), else Ogg or WebM with Opus. WebM goes
- * as `.weba`, which says audio where `.webm` would say video. The gateway keeps an upload's name,
+ * The note's file name for what was recorded: AAC in MP4 (`Voice note.m4a`) where the page can, else Ogg
+ * or WebM with Opus. WebM goes as `.weba`, which says audio where `.webm` would say video. The gateway keeps an upload's name,
  * adding `-2` and so on when the chat has one already.
  */
 export function voiceNoteFileName(type: string): string {

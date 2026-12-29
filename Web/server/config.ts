@@ -8,19 +8,16 @@ const above = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const root = basename(above) === 'dist-server' ? dirname(above) : above
 
 function buildInfo(): BuildInfo {
-  // A build writes version.json; a checkout has none.
-  for (const path of [join(root, 'version.json'), join(root, '..', 'version.json')]) {
-    try {
-      return JSON.parse(readFileSync(path, 'utf8')) as BuildInfo
-    } catch {
-      // Not there: try the next place.
-    }
+  try {
+    return JSON.parse(readFileSync(join(root, 'version.json'), 'utf8')) as BuildInfo
+  } catch {
+    // The packaged app has one (Desktop/scripts/app.mjs); a checkout doesn't.
+    return { version: '0.0.0', build: 0, commit: 'local' }
   }
-  return { version: '0.0.0', build: 0, commit: 'local' }
 }
 
 export const config = {
-  port: Number(process.env.PORT ?? 8080),
+  port: Number(process.env.PORT ?? 8788),
   /** This machine only. */
   host: '127.0.0.1',
   dataDir: resolve(process.env.USUALBOT_DATA ?? join(root, 'data')),

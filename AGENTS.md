@@ -18,7 +18,7 @@ Usual Bot is a Mac app (Electron) and an iPhone app (React Native) over one Type
 2. **Publishing without being asked.** `scripts/release.mjs` reaches every tester and every Mac, `pnpm publish-update` in `Mobile/` and a deploy of `Services/updates` every iPhone the next time it checks. Do one only when the developer asks for that one. `--check` and `--dry-run` send nothing.
 3. **Cutting iPhones off from updates.** A change to a native file, a package with native code or `app.json` needs a new install, and iPhones on the build before it get no more screens until they have it. Say so in the pull request,
    which CI labels **new iPhone install**.
-4. **Touching real credentials and chats.** Never print, commit or clear the saved sign-in. Recorded frames and the offline copy hold real conversations. Signing keys stay outside the repository. Examples use `100.101.102.103` and `hermes.example.com`.
+4. **Touching real credentials and chats.** Never print, commit or clear the saved sign-in. What a gateway sends and the offline copy hold real conversations. Signing keys stay outside the repository. Examples use `100.101.102.103` and `hermes.example.com`.
 5. **Stopping the wrong process.** Stop only a PID you captured when you started it. The developer may be running the app.
 6. **Renaming the CI job.** `name: build` is the required status check on `main`.
 

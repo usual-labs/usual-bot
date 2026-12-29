@@ -1,10 +1,9 @@
 /**
- * A Bot's conversation and, under it, the message box (`Composer`). The shell gives it the chat's header, which
- * floats over the conversation on a wide page, and draws the terminal drawer below it. It's mounted once per open chat (`key` is the contact), which
- * stands in for the Mac's kept transcripts: each chat has its own scroll and its own rows.
+ * A Bot's conversation and, under it, the message box (`Composer`). The shell gives it the chat's header,
+ * which floats over the conversation on a wide page, and draws the terminal drawer below it. It's mounted
+ * once per open chat (`key` is the contact), so each chat has its own scroll and its own rows.
  *
- * A file a message names opens beside the conversation, as the Mac's `fileViewer` does, and over
- * the whole page on a phone. Opening one closes the profile, and the profile opening closes it: the
+ * A file a message names opens beside the conversation, and over the whole page on a narrow one. Opening one closes the profile, and the profile opening closes it: the
  * chat has room for one panel.
  */
 import { LoaderCircle } from 'lucide-react'

@@ -83,7 +83,7 @@ export function chatLinkEntries(gateway: LinkGateway, contactId: string): MenuEn
   return entries
 }
 
-// First in a chat's sidebar menu, as on the Mac.
+// First in a chat's sidebar menu.
 registerRowMenu(({ gateway, contact }) => chatLinkEntries(gateway, contact.id), { first: true })
 
 /**

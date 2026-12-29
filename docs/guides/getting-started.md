@@ -18,8 +18,7 @@ With [Homebrew](https://brew.sh), `brew install --cask usual-labs/tap/usual-bot`
 It updates itself: when a new version is ready, a card in the app says so, and it changes over when you choose. Your
 sign-in, chats and settings stay.
 
-**Coming from an earlier version?** Up to 0.23, Usual Bot for Mac came from TestFlight, and up to 0.3.0 from Homebrew
-or GitHub. Those get no more updates. Install the new one as above and sign in once: your chats are on your
+**Coming from a version before 0.24.0?** From TestFlight, Homebrew or GitHub, it gets no more updates. Install the new one as above and sign in once: your chats are on your
 gateway, so they're all there. Messages you had typed but not sent stay in the old app. Then delete the old one, so
 two don't notify you. If the old one is from Homebrew, run `brew uninstall --cask usual-bot` first, then install the new one.
 
@@ -56,10 +55,6 @@ It keeps its own data, so it can run beside the real one.
 Usual Bot talks to your Hermes gateway's own web listener, the one Hermes calls the **Webapp**
 (port 9120 by default). Chats there run on the gateway itself, the same process behind the CLI,
 the official desktop app and messaging, so routines and other Bots can post into your Bot Chats.
-
-Usual Bot can also connect to the older **Hermes dashboard** (`hermes dashboard`, port 9119). It
-works, but the dashboard holds your Bot Chats itself, so routine results and messages from other
-Bots can't reach them while you're connected. The app says so in its connection status.
 
 ### Turn on the Webapp
 
@@ -135,19 +130,18 @@ curl https://hermes.example.com/api/status
 curl http://100.101.102.103:9120/api/status
 ```
 
-Look for `"auth_required": true` and `"native_pkce"` in `auth_flows`. `native_pkce` is the browser
-sign-in for apps that Usual Bot uses. If it's missing, update Hermes on the gateway.
+Look for `"auth_required": true` and `"native_pkce"` in `auth_flows`. `native_pkce` is the sign-in
+for apps that Usual Bot uses. If it's missing, update Hermes on the gateway.
 
 ## 3. Sign in
 
 Usual Bot opens on **Welcome**, which asks how you're starting:
 
-- **I use Hermes** goes to **Find your Hermes** below.
-- **I'm moving from another bot** opens **Where are you coming from?** Its first step connects your
-  Hermes, or gets it, and the rest follows once you're signed in.
+- **I use Hermes** asks for your gateway's address, below.
+- **I'm moving from another bot** asks for it too. Once you're signed in, **Where are you coming from?** opens.
 - **I'm new to this** helps you get Hermes. On the Mac, **Get Hermes** links to Hermes's download
-  and waits: once you turn on **Web Access** in Hermes (Settings › Web Access › Start), it signs in
-  by itself. **Copy Install Command for Terminal** is there too. On iPhone, Hermes runs on a
+  and waits: once you turn on **Web Access** in Hermes (Settings › Web Access › Start), its sign-in
+  opens by itself. **Copy Install Command for Terminal** is there too. On iPhone, Hermes runs on a
   computer: send yourself the Mac app's link and scan its code, paste a Hermes Cloud machine's
   address from [Nous Portal](https://portal.nousresearch.com/), or follow Hermes's
   [installation guide](https://hermes-agent.nousresearch.com/docs/getting-started/installation)
@@ -159,36 +153,32 @@ On the Mac, Welcome first asks this Mac's Hermes (`127.0.0.1`, ports 9120 then 9
 status. If it answers and offers sign-in, **Hermes is on this Mac** shows on top with **Connect**.
 If it answers without sign-in, the card says to turn on Web Access. Nothing is sent but that request.
 
-1. Choose **I use Hermes**. **Find your Hermes** offers three ways to it:
-   - **Pick it.** On iPhone with **Built-in Tailscale** on (the switch is in the list until it is),
-     the app asks each online machine on your tailnet whether Hermes answers, on ports 9120 and
-     9119 and at its `https://<machine>.<tailnet>.ts.net` name, and lists those that do with their
-     Hermes version. On the Mac, **This Mac** shows when Hermes answers at `127.0.0.1`; the Mac
-     can't read Tailscale's machine list. Tap **Connect**. A machine whose Hermes has no sign-in
-     says to turn on Web Access in Hermes, and one without the browser sign-in for apps says to
-     update Hermes.
-   - **Scan it** (iPhone). Tap **Scan Code** and point it at the code the Mac shows in **Usual Bot ›
-     Add iPhone** (see below).
+1. Choose **I use Hermes** and say where your gateway is:
    - **Type it.** The port is part of the address, for example `100.101.102.103:9120` or
      `https://hermes.example.com`. Without a scheme, private and tailnet addresses use `http` and
-     everything else `https`. Then **Sign In with Browser**.
-2. Usual Bot checks the gateway and opens its sign-in page: on the Mac in your default browser, so
-   saved passwords and existing sign-ins carry over; on iPhone in a sign-in sheet. Sign in there as
-   you would in the official app.
-3. The page hands the sign-in back to the app, and your Bots appear as contacts. On the Mac,
-   switch back to Usual Bot; the browser tab says you can close it.
+     everything else `https`. Then **Continue**.
+   - **Scan it.** Tap **Scan Code** and point it at the code the Mac shows in **Usual Bot ›
+     Add iPhone** (see below).
+   - **This Mac** (Mac). When Hermes answers at `127.0.0.1`, it's at the top with **Connect**.
+
+   To reach your tailnet from an iPhone with the Tailscale app off, turn on **Built-in Tailscale** here first.
+2. Sign in, the way your gateway asks:
+   - **A username and password** go straight into the app.
+   - **Another provider** has a **Sign in with …** button, which opens the gateway's own page. On the iPhone it opens
+     in the app and hands the sign-in back by itself. On the Mac it opens in your browser and ends on a
+     `http://127.0.0.1` address that doesn't load, which is expected: copy that whole address, paste it into Usual Bot
+     within two minutes and choose **Finish signing in**. Google works that way on the iPhone too, through Safari.
+3. Your Bots appear as contacts.
 
 The app keeps your sign-in on this device, in the iPhone's Keychain or sealed with a key in the Mac's, and
 refreshes it as it goes, so you won't sign in again unless the gateway ends your session.
 
 **Add your iPhone from the Mac.** Once the Mac is signed in, choose **Usual Bot › Add iPhone**
-(or **Settings › Gateway › Add iPhone**). It shows the gateway's setup code and two checks:
-whether an iPhone can reach the address at all (not when it's `127.0.0.1` or `localhost`: turn on
-Web Access in Hermes and sign in on the Mac with an address other devices can reach), and whether
-Hermes has sign-in on. On the iPhone, tap **Scan Code** on Welcome or Find your Hermes (or in Add Gateway), or
-point the Camera app at the code. On the Mac, **Read Code from Picture** or **Paste Picture** on
-Find your Hermes reads a code from a screenshot or photo, and you can drop the picture there or on Welcome too.
-The code holds only the gateway's address and its name, never your sign-in, so the app asks "Add
+(or **Settings › Gateway › Add iPhone**). It shows the gateway's setup code, and says so when the address
+answers only on this Mac (`127.0.0.1` or `localhost`): then sign in on the Mac with an address other devices
+can reach. On the iPhone, tap **Scan Code** when Usual Bot asks for a gateway, or point the Camera app at the
+code. **Scan Code** on another Mac reads it too, with its camera or, with **Read Code from Picture**, from a
+screenshot. The code holds only the gateway's address and its name, never your sign-in, so the app asks "Add
 hermes.example.com?" and you sign in as above. A code with plain `http` to a public address is
 refused, as when you type it; one with `http` on your home network says others there could read
 what you send.
@@ -198,11 +188,6 @@ other from the connection status at the bottom of the sidebar (**Add Gateway**),
 **Settings › Add Gateway**; Cancel goes back to the one you were using. Switch from the same places.
 The gateway you leave disconnects, but keeps its sign-in, its chats on this device and, with the
 push plugin, its notifications. Signing out signs out of the gateway in use only.
-
-**Moving from the dashboard to the Webapp.** The Webapp has its own address, so sign out of the
-dashboard in Usual Bot and sign in again with the Webapp's address. Your Bots and chats are the same
-on both. If you use push notifications, update the [Usual Bot plugin](../../Integrations/usual-bot/README.md#install)
-from **Plugins** on the Mac: older versions don't notify you when a Bot on the Webapp needs you.
 
 ## What's next
 

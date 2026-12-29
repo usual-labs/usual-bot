@@ -1,8 +1,8 @@
 /**
  * The app once a gateway is signed in.
  *
- * A wide page is the Mac's window: the sidebar, the chat, and the profile or room's details beside
- * it. Narrower than 700 px it's the iPhone app: the list, then a chat on its own with Back. The
+ * A wide page has the sidebar, the chat, and the profile or room's details beside it. Narrower than
+ * 700 px (a small window, or a zoomed one) it's the list, then a chat on its own with Back. The
  * address says which chat is open (`routes.ts`); this file draws it and owns the keys.
  */
 import { useChatPreferences } from '@/features/settings/chatPreferences'
@@ -56,7 +56,7 @@ import './shell.css'
 
 const noNumbers = new Map<string, number>()
 
-/** What shows under Settings: the page it was opened from, as the Mac's chat stays behind its Settings window. */
+/** What shows under Settings: the page it was opened from. */
 function underneath(route: ShellRoute, state: unknown): ShellRoute {
   if (route.kind !== 'settings') return route
   const from = (state as { from?: string } | null)?.from

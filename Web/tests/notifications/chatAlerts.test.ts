@@ -6,18 +6,12 @@ import { fakeHTTP } from '../model/fakes'
 
 const local = (year: number, month: number, day: number, hour = 0, minute = 0) => new Date(year, month - 1, day, hour, minute).getTime()
 
-function memory(legacy: string[] = []): AlertRuleStore & { kept: Map<string, unknown> } {
+function memory(): AlertRuleStore & { kept: Map<string, unknown> } {
   const kept = new Map<string, unknown>()
-  let old = legacy
   return {
     kept,
     load: (id) => (kept.get(id) as ReturnType<AlertRuleStore['load']>) ?? null,
-    save: (id, stored) => (stored ? kept.set(id, structuredClone(stored)) : kept.delete(id)),
-    takeLegacyMutes: () => {
-      const taken = old
-      old = []
-      return taken
-    }
+    save: (id, stored) => (stored ? kept.set(id, structuredClone(stored)) : kept.delete(id))
   }
 }
 
@@ -90,16 +84,5 @@ describe('where the rules are kept', () => {
     expect(again.alerts('scribe').level).toBe('needs_you')
     rules.stop()
     again.stop()
-  })
-
-  it('takes in the old per-browser mute list, and moves it to a gateway that keeps rules', async () => {
-    const http = fakeHTTP({ 'PUT /api/plugins/usual-bot/alerts/forge': (body) => body })
-    const rules = new ChatAlertRules(() => http, () => '/api/plugins/usual-bot', memory(['forge']))
-    rules.load('gw')
-    expect(rules.alerts('forge')).toEqual({ level: 'all', muted: true })
-    rules.heard(new Map())
-    await Promise.resolve()
-    expect(http.calls).toEqual(['PUT /api/plugins/usual-bot/alerts/forge'])
-    rules.stop()
   })
 })

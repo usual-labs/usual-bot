@@ -76,7 +76,6 @@
   --background: var(--pane);
   --foreground: var(--ink);
   --card: var(--surface);
-  --card-foreground: var(--ink);
   --popover: var(--floating);
   --popover-foreground: var(--ink);
   --primary: #111111;
@@ -91,19 +90,10 @@
   --border: #e6e6e6;
   --input: #e6e6e6;
   --ring: var(--new-line);
-  --sidebar: var(--window);
-  --sidebar-foreground: var(--ink);
-  --sidebar-accent: var(--selection);
-  --sidebar-accent-foreground: var(--ink);
-  --sidebar-border: var(--border);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-ring: var(--ring);
 
   /* Rows and highlights 12, bubbles 18, cards 20. */
   --radius: 12px;
   --radius-bubble: 18px;
-  --radius-bubble-joined: 6px;
   --radius-card: 20px;
   --bubble-max: 560px;
   --column-max: 768px;
@@ -161,7 +151,6 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
@@ -176,14 +165,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-ring: var(--sidebar-ring);
   --color-window: var(--window);
   --color-pane: var(--pane);
   --color-bubble: var(--bubble);
@@ -210,12 +191,8 @@
   --color-tray-grey: var(--tray-grey);
   --color-merged: var(--merged);
   --color-update-dot: var(--update-dot);
-  --color-found-fill: var(--found-fill);
   --color-found-border: var(--found-border);
   --color-open-link: var(--open-link);
-  --color-usage-reused: var(--usage-reused);
-  --color-usage-fresh: var(--usage-fresh);
-  --color-usage-written: var(--usage-written);
   --color-scrim: var(--scrim);
   --color-on-color: var(--on-color);
   --color-artwork-fill: var(--artwork-fill);

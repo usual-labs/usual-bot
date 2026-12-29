@@ -1,5 +1,5 @@
 /**
- * The Bot's voice faster or slower at the same pitch, where the Mac's call uses AVAudioUnitTimePitch.
+ * The Bot's voice faster or slower at the same pitch.
  * WSOLA: short overlapping pieces of the sound are laid closer together or further apart, each slid a
  * little to where it fits what came before.
  */

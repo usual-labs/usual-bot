@@ -1,8 +1,8 @@
 /**
  * The conversation's message actions call it; the box shows what it holds.
  *
- * Quotes live in the chat's draft (`DraftEntry.quotes`), as on the Mac, so they wait with its text.
- * Files don't: they go when you leave the chat, as the Mac's do.
+ * Quotes live in the chat's draft (`DraftEntry.quotes`), so they wait with its text.
+ * Files don't: they go when you leave the chat.
  */
 import { announce } from '@/components/announce'
 import type { AttachmentIntake } from '@/features/composer/attachments'
@@ -176,7 +176,7 @@ export class ComposerState extends Observable {
     this.changed()
   }
 
-  /** Leaving the chat: its files and any edit go, as the Mac's box lets them go when the chat changes. */
+  /** Leaving the chat: its files and any edit go. */
   reset() {
     if (this.editing === null && this.attachments.length === 0 && this.rewind === null && this.editText === '' && this.notice === null && this.replying === null) return
     this.editing = null

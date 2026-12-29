@@ -1,6 +1,5 @@
 /**
- * The one-sentence question the Mac's `confirmationDialog` asks before Install, Update, Restart
- * and Start: a title, what it does, and the verb. Cancel is always there.
+ * The one-sentence question asked before Update, Restart and Start: a title, what it does, and the verb. Cancel is always there.
  */
 import type { ReactNode } from 'react'
 import {

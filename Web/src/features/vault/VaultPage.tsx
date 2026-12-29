@@ -2,7 +2,7 @@
  * What the Bot can sign in with. Saved items as metadata, and the password managers on the gateway's
  * machine. Secrets go in here but never come back out.
  *
- * Registered as the profile's Vault page, after Apps, as the Mac lists it.
+ * Registered as the profile's Vault page, after Apps.
  */
 import { CreditCard, KeyRound, MapPin, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'

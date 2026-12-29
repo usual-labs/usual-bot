@@ -173,7 +173,8 @@ export class TestThread extends ChatThread {
   }
 
   summarize(summary: Partial<SidebarSummary>) {
-    this.summaryChanged({ ...emptySummary, ...summary })
+    this.sidebar = { ...emptySummary, ...summary }
+    this.sidebarChanged()
   }
 }
 

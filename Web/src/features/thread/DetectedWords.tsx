@@ -1,7 +1,6 @@
 /**
  * A date, a street address, a phone number or a file path in a message, underlined quietly in the text's
- * own colour so a reply full of dates doesn't read as a page of links. A click or tap shows what it can do,
- * as the Mac's menu and the iPhone's sheet do.
+ * own colour so a reply full of dates doesn't read as a page of links. A click or tap shows what it can do.
  */
 import { CalendarPlus, Copy, FileText, MapPin, Phone } from 'lucide-react'
 import { type ComponentProps, type ReactNode, useContext, useRef, useState } from 'react'

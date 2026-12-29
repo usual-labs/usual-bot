@@ -43,7 +43,7 @@ fresh() {
     repo="$work/repo-$1"
     pr=0
     export PULLS="$repo.pulls"
-    mkdir -p "$repo/scripts" "$repo/Config" "$PULLS"
+    mkdir -p "$repo/scripts" "$PULLS"
     cp "$here/version.sh" "$here/changelog.sh" "$repo/scripts/"
     git -C "$repo" init -q -b main
     printf '# Changelog\n\nIntro.\n\n## 0.7.0 - 2026-12-12\n\n- Old.\n' > "$repo/CHANGELOG.md"
@@ -64,15 +64,8 @@ merge() {
     git -C "$repo" commit -q --allow-empty -m "Change $pr (#$pr)"
 }
 
-# Sets MARKETING_VERSION, as main did until uploads were versioned by tag.
-marketing() {
-    printf 'MARKETING_VERSION = %s\n' "$1" > "$repo/Config/Shared.xcconfig"
-    git -C "$repo" add Config/Shared.xcconfig
-    git -C "$repo" commit -q -m "Start $1"
-}
-
-# Tags HEAD as an upload, as a release does.
-upload() { (cd "$repo" && scripts/version.sh --tag "$1" "${2:-202612180000}" > /dev/null); }
+# Tags HEAD as a release does.
+release() { git -C "$repo" tag -a "v$1" -m "Usual Bot $1 (202612180000)"; }
 
 expect() {
     name=$1 want=$2
@@ -92,33 +85,8 @@ outcome() {
     if out=$(cd "$repo" && scripts/version.sh 2> "$work/err"); then echo "$out"; else echo "exit $? $(tail -n 1 "$work/err")"; fi
 }
 
-# Today's tags: v0.7.0, then uploads of 0.8.0 tagged only testflight/<build>.
-legacy() {
-    fresh "$1"
-    marketing 0.7.0
-    git -C "$repo" tag v0.7.0
-    merge added
-    marketing 0.8.0
-    git -C "$repo" tag testflight/202612121413
-    merge added
-    git -C "$repo" tag testflight/202612172230
-}
-
-legacy first-fixed
-merge fixed
-expect "first run after the 0.8.0 uploads, a fix: 0.8.1" 0.8.1 next
-expect "the last upload is the newest testflight tag" "$(git -C "$repo" rev-parse testflight/202612172230)" \
-    sh -c "cd '$repo' && scripts/version.sh --last"
-
-legacy first-added
-merge added
-expect "first run after the 0.8.0 uploads, a feature: 0.9.0" 0.9.0 next
-
-legacy first-nothing
-expect "first run with nothing new since the last 0.8.0 upload: still above 0.8.0" 0.8.1 next
-
 fresh added
-upload 0.8.3
+release 0.8.3
 merge fixed
 merge added
 merge changed
@@ -127,7 +95,7 @@ expect "says which pull request made it a minor" "Usual Bot 0.9.0 is the next mi
     sh -c "cd '$repo' && scripts/version.sh 2>&1 >/dev/null | tail -n 1"
 
 fresh fixed
-upload 0.8.3
+release 0.8.3
 merge fixed
 merge changed
 expect "Changed and Fixed only: next patch" 0.8.4 next
@@ -135,12 +103,12 @@ expect "says it's fixes only" "Usual Bot 0.8.4 is the next patch version: fixes 
     sh -c "cd '$repo' && scripts/version.sh 2>&1 >/dev/null | tail -n 1"
 
 fresh none
-upload 0.8.3
+release 0.8.3
 merge none
 expect "no entries, as Dependabot's: next patch" 0.8.4 next
 
 fresh override
-upload 0.8.3
+release 0.8.3
 merge fixed
 expect "VERSION_BUMP=minor over a fix" 0.9.0 env VERSION_BUMP=minor sh -c "cd '$repo' && scripts/version.sh"
 expect "VERSION_BUMP=major" 1.0.0 env VERSION_BUMP=major sh -c "cd '$repo' && scripts/version.sh"
@@ -148,18 +116,16 @@ expect "VERSION_BUMP=patch is refused" "exit 2 VERSION_BUMP is minor or major, n
     env VERSION_BUMP=patch sh -c "cd '$repo' && scripts/version.sh"
 
 fresh same-day
-upload 0.8.3 202612180130
+release 0.8.3
 merge fixed
-upload 0.8.4 202612180915
+release 0.8.4
+last=$(git -C "$repo" rev-parse HEAD)
 merge fixed
-expect "two uploads on one day: the second's tag counts" 0.8.5 next
-expect "--tag puts the build in the tag's message" "Usual Bot 0.8.4 (202612180915)" \
-    git -C "$repo" tag -l --format='%(contents:subject)' v0.8.4
-expect "--tag refuses a version that isn't X.Y.Z" "exit 2 0.9 isn't X.Y.Z." \
-    sh -c "cd '$repo' && scripts/version.sh --tag 0.9 202612181000"
+expect "two releases on one day: the second's tag counts" 0.8.5 next
+expect "--last is the newest release's commit" "$last" sh -c "cd '$repo' && scripts/version.sh --last"
 
 fresh odd-tags
-upload 0.8.3
+release 0.8.3
 merge fixed
 git -C "$repo" tag v0.9
 git -C "$repo" tag v1.0.0-beta
@@ -168,27 +134,27 @@ git -C "$repo" tag vnext
 expect "tags that aren't X.Y.Z are ignored" 0.8.4 next
 
 fresh taken
-upload 0.8.3
+release 0.8.3
 git -C "$repo" branch other
 merge fixed
 git -C "$repo" checkout -q other
 merge fixed
-upload 0.8.4
+release 0.8.4
 git -C "$repo" checkout -q main
 expect "a version tagged on another line is refused" \
-    "exit 1 v0.8.4 is already a tag, on a commit HEAD doesn't reach. Upload from that line, or set VERSION_BUMP." next
+    "exit 1 v0.8.4 is already a tag, on a commit HEAD doesn't reach. Release from that line, or set VERSION_BUMP." next
 
 fresh gh-fails
-upload 0.8.3
+release 0.8.3
 merge added
 export GH_FAIL=1
 expect "gh failing stops it, with no version" \
-    "exit 1 Couldn't read the pull requests' changelog entries, so no version was worked out and nothing was built or uploaded." \
+    "exit 1 Couldn't read the pull requests' changelog entries, so no version was worked out and nothing was released." \
     outcome
 unset GH_FAIL
 
 fresh issue-number
-upload 0.8.3
+release 0.8.3
 echo 7 > "$PULLS/issues"
 git -C "$repo" commit -q --allow-empty -m "Fix the thing from an issue (#7)"
 merge fixed
@@ -197,21 +163,24 @@ expect "and changelog.sh names it" "  Fix the thing from an issue (#7) (#7 is an
     sh -c "cd '$repo' && scripts/changelog.sh 2>&1 >/dev/null | tail -n 1"
 
 fresh no-such-number
-upload 0.8.3
+release 0.8.3
 git -C "$repo" commit -q --allow-empty -m "Something (#99)"
 expect "a number that's neither stops it" \
-    "exit 1 Couldn't read the pull requests' changelog entries, so no version was worked out and nothing was built or uploaded." \
+    "exit 1 Couldn't read the pull requests' changelog entries, so no version was worked out and nothing was released." \
     outcome
 
 fresh empty
 merge fixed
 expect "no version tag at all" "exit 1 No vX.Y.Z tag is reachable from HEAD, so there's no version to start from." next
 
-legacy file
-merge fixed
-upload 0.8.1
+fresh file
+release 0.7.0
 merge added
-upload 0.9.0
+merge added
+merge fixed
+release 0.8.1
+merge added
+release 0.9.0
 (cd "$repo" && scripts/changelog.sh --file 2> /dev/null)
 expect "--file adds the new versions, newest first, each since the tag before it" \
     "## 0.9.0|### Added|- **Thing 4.** It works.|## 0.8.1|### Added|- **Thing 1.** It works.|- **Thing 2.** It works.|### Fixed|- **Thing 3.** It works.|## 0.7.0" \

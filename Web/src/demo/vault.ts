@@ -1,6 +1,6 @@
 /**
  * Made-up logins, a card and an address for each Work Bot, with Bitwarden on and 1Password not installed.
- * There is no secret behind any of them. Unlike the Mac's sample lists, the demo's take changes in memory,
+ * There is no secret behind any of them. The lists take changes in memory,
  * so adding, editing, removing, locking and switching a manager all show; nothing reaches a gateway.
  */
 import { registerDemo } from '@/demo/registry'
@@ -128,6 +128,6 @@ export function demoVault(profile: string, added: string, filled = true): VaultL
 
 registerDemo((model, { scene, ago }) => {
   const added = new Date(ago(9 * 24 * 60)).toISOString()
-  // Home's Bots start with an empty vault, as the Mac's do.
+  // Home's Bots start with an empty vault.
   gatewayVaults(model).demo = (profile) => demoVault(profile, added, scene === 'work')
 })

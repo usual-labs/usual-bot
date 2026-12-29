@@ -1,5 +1,5 @@
 /**
- * A call through GPT-Live, whose sound a hidden web page has, the one today's app uses (`live-call.html`).
+ * A call through GPT-Live, whose sound a hidden web page has (`live-call.html`).
  * The page never sees the gateway: this asks for the session, hands over what the voice delegates, and
  * gives it the Bot's reply to say.
  */

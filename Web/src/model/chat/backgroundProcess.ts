@@ -67,7 +67,7 @@ export function processTail(output: string): string | null {
   return kept.length === 0 ? null : kept.join('\n')
 }
 
-/** How long it has run, as the Mac abbreviates it: "just started" under a minute, then "4 min" or "1 hr, 12 min". */
+/** How long it has run: "just started" under a minute, then "4 min" or "1 hr, 12 min". */
 export function processRunTime(seconds: number): string {
   if (seconds < 60) return 'just started'
   const minutes = Math.floor(seconds / 60)

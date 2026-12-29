@@ -59,10 +59,7 @@ const replyScript: Step[] = [
     { tool_id: 'demo-2', duration_s: 1.8, result: { output: '  search\n    ✓ falls back when Turbopuffer errors\n    ✓ answers within 300 ms\n\n  2 passing', exit_code: 0 } }
   ],
   [0.1, 'todo.updated', todos('completed', 'completed')],
-  [0.1, 'status.update', { kind: 'compacting' }],
-  [1.2, 'status.update', { kind: 'compacted' }],
-  [0.1, 'thinking.delta', { text: '٩(๑❛ᴗ❛๑)۶ formulating...' }],
-  // The first words wait a moment, so the last mood shows.
+  [1.4, 'thinking.delta', { text: '٩(๑❛ᴗ❛๑)۶ formulating...' }],
   ...[
     'I read the notes and ran the checks. ',
     'Everything you asked about still holds, ',

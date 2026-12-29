@@ -1,7 +1,7 @@
 /**
  * A reply splits into Markdown and what isn't Markdown: `MEDIA:` lines (Hermes's line-level file
  * delivery), `::preview` widgets, and lines that are only a file's path. The Markdown between them
- * goes to Streamdown whole; the Mac's own parser splits it further, which Streamdown does itself.
+ * goes to Streamdown whole on the Mac, and to the iPhone's own renderer.
  */
 import { parseWidgetDirective, isWidgetPage, type WidgetDirective } from '@/model/chat/widgetDirective'
 
@@ -108,8 +108,7 @@ export function filePaths(text: string): string[] {
 }
 
 /**
- * The paths named in a Markdown block's prose, to show under it as the Mac shows them under their
- * paragraph: not in code, and not a link's address or an image's (those show themselves).
+ * The paths named in a Markdown block's prose, to show under it: not in code, and not a link's address or an image's (those show themselves).
  */
 export function namedFiles(markdown: string): string[] {
   const prose = markdown
