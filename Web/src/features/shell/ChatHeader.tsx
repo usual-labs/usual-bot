@@ -85,7 +85,7 @@ const floats = 'border border-border bg-floating shadow-float'
 function FloatingHeader({ gateway, contact, own = false, children }: { gateway: GatewayModel; contact: Contact; own?: boolean; children: ReactNode }) {
   const { splitHeader: split } = useChatPreferences()
   return (
-    // The strip moves the window, so what shows faintly between the pills can't be clicked.
+    // The strip moves the window, so what shows beside the pills can't be clicked.
     <header className={cn('desktop-drag absolute inset-x-0 top-0 z-20 h-(--chat-top) px-5 pt-3', own && 'own-window-header')}>
       <div className={cn('chat-header-column flex h-[52px] items-center justify-between', split ? 'gap-2' : cn('gap-3 rounded-full pr-2 pl-2.5', floats))}>
         {/* As wide as the longest usual line, so it keeps its size as the line under the name changes. */}

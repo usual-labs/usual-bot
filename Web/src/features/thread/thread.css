@@ -43,9 +43,9 @@
 .edge-scrim-top {
   background: linear-gradient(to bottom, var(--pane), transparent);
 }
-/* Under a floating header it covers nearly all of it: a dark message between the pills made them hard to read. */
+/* A floating header needs no fade: the words pass behind its pills, whose edge and shadow set them apart. */
 .chat-under-header .edge-scrim-top {
-  background: linear-gradient(to bottom, var(--pane) 55%, color-mix(in srgb, var(--pane) 85%, transparent) 75%, transparent);
+  display: none;
 }
 .edge-scrim-bottom {
   background: linear-gradient(to top, var(--pane), transparent);
