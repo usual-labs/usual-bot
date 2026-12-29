@@ -17,7 +17,6 @@ import { type ConfigIssue, ConfigProblems, configFixRequest } from '@/model/chec
 import {
   type HermesUpdateCheck,
   type HermesUpdateProgress,
-  type MainModelInfo,
   parseUpdateCheck,
   readProgress,
   type UpdateReceipt,
@@ -56,8 +55,6 @@ export type DemoPluginState = 'missing' | 'main' | 'broken' | 'restart' | 'updat
 export class GatewayCheckup extends Observable {
   /** Whether the checkup has read the gateway since it connected. */
   hasChecked = false
-  /** `null` until read, or when this Hermes doesn't say. */
-  mainModel: MainModelInfo | null = null
   /** `null` until read, or when this Hermes has no update check. */
   update: HermesUpdateCheck | null = null
   updateProgress: HermesUpdateProgress | null = null
@@ -145,14 +142,7 @@ export class GatewayCheckup extends Observable {
     }
     const http = this.model.http
     if (!http || !this.model.onlineLink) return
-    const [model, check] = await Promise.all([
-      within(15_000, http<{ model?: unknown; provider?: unknown }>('/api/model/info?profile=default')).then(
-        (info) => ({ model: typeof info?.model === 'string' ? info.model : null, provider: typeof info?.provider === 'string' ? info.provider : null }),
-        () => null
-      ),
-      within(30_000, http<unknown>(`/api/hermes/update/check${fresh ? '?force=true' : ''}`)).then(parseUpdateCheck, () => null)
-    ])
-    this.mainModel = model
+    const check = await within(30_000, http<unknown>(`/api/hermes/update/check${fresh ? '?force=true' : ''}`)).then(parseUpdateCheck, () => null)
     if (!updateIsRunning(this.updateProgress)) this.update = check
     this.hasChecked = true
     this.changed()
@@ -428,7 +418,6 @@ export class GatewayCheckup extends Observable {
   private showDemo() {
     this.hasChecked = true
     this.showDemoPlugin('missing')
-    this.mainModel = { model: 'Hermes 4', provider: 'nous' }
     this.update = { currentVersion: '0.23.6', sourceVersion: '0.23.7', updateAvailable: true, canApply: true, rollbackTo: null }
     this.plugins.showDemo()
     this.config.showDemo()

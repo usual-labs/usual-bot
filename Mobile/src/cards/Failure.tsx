@@ -8,13 +8,10 @@ import { type FailureAction, failureAction, failureErrorCode, failureHint, failu
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
-import { modelSetup } from '@/model/setup/modelSetup'
 import { Button } from '../Controls'
 import { Quiet } from '../chat/Start'
 import { usePlace } from '../chat/place'
-import { openSheet } from '../kit/pages'
 import { openModels } from '../profile/ModelPage'
-import { modelsPage } from '../settings/ModelsPage'
 import { useTheme } from '../theme'
 import { Card, Side, Words } from './Card'
 
@@ -32,7 +29,6 @@ const symbols: Record<TurnFailure['reason']['kind'], string> = {
 export function Failure({ failure }: { failure: TurnFailure }) {
   const { gateway, thread, contact } = usePlace()
   useModel(thread)
-  const setup = useModel(modelSetup(gateway))
   if (!thread) return null
   if (failure.reason.kind === 'stopped') {
     return (
@@ -45,8 +41,7 @@ export function Failure({ failure }: { failure: TurnFailure }) {
   const title = failureTitle(failure) ?? `${contact.name} couldn’t reply.`
   const page = thread.hermesPage(failure)
   const action = failureAction(failure)
-  const opensModels = action !== null && setsUp(action, contact) && setup.phase.kind !== 'unsupported'
-  const hint = failureHint(failure, page !== null || opensModels)
+  const hint = failureHint(failure, page !== null)
   const code = failureErrorCode(failure)
   return (
     <Card title={title} symbol={symbols[failure.reason.kind]} dismiss={{ label: 'Dismiss', run: () => thread.dismissFailure() }}>
@@ -64,7 +59,7 @@ export function Failure({ failure }: { failure: TurnFailure }) {
           <Button title="Cancel" hint="Doesn’t try again by itself" onPress={() => thread.cancelRetryAtReset()} />
         </Side>
       ) : (
-        action && <Action action={action} thread={thread} contact={contact} gateway={gateway} page={page} opensModels={opensModels} />
+        action && <Action action={action} thread={thread} contact={contact} gateway={gateway} page={page} />
       )}
       {code && <Code code={code} />}
     </Card>
@@ -75,17 +70,13 @@ function CarryOn({ thread, name, prominent = false }: { thread: ChatThread; name
   return <Button title="Carry On" prominent={prominent} disabled={!thread.canSend || thread.state.isRunning} hint={`Asks ${name} to go on from where the reply stopped`} onPress={() => thread.carryOn()} />
 }
 
-/** What's put right where Hermes's models are set up. A sign-in is shared with Bots made here; another Bot's key is its own copy. */
-const setsUp = ({ kind }: FailureAction, contact: Contact) => kind === 'signInAgain' || kind === 'setUpModel' || (kind === 'updateKey' && contact.id === 'default')
 const setUpTitles: Partial<Record<FailureAction['kind'], string>> = { signInAgain: 'Sign In Again', updateKey: 'Update Key', setUpModel: 'Set Up Model' }
 
-function Action({ action, thread, contact, gateway, page, opensModels }: { action: FailureAction; thread: ChatThread; contact: Contact; gateway: GatewayModel; page: string | null; opensModels: boolean }) {
-  // Models are set up whatever state the chat is in.
-  const unavailable = opensModels ? null : thread.failureActionUnavailable
+function Action({ action, thread, contact, gateway, page }: { action: FailureAction; thread: ChatThread; contact: Contact; gateway: GatewayModel; page: string | null }) {
+  const unavailable = thread.failureActionUnavailable
   const disabled = unavailable !== null
   const tryAgain = <Button title="Try Again" prominent disabled={disabled} onPress={() => void thread.tryAgainAfterFailure()} />
   const button = () => {
-    if (opensModels) return <Button title={setUpTitles[action.kind]!} prominent hint="Opens what powers Hermes" onPress={() => openSheet(modelsPage(gateway))} />
     switch (action.kind) {
       case 'switchModel':
         return <Button title="Switch Model" prominent disabled={disabled} hint="Shows the models this chat can use" onPress={() => openModels(gateway, contact.id, thread)} />

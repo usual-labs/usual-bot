@@ -6,6 +6,7 @@
  * an AudioWorklet (`micTap.worklet.js`), which a browser runs only on a secure page, as it does the
  * microphone.
  */
+import { chosenMicrophone } from '@/model/voice/callSettings'
 import { floatToPCM16, levelOf, micDecibels, Resampler, speechRate } from '@/model/voice/pcm16'
 import { MicWatch, NoiseFloor } from '@/model/voice/turnDetector'
 // A file of its own, never inlined: the page's CSP doesn't let a worklet load from a data: URL.
@@ -88,7 +89,7 @@ export class Microphone {
     const unavailable = microphoneUnavailable()
     if (unavailable) throw new MicrophoneProblem(unavailable)
     const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: options.echoCancellation, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+      audio: { ...chosenMicrophone(), echoCancellation: options.echoCancellation, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
     })
     const context = new AudioContext()
     try {
@@ -155,7 +156,7 @@ export class Microphone {
       const track = this.stream.getAudioTracks()[0]
       if (!track || track.readyState === 'ended') {
         const settings = track?.getSettings()
-        this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: settings?.echoCancellation ?? true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
+        this.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...chosenMicrophone(), echoCancellation: settings?.echoCancellation ?? true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
         await this.listen()
       }
     } catch {

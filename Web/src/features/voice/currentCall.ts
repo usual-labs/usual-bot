@@ -4,6 +4,7 @@
  * Kept here rather than in the tray, which React may take away and put back. It ends once, however
  * that comes: End, ⇧⌘H, another chat, five silent minutes, its chat failing or the page going.
  */
+import { setMacBusy } from '@/lib/macBusy'
 import type { Contact } from '@/model/contact'
 import { profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -40,6 +41,7 @@ export class CurrentCall extends Observable {
     this.session = session
     this.contactId = contactId
     this.gatewayId = gateway.id
+    setMacBusy(this, true)
     const thread = gateway.existingThread(contactId)
     this.stops = [
       // The call ended itself: nobody spoke for five minutes.
@@ -70,6 +72,7 @@ export class CurrentCall extends Observable {
     this.session = null
     this.contactId = null
     this.gatewayId = null
+    setMacBusy(this, false)
     this.changed()
   }
 }

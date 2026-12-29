@@ -1,4 +1,4 @@
-/** Settings › Gateway: what it is and what's worth doing there, what powers it, how it's connected, and Sign Out. */
+/** Settings › Gateway: what it is and what's worth doing there, its cloud machines, how it's connected, and Sign Out. Whether it notifies this iPhone is in Notifications. */
 import { useEffect, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import type { GatewaySummary } from '@shared/api'
@@ -7,26 +7,19 @@ import { bringOverRequests } from '@/features/bringOver/BringOverFlow'
 import { reportProblem } from '@/features/report/reportRequests'
 import { connectionStatus } from '@/features/settings/connectionStatus'
 import { summaryLine } from '@/features/settings/gateway/CheckupSections'
-import { usePluginInstall } from '@/features/settings/PluginInstallControl'
 import { gatewayName, signOutNote } from '@/features/sidebar/GatewayStatusButton'
 import { displayAddress } from '@/gateway/errors'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
-import { mainModelLabel } from '@/model/checkup/hermesUpdate'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { notificationChoices } from '@/model/notifications/choices'
 import { useModel } from '@/model/observable'
 import { useActiveGateway, useApp } from '@/model/react'
 import { connectionCode } from '@/model/report/errorCode'
-import { modelSetup } from '@/model/setup/modelSetup'
 import { stopwatch, watch } from '@/model/watch/watch'
 import { confirm } from '../kit/dialogs'
 import { Fact } from '../kit/more'
-import { usePages } from '../kit/pages'
-import { Busy, Group, Note, PageScroll, Row, TextRow, Toggle } from '../kit/rows'
+import { Busy, Group, Note, PageScroll, Row, TextRow } from '../kit/rows'
 import { useTheme } from '../theme'
 import { CloudMachines } from './CloudMachines'
-import { modelsPage } from './ModelsPage'
-import { PluginsPage, useOldPlugin } from './PluginsPage'
 import { WorthDoingRow } from './WorthDoing'
 
 export function GatewayPage() {
@@ -37,8 +30,11 @@ export function GatewayPage() {
   return (
     <PageScroll key={gateway.id}>
       <Checkup gateway={gateway} summary={summary} />
-      <SetUp gateway={gateway} />
       <CloudMachines app={app} />
+      <Group title="Ask Hermes" footer="Your main Bot sets up what Usual Bot has no screen for, and brings Bots over with Hermes’s importer.">
+        <Row label="Ask Hermes" symbol="text.bubble" onPress={() => askHermes()} />
+        <Row label="Bring Over Another Bot" symbol="square.and.arrow.down" onPress={() => bringOverRequests.open()} hint="Brings Bots over from Grok Bot, OpenClaw and others" />
+      </Group>
       <Connection gateway={gateway} summary={summary} />
       <SignOut id={gateway.id} name={gatewayName(summary)} />
     </PageScroll>
@@ -48,13 +44,10 @@ export function GatewayPage() {
 function Checkup({ gateway, summary }: { gateway: GatewayModel; summary: GatewaySummary }) {
   const theme = useTheme()
   const checkup = useModel(gatewayCheckup(gateway))
-  const setup = useModel(modelSetup(gateway))
   const online = checkup.isOnline
   useEffect(() => {
     if (online && !checkup.hasChecked) void checkup.refresh()
   }, [checkup, online])
-  // The Models and keys row says it, where Hermes has that page.
-  const model = setup.phase.kind === 'unsupported' ? mainModelLabel(checkup.mainModel) : null
   const name = gatewayName(summary)
   const line = summaryLine(gateway, summary)
   const isChecked = online && checkup.hasChecked
@@ -74,11 +67,6 @@ function Checkup({ gateway, summary }: { gateway: GatewayModel; summary: Gateway
           <Busy label="Checking Hermes…" />
         </Group>
       )}
-      {isChecked && model && (
-        <Group title="Working">
-          <Row label="Model" value={model} />
-        </Group>
-      )}
       {isChecked && checkup.worthDoing.length > 0 && (
         <Group title="Worth doing">
           {checkup.worthDoing.map((row) => (
@@ -90,45 +78,19 @@ function Checkup({ gateway, summary }: { gateway: GatewayModel; summary: Gateway
   )
 }
 
-function SetUp({ gateway }: { gateway: GatewayModel }) {
-  const { push } = usePages()
-  const setup = useModel(modelSetup(gateway))
-  const plugin = usePluginInstall(gateway, useOldPlugin(gateway))
-  const online = gateway.linkState.kind === 'online'
-  useEffect(() => {
-    if (online) void setup.refresh()
-  }, [setup, online])
-  return (
-    <>
-      <Group title="Set up">
-        {setup.phase.kind !== 'unsupported' && <Row label="Models and Keys" detail={setup.notWorking !== null ? 'Not working' : (setup.summary ?? undefined)} symbol="cpu" opens onPress={() => push(modelsPage(gateway))} hint="Choose what powers Hermes, sign in and add keys" />}
-        <Row label="Plugins" detail={plugin.status?.text} symbol="puzzlepiece" opens onPress={() => push({ title: 'Plugins', name: 'plugins', render: () => <PluginsPage gateway={gateway} /> })} />
-      </Group>
-      <Group footer="Your main Bot sets up what Usual Bot has no screen for.">
-        <Row label="Ask Hermes" symbol="text.bubble" onPress={() => askHermes()} />
-        <Row label="Bring Over Another Bot" symbol="square.and.arrow.down" onPress={() => bringOverRequests.open()} hint="Brings Bots over from Grok Bot, OpenClaw and others" />
-      </Group>
-    </>
-  )
-}
-
 function Connection({ gateway, summary }: { gateway: GatewayModel; summary: GatewaySummary }) {
   const app = useApp()
-  const choices = useModel(notificationChoices)
   const online = gateway.linkState.kind === 'online'
   useEffect(() => {
     if (online) void gateway.loadDetails()
   }, [gateway, online])
   const { details, link } = gateway
-  const notifies = choices.notifies(gateway.id)
   // A Hermes Cloud machine: its passes come from that gateway's Nous sign-in.
   const home = summary.cloudHome ? app.gateways.find(({ id }) => id === summary.cloudHome) : undefined
   const code = link && !gateway.isDemo && gateway.linkState.kind === 'offline' ? connectionCode(link.lastClose ?? null, link.hasNetwork) : null
   return (
-    <Group title="Connection" footer={app.gateways.length > 1 ? 'Its name and notifications are for this iPhone only.' : undefined}>
+    <Group title="Connection" footer={app.gateways.length > 1 ? 'Its name is for this iPhone only.' : undefined}>
       <NameRow summary={summary} />
-      <Toggle label="Notifications" detail={notifies ? undefined : 'This gateway doesn’t notify this iPhone.'} isOn={notifies} onChange={(isOn) => choices.setNotifies(gateway.id, isOn)} />
-      {notifies && app.gateways.length > 1 && gateway.plugin.isInstalled && !gateway.plugin.tagsGateway && <Note>Update the Usual Bot plugin on this gateway so its notifications open the right chat.</Note>}
       <Fact label="Address">{summary.address}</Fact>
       <Fact label="Status">{connectionStatus(gateway)}</Fact>
       {code && <Row label={code} detail="Report a Problem" onPress={() => reportProblem(code)} speech={`Error code ${code}. Report a problem`} hint="Opens a report with this code, for you to read before sending" />}

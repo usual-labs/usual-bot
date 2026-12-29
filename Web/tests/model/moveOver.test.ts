@@ -59,11 +59,11 @@ describe('moving over from the SwiftUI app', () => {
     const files = await sampleFiles()
     const home = 'http://100.101.102.103:9119'
     const access = { default: { readsCalendar: true, addsEvents: false, calendars: ['work'], readsReminders: false, changesReminders: false, contacts: true, location: false } }
-    Object.assign(files.defaults, { [`phoneAccess-${home}`]: JSON.stringify(access), builtInTailscale: true, dictationEngine: 'gateway', 'crashReports.keep': false, chatTextSize: 3 })
+    Object.assign(files.defaults, { [`phoneAccess-${home}`]: JSON.stringify(access), builtInTailscale: true, dictationEngine: 'gateway', 'crashReports.keep': false })
     const { kept, phones } = await moveOver({ ...files, phones: { [home]: JSON.stringify({ id: 'usual-1', token: 'a'.repeat(64) }) } })
     expect(JSON.parse(kept['phoneAccess.made-up-home']!)).toEqual(access)
     expect(phones).toEqual({ 'made-up-home': { id: 'usual-1', token: 'a'.repeat(64) } })
-    expect(kept).toMatchObject({ tailscale: 'on', dictation: 'gateway', 'crash.keep': 'no', chatTextSize: '3' })
+    expect(kept).toMatchObject({ tailscale: 'on', dictation: 'gateway', 'crash.keep': 'no' })
   })
 
   it('says what it can’t bring, and survives files it can’t read', async () => {

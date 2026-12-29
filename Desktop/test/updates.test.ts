@@ -35,7 +35,7 @@ function mac(version: string, found: Found = null) {
     return service.found ? Response.json({ url: 'https://hermes.example.com/app.zip', ...service.found }) : new Response(null, { status: 204 })
   }) as typeof fetch
   const updates = new Updates({ version, feed, installer, settings: { get: () => settings, set: (change) => (settings = { ...settings, ...change }) }, tell: (update) => told.push(update), quitting: () => got.push('quitting'), ask })
-  return { updates, service, got, asked, told: () => told.splice(0).map(({ state }) => state), settings: () => settings }
+  return { updates, service, got, asked, told: () => told.splice(0).map(({ state }) => state), settings: () => settings, change: (change: DesktopSettings) => (settings = { ...settings, ...change }) }
 }
 
 describe('looking for an update', () => {
@@ -104,5 +104,27 @@ describe('looking for an update', () => {
   it('is off in a build that has nowhere to look', async () => {
     const off = new Updates({ version: '0.0.0', feed: { off: 'noFeed' }, installer: { on: () => assert.fail() } as unknown as Installer, settings: { get: () => ({}), set() {} }, tell: () => assert.fail(), quitting() {} })
     assert.deepEqual(await off.look(), { state: 'off', why: 'noFeed' })
+  })
+})
+
+describe('putting an update in while you’re away', () => {
+  const away = { idleMs: 20 * 60_000, inFront: false, busy: false }
+
+  it('waits for 15 minutes away, no window in front and no call on', async () => {
+    const { updates, got } = mac('0.24.0', { name: '0.24.1', notes: '' })
+    assert.equal(updates.installWhileAway(away), false)
+    await updates.look()
+    for (const not of [{ idleMs: 60_000 }, { inFront: true }, { busy: true }]) assert.equal(updates.installWhileAway({ ...away, ...not }), false)
+    assert.equal(got.includes('restarted'), false)
+    assert.equal(updates.installWhileAway(away), true)
+    assert.deepEqual(got.slice(-2), ['quitting', 'restarted'])
+  })
+
+  it('waits for you to quit when Update automatically is off', async () => {
+    const { updates, got, change } = mac('0.24.0', { name: '0.24.1', notes: '' })
+    await updates.look()
+    change({ autoUpdate: false })
+    assert.equal(updates.installWhileAway(away), false)
+    assert.equal(got.includes('restarted'), false)
   })
 })

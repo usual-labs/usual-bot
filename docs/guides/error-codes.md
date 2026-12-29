@@ -34,7 +34,6 @@ Shown where you add a gateway or sign in to one, with **Copy** beside it.
 |---|---|---|
 | `UB-SIGNIN-ADDRESS` | The address is empty or doesn't look like one. | Enter the gateway's address, such as `100.101.102.103:9120` or `https://hermes.example.com`. |
 | `UB-SIGNIN-INSECURE` | Plain `http://` to a public address. | Use `https://`, or reach the gateway over Tailscale. |
-| `UB-SIGNIN-LIMIT` | Usual Bot already keeps two gateways. | Sign out of one first. |
 | `UB-SIGNIN-ENDED` | The saved sign-in expired or was turned down. | Sign in again. |
 | `UB-SIGNIN-FAILED` | The username or password is wrong, or the sign-in in the browser didn't finish. | Try again. After signing in in a browser, copy the whole address it ended on. |
 | `UB-SIGNIN-UNREACHABLE` | Nothing answered at the gateway's address. | As `UB-CONN-UNREACHABLE`. |
@@ -56,6 +55,6 @@ for it are on the card too; the code is only the kind.
 | `UB-REPLY-CREDIT` | The provider says the account is out of credit, or refused the message. | **Add Credit** with the provider, or switch model. |
 | `UB-REPLY-LIMIT` | A rate or usage limit is used up. | Wait for it to reset (the card can try again then), or switch model. |
 | `UB-REPLY-MODEL` | The model can't take this: it's gone, the chat is too long for it, or it refused. | **Switch Model**, or summarise the chat. |
-| `UB-REPLY-NOMODEL` | Hermes has no model it can use: none is set up, or the one named is unknown. | **Set Up Model**: sign in or add a key in Settings › Gateway › Models and keys (on iPhone, Settings › your gateway › Models and Keys). |
+| `UB-REPLY-NOMODEL` | Hermes has no model it can use: none is set up, or the one named is unknown. | **Set Up Model**: set up a model in Hermes (`hermes setup`, or its Webapp), or ask your main Bot to, then **Try Again**. |
 | `UB-REPLY-CUTOFF` | The reply stopped partway. | **Carry On** |
 | `UB-REPLY-OTHER` | Anything else, or a gateway too old to say. | **Try Again**; report it if it keeps happening. |

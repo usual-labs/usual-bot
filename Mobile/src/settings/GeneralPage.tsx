@@ -1,4 +1,4 @@
-/** Settings › General: how the app looks, what chats show, the Bots you've hidden and how a Bot's browser is sent here. */
+/** Settings › General: the view, how the app looks and what chats show. */
 import { useState } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
@@ -6,30 +6,18 @@ import { describeError } from '@/gateway/errors'
 import { showBot } from '@/model/bots/editing'
 import { type Contact, rosterOrder } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
-import { type BrowserPicture, saveBrowserPicture, savedBrowserPicture } from '@/model/screen/botBrowser'
 import { watch } from '@/model/watch/watch'
-import { chatText, textSteps } from '../chat/size'
 import { Text } from '../chat/Words'
 import { BotAvatar } from '../kit/Avatar'
 import { RowButton } from '../kit/more'
-import { usePages } from '../kit/pages'
 import { Foot, Group, Note, PageScroll, Picker, Row, Toggle } from '../kit/rows'
 import { appearance, type Look, setAppearance } from '../phone/appearance'
-import { diagnosticsPage } from './DiagnosticsPage'
-import { storagePage } from './StoragePage'
 
 export function GeneralPage() {
   const gateway = useActiveGateway()
   const preferences = useChatPreferences()
-  const { push } = usePages()
   const [look, setLook] = useState<Look>(appearance)
-  const [picture, setPicture] = useState(savedBrowserPicture)
-  const keep = (next: BrowserPicture) => {
-    saveBrowserPicture(next)
-    setPicture(next)
-  }
   return (
     <PageScroll>
       <Group title="Appearance">
@@ -47,41 +35,14 @@ export function GeneralPage() {
             setLook(next)
           }}
         />
-        <Picker label="Chat text size" value={String(useModel(chatText).step)} options={textSteps.map(({ step, label }) => ({ value: String(step), label }))} onChange={(step) => chatText.choose(Number(step))} />
         <View style={styles.preview}>
           <Text text={'Here’s a reply with **bold text**, a [link](https://github.com/usual-labs/usual-bot), and `code`.'} />
         </View>
       </Group>
       <Group title="Chat">
-        <Toggle label="Show routine results in full" detail="Otherwise each is one line you tap to read." isOn={preferences.showsRoutineResults} onChange={(isOn) => preferences.set('showsRoutineResults', isOn)} />
         <Toggle label="Show posts from X" detail="A link to a post on X shows the post. This iPhone asks X for it, so X sees your address." isOn={preferences.showsXPosts} onChange={(isOn) => preferences.set('showsXPosts', isOn)} />
       </Group>
       {gateway && <HiddenBots key={gateway.id} gateway={gateway} />}
-      <Group title="Watching a Bot’s Browser" footer="Best is several times bigger than Standard. 2× is sharper and uses about four times the data.">
-        <Picker
-          label="Picture quality"
-          value={picture.quality}
-          options={[
-            { value: 'dataSaver', label: 'Data Saver' },
-            { value: 'standard', label: 'Standard' },
-            { value: 'best', label: 'Best' }
-          ]}
-          onChange={(quality) => keep({ ...picture, quality })}
-        />
-        <Picker
-          label="Pixel density"
-          value={picture.density === 2 ? '2' : '1'}
-          options={[
-            { value: '1', label: '1×' },
-            { value: '2', label: '2×' }
-          ]}
-          onChange={(density) => keep({ ...picture, density: density === '2' ? 2 : 1 })}
-        />
-      </Group>
-      <Group>
-        <Row label="Storage" symbol="internaldrive" opens onPress={() => push(storagePage)} />
-        <Row label="Diagnostics" symbol="stethoscope" opens onPress={() => push(diagnosticsPage)} />
-      </Group>
     </PageScroll>
   )
 }

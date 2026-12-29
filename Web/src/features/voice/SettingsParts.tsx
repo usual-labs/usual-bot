@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils'
 export function SettingsSection({ title, footer, children }: { title: string; footer?: ReactNode; children: ReactNode }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-1.5">
+    // `data-settings-section` is what Settings' search jumps to (`settingsMap.ts` names sections by title).
+    <section aria-labelledby={id} data-settings-section={title} className="settings-section flex scroll-mt-14 flex-col gap-1.5">
       <h3 id={id} className="px-1 text-[13px] font-normal text-secondary-ink">
         {title}
       </h3>

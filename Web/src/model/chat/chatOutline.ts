@@ -44,12 +44,6 @@ export function outlineMarks(items: readonly TranscriptItem[], now = new Date(),
   return marks
 }
 
-/** Enough to see the shape of a chat: more than one day, or a few messages of yours. */
-export function isOutlineWorthShowing(marks: readonly OutlineMark[]): boolean {
-  const days = marks.filter((mark) => mark.kind === 'day').length
-  return days > 1 || marks.length - days > 2
-}
-
 export function outlineSections(marks: readonly OutlineMark[]): OutlineSection[] {
   const sections: OutlineSection[] = []
   for (const mark of marks) {

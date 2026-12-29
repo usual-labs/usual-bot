@@ -3,6 +3,7 @@
  * exchanges the offer and answer, and turns each delegation into a Hermes turn. Every event goes through
  * `liveWire.ts`, in the dialect the session answer named.
  */
+import { chosenMicrophone } from '@/model/voice/callSettings'
 import { decodeServerEvent, encodeClientEvent, parseWireProtocol, type LiveEvent, type LiveProtocol } from '@/model/voice/liveWire'
 
 const appendCharLimit = 1_400
@@ -105,7 +106,7 @@ export class LiveMedia {
       if (peer.connectionState === 'failed' || peer.connectionState === 'disconnected') this.finish('connection_lost')
     })
     peer.addEventListener('iceconnectionstatechange', state)
-    const microphone = await navigator.mediaDevices.getUserMedia({ audio: { autoGainControl: true, echoCancellation: true, noiseSuppression: true } })
+    const microphone = await navigator.mediaDevices.getUserMedia({ audio: { ...chosenMicrophone(), autoGainControl: true, echoCancellation: true, noiseSuppression: true } })
     this.microphone = microphone
     // Hung up while the browser asked for the microphone.
     if (this.finalized || this.hangingUp) {

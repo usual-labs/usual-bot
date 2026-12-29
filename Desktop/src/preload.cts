@@ -66,7 +66,10 @@ const mac: DesktopMac = {
   showChromiumLicences: () => ipcRenderer.send('desktop:chromium-licences'),
   update: () => ipcRenderer.invoke('desktop:update'),
   installUpdate: () => ipcRenderer.send('desktop:update-install'),
-  onUpdate: (handler) => listen('desktop:update', handler)
+  onUpdate: (handler) => listen('desktop:update', handler),
+  choices: () => ipcRenderer.invoke('desktop:choices'),
+  choose: (change) => ipcRenderer.invoke('desktop:choose', change),
+  setBusy: (busy) => ipcRenderer.send('desktop:busy', busy)
 }
 
 const speech: DesktopSpeech = {

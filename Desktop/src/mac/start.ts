@@ -15,6 +15,7 @@ import { talkKeyLabels } from './holdTimer.js'
 import { startAtMac } from './atMac.js'
 import { readLockOwner, startLock } from './lockDesk.js'
 import type { Sealer } from './lockFile.js'
+import { choicesOf } from '../choices.js'
 import { MenuBarItem } from './menuBarItem.js'
 import { QuickKey } from './quickKey.js'
 import { QuickPanel } from './quickPanel.js'
@@ -27,6 +28,8 @@ export interface MacParts {
   openPath: (path: string) => void
   /** What each process takes, in MB, as Activity Monitor says; empty without the helper. */
   footprints: (pids: number[]) => Promise<ReadonlyMap<number, number>>
+  /** Settings › General › Show in menu bar. */
+  showMenuBarItem: (on: boolean) => void
 }
 
 export interface MacOptions {
@@ -109,20 +112,21 @@ export function startMac(options: MacOptions): MacParts {
     windows.reveal()
     windows.mainContents?.send('desktop:command', name)
   }
-  const item = options.quiet
-    ? null
-    : new MenuBarItem({
-        openPath,
-        answer: (answer) => {
-          watch('menubar.answered', { choice: answer.choice })
-          windows.mainContents?.send('desktop:answer', answer)
-        },
-        unlock: () => void lock.unlock(),
-        showPanel: () => panel.show(),
-        showApp: () => void windows.reveal(),
-        showSettings: () => command('settings'),
-        reportProblem: () => command('reportProblem')
-      })
+  const makeItem = () =>
+    new MenuBarItem({
+      openPath,
+      answer: (answer) => {
+        watch('menubar.answered', { choice: answer.choice })
+        windows.mainContents?.send('desktop:answer', answer)
+      },
+      unlock: () => void lock.unlock(),
+      showPanel: () => panel.show(),
+      showApp: () => void windows.reveal(),
+      showSettings: () => command('settings'),
+      reportProblem: () => command('reportProblem')
+    })
+  // The smoke test has none; turned off in Settings, the Dock is the way in.
+  let item: MenuBarItem | null = options.quiet || !choicesOf(settings.get()).menuBar ? null : makeItem()
   const refresh = () => {
     const { key, status } = talk
     const hold = key === null ? null : status === 'watching' ? `Hold ${talkKeyLabels[key]} to Talk` : status === 'needsPermission' ? 'Hold to Talk needs Input Monitoring, in Settings' : null
@@ -153,6 +157,16 @@ export function startMac(options: MacOptions): MacParts {
   return {
     panel,
     openPath,
+    showMenuBarItem(on) {
+      if (options.quiet || on === (item !== null)) return
+      if (on) {
+        item = makeItem()
+        refresh()
+      } else {
+        item?.destroy()
+        item = null
+      }
+    },
     async footprints(pids) {
       const memory = (await helper.ask('memory', { pids }))?.memory ?? []
       return new Map(memory.flatMap((size, index) => (size > 0 ? [[pids[index]!, size] as const] : [])))

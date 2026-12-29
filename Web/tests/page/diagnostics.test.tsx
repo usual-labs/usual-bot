@@ -26,10 +26,10 @@ beforeEach(() => {
   desk.diagnostics = { records: true, bytes: 3_400_000, oldest: Date.now() - 86_400_000 * 1.5, keepsCrashes: true, crashes: [], offer: null }
 })
 
-describe('Settings › General › Diagnostics', () => {
+describe('Settings › Help & About › Diagnostics', () => {
   it('says what’s saved, exports, and deletes once you confirm', async () => {
     desk.diagnostics = { ...desk.diagnostics, crashes: [crash] }
-    const page = await open('/settings/general')
+    const page = await open('/settings/help')
     const words = () => section('Diagnostics').textContent
     expect(words()).toContain('3.4 MB from the last 2 days')
     expect(words()).toContain('Kept for 7 days, 200 MB at most. Crash reports are kept 30 days, 5 at most.')
@@ -92,7 +92,7 @@ describe('after a crash', () => {
 describe('Report a Problem in Usual Bot', () => {
   it('pictures the window first, and shares it only when you include it', async () => {
     desk.snapshot = new Uint8Array([1, 2, 3])
-    const page = await open('/settings/general')
+    const page = await open('/settings/help')
     // The app mounts the form over everything, the connect screen too.
     const root = createRoot(document.body.appendChild(document.createElement('div')))
     await act(async () => root.render(<AppProvider app={page.app}><ReportProblemHost /></AppProvider>))

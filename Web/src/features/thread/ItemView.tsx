@@ -5,7 +5,6 @@ import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { messageParts } from '@/features/composer/quotes'
 import { memberColorClass, memberColorStyle, type MemberColor } from '@/features/rooms/memberColor'
 import { fileKind } from '@/features/files/fileKind'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { refName, splitAttachments, type AttachmentRef } from '@/model/chat/attachment'
 import { callClock, spokenClock } from '@/model/voice/callClock'
 import { type BotExchange, exchangeSummary } from '@/model/chat/botTalk'
@@ -140,7 +139,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
     case 'result':
       return <ResultLine title={content.title} detail={content.detail} />
     case 'routine':
-      return <RoutineLine item={item} name={content.name} output={content.output} readingKey={readingKey} />
+      return <RoutineLine name={content.name} output={content.output} />
     case 'botMessage':
       return <BotMessageLine from={content.from} text={content.text} />
     case 'botAsk':
@@ -279,31 +278,14 @@ function AttachmentTile({ attachment }: { attachment: AttachmentRef }) {
 }
 
 /**
- * A routine's output, posted in its Bot's chat: a message from the Bot with the routine's name over
- * it. A long one shows its start with Show All; one with nothing in it is only its line. Settings ›
- * General can fold them back for a Bot whose routines are noise.
+ * A routine's output, posted in its Bot's chat: one line with the routine's name, which opens to what it said.
+ * They come often, so they stay out of the way of what Bots say to you.
  */
-function RoutineLine({ item, name, output, readingKey }: { item: TranscriptItem; name: string; output: string; readingKey: string }) {
-  const preferences = useChatPreferences()
-  const label = fromRoutine(name)
-  if (!preferences.showsRoutineResults || output === '')
-    return (
-      <FoldedRow icon={Clock} opens={output !== ''} label={label}>
-        <ReportPeek text={output} style="markdown" />
-      </FoldedRow>
-    )
+function RoutineLine({ name, output }: { name: string; output: string }) {
   return (
-    <MessageRow item={item} text={output} author={label} isMine={false} readsAloud readingKey={readingKey}>
-      <div data-found-bubble="" className="flex w-full min-w-0 flex-col gap-1.5 rounded-lg">
-        <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-secondary-ink">
-          <Clock className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="line-clamp-2">{label}</span>
-        </span>
-        <AgentBubble>
-          <ReportPeek text={output} style="markdown" />
-        </AgentBubble>
-      </div>
-    </MessageRow>
+    <FoldedRow icon={Clock} opens={output !== ''} label={fromRoutine(name)}>
+      <ReportPeek text={output} style="markdown" />
+    </FoldedRow>
   )
 }
 

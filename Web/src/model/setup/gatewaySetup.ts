@@ -7,7 +7,6 @@
  * where it's dialled (`server/address.ts`): that refuses plain http on the public internet, and an
  * address with a path, with its own words.
  */
-import { MAX_GATEWAYS } from '@shared/api'
 import type { AppModel } from '@/model/AppModel'
 import { Observable } from '@/model/observable'
 
@@ -90,12 +89,12 @@ export function setupHost(setup: GatewaySetup): string {
   return new URL(setup.address).host
 }
 
-/** Add: sign in to it. Switch: it's here, signed in, not in use. In use. Full: two gateways already. */
-export type SetupChoice = { kind: 'add' } | { kind: 'switchTo'; id: string } | { kind: 'inUse' } | { kind: 'full' }
+/** Add: sign in to it. Switch: it's here, signed in, not in use. In use. */
+export type SetupChoice = { kind: 'add' } | { kind: 'switchTo'; id: string } | { kind: 'inUse' }
 
 const sameAddress = (a: string, b: string) => a.replace(/\/+$/, '').toLowerCase() === b.replace(/\/+$/, '').toLowerCase()
 
-/** What adding `setup` would do here. The server counts every gateway it keeps, signed in or not, against the limit. */
+/** What adding `setup` would do here. */
 export function setupChoice(app: AppModel, setup: GatewaySetup): SetupChoice {
   const saved = app.gateways.find((gateway) => sameAddress(gateway.address, setup.address))
   if (saved) {
@@ -106,7 +105,7 @@ export function setupChoice(app: AppModel, setup: GatewaySetup): SetupChoice {
     // On the connect screen: the gateway Cancel goes back to is still signed in; another signs in again.
     return saved.id === app.returnGatewayId && saved.signedIn ? { kind: 'switchTo', id: saved.id } : { kind: 'add' }
   }
-  return app.gateways.length < MAX_GATEWAYS ? { kind: 'add' } : { kind: 'full' }
+  return { kind: 'add' }
 }
 
 /**

@@ -1,56 +1,53 @@
 /**
- * Preferences for this app; Bot and gateway administration stay in Hermes.
- *
- * A wide page looks like a Mac's Settings window: a tab for each page across the top, each a grouped form.
- * A narrow one is a list: the gateways first (the one in use opens Connection, another switches to it),
- * Usage with them, then the other pages, and About at the end. The shell shows it at `/settings/:tab` over
- * the app, with its close button and Esc. The sidebar's puzzle piece opens the Plugins tab.
+ * Settings. A wide page is the Mac's window: a sidebar of pages grouped by who a change reaches
+ * (`settingsMap.ts`), with Search above them and Ask Hermes below, and the page beside it. A phone
+ * is iPhone's: the gateways first (the one in use opens Gateway, another switches to it), then the
+ * same groups as a list. The shell shows it at `/settings/:tab` over the app, with its close button and Esc.
  */
 import { Tabs as TabsPrimitive } from 'radix-ui'
-import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, Lock, type LucideIcon, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, CircleHelp, Lock, type LucideIcon, MessageSquareText, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { askHermes } from '@/features/askHermes/askHermes'
 import { settingsPath, useIsPhone, useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { gatewayName, linkDotClass, NewsDot } from '@/features/sidebar/GatewayStatusButton'
 import { NotificationSettings } from '@/features/notifications/NotificationSettings'
-import { AboutSection } from '@/features/settings/About'
+import { AppsSettings } from '@/features/settings/AppsSettings'
 import { ConnectionSettings } from '@/features/settings/ConnectionSettings'
 import { connectionStatus } from '@/features/settings/connectionStatus'
 import { GeneralSettings } from '@/features/settings/GeneralSettings'
+import { HelpSettings } from '@/features/settings/HelpSettings'
 import { PrivacySettings } from '@/features/settings/PrivacySettings'
-import { PluginsSettings } from '@/features/settings/PluginsSettings'
+import { SettingsSearchField, SettingsSearchResults, useSectionJump } from '@/features/settings/SettingsSearch'
 import { UsageSettings } from '@/features/usage/UsageSettings'
 import { VoiceSettings } from '@/features/voice/VoiceSettings'
 import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
-import { appLock } from '@/lib/appLock'
+import { desktop } from '@/lib/desktop'
 import { cn } from '@/lib/utils'
 import { useActiveGateway, useApp } from '@/model/react'
+import { type SettingsGroup, type SettingsPage, settingsGroups, settingsPageOf, settingsTitles } from '@/model/settings/settingsMap'
 
-export type SettingsPage = 'general' | 'notifications' | 'voice' | 'privacy' | 'gateway' | 'usage' | 'plugins'
+export type { SettingsPage }
+export { settingsPageOf }
 
-export const settingsPages: Array<{ id: SettingsPage; title: string; icon: LucideIcon }> = [
-  { id: 'general', title: 'General', icon: Settings },
-  { id: 'notifications', title: 'Notifications', icon: Bell },
-  { id: 'voice', title: 'Voice', icon: AudioLines },
-  // The app lock, which only the Mac app has.
-  ...(appLock.state ? [{ id: 'privacy' as const, title: 'Privacy', icon: Lock }] : []),
-  { id: 'gateway', title: 'Gateway', icon: Network },
-  { id: 'usage', title: 'Usage', icon: ChartColumn },
-  { id: 'plugins', title: 'Plugins', icon: Puzzle }
-]
-
-/** The page an address names; anything else is General (or, on a phone, the list). */
-export function settingsPageOf(tab: string | null): SettingsPage | null {
-  // Connection became Gateway: links and bookmarks to the old page land on it.
-  if (tab === 'connection') return 'gateway'
-  return settingsPages.some((page) => page.id === tab) ? (tab as SettingsPage) : null
+const icons: Record<SettingsPage, LucideIcon> = {
+  general: Settings,
+  notifications: Bell,
+  voice: AudioLines,
+  privacy: Lock,
+  gateway: Network,
+  usage: ChartColumn,
+  apps: Puzzle,
+  help: CircleHelp
 }
 
 export function SettingsView() {
   const route = useShellRoute()
   const isPhone = useIsPhone()
   const page = settingsPageOf(route.kind === 'settings' ? route.tab : null)
-  if (isPhone) return page ? <PhonePage page={page} /> : <PhoneList />
+  if (isPhone) {
+    return <div className="thin-scroll h-full overflow-y-auto">{page ? <PhonePage page={page} /> : <PhoneList />}</div>
+  }
   return <SettingsWindow page={page ?? 'general'} />
 }
 
@@ -69,40 +66,118 @@ function content(page: SettingsPage, isPhone: boolean): ReactNode {
     case 'usage':
       // Its own form: a Bot's numbers open inside it.
       return <UsageSettings />
-    case 'plugins':
-      return <PluginsSettings />
+    case 'apps':
+      return <AppsSettings />
+    case 'help':
+      return <HelpSettings />
   }
 }
 
-/** On a wide page: tabs across the top. */
+/** A group's name over its pages, or none. The gateway's group is the gateway in use, with its dot. */
+function GroupLabel({ group }: { group: SettingsGroup }) {
+  const gateway = useActiveGateway()
+  const app = useApp()
+  if (group === 'device') return <span>{desktop ? 'This Mac' : 'This device'}</span>
+  if (group === 'help' || !gateway) return null
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', linkDotClass(gateway.linkState))} />
+      <span className="truncate">{gatewayName(app.activeGateway ?? gateway.summary)}</span>
+    </span>
+  )
+}
+
+/** The Mac's window: the pages down the side, the one chosen beside them. */
 function SettingsWindow({ page }: { page: SettingsPage }) {
   const navigation = useShellNavigation()
-  const worthDoing = useWorthDoingCount(useActiveGateway())
+  const gateway = useActiveGateway()
+  const worthDoing = useWorthDoingCount(gateway)
+  const [query, setQuery] = useState('')
+  const scroller = useRef<HTMLDivElement>(null)
+  const jump = useSectionJump(scroller, page)
+  const [scrolled, setScrolled] = useState(false)
+  // Each page starts at its top, with its big title.
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0 })
+    setScrolled(false)
+  }, [page])
+  const searching = query.trim() !== ''
   return (
-    <TabsPrimitive.Root value={page} onValueChange={(next) => navigation.openSettings(next)} className="flex min-h-full flex-col">
-      {/* Clear of the close button at the top right. */}
-      <div className="sticky top-0 z-[5] flex justify-center border-b border-border bg-window px-14 pt-2.5 pb-1.5">
-        <TabsPrimitive.List aria-label="Settings" className="flex gap-0.5">
-          {settingsPages.map(({ id, title, icon: Icon }) => (
-            <TabsPrimitive.Trigger
-              key={id}
-              value={id}
-              className="flex min-w-[68px] cursor-pointer flex-col items-center gap-0.5 rounded-lg px-2 py-1.5 text-[11.5px] text-secondary-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=active]:bg-selection data-[state=active]:text-ink"
-            >
-              <span className="relative">
-                <Icon aria-hidden="true" className="size-[19px]" strokeWidth={1.75} />
-                {id === 'gateway' && <WorthDoingMark count={worthDoing} className="absolute -top-0.5 -right-1" />}
-              </span>
-              {title}
-            </TabsPrimitive.Trigger>
+    <TabsPrimitive.Root value={page} onValueChange={(next) => navigation.openSettings(next)} orientation="vertical" className="grid h-full grid-cols-[208px_minmax(0,1fr)]">
+      <div className="flex min-h-0 flex-col gap-2 border-r border-border bg-pane px-2 pt-3 pb-2">
+        <SettingsSearchField value={query} onChange={setQuery} />
+        <TabsPrimitive.List aria-label="Settings" className="thin-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {settingsGroups.map(({ group, pages }) => (
+            <div key={group} role="presentation" className="flex flex-col gap-px pb-2">
+              <div role="presentation" className="flex h-6 items-end px-2 pb-0.5 text-[11.5px] text-secondary-ink">
+                <GroupLabel group={group} />
+              </div>
+              {pages.map((id) => {
+                const Icon = icons[id]
+                return (
+                  <TabsPrimitive.Trigger
+                    key={id}
+                    value={id}
+                    onClick={() => setQuery('')}
+                    className="flex h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-left text-[13.5px] text-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=active]:bg-selection data-[state=active]:font-medium"
+                  >
+                    <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+                    <span className="min-w-0 flex-1 truncate">{settingsTitles[id]}</span>
+                    {id === 'gateway' && <WorthDoingMark count={worthDoing} />}
+                  </TabsPrimitive.Trigger>
+                )
+              })}
+            </div>
           ))}
         </TabsPrimitive.List>
+        {gateway && (
+          <button
+            type="button"
+            onClick={() => askHermes()}
+            aria-description="Your main Bot sets up what Usual Bot has no screen for"
+            className="flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-surface text-[13px] text-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <MessageSquareText aria-hidden="true" className="size-3.5" />
+            Ask Hermes
+          </button>
+        )}
       </div>
-      {settingsPages.map(({ id }) => (
-        <TabsPrimitive.Content key={id} value={id} className="mx-auto w-full max-w-[600px] flex-1 px-6 pt-5 pb-8 outline-none">
-          {id === page && (id === 'usage' ? <div className="-mx-4">{content(id, false)}</div> : content(id, false))}
-        </TabsPrimitive.Content>
-      ))}
+      <div className="flex min-h-0 flex-col">
+        {/*
+         * A row of its own above the page, a little taller than the close button: the scroll bar starts
+         * under the button, and the line comes once the big title has scrolled away.
+         */}
+        <div aria-hidden="true" className={cn('flex h-14 shrink-0 items-center justify-center border-b px-14 text-[13.5px] font-medium text-ink transition-colors', scrolled && !searching ? 'border-border' : 'border-transparent text-transparent')}>
+          {searching ? '' : settingsTitles[page]}
+        </div>
+        <div ref={scroller} onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 28)} className="thin-scroll relative min-h-0 flex-1 overflow-y-auto">
+          {searching ? (
+            <div className="mx-auto w-full max-w-[600px] px-6 pb-8">
+              <SettingsSearchResults
+                query={query}
+                onOpen={(result) => {
+                  setQuery('')
+                  jump(result.page, result.section)
+                  navigation.openSettings(result.page)
+                }}
+              />
+            </div>
+          ) : (
+            settingsGroups
+              .flatMap(({ pages }) => pages)
+              .map((id) => (
+                <TabsPrimitive.Content key={id} value={id} className="mx-auto w-full max-w-[600px] px-6 pb-8 outline-none">
+                  {id === page && (
+                    <>
+                      <h2 className="mb-4 text-[20px] font-semibold text-ink">{settingsTitles[id]}</h2>
+                      {id === 'usage' ? <div className="-mx-4">{content(id, false)}</div> : content(id, false)}
+                    </>
+                  )}
+                </TabsPrimitive.Content>
+              ))
+          )}
+        </div>
+      </div>
     </TabsPrimitive.Root>
   )
 }
@@ -151,19 +226,20 @@ function PhoneList() {
             }
           >
             <span className="text-ink">Add Gateway</span>
-            {!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 && <span className="text-[14px] text-secondary-ink">Two gateways at most. Sign out of one first.</span>}
             {app.isDemo && <span className="text-[14px] text-secondary-ink">The demo’s gateways are made up.</span>}
           </PhoneRow>
-          <PageRow page="usage" />
         </PhoneGroup>
-        <PhoneGroup>
-          <PageRow page="general" />
-          <PageRow page="notifications" />
-          <PageRow page="voice" />
-          {appLock.state && <PageRow page="privacy" />}
-          <PageRow page="plugins" />
-        </PhoneGroup>
-        <AboutSection />
+        {settingsGroups.map(({ group, pages }) => {
+          // The gateway in use heads the list already.
+          const shown = pages.filter((id) => id !== 'gateway')
+          return shown.length ? (
+            <PhoneGroup key={group}>
+              {shown.map((id) => (
+                <PageRow key={id} page={id} />
+              ))}
+            </PhoneGroup>
+          ) : null
+        })}
       </div>
     </div>
   )
@@ -175,7 +251,7 @@ type ListState = { from?: string; fromList?: boolean } | null
 function PageRow({ page }: { page: SettingsPage }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { title, icon: Icon } = settingsPages.find((item) => item.id === page)!
+  const Icon = icons[page]
   return (
     <PhoneRow
       onClick={() => navigate(settingsPath(page), { state: { ...(location.state as ListState), fromList: true } })}
@@ -186,7 +262,7 @@ function PageRow({ page }: { page: SettingsPage }) {
       }
       trailing={<ChevronRight aria-hidden="true" className="size-4 text-secondary-ink" />}
     >
-      <span className="text-ink">{title}</span>
+      <span className="text-ink">{settingsTitles[page]}</span>
     </PhoneRow>
   )
 }
@@ -216,13 +292,12 @@ function PhonePage({ page }: { page: SettingsPage }) {
   const navigation = useShellNavigation()
   const navigate = useNavigate()
   const location = useLocation()
-  const { title } = settingsPages.find((item) => item.id === page)!
-  // Opened from somewhere else (a link, the sidebar's puzzle piece): Back shows the list in its place.
+  // Opened from somewhere else (a link, the sidebar's menu): Back shows the list in its place.
   const back = () => ((location.state as ListState)?.fromList ? navigate(-1) : navigation.openSettings(null))
   return (
     <div className="flex min-h-full flex-col bg-window">
       <PhoneHeader
-        title={title}
+        title={settingsTitles[page]}
         back={
           <button
             type="button"

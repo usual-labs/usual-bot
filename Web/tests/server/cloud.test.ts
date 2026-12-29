@@ -91,14 +91,6 @@ describe('adding a Hermes Cloud machine', () => {
     await expect(addCloudMachine(store, session('home'), machine)).rejects.toMatchObject({ code: 'unknown_machine' })
     expect(requests.some((request) => request.url.pathname.endsWith('/token'))).toBe(false)
   })
-
-  it('counts against the two-gateway limit', async () => {
-    await store.update((state) => {
-      state.gateways.push({ id: 'other', name: 'Hermes 2', address: 'http://100.101.102.104:9119' })
-    })
-    home(() => json({ accessToken: 'pass-1', expiresIn: 300 }))
-    await expect(addCloudMachine(store, session('home'), machine)).rejects.toMatchObject({ code: 'too_many' })
-  })
 })
 
 describe('renewing a machine’s pass', () => {

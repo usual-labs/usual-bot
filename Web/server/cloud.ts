@@ -6,7 +6,6 @@
  * a bearer on every route, `ws-ticket` included, so only renewal differs: the home is asked for a
  * new pass with the current one as `rejectedToken`, so the answer is always a new one.
  */
-import { MAX_GATEWAYS } from '../shared/api.js'
 import { normalizeAddress } from './address.js'
 import { GatewayError, type GatewaySession, signInRequired } from './gateway.js'
 import type { SavedGateway, SavedState, Tokens } from './savedState.js'
@@ -107,8 +106,6 @@ export async function addCloudMachine(store: SavedState, home: GatewaySession, r
       again.cloud = { home: home.id, machine: request.machine, account: request.account }
       return again
     }
-    // The machine counts against the limit like any gateway (decisions.md › Gateways).
-    if (state.gateways.length >= MAX_GATEWAYS) return null
     const gateway: SavedGateway = {
       id: crypto.randomUUID(),
       name: request.name.trim() || newGatewayName(state.gateways),
@@ -119,6 +116,5 @@ export async function addCloudMachine(store: SavedState, home: GatewaySession, r
     state.gateways.push(gateway)
     return gateway
   })
-  if (!added) throw new GatewayError(409, 'too_many', `Usual Bot keeps ${MAX_GATEWAYS} gateways at most. Sign out of one to add a machine.`)
   return added
 }

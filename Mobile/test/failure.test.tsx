@@ -26,23 +26,12 @@ const show = async (bot: string, payload: unknown) => {
   )
 }
 
-it('opens where models are signed in, for a sign-in that ended', async () => {
-  await show('forge', auth('oauth'))
-  await fireEvent.press(screen.getByText('Sign In Again'))
-  expect(opened.mock.calls[0]![0].title).toBe('Models and Keys')
-})
-
-it('opens it for a key only where the key is the one Hermes has: another Bot’s is its own copy', async () => {
-  const main = app.active!.contacts.find((contact) => contact.id === 'default')
-  if (main) {
-    await show('default', auth('api_key'))
-    await fireEvent.press(screen.getByText('Update Key'))
-    expect(opened).toHaveBeenCalledTimes(1)
-  }
-  opened.mockClear()
+it('sends a sign-in that ended, or a key, to Hermes’s own settings, with no sheet of ours', async () => {
   jest.spyOn(Linking, 'openURL').mockResolvedValue()
-  await show('forge', auth('api_key'))
-  await fireEvent.press(screen.getByText(/^(Try Again|Update Key)$/))
+  for (const [bot, kind, title] of [['forge', 'oauth', 'Sign In Again'], ['forge', 'api_key', 'Update Key']] as const) {
+    await show(bot, auth(kind))
+    await fireEvent.press(screen.getByText(new RegExp(`^(Try Again|${title})$`)))
+  }
   expect(opened).not.toHaveBeenCalled()
 })
 

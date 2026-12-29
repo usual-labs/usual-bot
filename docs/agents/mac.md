@@ -152,7 +152,7 @@ what a page can't do on a Mac. How to work in it: [Desktop/AGENTS.md](../../Desk
   has focus.
 - **A notification** can answer an approval, a choice of up to a few buttons, or take a typed reply. A
   room's names its speaker in the title. Electron always titles the typed field "Reply".
-- **The log is off until you turn it on** (Settings › General › Diagnostics), crash reports are on until you
+- **The log is off until you turn it on** (Settings › Help & About › Diagnostics), crash reports are on until you
   turn them off, and both stay on the Mac. The log is `~/Library/Logs/Usual Bot/` (`Demo/` for the demo):
   event names, times, counts and codes, never what was said, a Bot's name, an address or a window's
   title; a failure's words go through `safeWords`. A crash report has the log's newest lines, never
@@ -178,6 +178,10 @@ what a page can't do on a Mac. How to work in it: [Desktop/AGENTS.md](../../Desk
 - **Squirrel can't replace an app on a read-only volume:** opened from the disk image, or run by macOS from a place of its
   own because nobody moved the download. The app then offers to move to Applications, at the start and at Check for
   Updates (`place.ts`).
+- **Update automatically restarts the app only while you're away** (`installWhileAway`): 15 minutes with no
+  key or pointer (`powerMonitor`), no Usual Bot window in front, and no call or dictation on, which each window
+  reports (`desktop:busy`, `lib/macBusy.ts`), since a call goes on without a key being pressed. Off, an update
+  goes in when you quit or choose Restart to Update, as before.
 - **A build from a checkout says 0.0.0 and doesn't update itself.**
 - **A download needs a Developer ID certificate**, which only the Apple team's Account Holder can make.
   `scripts/disk-image.mjs` has Apple check the app and the disk image. `syspolicy_check
@@ -249,7 +253,7 @@ written here. **Only macOS can make that folder**: the app isn't sandboxed, so i
   own app uses (streamdown, shiki, cmdk, xterm, noVNC, dnd-kit).
 - **Only part of a long chat is in the page** (`transcriptWindow.ts`): its newest 24 messages, or from the
   first new one, and earlier ones only from Load earlier messages, never by scrolling. So a test goes to
-  an old message before looking for it, and anything that needs the whole chat (Find, the outline)
+  an old message before looking for it, and anything that needs the whole chat (Find)
   reads the model, not the page. The page keeps its own place while text grows (`conversationScroll.ts`,
   with Chromium's scroll anchoring off): a second thing correcting the scroll moves the text under your
   eyes. A `scroll` event comes before that frame's layout, so whatever answers it must allow for rows

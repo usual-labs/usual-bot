@@ -76,7 +76,7 @@ const table = {
   fullScreen: { title: 'Full screen', section: 'Window', ...shown(['⌃⌘F'], ['F11']) },
   markSlowMoment: { title: 'Mark a slow moment', section: 'Help', hint: 'While recording diagnostics', ...command('m', { shift: true }) },
   checkHermes: { title: 'Check Hermes', section: 'Window', ...menuOnly },
-  plugins: { title: 'Plugins', section: 'Window', ...menuOnly },
+  plugins: { title: 'Connect Apps', section: 'Window', ...menuOnly },
   addPhone: { title: 'Add iPhone', section: 'Window', ...menuOnly },
   askHermes: { title: 'Ask Hermes', section: 'Window', ...menuOnly },
   copyChatLink: { title: 'Copy link to chat', section: 'Chat', ...menuOnly },

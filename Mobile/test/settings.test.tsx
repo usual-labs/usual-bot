@@ -9,7 +9,6 @@ import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { isMainBot } from '@/model/contact'
 import { alertsOf } from '@/model/notifications/alertRules'
 import { notificationChoices } from '@/model/notifications/choices'
-import { modelSetup } from '@/model/setup/modelSetup'
 import { allBotsVoice } from '@/model/voice/allBotsVoice'
 import { voicePreferences } from '@/model/voice/callSettings'
 import { watch } from '@/model/watch/watch'
@@ -45,13 +44,13 @@ const agree = () => jest.spyOn(Alert, 'alert').mockImplementation((_title, _mess
 async function open(...words: string[]) {
   await render(<App app={app} />)
   await act(async () => openSettings(() => {}))
-  await screen.findByText('About Usual Bot')
+  await screen.findByText('Help & About')
   for (const word of words) await pressText(word)
 }
 
 it('lists the gateways and its pages', async () => {
   await open()
-  for (const words of ['Leave the Demo', 'Add Gateway', 'Usage', 'General', 'Notifications', 'Voice', 'Privacy', 'Report a Problem']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
+  for (const words of ['Leave the Demo', 'Add Gateway', 'General', 'Notifications', 'Voice', 'Privacy & Security', 'Usage', 'Connect Apps', 'Help & About']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
   for (const gateway of app.gateways) expect(screen.getAllByText(gateway.name).length).toBeGreaterThan(0)
   const other = app.gateways.find((gateway) => gateway.id !== app.active!.id)!
   await pressText(other.name)
@@ -62,7 +61,7 @@ it('shows the gateway, updates its plugin and renames it', async () => {
   await open('Work')
   const checkup = gatewayCheckup(app.active!)
   await waitFor(() => expect(checkup.hasChecked).toBe(true))
-  for (const words of ['Worth doing', 'Models and Keys', 'Plugins', 'Ask Hermes', 'Address', 'Sign Out']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
+  for (const words of ['Worth doing', 'Address', 'Sign Out']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
   const rename = jest.spyOn(app, 'rename')
   await act(async () => fireEvent.changeText(screen.getByLabelText('Name'), 'Office '))
   await act(async () => fireEvent(screen.getByLabelText('Name'), 'blur'))
@@ -80,24 +79,8 @@ it('opens the gateway’s lists of plugin updates and config problems', async ()
   expect(await screen.findByText(rows[0]!.check.name)).toBeTruthy()
 })
 
-it('makes another model the default, and adds a key', async () => {
-  await open('Work', 'Models and Keys')
-  const setup = modelSetup(app.active!)
-  await screen.findByText('In use')
-  agree()
-  const provider = setup.providers.find((row) => row.slug !== setup.current?.provider)!
-  await pick(/^Provider, /, provider.name)
-  await pressText('Make Default')
-  await waitFor(() => expect(setup.current?.provider).toBe(provider.slug))
-  const key = setup.keys!.find((row) => !row.isSet)!
-  await pick(/^Add a key for, /, key.providerName)
-  await act(async () => fireEvent.changeText(screen.getByLabelText(`${key.providerName} API key`), 'sk-made-up'))
-  await pressText('Check and Save')
-  await waitFor(() => expect(setup.keys!.find((row) => row.name === key.name)!.isSet).toBe(true), { timeout: 4_000 })
-})
-
 it('has the plugin', async () => {
-  await open('Work', 'Plugins')
+  await open('Connect Apps')
   expect(await screen.findByText('Usual Bot Plugin')).toBeTruthy()
 })
 
@@ -111,6 +94,26 @@ it('changes the theme and what chats show', async () => {
   await flip('Show posts from X', false)
   expect(chatPreferences.showsXPosts).toBe(false)
   await flip('Show posts from X', true)
+})
+
+it('has the hidden Bots in General', async () => {
+  await open('General')
+  expect((await screen.findAllByText('Hidden Bots')).length).toBeGreaterThan(0)
+})
+
+it('has Ask Hermes and Bring Over on the gateway', async () => {
+  await open('Work')
+  for (const words of ['Ask Hermes', 'Bring Over Another Bot']) expect((await screen.findAllByText(words)).length).toBeGreaterThan(0)
+})
+
+it('lets each gateway notify this iPhone, or not', async () => {
+  await open('Notifications')
+  const other = app.gateways.find((gateway) => gateway.id !== app.active!.id)!
+  expect(screen.getAllByText('Notify me from').length).toBeGreaterThan(0)
+  await flip(other.name, false)
+  expect(notificationChoices.notifies(other.id)).toBe(false)
+  await flip(other.name, true)
+  expect(notificationChoices.notifies(other.id)).toBe(true)
 })
 
 it('keeps the alerts and a chat’s level', async () => {
@@ -175,7 +178,7 @@ it('shows a report with nothing private in it, and copies it', async () => {
 })
 
 it('says how the plugin stands next to this app, and what it does about it by itself', async () => {
-  await open('Work', 'Plugins')
+  await open('Connect Apps')
   const { plugin } = app.active!
   const keep = (keeping: Parameters<typeof plugin.keep>[0]) => act(async () => plugin.keep(keeping))
   await act(async () => plugin.showDemo())
@@ -199,17 +202,17 @@ it('says how the plugin stands next to this app, and what it does about it by it
 it('leaves updating the plugin to the main Bot, with a message in its box for you to send', async () => {
   // The other demo gateway has no main Bot.
   app.switchTo(app.gateways.find((gateway) => gateway.name === 'Home')!.id)
-  await open('Home', 'Plugins')
+  await open('Connect Apps')
   await act(async () => app.active!.plugin.showDemo(true))
   await press('Update the Usual Bot plugin')
   const main = app.active!.contacts.find(isMainBot)!
   expect(app.active!.drafts.text(main.id)).toMatch(/^Update the Usual Bot plugin on the main Bot/)
   // Its chat takes the place of Settings.
-  await waitFor(() => expect(screen.queryByText('About Usual Bot')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('Help & About')).toBeNull())
 })
 
 it('credits what the app is made of, each with its license to read', async () => {
-  await open('Licenses and Credits')
+  await open('Help & About', 'Licenses and Credits')
   expect(screen.getAllByText('react-native').length).toBeGreaterThan(0)
   await pressText('@novnc/novnc')
   await screen.findByText(/Mozilla Public License/)

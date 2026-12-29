@@ -3,7 +3,7 @@
  * an import's Bots arrive. Their routines wait, paused, until you turn them on, and what couldn't come over
  * goes to the main Bot to rebuild.
  */
-import { ArrowLeftRight, CheckCircle2, Clock, Download } from 'lucide-react'
+import { ArrowLeftRight, CheckCircle2, Clock } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,6 @@ import { askHermes } from '@/features/askHermes/askHermes'
 import { BringOverFlow, bringOverRequests } from '@/features/bringOver/BringOverFlow'
 import { BringOverCountRow } from '@/features/bringOver/BringOverParts'
 import { SheetForm } from '@/features/profile/SheetForm'
-import { SettingsSection } from '@/features/settings/parts'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { rebuildLeftBehindMessage } from '@/model/bringOver/bringOverSource'
 import { arrivalNames, type BringOverArrival, bringOverArrival, bringOverStore, finishBringOver, pausedRoutines, turnOnRoutines, welcomeArrivals } from '@/model/bringOver/bringingOver'
@@ -20,23 +19,6 @@ import { mainBot } from '@/model/mainBot'
 import { type Observable, useModel } from '@/model/observable'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { useActiveGateway } from '@/model/react'
-
-/** Settings' row for Bring Over, in a section of its own. */
-export function BringOverSection() {
-  return (
-    <SettingsSection title="Bring Over" footer="Your main Bot brings them over with Hermes’s importer.">
-      <button
-        type="button"
-        onClick={() => bringOverRequests.open()}
-        aria-description="Brings Bots over from Grok Bot, OpenClaw and others"
-        className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 px-3.5 py-2 text-left text-[14px] text-ink outline-none hover:bg-selection focus-visible:bg-selection"
-      >
-        <Download aria-hidden="true" className="size-4 text-secondary-ink" />
-        Bring over another bot
-      </button>
-    </SettingsSection>
-  )
-}
 
 export function BringOverHost() {
   const requests = useModel(bringOverRequests)

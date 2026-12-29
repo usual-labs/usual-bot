@@ -75,7 +75,8 @@ export function ShellOverlays({ route, gatewayId }: { route: ShellRoute; gateway
   if (route.kind === 'settings') {
     return (
       <Overlay title="Settings" closeLabel="Close Settings" onClose={() => navigation.closeSettings()} full={shell.isPhone}>
-        <div className="thin-scroll h-full overflow-y-auto">
+        {/* Settings scrolls its own parts: the Mac's sidebar and page apart, iPhone's list or page. */}
+        <div className="h-full">
           <SettingsView />
         </div>
       </Overlay>

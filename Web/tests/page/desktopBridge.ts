@@ -1,6 +1,6 @@
 /** The Mac app's side of `window.usualBotDesktop`, for a page's test. Import it before anything of the page's: the page reads the bridge as it loads. */
 import type { DesktopDiagnostics, HermesHere } from '@shared/desktop'
-import type { DesktopLock, DesktopQuickKey, DesktopQuickKeyChange, DesktopTalkKey, DesktopTalkStatus, DesktopWindowKind } from '@shared/desktopMac'
+import type { DesktopChoices, DesktopLock, DesktopQuickKey, DesktopQuickKeyChange, DesktopTalkKey, DesktopTalkStatus, DesktopWindowKind } from '@shared/desktopMac'
 import { act } from 'react'
 
 type Handler = (value: never) => void
@@ -23,6 +23,7 @@ export const desk = {
   hermesApp: false,
   hermesHere: null as HermesHere | null,
   extras: { packaged: true, opensAtLogin: false, loginNeedsApproval: false, extensions: [], shared: true },
+  choices: { spellCheck: true, menuBar: true, autoUpdate: true } as DesktopChoices,
   listen,
   async fire(name: string, value?: unknown) {
     await act(async () => handlers.get(name)?.forEach((handler) => handler(value as never)))
@@ -57,6 +58,9 @@ const mac = {
   },
   extras: async () => desk.extras,
   setOpensAtLogin: async (on: boolean) => (desk.extras = { ...desk.extras, opensAtLogin: on }),
+  choices: async () => desk.choices,
+  choose: async (change: Partial<DesktopChoices>) => (did('choose')(change), (desk.choices = { ...desk.choices, ...change })),
+  setBusy: did('busy'),
   lock: {
     get atStart() {
       return desk.lock

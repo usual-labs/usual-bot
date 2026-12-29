@@ -1,6 +1,6 @@
 /**
- * One voice and one speech-to-text for every Bot, the call engine, and the voice this app reads aloud
- * with.
+ * One voice and one speech-to-text for every Bot, the call engine, push to talk, and this device's
+ * microphone and the voice it reads aloud with.
  *
  * A page alone, as in development, has no speech recognizer, so there it has no On-device choice for
  * dictation or calls: both go through the gateway, and the page says so. The Mac app has the Mac's.
@@ -18,7 +18,10 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { DeviceVoicePicker, SpeechLanguagePicker, useMacSpeech } from '@/features/voice/MacSpeechPickers'
+import { PushToTalkSettings } from '@/features/settings/PushToTalkSettings'
+import { useIsPhone } from '@/features/shell/navigation'
 import { SettingsPicker, SettingsRow, SettingsSection } from '@/features/voice/SettingsParts'
+import { desktop } from '@/lib/desktop'
 import { readAloud, stopReadAloud, useReadAloud } from '@/features/voice/readAloud'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
@@ -54,6 +57,8 @@ export function VoiceSettings() {
   const matching = voicesFor(preferences.effectiveLanguage, voices)
   const playing = readingId === sampleId
   const mac = useMacSpeech()
+  const isPhone = useIsPhone()
+  const microphones = useMicrophones()
 
   return (
     <div className="flex flex-col gap-6">
@@ -67,7 +72,18 @@ export function VoiceSettings() {
         {mac && <SpeechLanguagePicker mac={mac} first="Follow System" />}
       </SettingsSection>
 
-      <SettingsSection title="On this Mac" footer={mac ? 'Read Aloud and On-device calls speak with this voice.' : deviceVoiceFooter()}>
+      {/* It needs a keyboard. */}
+      {(desktop || !isPhone) && <PushToTalkSettings />}
+
+      <SettingsSection title="On this Mac" footer={mac ? 'Read Aloud and On-device calls speak with this voice. On-device dictation and calls hear the microphone chosen in System Settings.' : deviceVoiceFooter()}>
+        {microphones.length > 0 && (
+          <SettingsPicker
+            label="Microphone"
+            value={microphones.some((device) => device.deviceId === preferences.microphone) ? preferences.microphone : ''}
+            onChange={(value) => (preferences.microphone = value)}
+            choices={[{ value: '', label: 'System Setting' }, ...microphones.filter((device) => device.deviceId && device.deviceId !== 'default').map((device, index) => ({ value: device.deviceId, label: device.label || `Microphone ${index + 1}` }))]}
+          />
+        )}
         {mac ? (
           <DeviceVoicePicker mac={mac} label="Device voice" />
         ) : (
@@ -97,6 +113,24 @@ export function VoiceSettings() {
       </SettingsSection>
     </div>
   )
+}
+
+/** The microphones, once the page may name them: before the first recording a browser hides their names. */
+function useMicrophones(): MediaDeviceInfo[] {
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
+  useEffect(() => {
+    const media = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined
+    if (!media?.enumerateDevices) return
+    const look = () =>
+      void media.enumerateDevices().then(
+        (all) => setDevices(all.filter((device) => device.kind === 'audioinput' && device.label)),
+        () => undefined
+      )
+    look()
+    media.addEventListener('devicechange', look)
+    return () => media.removeEventListener('devicechange', look)
+  }, [])
+  return devices
 }
 
 function deviceVoiceFooter(): string {

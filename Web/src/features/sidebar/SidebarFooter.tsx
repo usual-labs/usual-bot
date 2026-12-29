@@ -126,8 +126,8 @@ function ConnectionCapsule({ app, gateway }: { app: AppModel; gateway: GatewayMo
                 Library
               </Row>
             </DropdownMenuItem>
-            <DropdownMenuItem className={rowLook} aria-description={needsUpdate ? 'Update available' : undefined} onSelect={() => navigation.openSettings('plugins')}>
-              <Row icon={Puzzle}>Plugins</Row>
+            <DropdownMenuItem className={rowLook} aria-description={needsUpdate ? 'Update available' : undefined} onSelect={() => navigation.openSettings('apps')}>
+              <Row icon={Puzzle}>Connect Apps</Row>
             </DropdownMenuItem>
           </>
         )}

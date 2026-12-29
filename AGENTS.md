@@ -4,7 +4,7 @@ Usual Bot is a Mac app (Electron) and an iPhone app (React Native) over one Type
 
 ## What Usual Bot won't compromise on
 
-- **Easy to start.** A messenger for your Hermes Bots that also gets Hermes working: connecting, models and keys, the plugin and updates. What it has no screen for, it asks the main Bot to do in its chat, and you see the message before it goes.
+- **Easy to start.** A messenger for your Hermes Bots that also gets Hermes working: connecting, the plugin and updates. Models and keys are the main Bot's to set up. What it has no screen for, it asks the main Bot to do in its chat, and you see the message before it goes.
 - **One brain.** What Usual Bot knows and does is written once, in TypeScript (`Web/src/model`), and both apps run it. Screens may differ between them; rules may not. A bug fixed in two places was fixed in the wrong place.
 - **Electron and React Native first, Swift where they fall short.** Swift is for what they can't do, or couldn't do well enough when tried: a call with the iPhone locked, widgets, Siri, a notification's picture. Keep it thin, keep decisions out of it, and write down what fell short.
 - **Steady.** Nothing on screen jumps. Typing and scrolling never wait for the gateway. A message someone wrote is never lost. A reply shows once it's fully written.

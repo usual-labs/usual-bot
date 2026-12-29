@@ -38,6 +38,11 @@ export class MenuBarItem {
     this.tray.on('click', () => watch('menubar.opened'))
   }
 
+  /** Settings › General › Show in menu bar, turned off. */
+  destroy() {
+    this.tray.destroy()
+  }
+
   /** Built again only when something in it changed: an open menu would close. */
   show(state: MenuBarState) {
     const key = JSON.stringify(state)

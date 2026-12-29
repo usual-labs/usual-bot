@@ -263,10 +263,9 @@ Confirm a call against a real gateway before building on it.
   full disk, a certificate). A plan's used-up window arrives as `layer: "billing"` with a billing
   block, so `usage_window` and the rate limits are read before billing. `billing_unverified` (or the
   block's `unverified`) is hedged in the title: Hermes says it can be a content filter.
-- **Sign In Again, Update Key and Set Up Model open Settings › Model** where the gateway has its
-  routes; Update Key only from the main Bot's chat, as keys aren't shared with the others (What
-  powers Hermes). Anywhere else they open the gateway's Webapp in the browser, at
-  `#/settings?tab=providers` or `?tab=keys&key=<env>`. A billing link opens only as `http(s)`: it
+- **Sign In Again and Update Key open the gateway's Webapp in the browser,** at
+  `#/settings?tab=providers` or `?tab=keys&key=<env>`; Set Up Model stands as Try Again. The app has no
+  model setup of its own (What powers Hermes). A billing link opens only as `http(s)`: it
   comes from the gateway.
 - **Try Again takes your message back only when Hermes says it kept it** (`persisted_turn.user_row_id`),
   then sends it the way Edit does. Otherwise it sends it again plainly: an undo there would take the
@@ -525,41 +524,13 @@ read at Hermes `2bd378ed1b`. Both apps draw it with the same page (`Web/shared/w
 - **No per-chat split.** The report has none; `/api/sessions` rows carry lifetime totals per session
   but not by day, so a "by chat" list would disagree with the period. The chat keeps its own meter.
 
-## What powers Hermes (Settings › Model)
+## What powers Hermes
 
-- **It's the main profile's,** through the Webapp's own routes with no `profile`: `/api/model/info`
-  and `/options`, `POST /api/model/set {scope: main}`, `/api/providers/oauth*`, `/api/env`,
-  `/api/providers/validate` and `/api/providers/custom-endpoints`. Hermes copies the model and keys
-  into a profile when it's made (`profile_provision.py`, `mirror_credentials`) and never follows
-  the main one later, so the confirmation says "your main Bot and new Bots". Sign-ins are shared
-  with Bots made here (`share_auth`), keys aren't: the failure card opens the page for Sign In Again
-  from any chat, but for Update Key only from the main Bot's.
-- **A key is checked before it's saved, and never read back.** Validate's "couldn't reach the
-  provider" (`reachable: false`) refuses too, though Hermes would let a client save with a warning,
-  and a Hermes without the check can't take keys here. `/api/env`'s `redacted_value` and a custom
-  endpoint's `api_key_preview` aren't read; `/api/env/reveal` isn't used. To change a key you remove
-  it and add the new one.
-- **Only what the app can finish is listed.** Accounts whose flow is `external` (Anthropic, Claude
-  Code: Hermes refuses an in-app sign-in for them) show only once signed in. A `pkce` sign-in
-  returns to a loopback listener on the Hermes machine, so on another device the page takes the
-  pasted code or address (`/submit`).
-- **Each part hides on its own** when its route answers 404; a 404 from `/api/model/info` hides the
-  row. Adding your own server is left for later (`POST /api/providers/custom-endpoints` and its
-  validate exist).
-- **Not verified against a gateway:** all of it was read from Hermes `main` and run against fakes
-  and the demo only, including the device-code and PKCE sign-ins and Sign Out's
-  `_require_token` with the app's native bearer.
-- **The free model (Hermes 1.0) is offered, never claimed.** Hermes claims Nous's free trial
-  only for its own Desktop app on that computer or a person at `hermes setup`
-  (`welcome_trial._CLAIM_SURFACES`, `on_local_desktop_backend`), so from Usual Bot
-  `free_tier.status` reads `enabled: false` until it's claimed there, and `free_tier.provision`
-  would do nothing: it isn't called. The app shows the free model when `available` is true, sets
-  it as Desktop does (`POST /api/model/set {provider: "nous", model: "nous/welcome"}`), and reads
-  "in use" from `setup.runtime_check.free_tier_route` or the default matching it. A required
-  browser check (`challenge.required`) opens in the device's browser; the app doesn't report
-  `free_tier.challenge_result` because it can't see the page's outcome (Hermes polls the service
-  itself). An optional check is never opened, as in Desktop. The limits line has no number:
-  Hermes gives none. Read in the v1.0.0 source only; not run against a 1.0 gateway.
+- **The app doesn't set up models, accounts or keys.** Models and Keys, the free model and the first-run
+  "How should Hermes reply?" step were removed in the Settings redesign: the developer wants to rethink it,
+  and the main Bot (or Hermes's own Webapp) does it meanwhile. What's left is choosing among the models a
+  gateway already has: the message box's picker, Switch Model on a failed reply, and a Bot's profile.
+  A first run with no model reaches the first Bot's chat, where the reply fails with Set Up Model.
 
 ## Side questions and background tasks
 
@@ -694,6 +665,9 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
 
 - **On-device recognition is `SFSpeechRecognizer`,** not `SpeechAnalyzer`, which needs its language
   assets downloaded first. Open to revisit.
+- **Settings › Voice's Microphone reaches only what the page records** (gateway dictation, Gateway and GPT-Live
+  calls), as a `deviceId` that falls back to the system's when it's gone. On-device dictation and calls on the
+  Mac go through the Swift helper, which hears the system's input; choosing one there isn't done.
 - **Gateway dictation is opt-in.** Settings › Voice holds one dictation choice for every Bot, and
   choosing a Gateway provider writes `stt.provider` to each. On-device stays the default, because
   Gateway sends your voice off the device and may cost money. Choosing On-device or Automatic
@@ -1457,9 +1431,9 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **Matches are marked in the words and in the margin:** a bar beside the message shows which ones match
   while scrolling past. On iPhone a code block gets only the bar. The match Find shows isn't outlined as
   other jumps' messages are (`ChatFinder.outlines`): the outline ran into the bar and said the same twice.
-- **The Mac's rail is in Labs, off by default** (Settings › General › Labs): in a long chat its marks run
-  together into a dark smudge. Labs is where features being tried out go. The iPhone had a Go To sheet
-  instead, taken out as one row too many: Find reaches the same places.
+- **No outline beside a chat.** The Mac's rail was tried in Labs and removed: in a long chat its marks run
+  together into a dark smudge. The iPhone's Go To sheet went too, as one row too many: Find reaches the same
+  places.
 - **⌥↑ and ⌥↓ step through your messages from the last place a jump went,** or from the end. With a draft
   in the message box they stay the box's keys.
 - **A quote finds its original by its words:** the newest earlier message whose letters and digits hold the
@@ -1565,8 +1539,8 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   costs a turn. If the profile's gateway isn't running, it's queued. Verified in the source only.
 - **A posted result shows in full, as a message from the Bot under the routine's name,** with the first lines
   and Show All when it's long. It was a folded line like a background command's, and a user missed days of
-  briefs behind it: for many Bots the routine's output is the main thing they send. **Show routine results in
-  full** (Settings › General, on by default) folds them, for Bots whose routines are noise.
+  briefs behind it: for many Bots the routine's output is the main thing they send. It had a switch to fold
+  them; the developer chose one way for everyone, so a result is now always a folded line that opens in full.
 - **A result the Bot answered with silence counts as unread, with no alert.** Otherwise it arrives with no
   sign at all. A result the Bot did answer is news only through that reply, which notifies as any reply
   does; the plugin stays quiet for routines, so one run never notifies twice.
@@ -1883,11 +1857,11 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **Watch only.** The feed ignores what the app sends.
 - **Text and frames are told apart by their first byte:** the feed's text is always a JSON object (`{`), and
   JPEG and PNG never start with one.
-- **Settings › Plugins on the Mac holds only our plugin,** with its status and at most one button. It restarts
+- **Settings › Connect Apps holds only our plugin,** with its status and at most one button. It restarts
   Hermes on request (hidden once a Hermes answers that it has no restart route). Installing and updating the
   plugin goes to the main Bot, as a message in its box.
 - **No button runs the installer:** Install, Fix and Update put a message in the main Bot's box, in Settings ›
-  Plugins, Needs You and Worth Doing. No sheet in between: you read, change and send it there. The developer: "I don't want to run any command from the app, but I want
+  Connect Apps, Needs You and Worth Doing. No sheet in between: you read, change and send it there. The developer: "I don't want to run any command from the app, but I want
   the agent to run those commands", and "have it through bots as much as we can". When a Bot gets stuck, fix
   the message or the cause. What the app still installs itself: later updates once someone said yes
   (`keepPlugin.ts`, no click and no Bot's turn), and the link for a Bot made or brought over in the app.
@@ -2070,7 +2044,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   each time the phrases refresh. Siri asks which routine instead.
 - **Hidden Bots aren't offered** to Shortcuts or the quick actions, as in Quick Message.
 - **A chosen chat carries its gateway,** as every gateway has a `default` profile. One chosen on the gateway not
-  in use is refused, naming it, and sends nothing; with two gateways the confirmation names the gateway too.
+  in use is refused, naming it, and sends nothing; with more than one gateway the confirmation names the gateway too.
 - **A voice chat asked for by Siri lapses after two minutes:** a chat that couldn't open then mustn't start the
   microphone when you next open it.
 - **Links never send.** `usualbot://chat/<id>?text=` puts the text in the message box after any draft, as sharing
@@ -2154,17 +2128,18 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 
 ## Gateways
 
-- **Two at most, one in use.** Switching was chosen over a merged list: a messenger with one live connection stays
-  small, and the cap keeps battery and connections in check on iPhone. The one you leave disconnects fully; its
+- **As many as you like, one in use.** Switching was chosen over a merged list: a messenger with one live
+  connection stays small, and battery and connections stay in check on iPhone. There was a cap of two; the
+  developer lifted it, as only the one in use is connected. The one you leave disconnects fully; its
   sign-in, cache, drafts and sidebar stay on the device, so switching back shows it at once. Chat IDs stay bare
   (every gateway has `default`), so anything that outlives a switch is kept per gateway.
 - **Notifications say which gateway sent them by an ID the device made.** Each saved gateway has a random ID that
   the device gives the usual-bot plugin with its registration; the plugin seals it into each notification and
   clear, and mixes it into the thread HMAC. A gateway often doesn't know the address you reach it by, and the ID
   reveals nothing. The relay registration, its seal key included, stays one per device. A plugin older than 0.5.0
-  can't tag them, so with two gateways tapping one only opens the app and that gateway's settings ask for the
-  update.
-- **The gateway's name is in a notification's subtitle only while two are saved.**
+  can't tag them, so with more than one gateway tapping one only opens the app and Settings › Notifications asks
+  for the update.
+- **The gateway's name is in a notification's subtitle only while more than one is saved.**
 - **Leaving a gateway tells its plugin no chat is open,** or it would keep treating the last chat as being read and
   never notify about it.
 - **A notification's switch is per gateway, on the device's own list:** off removes the device from that gateway's
@@ -2191,8 +2166,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **Only Add starts a machine, after a confirmation.** Listing reads Hermes's cache (which re-lists Nous, not the
   machines), and the iPhone's background check-in skips a Cloud gateway. A notification's warm-up still connects:
   the machine that sent it is awake.
-- **The machine counts against the two-gateway limit.** The list stays, with Add off and one line saying to sign out
-  of one; there's no exception for Cloud machines.
+- **A machine is a gateway like any other** in the list of gateways.
 
 ## Settings › Gateway (the checkup)
 

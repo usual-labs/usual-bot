@@ -1,5 +1,5 @@
-/** "I'm new", signed in: "What should it help with?", a first Bot in one tap. How Hermes should reply comes first when it has no model that works. */
-import { useEffect, useState } from 'react'
+/** "I'm new", signed in: "What should it help with?", a first Bot in one tap. */
+import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { newBotNote } from '@/features/profile/NewBot'
 import { describeError } from '@/gateway/errors'
@@ -8,7 +8,6 @@ import { createBot, longestBotName, type NewBot } from '@/model/bots/editing'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { botName, botNameProblem } from '@/model/roster/botName'
-import { modelSetup } from '@/model/setup/modelSetup'
 import { stopwatch, watch } from '@/model/watch/watch'
 import { pictureEntries } from '../bots/picture'
 import { Button } from '../Controls'
@@ -17,7 +16,6 @@ import { Menu } from '../kit/Menu'
 import { BarButton, type Page, useBar } from '../kit/pages'
 import { Foot, Group, Note, PageScroll, TextRow } from '../kit/rows'
 import { openChat } from '../navigation'
-import { PowerHermes } from '../settings/FreeModel'
 import { useTheme } from '../theme'
 import { DrawStarter, StarterFace } from './StarterFace'
 
@@ -25,18 +23,8 @@ export const firstBotPage = (gateway: GatewayModel): Page => ({ title: '', name:
 
 function FirstBot({ gateway, close }: { gateway: GatewayModel; close: () => void }) {
   useModel(gateway)
-  const setup = useModel(modelSetup(gateway))
-  const online = gateway.linkState.kind === 'online'
-  useEffect(() => {
-    if (online) void setup.refresh()
-  }, [setup, online])
   useBar({ headerLeft: () => null, headerRight: () => <BarButton title="Not Now" onPress={close} /> })
-  if (!setup.needsModel) return <Starters gateway={gateway} />
-  return (
-    <PageScroll>
-      <PowerHermes gateway={gateway} />
-    </PageScroll>
-  )
+  return <Starters gateway={gateway} />
 }
 
 function Starters({ gateway }: { gateway: GatewayModel }) {

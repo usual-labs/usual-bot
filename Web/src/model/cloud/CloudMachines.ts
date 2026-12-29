@@ -6,7 +6,6 @@
  * you ask. Adding one is our server's (`server/cloud.ts`), which keeps its pass; the page then
  * switches to it as to any gateway signed in just now.
  */
-import { MAX_GATEWAYS } from '@shared/api'
 import { api } from '@/api'
 import { describeError } from '@/gateway/errors'
 import { type GatewayHTTP, GatewayHTTPFailure, gatewayHTTP } from '@/gateway/http'
@@ -87,11 +86,6 @@ export class CloudMachines extends Observable {
     return this.app.returnGatewayId ?? this.app.active?.id ?? null
   }
 
-  /** Room for one more gateway. Add Gateway already left one, so it's counted as in the list. */
-  get canAdd(): boolean {
-    return this.app.gateways.length < MAX_GATEWAYS
-  }
-
   /** The gateway this server keeps for `machine`, if any. */
   savedGateway(machine: CloudMachine) {
     if (!machine.address) return null
@@ -141,10 +135,6 @@ export class CloudMachines extends Observable {
     const saved = this.savedGateway(machine)
     if (saved) {
       if (saved.signedIn) this.app.switchTo(saved.id)
-      return this.changed()
-    }
-    if (!this.canAdd) {
-      this.problem = 'Two gateways at most. Sign out of one to add a machine.'
       return this.changed()
     }
     try {

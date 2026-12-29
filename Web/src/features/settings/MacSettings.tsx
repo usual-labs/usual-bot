@@ -1,23 +1,29 @@
 /**
- * Settings › General's Mac parts, in the Mac app only. Opening at login, and the key that opens Quick
- * Message in any app, which you record by pressing it.
+ * Settings › General's Mac parts, in the Mac app only. Opening at login and the menu bar item, updates,
+ * and the key that opens Quick Message in any app, which you record by pressing it.
  */
-import type { DesktopExtras, DesktopQuickKey, DesktopQuickKeyChange } from '@shared/desktopMac'
+import type { DesktopChoices, DesktopExtras, DesktopQuickKey, DesktopQuickKeyChange } from '@shared/desktopMac'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
 import { Button } from '@/components/ui/button'
-import { SettingsActions, SettingsNote, SettingsRow, SettingsSection, SettingsToggle } from '@/features/settings/parts'
+import { versionText } from '@/features/settings/About'
+import { SettingsActions, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, SettingsValue } from '@/features/settings/parts'
 import { shortcutFrom } from '@/features/settings/shortcutRecorder'
 import { desktopMac } from '@/lib/desktop'
+import { macUpdate } from '@/lib/macUpdate'
 import { cn } from '@/lib/utils'
+import { useModel } from '@/model/observable'
+import { useApp } from '@/model/react'
 
-export function MacSettings() {
-  return (
-    <>
-      <LoginSection />
-      <QuickMessageSection />
-    </>
-  )
+/** The choices the Mac app keeps itself, read once and after each change. `null` outside it. */
+export function useDesktopChoices(): [DesktopChoices | null, (change: Partial<DesktopChoices>) => void] {
+  const [choices, setChoices] = useState<DesktopChoices | null>(null)
+  useEffect(() => void desktopMac?.choices?.().then(setChoices), [])
+  const choose = useCallback((change: Partial<DesktopChoices>) => {
+    setChoices((current) => (current ? { ...current, ...change } : current))
+    void desktopMac?.choose?.(change).then(setChoices)
+  }, [])
+  return [choices, choose]
 }
 
 /** Read again when you come back: it can change in System Settings. */
@@ -29,14 +35,18 @@ function useLook(look: () => void) {
   }, [look])
 }
 
-function LoginSection() {
+export function ThisMacSection() {
   const [extras, setExtras] = useState<DesktopExtras | null>(null)
+  const [choices, choose] = useDesktopChoices()
   useLook(useCallback(() => void desktopMac?.extras().then(setExtras), []))
   if (!extras) return null
   return (
-    <SettingsSection title="Mac" footer="Usual Bot stays in the menu bar after you close its window.">
+    <SettingsSection
+      title="This Mac"
+      footer={choices?.menuBar === false ? 'With its window closed, Usual Bot opens again from the Dock.' : 'Usual Bot stays in the menu bar after you close its window.'}
+    >
       <SettingsToggle
-        label="Launch at login"
+        label="Open at login"
         checked={extras.opensAtLogin || extras.loginNeedsApproval}
         disabled={!extras.packaged}
         onChange={(on) => void desktopMac?.setOpensAtLogin(on).then(setExtras)}
@@ -45,6 +55,51 @@ function LoginSection() {
         <SettingsActions>
           <Button type="button" size="sm" variant="outline" onClick={() => desktopMac?.showLoginItems?.()}>
             Approve in Login Items
+          </Button>
+        </SettingsActions>
+      )}
+      {choices && <SettingsToggle label="Show in menu bar" note="Quick Message, your Bots and what they’re doing." checked={choices.menuBar} onChange={(menuBar) => choose({ menuBar })} />}
+    </SettingsSection>
+  )
+}
+
+function updateLine(update: typeof macUpdate): string {
+  const state = update.state
+  switch (state?.state) {
+    case 'off':
+      return 'Only the app from GitHub Releases updates.'
+    case 'checking':
+      return 'Looking for an update…'
+    case 'downloading':
+      return `Downloading ${state.version}…`
+    case 'failed':
+      return state.words
+    case 'ready':
+      return state.isBack ? `${state.version} is ready to go back to.` : `${state.version} is ready.`
+    default:
+      return 'Up to date.'
+  }
+}
+
+export function UpdatesSection() {
+  const app = useApp()
+  const update = useModel(macUpdate)
+  const [choices, choose] = useDesktopChoices()
+  if (!desktopMac) return null
+  const isOff = update.state?.state === 'off'
+  return (
+    <SettingsSection
+      title="Updates"
+      footer={choices?.autoUpdate === false || isOff ? 'An update goes in when you quit Usual Bot, or when you choose Restart to Update.' : 'An update goes in by itself while you’re away from this Mac and no call is on, or when you quit.'}
+    >
+      <SettingsValue label={`Version ${versionText(app.info.build)}`}>
+        <span className={update.state?.state === 'failed' ? 'text-danger' : undefined}>{updateLine(update)}</span>
+      </SettingsValue>
+      {choices && <SettingsToggle label="Update automatically" checked={choices.autoUpdate && !isOff} disabled={isOff} onChange={(autoUpdate) => choose({ autoUpdate })} />}
+      {update.ready && (
+        <SettingsActions>
+          <Button type="button" size="sm" variant="outline" onClick={update.restart}>
+            Restart to Update
           </Button>
         </SettingsActions>
       )}

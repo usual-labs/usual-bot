@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, safeStorage, session } from 'electron'
 import { stopwatch, watch } from '../../Web/src/model/watch/watch.js'
 import { readBundled } from './bundled.js'
+import { startChoices } from './choices.js'
 import { desktopCookie } from './cookie.js'
 import { startBridge } from './bridge.js'
 import { chromiumOptions, launchFrom } from './env.js'
@@ -140,6 +141,10 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
   startDiagnostics({ ipc, log, settings, windows: () => windows.current })
   const mac = startMac({ windows: all, settings, ipc, bundled, origin: door.origin, preload, lock: { path: join(app.getPath('userData'), 'lock.json'), keychain }, links, quiet: launch.hidden })
   updates.serve(ipc)
+  startChoices(ipc, settings, (choices) => {
+    ownSession.setSpellCheckerEnabled(choices.spellCheck)
+    mac.showMenuBarItem(choices.menuBar)
+  })
   startHandOff(ipc)
   ipc.handle('desktop:zoom', 1, () => all.zoom)
   ipc.on('desktop:zoom-choose', (step) => typeof step === 'number' && all.setZoom(step))

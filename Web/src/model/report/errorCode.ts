@@ -44,8 +44,6 @@ export function signInCode(error: unknown): ErrorCode {
     switch (error.code) {
       case 'bad_address':
         return /https/.test(error.message) ? 'UB-SIGNIN-INSECURE' : 'UB-SIGNIN-ADDRESS'
-      case 'too_many':
-        return 'UB-SIGNIN-LIMIT'
       case 'sign_in_required':
         return 'UB-SIGNIN-ENDED'
       case 'unreachable':

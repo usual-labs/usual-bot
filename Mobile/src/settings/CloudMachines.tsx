@@ -48,9 +48,8 @@ export function CloudMachines({ app, offersSignIn = true }: { app: AppModel; off
     await cloud.add(machine)
     watch('cloud.add_end', { ok: cloud.problem === null })
   }
-  const isFull = !cloud.canAdd && cloud.machines.some((machine) => !cloud.savedGateway(machine))
   return (
-    <Group title="Hermes Cloud" footer={cloud.problem ? <Foot tone="danger">{cloud.problem}</Foot> : isFull ? 'Usual Bot connects to two gateways at most. Sign out of one to add a machine.' : undefined}>
+    <Group title="Hermes Cloud" footer={cloud.problem ? <Foot tone="danger">{cloud.problem}</Foot> : undefined}>
       {cloud.machines.map((machine) => {
         const saved = cloud.savedGateway(machine)
         const isInUse = saved?.id === app.active?.id && app.returnGatewayId === null
@@ -66,7 +65,7 @@ export function CloudMachines({ app, offersSignIn = true }: { app: AppModel; off
               ) : cloud.adding?.id === machine.id ? (
                 <ActivityIndicator accessibilityLabel={machineState(cloud, machine)} />
               ) : (
-                <RowButton title="Add" label={`Add ${machine.name}`} disabled={cloud.adding !== null || !cloud.canAdd || !isOnline} onPress={() => void add(machine)} />
+                <RowButton title="Add" label={`Add ${machine.name}`} disabled={cloud.adding !== null || !isOnline} onPress={() => void add(machine)} />
               )
             }
           />

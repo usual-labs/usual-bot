@@ -16,7 +16,7 @@ export interface PageCommand {
 const commands = {
   settings: { label: 'Settings', accelerator: 'CmdOrCtrl+,' },
   checkHermes: { label: 'Check Hermes' },
-  plugins: { label: 'Plugins' },
+  plugins: { label: 'Connect Apps' },
   addPhone: { label: 'Add iPhone' },
   askHermes: { label: 'Ask Hermes' },
   newBot: { label: 'New Bot', accelerator: 'CmdOrCtrl+N' },

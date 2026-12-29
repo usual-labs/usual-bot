@@ -16,7 +16,6 @@ import { TranscriptWindow, windowPage, windowPress, type WindowRows } from '@/mo
 import { watch } from '@/model/watch/watch'
 import { cn } from '@/lib/utils'
 import { foundAnnouncement } from '@/features/thread/announcements'
-import { ChatRail } from '@/features/thread/ChatRail'
 import { useChatFinder } from '@/features/thread/chatFinder'
 import { useConversationScroll } from '@/features/thread/conversationScroll'
 import { dateLabels } from '@/features/thread/dateLabels'
@@ -279,7 +278,6 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
           })}
         </div>
       </div>
-      <ChatRail items={items} />
       <div aria-hidden="true" className="edge-scrim-top pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--chat-top)+16px)]" />
       {/* Above the fade behind the bars and the message box. */}
       {chrome.isAway && newBelow.count > 0 && (

@@ -1,10 +1,11 @@
-/** Settings › Notifications: whether iOS shows them and what they're about. Each chat's own level is in `ChatLevels.tsx`. */
+/** Settings › Notifications: whether iOS shows them, what they're about and which gateways send them. Each chat's own level is in `ChatLevels.tsx`. */
 import { useEffect, useState } from 'react'
 import { Linking } from 'react-native'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { notificationChoices } from '@/model/notifications/choices'
 import { useModel } from '@/model/observable'
-import { useActiveGateway } from '@/model/react'
+import { useActiveGateway, useApp } from '@/model/react'
+import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import { watch } from '@/model/watch/watch'
 import { usePages } from '../kit/pages'
 import { Foot, Group, Note, PageScroll, Row, Toggle } from '../kit/rows'
@@ -14,6 +15,7 @@ import { ChatLevels } from './ChatLevels'
 import { PluginsPage } from './PluginsPage'
 
 export function NotificationsPage() {
+  const app = useApp()
   const gateway = useActiveGateway()
   const choices = useModel(notificationChoices)
   const { state } = useModel(permission)
@@ -50,6 +52,14 @@ export function NotificationsPage() {
         {toggle('sound', 'Play a sound')}
         {toggle('previews', 'Show previews', 'What Bots say and ask for, in the notification.')}
       </Group>
+      {app.gateways.length > 0 && (
+        <Group title="Notify me from" footer="Each gateway’s notifications are for this iPhone only.">
+          {app.gateways.map((saved) => (
+            <Toggle key={saved.id} label={gatewayName(saved)} isOn={choices.notifies(saved.id)} onChange={(isOn) => choices.setNotifies(saved.id, isOn)} />
+          ))}
+          {gateway && app.gateways.length > 1 && gateway.plugin.isInstalled && !gateway.plugin.tagsGateway && <Note>Update the Usual Bot plugin on {gatewayName(app.activeGateway ?? gateway.summary)} so its notifications open the right chat.</Note>}
+        </Group>
+      )}
       {gateway && !gateway.isDemo && <WhileClosed key={`push ${gateway.id}`} gateway={gateway} />}
       {gateway && <ChatLevels key={gateway.id} gateway={gateway} />}
       <Foot>Focus and system settings can also silence alerts.</Foot>
@@ -72,7 +82,7 @@ function WhileClosed({ gateway }: { gateway: GatewayModel }) {
       (error: unknown) => setSaid(error instanceof Error ? error.message : String(error))
     )
   }
-  if (!notifies) return <Foot>This gateway’s notifications are off in its settings.</Foot>
+  if (!notifies) return <Foot>This gateway’s notifications are off above.</Foot>
   if (plugin.phase === 'notInstalled')
     return (
       <Group title="While the App Is Closed">

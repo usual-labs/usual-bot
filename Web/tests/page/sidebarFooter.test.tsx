@@ -17,7 +17,7 @@ describe('the sidebar’s foot', () => {
   it('opens a menu from the connection: the gateway, Routines and Settings', async () => {
     const page = await openPage('/g/{gateway}')
     await openMenu(page, /^Gateway /)
-    expect(rows().map((row) => row?.replace(/[⌥⇧⌘⌃].*|Ctrl.*/, ''))).toEqual(['Gateways', 'Library', 'Plugins', expect.stringMatching(/^Routines/), 'Settings'])
+    expect(rows().map((row) => row?.replace(/[⌥⇧⌘⌃].*|Ctrl.*/, ''))).toEqual(['Gateways', 'Library', 'Connect Apps', expect.stringMatching(/^Routines/), 'Settings'])
     await page.press('Gateways')
     expect(window.location.pathname).toContain('/settings/gateway')
   })

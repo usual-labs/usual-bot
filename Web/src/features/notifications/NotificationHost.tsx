@@ -55,7 +55,7 @@ export function NotificationHost() {
       }),
       center.events.on('open', ({ gatewayId, chat, inbox }) => {
         if (gatewayId === null) {
-          // An older plugin's: with two gateways it could be either one's `default`, so the app just shows.
+          // An older plugin’s: with several gateways it could be either one's `default`, so the app just shows.
           const active = app.active
           if (chat && active && app.gateways.length <= 1) navigate(contactPath(active.id, chat))
           return

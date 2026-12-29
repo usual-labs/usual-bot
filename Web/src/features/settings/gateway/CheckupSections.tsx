@@ -7,12 +7,10 @@ import { isTailnet } from '@/gateway/errors'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import { PlainSection } from '@/features/settings/gateway/PlainSection'
 import { Spinner, WorthDoingRow } from '@/features/settings/gateway/WorthDoingRow'
-import { SettingsNote, SettingsSection, SettingsValue } from '@/features/settings/parts'
+import { SettingsNote, SettingsSection } from '@/features/settings/parts'
 import type { GatewaySummary } from '@shared/api'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
-import { mainModelLabel } from '@/model/checkup/hermesUpdate'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { modelSetup } from '@/model/setup/modelSetup'
 import { useModel } from '@/model/observable'
 
 /** How our server reaches it, in a word: Tailscale, this server, your network or the internet. */
@@ -48,9 +46,6 @@ export function CheckupSections({ gateway, summary }: { gateway: GatewayModel; s
     if (online && !checkup.hasChecked) void checkup.refresh()
   }, [checkup, online])
   const line = summaryLine(gateway, summary)
-  const setup = useModel(modelSetup(gateway))
-  // The Model row (Models and keys) stands for it where Hermes has that page's routes.
-  const model = setup.phase.kind === 'unsupported' ? mainModelLabel(checkup.mainModel) : null
   const rows = checkup.worthDoing
   const name = gatewayName(summary)
 
@@ -75,11 +70,6 @@ export function CheckupSections({ gateway, summary }: { gateway: GatewayModel; s
         </PlainSection>
       ) : (
         <>
-          {model && (
-            <SettingsSection title="Working">
-              <SettingsValue label="Model">{model}</SettingsValue>
-            </SettingsSection>
-          )}
           {rows.length > 0 && (
             <SettingsSection title="Worth doing">
               {rows.map((row) => (
