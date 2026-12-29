@@ -14,28 +14,21 @@ updates:
       actions:
         patterns: ["*"]
 
-  # One pull request a month for each app. A security fix comes at once, by itself.
+  # Two pull requests a week at most, for all three folders together: one with the small updates, one with
+  # the major ones, which can need work. A security fix comes at once, by itself.
   - package-ecosystem: npm
-    directories: [/Web, /Desktop]
+    directories: [/Web, /Desktop, /Mobile]
     schedule:
-      interval: monthly
+      interval: weekly
     cooldown:
       default-days: 7
     groups:
-      mac:
+      small-updates:
         update-types: [minor, patch]
-
-  - package-ecosystem: npm
-    directory: /Mobile
-    schedule:
-      interval: monthly
-    cooldown:
-      default-days: 7
-    groups:
-      iphone:
-        update-types: [minor, patch]
+      major-updates:
+        update-types: [major]
     # Expo says which versions of these go together (`npx expo install --fix`), and each costs every iPhone a
-    # new install. Security fixes still come.
+    # new install. React is in the list for the Mac too: both apps run one brain. Security fixes still come.
     ignore:
       - dependency-name: "expo*"
         update-types: [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
@@ -44,6 +37,8 @@ updates:
       - dependency-name: "jest-expo"
         update-types: [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
       - dependency-name: "react"
+        update-types: [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: "react-dom"
         update-types: [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
       - dependency-name: "*react-native*"
         update-types: [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
