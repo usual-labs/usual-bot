@@ -1,5 +1,5 @@
 /**
- * The sidebar's Waiting on you, Snoozed list, and Unread filter, in demo mode.
+ * The sidebar's Waiting on you, Snoozed list, Unread filter, and sections moved by dragging, in demo mode.
  */
 import { expect, type Page, test } from '@playwright/test'
 
@@ -36,4 +36,19 @@ test('keeps only unread chats with the Unread filter', async ({ page }) => {
   await expect(row(page, 'Ledger')).toBeVisible()
   await expect(row(page, 'Launch crew')).toBeVisible()
   await expect(row(page, 'Courier')).toHaveCount(0)
+})
+
+test('moves a section by dragging its heading', async ({ page }) => {
+  await page.goto('/g/demo-work/c/ops')
+  const headings = sidebar(page).getByRole('button', { name: /^(Product|Back office), / })
+  await expect(headings).toHaveText(['Product', 'Back office'])
+  const [to, from] = [(await headings.first().boundingBox())!, (await headings.last().boundingBox())!]
+  await page.mouse.move(from.x + 40, from.y + 15)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 60, to.y + 5, { steps: 5 })
+  await expect(page.locator('[data-slot="section-gap"]')).toBeVisible()
+  await page.mouse.up()
+  await expect(headings).toHaveText(['Back office', 'Product'])
+  // The drag's own click doesn't fold it.
+  await expect(headings.first()).toHaveAttribute('aria-expanded', 'true')
 })

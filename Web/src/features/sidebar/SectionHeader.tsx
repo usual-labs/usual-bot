@@ -1,8 +1,9 @@
 /**
  * A section's heading in the sidebar. Click it to fold the section; a folded heading shows what its
- * hidden rows would, so nothing waiting for you goes out of sight. A section's actions are its
- * right-click menu (touch and hold on a phone) and its ⋯ button.
+ * hidden rows would, so nothing waiting for you goes out of sight. Drag it to move the section. A
+ * section's actions are its right-click menu (touch and hold on a phone) and its ⋯ button.
  */
+import { useDraggable } from '@dnd-kit/core'
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ContactIndicator } from '@/components/avatar/Badges'
@@ -17,6 +18,7 @@ export function SectionHeader({
   block,
   isFolded,
   phone,
+  draggable = false,
   toggle,
   menu
 }: {
@@ -24,13 +26,17 @@ export function SectionHeader({
   block: SidebarBlock
   isFolded: boolean
   phone: boolean
+  draggable?: boolean
   toggle: () => void
   /** The section's actions; `null` for Other, which only folds. */
   menu: (() => MenuEntry[]) | null
 }) {
+  const drag = useDraggable({ id: `section:${block.id}`, disabled: !draggable })
   const button = (
     <button
+      ref={drag.setNodeRef}
       type="button"
+      {...drag.listeners}
       onClick={toggle}
       aria-expanded={!isFolded}
       aria-label={`${title}, ${sectionSpeech(block, isFolded)}`}

@@ -1312,6 +1312,9 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **A rename of a section with Bots in it is several writes.** While the Bots disagree, the local name
   stays, as in Hermes's app.
 - **Sections come from a chat's menu, not from New Room's `+`:** a section starts with something in it.
+- **Reordering is a drag of the heading on the Mac, and Move Up and Move Down in its menu everywhere.** The
+  iPhone has no drag: touch and hold opens the menu there. A line shows where the section would go rather
+  than the list opening up, so nothing under the pointer moves. Other isn't a section and stays last.
 - **Search and the ⌥Space panel stay flat,** and the Mac's narrow rail shows lines instead of headings and
   folds nothing, because it has no heading to unfold with.
 

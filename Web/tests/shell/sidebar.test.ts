@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { matchingActions, paletteChats } from '@/features/sidebar/CommandPalette'
 import { contactMatches, numberedChats, sidebarOrder, stepChat } from '@/features/sidebar/chatOrder'
-import { drop, dropTarget } from '@/features/sidebar/dropRules'
+import { drop, dropTarget, sectionTarget } from '@/features/sidebar/dropRules'
 import { fitTiles } from '@/features/sidebar/PinnedTiles'
 import { previewText, rowSpeech, sectionSpeech, stamp } from '@/features/sidebar/speech'
 import { dragged, fits, isRail, railWidth, settledWidth, shownWidth, toggledWidth, wantedWidth } from '@/features/sidebar/sidebarWidth'
@@ -143,6 +143,17 @@ describe('drops', () => {
     expect(dropTarget(contacts[3], { kind: 'block', id: 'unassigned' }, flat, false)).toBeNull()
     expect(dropTarget(contacts[0], { kind: 'block', id: 'unassigned' }, flat, false)).toEqual({ kind: 'block', id: 'unassigned' })
     expect(dropTarget(forge, null, grouped, true)).toBeNull()
+  })
+
+  it('says where a section would go, and nothing where it already is', () => {
+    const shown = ['a', 'b', 'c']
+    expect(sectionTarget('c', { kind: 'before', id: 'a' }, shown)).toEqual({ kind: 'before', id: 'a' })
+    expect(sectionTarget('a', { kind: 'after', id: 'c' }, shown)).toEqual({ kind: 'after', id: 'c' })
+    expect(sectionTarget('b', { kind: 'before', id: 'b' }, shown)).toBeNull()
+    expect(sectionTarget('b', { kind: 'before', id: 'c' }, shown)).toBeNull()
+    expect(sectionTarget('c', { kind: 'after', id: 'c' }, shown)).toBeNull()
+    expect(sectionTarget('a', { kind: 'block', id: 'b' }, shown)).toBeNull()
+    expect(sectionTarget('a', null, shown)).toBeNull()
   })
 
   it('pins, moves and files as it said', () => {

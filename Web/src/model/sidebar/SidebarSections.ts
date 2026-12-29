@@ -213,6 +213,17 @@ export class SidebarSections extends Observable {
     this.persist()
   }
 
+  /** Moves the section `id` right before the section `target`, or right after it. */
+  moveSection(id: string, side: 'before' | 'after', target: string) {
+    const moving = this.sections.find((section) => section.id === id)
+    const sections = this.sections.filter((section) => section.id !== id)
+    const place = sections.findIndex((section) => section.id === target)
+    if (!moving || place < 0) return
+    sections.splice(side === 'after' ? place + 1 : place, 0, moving)
+    this.sections = sections
+    this.persist()
+  }
+
   /**
    * Deletes `section`. What's in it goes to Unassigned, and if a Bot can't be saved there the next
    * roster read rebuilds the section around it.
