@@ -1783,9 +1783,12 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   `ref`; any other build passes none and gets the newest ([below](#one-number-for-every-app-and-the-plugin)).
   Hermes scans what it installs: `install.sh` inside the plugin's folder made the verdict "dangerous" (its
   `rm -rf "$home/plugins/…"`), which `force` can't override, so the installer lives outside it
-  (`Integrations/install-usual-bot.sh`). Without it the verdict is "caution" (a `subprocess` in `flags.py`,
-  "sudo" in push's text), which `force: true` accepts, so the app says what Hermes found and installs only
-  after you agree. Keep `links.py` off the scan's patterns: no `shutil.rmtree` of a literal path, no link
+  (`Integrations/install-usual-bot.sh`). **The verdict has to be "safe",** since a Bot that installs it stops
+  at "caution" and asks about findings nobody can judge. One "high" finding is enough for "caution", and up to
+  0.24.0 it was "sudo" in a notification's text; "medium" ones, like the `subprocess` in `flags.py`, don't
+  count. Fix what's flagged rather than have the message accept it. `force: true`, which replaces the copy
+  that's there, would accept a "caution" too. Run with the scanners of Hermes 0.23.0, 0.23.6, 1.0.0 and 1.0.6
+  (29 December 2026); 1.1.0's rules for it are the same. Keep `links.py` off the scan's patterns: no `shutil.rmtree` of a literal path, no link
   inside the plugin's folder. A running gateway loads it at once (`activate_plugin_now`); `restart_required`
   comes back when none answered. New plugin routes mount on the first request to them
   (`_try_hot_mount_plugin_api`).

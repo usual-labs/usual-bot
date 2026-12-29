@@ -61,7 +61,7 @@ class AsksTests(unittest.TestCase):
 
     def test_each_kind_in_plain_words(self):
         self.assertEqual(self.asks("approval", {"command": "rm -rf build"}), "Wants to run “rm -rf build”")
-        self.assertEqual(self.asks("sudo", {"command": "apt install jq"}), "Asks for the sudo password")
+        self.assertEqual(self.asks("sudo", {"command": "apt install jq"}), "Asks for the administrator password")
         self.assertEqual(self.asks("secret", {"env_var": "X", "prompt": "Token"}), "Asks for a secret")
         self.assertEqual(self.asks("clarify", {"question": "Which **bakery**?"}), "Which bakery?")
         frame = {"questions": [{"qid": "q0", "question": "Which day?"}, {"qid": "q1", "question": "What time?"}]}
@@ -123,7 +123,7 @@ class RequestTests(unittest.TestCase):
         with mock.patch.object(push, "prompt_hooks", return_value=False):
             push.on_request(kind="approval", platform="local", prompt="ls")
             push.on_request(kind="sudo", platform="local", prompt="ls")
-        self.assertEqual(self.pushed, ["Wants to run “ls”", "Asks for the sudo password"])
+        self.assertEqual(self.pushed, ["Wants to run “ls”", "Asks for the administrator password"])
 
     def test_registered_only_where_hermes_has_them(self):
         for supported in (True, False):

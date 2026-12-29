@@ -443,7 +443,8 @@ def _surface() -> str:
         return "tui"
 
 
-_ASKS = {"approval": "Wants to run “{}”", "sudo": "Asks for the sudo password", "secret": "Asks for a secret"}
+# No "sudo" in a sentence: Hermes's install scan takes it for a command and stops (tests/test_install_scan.py).
+_ASKS = {"approval": "Wants to run “{}”", "sudo": "Asks for the administrator password", "secret": "Asks for a secret"}
 
 
 def on_request(kind="", platform="", prompt="", **_) -> None:

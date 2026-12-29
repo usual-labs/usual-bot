@@ -81,7 +81,7 @@ export const PluginSummary = {
 export const pluginRepository = 'usual-labs/usual-bot'
 export const pluginFolder = 'Integrations/usual-bot'
 /** What installing or updating it means, before you say yes. A build that isn't a release doesn't update it by itself. */
-export const installPluginWords = `Hermes adds it to every Bot from GitHub, accepting its “caution” rating, and may restart.${UsualPlugin.ref ? ' From then on Usual Bot keeps it up to date by itself, restarting Hermes when no Bot is working.' : ''}`
+export const installPluginWords = `Hermes adds it to every Bot from GitHub and may restart.${UsualPlugin.ref ? ' From then on Usual Bot keeps it up to date by itself, restarting Hermes when no Bot is working.' : ''}`
 
 /** Which plugin, for a Bot that installs it: the one this app goes with. */
 export const whichPlugin = `It’s the ${pluginFolder} folder of ${pluginRepository} on GitHub${UsualPlugin.ref ? `, at commit ${UsualPlugin.ref}, which goes with this version of Usual Bot: install exactly that one` : ''}.`
