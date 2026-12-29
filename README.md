@@ -165,7 +165,7 @@ The [user guide](docs/guides/user-guide.md) walks through each of these.
 | [Architecture](docs/guides/architecture.md) | How the code is laid out and talks to the gateway |
 | [Releasing](docs/guides/releasing.md) | For maintainers: sending a version to everyone |
 | [Contributing](CONTRIBUTING.md) | Setting up, checks, and how to send a pull request |
-| [Changelog](CHANGELOG.md) | What changed in each version |
+| [Releases](https://github.com/usual-labs/usual-bot/releases) | What changed in each version |
 
 ## Project layout
 
