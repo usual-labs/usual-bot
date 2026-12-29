@@ -13,7 +13,6 @@
         static var chats: LocalizedStringKey {
             "Your chats are on your gateway, so they'll be in the new app. You just have to sign in again."
         }
-        static var link: LocalizedStringKey { "usual.dev/bot" }
         static var later: LocalizedStringKey { "Not Now" }
         static var get: LocalizedStringKey { "Download" }
         static let page = URL(string: "https://usual.dev/bot")!
@@ -62,13 +61,6 @@
                     Text(
                         lastDay.map { MovedWords.stops(on: $0.formatted(.dateTime.day().month(.wide))) }
                             ?? MovedWords.chats)
-                    Button {
-                        openURL(MovedWords.page)
-                    } label: {
-                        Text(MovedWords.link).underline().foregroundStyle(Theme.ink)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(.isLink)
                 }
                 .scaledFont(size: 14)
                 .foregroundStyle(Theme.secondaryInk)
