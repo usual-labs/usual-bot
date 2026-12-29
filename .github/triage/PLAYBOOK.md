@@ -28,7 +28,7 @@ On a Mac you can read the version yourself. The app's bundle ID is `labs.usual.U
     sw_vers
 
 `labs.usual.UsualBot`, without `.desktop`, is the Mac app from before 0.24.0, which gets no more updates: their first step is
-the new one from https://usual.dev/bot, once there's a Mac download on GitHub's Releases page. Both can be installed at once, so ask which they mean. Version `0.0.0` is a
+the new one from https://usual.dev/bot. Both can be installed at once, so ask which they mean. Version `0.0.0` is a
 copy somebody built.
 Ask for the Hermes version on the gateway. If you can't find a version, say it's unknown. Don't guess.
 
