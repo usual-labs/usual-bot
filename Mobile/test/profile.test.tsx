@@ -2,7 +2,7 @@ import '../src/phone/globals'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { ActionSheetIOS, Alert, Share } from 'react-native'
 import type { AppModel } from '@/model/AppModel'
-import { isUnencrypted, profileFeatures } from '@/model/profile/ProfileFeatures'
+import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { gatewayVaults } from '@/model/vault/vaults'
 import App from '../App'
 import { startDemo } from '../src/brain'
@@ -142,9 +142,4 @@ it('asks for the name before it deletes, over the profile, and both go', async (
   await pressText('Delete')
   await waitFor(() => expect(app.active!.contact('forge')).toBeNull())
   await waitFor(() => expect(screen.queryByText('This Chat')).toBeNull())
-})
-
-it('takes a gateway on https as encrypted, with no page around it', () => {
-  expect(isUnencrypted('https://hermes.example.com')).toBe(false)
-  expect(isUnencrypted('http://100.101.102.103:9119')).toBe(true)
 })

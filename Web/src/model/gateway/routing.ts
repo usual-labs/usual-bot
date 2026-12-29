@@ -1,6 +1,7 @@
 /** What the gateway sends on the link, and what this page tells it back. */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { ServerRequest } from '@vendor/hermes/json-rpc-channel'
+import { field, str } from '@/gateway/json'
 import { idleSeconds } from '@/lib/idle'
 import { page } from '@/lib/page'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -38,22 +39,27 @@ export function route(model: GatewayModel, event: GatewayEvent) {
   if (type === 'sessions.changed') {
     // Some conversation changed, perhaps a read elsewhere; from Hermes 1.0 it says which.
     sessionsChanged(model, event.payload)
-  } else if (type !== 'cron.changed' && !type.startsWith('display.') && event.session_id) {
-    const session = event.session_id
-    const threads = [...model.threads.values()]
-    const thread = threads.find((item) => item.sessionId === session)
-    if (thread) {
-      thread.apply(event)
-    } else if (!threads.some((item) => item.isOpening)) {
-      // What came for chats that have since opened, or never will.
-      model.earlyEvents.clear()
-    } else if (event.seq !== undefined) {
-      // A chat attaching knows its session only once the reply so far is read; a turn can end
-      // meanwhile. Numbered events only, so the chat can tell which its snapshot already has.
-      model.earlyEvents.add(session, event)
-    }
+  } else if (type !== 'cron.changed' && !type.startsWith('display.')) {
+    // `session.reclaimed` is for everyone, and names its chat inside.
+    const session = event.session_id || (type === 'session.reclaimed' ? str(field(event.payload, 'session_id')) : null)
+    if (session) routeToChat(model, event, session)
   }
   model.events.emit('event', event)
+}
+
+function routeToChat(model: GatewayModel, event: GatewayEvent, session: string) {
+  const threads = [...model.threads.values()]
+  const thread = threads.find((item) => item.sessionId === session)
+  if (thread) {
+    thread.apply(event)
+  } else if (!threads.some((item) => item.isOpening)) {
+    // What came for chats that have since opened, or never will.
+    model.earlyEvents.clear()
+  } else if (event.seq !== undefined) {
+    // A chat attaching knows its session only once the reply so far is read; a turn can end
+    // meanwhile. Numbered events only, so the chat can tell which its snapshot already has.
+    model.earlyEvents.add(session, event)
+  }
 }
 
 /**

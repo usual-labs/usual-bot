@@ -55,17 +55,8 @@ final class NotificationService: UNNotificationServiceExtension {
             // out (`AgentNotifications.withdraw`).
             if let prompt = opened.prompt { content.userInfo["prompt"] = prompt }
             if opened.sound == false { content.sound = nil }
-            // A chat's level or mute this device keeps for itself, as the gateway's plugin is too
-            // old to: Apple lets an extension drop a push only with its filtering entitlement, so
-            // it goes to Notification Center without a sound, banner or badge.
-            let silenced = opened.chat.map { Silenced.check(opened.kind, chat: $0, gateway: opened.gateway) } ?? false
-            if silenced {
-                content.sound = nil
-                content.interruptionLevel = .passive
-                content.relevanceScore = 0
-            }
             // What a Bot says before its reply isn't unread on its own: the app counts the turn once.
-            if !silenced, opened.kind == "message", opened.interim != true, let count = Badge.added() {
+            if opened.kind == "message", opened.interim != true, let count = Badge.added() {
                 content.badge = NSNumber(value: count)
             }
             once.setFallback(content)
@@ -218,52 +209,6 @@ private enum GatewayNames {
     }
 }
 
-/// A chat's notification level and mute, as this device keeps them while its gateway's plugin can't
-/// (`Web/src/model/notifications`). Kept in step with it by hand: this extension runs none of the app's code.
-private enum Silenced {
-    private struct Rules: Decodable {
-        let level: String?
-        let muted: Bool?
-        let until: Double?
-    }
-
-    static func check(_ kind: String?, chat: String, gateway: String?) -> Bool {
-        let kind = kind ?? "message"
-        guard kind == "message" || kind == "needs_you" || kind == "failed" else { return false }
-        let all = load()
-        // An older plugin's notification doesn't say which gateway: with one, it's that one's.
-        let chats = gateway.flatMap { all[$0] } ?? (gateway == nil && all.count == 1 ? all.first?.value : nil)
-        guard let rules = chats?[chat] else { return false }
-        let now = Date().timeIntervalSince1970
-        if rules.muted == true, rules.until.map({ now < $0 }) ?? true { return true }
-        switch rules.level {
-        case "none": return true
-        case "needs_you": return kind == "message"
-        default: return false
-        }
-    }
-
-    private static func load() -> [String: [String: Rules]] {
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "UsualPushKeychainGroup") as? String else {
-            return [:]
-        }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "Usual Bot push relay",
-            kSecAttrAccount as String: "alerts",
-            kSecAttrAccessGroup as String: group,
-            kSecUseDataProtectionKeychain as String: true,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else {
-            return [:]
-        }
-        return (try? JSONDecoder().decode([String: [String: Rules]].self, from: data)) ?? [:]
-    }
-}
-
 /// The number on the app's icon, as the app last set it. A message pushed
 /// while the app is closed adds one; the app sets its own count again when it's next in front.
 private enum Badge {
@@ -315,7 +260,7 @@ private enum Communication {
         let names = GatewayNames.load()
         var gatewayName: String?
         if names.count > 1, let gateway = opened.gateway { gatewayName = names[gateway] }
-        let namespace = shareKey() ?? opened.gateway ?? "local"
+        let namespace = opened.gateway ?? "local"
         let sender = NotificationPictures.Sender(
             id: botID, name: botName, conversationID: "\(namespace)/\(botID)")
         let prepared = NotificationPictures.prepare(
@@ -325,7 +270,8 @@ private enum Communication {
         let shown = Shown(content: prepared.content, fallback: content, intent: intent, then: then)
         let interaction = INInteraction(intent: intent, response: nil)
         interaction.direction = .incoming
-        interaction.groupIdentifier = shareKey()
+        // Signing out of the gateway takes these away (`forgetMessaged`).
+        interaction.groupIdentifier = opened.gateway
         interaction.donate { _ in shown.finish() }
     }
 
@@ -343,15 +289,6 @@ private enum Communication {
                 then(fallback)
             }
         }
-    }
-
-    /// `ShareTargets.key`, written beside the pictures. Without it, incoming donations would not
-    /// match the share sheet's conversation IDs.
-    private static func shareKey() -> String? {
-        guard let pictures = picturesFolder() else { return nil }
-        let key = (try? String(contentsOf: pictures.appending(path: "share-key"), encoding: .utf8))?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return (key?.isEmpty == false) ? key : nil
     }
 
     /// The Bot's saved PNG, or `nil` unless the App Group, the signature and the gateway tag all
@@ -443,8 +380,7 @@ private enum Answers {
             content.userInfo["allows_once"] = once
             content.categoryIdentifier = once ? "usualbot.approval" : "usualbot.approval.deny"
             // Waiting on you: through Focus, as an approval times out (needs the app's entitlement).
-            // Not one this device silenced (`Silenced`), which stays quiet.
-            if content.interruptionLevel != .passive { content.interruptionLevel = .timeSensitive }
+            content.interruptionLevel = .timeSensitive
             return []
         case "question":
             let choices = ask.choices ?? []

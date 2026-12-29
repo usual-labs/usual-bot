@@ -1,8 +1,8 @@
 name = "usual-bot-updates"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
-# Built into every app: the Mac app (Desktop/scripts/app.mjs), the iPhone app (`updates.url` in
-# Mobile/app.json) and the Swift apps before them.
+# Built into every app: the Mac app (Desktop/scripts/app.mjs) and the iPhone app (`updates.url` in
+# Mobile/app.json). The Swift apps still on people's devices ask here too.
 routes = [{ pattern = "bot.usual.dev", custom_domain = true }]
 workers_dev = false
 preview_urls = false

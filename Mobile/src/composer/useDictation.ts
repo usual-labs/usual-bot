@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { AppState } from 'react-native'
 import { local } from '@/lib/storage'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
@@ -37,6 +38,11 @@ export function useDictation(gateway: GatewayModel, profile: string | null, text
     return made
   }, [gateway])
   useEffect(() => () => dictation.leave(), [dictation, text.key])
+  // iOS lets the app keep the microphone for calls: without this it would go on listening off screen.
+  useEffect(() => {
+    const away = AppState.addEventListener('change', (state) => state === 'background' && dictation.stop())
+    return () => away.remove()
+  }, [dictation])
   useModel(dictation)
   return {
     dictation,

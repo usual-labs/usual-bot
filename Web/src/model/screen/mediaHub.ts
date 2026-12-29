@@ -8,6 +8,7 @@ import { page } from '@/lib/page'
 import type { AppModel } from '@/model/AppModel'
 import { profileOf, type Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { typedUnencrypted } from '@/model/gateway/unencrypted'
 import { BotBrowser } from '@/model/screen/botBrowser'
 import { BotScreen } from '@/model/screen/botScreen'
 import { openBrowserSocket, type SocketFactory } from '@/model/screen/socket'
@@ -50,8 +51,7 @@ export class MediaHub {
         gatewayId: gateway.id,
         link: () => gateway.onlineLink,
         makeSocket: this.makeSocket,
-        // Two hops on the web: this app to our server, and our server to the gateway.
-        isUnencrypted: () => isUnencrypted(gateway.summary.address) || (page.reached !== null && isUnencrypted(page.reached.origin)),
+        isUnencrypted: () => typedUnencrypted(page.reached, gateway.summary.address),
         isDemo: gateway.isDemo
       })
     )
@@ -121,23 +121,4 @@ export function mediaHub(app: AppModel): MediaHub {
     hubs.set(app, hub)
   }
   return hub
-}
-
-/**
- * Plain `http` that leaves the machine outside a tunnel, so others on the network can read it. Loopback
- * stays on the machine (`*.localhost` too, which resolves there) and Tailscale encrypts its traffic itself.
- */
-export function isUnencrypted(address: string): boolean {
-  try {
-    const url = new URL(address)
-    if (url.protocol !== 'http:') return false
-    const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase()
-    if (host === 'localhost' || host.endsWith('.localhost') || /^127\./.test(host) || host === '::1') return false
-    if (host.endsWith('.ts.net') || host.startsWith('fd7a:115c:a1e0:')) return false
-    const octets = /^(\d+)\.(\d+)\./.exec(host)
-    if (octets && Number(octets[1]) === 100 && Number(octets[2]) >= 64 && Number(octets[2]) <= 127) return false
-    return true
-  } catch {
-    return false
-  }
 }

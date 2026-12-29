@@ -119,7 +119,7 @@ export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }
           <Bots.Provider value={gateway.contacts}>
             <WaitingAsks.Provider value={asks}>
               <TheBot.Provider value={contact}>
-                <Frame chat={id} load={load} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} onStart={thread.hasEarlier && !thread.earlierFailed ? loadEarlier : undefined} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <ChatBox onSent={sent} />} />
+                <Frame chat={id} load={load} lineLoads={thread.lineLoads} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} onStart={thread.hasEarlier && !thread.earlierFailed ? loadEarlier : undefined} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <ChatBox onSent={sent} />} />
               </TheBot.Provider>
             </WaitingAsks.Provider>
           </Bots.Provider>

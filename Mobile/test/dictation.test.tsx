@@ -1,6 +1,6 @@
 import '../src/phone/globals'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
-import { Keyboard } from 'react-native'
+import { AppState, Keyboard } from 'react-native'
 import type { AppModel } from '@/model/AppModel'
 import App from '../App'
 import { startDemo } from '../src/brain'
@@ -29,6 +29,8 @@ async function openTutor() {
   return screen.findByPlaceholderText('Ask Tutor')
 }
 const said = () => app.active!.thread('tutor').state.items.flatMap(({ content }) => (content.kind === 'user' ? [content.text] : []))
+/** iOS says the app is behind something, or gone from the screen. */
+const goes = (state: string) => (AppState.addEventListener as jest.Mock).mock.calls.filter(([kind]) => kind === 'change').forEach(([, hear]) => (hear as (state: string) => void)(state))
 async function tapMic() {
   await act(async () => fireEvent(screen.getByLabelText('Dictate'), 'responderGrant', finger()))
   await act(async () => fireEvent(screen.getByLabelText('Stop Dictating'), 'responderRelease', finger()))
@@ -50,6 +52,19 @@ it('puts the keys away for a take, shows its words, and Stop leaves them to chan
   await waitFor(() => expect(box.props.value).toBe('Explain tides to me'))
   expect(screen.getByLabelText('Dictate')).toBeTruthy()
   expect(said().at(-1)).not.toBe('Explain tides to me')
+})
+
+it('stops listening once the app leaves the screen, and keeps the words', async () => {
+  const box = await openTutor()
+  await tapMic()
+  await act(async () => mockSay('Explain tides'))
+  mockLast = 'Explain tides'
+  // A panel over the app, as when iOS asks something, isn't leaving.
+  await act(async () => goes('inactive'))
+  expect(screen.getByLabelText('Stop Dictating')).toBeTruthy()
+  await act(async () => goes('background'))
+  await waitFor(() => expect(screen.getByLabelText('Dictate')).toBeTruthy())
+  expect(box.props.value).toBe('Explain tides')
 })
 
 it('takes the words back out with ✕, and sends them with Send', async () => {

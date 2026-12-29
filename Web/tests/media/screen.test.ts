@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { BotScreen, parseDisplayStatus, viewerHash } from '@/model/screen/botScreen'
 import { BotBrowser, isFeedText, pictureQuery } from '@/model/screen/botBrowser'
-import { isUnencrypted } from '@/model/screen/mediaHub'
+import { isUnencrypted } from '@/model/gateway/unencrypted'
 import { relayPath } from '@/model/screen/socket'
 import { otherPages } from '@/model/gateway/otherPages'
 import { FakeRPC, fakeHTTP } from './fakes'

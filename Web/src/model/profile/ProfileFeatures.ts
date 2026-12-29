@@ -5,9 +5,11 @@
  * the gateway or gone drops its lists, which reload when next opened; `cron.changed` reloads the
  * routine lists that are loaded.
  */
+import { page } from '@/lib/page'
 import { type Contact, profileOf } from '@/model/contact'
 import { attachToGateways } from '@/model/gateway/attachments'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { typedUnencrypted } from '@/model/gateway/unencrypted'
 import { ConnectorList } from '@/model/apps/ConnectorList'
 import { MCPServerList } from '@/model/apps/MCPServerList'
 import { profilePath } from '@/model/profile/http'
@@ -129,7 +131,7 @@ export class ProfileFeatures {
           http: () => (this.model.onlineLink ? this.model.http : null),
           rpc: () => this.model.onlineLink,
           sessionId: () => this.model.existingThread(this.model.currentId(contact.id))?.sessionId ?? null,
-          isUnencrypted: () => isUnencrypted(this.model.summary.address)
+          isUnencrypted: () => typedUnencrypted(page.reached, this.model.summary.address)
         })
       this.appLists.set(contact.id, list)
     }
@@ -166,19 +168,6 @@ export function profileFeatures(model: GatewayModel): ProfileFeatures {
     features.set(model, found)
   }
   return found
-}
-
-/**
- * A key or token would cross a network unencrypted on the way to the gateway: plain http from this
- * browser to our server (other than on this machine), or from our server to the gateway. Either
- * hop could be read; it's safe only inside a tunnel such as Tailscale.
- */
-export function isUnencrypted(gatewayAddress: string): boolean {
-  if (gatewayAddress.toLowerCase().startsWith('http:')) return true
-  // The phone's app has a `window` and no address of its own: it dials the gateway itself.
-  if (typeof window === 'undefined' || !window.location) return false
-  const { protocol, hostname } = window.location
-  return protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]', '::1'].includes(hostname) && !hostname.endsWith('.localhost')
 }
 
 // Routines running anywhere on the gateway show their Bots working: read with every roster read

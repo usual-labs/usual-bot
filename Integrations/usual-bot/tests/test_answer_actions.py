@@ -70,7 +70,7 @@ class SealedAskTests(unittest.TestCase):
             mock.patch.object(store, "_root", return_value=Path(folder.name)),
             mock.patch.object(relay, "seal", lambda key, payload: json.dumps(payload)),
             mock.patch.object(relay, "send", self.relay_send),
-            mock.patch.object(store, "first_to_hear", lambda ids: ids),
+            mock.patch.object(store, "first_to_hear", lambda ids, _: ids),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)

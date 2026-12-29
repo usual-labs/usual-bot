@@ -127,6 +127,15 @@ describe('the gateway model', () => {
     expect(model.earlyEvents.take('s2')).toEqual([])
   })
 
+  it('tells a chat Hermes took back, which is named only inside', async () => {
+    const { model, link } = setUp()
+    await online(model, link)
+    thread(model, 'scout').attach('s1')
+    link.emit({ type: 'session.reclaimed', payload: { session_id: 's1', stored_session_id: 'chat', reason: 'idle_timeout' } })
+    link.emit({ type: 'session.reclaimed', payload: { session_id: 'elsewhere', stored_session_id: 'other', reason: 'idle_timeout' } })
+    expect(thread(model, 'scout').applied).toHaveLength(1)
+  })
+
   it('looks at read times and reads the roster soon when a conversation changed', async () => {
     const { model, link } = setUp()
     await online(model, link)

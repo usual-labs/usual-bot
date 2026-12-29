@@ -41,6 +41,12 @@ export class ThreadEvents {
         // roster read attaches again and reloads it.
         this.detach()
         return
+      case 'session.reclaimed':
+        // Hermes took the live chat back from every app, mostly for having been idle. The stored chat is
+        // fine, and the same read attaches again.
+        if (this.state.isRunning) this.state.addNotice('Hermes closed this chat, so its reply may have stopped.')
+        this.detach()
+        return this.update()
       case 'request.cancel':
         this.withdraw(payload)
         this.announceRequests()

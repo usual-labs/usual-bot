@@ -15,7 +15,8 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
-import { type GatewaySetup, gatewaySetups, isUnencrypted, type SetupChoice, setupChoice, setupHost } from '@/model/setup/gatewaySetup'
+import { isUnencrypted } from '@/model/gateway/unencrypted'
+import { type GatewaySetup, gatewaySetups, type SetupChoice, setupChoice, setupHost } from '@/model/setup/gatewaySetup'
 
 export function setupTitle(choice: SetupChoice, host: string): string {
   switch (choice.kind) {
@@ -41,7 +42,7 @@ export function setupLines(choice: SetupChoice, setup: GatewaySetup): string[] {
       return ['Two gateways at most. Sign out of one in Settings first.']
     case 'add': {
       const lines = [`${address}. You’ll sign in to it next.`]
-      if (isUnencrypted(setup)) lines.push('It uses plain http: others on this network could read what you send. Add it only on a network you trust.')
+      if (isUnencrypted(setup.address)) lines.push('It uses plain http: others on this network could read what you send. Add it only on a network you trust.')
       if (setup.name) lines.push(`The code calls it “${setup.name}”, the name it will have here.`)
       return lines
     }

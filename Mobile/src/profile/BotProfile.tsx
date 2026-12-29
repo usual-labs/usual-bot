@@ -106,7 +106,7 @@ function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact
       {(screens.computer || screens.browser) && (
         <Group>
           {screens.computer && <Row label="Computer" leading={<Tile symbol="display" color="indigo" />} opens onPress={() => show('Computer')} hint="Watch its screen or take over" />}
-          {screens.browser && <Row label="Browser" leading={<Tile symbol="globe" color="blue" />} opens onPress={() => show('Browser')} hint="Watch its browser or take over" />}
+          {screens.browser && <Row label="Browser" leading={<Tile symbol="globe" color="blue" />} opens onPress={() => show('Browser')} hint="Watch its browser" />}
         </Group>
       )}
       <AlertsSection gateway={gateway} contact={contact} />

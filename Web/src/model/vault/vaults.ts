@@ -2,9 +2,10 @@
  * Each Bot's vault list, made once and kept while the gateway is in use. A Bot renamed on the gateway or
  * gone drops its list, which reloads when next opened.
  */
+import { page } from '@/lib/page'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { isUnencrypted } from '@/model/profile/ProfileFeatures'
+import { typedUnencrypted } from '@/model/gateway/unencrypted'
 import { VaultList } from '@/model/vault/VaultList'
 
 export class GatewayVaults {
@@ -22,7 +23,7 @@ export class GatewayVaults {
     let list = this.lists.get(contact.id)
     if (!list) {
       const profile = profileOf(contact)
-      list = this.demo?.(profile) ?? new VaultList(profile, () => this.model.onlineLink, () => isUnencrypted(this.model.summary.address))
+      list = this.demo?.(profile) ?? new VaultList(profile, () => this.model.onlineLink, () => typedUnencrypted(page.reached, this.model.summary.address))
       this.lists.set(contact.id, list)
     }
     return list

@@ -66,7 +66,7 @@ What it sends:
 
 - A reply or message from a Bot, and a room member's reply. What a Bot says on the way to its
   reply ("On it, looking now") notifies too, but only on the device you're using, or the one you
-  used last.
+  used last; while that's the Mac, no iPhone hears it.
 - When a Bot asks for approval, asks a question or wants the sudo password, and on Hermes 0.23.4
   or later when it asks to unlock your password manager, for a one-time code or to save a login.
   Passwords and your answers never reach the plugin. On Hermes 0.23.4 or later, once you've
@@ -81,7 +81,8 @@ whose own report to you notifies you; an approval or question in it still does),
 hidden, in Usual Bot or the Hermes app, except in rooms. The reply to a widget's button notifies
 like any other. A chat you're reading on any device, a Mac included, is quiet on all of them. Everything
 else goes first to the iPhone you're using, or the one you used last, and 20 seconds later to every other
-one, unless you've read that chat by then. A Mac in use doesn't make them wait. Opening a
+one, unless you've read that chat by then. While you use the Mac app they all wait
+those 20 seconds, as the Mac tells you itself. Opening a
 chat on one device takes down what your other devices show about it, with a silent push that names
 nothing outside its seal. With previews off on a device, its notifications say only who needs you.
 

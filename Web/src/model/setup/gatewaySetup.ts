@@ -90,11 +90,6 @@ export function setupHost(setup: GatewaySetup): string {
   return new URL(setup.address).host
 }
 
-/** Plain http: someone on the network between our server and the gateway could read it. */
-export function isUnencrypted(setup: GatewaySetup): boolean {
-  return setup.address.toLowerCase().startsWith('http:')
-}
-
 /** Add: sign in to it. Switch: it's here, signed in, not in use. In use. Full: two gateways already. */
 export type SetupChoice = { kind: 'add' } | { kind: 'switchTo'; id: string } | { kind: 'inUse' } | { kind: 'full' }
 

@@ -278,8 +278,9 @@ Confirm a call against a real gateway before building on it.
 - **A lost turn is a `pending` row with status `unknown`,** let go with `prompt.resolve_unknown` and
   the row's `execution_generation`, where it has one. `/discard <admission_id>` is the terminal's
   command for the same thing; the app doesn't send it.
-- **`session.reclaimed` isn't handled.** Hermes broadcasts it, with the `session_id` it's about and a
-  `reason` that is a word for logs, not for people.
+- **`session.reclaimed` lets go of the chat, and the next roster read attaches again.** Hermes
+  broadcasts it, with the `session_id` it's about inside and a `reason` that is a word for logs, not for
+  people. It's mostly an idle chat, so the chat says so only when a reply was running.
 - **A failed reply alerts** like a reply when the chat isn't on screen; Stopped doesn't.
 - **Rooms** read `turn.failed`'s `reason_code` (Hermes's `bots/failure_reasons.py`) into the room's
   line and the retry card, which says when trying again won't help until it's fixed in Hermes.
@@ -701,6 +702,8 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
   why and keeps the recording, with **Try Again** where a second try can work (not a recording too
   long, which would fail the same way). "STT is disabled" and "No STT provider" are reworded; FastAPI's
   bare `Not Found` means a Hermes without the route.
+- **Leaving the app ends iPhone dictation, and keeps the words.** The app may use the microphone off
+  screen, for calls, so iOS wouldn't stop it.
 - A gateway that can't stream shows no words until Stop, so the iPhone says so after 3 s. A recording
   stops by itself after 10 minutes. Leaving the conversation lets its words finish into that
   conversation's draft; a failure then is dropped.
@@ -1060,8 +1063,9 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   device since the message (`seen.json`); reading another chat doesn't stop the rest. The wait is a
   sleeping thread in the gateway, so restarting the gateway loses the late pushes. A device muting the
   chat isn't first even in use. With no device ever in use, all hear at once.
-- **The Mac doesn't count as first:** the plugin orders only devices it can push to. While you use the
-  Mac in another chat, your iPhone hears at once, interim messages too.
+- **The Mac app counts too, though the plugin can't push to it:** it isn't signed up, but says when
+  you're using it, and tells you itself. While you do, every iPhone waits the 20 s and hears no interim
+  messages. A Mac you used last and left makes nobody wait: it may be asleep, or quit.
 - **The app reports what you're reading every few seconds while a chat is open or you're using it,
   and leaving once** (`presence.ts`). On the Mac, a window left in front isn't in use after a minute
   with no input (two with a chat open, which you may be reading), or it would hold the phone back for
@@ -1223,10 +1227,11 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   with the end, it opens at the end. After each moment it rests at the line or at the end, never in
   between and never one then the other: as it opens, and again when the load it opened with lands.
   Anything you do before that load (a scroll, a send, Jump to latest) ends the opening.
-- **A line can also come from the read time, as in Telegram and Matrix, but no app has that on**
+- **On iPhone a line can also come from the read time, as in Telegram and Matrix**
   (`placesLineAfterLoad`, `threadOpening.ts`). It's for a chat opened before its new messages are here
   (a notification tapped before the app woke, a stale copy): the read time from before the load says
-  what's new in it. Without it such a chat opens at the end. Meant for iPhone, where that is common.
+  what's new in it. The list is then made again at the line (`Frame.tsx`), as a scroll would race the
+  list's own hold on the end; not when you've gone up. The Mac, where it's rare, opens at the end.
   - A catch-up that leaves the turn running though the gateway says it ended is undone and loaded in
     full, without spending the read time (the owner's iPhone, 25 December 2026: left mid-reply, tapped
     the notification, opened at the end). Nor does a load that fails.
@@ -1473,12 +1478,11 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   cached, and notices name what was asked for. JavaScript strings can't be wiped, so the characters stay in
   memory until they're overwritten.
 - **Unencrypted means plain http off this device and outside Tailscale** (`isUnencrypted` in
-  `Web/src/model/screen/mediaHub.ts`). A `100.64.0.0/10` address doesn't prove Tailscale, but a warning on
+  `Web/src/model/gateway/unencrypted.ts`). A `100.64.0.0/10` address doesn't prove Tailscale, but a warning on
   every send to a normal tailnet gateway teaches people to click through it. Secrets warn and the button
   says Send Unencrypted; sending stays possible, as such a gateway already carries the sign-in and chats
-  that way. Vault secrets need a tick for each send, and the model enforces that, not only the card. The
-  Vault and Apps pages are stricter: they ask at every `http:` address, Tailscale's too (`isUnencrypted` in
-  `Web/src/model/profile/ProfileFeatures.ts`).
+  that way. Vault secrets need a tick for each send, and the model enforces that, not only the card. One rule for every
+  place that takes a secret: the cards, a Computer you type in, the Vault and Apps pages, a setup code.
 
 ## Approvals
 
@@ -2286,7 +2290,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   being away; the menu bar keeps its count but swaps "Waiting on you" for an Unlock item, as the rows name
   commands.
 - **Other processes are left as they are.** Widgets hold names and states, never message text; the share sheet lists
-  only names. The notification extension doesn't strip text while the lock is on: it can't tell whether the device
+  only names, and a gateway's go when you sign out of it. The notification extension doesn't strip text while the lock is on: it can't tell whether the device
   is unlocked, and the system's Show Previews: When Unlocked does exactly that, so Settings › Privacy points there
   and to the app's own Show previews.
 - **Siri and Shortcuts:** sending and running a routine still work while locked (they show nothing back). Ask a Bot

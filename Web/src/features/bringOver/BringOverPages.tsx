@@ -34,7 +34,7 @@ export function LocalBotPage({ gateway, progress, connect, getHermes, opened, cl
       back={{ label: back, perform: () => progress.go({ kind: 'sources' }) }}
       cancel={close}
       action={{
-        title: 'Show What Comes Over',
+        title: 'Preview',
         enabled: mainBotIsReady(gateway),
         perform: () => gateway && void progress.send(() => sendToMainBot(gateway, localImportMessage(source)), opened)
       }}
@@ -45,7 +45,7 @@ export function LocalBotPage({ gateway, progress, connect, getHermes, opened, cl
         <BringOverStep number={2} title={`${name} on the same computer as Hermes`} />
         <BringOverStep
           number={3}
-          title="Bring it over"
+          title="Preview, then say go in the chat"
           detail={source === 'openclaw' ? 'You’ll see everything first, and choose whether keys come too.' : 'You’ll see everything before it’s written.'}
         />
       </BringOverSteps>

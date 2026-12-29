@@ -261,8 +261,9 @@ export class ChatThread extends Observable {
   heldByYou = 0
   /** When `/restart` last said replies were running (ms), so the next one goes ahead. */
   restartArmedAt: number | null = null
-  /** The load that settles an opening places the NEW line, and counts in `lineLoads` (`placeLineAfterLoad`). iPhone sets it: the Mac and the web open at the end of what they have. */
-  placesLineAfterLoad = false
+  /** The load that settles an opening places the NEW line, and counts in `lineLoads` (`placeLineAfterLoad`). iPhone sets it for every chat: the Mac opens at the end of what it has. */
+  static placesLineAfterLoad = false
+  placesLineAfterLoad = ChatThread.placesLineAfterLoad
   /** Loads that left the chat on screen with a NEW line. iPhone opens at the line after each. */
   lineLoads = 0
 

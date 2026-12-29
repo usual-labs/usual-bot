@@ -6,7 +6,6 @@ import { ConnectorList } from '@/model/apps/ConnectorList'
 import { MCPServerList, serverStatus } from '@/model/apps/MCPServerList'
 import { cancelSignIn, signIn } from '@/model/apps/mcpSignIn'
 import { draftBody, draftHasSecret, draftIsComplete, emptyServerDraft, makeServer, parseServer, scrubSecrets, serverLocation, splitArguments } from '@/model/apps/mcpServer'
-import { isUnencrypted } from '@/model/profile/ProfileFeatures'
 import { demoAppsHTTP } from '@/demo/profileApps'
 import { FakeLink, fakeHTTP, settle } from '../model/fakes'
 
@@ -66,10 +65,6 @@ describe('servers', () => {
     expect(scrubSecrets('card 4242 4242 4242 4242 declined')).toBe('card [hidden] declined')
   })
 
-  it('knows when a token would cross the network unencrypted', () => {
-    expect(isUnencrypted('https://hermes.example.com')).toBe(false)
-    expect(isUnencrypted('http://hermes.example.com:9119')).toBe(true)
-  })
 })
 
 describe('the app list', () => {

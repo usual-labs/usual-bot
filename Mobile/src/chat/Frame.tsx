@@ -48,6 +48,8 @@ export interface FrameProps {
   chat: string
   /** Another copy of the chat: it starts over. */
   load: number
+  /** How often what came since the chat opened left a NEW line in it (`ChatThread.lineLoads`). */
+  lineLoads?: number
   rows: ChatRow[]
   renderRow: (row: ChatRow) => ReactNode
   /** What the end grew by that others said, for the count on the way back down. */
@@ -71,7 +73,7 @@ export interface FrameProps {
   bottom: (sent: (closesKeyboard: boolean) => void) => ReactNode
 }
 
-export function Frame({ chat, load, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, header, onStart, top, bottom }: FrameProps) {
+export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, header, onStart, top, bottom }: FrameProps) {
   const drawMs = stopwatch()
   const theme = useTheme()
   const insets = useSafeAreaInsets()
@@ -96,6 +98,11 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
     drawing.most('most_ms', drawMs())
   })
 
+  // A chat still at its end opens again, at the first of what it was missing.
+  const lines = useRef({ seen: lineLoads, opens: 0 })
+  if (lines.current.seen !== lineLoads) lines.current = { seen: lineLoads, opens: lines.current.opens + (isUp.current ? 0 : 1) }
+  const { opens } = lines.current
+
   // Where it opens is settled as the list is made: the first unread at the top, or the end.
   const opening = useMemo(() => {
     const at = target ?? null
@@ -103,10 +110,10 @@ export function Frame({ chat, load, rows, renderRow, received, replies, isRunnin
     return index < 0 ? null : { index, viewPosition: at === null ? 0 : 0.35, viewOffset: at === null ? -(bar + 8) : 0 }
     // Only for a new list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chat, load, rows.length > 0])
+  }, [chat, load, opens, rows.length > 0])
 
   // A long chat's history comes a moment after the chat: a new list, at its end.
-  const made = `${chat}:${load}:${rows.length > 0}`
+  const made = `${chat}:${load}:${opens}:${rows.length > 0}`
 
   const latest = useRef(rows)
   latest.current = rows

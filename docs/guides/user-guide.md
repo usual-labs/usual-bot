@@ -306,10 +306,9 @@ from Another Bot**; on iPhone, from Settings › your gateway › **Bring Over A
   Grok Bot's off. Routines that start on an event (Slack, GitHub, email…) and app sign-ins can't
   come over; **Ask Hermes** asks your main Bot to help rebuild them.
 - **OpenClaw, OpenBot, Claude Code, Codex and Cursor** keep their files on a computer, and Hermes
-  reads them there, so both need to be on the same one. **Show What Comes Over** (**Preview** on
-  iPhone) asks your main Bot to run the importer's preview and tell you what would come over. Nothing
-  is written until you tell it to go in the chat. For OpenClaw it asks first whether your keys and bot
-  tokens come too.
+  reads them there, so both need to be on the same one. **Preview** asks your main Bot to run
+  the importer's preview and tell you what would come over. Nothing is written until you tell it to go in
+  the chat. For OpenClaw it asks first whether your keys and bot tokens come too.
 - **Something else:** copy a message for your old bot, which asks it to write down what it knows
   about you, its role, its routines and its skills. Paste its answer, or add it as a file, and
   your main Bot sets it up here, with routines paused.
@@ -369,10 +368,9 @@ chat's models, as a failed reply's **Switch Model** does. It's left out while th
 connected. While a used-up limit's Bot is replying on a fallback model, the notice says so in place
 of when it can reply again. A room's notice has none, since its Bots don't share one model.
 
-On the Mac, a chat with messages you haven't read opens at the first of them, with the **NEW** line
-near the top, so a long reply reads from its start. When everything new fits on the screen, or
-there's nothing new, it opens at its newest message, as it always does on iPhone. It follows new
-replies while you’re at the end.
+A chat with messages you haven't read opens at the first of them, with the **NEW** line near the
+top, so a long reply reads from its start. When everything new fits on the screen, or there's nothing
+new, it opens at its newest message. It follows new replies while you’re at the end.
 Scroll up to read older messages without being pulled back down. A long chat opens on its latest
 page; **Load earlier messages** at the top of what's built brings about 70 more. The round arrow button above the
 message box takes you back to the newest message and follows replies again; it has a dot when something new
