@@ -43,9 +43,6 @@ export interface RenderInit {
   css: string
 }
 
-/** What the frame says through the port: drawn, with its height (again whenever it changes), or failed. */
-export type RenderReport = { type: 'rendered'; height: number } | { type: 'failed' }
-
 /** A report's height, kept sane; `null` for anything that isn't one. */
 export function reportedHeight(report: unknown): number | 'failed' | null {
   if (typeof report !== 'object' || report === null) return null

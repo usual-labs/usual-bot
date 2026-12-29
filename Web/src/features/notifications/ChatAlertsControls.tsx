@@ -74,11 +74,6 @@ export function MutedMark({ gateway, contact, className }: { gateway: GatewayMod
   return <BellOff aria-hidden="true" className={className ?? 'size-3 shrink-0 text-secondary-ink/75'} />
 }
 
-/** Words for VoiceOver's row label: ", notifications muted". */
-export function mutedSpeech(gateway: GatewayModel, contact: Contact): string | null {
-  return alertsOf(gateway).isQuiet(contact.id) ? 'Notifications muted' : null
-}
-
 /** `now` once a minute, so a mute's time left keeps up. */
 function useMinutes() {
   const [, tick] = useState(0)

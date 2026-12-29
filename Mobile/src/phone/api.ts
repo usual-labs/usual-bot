@@ -9,7 +9,7 @@ import { accountOf, addGateway, removeGateway, renameGateway, saveShared, summar
 import type { AddCloudMachineRequest, AddGatewayRequest, AppInfo, PasswordSignInRequest, SharedSettings } from '@shared/api'
 import { xPostAddress } from '@shared/xPosts'
 import { downloadPath } from '@/features/files/fileSource'
-import { ApiFailure, jsonInit, readJSON } from '@/gateway/apiFailure'
+import { ApiFailure } from '@/gateway/apiFailure'
 import { numbers } from '../pages/made/numbers'
 import { deviceLanguage } from './device'
 import { KeychainState } from './signIns'
@@ -82,10 +82,6 @@ export async function gatewayFetch(gatewayId: string, path: string, init?: Reque
     if (!(error instanceof GatewayError)) throw error
     return new Response(JSON.stringify({ error: error.code, message: error.message }), { status: error.status, headers: { 'content-type': 'application/json' } })
   }
-}
-
-export async function gatewayJSON<T>(gatewayId: string, path: string, init: RequestInit = {}): Promise<T> {
-  return readJSON<T>(await gatewayFetch(gatewayId, path, jsonInit(init)))
 }
 
 /** Where a picture a message names is, and what lets the phone load it by itself. The phone's picture view can't take the built-in Tailscale, so one from there is a file already. */

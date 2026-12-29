@@ -1,10 +1,7 @@
 /**
  * One thing worth doing on the gateway, with its one button, in Settings › Gateway and You're In. Fix and
- * Update of the Usual Bot plugin draft a message for the main Bot. A Hermes update and a restart ask first, then show how they're getting on in the
- * row. Config problems and plugin updates open their list.
- *
- * The Mac's "iPhone can't connect" row isn't here: our server dials the gateway, so every browser
- * reaches it however it's bound.
+ * Update of the Usual Bot plugin draft a message for the main Bot. A Hermes update and a restart ask
+ * first, then show how they're getting on in the row. Config problems and plugin updates open their list.
  */
 import { Check, Loader2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -39,18 +36,9 @@ export type Tone = 'secondary' | 'needsYou' | 'danger'
 
 export function worthDoingLine(checkup: GatewayCheckup, row: WorthDoing): [string, Tone] | null {
   switch (row.kind) {
-    case 'pluginMissing': {
-      const progress = checkup.pluginProgress
-      if (!progress) {
-        if (row.profiles.length === 0 || row.profiles.includes('default')) return ['Needs the Usual Bot plugin', 'secondary']
-        return [andList(row.profiles.map((profile) => checkup.botName(profile))), 'secondary']
-      }
-      if (progress.kind === 'installing') return ['Installing the plugin…', 'secondary']
-      if (progress.kind === 'restarting') return ['Restarting Hermes…', 'secondary']
-      if (progress.kind === 'needsRestart') return ['Installed. Restart Hermes to finish.', 'needsYou']
-      if (progress.kind === 'done') return ['On', 'secondary']
-      return [progress.message, 'danger']
-    }
+    case 'pluginMissing':
+      if (row.profiles.includes('default')) return ['Needs the Usual Bot plugin', 'secondary']
+      return [andList(row.profiles.map((profile) => checkup.botName(profile))), 'secondary']
     case 'pluginBroken':
       return [andList(row.profiles.map((profile) => checkup.botName(profile))), 'secondary']
     case 'usualPluginUpdate':
@@ -146,12 +134,8 @@ export function WorthDoingRow({ gateway, row, name, onDraft }: { gateway: Gatewa
   )
 
   let control: ReactNode
-  if (row.kind === 'pluginMissing' || row.kind === 'pluginBroken') {
-    const progress = checkup.pluginProgress
-    if (progress?.kind === 'installing' || progress?.kind === 'restarting') control = <Spinner label={progress.kind === 'installing' ? 'Installing' : 'Restarting'} />
-    else if (progress?.kind === 'done' || progress?.kind === 'needsRestart') control = <DoneMark />
-    else control = draft('Fix')
-  } else if (row.kind === 'usualPluginUpdate') control = draft('Update')
+  if (row.kind === 'pluginMissing' || row.kind === 'pluginBroken') control = draft('Fix')
+  else if (row.kind === 'usualPluginUpdate') control = draft('Update')
   else if (row.kind === 'pluginRestart') {
     control = checkup.isRestarting ? <Spinner label="Restarting" /> : checkup.canRestart ? button('Restart') : null
   } else if (row.kind === 'hermesUpdate') {

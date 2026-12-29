@@ -235,21 +235,4 @@ export class PluginStatus extends Observable {
     this.pluginVersion = older ? '0.1.0' : UsualPlugin.version
     this.changed()
   }
-
-  clear() {
-    this.phase = 'loading'
-    this.pluginVersion = null
-    this.tagsGateway = false
-    this.path = UsualPlugin.path
-    this.settings = null
-    this.settingsAnsweredServerError = false
-    this.saysRestart = false
-    this.process = null
-    this.installedUnder = null
-    this.installedFresh = false
-    this.installedCopies = false
-    this.keeping = null
-    this.reported(null)
-    this.changed()
-  }
 }

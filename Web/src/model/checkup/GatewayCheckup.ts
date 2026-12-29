@@ -2,10 +2,10 @@
  * Settings › Gateway's checkup, for the gateway in use.
  *
  * The main Bot's model, whether a newer Hermes is out, and the two jobs the app does itself,
- * installing the usual-bot plugin and updating Hermes. On Hermes 1.0, also other plugins' updates
- * and the parts of each Bot's config Hermes ignores. A route the gateway doesn't have (an older
- * Hermes answers 404) hides its row rather than failing. Read again each time the link comes up,
- * so Settings' mark stays current, as the Mac does on every connect.
+ * updating and restarting Hermes. On Hermes 1.0, also other plugins' updates and the parts of each
+ * Bot's config Hermes ignores. A route the gateway doesn't have (an older Hermes answers 404) hides
+ * its row rather than failing. Read again each time the link comes up, so Settings' mark stays
+ * current.
  */
 import { askHermes } from '@/features/askHermes/askHermes'
 import { describeError, errorWords } from '@/gateway/errors'
@@ -25,24 +25,11 @@ import {
   updateIsRunning
 } from '@/model/checkup/hermesUpdate'
 import { pluginFixRequest, type PluginUpdateRow, PluginUpdates } from '@/model/checkup/pluginUpdates'
-import { installUsualPlugin } from '@/model/checkup/usualPluginInstall'
 import { type PluginHealth, readPluginHealth } from '@/model/checkup/usualPluginList'
 import { type WorthDoing, worthDoing, worthDoingNow } from '@/model/checkup/worthDoing'
 import type { HermesRestarter } from '@/model/chat/threadRestart'
 
-/** What installing or updating the plugin has got to. */
-export type PluginProgress =
-  | { kind: 'installing' }
-  /** Hermes asked for a restart before the plugin runs, and the app restarted it. */
-  | { kind: 'restarting' }
-  /** Installed, but this Hermes can't be restarted from here. */
-  | { kind: 'needsRestart' }
-  | { kind: 'done' }
-  | { kind: 'failed'; message: string }
-
 export type { WorthDoing } from '@/model/checkup/worthDoing'
-
-export const pluginIsRunning = (progress: PluginProgress | null) => progress?.kind === 'installing' || progress?.kind === 'restarting'
 
 /** `cameBack`: down, then answering again. `answeredThroughout`: a restart quicker than a poll, or none. */
 type GatewayBack = 'cameBack' | 'answeredThroughout' | 'notBack'
@@ -74,7 +61,6 @@ export class GatewayCheckup extends Observable {
   /** `null` until read, or when this Hermes has no update check. */
   update: HermesUpdateCheck | null = null
   updateProgress: HermesUpdateProgress | null = null
-  pluginProgress: PluginProgress | null = null
   /** Other plugins' updates, on a Hermes with `plugins.manage check`. */
   readonly plugins: PluginUpdates
   /** The parts of each Bot's config Hermes ignores, on a Hermes with `/api/config/issues`. */
@@ -219,27 +205,6 @@ export class GatewayCheckup extends Observable {
     }
     if (!names.length) names = [...this.model.contacts, ...this.model.hiddenBots].filter((contact) => contact.kind === 'agent').map(profileOf)
     return ['default', ...new Set(names.filter((name) => name !== 'default'))]
-  }
-
-  // MARK: - The plugin
-
-  /**
-   * Installs (or updates) the plugin with Hermes's installer, restarts the gateway when Hermes says it
-   * must, and waits for it to come back. When Hermes says it needn't, the plugin's row still asks for
-   * a restart (`PluginStatus.restartOwed`).
-   */
-  async installThePlugin() {
-    if (pluginIsRunning(this.pluginProgress)) return
-    this.setPlugin({ kind: 'installing' })
-    if (this.isDemo) return this.demoInstall()
-    try {
-      if (!(await installUsualPlugin(this.model))) return this.setPlugin({ kind: 'done' })
-      this.setPlugin({ kind: 'restarting' })
-      this.setPlugin({ kind: (await this.restartAndWait()) ? 'done' : 'needsRestart' })
-    } catch (error) {
-      // The row asks for the restart still.
-      this.setPlugin(error instanceof RestartProblem ? { kind: 'done' } : { kind: 'failed', message: describeError(error) })
-    }
   }
 
   // MARK: - Restarting Hermes
@@ -452,11 +417,6 @@ export class GatewayCheckup extends Observable {
     void this.refresh()
   }
 
-  private setPlugin(progress: PluginProgress | null) {
-    this.pluginProgress = progress
-    this.changed()
-  }
-
   private setUpdate(progress: HermesUpdateProgress | null) {
     this.updateProgress = progress
     this.changed()
@@ -486,15 +446,6 @@ export class GatewayCheckup extends Observable {
     if (state === 'waiting') this.model.plugin.showDemo(true)
     this.model.plugin.keep(state === 'waiting' ? { kind: 'waiting' } : null)
     this.changed()
-  }
-
-  /** As on Hermes 1.0.3 and later: installed without a restart, which the row then asks for. */
-  private async demoInstall() {
-    const fresh = this.demoPluginMissing.length > 0
-    await sleep(this.pollMs)
-    this.showDemoPlugin('healthy')
-    this.model.plugin.installed(fresh)
-    this.setPlugin({ kind: 'done' })
   }
 
   private async demoUpdate(run: number) {

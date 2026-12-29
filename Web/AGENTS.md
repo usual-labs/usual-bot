@@ -24,7 +24,7 @@ together is in [docs/agents/mac.md](../docs/agents/mac.md), how a gateway is tal
 - **It draws nothing** and asks `@/lib/page` rather than `window` or `document`, because the iPhone has neither
   ([iphone.md](../docs/agents/iphone.md), Traps). After a change here, run `pnpm check` in `Mobile/` too.
 - A change calls `changed()`; views read with `useModel(model)`. No other state library.
-- The gateway is reached only through `GatewayLink` (calls and events) and `gatewayFetch`/`gatewayJSON` (HTTP).
+- The gateway is reached only through `GatewayLink` (calls and events) and `gatewayFetch` (HTTP).
   Every call about a session carries its `profile` (canonical-protocol.md).
 - `AppModel` makes one `GatewayModel` for the gateway in use and lets it go on switching.
 - Comments that name a gateway version or a `file.py:line` hold years of its quirks. Keep them.

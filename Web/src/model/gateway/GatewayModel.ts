@@ -46,7 +46,6 @@ import type { SidebarBlock } from '@/model/sidebar/blocks'
 import { SidebarSections } from '@/model/sidebar/SidebarSections'
 
 export type { GatewayModelEvents, GatewayModelOptions, RoomFactory, ThreadFactory } from '@/model/gateway/types'
-export { backgroundOpens } from '@/model/gateway/chats'
 
 export class GatewayModel extends Observable {
   readonly id: string
@@ -495,11 +494,6 @@ export class GatewayModel extends Observable {
   /** Why Bots can't be made or changed right now, in words; `null` when they can. */
   get botEditingUnavailable(): string | null {
     return editingUnavailable(this, 'bots')
-  }
-
-  /** Why a room can't be changed right now; `null` when it can. */
-  get roomEditingUnavailable(): string | null {
-    return editingUnavailable(this, 'rooms')
   }
 
   /** The profile names on the gateway, which a new Bot can't take. */

@@ -29,11 +29,6 @@ export function readCommand(step: ToolStep, args: unknown, result?: unknown): vo
   else delete step.exitCode
 }
 
-/** What ran: the full command when the gateway sent it, else its preview. */
-export function commandLine(step: ToolStep): string {
-  return step.command ?? step.context
-}
-
 /** Every `terminal` call in the chat as loaded, oldest first, with when it was shown. */
 export function terminalCommands(items: readonly TranscriptItem[]): Array<{ step: ToolStep; date: number | null }> {
   return items.flatMap((item) =>

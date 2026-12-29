@@ -13,11 +13,6 @@ export class ApiFailure extends Error {
   }
 }
 
-/** A body given as text is JSON. */
-export function jsonInit(init: RequestInit): RequestInit {
-  return { ...init, headers: { ...(init.body && typeof init.body === 'string' ? { 'content-type': 'application/json' } : {}), ...init.headers } }
-}
-
 export async function readJSON<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => null)
   if (!response.ok) {

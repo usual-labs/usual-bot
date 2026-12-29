@@ -1,5 +1,5 @@
 /** Who answers a room message, the room's purpose and notes, and a discussion paused at its cap. */
-import { field, int, nonBlank, str, uuid } from '@/gateway/json'
+import { field, nonBlank, str, uuid } from '@/gateway/json'
 
 /**
  * Who answers a room message that @mentions nobody (`groups.state` → `context.routing`). An
@@ -91,9 +91,4 @@ export interface PausedDiscussion {
 
 export function pausedDiscussion(discussionId: string, grant: number, limit: PausedDiscussion['limit']): PausedDiscussion {
   return { id: `${discussionId}:${grant}`, discussionId, grant, limit }
-}
-
-/** `driver_status.max_continues`, when the gateway says. */
-export function maxContinuesOf(status: unknown): number | null {
-  return int(field(status, 'max_continues')) ?? null
 }

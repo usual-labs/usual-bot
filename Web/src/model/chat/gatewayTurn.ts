@@ -243,15 +243,6 @@ export function gatewayTurnContent(text: string, kind: string | null | undefined
 }
 
 /**
- * The Bot's messages in `history` that answer you, leaving out its replies to other Bots'
- * messages: those go back to that Bot, and the chat folds them away. A choice not to reply
- * (`Silence`) isn't one either.
- */
-export function repliesToYou(history: HistoryMessage[]): HistoryMessage[] {
-  return news(history).filter((message) => message.role === 'assistant')
-}
-
-/**
  * What counts as unread in `history`: the replies to you, and a routine's output the Bot didn't
  * answer (it chose silence), which would otherwise come in without a sign.
  */

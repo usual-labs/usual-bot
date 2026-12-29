@@ -6,7 +6,7 @@
  * Per gateway, also on this device: this app's device ID with that gateway's plugin, and whether
  * that gateway notifies here at all (Settings › Connection › Notifications). `wipeGateway` deletes
  * those when the gateway is signed out (`GatewayStore.wipe`). Each chat's level and mute are the
- * gateway's (`alertRules.ts`), which replaced this app's mute list (`mutedKey`).
+ * gateway's (`alertRules.ts`).
  */
 import { local } from '@/lib/storage'
 import type { AgentAlert } from '@/model/chat/cachedThread'
@@ -40,8 +40,6 @@ export interface DeviceChoices {
 }
 
 export const deviceKey = (gatewayId: string) => `pushDevice.${gatewayId}`
-/** The mute list this app kept before the gateway kept each chat's rules; `alertRules.ts` takes it in. */
-export const mutedKey = (gatewayId: string) => `muted.${gatewayId}`
 export const notifiesKey = (gatewayId: string) => `notifies.${gatewayId}`
 
 export class NotificationChoices extends Observable {
@@ -117,7 +115,7 @@ export class NotificationChoices extends Observable {
 
   /** Forgets what this app kept for a gateway: signed out, here or elsewhere. */
   wipeGateway(gatewayId: string) {
-    for (const key of [deviceKey(gatewayId), mutedKey(gatewayId), notifiesKey(gatewayId)]) this.store.set(key, null)
+    for (const key of [deviceKey(gatewayId), notifiesKey(gatewayId)]) this.store.set(key, null)
     this.changed()
   }
 }

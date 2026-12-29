@@ -147,8 +147,6 @@ export interface SecretPrompt {
   prompt: SecretKind
 }
 
-export const secretMethods = new Set(['secret', 'sudo'])
-
 export function parseSecret(request: RequestLike): SecretPrompt | null {
   const sessionId = sessionOf(request)
   if (sessionId === undefined) return null

@@ -40,10 +40,6 @@ export function recentTrace(withinMs: number, now = Date.now()): TraceLine[] {
   return lines.filter((line) => now - line.at <= withinMs && line.at <= now)
 }
 
-export function clearTrace() {
-  lines.length = 0
-}
-
 /**
  * Logs the page's start, the gateway it switches to (never which), and each change of its link:
  * online, dropped with its code, and the network going and coming back. Returns the way to stop.

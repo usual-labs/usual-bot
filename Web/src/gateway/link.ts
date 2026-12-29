@@ -181,10 +181,6 @@ export class GatewayLink extends Observable implements Link {
     return this.status === 'online'
   }
 
-  get isStopped() {
-    return this.stopped
-  }
-
   /** The gateway keeps `client.activity` reports (`client.capabilities`); send none otherwise. */
   get reportsActivity() {
     return this.client.clientActivity

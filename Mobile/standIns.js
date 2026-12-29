@@ -30,7 +30,7 @@ const files = {
  * among them.
  */
 const webParts = '^@/(components/(ui/.*|avatar/(AgentAvatar|Badges)|IconButton|CopyButton|QRCode|ComingSoon|RowBoundary)|features/(profile/BotEditing|rooms/RoomEditing|shell/ShellContext))$'
-const webOnly = new RegExp(`${webParts}|^(sonner|react-router|radix-ui|streamdown|cmdk|use-stick-to-bottom|class-variance-authority|clsx|tailwind-merge|react-dom)($|/)|^@(streamdown|dnd-kit|radix-ui|xterm|novnc)/|\\.css$|\\?raw$`)
+const webOnly = new RegExp(`${webParts}|^(sonner|react-router|radix-ui|streamdown|cmdk|class-variance-authority|clsx|tailwind-merge|react-dom)($|/)|^@(streamdown|dnd-kit|radix-ui|xterm|novnc)/|\\.css$|\\?raw$`)
 exports.webParts = webParts
 
 /** The phone's own file for what `from` asks for as `name`, if it has one. */

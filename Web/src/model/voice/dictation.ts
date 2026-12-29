@@ -15,9 +15,6 @@ import { isQuietEnd, type HearingError, type OwnSpeech, type SpeechOff } from '@
 import { type GatewayTranscriber, transcriptionProblem } from '@/model/voice/transcription'
 import { mergeWords } from '@/model/voice/utterances'
 
-export { type OpenMicrophone, placingWords, showingWords } from '@/model/voice/dictationGateway'
-export { mergeWords }
-
 export type DictationState =
   | { kind: 'idle' }
   | { kind: 'starting' }
@@ -99,11 +96,6 @@ export class Dictation extends Observable {
   /** Seconds listened by `now`, held once listening stopped; `null` before it began. */
   listened(now = Date.now()): number | null {
     return this.listenedSince === null ? null : Math.max(0, ((this.listenedUntil ?? now) - this.listenedSince) / 1000)
-  }
-
-  /** Words are still to come, so the box mustn't send yet. */
-  get holdsSending() {
-    return this.isActive
   }
 
   /**

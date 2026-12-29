@@ -106,11 +106,6 @@ export class GatewayCall extends Observable implements CallEngine {
     this.changed()
   }
 
-  /** Whether you can talk over the Bot: without echo cancellation the call takes turns. */
-  get cancelsEcho() {
-    return this.microphone?.cancelsEcho ?? true
-  }
-
   async start() {
     if (this.phase.kind !== 'starting') return
     const open = this.options.openMicrophone ?? ((options: MicrophoneOptions) => Microphone.open(options))

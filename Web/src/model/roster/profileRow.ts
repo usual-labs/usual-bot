@@ -27,7 +27,6 @@ export interface SessionSummary {
   preview?: string
   /** Unix seconds. */
   lastActive?: number
-  messageCount?: number
 }
 
 export interface ProfileRow {
@@ -103,7 +102,7 @@ function parseSession(value: unknown): SessionSummary | undefined {
   if (!isObject(value)) return undefined
   const id = str(value.id)
   if (id === undefined) return undefined
-  return { id, resolvedId: str(value.resolved_id), preview: str(value.preview), lastActive: num(value.last_active), messageCount: int(value.message_count) }
+  return { id, resolvedId: str(value.resolved_id), preview: str(value.preview), lastActive: num(value.last_active) }
 }
 
 /** `profiles.list`'s rows; an answer without a list is no roster at all. */

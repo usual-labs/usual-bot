@@ -62,11 +62,6 @@ export interface PasswordSignInRequest {
   password: string
 }
 
-export interface BrowserSignInStart {
-  /** Open this on the gateway; it ends on a 127.0.0.1 address that doesn't load. */
-  url: string
-}
-
 export interface BrowserSignInFinish {
   /** The 127.0.0.1 address the browser ended on, pasted by the user. */
   url: string

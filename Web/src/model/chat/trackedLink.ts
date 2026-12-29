@@ -135,13 +135,6 @@ export function readTrackedStatus(json: unknown, link: TrackedLink): TrackedLink
   return { state, name: name === '' ? stateNames[state] : name, title }
 }
 
-/** "Pull request 128, Merged: Add hybrid search to the docs" */
-export function spokenTracked(link: TrackedLink, status: TrackedLinkStatus | null): string {
-  const name = link.kind === 'pullRequest' ? `Pull request ${link.number}` : link.identifier
-  if (!status) return name
-  return status.title === '' ? `${name}, ${status.name}` : `${name}, ${status.name}: ${status.title}`
-}
-
 /** The demo's links (Forge's reply): a merged and an open pull request, a GitHub issue, and web pages. The Linear issue is for tests. */
 export const demoTrackedLinks = {
   pullRequest: 'https://github.com/usual-demo/docs-site/pull/128',

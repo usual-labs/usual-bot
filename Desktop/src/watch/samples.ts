@@ -8,7 +8,7 @@ export interface Metric {
   serviceName?: string | undefined
   cpu: { percentCPUUsage: number }
   /** In KB. */
-  memory: { workingSetSize: number; privateBytes?: number }
+  memory: { workingSetSize: number }
 }
 
 /** `Tab` is what Chromium calls a page. The app's server is a utility process with our name on it. */

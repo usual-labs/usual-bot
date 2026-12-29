@@ -200,13 +200,4 @@ export class GatewayStore {
         this.sharedSaving--
       })
   }
-
-  /** Waits for the sidebar changes sent so far, for tests. */
-  async sharedSettled() {
-    if (this.sharedTimer) {
-      clearTimeout(this.sharedTimer)
-      this.sendShared()
-    }
-    while (this.sharedSaving > 0) await new Promise((resolve) => setTimeout(resolve, 1))
-  }
 }

@@ -24,7 +24,7 @@ export class GatewayHTTPFailure extends ApiFailure {
   }
 }
 
-/** Calls the gateway's HTTP API: what `gatewayJSON` does, keeping the answer of a failure. */
+/** Calls the gateway's HTTP API and reads its JSON, keeping the answer of a failure. */
 export type GatewayHTTP = <T>(path: string, init?: { method?: string; body?: unknown }) => Promise<T>
 
 export function gatewayHTTP(gatewayId: string): GatewayHTTP {

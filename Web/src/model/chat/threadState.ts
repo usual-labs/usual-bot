@@ -368,7 +368,6 @@ export class ThreadState {
       case 'message.delta': {
         const text = str(field(payload, 'text'))
         if (text !== undefined) this.setStreamed(this.streamed + text)
-        this.live.moveOn()
         break
       }
       case 'message.interim': {
@@ -379,7 +378,6 @@ export class ThreadState {
       }
       case 'tool.start': {
         this.sealDraft()
-        this.live.moveOn()
         this.addStep(startedStep(payload, `tool-${this.nextId}`), field(payload, 'args'))
         break
       }

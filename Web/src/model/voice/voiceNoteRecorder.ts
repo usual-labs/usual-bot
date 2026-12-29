@@ -9,7 +9,7 @@ import { uuid } from '@/gateway/json'
 import type { Attachment } from '@/model/chat/attachment'
 import { isVoiceNote, voiceNoteFileName, voiceNoteMessage } from '@/model/chat/voiceNote'
 import { Observable } from '@/model/observable'
-import type { OpenMicrophone } from '@/model/voice/dictation'
+import type { OpenMicrophone } from '@/model/voice/dictationGateway'
 import { Microphone, microphoneProblem } from '@/model/voice/microphone'
 import { type GatewayTranscriber, transcriptionProblem } from '@/model/voice/transcription'
 

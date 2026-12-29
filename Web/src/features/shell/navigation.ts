@@ -15,7 +15,6 @@ import {
   messageJump,
   parseRoute,
   roomPath,
-  routeContactId,
   routeGatewayId,
   routinesPath,
   routeHasPanel,
@@ -193,11 +192,6 @@ export function lastChatPath(app: { active: { id: string; lastChat: string | nul
   const active = app.active
   if (!active) return null
   return active.lastChat ? contactPath(active.id, active.lastChat) : gatewayPath(active.id)
-}
-
-/** The contact the address opens, if any. */
-export function useRouteContactId(): string | null {
-  return routeContactId(useShellRoute())
 }
 
 export { chatPath, contactPath, gatewayPath, roomPath, routinesPath, settingsPath }

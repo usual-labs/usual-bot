@@ -69,11 +69,6 @@ export class VoiceLiveService {
     return { sdp, protocol: text(reply.protocol) || null, greeting: text(reply.greeting), releaseId: text(reply.release_id) || null }
   }
 
-  /** The SDP answer alone. */
-  async answer(offer: string, history: unknown[], profile: string): Promise<string> {
-    return (await this.open(offer, history, profile)).sdp
-  }
-
   /**
    * The call hung up: the gateway ends the session it opened on Nous credits. Best effort, once: a
    * missed release is billed until the Nous gateway's own sweep, so nothing retries it.

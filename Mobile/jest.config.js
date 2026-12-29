@@ -23,5 +23,5 @@ module.exports = {
     '^react/(.*)$': '<rootDir>/node_modules/react/$1',
     '^@babel/runtime/(.*)$': '<rootDir>/node_modules/@babel/runtime/$1'
   },
-  transformIgnorePatterns: ['/node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@react-navigation/.*|@legendapp/.*|standardwebhooks))']
+  transformIgnorePatterns: ['/node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@react-navigation/.*|@legendapp/.*))']
 }

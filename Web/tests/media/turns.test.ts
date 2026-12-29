@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { MicWatch } from '@/model/voice/turnDetector'
 import { SpokenReply, splitSentences } from '@/model/voice/spokenReply'
-import { appendChunks, delegationText } from '@/model/voice/liveCall'
-import { appleSpeed, resolveCallEngine, snappedSpeed, speedLabel, spokenSpeed, steppedSpeed } from '@/model/voice/callSettings'
+import { appendChunks, delegationText } from '@/model/voice/liveMedia'
+import { appleSpeed, resolveCallEngine, snappedSpeed, speedLabel, spokenSpeed } from '@/model/voice/callSettings'
 import { liveHistory } from '@/model/voice/voiceLive'
 
 describe('MicWatch', () => {
@@ -98,13 +98,10 @@ describe('call engine', () => {
     expect(appleSpeed(0.75)).toBe(0.5)
   })
 
-  it('snaps and steps the speed', () => {
+  it('snaps the speed', () => {
     expect(snappedSpeed(0)).toBe(0.75)
     expect(snappedSpeed(1.3)).toBe(1.25)
     expect(snappedSpeed(9)).toBe(2)
-    expect(steppedSpeed(1, 1)).toBe(1.25)
-    expect(steppedSpeed(2, 1)).toBe(2)
-    expect(steppedSpeed(0.75, -1)).toBe(0.75)
     expect(speedLabel(1.25)).toBe('1.25×')
     expect(spokenSpeed(1)).toBe('1 times')
   })
