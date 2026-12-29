@@ -175,6 +175,9 @@ what a page can't do on a Mac. How to work in it: [Desktop/AGENTS.md](../../Desk
   certificate, so the certificate can't change without a new install. Squirrel's `serverType: 'json'`
   refuses to go to an older version, so going back from a stopped one needs its other mode. A downloaded
   update can't be called off: the version that's running is downloaded over it.
+- **Squirrel can't replace an app on a read-only volume:** opened from the disk image, or run by macOS from a place of its
+  own because nobody moved the download. The app then offers to move to Applications, at the start and at Check for
+  Updates (`place.ts`).
 - **A build from a checkout says 0.0.0 and doesn't update itself.**
 - **A download needs a Developer ID certificate**, which only the Apple team's Account Holder can make.
   `scripts/disk-image.mjs` has Apple check the app and the disk image. `syspolicy_check
@@ -303,6 +306,7 @@ in the running app and going back from it, both signed with a development certif
 Not yet, or only in tests:
 
 - **A download checked by Apple:** the disk image has been made only with `--local`.
+- **Moving to Applications** from a real disk image or a download macOS put aside.
 - **The Share sheet and the widget drawn**, and the extensions reading the shared folder. Whether Shortcuts
   and Siri list actions from an extension of an app with no App Intents of its own, and how a cold launch
   fits in its 25 s.

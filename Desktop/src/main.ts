@@ -83,6 +83,7 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
   const windows: { current: Windows | null } = { current: null }
   // Before anything that could fail: a version that can't start needs another most.
   const updates = new UpdateDesk(launch.demo || launch.hidden ? { ...bundled, feed: null } : bundled, settings, () => windows.current && (windows.current.quitting = true))
+  if (await updates.moved()) return
   const fail = (message: string) => {
     watch('problem.start', { ms: sinceLaunch() })
     console.error(`[usual-bot] ${message}`)

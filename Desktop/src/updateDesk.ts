@@ -1,7 +1,10 @@
+import { join } from 'node:path'
 import { app, autoUpdater, BrowserWindow, dialog, net } from 'electron'
 import type { DesktopUpdate } from '../../Web/shared/desktopMac.js'
+import { safeWords, watch } from '../../Web/src/model/watch/watch.js'
 import type { Bundled } from './bundled.js'
 import type { PageIPC } from './fromPage.js'
+import { isStuck } from './place.js'
 import type { SettingsFile } from './settings.js'
 import { Updates } from './updates.js'
 
@@ -32,8 +35,14 @@ export class UpdateDesk {
     ipc.on('desktop:update-install', () => this.updates.install())
   }
 
+  /** At the start: offers to move the app when no update could go in where it is. `true` when it moved. */
+  async moved(): Promise<boolean> {
+    return this.isStuck && (await askToMove())
+  }
+
   /** Check for Updates in the menu: it always says what it found. */
   async check(reveal: () => void) {
+    if (this.isStuck) return void (await askToMove())
     let update = await this.firstNews()
     if (update.state === 'downloading') {
       reveal()
@@ -70,6 +79,11 @@ export class UpdateDesk {
     app.exit(1)
   }
 
+  private get isStuck(): boolean {
+    // The program is three folders down in Usual Bot.app.
+    return this.updates.state.state !== 'off' && isStuck(join(app.getPath('exe'), '..', '..', '..'), app.isInApplicationsFolder())
+  }
+
   /** What there is to say: that it's downloading comes before the download is done. */
   private firstNews(): Promise<DesktopUpdate> {
     const { state } = this.updates
@@ -82,6 +96,26 @@ export class UpdateDesk {
 
   private show(update: DesktopUpdate) {
     for (const window of BrowserWindow.getAllWindows()) window.webContents.send('desktop:update', update)
+  }
+}
+
+/** `true` when the app moved: it opens from Applications, and this one quits. */
+async function askToMove(): Promise<boolean> {
+  const { response } = await dialog.showMessageBox({
+    message: 'Move Usual Bot to your Applications folder?',
+    detail: 'It can’t update itself from where it is now.',
+    buttons: ['Move to Applications', 'Not Now'],
+    cancelId: 1
+  })
+  if (response !== 0) return false
+  try {
+    const isMoved = app.moveToApplicationsFolder()
+    watch('place.moved', { moved: isMoved })
+    return isMoved
+  } catch (error) {
+    watch('problem.place', { words: safeWords(error) })
+    await dialog.showMessageBox({ type: 'error', message: 'Couldn’t move Usual Bot', detail: 'Quit it, drag it to your Applications folder in Finder, then open it from there.' })
+    return false
   }
 }
 

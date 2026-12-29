@@ -737,8 +737,9 @@ can with Hermes 0.23, the line says so and **Open Forge's Chat** shows it there.
 In the other Bot's chat, everything it did for that request folds into one line, such as **Talked
 with Atlas · 4 steps**, or **Working for Atlas…** while it runs. Its reply went back to Atlas, so it
 isn't a message to you: it doesn't notify or count as unread, and the sidebar says "Talked with
-Atlas". Click the line to see Atlas's message, each step and the reply. You can still stop it, and
-anything you type waits until it's done. If it needs your OK or has a question, the card shows and
+Atlas". Click the line to see Atlas's message, each step and the reply. What the Bot writes to you later
+by itself, such as a reminder, is a message of its own. You can still stop its work, and anything you type waits
+until it's done. If it needs your OK or has a question, the card shows and
 notifies you as usual.
 
 With the Usual Bot plugin installed, a Bot answering another Bot is also told that its reply goes
@@ -1789,6 +1790,7 @@ this Mac; otherwise it can't check that the iPhone reaches it.
 for a new version soon after it opens and every hour, and downloads it in the background. A card at
 the foot of the sidebar then says it's ready: **Restart** installs it now, and after **Later** it goes
 in when you quit. **Check for Updates** in the Usual Bot menu looks right away, and the sidebar shows the download.
+Opened from its disk image, it can't update, so it offers to move itself to your Applications folder.
 
 **On iPhone**, Usual Bot comes from TestFlight and gets most new versions by itself: it looks when you
 open it or come back to it, and downloads what's new. **Update Usual Bot** then offers **Update**, which
