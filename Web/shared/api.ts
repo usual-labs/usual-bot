@@ -17,7 +17,7 @@ export interface BuildInfo {
 export interface GatewaySummary {
   id: string
   name: string
-  /** The address the server dials, e.g. `http://100.101.102.103:9119`. */
+  /** The address the server dials, e.g. `http://100.101.102.103:9120`. */
   address: string
   signedIn: boolean
   provider?: string

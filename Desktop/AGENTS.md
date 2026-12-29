@@ -2,7 +2,7 @@
 
 Electron around `Web/`'s page and server. Why it's built this way, and its traps:
 [docs/agents/mac.md](../docs/agents/mac.md). The screens are `Web/`'s ([Web/AGENTS.md](../Web/AGENTS.md)): change them
-there, behind `isDesktop` when only the app needs it.
+there, behind `desktop` when only the app needs it.
 
 ## Where things go
 

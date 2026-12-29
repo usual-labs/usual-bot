@@ -9,7 +9,7 @@ together is in [docs/agents/mac.md](../docs/agents/mac.md), how a gateway is tal
 | Path | What |
 |---|---|
 | `src/model/` | **The brain, run by both apps.** Classes extending `Observable`: the gateways, chats, rooms, the list, routines, vault, voice… |
-| `src/gateway/` | The link to a gateway: its socket, its two protocols, its errors. The iPhone runs this too |
+| `src/gateway/` | The link to a gateway: its socket, its protocol, its errors. The iPhone runs this too |
 | `shared/` | What the page, its server and the Mac app agree on. `api.ts` is the page's calls to the server |
 | `server/` | Signs in, keeps tokens, and passes the page's calls and sockets to the gateway, which refuses pages. On the Mac it runs inside the app. The iPhone runs its sign-in files (`gateway.ts`, `gateways.ts`, `cloud.ts`, `pkce.ts`, `address.ts`): nothing of Node's in them |
 | `src/features/<area>/` | The Mac's screens. `desk` is what the app has around its window: the panel, menu bar item, Dock, widget |
@@ -45,7 +45,8 @@ together is in [docs/agents/mac.md](../docs/agents/mac.md), how a gateway is tal
   icons, no glass: what floats is solid `bg-floating` with `shadow-float`.
 - Text follows [writing.md](../docs/guides/writing.md). People see "Bots", never "agents".
 - Every screen handles light and dark, the keyboard and VoiceOver, offline and reconnecting, a reply running.
-- What only the Mac app can do is behind `isDesktop` and the bridge in `shared/desktop*.ts`.
+- What only the Mac app can do is behind `desktop` (`src/lib/desktop.ts`) and the bridge in `shared/desktop*.ts`. Without it
+  the page still runs in a browser, for development and the browser tests.
 
 ## Working here
 

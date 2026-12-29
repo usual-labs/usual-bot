@@ -2,8 +2,8 @@
  * Scan Code on the Welcome and connect screens reads the setup code another device shows, then asks before
  * adding its gateway (`SetupConfirmationHost`). The camera is asked for only here, when it's used.
  *
- * Reading codes needs the browser's `BarcodeDetector` (Chrome and Edge on Android and the Mac, not
- * Safari or Firefox today) and a secure page. Without it there's no button: the address is typed.
+ * Reading codes needs Chromium's `BarcodeDetector` and a secure page, which the Mac app has. Without
+ * them (a browser in development) there's no button: the address is typed.
  */
 import { QrCode } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
