@@ -60,7 +60,10 @@ class AsksTests(unittest.TestCase):
         return self.pushed[0][0][2] if self.pushed else None
 
     def test_each_kind_in_plain_words(self):
-        self.assertEqual(self.asks("approval", {"command": "rm -rf build"}), "Wants to run “rm -rf build”")
+        self.assertEqual(self.asks("approval", {"command": "rm -rf build", "description": "recursive delete"}), "Wants to run a command: recursive delete")
+        self.assertEqual(self.asks("approval", {"command": "rm -rf build"}), "Wants to run a command")
+        self.assertEqual(self.asks("approval", {"kind": "access", "path": "~/notes", "risk": "It could read any file there."}), "Wants to open a folder: It could read any file there.")
+        self.assertEqual(self.asks("approval", {"kind": "network", "host": "example.com"}), "Wants to reach a site")
         self.assertEqual(self.asks("sudo", {"command": "apt install jq"}), "Asks for the administrator password")
         self.assertEqual(self.asks("secret", {"env_var": "X", "prompt": "Token"}), "Asks for a secret")
         self.assertEqual(self.asks("clarify", {"question": "Which **bakery**?"}), "Which bakery?")
@@ -117,13 +120,13 @@ class RequestTests(unittest.TestCase):
                 push.on_request(kind=kind, platform="local", prompt="ls")
             push.on_request(kind="elicitation", platform="local", prompt="Pick a repo")
             push.on_request(kind="approval", platform="desktop", prompt="ls")
-        self.assertEqual(self.pushed, ["Pick a repo", "Wants to run “ls”"])
+        self.assertEqual(self.pushed, ["Pick a repo", "Wants to run a command"])
 
     def test_without_them_as_before(self):
         with mock.patch.object(push, "prompt_hooks", return_value=False):
             push.on_request(kind="approval", platform="local", prompt="ls")
             push.on_request(kind="sudo", platform="local", prompt="ls")
-        self.assertEqual(self.pushed, ["Wants to run “ls”", "Asks for the administrator password"])
+        self.assertEqual(self.pushed, ["Wants to run a command", "Asks for the administrator password"])
 
     def test_registered_only_where_hermes_has_them(self):
         for supported in (True, False):
