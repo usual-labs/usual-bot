@@ -13,13 +13,15 @@ You need macOS 26 or later and a Mac with Apple silicon (M1 or newer).
 2. Open the disk image and drag **Usual Bot** into **Applications**.
 3. Open it. macOS says it was downloaded from the internet and that Apple checked it; choose **Open**.
 
+With [Homebrew](https://brew.sh), `brew install --cask usual-labs/tap/usual-bot` does the first two steps.
+
 It updates itself: when a new version is ready, a card in the app says so, and it changes over when you choose. Your
 sign-in, chats and settings stay.
 
 **Coming from an earlier version?** Up to 0.23, Usual Bot for Mac came from TestFlight, and up to 0.3.0 from Homebrew
 or GitHub. Those get no more updates. Install the new one as above and sign in once: your chats are on your
 gateway, so they're all there. Messages you had typed but not sent stay in the old app. Then delete the old one, so
-two don't notify you.
+two don't notify you. If the old one is from Homebrew, run `brew uninstall --cask usual-bot` first, then install the new one.
 
 ### On the iPhone
 

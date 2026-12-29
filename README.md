@@ -40,7 +40,8 @@ its chat, and you see the message before it goes.
 ## Install
 
 - **Mac:** download it from **[usual.dev/bot](https://usual.dev/bot)**, open the disk image and drag Usual Bot into
-  Applications. It's checked by Apple and updates itself. Needs macOS 26 or later and Apple silicon.
+  Applications. It's checked by Apple and updates itself. Needs macOS 26 or later and Apple silicon. With
+  [Homebrew](https://brew.sh): `brew install --cask usual-labs/tap/usual-bot`.
 - **iPhone:** **[join the beta](https://testflight.apple.com/join/y1wPqfUH)** on TestFlight, with Apple's
   [TestFlight](https://apps.apple.com/app/testflight/id899247664) app installed first. Needs iOS 26 or later.
 
