@@ -19,6 +19,8 @@ import { FakeLink, fakeHTTP, fakeSharedStore, profile, TestThread } from './fake
 
 const restart = 'You can’t restart Hermes yourself: when you’ve finished, ask me to send /restart here.'
 const folder = 'It’s the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub.'
+const replacing =
+  'Install it without `--force` first, so Hermes’s security scan decides. If Hermes then only says the plugin already exists, the scan passed: run it again with `--force`, which replaces the old copy. If the scan stops it, don’t force it, and tell me what it found.'
 const links = 'Every other Bot gets a link to the main Bot’s copy in its own plugins folder, not a copy of its own. Turn it on in each, and check that it loaded.'
 const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [] }
 function demo(flags = '') {
@@ -97,8 +99,11 @@ describe('Needs You’s words', () => {
       `Install the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share, and on Atlas (Hermes profile \`atlas\`) and Ops (Hermes profile \`ops\`), which don’t have it. ${links} ${folder} ${restart}`
     )
     expect(needsYouMessage({ kind: 'usualPluginUpdate', version: UsualPlugin.version }, checkup, true)).toBe(
-      `Update the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share. ${folder} ${restart}`
+      `Update the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share. ${folder} ${replacing} ${restart}`
     )
+    // Not there yet: nothing to replace, so nothing to force.
+    expect(needsYouMessage({ kind: 'pluginMissing', profiles: ['default'] }, checkup, true)).not.toContain('--force')
+    expect(needsYouMessage({ kind: 'pluginBroken', profiles: ['default'] }, checkup, true)).toContain(`${folder} ${replacing}`)
     expect(needsYouMessage({ kind: 'pluginRestart', notificationsAway: true }, checkup, true)).toBeNull()
   })
 
