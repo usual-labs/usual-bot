@@ -297,12 +297,12 @@ written here. **Only macOS can make that folder**: the app isn't sandboxed, so i
 
 Seen working on a real gateway (December 2026): chats and rooms, a GPT-Live call, dictation on this Mac,
 Read Aloud, swipe to reply, dropping a file, the PDF viewer, a Bot's computer and browser, notifications,
-the ⌥Space panel, push to talk, the menu bar item, switching gateways, and unlocking with Touch ID.
+the ⌥Space panel, push to talk, the menu bar item, switching gateways, unlocking with Touch ID, and an update
+in the running app and going back from it, both signed with a development certificate.
 
 Not yet, or only in tests:
 
-- **An update in the running app**, going back from a stopped version, and a download checked by Apple: the
-  disk image has been made only with `--local`.
+- **A download checked by Apple:** the disk image has been made only with `--local`.
 - **The Share sheet and the widget drawn**, and the extensions reading the shared folder. Whether Shortcuts
   and Siri list actions from an extension of an app with no App Intents of its own, and how a cold launch
   fits in its 25 s.

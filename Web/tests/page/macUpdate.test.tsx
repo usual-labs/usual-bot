@@ -20,6 +20,18 @@ beforeEach(async () => {
   await desk.fire('onUpdate', { state: 'none' })
 })
 
+it('one you looked for says it’s downloading, until it’s ready', async () => {
+  await openPage('/g/{gateway}')
+  const coming = () => [...document.querySelectorAll('[role=status]')].filter((line) => line.textContent?.startsWith('Downloading')).map((line) => line.textContent)
+  await desk.fire('onUpdate', { state: 'downloading', version: '0.24.1' })
+  expect(coming()).toEqual([])
+  await desk.fire('onUpdate', { state: 'downloading', version: '0.24.1', isAsked: true })
+  expect(coming()).toEqual(['Downloading Usual Bot 0.24.1…'])
+  await desk.fire('onUpdate', newer)
+  expect(coming()).toEqual([])
+  expect(card()).not.toBeNull()
+})
+
 describe('an update that’s ready', () => {
   it('has a card with what’s new, and restarts when you say so', async () => {
     await openPage('/g/{gateway}')

@@ -1788,7 +1788,7 @@ this Mac; otherwise it can't check that the iPhone reaches it.
 **On the Mac**, Usual Bot comes from [usual.dev/bot](https://usual.dev/bot) and updates itself. It looks
 for a new version soon after it opens and every hour, and downloads it in the background. A card at
 the foot of the sidebar then says it's ready: **Restart** installs it now, and after **Later** it goes
-in when you quit. **Check for Updates** in the Usual Bot menu looks right away.
+in when you quit. **Check for Updates** in the Usual Bot menu looks right away, and the sidebar shows the download.
 
 **On iPhone**, Usual Bot comes from TestFlight and gets most new versions by itself: it looks when you
 open it or come back to it, and downloads what's new. **Update Usual Bot** then offers **Update**, which

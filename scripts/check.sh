@@ -36,7 +36,7 @@ tests() {
 
 phone() {
     packages Web Mobile
-    # Without what the app notes as it runs, which is most of the output: `pnpm test` shows it.
+    # Without React's warnings about the tests themselves, which are most of the output: `pnpm test` shows them.
     (cd Mobile && pnpm exec jest --forceExit --silent "$@")
 }
 

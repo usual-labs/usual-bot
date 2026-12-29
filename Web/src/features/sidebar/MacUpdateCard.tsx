@@ -1,5 +1,5 @@
-/** The Mac app has a newer version, or the one before a stopped one, ready to go in when it restarts. */
-import { CircleArrowDown } from 'lucide-react'
+/** The Mac app has a newer version, or the one before a stopped one, on its way or ready to go in when it restarts. */
+import { CircleArrowDown, Loader2 } from 'lucide-react'
 import { IconButton } from '@/components/IconButton'
 import {
   AlertDialog,
@@ -13,11 +13,21 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { macUpdate } from '@/lib/macUpdate'
+import { cn } from '@/lib/utils'
 import { useModel } from '@/model/observable'
 
 /** Above the sidebar's foot. The rail has room for a button. */
 export function MacUpdateCard({ isRail }: { isRail: boolean }) {
-  const { ready, isPutOff } = useModel(macUpdate)
+  const { coming, ready, isPutOff } = useModel(macUpdate)
+  if (coming !== null) {
+    const words = `Downloading Usual Bot ${coming}…`
+    return (
+      <p role="status" className={cn('flex items-center gap-2 rounded-xl text-[13px] text-secondary-ink', isRail ? 'size-8 justify-center' : 'bg-selection px-3 py-2.5')}>
+        <Loader2 aria-hidden="true" className="size-3.5 shrink-0 motion-safe:animate-spin" />
+        <span className={isRail ? 'sr-only' : undefined}>{words}</span>
+      </p>
+    )
+  }
   if (!ready || ready.isBack || isPutOff) return null
   if (isRail) return <IconButton size={32} label={`Restart to Use Usual Bot ${ready.version}`} icon={CircleArrowDown} onClick={macUpdate.restart} />
   const title = `Usual Bot ${ready.version} is ready`

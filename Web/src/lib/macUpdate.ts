@@ -17,6 +17,11 @@ class MacUpdate extends Observable {
     )
   }
 
+  /** The version on its way, when you looked for it yourself. */
+  get coming(): string | null {
+    return this.state?.state === 'downloading' && this.state.isAsked ? this.state.version : null
+  }
+
   /** What's ready to go in. */
   get ready() {
     return this.state?.state === 'ready' ? this.state : null

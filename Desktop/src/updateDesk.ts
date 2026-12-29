@@ -34,7 +34,14 @@ export class UpdateDesk {
 
   /** Check for Updates in the menu: it always says what it found. */
   async check(reveal: () => void) {
-    const update = await this.firstNews()
+    let update = await this.firstNews()
+    if (update.state === 'downloading') {
+      reveal()
+      this.show({ ...update, isAsked: true })
+      update = await this.updates.look()
+      // The window heard already.
+      if (update.state === 'ready') return
+    }
     // The window has a card for it, or a question.
     if (update.state === 'ready') {
       reveal()
@@ -82,8 +89,6 @@ function found(update: DesktopUpdate): [string, string] {
   switch (update.state) {
     case 'off':
       return ['This copy doesn’t update itself', 'It was built on somebody’s own Mac. The download at usual.dev/bot does.']
-    case 'downloading':
-      return [`Usual Bot ${update.version} is downloading`, 'You can keep working. It says so in the list of chats when it’s ready.']
     case 'failed':
       return ['Couldn’t get the update', 'Check your internet connection, then try again.']
     default:
