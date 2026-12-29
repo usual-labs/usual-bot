@@ -7,8 +7,8 @@ description: Release Usual Bot to people - the Mac app, the iPhone app and the g
 
 `scripts/release.mjs` does it all: it takes the newest commit on GitHub's `main`, gives it the next number, and
 puts the iPhone app on TestFlight and the Mac app on GitHub Releases, where every Mac with the app then finds it. It
-reaches everyone who uses Usual Bot and can't be taken back, only stopped. **Run it only when the developer asked for
-this release,** in this conversation or in the scheduled task that started it. `--check` is always fine: it makes nothing.
+reaches everyone who uses Usual Bot and can't be taken back, only stopped. **Run it only when a developer with write access asked
+for this release,** on their own Mac. `--check` is always fine: it makes nothing.
 
 ## Rules
 

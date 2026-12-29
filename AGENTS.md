@@ -42,7 +42,9 @@ The likely defect is a change that works where you tested and is missing elsewhe
 | Swift, a native package, `app.json` | A new TestFlight build | The next Mac version |
 | The gateway plugin | The app updates it and restarts Hermes once no Bot is working | The same |
 
-The Mac app is a download from GitHub Releases, signed and checked by Apple, and updates itself. The iPhone app is on TestFlight. A bad version of either can be stopped at `bot.usual.dev/versions`, and the apps on it go back. `scripts/release.mjs` makes a release, on a laptop or on GitHub: [Releasing](docs/guides/releasing.md).
+The Mac app is a download from GitHub Releases, signed and checked by Apple, and updates itself. The iPhone app is on TestFlight. A bad version of either can be stopped at `bot.usual.dev/versions`, and the apps on it go back.
+
+**Releases are made from a laptop, by a developer with write access, or by their agent when they ask.** GitHub makes none, and nothing releases on a schedule. `scripts/release.mjs` takes everything merged since the last one: [Releasing](docs/guides/releasing.md).
 
 ## Versions
 
@@ -60,14 +62,18 @@ Both apps list every part they're made of with its license, by themselves on the
 
 ## Verifying
 
-- Run `scripts/check.sh --fast` while you work and `scripts/check.sh` before you push. It runs what CI runs, for the brain, both apps, the plugin and the services.
+- Many threads share one Mac, so check a little here and let GitHub do the rest. Run `scripts/check.sh quick` before you push: the types, and the tests your change could break. CI runs all of them, in about two minutes.
+- **Build an app or start the Simulator only when the change needs it:** something native, or something you can't judge without seeing it. After native changes, run `scripts/check.sh mac` or `apps`: no pull request checks those.
+- **One heavy build at a time.** The scripts wait for each other. Put `scripts/turn.sh` before any `xcodebuild`, `swift` or `expo run:ios --no-bundler` of your own, and start no Simulator while another is on.
 - Run builds and tests under `taskpolicy -c utility`, as the scripts do: the developer's Hermes gateway shares this Mac, and a full-speed build stalls the app talking to it.
 - To see a change in an app or take its picture, use the `test-usual-bot` skill.
 - Fix a flaky test by finding the race; don't retry it. A logic bug gets a test that fails first, and a purely visual bug gets before and after screenshots instead of a test.
 
 ## Pull requests
 
-- Open one only when the developer asks. One request is one pull request.
+- **What a developer asked you to build is yours to bring to `main`.** Open its pull request, and squash and merge it yourself once the checks pass. One request is one pull request. The developers try what's on `main` together, before a release or after it.
+- **Ask before you merge a change to signing in or what a device keeps, to how the apps update, or to the gateway plugin.** A mistake there locks people out, loses what they wrote, or keeps the fix from reaching them. Ask too when something important is left that you couldn't check.
+- Never merge somebody else's pull request, or one from a fork, unless a developer asks for that one.
 - Follow the template. State what you couldn't check, and end with the model and harness that did the work.
 - Check each bot finding against the source. Fix the real ones, and dismiss the rest with a written reason.
 

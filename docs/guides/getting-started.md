@@ -7,6 +7,10 @@ get the app, get your Hermes gateway ready, and sign in.
 
 ### On the Mac
 
+> [!NOTE]
+> The new Mac app isn't out yet, and this describes it. Until it is, get the earlier one on TestFlight: open the
+> [beta link](https://testflight.apple.com/join/y1wPqfUH) on your Mac.
+
 You need macOS 26 or later and a Mac with Apple silicon (M1 or newer).
 
 1. Download Usual Bot from **[usual.dev/bot](https://usual.dev/bot)**.

@@ -18,7 +18,7 @@ test('a change starts the checks that read it', () => {
 })
 
 test('words and the Mac’s Swift start none on Linux', () => {
-  assert.deepEqual(jobsFor(['README.md', 'docs/guides/releasing.md', 'Web/AGENTS.md', '.github/CODEOWNERS', '.github/workflows/release.yml', 'Desktop/helper/Sources/main.swift', '.xcode-version']), [])
+  assert.deepEqual(jobsFor(['README.md', 'docs/guides/releasing.md', 'Web/AGENTS.md', '.github/CODEOWNERS', '.github/workflows/native.yml', 'Desktop/helper/Sources/main.swift', '.xcode-version']), [])
 })
 
 test('what runs the checks, and a file nothing knows, start them all', () => {

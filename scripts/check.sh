@@ -2,7 +2,8 @@
 # The checks. CI runs each part as a job of its own (.github/workflows/ci.yml), all at once; here they run
 # one after another.
 #
-# Usage: scripts/check.sh [--fast | <part> [more]]
+# Usage: scripts/check.sh [quick | --fast | <part> [more]]
+#   quick      the types, and only the tests that what you changed since main could break. CI runs the rest
 #   (nothing)  every part but `apps`
 #   --fast     without the browser tests and the Swift
 #   types      the brain's and both apps' types and lint
@@ -13,6 +14,7 @@
 #              the iPhone app's list of licenses is what's in it
 #   mac        the Mac app's Swift: the helper's tests, and the share, widget and Shortcuts parts built
 #   apps       both apps built, unsigned: after a change to anything native. Makes Mobile/ios afresh
+# `mac` and `apps` wait for another build on this Mac (scripts/turn.sh).
 set -eu
 . "$(dirname "$0")/low-priority.sh"
 cd "$(dirname "$0")/.."
@@ -81,11 +83,23 @@ apps() {
         -destination 'generic/platform=iOS' -derivedDataPath "$built/iphone" CODE_SIGNING_ALLOWED=NO
 }
 
+quick() {
+    types
+    since=$(git merge-base origin/main HEAD)
+    (cd Web && pnpm exec vitest run --changed "$since")
+    # Jest can't tell which of its tests read a file of the brain's, so those wait for CI.
+    [ -z "$(git status --porcelain Mobile; git diff --name-only "$since" -- Mobile)" ] || phone
+}
+
+# Again from the start, once it's this build's turn.
+in_turn() { [ -n "${USUALBOT_TURN:-}" ] || exec scripts/turn.sh scripts/check.sh "$@"; }
+
 part=${1:-}
 [ $# -eq 0 ] || shift
 case "$part" in
-    '') types; tests; phone; screens; rest; mac ;;
+    '') types; tests; phone; screens; rest; scripts/turn.sh scripts/check.sh mac ;;
     --fast) types; tests; phone; rest ;;
-    types | tests | phone | screens | rest | mac | apps) "$part" "$@" ;;
-    *) echo "Pick --fast, types, tests, phone, screens, rest, mac or apps, not $part." >&2; exit 64 ;;
+    mac | apps) in_turn "$part"; "$part" ;;
+    quick | types | tests | phone | screens | rest) "$part" "$@" ;;
+    *) echo "Pick quick, --fast, types, tests, phone, screens, rest, mac or apps, not $part." >&2; exit 64 ;;
 esac

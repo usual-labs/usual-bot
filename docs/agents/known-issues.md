@@ -28,12 +28,6 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
   main cancelled its older run, merges every 10 to 30 minutes meant no run on main ever finished.
 - **A browser test that finds things by a key's name has to say it for a Mac and for the rest.** The tests run
   as Chrome on Linux, where ⌘ is Ctrl.
-- **Signing on GitHub needs a team's App Store Connect key with the Admin role**
-  (`APP_STORE_CONNECT_KEY_PATH`, `_KEY_ID` and `_ISSUER_ID` in `scripts/testflight.sh`). Xcode makes the
-  certificates and profiles with it. An App Manager key failed with "Cloud signing permission error" and
-  "No profiles for … were found", and an individual key can't use the provisioning API at all. A team
-  key reaches every app on the team. A laptop needs no key: Xcode uses the account it's signed in to.
-  Not yet run on GitHub with this script.
 - **Don't `security import` a signing `.p12` whole.** Certificates made from one signing request
   share a private key, which Keychain Access writes into the `.p12` once per certificate. Importing
   it stops at the second copy, still exits 0, and leaves out the certificates after it. Split the

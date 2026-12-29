@@ -21,7 +21,7 @@
     "smoke": "node scripts/smoke.mjs",
     "pictures": "node scripts/pictures.mjs",
     "helper:test": "taskpolicy -c utility swift test --package-path helper",
-    "package": "node scripts/package.mjs",
+    "package": "../scripts/turn.sh node scripts/package.mjs",
     "disk-image": "node scripts/disk-image.mjs",
     "publish-update": "node scripts/publish-update.mjs"
   },

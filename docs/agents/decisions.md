@@ -2348,9 +2348,12 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   the last one: something Added makes a minor, anything else a patch.
 - **It's settled once per commit, on GitHub, before anything is built.** `scripts/release-numbers.mjs` pushes two tags
   together: `v<version>` on the commit, with the build number in its message, and, when the plugin changed,
-  `plugin-v<version>`. The builds read them from the commit's tag, so a laptop and GitHub make the same numbers. A
+  `plugin-v<version>`. The builds read them from the commit's tag, so two laptops make the same numbers. A
   build of a commit without one says 0.0.0 and names no plugin commit.
-- **`scripts/release.mjs` makes a release on a laptop or on GitHub, and either can finish what the other started.**
+- **Releases are made on a developer's own Mac, never by GitHub** (29 December 2026). Its Macs often don't start, and a
+  button there needed the signing keys, a key past the tags' ruleset and a second setup to keep working. Many pull
+  requests go in one release, as often as the developers like; there's no nightly.
+- **`scripts/release.mjs` makes a release, and another Mac can finish what one started.**
   What's done is kept on the commit: the number as its tag, each app as a GitHub status. Run again, it does what's
   still missing. It builds in a folder of its own, so nothing unfinished in a checkout goes out.
 - **An app names the exact commit of its plugin.** Taking the newest from `main` could be ahead of the app or behind

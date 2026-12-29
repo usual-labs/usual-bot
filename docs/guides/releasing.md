@@ -1,7 +1,7 @@
 # Releasing
 
-For maintainers. One command releases Usual Bot for the Mac and the iPhone, under one number, and the gateway's
-plugin with them when it changed:
+For developers with write access. One command, on your own Mac, releases Usual Bot for the Mac and the iPhone, under one
+number, and the gateway's plugin with them when it changed:
 
 ```sh
 node scripts/release.mjs
@@ -12,8 +12,12 @@ node scripts/release.mjs
 - **The iPhone app** goes to TestFlight: the internal group at once, everyone else once Apple has looked at it.
 - **The plugin** is updated by the apps themselves.
 
-It takes what's on `main` on GitHub, not your checkout, so nothing unfinished goes out. It runs on any
-Mac that has the [one-time setup](#one-time-setup), and on GitHub's with the [Release button](#from-github).
+It takes everything merged to `main` since the last release, not your checkout, so many pull requests make one version and
+nothing unfinished goes out. It runs on any Mac that has the [one-time setup](#one-time-setup). GitHub makes no releases: its
+Macs are scarce, and the keys that sign the apps stay on the developers' own.
+
+Release as often as there's something worth having. Say so to the others first: two releases at once would both build. Apple
+takes six builds a day for the review that people outside the team wait for.
 
 ## Make a release
 
@@ -36,12 +40,6 @@ your way.
 **When it stops halfway,** or one app fails, run the line it ends with, such as
 `node scripts/release.mjs 0.24.0 mac`. It does only what's missing, under the same number, on this Mac or another: what's done is
 kept on GitHub.
-
-### From GitHub
-
-On GitHub, **Actions › Release › Run workflow**, on `main`. It asks a maintainer to approve it, and then runs the same script on one of
-GitHub's Macs. **check** only says what it would do. GitHub's Macs are scarce: when none comes, cancel it and release from a
-laptop. What one finished, the other leaves alone, and the number is the same.
 
 ## Between releases: new screens for the iPhone
 
@@ -97,16 +95,6 @@ On each Mac that releases:
    # USUALBOT_DESKTOP_SIGN=<part of its name>
    ```
 
-For the Release button, secrets in GitHub's `release` environment:
-
-| Secret | What |
-|---|---|
-| `DEVELOPER_ID_P12`, `DEVELOPER_ID_P12_PASSWORD` | The Developer ID certificate with its key, and nothing else in the file, as base64 |
-| `APPSTORE_API_KEY_P8`, `APPSTORE_API_KEY_ID`, `APPSTORE_API_ISSUER_ID` | A *team* App Store Connect key with the Admin role: Xcode makes the iPhone's certificates with it, and Apple checks the Mac app |
-| `APPLE_TEAM_ID` | The team's ID |
-| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | A token that may edit D1 in the account with the update service, and that account |
-| `RELEASE_DEPLOY_KEY` | The private half of a deploy key with write access, which the "Release tags" ruleset lets past: it pushes the tags |
-
 Once for the project, and done:
 
 - **The App IDs** `labs.usual.UsualBot` and its `Share`, `Widgets` and `NotificationService`, all with the App Group
@@ -126,4 +114,3 @@ Once for the project, and done:
 - **Apple refuses the Mac app:** the release prints Apple's reasons. Nothing was offered to anyone.
 - **"Outside testers don't have it yet":** the iPhone app is up, but its review wasn't asked for. Run the Beta Review workflow
   for the build it names, with **Submit** on.
-- **The Release button stays "Queued":** no Mac is free. Cancel it and release from a laptop.

@@ -121,9 +121,10 @@ Run the checks:
 scripts/check.sh
 ```
 
-`scripts/check.sh --fast` is for while you work: it leaves out the browser tests and the Mac's Swift. `types`, `tests`,
+`scripts/check.sh quick` is for while you work: the types, and the tests your change could break. `--fast` leaves out only the
+browser tests and the Mac's Swift. `types`, `tests`,
 `phone`, `screens`, `rest` and `mac` run one part, one at a time, and `apps` builds both apps, for after a change to anything
-native. On your Mac it runs at a low priority, so a Hermes gateway on the same Mac keeps
+native. Builds wait for each other (`scripts/turn.sh`), so several checkouts can work at once. On your Mac it runs at a low priority, so a Hermes gateway on the same Mac keeps
 up. `USUALBOT_FULL_SPEED=1 scripts/check.sh` doesn't hold back.
 
 In the pull request, explain the problem, the change, and what you ran and saw. "Tests pass" alone
@@ -144,7 +145,7 @@ request ready for review; it doesn't guarantee a merge.
 
 ## Releases
 
-Maintainers release both apps with one command. See [Releasing](docs/guides/releasing.md).
+Developers with write access release both apps with one command, on their own Mac. See [Releasing](docs/guides/releasing.md).
 
 ## Debug switches
 

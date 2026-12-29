@@ -4,8 +4,8 @@ name: Native
 # both apps built, unsigned. Never on a pull request, and nothing waits for it: GitHub's Macs are scarce
 # and sometimes never start. When none came, run it again, or `scripts/check.sh mac` and `apps` on a Mac.
 #
-# The runner has the Xcode in .xcode-version, which scripts/xcode.sh selects. Change the image here, in
-# release.yml too, when that Xcode moves to another one.
+# The runner has the Xcode in .xcode-version, which scripts/xcode.sh selects. Change the image here when
+# that Xcode moves to another one.
 
 on:
   push:

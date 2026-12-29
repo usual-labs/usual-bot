@@ -25,7 +25,7 @@ const jobs = {
 /** The Mac's Swift, which only a Mac can check: .github/workflows/native.yml, after the merge. */
 const swift = /^Desktop\/(helper|extensions)\/|^\.xcode-version$|^scripts\/xcode\.sh$/
 /** What runs the checks. */
-const runners = /^\.github\/workflows\/ci\.yml$|^scripts\/(check|low-priority)\.sh$|^scripts\/ci-jobs\./
+const runners = /^\.github\/workflows\/ci\.yml$|^scripts\/(check|low-priority|turn)\.sh$|^scripts\/ci-jobs\./
 const known = /^(Web|Desktop|Mobile|Integrations|Services|scripts)\//
 
 export function jobsFor(files) {

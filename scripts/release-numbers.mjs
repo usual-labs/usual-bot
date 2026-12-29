@@ -13,8 +13,8 @@
  * `plugin-v<version>`: it's what the apps have Hermes install. `main` never changes.
  *
  * The release's own tag, `v<version>`, holds the build number in its message. Both tags are pushed
- * before anything is built, so a release settled on GitHub has the same numbers on a laptop, and one
- * that stopped halfway can be finished on the other. The builds read them from the tag
+ * before anything is built, so every Mac that builds the release has the same numbers, and one
+ * that stopped halfway can be finished on another. The builds read them from the tag
  * (`releaseNumbers`): a build of a commit without one says 0.0.0 and names no plugin commit.
  */
 import { execFileSync, spawnSync } from 'node:child_process'

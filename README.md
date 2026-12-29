@@ -39,16 +39,16 @@ its chat, and you see the message before it goes.
 
 ## Install
 
-- **Mac:** download it from **[usual.dev/bot](https://usual.dev/bot)**, open the disk image and drag Usual Bot into
-  Applications. It's checked by Apple and updates itself. Needs macOS 26 or later and Apple silicon.
+- **Mac:** the new app is on its way, as a download from usual.dev/bot. Until it's out, get the earlier one on TestFlight: open
+  the **[beta link](https://testflight.apple.com/join/y1wPqfUH)** on your Mac. Needs macOS 26 or later.
 - **iPhone:** **[join the beta](https://testflight.apple.com/join/y1wPqfUH)** on TestFlight, with Apple's
   [TestFlight](https://apps.apple.com/app/testflight/id899247664) app installed first. Needs iOS 26 or later.
 
 Then sign in to your gateway; [Getting started](docs/guides/getting-started.md#2-get-your-gateway-ready)
 shows what it needs.
 
-**Coming from an earlier Mac version?** The one from TestFlight, Homebrew or a GitHub download from before 0.24.0 gets no more
-updates. Install the new one and sign in once: your chats are on your gateway, so they're all there.
+**Coming from Homebrew or a GitHub download on the Mac?** Those stopped at 0.3.0. Get the one on TestFlight for now. Your chats
+are on your gateway, so they're all there.
 
 ## Try it from source
 

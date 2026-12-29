@@ -1,12 +1,12 @@
 /**
  * Releases Usual Bot: the newest commit on `main`, under one number, to the iPhone (TestFlight) and the
- * Mac (a download on GitHub, which every Mac with the app then updates itself to). The same script on a
- * laptop and behind GitHub's Release button. docs/guides/releasing.md has what each needs once.
+ * Mac (a download on GitHub, which every Mac with the app then updates itself to). A developer runs it on
+ * their own Mac: GitHub makes no releases. docs/guides/releasing.md has what a Mac needs once.
  *
  *   node scripts/release.mjs                    both apps
  *   node scripts/release.mjs iphone | mac       only that one
  *   node scripts/release.mjs 0.24.0             what's still missing of 0.24.0: it stopped halfway, or
- *                                               another machine did the rest
+ *                                               another Mac did the rest
  *   --check                                     says what it would do and what's missing here; makes nothing
  *   --words="Faster chat list"                  what's new, in place of the changelog's headlines
  *
@@ -61,8 +61,7 @@ export const developerIDs = (list) => [...list.matchAll(/^\s*\d+\)\s+([0-9A-F]{4
 const isShared = process.platform === 'darwin' && !process.env.CI && !process.env.USUALBOT_FULL_SPEED
 
 function main(request, settings) {
-  const env = { ...settings, CI: settings.CI ?? '', EXPO_NO_TELEMETRY: '1' }
-  if (!env.CI) delete env.CI
+  const env = { ...settings, EXPO_NO_TELEMETRY: '1' }
   const ask = (command, args, options = {}) => spawnSync(command, args, { cwd: root, env, encoding: 'utf8', maxBuffer: 1e8, ...options })
   const answer = (command, args, options) => {
     const { status, stdout, stderr, error } = ask(command, args, options)
@@ -90,7 +89,7 @@ function main(request, settings) {
   const step = (command, args, options = {}) => {
     const [first, ...rest] = isShared ? ['taskpolicy', '-c', 'utility', command, ...args] : [command, ...args]
     const { status } = spawnSync(first, rest, { cwd: work, env, stdio: 'inherit', ...options })
-    if (status !== 0) throw new Problem(`${[command === process.execPath ? 'node' : command, ...args.slice(0, 2)].join(' ')} failed.`)
+    if (status !== 0) throw new Problem(`${[command, ...args.slice(0, 2)].map((part) => (part === process.execPath ? 'node' : part)).join(' ')} failed.`)
   }
   try {
     answer('git', ['worktree', 'add', '--quiet', '--detach', work, commit])
@@ -143,10 +142,7 @@ function numbersIn(work, answer) {
 
 /** What each app needs from this machine and doesn't have. Asked before a number is taken. */
 const needs = {
-  iphone: (env) => [
-    ...(env.DEVELOPMENT_TEAM ? [] : ['DEVELOPMENT_TEAM: the Apple team’s ID.']),
-    ...(!env.APP_STORE_CONNECT_KEY_PATH || existsSync(env.APP_STORE_CONNECT_KEY_PATH) ? [] : ['APP_STORE_CONNECT_KEY_PATH: there’s no App Store Connect key there.'])
-  ],
+  iphone: (env) => (env.DEVELOPMENT_TEAM ? [] : ['DEVELOPMENT_TEAM: the Apple team’s ID.']),
   mac(env, ask) {
     const missing = []
     const found = developerIDs(ask('security', ['find-identity', '-v', '-p', 'codesigning']).stdout ?? '')
@@ -171,7 +167,7 @@ const make = {
     const notes = join(folder, 'notes.md')
     writeFileSync(notes, newSince(work, answer) || headlines)
     for (const part of ['Web', 'Desktop']) step('pnpm', ['install', '--frozen-lockfile'], { cwd: join(work, part) })
-    step(process.execPath, ['Desktop/scripts/package.mjs', `--out=${out}`])
+    step('scripts/turn.sh', [process.execPath, 'Desktop/scripts/package.mjs', `--out=${out}`])
     step(process.execPath, ['Desktop/scripts/disk-image.mjs', app, out])
     step(process.execPath, ['Desktop/scripts/publish-update.mjs', app, `--words=${words}`, `--notes=${notes}`, `--image=${join(out, 'Usual-Bot.dmg')}`])
   }
