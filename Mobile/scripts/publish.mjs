@@ -33,7 +33,8 @@ const hash = (bytes, kind, encoding) => createHash(kind).update(bytes).digest(en
 const git = (...args) => execFileSync('git', args, { cwd: mobile, encoding: 'utf8' }).trim()
 const said = (name) => process.argv.find((argument) => argument.startsWith(`${name}=`))?.slice(name.length + 1)
 
-if (!existsSync(keyFile)) throw new Error(`The key that signs updates isn’t at ${keyFile}. Set USUALBOT_UPDATES_KEY to where it is.`)
+// Not the setting's own text: somebody may have put the key itself there.
+if (!existsSync(keyFile)) throw new Error('The key that signs updates isn’t at ~/.config/usual-bot/app-updates-key.pem, or where USUALBOT_UPDATES_KEY says. Set that to its file.')
 const key = readFileSync(keyFile, 'utf8')
 
 const started = Date.now()

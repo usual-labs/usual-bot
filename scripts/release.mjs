@@ -212,7 +212,9 @@ const needs = {
   iphone(env, ask, isQuick) {
     if (!isQuick) return env.DEVELOPMENT_TEAM ? [] : ['DEVELOPMENT_TEAM: the Apple team’s ID.']
     const key = env.USUALBOT_UPDATES_KEY ?? join(homedir(), '.config', 'usual-bot', 'app-updates-key.pem')
-    return [...(existsSync(key) ? [] : [`The key that signs quick updates, at ${key}. With --testflight it isn’t needed.`]), ...cloudflare(env, ask)]
+    // Not the setting's own text: somebody may have put the key itself there.
+    const place = env.USUALBOT_UPDATES_KEY !== undefined ? 'in the file USUALBOT_UPDATES_KEY names' : 'at ~/.config/usual-bot/app-updates-key.pem'
+    return [...(existsSync(key) ? [] : [`The key that signs quick updates, ${place}. With --testflight it isn’t needed.`]), ...cloudflare(env, ask)]
   },
   mac(env, ask) {
     const missing = []

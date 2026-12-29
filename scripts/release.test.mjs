@@ -148,6 +148,10 @@ test('without the key that signs quick updates nothing is numbered, and TestFlig
   const { status, said } = run(['iphone'], { DEVELOPMENT_TEAM: 'ABCDE12345' })
   assert.equal(status, 1)
   assert.match(said, /- The key that signs quick updates, at .*With --testflight it isn’t needed\.\n- CLOUDFLARE_ACCOUNT_ID[\s\S]*Nothing was released/)
+  // Somebody put the key where its file's name goes: that isn't repeated on screen.
+  const mistaken = run(['iphone'], { DEVELOPMENT_TEAM: 'ABCDE12345', USUALBOT_UPDATES_KEY: 'the key itself' })
+  assert.match(mistaken.said, /- The key that signs quick updates, in the file USUALBOT_UPDATES_KEY names\./)
+  assert.doesNotMatch(mistaken.said, /the key itself/)
   assert.equal(git('tag', '--list', 'v0.24.*'), 'v0.24.0')
 })
 
