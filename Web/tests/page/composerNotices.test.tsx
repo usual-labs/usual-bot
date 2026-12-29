@@ -9,13 +9,10 @@ function setValue(field: HTMLTextAreaElement, words: string) {
   field.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-/** Selects the first of `words` in the chat. */
-async function select(page: Page, words: string) {
-  // Messages are drawn a moment after the chat opens.
-  for (let tries = 0; tries < 40 && !document.querySelector('main')?.textContent?.includes(words); tries++) await page.settle(25)
-  const chat = document.querySelector('main')!
-  // jsdom lays nothing out: the chat is a window's size, and the words are inside it.
-  chat.getBoundingClientRect = () => new DOMRect(0, 0, 900, 700)
+const replyButton = () => document.querySelector('[data-slot=reply-to-words]')
+
+/** The first of `words` in a message of the chat. */
+function find(chat: Element, words: string): Range | null {
   const walker = document.createTreeWalker(chat, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const at = node.textContent!.indexOf(words)
@@ -23,17 +20,36 @@ async function select(page: Page, words: string) {
     const range = document.createRange()
     range.setStart(node, at)
     range.setEnd(node, at + words.length)
-    await act(async () => {
-      // As a press on the words does.
-      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-      window.getSelection()!.removeAllRanges()
-      window.getSelection()!.addRange(range)
-      document.dispatchEvent(new Event('selectionchange'))
-      await new Promise((resolve) => setTimeout(resolve, 40))
-    })
-    return
+    return range
   }
-  throw new Error(`“${words}” isn’t in the chat: ${document.querySelector('main')?.textContent?.slice(-1500)}`)
+  return null
+}
+
+/**
+ * Selects `words` in the chat and waits for Reply. Messages are drawn a moment after the chat opens, and
+ * drawn again as it catches up, which takes a selection made before that with it: those are selected again.
+ */
+async function select(page: Page, words: string) {
+  let selected: Range | null = null
+  for (let tries = 0; tries < 80 && !replyButton(); tries++) {
+    const chat = document.querySelector('main')
+    if (chat && !selected?.toString()) {
+      // jsdom lays nothing out: the chat is a window's size, and the words are inside it.
+      chat.getBoundingClientRect = () => new DOMRect(0, 0, 900, 700)
+      const range = (selected = find(chat, words))
+      if (range) {
+        await act(async () => {
+          // As a press on the words does.
+          if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+          window.getSelection()!.removeAllRanges()
+          window.getSelection()!.addRange(range)
+          document.dispatchEvent(new Event('selectionchange'))
+        })
+      }
+    }
+    await page.settle(25)
+  }
+  if (!replyButton()) throw new Error(`No Reply over “${words}” in the chat: ${document.querySelector('main')?.textContent?.slice(-1500)}`)
 }
 
 describe('the limit notice', () => {
