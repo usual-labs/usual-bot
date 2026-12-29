@@ -5,7 +5,7 @@
  * shown and kept built the same way, and outlined unless Find marks it (`outlines`). It reaches only what's loaded, but for a pin, which older
  * messages are loaded to get to.
  *
- * ChatRail.tsx's rail (Labs, wide pages) and GoToSheet.tsx (a phone) jump through it too.
+ * GoToSheet.tsx (a phone) jumps through it too.
  */
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
 import { announce } from '@/components/announce'

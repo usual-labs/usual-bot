@@ -122,7 +122,7 @@ const times = (value: unknown) => Object.fromEntries(Object.entries(fields(value
 /** Defaults both keep under one name, on or off. */
 const switches = ['advancedView', 'showRoutineResults', 'commandReturnToSend', 'messageNotifications', 'needsYouNotifications', 'taskNotifications', 'notificationSound', 'notificationPreviews', 'sidebarUnreadOnly', 'pushToTalkReadsReply', 'showsTerminal']
 /** …and in words or numbers. */
-const values = ['appearance', 'exportFormat', 'routinesMode', 'terminalTab', 'terminalHeight', 'chatTextSize', 'callEngine', 'callVoice', 'callSpeed', 'callLanguage']
+const values = ['appearance', 'exportFormat', 'routinesMode', 'terminalTab', 'terminalHeight', 'callEngine', 'callVoice', 'callSpeed', 'callLanguage']
 const holdKeys: Record<string, string | null> = { rightOption: 'AltRight', rightCommand: 'MetaRight', rightControl: 'ControlRight', fn: null }
 /** What a gateway remembers for when you come back, and where this client keeps it. */
 const remembered: Record<string, (gateway: string) => string> = { selectedContact: (id) => `lastChat.${id}`, pushToTalkRecipient: (id) => `pushToTalkRecipient.${id}` }

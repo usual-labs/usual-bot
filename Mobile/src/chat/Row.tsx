@@ -1,7 +1,6 @@
 /** One line of a chat or a room, whatever it is. */
 import { memo, type ReactNode, useContext, useMemo, useSyncExternalStore } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { sendingFilesWords } from '@/features/rooms/roomFileWords'
 import { fromRoutine } from '@/model/chat/gatewayTurn'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -15,7 +14,7 @@ import { icon } from '../kit/symbols'
 import { RoomFiles } from '../rooms/RoomFiles'
 import { Symbol } from '../Symbol'
 import { inkOf, useTheme } from '../theme'
-import { Bubble, IsMember, sideRoom } from './Bubble'
+import { IsMember, sideRoom } from './Bubble'
 import { Said, Titled, wordsOf, Yours } from './Bubbles'
 import { GoingRow } from './GoingRow'
 import { Code, Exchange, Fold, Line, Report, Took, Working } from './Lines'
@@ -114,7 +113,7 @@ function Item({ row }: { row: ItemRow }) {
     case 'member':
       return <Member row={row} text={content.text} id={content.id} />
     case 'routine':
-      return <Routine row={row} name={content.name} output={content.output} />
+      return <Routine name={content.name} output={content.output} />
     case 'background':
       return (
         <Said item={item} text={content.result} author={actions.agentName} reads>
@@ -151,25 +150,12 @@ function Heading({ symbol, text }: { symbol: string; text: string }) {
   )
 }
 
-/** A routine's result: a message of its Bot's with the routine's name over it, or one line if you've folded them (Settings). */
-function Routine({ row: { item }, name, output }: { row: ItemRow; name: string; output: string }) {
-  const { showsRoutineResults } = useChatPreferences()
-  const title = fromRoutine(name)
-  if (!showsRoutineResults || output.trim() === '') {
-    return (
-      <Fold symbol="clock" label={title}>
-        {output.trim() !== '' && <Report text={output} />}
-      </Fold>
-    )
-  }
+/** A routine's result: one line with the routine's name, which opens to what it said. */
+function Routine({ name, output }: { name: string; output: string }) {
   return (
-    <Said item={item} text={output} author={title} reads>
-      <Titled title={<Heading symbol="clock" text={title} />}>
-        <Bubble>
-          <Report text={output} />
-        </Bubble>
-      </Titled>
-    </Said>
+    <Fold symbol="clock" label={fromRoutine(name)}>
+      {output.trim() !== '' && <Report text={output} />}
+    </Fold>
   )
 }
 

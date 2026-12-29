@@ -1,6 +1,6 @@
 /** A chat's days and your messages, for the rail and Go To. */
 import { describe, expect, it } from 'vitest'
-import { isOutlineWorthShowing, outlineDay, outlineMarks, outlineSections } from '@/model/chat/chatOutline'
+import { outlineDay, outlineMarks, outlineSections } from '@/model/chat/chatOutline'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
 
 const now = new Date(2026, 9, 14, 12)
@@ -23,12 +23,6 @@ describe('a chat’s outline', () => {
     expect(marks[0].title).toBe('Yesterday')
     expect(marks[3].place).toBe(1)
     expect(outlineSections(marks).map((section) => section.yours.map((mark) => mark.item))).toEqual([[0], [3]])
-    expect(isOutlineWorthShowing(marks)).toBe(true)
-  })
-
-  it('has nothing to show for a short chat of one day', () => {
-    const marks = outlineMarks([item(0, { kind: 'user', text: 'hi' }, now.getTime()), item(1, { kind: 'assistant', text: 'Hello' }, now.getTime())], now)
-    expect(isOutlineWorthShowing(marks)).toBe(false)
   })
 
   it('keeps messages without a date apart, and cuts a long one', () => {

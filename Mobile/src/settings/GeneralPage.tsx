@@ -6,11 +6,9 @@ import { describeError } from '@/gateway/errors'
 import { showBot } from '@/model/bots/editing'
 import { type Contact, rosterOrder } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { useModel } from '@/model/observable'
 import { useActiveGateway } from '@/model/react'
 import { type BrowserPicture, saveBrowserPicture, savedBrowserPicture } from '@/model/screen/botBrowser'
 import { watch } from '@/model/watch/watch'
-import { chatText, textSteps } from '../chat/size'
 import { Text } from '../chat/Words'
 import { BotAvatar } from '../kit/Avatar'
 import { RowButton } from '../kit/more'
@@ -47,13 +45,11 @@ export function GeneralPage() {
             setLook(next)
           }}
         />
-        <Picker label="Chat text size" value={String(useModel(chatText).step)} options={textSteps.map(({ step, label }) => ({ value: String(step), label }))} onChange={(step) => chatText.choose(Number(step))} />
         <View style={styles.preview}>
           <Text text={'Here’s a reply with **bold text**, a [link](https://github.com/usual-labs/usual-bot), and `code`.'} />
         </View>
       </Group>
       <Group title="Chat">
-        <Toggle label="Show routine results in full" detail="Otherwise each is one line you tap to read." isOn={preferences.showsRoutineResults} onChange={(isOn) => preferences.set('showsRoutineResults', isOn)} />
         <Toggle label="Show posts from X" detail="A link to a post on X shows the post. This iPhone asks X for it, so X sees your address." isOn={preferences.showsXPosts} onChange={(isOn) => preferences.set('showsXPosts', isOn)} />
       </Group>
       {gateway && <HiddenBots key={gateway.id} gateway={gateway} />}

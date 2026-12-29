@@ -9,7 +9,6 @@ import { isAppleKeyboard } from '@/features/shell/keyboard'
 import { useIsPhone } from '@/features/shell/navigation'
 import { AboutSection } from '@/features/settings/About'
 import { DiagnosticsSettings } from '@/features/settings/DiagnosticsSettings'
-import { LabsSettings } from '@/features/settings/LabsSettings'
 import { MacSettings } from '@/features/settings/MacSettings'
 import { PushToTalkSettings } from '@/features/settings/PushToTalkSettings'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
@@ -29,7 +28,6 @@ export function GeneralSettings() {
       <BrowserSettings />
       {desktop && <MacSettings />}
       {(desktop || !isPhone) && <PushToTalkSettings />}
-      <LabsSettings />
       <DiagnosticsSettings />
       {/* In a narrow window About is at the end of the Settings list. */}
       {!isPhone && <AboutSection />}
@@ -85,7 +83,6 @@ function ChatSection({ showsSendKey }: { showsSendKey: boolean }) {
   const command = isAppleKeyboard() ? '⌘Return' : 'Ctrl+Return'
   return (
     <SettingsSection title="Chat">
-      <SettingsToggle label="Show routine results in full" note={`Otherwise each is one line you ${showsSendKey ? 'click' : 'tap'} to read.`} checked={preferences.showsRoutineResults} onChange={(on) => preferences.set('showsRoutineResults', on)} />
       <SettingsToggle
         label="Show posts from X"
         note={`A link to a post on X shows the post. This Mac asks X for it, so X sees your address.`}
