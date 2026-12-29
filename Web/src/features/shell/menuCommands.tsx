@@ -28,10 +28,10 @@ import { markAllRead, unreadOnly, useUnreadOnly } from '@/model/sidebar/unread'
 /** The menu bar for a window of its own: Settings opens in the main one, and what needs the sidebar is off. `showsChat` is false for a Bot's computer or browser. */
 export function useOwnWindowCommands({ gateway, shell, contactId, showsChat }: { gateway: GatewayModel; shell: ShellUI; contactId: string; showsChat: boolean }) {
   const navigation = useShellNavigation()
-  const { advancedView } = useChatPreferences()
+  const { offersTerminal } = useChatPreferences()
   useWindowCommands({ gateway, shell, openChat: contactId })
   useShortcut('settings', () => navigation.openSettings())
-  useShortcut('terminal', () => shell.setTerminalShown(!shell.terminalShown), showsChat && advancedView && gateway.contact(contactId)?.kind === 'agent')
+  useShortcut('terminal', () => shell.setTerminalShown(!shell.terminalShown), showsChat && offersTerminal && gateway.contact(contactId)?.kind === 'agent')
   useMenuWords('findInChat', { label: 'Find in Chat' })
 }
 

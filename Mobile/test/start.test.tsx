@@ -2,7 +2,6 @@
 import '../src/phone/globals'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { Alert, Linking, Share } from 'react-native'
-import { chatPreferences } from '@/features/settings/chatPreferences'
 import { local } from '@/lib/storage'
 import type { AppModel } from '@/model/AppModel'
 import { bringOverStore } from '@/model/bringOver/bringingOver'
@@ -69,15 +68,13 @@ describe('with a gateway', () => {
     await press('Sign In')
   }
 
-  it('goes from the Welcome to You’re in, with the view to choose', async () => {
+  it('goes from the Welcome to You’re in', async () => {
     await press('I use Hermes')
     await type('Gateway address', '100.101.102.103:9119')
     await press('Continue')
     await signIn()
     await screen.findByText('You’re in')
     await screen.findByText(/^\d Bots? on /)
-    await press('Advanced')
-    expect(chatPreferences.advancedView).toBe(true)
     await press('Start Chatting')
     await waitFor(() => expect(screen.queryByText('You’re in')).toBeNull())
     expect(firstRun(await runningApp()).youreIn).toBeNull()

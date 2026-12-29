@@ -5,7 +5,6 @@
 import type { FromMain, PanelAnswer, PanelSending } from '@/features/desk/desk'
 import { attachmentsFrom } from '@/features/composer/attachments'
 import { withPastes } from '@/features/composer/longPaste'
-import { chatPreferences } from '@/features/settings/chatPreferences'
 import { contactPath } from '@/features/shell/routes'
 import { isToolActivity, workingWords } from '@/features/thread/transcriptRows'
 import type { Attachment } from '@/model/chat/attachment'
@@ -139,8 +138,7 @@ export async function deliver(gateway: GatewayModel, contact: Contact, text: str
 /** What came since the panel's first message: replies, the Bot at work, and what it asks. */
 export function answerOf(place: Place, start: number): PanelAnswer {
   const { gateway, contact, room, thread } = place
-  const showsTools = chatPreferences.advancedView
-  const items = place.items.slice(Math.min(start, place.items.length)).filter((item) => showsTools || !isToolActivity(item))
+  const items = place.items.slice(Math.min(start, place.items.length)).filter((item) => !isToolActivity(item))
   const common = { bot: contact.id, path: contactPath(gateway.id, contact.id), items, authors: {}, questions: [], failure: null }
   if (room) {
     const names = [...room.working].map((id) => room.state.name(id)).sort()
@@ -156,7 +154,7 @@ export function answerOf(place: Place, start: number): PanelAnswer {
   }
   if (!thread) return { ...common, profile: null, working: null, approvals: [], others: [], isAnswering: false }
   const { state } = thread
-  const others = sidebarWaitingRows(gateway, false).filter((row) => row.contact.id === contact.id && row.action.kind === 'open' && !thread.questions.some((question) => question.id === row.id))
+  const others = sidebarWaitingRows(gateway).filter((row) => row.contact.id === contact.id && row.action.kind === 'open' && !thread.questions.some((question) => question.id === row.id))
   const { failure } = state
   return {
     ...common,

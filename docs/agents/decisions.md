@@ -22,20 +22,22 @@ Confirm a call against a real gateway before building on it.
 - **User-facing text calls them Bots,** never agents, to match New, Rename and Delete Bot, Hermes's
   own Bot Mode and Bot Chat, and the Grok-style naming of Create. "Agent" stays in code, logs,
   developer docs, Hermes's product name (Hermes Agent) and text sent to the model.
-- **Two views, Simple and Advanced, and no finer switches** (the developer's call, December 2026).
-  Simple, the default, is for someone who isn't a developer: what Bots say and what they need from
-  you. Advanced adds how they work: tool steps and reply times, commands (in approvals, the
-  background bar, the chat list, and the conversation's lines for a background command's notices),
-  helpers finishing, branches, the terminal, token counts and tokens by kind. You're In asks once,
-  while nothing is stored, and Settings › General changes it (`chatPreferences.ts`).
-  - The Vault stays a main profile row in both. Skills, Allowed and Machine fold under the
-    profile's Advanced row in Simple, still reachable.
-  - Simple describes an approval from Hermes's label (`approvalWords.ts`). A label no rule knows
+- **One view, for someone who isn't a developer** (the developer's call, December 2026; until then
+  there was an Advanced view beside it). It shows what Bots say and what they need from you. How they
+  worked is behind a tap, where it answers a question someone would ask: what a long reply did (Reply
+  times), and what still runs. Gone with Advanced: live tool lines, to-do lists and helpers in the
+  chat, answered approvals, branches, the prompt cache's countdown, and token counts by kind. The
+  model still records what a chat did, so a screen can show it again.
+  - An approval says what it does, from Hermes's label (`approvalWords.ts`), and keeps the command
+    behind Show Command: the person answering may not read code. A label no rule knows
     shows as written, so a new Hermes rule is never hidden, only less plain.
-  - Background commands in Simple: the line under the chat's name says "Running in background"
-    with the time, and Stop is in a Running section first on the Bot's profile, shown in both
-    views. The Mac has no bar for them in Simple (the developer's call, December 2026: it took room
-    for something you rarely act on). The iPhone does, a plain one with a single Stop.
+  - What a Bot left running: the line under the chat's name says "Running in background" with the
+    time, and a Running section comes first on the Bot's profile, with each command and helper, what it
+    wrote last and its own Stop (`runningWork.ts`). The Mac has no bar for them (the developer's
+    call, December 2026: it took room for something you rarely act on). The iPhone does, with a
+    single Stop.
+  - The terminal is a switch in the Mac's Settings › General, off at first. It was part of Advanced,
+    so it's on for whoever had picked that (`chatPreferences.ts` reads the old `advancedView`).
 - Only a message that starts with a command runs it; a `/skill` later in the text is sent as
   written, as in the official app. Hermes's fast mode has no control here.
 
@@ -403,8 +405,8 @@ read at Hermes `2bd378ed1b`. Both apps draw it with the same page (`Web/shared/w
   and a table there scrolls as one piece: the owner tried a pinned first column and removed it on 25
   December 2026.
 - **No Sources row under a reply** (removed December 2026, the owner's call: a row of page cards
-  under every searched answer took too much attention). What the Bot searched and read shows only as
-  its tool rows in the Advanced view.
+  under every searched answer took too much attention). What the Bot searched and read shows only
+  under a long reply's time.
 - **No page card for a link** (removed with Sources, the owner's call: a reply's cards weighed more
   than its words). A link shows only in the reply's text, no page is fetched for it, and a bare
   address never gets its page's title. What leaves the device for a message's links: a post on X's
@@ -873,15 +875,6 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
   listed stays, with a notice that it can't be stopped from this chat; one gone has ended unseen and
   goes. Steer and the output fail the same way for such a helper, as "may be finishing" and "Nothing
   written yet".
-- **Branches come from `session.worktrees` (Hermes 1.0), read on attach, on `subagent.start` and
-  `subagent.complete`, and on `message.complete`** (`threadBranches.ts`). Hermes has no event for a
-  lane entering a checkout, and the desktop app's 10 s poll would cost a call per chat every 10 s.
-  Reads 400 ms apart fold into one, so a fan-out costs one. `-32601` (0.23.x) stops the reads until
-  the next attach, and the bar never shows. One row per folder, with every lane that worked there; the
-  bar shows from two folders on, as the desktop's chip does, since one is just where the chat runs.
-  Desktop's PR state and its "a subagent lists under the last folder it reached" folding are left
-  out. Rooms don't show branches: a room's turns run in each member's own session, and the room
-  has no composer bar for one member's work. Contract from v1.0.0 source; not run against a gateway.
 - **A steer shows as "You told it: …" until the helper ends.** `queued` isn't delivered: a helper
   past its last tool batch misses it, and Hermes says so only to the Bot. `rejected` adds a notice.
 - **`reasoning.available` is ignored.** With no reasoning, Hermes sends the reply's own text through
@@ -908,8 +901,7 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
   "doesn't feel like it's providing any value"; "some indicator that work is actually happening is
   good" (December 2026). So no text the model, a tool or the gateway wrote reaches it: not the
   reasoning, not Hermes's wait line (in the provider's or the error's words), not a tool's kind, not
-  the mood. "Waiting on you" isn't there either: a card waiting is the sidebar's Needs You. The
-  Advanced view's activity lines still name each step.
+  the mood. "Waiting on you" isn't there either: a card waiting is the sidebar's Needs You.
   - The line under a Bot's name is always there (Online at rest), so the name doesn't move, and its
     words start after one fixed slot (a still dot for Online and Typing, a pulsing one for Working, the
     spinner while reconnecting, nothing for No network), so they don't move sideways either (the
@@ -933,14 +925,13 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
   arrive late and at once, so their steps would read as instant and the start late. The working line
   still counts in these cases: from `turn_started_at` when `session.info` says it, otherwise from when
   this device saw the start. Not derived from history, so another device's replies have none.
-- **"Steps" are tool calls,** as in the tool lines ("N earlier steps") and Bot-to-Bot talk: the
-  folded line counts calls only, and opened it lists thinking too.
-- **What's too short to matter is left out:** a reply under 5 s gets no line, thinking under 1 s
-  isn't a step, and a step under 1 s shows no time.
-- **It goes under the turn's last reply, as its own folded row,** not in a tool line: a reply can
-  have several tool lines between its messages, or none. A turn that ended with no reply (stopped
+- **Only a reply worth asking about gets a line** (`isWorthALine`): 30 s or more, with at least one tool
+  call. It says "Worked for 2m 10s", or "After a background task · 46s" when a command or helper
+  finishing started the turn, since nobody wrote just then. Opened, the steps are in groups by kind
+  ("Ran 6 commands", with how many failed), and each group opens onto its steps: a long turn's list
+  of them was too long to read. Thinking isn't a step. A step under 1 s shows no time.
+- **It goes under the turn's last reply, as its own folded row.** A turn that ended with no reply (stopped
   before saying anything, failed) has nothing to put it under, and the failure card says enough.
-  Only the Advanced view shows it, as what the Bot did on the way.
 - **Cached, and carried over a reload by the reply's words and time**, as the Stopped line is. A
   running turn's clock isn't cached: a relaunch can't follow it.
 - **A running reply's time is whole minutes** ("Working · 1m" … "59m", "1h", "1h 5m"), and nothing
@@ -962,25 +953,19 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
   (`backgroundProcess.ts`). Nothing announces a process starting or ending, so the chat reads the list
   when it attaches, after each reply, and every 20 s while one runs. A process ending makes Hermes
   start a turn, which reads it again.
-- **A running process shows, and its end shows in the chat in Advanced.** With only the sidebar's dot,
-  a watcher that ran for hours came and went unseen.
-  - In Advanced the bar above the message box names the command, its run time and its output's last
-    lines, with a Stop per process (`process.kill`, which accepts `profile` like `process.list`).
-    Simple says "Running in background" (Scope).
-  - Simple hides a process's notices, whatever the outcome, as it does helpers finishing: the line
+- **A running process shows, and only a failure nobody answered shows in the chat.** With only the
+  sidebar's dot, a watcher that ran for hours came and went unseen; where it shows is under Scope.
+  Each has its own Stop (`process.kill`, which accepts `profile` like `process.list`).
+  - The chat hides a process's notices, whatever the outcome, as it does helpers finishing: the line
     holds the command and raw output. That includes a heartbeat and the watch notices, which the
     Webapp stores as `internal_notification` with their brackets on. Hermes starts a turn with a
     notice, and the Bot's reply usually says what happened. It can end that turn with no reply, or a
-    `[SILENT]` one the app drops: then Simple keeps a failed command's notice as "A background task
+    `[SILENT]` one the app drops: then a failed command's notice stays as "A background task
     failed" (`unansweredFailures`). Another Bot's lost or failed answer is also a process notice, but
-    it reads as that Bot's answer and stays. The lines Stop writes itself have a form for Simple that
-    names no command or goal.
-  - If the chat list's preview is that notice, Simple shows the chat's newest message instead, or,
+    it reads as that Bot's answer and stays. The lines Stop writes itself name no command or goal.
+  - If the chat list's preview is that notice, the list shows the chat's newest message instead, or,
     before the chat has been opened or cached on this device, the Bot's description or nothing.
-    Advanced says how the command ended, read from what the gateway's 80-character cut leaves of the
-    first line, half of it the process id; when the cut falls before the outcome it says "Background
-    command update", not a guess. Between replies the sidebar names the command (Advanced) or says
-    "Running in background" (Simple), but not over a reply you haven't read.
+    Between replies it says "Running in background", but not over a reply you haven't read.
   - Not run against a real gateway: Stop, and the Webapp's `started_epoch` and `output_tail` fields
     (read from its source).
 - **Routines come from `live_execution` in `/api/cron/jobs?profile=all`,** one call for every Bot,
@@ -1502,7 +1487,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 ## Approvals
 
 - **Allow once is the default, and looks it:** it's the filled button. Don't allow stays bordered beside it,
-  and the wider allows apart (in Simple, in a More menu that says what each covers). Don't allow says what
+  and the wider allows apart (in a More menu that says what each covers). Don't allow says what
   happens in plainer words than Deny.
 - **On the Mac, Return, 1 and 2 answer only while the message box is empty**
   (`Web/src/features/composer/approvalKeys.ts`), so text in the box is never taken for an allow. Only the
@@ -1943,7 +1928,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 
 ## A Bot's terminal
 
-- **A drawer under the chat, Mac only, for Bots only, in the Advanced view.** ⌘J, or Terminal in the Bot's
+- **A drawer under the chat, Mac only, for Bots only, once Settings › General turns it on.** ⌘J, or Terminal in the Bot's
   profile, opens it below the message box, so the chat stays usable. iPhone, the ⌥Space panel and rooms have
   none: a room would have to pick a member.
 - **Two tabs: a shell, and the commands the Bot ran.** The commands come from the chat's own `terminal` tool

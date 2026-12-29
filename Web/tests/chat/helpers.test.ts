@@ -128,7 +128,7 @@ describe('helpers', () => {
     await gateway.answer(1, 'subagent.interrupt', { found: false, subagent_id: 'sa-1' })
     await until(() => thread.busyHelpers.size === 0, 'the stop')
     expect(thread.state.live.helpers[0].status).toBe('running')
-    expect(thread.state.items.some((item) => item.content.kind === 'viewNotice' && item.content.advanced.includes('can’t stop it from this chat'))).toBe(true)
+    expect(thread.state.items.some((item) => item.content.kind === 'notice' && item.content.text.includes('this chat can’t stop it'))).toBe(true)
   })
 
   it('that still run after Stop are the ones the list names', async () => {

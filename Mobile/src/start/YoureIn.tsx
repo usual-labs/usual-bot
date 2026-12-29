@@ -1,8 +1,7 @@
-/** Once for each gateway, after its first sign-in here: its Bots, the Simple or Advanced view until you've picked one, and up to three things worth doing. */
-import { useEffect, useState } from 'react'
+/** Once for each gateway, after its first sign-in here: its Bots, and up to three things worth doing. */
+import { useEffect } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { chatPreferences, useChatPreferences } from '@/features/settings/chatPreferences'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import type { Contact } from '@/model/contact'
@@ -14,7 +13,6 @@ import { Button } from '../Controls'
 import { BotAvatar } from '../kit/Avatar'
 import type { Page } from '../kit/pages'
 import { Busy, Group, Note, PageScroll } from '../kit/rows'
-import { viewRows } from '../settings/viewChoice'
 import { WorthDoingRow } from '../settings/WorthDoing'
 import { useTheme } from '../theme'
 
@@ -40,9 +38,6 @@ function YoureIn({ gateway, close }: { gateway: GatewayModel; close: () => void 
   const insets = useSafeAreaInsets()
   useModel(gateway)
   const checkup = useModel(gatewayCheckup(gateway))
-  useChatPreferences()
-  // Read once, so picking one doesn't hide the rows.
-  const [asksView] = useState(() => !chatPreferences.viewChosen)
   const online = checkup.isOnline
   useEffect(() => {
     if (online && !checkup.hasChecked) void checkup.refresh()
@@ -51,9 +46,7 @@ function YoureIn({ gateway, close }: { gateway: GatewayModel; close: () => void 
   const name = gatewayName(app.activeGateway ?? gateway.summary)
   const rows = checkup.worthDoing.slice(0, 3)
   const start = () => {
-    watch('youre_in.start', { asked_view: asksView, chose: chatPreferences.viewChosen, worth_doing: rows.length })
-    // The view shown counts as the one picked, so the next gateway doesn't ask again.
-    if (asksView && !chatPreferences.viewChosen) chatPreferences.set('advancedView', chatPreferences.advancedView)
+    watch('youre_in.start', { worth_doing: rows.length })
     close()
   }
   return (
@@ -66,11 +59,6 @@ function YoureIn({ gateway, close }: { gateway: GatewayModel; close: () => void 
           </Text>
           {gateway.contacts.length > 0 && <Text style={[styles.line, { color: theme.secondary }]}>{`${bots.length} ${bots.length === 1 ? 'Bot' : 'Bots'} on ${name}`}</Text>}
         </View>
-        {asksView && (
-          <Group title="View" footer="You can change it in Settings › General.">
-            {viewRows()}
-          </Group>
-        )}
         {!online ? (
           <Group title="Worth doing">
             <Note>Checks when you’re back online.</Note>

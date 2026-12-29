@@ -10,15 +10,15 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 const kinds = (list: string[], phone: boolean) => orderedBars(list.map((kind) => ({ kind })), phone).map((bar) => bar.kind)
 
 describe('the bars above the message box', () => {
-  const all = ['allowed', 'planLimit', 'sideQuestions', 'queue', 'processes', 'goal', 'connection', 'stopFailed', 'branches', 'backgroundTasks']
+  const all = ['planLimit', 'sideQuestions', 'queue', 'processes', 'goal', 'connection', 'stopFailed', 'backgroundTasks']
 
   it('puts what waits on you first on a phone, and the notices last', () => {
-    expect(kinds(all, true)).toEqual(['stopFailed', 'connection', 'queue', 'backgroundTasks', 'goal', 'processes', 'branches', 'sideQuestions', 'planLimit', 'allowed'])
+    expect(kinds(all, true)).toEqual(['stopFailed', 'connection', 'queue', 'backgroundTasks', 'goal', 'processes', 'sideQuestions', 'planLimit'])
     expect(kinds(['goal', 'sideQuestionAnswered'], true)).toEqual(['sideQuestionAnswered', 'goal'])
   })
 
   it('keeps the order the stack has always had in a wide window, Stop’s failure beside Stop', () => {
-    expect(kinds(all, false)).toEqual(['connection', 'planLimit', 'goal', 'backgroundTasks', 'processes', 'branches', 'sideQuestions', 'queue', 'stopFailed', 'allowed'])
+    expect(kinds(all.filter((kind) => kind !== 'processes'), false)).toEqual(['connection', 'planLimit', 'goal', 'backgroundTasks', 'sideQuestions', 'queue', 'stopFailed'])
   })
 
   it('puts a bar it doesn’t know last, in the order it came', () => {

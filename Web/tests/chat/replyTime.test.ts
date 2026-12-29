@@ -1,7 +1,8 @@
 /** How long a reply took and its steps, and the words for them. */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describe, expect, it } from 'vitest'
-import { adoptTurnStart, beginReplay, carriedReplyTimes, endReplay, replyTimeLine, shownSeconds, spokenReplyTimeLine, spokenSeconds, stepTime } from '@/model/chat/replyTime'
+import { adoptTurnStart, beginReplay, carriedReplyTimes, endReplay, isWorthALine, replyTimeLine, shownSeconds, spokenReplyTimeLine, spokenSeconds, stepTime } from '@/model/chat/replyTime'
+import { stepGroups } from '@/features/thread/activitySummary'
 import { ThreadState } from '@/model/chat/threadState'
 import { startTimes } from '@/model/rooms/roomStatus'
 
@@ -39,8 +40,9 @@ describe('reply times', () => {
     // The gateway sent no time for the failed call, so it has none.
     expect(time.steps.map((step) => step.failed)).toEqual([false, false, true, false])
     expect(state.replyClock).toBeNull()
-    expect(replyTimeLine(time)).toBe('2 steps · 46s')
-    expect(spokenReplyTimeLine(time)).toBe('2 steps, 46 seconds')
+    expect(replyTimeLine(time, false)).toBe('Worked for 46s')
+    expect(replyTimeLine(time, true)).toBe('After a background task · 46s')
+    expect(spokenReplyTimeLine(time, false)).toBe('Worked for 46 seconds')
   })
 
   it('counts the working line from the turn starting', () => {
@@ -62,6 +64,28 @@ describe('reply times', () => {
     state.apply(event('message.delta', { text: 'Hello' }), at(2))
     state.apply(event('message.complete', { status: 'complete' }), at(3))
     expect(state.replyTimes).toEqual({})
+  })
+
+  it('says so only for a reply that did some work and took a while', () => {
+    const work = { id: 'a', tool: { name: 'terminal', context: '' }, seconds: 1, failed: false }
+    const thought = { id: 'b', seconds: 40, failed: false }
+    expect(isWorthALine({ steps: [work], seconds: 30 })).toBe(true)
+    expect(isWorthALine({ steps: [work], seconds: 29 })).toBe(false)
+    expect(isWorthALine({ steps: [thought], seconds: 45 })).toBe(false)
+  })
+
+  it('groups the steps by kind, naming a lone file', () => {
+    const step = (name: string, context = '', failed = false) => ({ id: name + context, tool: { name, context }, seconds: 1, failed })
+    const groups = stepGroups([step('terminal', 'ls'), step('read_file', '~/notes/MEMORY.md'), { id: 't', seconds: 4, failed: false }, step('terminal', 'make', true), step('patch', 'a.ts'), step('write_file', 'b.ts'), step('delegate_task'), step('image_generate')])
+    expect(groups.map(({ words, failed, steps }) => [words, failed, steps.length])).toEqual([
+      ['Ran 2 commands', 1, 2],
+      ['Read MEMORY.md', 0, 1],
+      ['Edited 2 files', 0, 2],
+      ['Used helpers', 0, 1],
+      ['Used another tool', 0, 1]
+    ])
+    // One file read twice is one file.
+    expect(stepGroups([step('read_file', 'a/x.md'), step('read_file', 'a/x.md')]).map(({ words }) => words)).toEqual(['Read x.md'])
   })
 
   it('gives a turn joined halfway, or across a drop, no time', () => {
@@ -87,14 +111,15 @@ describe('reply times', () => {
     const state = new ThreadState()
     state.sendLocally('Hi')
     state.apply(event('message.start'), at(0))
-    state.apply(event('thinking.delta', { text: '(◕‿◕) pondering' }), at(0))
+    state.apply(event('tool.start', { tool_id: 'call-1', name: 'terminal' }), at(0))
+    state.apply(event('tool.complete', { tool_id: 'call-1', duration_s: 1 }), at(1))
+    state.apply(event('thinking.delta', { text: '(◕‿◕) pondering' }), at(1))
     state.apply(event('message.delta', { text: 'Hello.' }), at(4))
     // The model call returned: an empty one, then nothing until the turn ends.
     state.apply(event('thinking.delta', { text: '' }), at(4.5))
-    state.apply(event('message.complete', { status: 'complete' }), at(20))
+    state.apply(event('message.complete', { status: 'complete' }), at(40))
     const time = Object.values(state.replyTimes)[0]
-    expect(time.steps.map((step) => [step.tool, step.seconds])).toEqual([[undefined, 4]])
-    expect(replyTimeLine(time)).toBe('20s')
+    expect(time.steps.map((step) => [step.tool?.name, step.seconds])).toEqual([['terminal', 1], [undefined, 3]])
   })
 
   it('gives a turn started in a catch-up no line', () => {
@@ -185,6 +210,5 @@ describe('reply times', () => {
     expect(stepTime({ id: 'a', seconds: 0.4, failed: false })).toBeNull()
     expect(stepTime({ id: 'a', seconds: null, failed: false })).toBeNull()
     expect(stepTime({ id: 'a', seconds: 12.5, failed: false })).toBe('12s')
-    expect(replyTimeLine({ steps: [{ id: 'c', tool: { name: 'terminal', context: '' }, seconds: 2, failed: false }], seconds: 9 })).toBe('1 step · 9s')
   })
 })

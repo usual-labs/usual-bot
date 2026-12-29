@@ -53,7 +53,7 @@ export function useBotActions(gateway: GatewayModel, contact: Contact): BotActio
   if (browser) {
     actions.push({ ...still, id: 'browser', title: 'Browser', name: `${contact.name}’s Browser`, icon: Globe, tip: 'Browser', working: browser.working ? `${contact.name} is browsing` : null, run: () => navigation.openScreen('browser') })
   }
-  // The drawer along the bottom of the chat, which the Advanced view has.
+  // The drawer along the bottom of the chat, for those who turned it on.
   if (terminal && !shell.isPhone) {
     const shown = shell.terminalShown
     actions.push({

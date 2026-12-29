@@ -11,7 +11,7 @@ export function WaitingRows({ rows, isOnline, open, answer }: { rows: DesktopWai
           <li key={row.id} className="flex items-center gap-3 rounded-2xl bg-selection/60 py-2.5 pr-2.5 pl-3">
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="text-[13.5px] text-ink">{row.title}</span>
-              {row.detail && <span className={row.isCommand ? 'truncate font-mono text-[12.5px] text-secondary-ink' : 'truncate text-[12.5px] text-secondary-ink'}>{row.detail}</span>}
+              {row.detail && <span className="truncate text-[12.5px] text-secondary-ink">{row.detail}</span>}
             </div>
             {/* Offline, an answer couldn't reach the Bot, so only Open works. */}
             {row.action === 'approve' ? (

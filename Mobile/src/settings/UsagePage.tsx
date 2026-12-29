@@ -2,8 +2,7 @@
 import { type ReactNode, useEffect } from 'react'
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
 import { agentTint } from '@/components/avatar/avatarStyle'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
-import { formatCost, formatTokens, jobTitle, percent, periodTitle, share, usageAmount, usageKinds } from '@/features/usage/UsageParts'
+import { formatCost, formatTokens, percent, periodTitle, share, usageAmount } from '@/features/usage/UsageParts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
@@ -17,7 +16,7 @@ import { usePages } from '../kit/pages'
 import { Busy, Foot, Group, Note, PageScroll, Row } from '../kit/rows'
 import { conjunction } from '../kit/words'
 import { useTheme } from '../theme'
-import { UsageChart, useKindColors } from './UsageChart'
+import { UsageChart } from './UsageChart'
 
 export function UsagePage() {
   const gateway = useActiveGateway()
@@ -77,22 +76,16 @@ function GatewayUsage({ gateway }: { gateway: GatewayModel }) {
 
 const Period = ({ usage }: { usage: UsageOverview }) => <Segments label="Period" value={String(usage.period)} options={usagePeriods.map((period) => ({ value: String(period), label: periodTitle(period) }))} onChange={(period) => usage.setPeriod(usagePeriods.find((other) => String(other) === period)!)} />
 
-/** Totals, the chart and, in the Advanced view, where the tokens went: for every Bot or one. */
+/** The total and the chart, for every Bot or one. */
 function Report({ report, usage }: { report: UsageReport; usage: UsageOverview }) {
-  const { advancedView } = useChatPreferences()
   return (
-    <>
-      <Group footer={advancedView ? 'Hermes files a conversation’s tokens under the day it began, and leaves out one that began before this period.' : undefined}>
-        <View style={styles.totals}>
-          {(advancedView || !report.cost) && <Stat label="Tokens" value={formatTokens(reportTotal(report))} />}
-          {report.cost && <Stat label="Cost" value={formatCost(report.cost.amount)} note={report.cost.isEstimate ? 'Hermes’s estimate' : 'From the provider'} />}
-          {advancedView && <Stat label="Model calls" value={report.calls.toLocaleString()} />}
-          {usage.isRefreshing && <ActivityIndicator accessibilityLabel="Refreshing" />}
-        </View>
-        <UsageChart report={report} period={usage.period} today={usage.today} isAdvanced={advancedView} />
-      </Group>
-      {advancedView && <Breakdown report={report} />}
-    </>
+    <Group>
+      <View style={styles.totals}>
+        {report.cost ? <Stat label="Cost" value={formatCost(report.cost.amount)} note={report.cost.isEstimate ? 'Hermes’s estimate' : 'From the provider'} /> : <Stat label="Tokens" value={formatTokens(reportTotal(report))} />}
+        {usage.isRefreshing && <ActivityIndicator accessibilityLabel="Refreshing" />}
+      </View>
+      <UsageChart report={report} period={usage.period} today={usage.today} />
+    </Group>
   )
 }
 
@@ -110,25 +103,8 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
   )
 }
 
-/** Largest first: the Bot's own reading and writing, then each kind of background work. */
-function Breakdown({ report }: { report: UsageReport }) {
-  const theme = useTheme()
-  const colors = useKindColors()
-  const total = reportTotal(report)
-  const kinds = usageKinds.map(({ id, title, detail }) => ({ id: id as string, title, detail: id === 'written' && report.main.thinking > 0 ? `${detail} ${formatTokens(report.main.thinking)} of it was thinking.` : (detail as string), tokens: report.main[id], color: colors[id] }))
-  const jobs = report.jobs.map((job) => ({ id: job.name, title: jobTitle(job.name), detail: '', tokens: job.tokens, color: theme.secondary }))
-  const rows = [...kinds, ...jobs].filter((row) => row.tokens > 0).sort((a, b) => b.tokens - a.tokens)
-  return (
-    <Group title="Where the Tokens Went" footer={report.jobs.length > 0 ? 'The rest is background work Hermes does beside your chats with a side model. It isn’t split by day, so the chart leaves it out.' : undefined}>
-      {rows.map((row) => (
-        <Amount key={row.id} label={row.title} detail={row.detail} value={`${formatTokens(row.tokens)} · ${percent(share(row.tokens, total))}`} share={share(row.tokens, total)} color={row.color} />
-      ))}
-    </Group>
-  )
-}
-
 /** A name and a number over a bar. */
-function Amount({ label, detail, value, share, color }: { label: string; detail?: string; value: string; share: number; color?: string }) {
+function Amount({ label, value, share, color }: { label: string; value: string; share: number; color?: string }) {
   const theme = useTheme()
   return (
     <View style={styles.amount} accessible>
@@ -136,14 +112,12 @@ function Amount({ label, detail, value, share, color }: { label: string; detail?
         <Text style={[styles.label, { color: theme.ink }]}>{label}</Text>
         <Text style={[styles.value, { color: theme.secondary }]}>{value}</Text>
       </View>
-      {detail ? <Text style={[styles.small, { color: theme.secondary }]}>{detail}</Text> : null}
       <Bar share={share} color={color} />
     </View>
   )
 }
 
 function ByBot({ usage, gateway }: { usage: UsageOverview; gateway: GatewayModel }) {
-  const { advancedView } = useChatPreferences()
   const { push } = usePages()
   const total = reportTotal(usage.combined)
   return (
@@ -166,8 +140,8 @@ function ByBot({ usage, gateway }: { usage: UsageOverview; gateway: GatewayModel
               <Bar share={share(reportTotal(report), total)} color={agentTint(contact.id, contact.tint)} />
             </View>
           }
-          value={usageAmount(report, advancedView)}
-          speech={`${contact.name}, ${usageAmount(report, advancedView)}, ${percent(share(reportTotal(report), total))} of all tokens`}
+          value={usageAmount(report)}
+          speech={`${contact.name}, ${usageAmount(report)}, ${percent(share(reportTotal(report), total))} of all tokens`}
           opens
           onPress={() => push({ title: contact.name, name: 'bot_usage', render: () => <OneBot gateway={gateway} id={contact.id} /> })}
         />

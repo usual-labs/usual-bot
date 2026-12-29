@@ -3,7 +3,6 @@
  * does it and says how it went. `model/shortcuts` has the rules; what needs the page is here, opening a
  * chat and starting a call.
  */
-import { chatPreferences } from '@/features/settings/chatPreferences'
 import { contactPath } from '@/features/shell/routes'
 import { currentCall } from '@/features/voice/currentCall'
 import { appLock } from '@/lib/appLock'
@@ -58,7 +57,7 @@ async function answered(ask: DesktopAsk, { app, open }: AskParts): Promise<Deskt
     case 'ask':
       // Shortcuts would show the answer without asking who's there. Sending shows nothing.
       if (appLock.isLocked) throw new ShortcutProblem(shortcutWords.locked)
-      return { words: await askFromShortcut(app, { text, chat, gateway, advanced: chatPreferences.advancedView }, left) }
+      return { words: await askFromShortcut(app, { text, chat, gateway }, left) }
     case 'routines':
       return { routines: await routinesForShortcut(app, left) }
     case 'runRoutine':

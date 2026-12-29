@@ -1,6 +1,6 @@
 /** How a model's name and an approval's words read. */
 import { describe, expect, it } from 'vitest'
-import { plainDescription, plainWords, waitingAsk, waitingDetail } from '@/model/chat/approvalWords'
+import { plainDescription, plainWords, waitingAsk } from '@/model/chat/approvalWords'
 import { modelName } from '@/model/chat/modelName'
 
 describe('modelName', () => {
@@ -31,11 +31,9 @@ describe('approval words', () => {
     expect(plainDescription(command('something new'))).toBe('Something new')
   })
 
-  it('names the command only in the Advanced view', () => {
-    expect(waitingAsk(command('recursive delete'), true)).toBe('Wants to run “rm -rf build”')
-    expect(waitingAsk(command('recursive delete'), false)).toBe('Wants to run a command')
-    expect(waitingAsk(command('recursive delete'), false, 'Forge')).toBe('Forge wants to run a command')
-    expect(waitingDetail(command('recursive delete'), false)).toBe('Deletes files')
-    expect(waitingAsk({ kind: 'site', command: '', description: 'example.com' }, false)).toBe('Wants to reach a site')
+  it('asks without the command', () => {
+    expect(waitingAsk(command('recursive delete'))).toBe('Wants to run a command')
+    expect(waitingAsk(command('recursive delete'), 'Forge')).toBe('Forge wants to run a command')
+    expect(waitingAsk({ kind: 'site', command: '', description: 'example.com' })).toBe('Wants to reach a site')
   })
 })

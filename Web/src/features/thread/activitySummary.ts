@@ -1,12 +1,9 @@
-import type { LucideIcon } from 'lucide-react'
-import { CircleX, FileText, Globe, Pencil, Search, SquareTerminal, Wrench } from 'lucide-react'
-import type { ToolStep } from '@/model/chat/transcriptItem'
+/** Words for a Bot's tool calls. */
+import type { ReplyStep } from '@/model/chat/replyTime'
 
-/** Words for a run of tool calls: "Hermes read 2 files, edited 1 and ran 3 commands · 48s". */
-export type Category = 'read' | 'edit' | 'run' | 'search' | 'web' | 'other'
-const categories: Category[] = ['read', 'edit', 'run', 'search', 'web', 'other']
+type Category = 'read' | 'edit' | 'run' | 'search' | 'web' | 'other'
 
-export function category(tool: string): Category {
+function category(tool: string): Category {
   switch (tool) {
     case 'read_file':
     case 'read_terminal':
@@ -58,15 +55,6 @@ export function verb(tool: string): string {
   return kind === 'other' ? (otherVerbs[tool] ?? tool.replaceAll('_', ' ')) : kind
 }
 
-/** The icon before a run of steps: what kind of work it was, or that some of it failed. */
-export function symbol(steps: readonly ToolStep[]): LucideIcon {
-  if (steps.some((step) => step.state === 'failed')) return CircleX
-  const kinds = new Set(steps.map((step) => category(step.name)))
-  if (kinds.size !== 1) return Wrench
-  const icons: Record<Category, LucideIcon> = { read: FileText, edit: Pencil, run: SquareTerminal, search: Search, web: Globe, other: Wrench }
-  return icons[[...kinds][0]]
-}
-
 /** What using a tool looks like while it runs. */
 export function doing(tool: string): string {
   switch (category(tool)) {
@@ -85,50 +73,57 @@ export function doing(tool: string): string {
   }
 }
 
-/** What the Bot is doing right now, while a step runs. */
-export function current(steps: readonly ToolStep[]): string | null {
-  const step = steps.findLast((item) => item.state === 'running')
-  if (!step) return null
-  return [doing(step.name), step.progress].filter(Boolean).join(' · ')
+/** Steps of one kind, in words: "Ran 5 commands". */
+export interface StepGroup {
+  id: string
+  words: string
+  failed: number
+  steps: ReplyStep[]
 }
 
-export function activityLine(steps: readonly ToolStep[], agent: string): string {
-  const counts = new Map<Category, number>()
-  for (const step of steps) counts.set(category(step.name), (counts.get(category(step.name)) ?? 0) + 1)
-  const pieces = categories.flatMap((kind) => {
-    const count = counts.get(kind)
-    return count === undefined ? [] : [phrase(kind, count, counts.size > 1)]
-  })
-  let line = `${agent} ${joined(pieces)}`
-  const seconds = steps.reduce((total, step) => total + (step.duration ?? 0), 0)
-  if (seconds >= 1) line += ' · ' + duration(seconds)
-  const failed = steps.filter((step) => step.state === 'failed').length
-  if (failed > 0) line += ` · ${failed} failed`
-  return line
+/** What each kind of step says, for one (with the file it was, when known) and for several. */
+const groupWords: Record<string, (count: number, file: string | null) => string> = {
+  read: (count, file) => (count > 1 ? `Read ${count} files` : `Read ${file ?? 'a file'}`),
+  edit: (count, file) => (count > 1 ? `Edited ${count} files` : `Edited ${file ?? 'a file'}`),
+  run: (count) => (count > 1 ? `Ran ${count} commands` : 'Ran a command'),
+  search: (count) => (count > 1 ? `Searched ${count} times` : 'Searched once'),
+  web: () => 'Browsed the web',
+  skill: (count) => (count > 1 ? `Used ${count} skills` : 'Used a skill'),
+  helper: (count) => (count > 1 ? `Used helpers ${count} times` : 'Used helpers'),
+  memory: () => 'Used its memory',
+  other: (count) => (count > 1 ? `Used ${count} other tools` : 'Used another tool')
 }
 
-/** The line stays generic, "edited a file" rather than a path or a command line: the expanded steps show what each one worked on. */
-function phrase(kind: Category, count: number, mixed: boolean): string {
-  switch (kind) {
-    case 'read':
-      return count === 1 ? 'read a file' : `read ${count} files`
-    case 'edit':
-      return count === 1 ? 'edited a file' : `edited ${count} files`
-    case 'run':
-      return count === 1 ? 'ran a command' : `ran ${count} commands`
-    case 'search':
-      return count === 1 ? 'searched once' : `searched ${count} times`
-    case 'web':
-      return 'browsed the web'
-    case 'other':
-      if (count === 1) return mixed ? 'used another tool' : 'used a tool'
-      return mixed ? `used ${count} other tools` : `used ${count} tools`
+const readsAFile = new Set(['read_file', 'write_file', 'patch'])
+
+function groupOf(tool: string): string {
+  if (tool === 'skill_view' || tool === 'skills_list' || tool === 'skill_manage') return 'skill'
+  const kind = category(tool)
+  if (kind !== 'other') return kind
+  const word = otherVerbs[tool]
+  return word === 'helper' || word === 'memory' ? word : 'other'
+}
+
+/** The file's name from what the step worked on, which is its path. */
+function fileOf({ tool }: ReplyStep): string | null {
+  if (!tool || !readsAFile.has(tool.name)) return null
+  return tool.context.split('\n')[0].split('/').at(-1)?.trim() || null
+}
+
+/** A finished reply's steps by kind, in the order each kind first came. Thinking isn't a step someone would look for. */
+export function stepGroups(steps: readonly ReplyStep[]): StepGroup[] {
+  const groups = new Map<string, ReplyStep[]>()
+  for (const step of steps) {
+    if (!step.tool) continue
+    const id = groupOf(step.tool.name)
+    groups.set(id, [...(groups.get(id) ?? []), step])
   }
-}
-
-function joined(pieces: string[]): string {
-  if (pieces.length <= 1) return pieces[0] ?? ''
-  return pieces.slice(0, -1).join(', ') + ' and ' + pieces[pieces.length - 1]
+  return [...groups].map(([id, of]) => {
+    // One file read twice is one file.
+    const files = new Set(of.map(fileOf))
+    const count = (id === 'read' || id === 'edit') && !files.has(null) ? files.size : of.length
+    return { id, words: groupWords[id](count, [...files][0]), failed: of.filter((step) => step.failed).length, steps: of }
+  })
 }
 
 export function duration(seconds: number): string {

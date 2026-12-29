@@ -8,7 +8,7 @@ import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describe, expect, it } from 'vitest'
 import { approvalKeyChoice } from '@/features/composer/approvalKeys'
 import type { GatewayHTTP } from '@/gateway/http'
-import { type AnsweredApproval, answeredSummary, subjectLabel } from '@/model/chat/answeredApproval'
+import type { AnsweredApproval } from '@/model/chat/answeredApproval'
 import { allowPatterns, AlwaysAllowList, withoutRule } from '@/model/chat/alwaysAllowList'
 import { allExchanges } from '@/model/chat/botTalk'
 import { gatewayTurnPreview } from '@/model/chat/gatewayTurn'
@@ -21,10 +21,10 @@ import { askingSentence, computerAskIn } from '@/model/screen/computerAsk'
 const event = (type: string, payload: Record<string, unknown>) => ({ type, session_id: 'live-1', payload }) as unknown as GatewayEvent
 const message = (role: string, text?: string, more: Partial<HistoryMessage> = {}): HistoryMessage => ({ role, ...(text === undefined ? {} : { text }), reactions: [], ...more })
 const lines = (state: ThreadState) => state.items.flatMap((item) => (item.content.kind === 'approvals' ? [item.content.answers] : []))
-const answer = (command: string, choice: AnsweredApproval['choice'], subject?: AnsweredApproval['subject']): AnsweredApproval => ({ command, choice, ...(subject ? { subject } : {}) })
+const answer = (command: string, choice: AnsweredApproval['choice']): AnsweredApproval => ({ command, choice })
 
 describe('answered approvals', () => {
-  it('fold into one line a turn', () => {
+  it('are kept as one item a turn', () => {
     const state = new ThreadState()
     state.sendLocally('Ship it')
     state.addAnswered(answer('npm test', 'once'))
@@ -32,7 +32,6 @@ describe('answered approvals', () => {
     state.addAnswered(answer('rm -rf dist', 'deny'))
     state.addAnswered(answer('npm run build', 'session'))
     expect(lines(state).map((line) => line.map((each) => each.command))).toEqual([['npm test', 'rm -rf dist', 'npm run build']])
-    expect(answeredSummary(lines(state)[0])).toBe('Allowed 2 commands · Denied 1')
   })
 
   it('start a new line with a new message, or a turn from elsewhere', () => {
@@ -48,16 +47,6 @@ describe('answered approvals', () => {
     state.beginTurn()
     state.addAnswered(answer('npm run build', 'deny'))
     expect(lines(state).at(-1)).toEqual([answer('npm run build', 'deny')])
-  })
-
-  it('don’t count folders and sites as commands, and say only what happened', () => {
-    const answers = [answer('npm test', 'once'), answer('~/Projects/site', 'once', 'folder'), answer('rm -rf /', 'deny')]
-    expect(answeredSummary(answers)).toBe('Allowed 2 · Denied 1')
-    expect(subjectLabel(answers[1])).toBe('Folder')
-    expect(subjectLabel(answers[0])).toBeNull()
-    expect(answeredSummary([answer('b', 'once')])).toBe('Allowed 1 command')
-    expect(answeredSummary([answer('a', 'deny')])).toBe('Denied 1 command')
-    expect(answeredSummary([answer('a', 'deny'), answer('a', 'deny')])).toBe('Denied 2 commands')
   })
 })
 

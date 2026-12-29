@@ -108,12 +108,9 @@ it('has the plugins, and asks Hermes for the browser', async () => {
   await waitFor(() => expect(screen.queryByText('About Usual Bot')).toBeNull())
 })
 
-it('changes the view, the theme and what chats show', async () => {
+it('changes the theme and what chats show', async () => {
   const scheme = jest.spyOn(Appearance, 'setColorScheme').mockImplementation(() => {})
   await open('General')
-  await pressText('Advanced')
-  expect(chatPreferences.advancedView).toBe(true)
-  await pressText('Simple')
   await pick(/^Theme, /, 'Dark')
   expect(scheme).toHaveBeenLastCalledWith('dark')
   await pick(/^Theme, /, 'Follow System')

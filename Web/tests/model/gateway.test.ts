@@ -4,7 +4,6 @@
  */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { chatPreferences } from '@/features/settings/chatPreferences'
 import { steerPreview } from '@/model/chat/gatewayTurn'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, makeContact } from '@/model/contact'
@@ -296,18 +295,12 @@ describe('the sidebar’s previews', () => {
     expect(model.sidebarContacts[0].preview).toBe('pr looks good')
   })
 
-  it('leaves a background command’s notice out in the Simple view, and keeps the row’s place', async () => {
+  it('leaves a background command’s notice out, and keeps the row’s place', async () => {
     const { model, atlas } = withChat()
     await model.start()
     const notice = plainPreview('[IMPORTANT: Background process proc_1 completed normally (exit code 0).\nCommand: ...')
     const listed = model.contacts[0]
     model.contacts = [{ ...listed, preview: notice, details: { description: 'Keeps the backups' } as Contact['details'] }]
-    // The view, as a browser's storage holds it.
-    const advanced = vi.spyOn(chatPreferences, 'advancedView', 'get').mockReturnValue(true)
-    chatPreferences.set('advancedView', true)
-    expect(model.sidebarContacts[0].preview).toBe('Background command finished')
-    advanced.mockRestore()
-    chatPreferences.set('advancedView', false)
     // No message read yet: the Bot's description, as for a silent reply.
     expect(model.sidebarContacts[0]).toMatchObject({ preview: 'Keeps the backups', lastActive: rosterTime })
     atlas.summarize({ line: { text: 'Backups verified.', date: rosterTime - 120_000 } })

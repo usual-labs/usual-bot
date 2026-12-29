@@ -157,6 +157,7 @@ db-1: backup verified
 ]`,
     { displayKind: 'process_complete', displayText: 'Background Process Finished: ./verify-backups.sh --all' }
   ),
+  tool('terminal', 'ssh db-1 df -h /'),
   reply(`All 3 servers healthy, backups verified.
 web-1: CPU peaked at 61% during the 03:00 backup.
 web-2: under 40% all night.

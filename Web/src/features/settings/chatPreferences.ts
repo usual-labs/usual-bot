@@ -1,24 +1,19 @@
 /**
- * Which view the app shows and how chats show and send, kept per browser. Views read them with
- * `useChatPreferences()` and follow a change at once; words written where nothing watches, such as a
- * notification's, read `chatPreferences.advancedView` directly.
- *
- * The two views: Simple, the default, shows what Bots say and what they need from you; Advanced also shows
- * how they work: commands, tool steps, branches, models and tokens. Simple hides the lines for tools a Bot
- * used (`TranscriptItem.isToolActivity`), which the old "Show what Bots do with tools" switch did.
+ * How chats show and send, kept per device. Views read them with `useChatPreferences()` and follow a
+ * change at once.
  */
 import { local } from '@/lib/storage'
 import { Observable, useModel } from '@/model/observable'
 
 export const chatPreferenceKeys = {
-  /** On: the Advanced view. Unset until you pick one, which "You're in" asks (`viewChosen`). */
-  advancedView: 'advancedView',
   /** Off: a routine's result folds into one line you click to read (`RoutineLine`). */
   showsRoutineResults: 'showRoutineResults',
   /** Off: a post on X a reply links to shows only as a link (`XPostCard`). */
   showsXPosts: 'showXPosts',
   /** On: ⌘Return (Ctrl+Return off a Mac) sends and Return adds a line. Not on the iPhone. */
   commandReturnToSend: 'commandReturnToSend',
+  /** The Mac only: each Bot has a terminal under its chat (`TerminalDrawer`). */
+  offersTerminal: 'offersTerminal',
   /** Labs, off: the rail of days and your messages beside a conversation (`ChatRail`). */
   showsOutline: 'labs.chatOutline'
 } as const
@@ -26,13 +21,9 @@ export const chatPreferenceKeys = {
 export type ChatPreference = keyof typeof chatPreferenceKeys
 
 export class ChatPreferences extends Observable {
-  get advancedView(): boolean {
-    return local.get(chatPreferenceKeys.advancedView) === '1'
-  }
-
-  /** Whether a view was picked in this app, so "You're in" doesn't ask again. */
-  get viewChosen(): boolean {
-    return local.get(chatPreferenceKeys.advancedView) !== null
+  /** Off until you turn it on. It was part of the Advanced view, so it stays for those who had picked that. */
+  get offersTerminal(): boolean {
+    return (local.get(chatPreferenceKeys.offersTerminal) ?? local.get('advancedView')) === '1'
   }
 
   get showsRoutineResults(): boolean {
@@ -52,8 +43,7 @@ export class ChatPreferences extends Observable {
   }
 
   set(preference: ChatPreference, on: boolean) {
-    // Picking the view it's already in still counts as picking it (`viewChosen`).
-    if (this[preference] === on && (preference !== 'advancedView' || this.viewChosen)) return
+    if (this[preference] === on) return
     local.set(chatPreferenceKeys[preference], on ? '1' : '0')
     this.changed()
   }

@@ -17,7 +17,7 @@ function work() {
 
 describe('waiting on you', () => {
   it('lists each request by who asks, in sidebar order', () => {
-    const rows = sidebarWaitingRows(work(), false)
+    const rows = sidebarWaitingRows(work())
     expect(rows.map((row) => `${row.title} (${row.action.kind})`)).toEqual([
       'Scribe has a question (open)',
       'Scribe wants to connect Notion and Google Drive (open)',
@@ -41,20 +41,20 @@ describe('waiting on you', () => {
     // As its newest reply would read (`computerAskIn`), set after the update that reads it.
     atlas.sidebar = { ...atlas.sidebar, computerAsk: { id: 'sign-in', why: 'Please sign in to the bank, then tell me.' } }
     model.sidebarChanged()
-    const row = sidebarWaitingRows(model, false).find((item) => item.id === 'sign-in')
+    const row = sidebarWaitingRows(model).find((item) => item.id === 'sign-in')
     expect(row).toMatchObject({ title: 'Atlas needs you at its computer', detail: 'Please sign in to the bank, then tell me.', action: { kind: 'open' } })
   })
 
-  it('shows the command only in the Advanced view', () => {
-    const forge = (advanced: boolean) => sidebarWaitingRows(work(), advanced).find((row) => row.contact.id === 'forge')!
-    expect(forge(true).detail).toContain('psql')
-    expect(forge(false).detail ?? '').not.toContain('psql')
+  it('never shows the command', () => {
+    const forge = sidebarWaitingRows(work()).find((row) => row.contact.id === 'forge')!
+    expect(forge.detail).toBeTruthy()
+    expect(forge.detail).not.toContain('psql')
   })
 
   it('counts what notifies, and leads the title with one name or a count', () => {
     const model = work()
     const total = waitingCount(model)
-    expect(total).toBe(sidebarWaitingRows(model, false).length)
+    expect(total).toBe(sidebarWaitingRows(model).length)
     // Its command and the folder behind it.
     expect(waitingCount(model, (id) => id === 'forge')).toBe(2)
     expect(waitingLead(model, (id) => id === 'forge')).toBe('2 waiting on you')

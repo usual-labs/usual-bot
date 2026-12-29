@@ -1,37 +1,9 @@
 /** Quiet lines in a conversation. */
-import { Clock, Puzzle, ShieldCheck, ShieldX } from 'lucide-react'
-import { type AnsweredApproval, answeredSummary, answerWords, subjectLabel } from '@/model/chat/answeredApproval'
+import { Clock, Puzzle } from 'lucide-react'
 import { pluginName } from '@/model/chat/pluginCard'
 import { type ReplyStep, type ReplyTime, replyTimeLine, spokenReplyTimeLine, spokenSeconds, stepTime } from '@/model/chat/replyTime'
-import { cn } from '@/lib/utils'
-import { verb } from '@/features/thread/activitySummary'
+import { stepGroups, verb } from '@/features/thread/activitySummary'
 import { FoldedRow } from '@/features/thread/FoldedLines'
-
-/**
- * The approvals you answered in a turn, folded into one quiet line ("Allowed 3 commands · Denied 1")
- * that opens to show each with its answer. The cards go once answered; this keeps what you decided.
- */
-export function AnsweredApprovalsLine({ answers }: { answers: readonly AnsweredApproval[] }) {
-  // A shield, crossed out when every answer was no.
-  const denied = answers.every((answer) => answer.choice === 'deny')
-  return (
-    <FoldedRow icon={denied ? ShieldX : ShieldCheck} label={answeredSummary(answers)}>
-      {answers.map((answer, index) => {
-        const label = subjectLabel(answer)
-        return (
-          <div key={index} role="listitem" className="flex items-baseline gap-3 text-[12.5px]">
-            <span className={cn('w-[118px] shrink-0 truncate', answer.choice === 'deny' ? 'text-danger' : 'text-secondary-ink')}>{answerWords(answer)}</span>
-            <span className="flex min-w-0 flex-1 flex-col gap-px">
-              {answer.asker && <span className="truncate text-secondary-ink">{answer.asker}</span>}
-              {label && <span className="truncate text-secondary-ink">{label}</span>}
-              <span className="line-clamp-2 font-mono break-all text-ink">{answer.command}</span>
-            </span>
-          </div>
-        )
-      })}
-    </FoldedRow>
-  )
-}
 
 /**
  * A card a plugin posted into the chat, as a quiet card with the plugin's name on it. Nobody wrote it,
@@ -53,12 +25,24 @@ export function PluginCardLine({ plugin, text }: { plugin: string; text: string 
   )
 }
 
-/** Under a finished reply: how many steps it took and how long, folded. Opened, each step with its own time. */
-export function ReplyTimeLine({ time }: { time: ReplyTime }) {
+/** Under a reply that did some work and took a while: how long, and what started it when no one wrote. Opened, what it did by kind; each kind opens onto its steps. */
+export function ReplyTimeLine({ time, afterWork }: { time: ReplyTime; afterWork: boolean }) {
   return (
-    <FoldedRow icon={Clock} opens={time.steps.length > 0} label={replyTimeLine(time)} spoken={spokenReplyTimeLine(time)}>
-      {time.steps.map((step) => (
-        <ReplyStepRow key={step.id} step={step} />
+    <FoldedRow icon={Clock} label={replyTimeLine(time, afterWork)} spoken={spokenReplyTimeLine(time, afterWork)}>
+      {stepGroups(time.steps).map((group) => (
+        <FoldedRow
+          key={group.id}
+          label={
+            <>
+              {group.words}
+              {group.failed > 0 && <span className="text-danger"> · {group.failed} failed</span>}
+            </>
+          }
+        >
+          {group.steps.map((step) => (
+            <ReplyStepRow key={step.id} step={step} />
+          ))}
+        </FoldedRow>
       ))}
     </FoldedRow>
   )
@@ -66,11 +50,11 @@ export function ReplyTimeLine({ time }: { time: ReplyTime }) {
 
 function ReplyStepRow({ step }: { step: ReplyStep }) {
   const time = stepTime(step)
-  const subject = step.tool ? step.tool.context || step.tool.name : 'Thinking'
+  if (!step.tool) return null
   return (
     <div role="listitem" className="flex items-baseline gap-3 font-mono text-[12.5px]">
-      <span className="w-[52px] shrink-0 truncate text-secondary-ink">{step.tool ? verb(step.tool.name) : 'think'}</span>
-      <span className="line-clamp-2 min-w-0 flex-1 break-all text-ink">{subject}</span>
+      <span className="w-[52px] shrink-0 truncate text-secondary-ink">{verb(step.tool.name)}</span>
+      <span className="line-clamp-2 min-w-0 flex-1 break-all text-ink">{step.tool.context || step.tool.name}</span>
       {step.failed ? (
         <span className="shrink-0 text-danger">failed</span>
       ) : (

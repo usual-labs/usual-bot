@@ -4,9 +4,9 @@ Every word in the app should help someone act. When in doubt, cut.
 
 1. **One line where it fits; two short sentences at most.** Say what happened and what to do next.
    Cut a second sentence that says the first again.
-2. **No how-it-works in the Simple view.** What Hermes or the gateway does inside, what a plugin or
+2. **No how-it-works.** What Hermes or the gateway does inside, what a plugin or
    token is, why iOS behaves as it does: leave it out. If someone needs it to act, it's one clause;
-   if it's background, it goes in the user guide or stays in the Advanced view.
+   if it's background, it goes in the user guide.
 3. **One name per thing:** chat (not conversation or thread), Bot (not agent or bot), gateway (not
    server). "Hermes" only for the software you install or update, and not both for one thing in one
    line: "Update Hermes", not "Update Hermes on your gateway". "Usual Bot", not "the app" or "we".

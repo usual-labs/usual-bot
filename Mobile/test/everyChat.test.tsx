@@ -1,13 +1,11 @@
 import '../src/phone/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
-import { chatPreferences } from '@/features/settings/chatPreferences'
 import App from '../App'
 import { startDemo } from '../src/brain'
 import { openChat } from '../src/navigation'
 
-it.each([false, true])('draws every chat and room of the demo (Advanced: %s)', async (isAdvanced) => {
+it('draws every chat and room of the demo', async () => {
   const app = startDemo()
-  chatPreferences.set('advancedView', isAdvanced)
   await render(<App app={app} />)
   await screen.findByLabelText(/^Waiting on you/)
   const gateway = app.active!

@@ -56,13 +56,21 @@ const agree = () => jest.spyOn(Alert, 'alert').mockImplementation((_title, _mess
 
 it('shows the Bot, its chat’s settings and what each page has', async () => {
   await open()
-  for (const words of ['Model', 'Notify Me', 'Routines', 'Apps', 'Vault', 'Back Up', 'Hide Bot', 'Delete Bot']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
-  // The Simple view folds the rest.
-  expect(screen.queryByText('Machine')).toBeNull()
-  await press(/^Advanced/)
-  for (const words of ['Skills', 'Allowed', 'Machine']) expect(screen.getByText(words)).toBeTruthy()
+  for (const words of ['Model', 'Notify Me', 'Routines', 'Apps', 'Vault', 'Skills', 'Allowed', 'Machine', 'Back Up', 'Hide Bot', 'Delete Bot']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
   await pressText('Skills')
   expect(await screen.findByText(/Type \/ in the chat/)).toBeTruthy()
+})
+
+it('lists what still runs, each with its own Stop', async () => {
+  await open('ops')
+  await pressText('Running in background')
+  const { helpers } = app.active!.thread('ops').state.live
+  expect(screen.getByLabelText('Stop what’s running in the background')).toBeTruthy()
+  await press(`Stop ${helpers[0]!.goal}`)
+  await waitFor(() => expect(screen.queryByText(helpers[0]!.goal)).toBeNull())
+  expect(screen.getByText(helpers[1]!.goal)).toBeTruthy()
+  await pressText(helpers[1]!.goal)
+  expect(await screen.findByPlaceholderText('Tell this helper something')).toBeTruthy()
 })
 
 it('switches the chat’s model and mutes it', async () => {

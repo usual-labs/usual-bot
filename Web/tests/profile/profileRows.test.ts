@@ -1,4 +1,4 @@
-/** The profile's rows in the Simple and Advanced views. */
+/** The profile's rows. */
 import { describe, expect, it } from 'vitest'
 import { arrangeRows, countWords } from '@/features/profile/ProfileRows'
 import { skillsOn } from '@/features/profile/MachinePage'
@@ -7,22 +7,8 @@ import { SkillList } from '@/model/skills/SkillList'
 const rows = ['routines', 'skills', 'apps', 'vault', 'allowed', 'machine'].map((id) => ({ id }))
 
 describe('the profile’s rows', () => {
-  it('folds Skills, Allowed and Machine under Advanced in the Simple view, keeping the Vault', () => {
-    const { main, folded } = arrangeRows(rows, false)
-    expect(main.map((row) => row.id)).toEqual(['routines', 'apps', 'vault'])
-    expect(folded.map((row) => row.id)).toEqual(['skills', 'allowed', 'machine'])
-  })
-
-  it('folds only the pages the profile has', () => {
-    const { folded } = arrangeRows(
-      rows.filter((row) => row.id !== 'allowed'),
-      false
-    )
-    expect(folded.map((row) => row.id)).toEqual(['skills', 'machine'])
-  })
-
-  it('shows every row in the Advanced view', () => {
-    expect(arrangeRows(rows, true)).toEqual({ main: rows, folded: [] })
+  it('puts Skills, Allowed and Machine last', () => {
+    expect(arrangeRows(rows).map((row) => row.id)).toEqual(['routines', 'apps', 'vault', 'skills', 'allowed', 'machine'])
   })
 
   it('says None rather than 0', () => {

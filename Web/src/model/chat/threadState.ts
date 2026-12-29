@@ -289,12 +289,6 @@ export class ThreadState {
     this.append({ kind: 'notice', text })
   }
 
-  /** A notice whose words name a command or a goal, which the Simple view leaves out (`viewNotice`). */
-  addViewNotice(simple: string, advanced: string) {
-    this.sealDraft()
-    this.append({ kind: 'viewNotice', simple, advanced })
-  }
-
   /**
    * The line for a call that came up and lasted `seconds`, in at once. While a turn runs it goes
    * before the turn's rows, after your words: it can't cut the reply in two, and its draft isn't

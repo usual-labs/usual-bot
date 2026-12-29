@@ -53,8 +53,8 @@ export interface Contact {
    */
   picture?: ContactPicture
   /**
-   * What a working Bot's row says besides its last message, in the words of the view shown
-   * (`workingLine`): its helpers, or the commands it left running between replies. Absent when
+   * What a working Bot's row says besides its last message (`workingLine`): that what it left
+   * running between replies still runs. Absent when
    * nothing of the kind runs, or the row has something unread to show.
    */
   backgroundWork?: string

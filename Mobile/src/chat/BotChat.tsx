@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { announce } from '@/components/announce'
 import { composerShown } from '@/features/composer/composerState'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import type { MessageRef } from '@/model/links/messageRef'
 import { appearedAnnouncement, type WaitingCards } from '@/features/thread/announcements'
 import { receivedCount } from '@/features/thread/NewMessagesPill'
@@ -46,7 +45,6 @@ export interface ChatProps {
 
 export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }: ChatProps & { thread: ChatThread }) {
   useModel(goingOut)
-  const { advancedView } = useChatPreferences()
   const { id, name } = contact
   const { all: items, items: recent, failure, replyTimes, isRunning } = thread.state
   const load = thread.transcriptLoad
@@ -80,8 +78,8 @@ export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }
 
   const newLine = newLineOf(thread, thread.readableItems())
   const isForABot = isRunning && thread.turnIsForABot
-  const said = useMemo(() => chatSaid({ items, load, advanced: advancedView, newLine, cardsAt, failure, times: replyTimes, isForABot }), [items, load, advancedView, newLine, cardsAt, failure, replyTimes, isForABot])
-  const rows = isOpen ? chatRows(thread, said, cardsAt, advancedView, goingOut.of(id)) : nothing
+  const said = useMemo(() => chatSaid({ items, load, newLine, cardsAt, failure, times: replyTimes, isRunning, isForABot }), [items, load, newLine, cardsAt, failure, replyTimes, isRunning, isForABot])
+  const rows = isOpen ? chatRows(thread, said, goingOut.of(id)) : nothing
   // Older messages coming in at the top aren't news.
   const received = useMemo(() => receivedCount(recent), [recent])
   const replies = useMemo(() => replyCount(recent), [recent])

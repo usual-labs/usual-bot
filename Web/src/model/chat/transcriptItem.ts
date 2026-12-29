@@ -20,8 +20,8 @@ export type Content =
   | { kind: 'activity'; steps: ToolStep[] }
   /** A centred system line, e.g. "Stopped" or an error. */
   | { kind: 'notice'; text: string }
-  /** A notice that names a command or a helper's goal: the Simple view shows `simple`, which names neither, and the Advanced view `advanced`. */
-  | { kind: 'viewNotice'; simple: string; advanced: string }
+  /** A notice as offline copies from when the app had two views hold it. New ones are a `notice`. */
+  | { kind: 'viewNotice'; simple: string }
   /** What a background task (`/bg`) came back with: the task you gave and the Bot's answer. */
   | { kind: 'background'; task: string; result: string }
   /** What a Hermes command printed, laid out for a terminal (tables, aligned columns). */

@@ -108,7 +108,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   )
   const order = useMemo(() => sidebarOrder(listed, (id) => sections.isFolded(id), size.isRail).map((contact) => contact.id), [listed, sections, size.isRail])
   const commandHeld = useCommandHeld()
-  const { advancedView } = useChatPreferences()
+  const { offersTerminal } = useChatPreferences()
   const chatNumbers = useMemo(() => numberedChats(order), [order])
   const numbers = commandHeld && !isPhone ? chatNumbers : noNumbers
   const numberKey = numberKeyLabel()
@@ -125,7 +125,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   useShortcut('library', () => openLibrary(shell, gateway))
   useShortcut('keyboardShortcuts', () => shell.setShortcutsSheet(true))
   useShortcut('details', () => navigation.toggleDetails(), openChat !== null)
-  useShortcut('terminal', () => shell.setTerminalShown(!shell.terminalShown), openIsBot && !isPhone && advancedView)
+  useShortcut('terminal', () => shell.setTerminalShown(!shell.terminalShown), openIsBot && !isPhone && offersTerminal)
   useShortcut('toggleSidebar', () => shell.toggleSidebar(), !isPhone)
   useShortcut('routines', () => navigation.openRoutines())
   // File ▸ Open in New Window: a key in the Mac app only (keyboard.ts).

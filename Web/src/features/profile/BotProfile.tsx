@@ -31,6 +31,7 @@ import { type ProfilePageProps, profilePageExtensions, profileSectionExtensions 
 import { MachinePage } from '@/features/profile/MachinePage'
 import { NextRoutines, type ProfilePage, ProfileRows, pageTitles } from '@/features/profile/ProfileRows'
 import { ProfileSection } from '@/features/profile/ProfileParts'
+import { runningWork } from '@/model/chat/runningWork'
 import { RunningSection } from '@/features/profile/RunningSection'
 import { SkillsPage } from '@/features/profile/SkillsPage'
 import { useShell } from '@/features/shell/ShellContext'
@@ -224,7 +225,7 @@ function Overview({
         </div>
       )}
       {!phone && <BotActionButtons gateway={gateway} contact={contact} />}
-      <Reveal>{thread && thread.runningProcesses.length > 0 ? <RunningSection thread={thread} /> : null}</Reveal>
+      <Reveal>{thread && runningWork(thread) ? <RunningSection thread={thread} /> : null}</Reveal>
       {profileSectionExtensions().map((section) => (
         <div key={section.id}>{section.render({ ...pageProps, layout, open })}</div>
       ))}

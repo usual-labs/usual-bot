@@ -23,7 +23,6 @@ import { RoomComposer } from '@/features/composer/RoomComposer'
 import { StopFailedBar } from '@/features/composer/StopFailedBar'
 import { ReplyToWords } from '@/features/composer/ReplyToWords'
 import '@/features/composer/ChatModelSection'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShell } from '@/features/shell/ShellContext'
 import { useShortcut } from '@/features/shell/useShortcuts'
 import { usePlanLimitShown } from '@/features/usage/dismissedLimits'
@@ -86,8 +85,6 @@ function editLabel(thread: ChatThread, item: TranscriptItem): string {
 
 function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; thread: ChatThread; draft: DraftEntry; contact: Contact }) {
   const shell = useShell()
-  // Which bars show can follow the view (branches are the Advanced view's).
-  useChatPreferences()
   const composer = useComposerState(gateway.id, contact.id)
   const call = useModel(currentCall)
   const agentName = contact.name
@@ -144,7 +141,7 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
   const warning = thread.planLimitWarning
   const editing = composer.editing !== null
 
-  // The goal, the queue, background work, branches and notices float above the box (`ComposerBar`).
+  // The goal, the queue, background work and notices float above the box (`ComposerBar`).
   const bars: ComposerBar[] = []
   const connectionNoticed = useConnectionNoticed(gateway.linkState)
   const planLimitShown = usePlanLimitShown(warning)

@@ -93,15 +93,14 @@ export class ThreadHelpers {
           const list = await link.request('subagent.list', { session_id: sessionId })
           this.state.live.adoptHelpers(field(list, 'subagents'), asked)
           if (this.state.live.helpers.some((item) => item.id === id && item.status === 'running')) {
-            this.state.addViewNotice('A helper is still working, and this chat can’t stop it.', `“${helper.goal}” is still working, but Hermes can’t stop it from this chat.`)
+            this.state.addNotice('A helper is still working, and this chat can’t stop it.')
           }
         } else {
           // Hermes's own end for it, which follows, says how it ended.
           this.state.live.changeHelper(id, (item) => endedHelper(item, 'stopped', Date.now()))
         }
       } catch (error) {
-        const reason = describeError(error)
-        this.state.addViewNotice(`Couldn’t stop a helper: ${reason}`, `Couldn’t stop “${helper.goal}”: ${reason}`)
+        this.state.addNotice(`Couldn’t stop a helper: ${describeError(error)}`)
       } finally {
         this.busyHelpers.delete(id)
         this.update()

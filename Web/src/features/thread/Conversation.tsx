@@ -1,7 +1,6 @@
 /**
- * The scrolling conversation with a Bot. Bubbles for you and the Bot, tool calls folded into one line each,
- * exchanges with other Bots folded into one line, the cards waiting on you where they came in, and the
- * running turn's to-dos and helpers after the newest message.
+ * The scrolling conversation with a Bot: bubbles for you and the Bot, exchanges with other Bots folded
+ * into one line, and the cards waiting on you where they came in.
  */
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
@@ -9,11 +8,11 @@ import { composerState, useComposerState } from '@/features/composer/composerSta
 import { selectedRange } from '@/features/composer/selectionReply'
 import { quoted, quoteOfMessage, quoteOfSelection } from '@/features/composer/quotes'
 import type { ViewedFile } from '@/features/files/fileSource'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { allExchanges } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { newLineItem } from '@/model/chat/readState'
+import { isWorthALine } from '@/model/chat/replyTime'
 import type { FindEarlier } from '@/model/chat/threadEarlier'
 import type { WindowRows } from '@/model/chat/transcriptWindow'
 import { type Contact, profileOf } from '@/model/contact'
@@ -27,7 +26,7 @@ import { ReplyTimeLine } from '@/features/thread/ChatCardLines'
 import { ConnectCard } from '@/features/thread/cards/ConnectCard'
 import { QuestionCard } from '@/features/thread/cards/QuestionCard'
 import { SecretCard, VaultCard } from '@/features/thread/cards/SecretCards'
-import { ChatContactContext, NoticeLine, ProgressLines } from '@/features/thread/FoldedLines'
+import { ChatContactContext, NoticeLine } from '@/features/thread/FoldedLines'
 import { EmptyChatStart } from '@/features/thread/EmptyChatStart'
 import { WidgetContext, type WidgetChat } from '@/features/thread/InlineWidget'
 import { BotExchangeLine, ItemView } from '@/features/thread/ItemView'
@@ -44,16 +43,14 @@ import { receivedCount } from '@/features/thread/NewMessagesPill'
 import { copyChatLink, useLinkedMessage } from '@/features/shell/chatLinks'
 import { useShell } from '@/features/shell/ShellContext'
 import { useExportShortcut } from '@/features/thread/ExportChatSheet'
-import { cardsIndex, isHidden, joins, type Row, shownItem, spokenTexts, transcriptRows, unansweredFailures, widgetSuccession, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, isHidden, joins, type Row, shownItem, spokenTexts, startedByWork, transcriptRows, unansweredFailures, widgetSuccession } from '@/features/thread/transcriptRows'
 
 export function Conversation({ gateway, contact, thread, openFile }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; openFile: (file: ViewedFile) => void }) {
   const route = useShellRoute()
   const navigation = useShellNavigation()
   const shell = useShell()
-  const preferences = useChatPreferences()
   useExportShortcut(shell, gateway, contact, thread)
   const composer = useComposerState(gateway.id, contact.id)
-  const showsTools = preferences.advancedView
   const agentName = contact.name
   const items = thread.state.all
   const running = thread.state.isRunning
@@ -117,19 +114,16 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
 
   /** The turn running now is one for another Bot: what it does shows inside its folded line. */
   const runsForABot = running && thread.turnIsForABot
-  // A card with nothing after it is what the Bot waits for, so it isn't thinking. Once you write
-  // after the card, the Bot is working on that.
-  const working = running && (!hasCards || cardsAt < items.length) ? workingWords(thread.state) : null
 
   // MARK: What the rows share.
 
   const exchanges = useMemo(() => allExchanges(items), [items])
   const keptFailures = useMemo(() => unansweredFailures(items, running), [items, running])
-  const datedItems = useMemo(() => (showsTools ? items : items.filter((item) => !isHidden(item, false, keptFailures))), [items, showsTools, keptFailures])
+  const datedItems = useMemo(() => items.filter((item) => !isHidden(item, keptFailures)), [items, keptFailures])
   /** What makes a row, for how much of the chat is built: a folded exchange is one, and hidden tool lines none. */
   const counts = useMemo<WindowRows>(
-    () => ({ exchanges, shown: (index) => { const inside = exchanges.find((exchange) => exchange.start <= index && index < exchange.end); return inside ? inside.start === index : !isHidden(items[index], showsTools, keptFailures) } }),
-    [exchanges, items, showsTools, keptFailures]
+    () => ({ exchanges, shown: (index) => { const inside = exchanges.find((exchange) => exchange.start <= index && index < exchange.end); return inside ? inside.start === index : !isHidden(items[index], keptFailures) } }),
+    [exchanges, items, keptFailures]
   )
   const readable = thread.readableItems()
   const newLineValue = thread.newLine ? newLineItem(thread.newLine, readable) : null
@@ -145,9 +139,6 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const asksKey = [...asks].join('\n')
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const waitingAsks = useMemo(() => asks, [asksKey])
-
-  // No working row: the line under the Bot's name says Working or Typing.
-  const live = runsForABot || !showsTools ? null : <ProgressLines todos={thread.state.live.countedTodos} helpers={thread.state.live.helpers} thread={thread} />
 
   const cards = (
     <>
@@ -200,7 +191,8 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const renderRow = (row: Row, dates: ReadonlyMap<number, string>): ReactNode => {
     switch (row.kind) {
       case 'live':
-        return live
+        // The line under the Bot's name says Working or Typing.
+        return null
       case 'cards':
         return cards
       case 'outbox':
@@ -221,11 +213,10 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
         const item = items[row.index]
         const date = dates.get(item.id)
         const shown = shownItem(items, row.index)
-        const joined = joins(items, row.index, dates, showsTools, keptFailures)
+        const joined = joins(items, row.index, dates, keptFailures)
         const isLast = row.index === items.length - 1
         const failure = thread.state.failure
-        // How long the reply took and in how many steps: what the Bot did on the way, so it goes with tool activity when Simple hides that.
-        const time = showsTools ? thread.state.replyTimes[item.id] : undefined
+        const time = thread.state.replyTimes[item.id]
         return (
           <>
             {date && <DateLabel text={date} />}
@@ -234,8 +225,8 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
               <TurnFailureCard gateway={gateway} thread={thread} failure={failure} contact={contact} />
             ) : (
               <div className={cn('transition-opacity duration-150', editing !== null && item.id > editing && 'opacity-40')}>
-                <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} writing={running && isLast} working={isLast ? working : null} />
-                {time && <ReplyTimeLine time={time} />}
+                <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} writing={running && isLast} />
+                {time && isWorthALine(time) && <ReplyTimeLine time={time} afterWork={startedByWork(items, row.index)} />}
               </div>
             )}
           </>
@@ -246,7 +237,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
 
   // Older messages coming in at the top are neither new nor sent.
   const recent = thread.state.items
-  const arrival = [recent.length, running ? 1 : 0, waitingKey, thread.state.live.todos.length > 0 ? 1 : 0, thread.state.live.helpers.length > 0 ? 1 : 0, outbox.length, thread.lostTurns.length].join('|')
+  const arrival = [recent.length, running ? 1 : 0, waitingKey, outbox.length, thread.lostTurns.length].join('|')
   const sent = useMemo(() => recent.filter((item) => item.content.kind === 'user').length, [recent])
   const received = useMemo(() => receivedCount(recent), [recent])
   const earlier: EarlierMessages | undefined = thread.hasEarlier ? { failed: thread.earlierFailed, load: () => thread.loadEarlier() } : undefined
@@ -268,7 +259,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                 <Transcript
                   items={items}
                   load={load}
-                  rows={(start, until) => [...transcriptRows(items, cardsAt, start, exchanges, showsTools, keptFailures, until), ...(outbox.length > 0 && until === null ? [{ kind: 'outbox', id: -3 } as const] : [])]}
+                  rows={(start, until) => [...transcriptRows(items, cardsAt, start, exchanges, keptFailures, until), ...(outbox.length > 0 && until === null ? [{ kind: 'outbox', id: -3 } as const] : [])]}
                   counts={counts}
                   renderRow={renderRow}
                   datedItems={datedItems}

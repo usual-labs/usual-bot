@@ -8,7 +8,7 @@ import { fileKind } from '@/features/files/fileKind'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { refName, splitAttachments, type AttachmentRef } from '@/model/chat/attachment'
 import { callClock, spokenClock } from '@/model/voice/callClock'
-import { type BotExchange, exchangeSteps, exchangeSummary } from '@/model/chat/botTalk'
+import { type BotExchange, exchangeSummary } from '@/model/chat/botTalk'
 import { fromRoutine } from '@/model/chat/gatewayTurn'
 import { shownFileName } from '@/model/chat/pastedText'
 import { isVoiceNote, splitVoiceNote } from '@/model/chat/voiceNote'
@@ -16,9 +16,9 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, profileOf } from '@/model/contact'
 import { detected } from '@/model/chat/detectedText'
 import { cn } from '@/lib/utils'
-import { AnsweredApprovalsLine, PluginCardLine } from '@/features/thread/ChatCardLines'
+import { PluginCardLine } from '@/features/thread/ChatCardLines'
 import { useShell } from '@/features/shell/ShellContext'
-import { ActivityLine, Caption, CommandOutput, FoldedRow, NoticeLine, ProgressLines, ReportPeek, WorkingRow } from '@/features/thread/FoldedLines'
+import { Caption, CommandOutput, FoldedRow, NoticeLine, ReportPeek, WorkingRow } from '@/features/thread/FoldedLines'
 import { MediaView } from '@/features/thread/Media'
 import { useChatPicture } from '@/features/thread/chatPicture'
 import { fileName, MediaContext, openMedia, useMediaSource } from '@/features/thread/mediaSource'
@@ -27,7 +27,7 @@ import { isOnlyPictures, MessageBody, PlainText } from '@/features/thread/Messag
 import { MessageRow } from '@/features/thread/MessageRow'
 import { BotAnswerLine, BotAskLine, BotMessageLine, ResultLine } from '@/features/thread/ReportLines'
 import { XPostCards } from '@/features/thread/XPostCard'
-import { isToolActivity, type WorkingWords } from '@/features/thread/transcriptRows'
+import { isToolActivity } from '@/features/thread/transcriptRows'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
 
 /** Rooms only: who wrote a member's reply. */
@@ -51,8 +51,6 @@ export interface ItemViewProps {
   spokenTexts?: Record<string, string>
   /** The message still being written: its dates, addresses and the like aren't looked for until it's done. */
   writing?: boolean
-  /** What the Bot is doing now, for the newest tool line to say. */
-  working?: WorkingWords | null
   author?: MemberAuthor | null
 }
 
@@ -88,7 +86,7 @@ export const ItemView = memo(function ItemView(props: ItemViewProps) {
   )
 })
 
-function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, writing = false, working = null, author = null }: ItemViewProps) {
+function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, writing = false, author = null }: ItemViewProps) {
   const content = item.content
   const readingKey = `${scope}:${item.id}`
   switch (content.kind) {
@@ -133,14 +131,10 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
         </MessageRow>
       )
     }
-    case 'activity':
-      return <ActivityLine steps={content.steps} agentName={agentName} working={working} />
-    case 'progress':
-      return <ProgressLines todos={content.todos} helpers={content.helpers} />
     case 'notice':
       return <NoticeLine text={content.text} />
     case 'viewNotice':
-      return <ViewNoticeLine simple={content.simple} advanced={content.advanced} />
+      return <NoticeLine text={content.simple} />
     case 'voiceCall':
       return <VoiceCallLine seconds={content.seconds} />
     case 'result':
@@ -153,8 +147,6 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
       return <BotAskRow item={item} />
     case 'botAnswer':
       return <BotAnswerLine answers={content.answers} />
-    case 'approvals':
-      return <AnsweredApprovalsLine answers={content.answers} />
     case 'pluginCard':
       return <PluginCardLine plugin={content.plugin} text={content.text} />
     case 'output':
@@ -177,13 +169,10 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
           </div>
         </MessageRow>
       )
+    default:
+      // What a Bot did on the way to a reply (`isToolActivity`).
+      return null
   }
-}
-
-/** A notice with a plain form for the Simple view: switching views redraws it in the other. */
-function ViewNoticeLine({ simple, advanced }: { simple: string; advanced: string }) {
-  const { advancedView } = useChatPreferences()
-  return <NoticeLine text={advancedView ? advanced : simple} />
 }
 
 /** A call that came up in this chat, and how long it was, as a date between messages is shown. Only this app keeps it. */
@@ -323,14 +312,10 @@ function RoutineLine({ item, name, output, readingKey }: { item: TranscriptItem;
  * to that Bot, so none of it is a message to you: it stays folded until you open it.
  */
 export function BotExchangeLine({ exchange, items, agentName, scope, running, reveals }: { exchange: BotExchange; items: readonly TranscriptItem[]; agentName: string; scope: string; running: boolean; reveals: boolean }) {
-  const preferences = useChatPreferences()
   const [chosen, setChosen] = useState<boolean | null>(null)
   const open = chosen ?? reveals
   const first = items[exchange.start]
-  const rest = items.slice(exchange.start + 1, exchange.end).filter((item) => preferences.advancedView || !isToolActivity(item))
-  const steps = exchangeSteps(exchange, items)
-  let title = exchangeSummary(exchange, false)
-  if (steps > 0 && preferences.advancedView) title += ` · ${steps === 1 ? '1 step' : `${steps} steps`}`
+  const rest = items.slice(exchange.start + 1, exchange.end).filter((item) => !isToolActivity(item))
   const Icon = exchange.isNote ? MessageSquare : MessagesSquare
   return (
     <div className="flex w-full min-w-0 flex-col gap-1">
@@ -340,7 +325,7 @@ export function BotExchangeLine({ exchange, items, agentName, scope, running, re
         ) : (
           <>
             <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 truncate">{title}</span>
+            <span className="min-w-0 truncate">{exchangeSummary(exchange, false)}</span>
           </>
         )}
         <ChevronRight aria-hidden="true" className={cn('size-3 shrink-0 transition-transform', open && 'rotate-90')} />

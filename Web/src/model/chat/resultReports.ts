@@ -32,7 +32,7 @@ export function processOutcomeTitle(outcome: ProcessOutcome, exitCode: number | 
   return outcome === 'failed' && exitCode !== null ? `${outcomeTitles.failed} with exit code ${exitCode}` : outcomeTitles[outcome]
 }
 
-/** The Simple view's line for a failed one, which names no command. */
+/** The chat's line for a failed one, which names no command. */
 export const plainProcessFailure = 'A background task failed'
 
 const outputLabels = new Set(['Output:', 'Matched output:', 'Output since last heartbeat:'])
