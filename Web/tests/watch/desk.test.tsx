@@ -95,8 +95,13 @@ describe('the main window’s side', () => {
     const { panel } = said(heard, 'panel')!
     expect(panel.signedIn).toBe(true)
     expect(panel.bots.map((bot) => bot.id)).toEqual(app.active!.orderedContacts.map((contact) => contact.id))
+    // Who's in a room, to draw it as the sidebar does.
+    expect(panel.bots.find(({ isRoom }) => isRoom)?.members).toEqual(app.active!.orderedContacts.find(({ kind }) => kind === 'room')!.memberIds)
     const glance = last('setGlance') as DesktopGlance
     expect(glance.online).toBe(true)
+    // The Simple view has words about a command, never set as code.
+    expect(glance.waiting.some(({ detail }) => detail === 'Runs a database migration on staging')).toBe(true)
+    expect(glance.waiting.some(({ isCommand }) => isCommand)).toBe(false)
     expect(glance.waiting.every((row) => row.path.startsWith('/g/'))).toBe(true)
   })
 

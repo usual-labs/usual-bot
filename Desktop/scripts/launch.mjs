@@ -11,7 +11,7 @@ import { desktopDir } from './build.mjs'
 const deadline = (ms) => Date.now() + ms
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-const freePort = () =>
+export const freePort = () =>
   new Promise((resolve, reject) => {
     const server = createServer()
     server.once('error', reject)
@@ -23,13 +23,14 @@ const freePort = () =>
 
 /**
  * `hidden`: never shown, and the page knows it's hidden. `painting`: never shown either, but the
- * page draws as it would in a window behind others (`USUALBOT_DESKTOP_HIDDEN=painting`).
+ * page draws as it would in a window behind others (`USUALBOT_DESKTOP_HIDDEN=painting`). `args` are
+ * Electron's own.
  */
-export async function launch(mode) {
+export async function launch(mode, args = []) {
   const dataDir = mkdtempSync(join(tmpdir(), 'usual-bot-desktop-smoke-'))
   const debugPort = await freePort()
   const electron = createRequire(import.meta.url)('electron')
-  const app = spawn(electron, ['.', `--remote-debugging-port=${debugPort}`, '--remote-allow-origins=*'], {
+  const app = spawn(electron, [...args, '.', `--remote-debugging-port=${debugPort}`, '--remote-allow-origins=*'], {
     cwd: desktopDir,
     env: { ...process.env, USUALBOT_DEMO: '1', USUALBOT_DESKTOP_HIDDEN: mode === 'painting' ? 'painting' : '1', USUALBOT_DESKTOP_DATA: dataDir },
     stdio: ['ignore', 'inherit', 'inherit']
@@ -40,6 +41,7 @@ export async function launch(mode) {
 
   return {
     pid: app.pid,
+    debugPort,
     get exited() {
       return exited
     },

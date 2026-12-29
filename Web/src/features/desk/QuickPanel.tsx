@@ -6,7 +6,7 @@
 import { ArrowUp, LoaderCircle } from 'lucide-react'
 import { type KeyboardEvent, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
-import { AgentAvatar } from '@/components/avatar/AgentAvatar'
+import { AgentAvatar, RoomAvatar } from '@/components/avatar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { AttachmentChips } from '@/features/composer/AttachmentChips'
@@ -218,7 +218,7 @@ export function QuickPanel({ bridge }: { bridge: DesktopMac }) {
       <main aria-label="Quick message" className="flex flex-col rounded-[24px] bg-floating shadow-float select-none">
         {partner ? (
           <>
-            <AnswerHeader bot={partner} open={() => bridge.open(partner.path)} />
+            <AnswerHeader bots={bots} bot={partner} open={() => bridge.open(partner.path)} />
             {shown && gateway && (
               <Suspense>
                 <QuickPanelAnswer answer={shown} bot={partner} gateway={gateway} isDemo={panel?.isDemo ?? false} isOnline={panel?.online ?? false} open={() => bridge.open(shown.path)} say={say} />
@@ -280,6 +280,18 @@ export function QuickPanel({ bridge }: { bridge: DesktopMac }) {
 
 const faceOf = (bot: PanelBot) => ({ id: bot.id, name: bot.name, tint: bot.tint, activity: 'idle', kind: bot.isRoom ? 'room' : 'agent', memberIds: [], details: bot.isMain ? { profile: 'default' } : {} }) as unknown as Contact
 
+/** The main window sends each Bot's picture: a room's Bots are among `bots` too. */
+function Face({ bot, bots, size }: { bot: PanelBot; bots: PanelBot[]; size: number }) {
+  if (!bot.isRoom) return <AgentAvatar contact={faceOf(bot)} size={size} showsStatus={false} picture={bot.picture} />
+  const members = (bot.members ?? []).flatMap((id) => bots.find((other) => other.id === id) ?? [])
+  return (
+    // The rim between the two is what's behind them, and that's the panel here.
+    <span className="contents [--window:var(--floating)]">
+      <RoomAvatar members={members.map(faceOf)} size={size} pictureOf={(id) => members.find((member) => member.id === id)?.picture ?? null} />
+    </span>
+  )
+}
+
 /** Agents and rooms, in the sidebar's order. `picked` is a click's: the arrow keys go on choosing. */
 function Recipients({ bots, chosen, choose, picked }: { bots: PanelBot[]; chosen: string; choose: (id: string) => void; picked: () => void }) {
   const row = useRef<HTMLFieldSetElement>(null)
@@ -299,7 +311,7 @@ function Recipients({ bots, chosen, choose, picked }: { bots: PanelBot[]; chosen
         >
           <input type="radio" name="bot" value={bot.id} checked={bot.id === chosen} onChange={() => choose(bot.id)} className="sr-only" />
           <span className="rounded-full border-2 border-transparent p-0.5 group-has-[:checked]:border-ink">
-            <AgentAvatar contact={faceOf(bot)} size={40} showsStatus={false} picture={bot.picture} />
+            <Face bot={bot} bots={bots} size={40} />
           </span>
           <span className="w-full truncate text-center">{bot.name}</span>
         </label>
@@ -308,10 +320,10 @@ function Recipients({ bots, chosen, choose, picked }: { bots: PanelBot[]; chosen
   )
 }
 
-function AnswerHeader({ bot, open }: { bot: PanelBot; open: () => void }) {
+function AnswerHeader({ bot, bots, open }: { bot: PanelBot; bots: PanelBot[]; open: () => void }) {
   return (
     <header className="flex items-center gap-3 border-b border-border py-3.5 pr-3.5 pl-5">
-      <AgentAvatar contact={faceOf(bot)} size={32} showsStatus={false} picture={bot.picture} />
+      <Face bot={bot} bots={bots} size={32} />
       <div className="flex min-w-0 flex-1 flex-col">
         <h1 className="truncate text-[15px] font-semibold text-ink">{bot.name}</h1>
         {bot.about && <p className="truncate text-[12.5px] text-secondary-ink">{bot.about}</p>}

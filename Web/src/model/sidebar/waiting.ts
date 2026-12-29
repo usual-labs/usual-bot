@@ -29,6 +29,8 @@ export interface WaitingRow {
   title: string
   /** The command an approval is for, or what to know before acting. */
   detail?: string
+  /** `detail` is the command itself, not words about it. */
+  isCommand?: boolean
   action: WaitingAction
 }
 
@@ -64,6 +66,7 @@ function chatRows(thread: ChatThread, contact: Contact, advanced: boolean): Wait
     contact,
     title: approvalHeading(approval, name),
     detail: waitingDetail(approval, advanced),
+    isCommand: advanced,
     action: { kind: 'approve', choices: approval.choices, answer: (choice) => thread.answerApproval(approval, choice) }
   }))
   for (const prompt of thread.questions) rows.push({ id: prompt.id, contact, title: `${name} has a question`, action: { kind: 'open' } })
@@ -96,6 +99,7 @@ export function roomRows(room: RoomThread, contact: Contact, agents: Contact[], 
       ...(avatar ? { avatar } : {}),
       title: approvalHeading(approval.prompt, asker),
       detail: waitingDetail(approval.prompt, advanced),
+      isCommand: advanced,
       action: { kind: 'approve', choices: approval.prompt.choices, answer: (choice) => room.answer(approval, choice) }
     }
   })

@@ -110,22 +110,22 @@ export function StatusDot({ activity, avatar }: { activity: Activity; avatar: nu
  * A room's avatar: two member avatars overlapping on a diagonal, with the room's dot on the front
  * one. The members never show a working ring: none of them is the one at work.
  */
-export function RoomAvatar({ members, size = 44, activity = 'idle' }: { members: Contact[]; size?: number; activity?: Activity }) {
+export function RoomAvatar({ members, size = 44, activity = 'idle', pictureOf }: { members: Contact[]; size?: number; activity?: Activity; /** As `AgentAvatar`'s `picture`, for each. */ pictureOf?: (id: string) => string | null }) {
   const memberSize = size * 0.68
   const offset = size - memberSize
   const [first, second] = members
   return (
     <span className="relative inline-block shrink-0" style={{ width: size, height: size }} aria-hidden="true">
       {first && (
-        <span className="absolute top-0 left-0">
-          <AgentAvatar contact={{ ...first, activity: 'idle' }} size={memberSize} />
+        <span className="absolute top-0 left-0 flex">
+          <AgentAvatar contact={{ ...first, activity: 'idle' }} size={memberSize} picture={pictureOf?.(first.id)} />
           {!second && <StatusDot activity={activity} avatar={memberSize} />}
         </span>
       )}
       {second && (
-        <span className="absolute" style={{ left: offset, top: offset }}>
+        <span className="absolute flex" style={{ left: offset, top: offset }}>
           <span className="absolute -inset-[2px] rounded-full bg-window" />
-          <AgentAvatar contact={{ ...second, activity: 'idle' }} size={memberSize} />
+          <AgentAvatar contact={{ ...second, activity: 'idle' }} size={memberSize} picture={pictureOf?.(second.id)} />
           <StatusDot activity={activity} avatar={memberSize} />
         </span>
       )}

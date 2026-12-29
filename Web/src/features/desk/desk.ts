@@ -14,6 +14,8 @@ export interface PanelBot {
   path: string
   name: string
   isRoom: boolean
+  /** A room's Bots, by ID. */
+  members?: string[]
   isMain: boolean
   /** What it's for, under its name. */
   about?: string

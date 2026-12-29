@@ -28,6 +28,7 @@ export function panelState(app: AppModel): PanelState {
       isMain: isMainBot(contact),
       ...(contact.tint ? { tint: contact.tint } : {}),
       ...(contact.details?.description ? { about: contact.details.description } : {}),
+      ...(contact.kind === 'room' ? { members: contact.memberIds } : {}),
       picture: gateway.pictures.url(contact.id)
     })),
     waiting: sidebarWaitingRows(gateway, chatPreferences.advancedView).map((row) => handedRow(row, path(row.contact.id))),
@@ -35,7 +36,7 @@ export function panelState(app: AppModel): PanelState {
   }
 }
 
-const handedRow = ({ id, contact, title, detail, action }: WaitingRow, path: string): DesktopWaitingRow => ({ id, chat: contact.id, path, name: contact.name, title, ...(detail && { detail }), action: action.kind })
+const handedRow = ({ id, contact, title, detail, isCommand, action }: WaitingRow, path: string): DesktopWaitingRow => ({ id, chat: contact.id, path, name: contact.name, title, ...(detail && { detail }), ...(isCommand && { isCommand }), action: action.kind })
 
 export const glanceOf = ({ signedIn, online, waiting, working }: PanelState): DesktopGlance => ({ signedIn, online, waiting, working })
 

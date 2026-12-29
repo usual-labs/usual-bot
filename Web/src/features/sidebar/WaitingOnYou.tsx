@@ -126,7 +126,6 @@ export function WaitingSheet({ gateway, openChat, close }: { gateway: GatewayMod
 function WaitingRowView({ row, online, open }: { row: WaitingRow; online: boolean; open: (id: string) => void }) {
   const { isPhone } = useShell()
   const action = row.action
-  const isApproval = action.kind === 'approve'
   // Offline, an answer couldn't reach the Bot, so only Open works.
   const buttons = (
     <div className="flex shrink-0 items-center gap-2">
@@ -170,7 +169,7 @@ function WaitingRowView({ row, online, open }: { row: WaitingRow; online: boolea
   const text = (
     <span className="flex min-w-0 flex-1 flex-col">
       <span className="text-[13.5px] text-ink">{row.title}</span>
-      {row.detail && <span className={cn('truncate text-[12.5px] text-secondary-ink', isApproval && 'font-mono')}>{row.detail}</span>}
+      {row.detail && <span className={cn('truncate text-[12.5px] text-secondary-ink', row.isCommand && 'font-mono')}>{row.detail}</span>}
     </span>
   )
   const avatar = <ContactAvatar contact={row.avatar ?? row.contact} members={[]} size={isPhone ? 32 : 28} showsStatus={false} />
