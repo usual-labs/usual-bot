@@ -7,7 +7,7 @@ import { TriangleAlert } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { announce } from '@/components/announce'
 import { ShellProvider, type ShellUI } from '@/features/shell/ShellContext'
-import { ActivityLine, CommandOutput, NoticeLine } from '@/features/thread/FoldedLines'
+import { CommandOutput, NoticeLine } from '@/features/thread/FoldedLines'
 import { UserBubbleContent } from '@/features/thread/ItemView'
 import { MediaContext, type MediaSource } from '@/features/thread/mediaSource'
 import { MessageBody } from '@/features/thread/MessageText'
@@ -62,7 +62,7 @@ export default function QuickPanelAnswer({ answer, bot, gateway, isDemo, isOnlin
       <MediaContext.Provider value={media}>
         <section ref={scroll} aria-label={`${bot.name}’s reply`} className="thin-scroll flex max-h-[380px] flex-col gap-3 overflow-y-auto px-5 py-4 select-text">
           {answer.items.map((item) => (
-            <Item key={item.id} item={item} bot={bot.name} authors={answer.authors} />
+            <Item key={item.id} item={item} authors={answer.authors} />
           ))}
           {answer.working !== null && <p className="text-[13px] text-secondary-ink">{answer.working}</p>}
           {answer.failure && (
@@ -107,7 +107,7 @@ function OpenChat({ open }: { open: () => void }) {
   )
 }
 
-function Item({ item, bot, authors }: { item: TranscriptItem; bot: string; authors: Record<string, string> }) {
+function Item({ item, authors }: { item: TranscriptItem; authors: Record<string, string> }) {
   const { content } = item
   switch (content.kind) {
     case 'user':
@@ -127,8 +127,6 @@ function Item({ item, bot, authors }: { item: TranscriptItem; bot: string; autho
       )
     case 'background':
       return <MessageBody text={content.result} place={null} />
-    case 'activity':
-      return <ActivityLine steps={content.steps} agentName={bot} working={null} />
     case 'notice':
       return <NoticeLine text={content.text} />
     case 'viewNotice':

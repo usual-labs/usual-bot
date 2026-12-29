@@ -18,24 +18,6 @@ export const processOutputKept = 2000
 /** The tail Hermes keeps can be pages of a watcher's polling; the last few lines say how it's going. */
 export const processShownLines = 6
 
-/** The command's first line, which is what a line about it names. */
-export function processTitle(process: Pick<BackgroundProcess, 'command'>): string {
-  return (process.command.split('\n')[0] ?? '').trim()
-}
-
-/** The Simple view's line for any number of them: no command, which reads as code. */
-export const processesPlainSummary = 'Running in background'
-
-/** What's running, in a line: the command when there's one, how many otherwise. */
-export function processesSummary(processes: readonly BackgroundProcess[]): string | null {
-  if (processes.length === 0) return null
-  if (processes.length === 1) {
-    const title = processTitle(processes[0])
-    return title === '' ? 'A command running in background' : `Running ${title}`
-  }
-  return `${processes.length} commands running in background`
-}
-
 /**
  * `process.list`'s running rows. The Webapp says when one started; the legacy gateway only how long
  * ago, which would move the start a second each read, so a process already known keeps its start.

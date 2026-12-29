@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { allExchanges } from '@/model/chat/botTalk'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
-import { cardsIndex, isToolActivity, joins, transcriptRows, unansweredFailures, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, isToolActivity, joins, startedByWork, transcriptRows, unansweredFailures, workingWords } from '@/features/thread/transcriptRows'
 
 const item = (id: number, content: Content = { kind: 'assistant', text: String(id) }): TranscriptItem => ({ id, content, rowId: null, reactions: [], date: null })
 const items = (ids: number[]) => ids.map((id) => item(id))
@@ -34,7 +34,7 @@ describe('cards', () => {
   })
 
   it('go with the end when the newest messages aren’t shown', () => {
-    expect(ids(transcriptRows(items(range(0, 40)), 40, 10, [], true, new Set(), 13))).toEqual([10, 11, 12])
+    expect(ids(transcriptRows(items(range(0, 40)), 40, 10, [], new Set(), 13))).toEqual([10, 11, 12])
   })
 
   it('stay when the window starts after them', () => {
@@ -66,8 +66,7 @@ describe('hidden tool activity', () => {
     list[5] = item(5, { kind: 'botMessage', from: 'CMO', text: 'Move the routines.', isNote: false })
     list[6] = item(6, { kind: 'activity', steps: [] })
     const exchanges = allExchanges(list)
-    expect(ids(transcriptRows(list, 7, 0, exchanges))).toEqual([0, 1, 2, 3, 4, 5, -1, -2])
-    expect(ids(transcriptRows(list, 7, 0, exchanges, false))).toEqual([0, 3, 4, 5, -1, -2])
+    expect(ids(transcriptRows(list, 7, 0, exchanges))).toEqual([0, 3, 4, 5, -1, -2])
   })
 
   it('hides a background command’s report with the tools, and keeps other results', () => {
@@ -85,22 +84,31 @@ describe('hidden tool activity', () => {
     expect([...unansweredFailures(list, true)]).toEqual([])
     const kept = unansweredFailures(list, false)
     expect([...kept]).toEqual([1])
-    expect(ids(transcriptRows(list, 2, 0, [], false, kept))).toEqual([0, 1, -1, -2])
+    expect(ids(transcriptRows(list, 2, 0, [], kept))).toEqual([0, 1, -1, -2])
     // The Bot said something about it.
     expect([...unansweredFailures([...list, item(2)], false)]).toEqual([])
     // You wrote next: nothing answered it.
     expect([...unansweredFailures([...list, item(2, { kind: 'user', text: 'Hi' })], true)]).toEqual([1])
   })
 
-  it('lets replies join across a hidden tool line, but not across a shown one or a date', () => {
+  it('knows a reply that background work started from one you asked for', () => {
+    const ended: Content = { kind: 'result', title: 'Finished', detail: 'Background process proc_1 completed normally (exit code 0).\nCommand: make test\nOutput:\nok' }
+    const activity: Content = { kind: 'activity', steps: [] }
+    const list = [item(0, { kind: 'user', text: 'Test it' }), item(1, activity), item(2), item(3, ended), item(4), item(5, activity), item(6)]
+    expect([2, 4, 6].map((index) => startedByWork(list, index))).toEqual([false, true, true])
+    // A routine's output isn't background work, nor is a chat's first line.
+    expect(startedByWork([item(0, { kind: 'routine', name: 'Inbox', output: '' }), item(1)], 1)).toBe(false)
+    expect(startedByWork([item(0)], 0)).toBe(false)
+  })
+
+  it('lets replies join across a hidden tool line, but not across a date', () => {
     const list = items([0, 1, 2, 3])
     list[1] = item(1, { kind: 'activity', steps: [] })
     list[3] = item(3, { kind: 'activity', steps: [] })
-    const hidden = joins(list, 2, new Map(), false)
+    const hidden = joins(list, 2, new Map())
     expect(hidden).toEqual({ above: true, below: false })
-    expect(joins(list, 0, new Map(), false).below).toBe(true)
-    expect(joins(list, 2, new Map(), true)).toEqual({ above: false, below: false })
-    expect(joins(list, 2, new Map([[2, 'Today']]), false).above).toBe(false)
+    expect(joins(list, 0, new Map()).below).toBe(true)
+    expect(joins(list, 2, new Map([[2, 'Today']])).above).toBe(false)
   })
 })
 

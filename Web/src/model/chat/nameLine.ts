@@ -4,14 +4,14 @@
  * One line fits, so the first that applies shows, in this order:
  * 1. the link's state ("Connecting…", "No network"), since a reply offline or reconnecting isn't moving;
  * 2. a running reply, "Working" or "Typing", which is what is happening now and has Stop in the box;
- * 3. in the Simple view, the commands the Bot left running, which Stop doesn't touch;
+ * 3. the commands and helpers the Bot left running, which Stop doesn't touch;
  * 4. at rest: "Online" for a Bot; a room says how many Bots it has on a wide page, and nothing on a phone.
  *
- * Stop for the background work is on the Bot's profile, which the name opens. The Advanced view
- * has its bar above the message box, so its name says nothing more.
+ * Stop for the background work is on the Bot's profile, which the name opens.
  */
 import type { LinkNote } from '@/gateway/linkStatus'
 import type { Contact } from '@/model/contact'
+import { backgroundWords, type RunningWork } from '@/model/chat/runningWork'
 import type { ThreadState } from '@/model/chat/threadState'
 
 /** What a running reply shows, everywhere it shows. */
@@ -27,7 +27,7 @@ export const workingWord = 'Working'
 /**
  * "Typing" while the reply's words come in, else "Working" and since when. Two words, so nothing
  * the model, a tool or the gateway wrote reaches it: not the reasoning, a wait line, a tool's kind
- * or Hermes's mood. The Advanced view's steps say the rest.
+ * or Hermes's mood.
  */
 export function replyWords(state: Pick<ThreadState, 'draft'> & { replyClock?: ThreadState['replyClock'] }): ReplyWords {
   if (state.draft !== '') return { text: typingWords }
@@ -38,15 +38,15 @@ export function replyWords(state: Pick<ThreadState, 'draft'> & { replyClock?: Th
 export type NameLine =
   | { kind: 'link'; note: LinkNote }
   | { kind: 'reply'; words: string; since: number | null }
-  /** Commands the Bot left running, the oldest since `since` (ms). */
-  | { kind: 'background'; since: number }
+  /** Commands or helpers the Bot left running, the oldest since `since` (ms). */
+  | { kind: 'background'; since: number | null }
   | { kind: 'idle'; words: string }
 
 /** What the line says, or `null` for none. */
-export function chooseNameLine(from: { link: LinkNote | null; reply: ReplyWords | null; workingSince: number | null; advanced: boolean; idle: string | null }): NameLine | null {
+export function chooseNameLine(from: { link: LinkNote | null; reply: ReplyWords | null; work: Pick<RunningWork, 'since'> | null; idle: string | null }): NameLine | null {
   if (from.link) return { kind: 'link', note: from.link }
   if (from.reply) return { kind: 'reply', words: from.reply.text, since: from.reply.since ?? null }
-  if (from.workingSince !== null && !from.advanced) return { kind: 'background', since: from.workingSince }
+  if (from.work) return { kind: 'background', since: from.work.since }
   return from.idle === null ? null : { kind: 'idle', words: from.idle }
 }
 
@@ -99,7 +99,6 @@ export function untilNextMinute(since: number, now: number): number {
   return Math.floor(gone / 60_000) * 60_000 + 60_000 - gone
 }
 
-export const backgroundWords = 'Running in background'
 /** The phone's pill falls back to this rather than show "Running in…". */
 const shortBackgroundWords = 'In background'
 

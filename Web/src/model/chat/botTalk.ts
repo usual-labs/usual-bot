@@ -232,15 +232,6 @@ export function lastExchange(items: readonly TranscriptItem[]): BotExchange | nu
   return exchange?.end === items.length ? exchange : null
 }
 
-/** The tool calls the Bot made for it. */
-export function exchangeSteps(exchange: BotExchange, items: readonly TranscriptItem[]): number {
-  return items.slice(exchange.start, exchange.end).reduce((count, item) => {
-    if (item.content.kind === 'activity') return count + item.content.steps.length
-    if (item.content.kind === 'botAsk') return count + 1
-    return count
-  }, 0)
-}
-
 /** What the sidebar and the line say about it. */
 export function exchangeSummary(exchange: BotExchange, running: boolean): string {
   if (running) return `Working for ${exchange.from}…`

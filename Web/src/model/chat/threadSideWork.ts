@@ -5,7 +5,7 @@ import { field, int, nonBlank, rows, str, uuid } from '@/gateway/json'
 import { gatewayHTTP } from '@/gateway/http'
 import { bannerText } from '@/model/chat/notificationBanner'
 import { splitAttachments } from '@/model/chat/attachment'
-import { parseProcesses, processTitle, sameProcesses } from '@/model/chat/backgroundProcess'
+import { parseProcesses, sameProcesses } from '@/model/chat/backgroundProcess'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { hiddenKind, news } from '@/model/chat/gatewayTurn'
 import { widgetPrefix } from '@/model/chat/queuedMessage'
@@ -159,11 +159,10 @@ export class ThreadSideWork {
    * it does for any process that ends, so the Bot knows and the chat gets the line saying it stopped.
    */
   stopProcess(this: ChatThread, id: string) {
-    const process = this.runningProcesses.find((item) => item.id === id)
-    if (this.stoppingProcesses.has(id) || !process) return
+    if (this.stoppingProcesses.has(id) || !this.runningProcesses.some((item) => item.id === id)) return
     if (this.isDemo) {
       this.runningProcesses = this.runningProcesses.filter((item) => item.id !== id)
-      return this.viewNotice('You stopped the background task', `You stopped ${processTitle(process)}`)
+      return this.notice('You stopped the background task')
     }
     const sessionId = this.sessionId
     const link = this.context.link()
@@ -172,10 +171,7 @@ export class ThreadSideWork {
     this.update()
     void link
       .request('process.kill', { session_id: sessionId, process_id: id })
-      .catch((error: unknown) => {
-        const reason = describeError(error)
-        this.viewNotice(`Couldn’t stop the background task: ${reason}`, `Couldn’t stop ${processTitle(process)}: ${reason}`)
-      })
+      .catch((error: unknown) => this.notice(`Couldn’t stop the background task: ${describeError(error)}`))
       .finally(() => {
         this.stoppingProcesses = new Set([...this.stoppingProcesses].filter((item) => item !== id))
         this.update()

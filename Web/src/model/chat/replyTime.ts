@@ -28,7 +28,7 @@ export interface ReplyTime {
 }
 
 /** A reply quicker than this gets no line: it would sit under nearly every short answer. */
-export const shortestReply = 5
+export const shortestReply = 30
 /** Thinking shorter than this isn't a step of its own, and a step this quick shows no time. */
 export const shortestStep = 1
 
@@ -105,9 +105,13 @@ export function timedEvent(clock: ReplyClock | null, event: GatewayEvent, now: n
 /** The reply's time, when it's whole and long enough to mention. */
 export function finishedReplyTime(clock: ReplyClock | null, now: number): ReplyTime | null {
   if (clock === null || clock.missedEvents) return null
-  const seconds = (now - clock.began) / 1000
-  if (seconds < shortestReply) return null
-  return { steps: stopThinking(clock, now).steps, seconds }
+  const time = { steps: stopThinking(clock, now).steps, seconds: (now - clock.began) / 1000 }
+  return isWorthALine(time) ? time : null
+}
+
+/** Whether the chat says how long this reply took: one that did some work, and took a while. Asked again as it's drawn, since the offline copy holds times kept by an older rule. */
+export function isWorthALine(time: ReplyTime): boolean {
+  return time.seconds >= shortestReply && time.steps.some((step) => step.tool !== undefined)
 }
 
 /** Keeps only the times of replies still in `items`. */
@@ -154,21 +158,13 @@ function format(value: number, units: string[], spoken = false): string {
   return shown.join(spoken ? ', ' : ' ')
 }
 
-export function toolCalls(time: ReplyTime): number {
-  return time.steps.filter((step) => step.tool !== undefined).length
+/** The folded line. `afterWork`: a background task or helpers finishing started the reply (`startedByWork`), which nobody asked for just then. */
+export function replyTimeLine(time: ReplyTime, afterWork: boolean): string {
+  return afterWork ? `After a background task · ${shownSeconds(time.seconds)}` : `Worked for ${shownSeconds(time.seconds)}`
 }
 
-const steps = (count: number) => (count === 1 ? '1 step' : `${count} steps`)
-
-/** The folded line: the tool calls, then the whole reply's time. Thinking shows only once it's opened. */
-export function replyTimeLine(time: ReplyTime): string {
-  const calls = toolCalls(time)
-  return calls === 0 ? shownSeconds(time.seconds) : `${steps(calls)} · ${shownSeconds(time.seconds)}`
-}
-
-export function spokenReplyTimeLine(time: ReplyTime): string {
-  const calls = toolCalls(time)
-  return calls === 0 ? spokenSeconds(time.seconds) : `${steps(calls)}, ${spokenSeconds(time.seconds)}`
+export function spokenReplyTimeLine(time: ReplyTime, afterWork: boolean): string {
+  return afterWork ? `After a background task, ${spokenSeconds(time.seconds)}` : `Worked for ${spokenSeconds(time.seconds)}`
 }
 
 /** A step's time, when it's long enough to matter. */

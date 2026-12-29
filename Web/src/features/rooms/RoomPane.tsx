@@ -21,7 +21,6 @@ import type { ViewedFile } from '@/features/files/fileSource'
 import { memberColor } from '@/features/rooms/memberColor'
 import { sendingFilesWords } from '@/features/rooms/roomFileWords'
 import { RoomFilesRow, RoomReplyQuote } from '@/features/rooms/RoomMessageParts'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import type { WindowRows } from '@/model/chat/transcriptWindow'
 import { newLineItem, type ReadableItem } from '@/model/chat/readState'
@@ -97,8 +96,6 @@ function readableOf(item: TranscriptItem): ReadableItem {
 function RoomConversation({ gateway, contact, room, openFile }: { gateway: GatewayModel; contact: Contact; room: RoomThread; openFile: (file: ViewedFile) => void }) {
   const route = useShellRoute()
   const navigation = useShellNavigation()
-  const preferences = useChatPreferences()
-  const showsTools = preferences.advancedView
   const items = room.state.items
   // Hidden Bots too: one may still be in the room.
   const agents = useMemo(() => [...gateway.contacts, ...gateway.hiddenBots].filter((bot) => bot.kind === 'agent'), [gateway.contacts, gateway.hiddenBots])
@@ -135,7 +132,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [approvals])
 
-  const datedItems = useMemo(() => (showsTools ? items : items.filter((item) => !isToolActivity(item))), [items, showsTools])
+  const datedItems = useMemo(() => items.filter((item) => !isToolActivity(item)), [items])
   const readable = useMemo(() => items.map(readableOf), [items])
   const newLineValue = room.newLine ? newLineItem(room.newLine, readable) : null
   const newLine = newLineValue === null ? null : Number(newLineValue)
@@ -229,11 +226,11 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     </>
   )
 
-  const counts = useMemo<WindowRows>(() => ({ shown: (index) => showsTools || !isToolActivity(items[index]) }), [items, showsTools])
+  const counts = useMemo<WindowRows>(() => ({ shown: (index) => !isToolActivity(items[index]) }), [items])
   const rows = (start: number, until: number | null): Row[] => {
     const shown: Row[] = []
     items.forEach((item, index) => {
-      if (index >= start && index < (until ?? items.length) && (showsTools || !isToolActivity(item))) shown.push({ kind: 'item', index, id: item.id })
+      if (index >= start && index < (until ?? items.length) && !isToolActivity(item)) shown.push({ kind: 'item', index, id: item.id })
     })
     // Short of the newest, what goes with them isn't shown.
     return until === null ? [...shown, { kind: 'live', id: -1 }, { kind: 'cards', id: -2 }] : shown

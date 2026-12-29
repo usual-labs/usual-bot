@@ -122,7 +122,7 @@ export async function sendFromShortcut(app: ShortcutApp, ask: { text: string; ch
 }
 
 /** Sends `text` to a Bot and waits for its answer. `withinMs` covers it all, connecting and opening the chat too: Shortcuts gives an action so long. */
-export async function askFromShortcut(app: ShortcutApp, ask: { text: string; chat: string; gateway: string | null; advanced: boolean }, withinMs: number): Promise<string> {
+export async function askFromShortcut(app: ShortcutApp, ask: { text: string; chat: string; gateway: string | null }, withinMs: number): Promise<string> {
   const deadline = Date.now() + withinMs
   const text = words(ask.text)
   const gateway = shortcutGateway(app, ask.gateway)
@@ -135,7 +135,7 @@ export async function askFromShortcut(app: ShortcutApp, ask: { text: string; cha
   while (Date.now() < deadline) {
     // Behind one that didn't send: no answer comes until you deal with it.
     if (isBehindUnsent(text, thread.queue) && thread.queue.some(({ outbox }) => outbox === 'failed')) throw new ShortcutProblem(shortcutWords.behindUnsent)
-    const answer = answerTo(text, since, thread.state.items, thread.state.isRunning || thread.queue.some((message) => message.text === text), ask.advanced)
+    const answer = answerTo(text, since, thread.state.items, thread.state.isRunning || thread.queue.some((message) => message.text === text))
     if (answer.kind === 'answered') return answer.text
     if (answer.kind === 'none') throw new ShortcutProblem(shortcutWords.noReply(contact.name, answer.notice))
     await pause(lookEveryMs)
@@ -159,7 +159,7 @@ export type ShortcutAnswer =
   | { kind: 'none'; notice: string | null }
 
 /** What came back to `sent`: the Bot's words after your latest message with that text, once nothing runs. Tool steps, notices and the like aren't part of the answer. */
-export function answerTo(sent: string, since: AskedAt, items: readonly TranscriptItem[], isRunning: boolean, advanced: boolean): ShortcutAnswer {
+export function answerTo(sent: string, since: AskedAt, items: readonly TranscriptItem[], isRunning: boolean): ShortcutAnswer {
   if (isRunning) return { kind: 'waiting' }
   const asked = items.findLastIndex((item) => {
     if (item.content.kind !== 'user' || !isNewer(item, since)) return false
@@ -172,7 +172,7 @@ export function answerTo(sent: string, since: AskedAt, items: readonly Transcrip
   for (const { content } of items.slice(asked + 1)) {
     if (content.kind === 'assistant' && content.text.trim() !== '') replies.push(content.text)
     else if (content.kind === 'notice') notice = content.text
-    else if (content.kind === 'viewNotice') notice = advanced ? content.advanced : content.simple
+    else if (content.kind === 'viewNotice') notice = content.simple
   }
   return replies.length > 0 ? { kind: 'answered', text: replies.join('\n\n') } : { kind: 'none', notice }
 }

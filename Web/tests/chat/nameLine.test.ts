@@ -1,19 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { chooseNameLine, elapsedMinutes, idleWords, markOf, nameLineOptions, replyWords, spokenMinutes, spokenNameLine, untilNextMinute } from '@/model/chat/nameLine'
 
-const quiet = { link: null, reply: null, workingSince: null, advanced: false, idle: 'Online' }
+const quiet = { link: null, reply: null, work: null, idle: 'Online' }
 
 describe('the line under the name', () => {
   it('puts the link first, then the reply, then what runs in the background', () => {
-    const all = { link: 'connecting' as const, reply: { text: 'Working', since: 1 }, workingSince: 2, advanced: false, idle: 'Online' }
+    const all = { link: 'connecting' as const, reply: { text: 'Working', since: 1 }, work: { since: 2 }, idle: 'Online' }
     expect(chooseNameLine(all)).toEqual({ kind: 'link', note: 'connecting' })
     expect(chooseNameLine({ ...all, link: null })).toEqual({ kind: 'reply', words: 'Working', since: 1 })
     expect(chooseNameLine({ ...all, link: null, reply: null })).toEqual({ kind: 'background', since: 2 })
     expect(chooseNameLine(quiet)).toEqual({ kind: 'idle', words: 'Online' })
   })
 
-  it('leaves background work to the bar in the Advanced view', () => {
-    expect(chooseNameLine({ ...quiet, workingSince: 2, advanced: true })).toEqual({ kind: 'idle', words: 'Online' })
+  it('says something runs even when Hermes hasn’t said since when', () => {
+    const line = chooseNameLine({ ...quiet, work: { since: null } })!
+    expect(nameLineOptions(line, null, false)).toEqual(['Running in background'])
+    expect(spokenNameLine(line, null)).toBe('Running in the background')
   })
 
   it('says how many Bots a room has on a wide page only', () => {

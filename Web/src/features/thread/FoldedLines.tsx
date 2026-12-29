@@ -1,15 +1,10 @@
 /** The quiet lines between messages. */
-import { ChevronRight, Circle, CircleCheck, CircleDashed, ListChecks, LoaderCircle, type LucideIcon } from 'lucide-react'
+import { ChevronRight, type LucideIcon } from 'lucide-react'
 import { createContext, type ReactNode, useContext, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import type { Contact } from '@/model/contact'
-import type { ChatThread } from '@/model/chat/ChatThread'
-import type { Helper, Todo } from '@/model/chat/liveActivity'
-import type { ToolStep } from '@/model/chat/transcriptItem'
 import { cn } from '@/lib/utils'
-import { current, duration, activityLine, symbol as stepsSymbol, verb } from '@/features/thread/activitySummary'
 import type { WorkingWords } from '@/features/thread/transcriptRows'
-import { HelperLine } from '@/features/thread/HelperRows'
 import { peekOf } from '@/features/thread/lineWords'
 import { MessageMarkdown } from '@/features/thread/MessageText'
 import { useReplyElapsed } from '@/features/thread/replyElapsed'
@@ -18,33 +13,30 @@ import { useReplyElapsed } from '@/features/thread/replyElapsed'
 export const ChatContactContext = createContext<Contact | null>(null)
 
 /**
- * One quiet line that opens onto its rows: an icon, what happened and a chevron. Tool activity,
- * to-do lists, helpers and Hermes's own results all fold this way, so they look and open alike. The
+ * One quiet line that opens onto its rows: an icon, what happened and a chevron. A reply's steps,
+ * messages between Bots and Hermes's own results all fold this way, so they look and open alike. The
  * rows hang off a thin rail under the icon, so they read as belonging to their line.
  */
 export function FoldedRow({
   icon: Icon,
   danger = false,
   opens = true,
-  openByDefault = false,
   label,
   spoken,
   children
 }: {
-  /** What a screen reader says for the line, when `label` isn't plain words (a running line shows none). */
+  /** What a screen reader says for the line, when `label` isn't plain words. */
   spoken?: string
-  /** Before the label; none when the label brings its own, as the working avatar does. */
+  /** Before the label. */
   icon?: LucideIcon
   danger?: boolean
   /** `false` for a line with nothing behind it: no chevron, and it doesn't open. */
   opens?: boolean
-  /** Open until you fold it, as a run of steps is while it runs. It folds once this turns `false`, unless you opened it yourself. */
-  openByDefault?: boolean
   label: ReactNode
   children?: ReactNode
 }) {
-  const [chosen, setChosen] = useState<boolean | null>(null)
-  const expanded = opens && (chosen ?? openByDefault)
+  const [chosen, setChosen] = useState(false)
+  const expanded = opens && chosen
   const line = (
     <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-secondary-ink">
       {Icon && <Icon aria-hidden="true" className={cn('size-3.5 shrink-0', danger && 'text-danger')} />}
@@ -124,78 +116,3 @@ export function WorkingRow({ words }: { words: WorkingWords }) {
   )
 }
 
-/** While it runs, only the newest steps, so the line grows by a few rows at most. */
-const liveSteps = 3
-
-/** One quiet line for a run of tool calls, or what's happening now; click to see each step. */
-export function ActivityLine({ steps, agentName, working }: { steps: readonly ToolStep[]; agentName: string; working: WorkingWords | null }) {
-  const running = current(steps)
-  const now = running ? { text: running } : working
-  const failed = steps.some((step) => step.state === 'failed')
-  const shown = now ? steps.slice(-liveSteps) : steps
-  return (
-    <FoldedRow
-      icon={now ? undefined : stepsSymbol(steps)}
-      danger={failed}
-      openByDefault={now !== null}
-      // The chat's name says what it's doing; a screen reader hears it here too.
-      label={now ? null : activityLine(steps, agentName)}
-      spoken={now ? `${agentName}: ${now.spoken ?? now.text}` : undefined}
-    >
-      {shown.length < steps.length && <p className="text-[12.5px] text-secondary-ink">{steps.length - shown.length} earlier steps</p>}
-      {shown.map((step) => (
-        <StepRow key={step.id} step={step} />
-      ))}
-    </FoldedRow>
-  )
-}
-
-function StepRow({ step }: { step: ToolStep }) {
-  const detail = step.summary ?? (step.duration !== undefined ? duration(step.duration) : null)
-  return (
-    <div className="flex items-baseline gap-3 font-mono text-[12.5px]">
-      <span className="w-[52px] shrink-0 truncate text-secondary-ink">{verb(step.name)}</span>
-      <span className="line-clamp-2 min-w-0 flex-1 break-all text-ink">{step.context || step.name}</span>
-      {step.state === 'running' && <LoaderCircle className="size-3 shrink-0 animate-spin self-center text-secondary-ink" aria-label="Running" />}
-      {step.state === 'failed' && <span className="shrink-0 text-danger">failed</span>}
-      {step.state === 'done' && detail && <span className="max-w-[40%] shrink-0 truncate text-secondary-ink">{detail}</span>}
-    </div>
-  )
-}
-
-/** A to-do list and helpers: the running turn's, or those a finished turn kept in its place. `thread`: the chat whose live ones these are, for the helpers' controls. */
-export function ProgressLines({ todos, helpers, thread = null }: { todos: readonly Todo[]; helpers: readonly Helper[]; thread?: ChatThread | null }) {
-  return (
-    <div className="flex flex-col gap-3">
-      {todos.length > 0 && <TodoLine todos={todos} />}
-      {helpers.length > 0 && <HelperLine helpers={helpers} thread={thread} />}
-    </div>
-  )
-}
-
-const todoState: Record<Todo['status'], string> = { done: 'Done', active: 'In progress', pending: 'To do', cancelled: 'To do' }
-
-function TodoLine({ todos }: { todos: readonly Todo[] }) {
-  const done = todos.filter((todo) => todo.status === 'done').length
-  const active = todos.find((todo) => todo.status === 'active')
-  const summary = `${done} of ${todos.length} done` + (active ? ` · ${active.text}` : '')
-  return (
-    <FoldedRow icon={ListChecks} label={summary}>
-      {todos.map((todo) => (
-        <LiveRow key={todo.id} icon={todo.status === 'done' ? CircleCheck : todo.status === 'active' ? CircleDashed : Circle} muted={todo.status === 'done'} text={todo.text} spoken={`${todoState[todo.status]}: ${todo.text}`} />
-      ))}
-    </FoldedRow>
-  )
-}
-
-export function LiveRow({ icon: Icon, muted = false, danger = false, text, detail, spoken }: { icon: LucideIcon; muted?: boolean; danger?: boolean; text: string; detail?: string; spoken: string }) {
-  return (
-    <div role="listitem" aria-label={spoken} className="flex items-baseline gap-2 text-[13px]">
-      <Icon aria-hidden="true" className={cn('size-3.5 shrink-0 translate-y-0.5', danger ? 'text-danger' : muted ? 'text-secondary-ink' : 'text-ink')} />
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className={cn(muted ? 'text-secondary-ink' : 'text-ink')}>{text}</span>
-        {detail && <span className="truncate text-[12px] text-secondary-ink">{detail}</span>}
-      </span>
-    </div>
-  )
-}

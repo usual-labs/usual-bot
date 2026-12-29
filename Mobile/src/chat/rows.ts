@@ -6,13 +6,12 @@
 import type { MemberColor } from '@/features/rooms/memberColor'
 import { dateLabels } from '@/features/thread/dateLabels'
 import { outboxWords } from '@/features/thread/outboxWords'
-import { cardsIndex, isToolActivity, shownItem, spokenTexts, transcriptRows, type WorkingWords, workingWords } from '@/features/thread/transcriptRows'
+import { cardsIndex, isHidden, isToolActivity, shownItem, spokenTexts, startedByWork, transcriptRows, unansweredFailures, type WorkingWords } from '@/features/thread/transcriptRows'
 import { allExchanges, type BotExchange } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
-import type { Helper, Todo } from '@/model/chat/liveActivity'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
 import { newLineItem, type ReadableItem } from '@/model/chat/readState'
-import type { ReplyTime } from '@/model/chat/replyTime'
+import { isWorthALine, type ReplyTime } from '@/model/chat/replyTime'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { TurnFailure } from '@/model/chat/turnFailure'
 import type { Contact } from '@/model/contact'
@@ -46,12 +45,12 @@ export interface ItemRow {
   author: Author | null
   answers: { itemId: number; author: string; color: MemberColor | null; text: string } | null
   files: readonly RoomFile[]
-  /** Advanced: how long the reply took. */
+  /** How long the reply took, if it's worth a line. */
   time: ReplyTime | null
+  /** Background work started that reply, not someone's message. */
+  afterWork: boolean
   /** Its audio files' words, by path. */
   spoken: Record<string, string>
-  /** The newest line of work, while it goes on: what the Bot is doing now. */
-  working?: WorkingWords
 }
 
 /** One line of a conversation's list. */
@@ -59,8 +58,6 @@ export type ChatRow =
   | ItemRow
   /** Another Bot's message and everything done for it, in one line. */
   | { kind: 'exchange'; key: string; exchange: BotExchange; items: readonly TranscriptItem[]; date: string | undefined; isNew: boolean; isRunning: boolean }
-  /** Advanced: how far the Bot is with its steps, and who helps it. What it's writing isn't shown: a reply comes once it's whole. */
-  | { kind: 'live'; key: 'live'; todos: readonly Todo[]; helpers: readonly Helper[] }
   /** Yours, not with the gateway yet: what you send goes behind these, so they have to show. */
   | { kind: 'unsent'; key: string; message: QueuedMessage; failed: boolean; words: string }
   /** What waits on you. */
@@ -78,16 +75,15 @@ interface Said {
   items: readonly TranscriptItem[]
   /** Another copy of the chat numbers its items afresh. */
   load: number
-  advanced: boolean
   newLine: number | null
 }
 
 /** Each item's place among the ones shown: whether a reply joins the replies either side of it. `joins` of the web, for all of them in one go. */
-function joining(items: readonly TranscriptItem[], dates: ReadonlyMap<number, string>, advanced: boolean): Map<number, { above: boolean; below: boolean }> {
+function joining(items: readonly TranscriptItem[], dates: ReadonlyMap<number, string>, kept: ReadonlySet<number>): Map<number, { above: boolean; below: boolean }> {
   const found = new Map<number, { above: boolean; below: boolean }>()
   let before: TranscriptItem | null = null
   for (const item of items) {
-    if (!advanced && isToolActivity(item)) continue
+    if (isHidden(item, kept)) continue
     if (item.content.kind === 'assistant') {
       const above = before?.content.kind === 'assistant' && !dates.has(item.id)
       if (above) found.get(before!.id)!.below = true
@@ -105,15 +101,17 @@ export interface ChatSaid extends Said {
   cardsAt: number
   failure: TurnFailure | null
   times: Record<number, ReplyTime>
+  isRunning: boolean
   /** The turn running is one for another Bot. */
   isForABot: boolean
 }
 
 /** A Bot's chat: what's been said, with a place for its cards. */
-export function chatSaid({ items, load, advanced, newLine, cardsAt, failure, times, isForABot }: ChatSaid): ChatRow[] {
-  const dates = dateLabels(advanced ? items : items.filter((item) => !isToolActivity(item)))
-  const joined = joining(items, dates, advanced)
-  return transcriptRows(items, cardsAt, 0, allExchanges(items), advanced).flatMap((row): ChatRow[] => {
+export function chatSaid({ items, load, newLine, cardsAt, failure, times, isRunning, isForABot }: ChatSaid): ChatRow[] {
+  const kept = unansweredFailures(items, isRunning)
+  const dates = dateLabels(items.filter((item) => !isHidden(item, kept)))
+  const joined = joining(items, dates, kept)
+  return transcriptRows(items, cardsAt, 0, allExchanges(items), kept).flatMap((row): ChatRow[] => {
     if (row.kind === 'cards') return [{ kind: 'cards', key: 'cards' }]
     if (row.kind === 'exchange') {
       const inside = items.slice(row.exchange.start, row.exchange.end)
@@ -124,32 +122,17 @@ export function chatSaid({ items, load, advanced, newLine, cardsAt, failure, tim
     if (failure?.noticeId === row.id) return [{ kind: 'failure', key: `failure:${row.id}`, failure, date }]
     const item = shownItem(items, row.index)
     const { above, below } = joined.get(row.id) ?? apart
-    return [{ kind: 'item', key: `${load}:${row.id}`, item, date, joinsAbove: above, joinsBelow: below, isNew: row.id === newLine, author: null, answers: null, files: none, time: advanced ? (times[row.id] ?? null) : null, spoken: spokenTexts(item, items, row.index) }]
+    const time = times[row.id]
+    const showsTime = time !== undefined && isWorthALine(time)
+    return [{ kind: 'item', key: `${load}:${row.id}`, item, date, joinsAbove: above, joinsBelow: below, isNew: row.id === newLine, author: null, answers: null, files: none, time: showsTime ? time : null, afterWork: showsTime && startedByWork(items, row.index), spoken: spokenTexts(item, items, row.index) }]
   })
 }
 
 const none: readonly RoomFile[] = []
 
-/** What follows a Bot's chat: how far it is, and yours that wait. That it's working is under its name, not here. The cards are among what's said. */
-export function chatRows(thread: ChatThread, said: readonly ChatRow[], cardsAt: number, advanced: boolean, going: readonly Going[] = []): ChatRow[] {
-  const { state } = thread
-  // Waiting on you with nothing said since, it isn't thinking.
-  const isThinking = state.isRunning && !thread.turnIsForABot && (!thread.needsYou || cardsAt < state.all.length)
-  const isTold = state.items.at(-1)?.content.kind === 'activity' && advanced
-  const doing = isTold && isThinking ? workingWords(state) : null
-  const { todos, helpers } = advanced && !thread.turnIsForABot ? { todos: state.live.countedTodos, helpers: state.live.helpers } : { todos: [], helpers: [] }
-  const live: ChatRow[] = state.isRunning && (todos.length > 0 || helpers.length > 0) ? [{ kind: 'live', key: 'live', todos, helpers }] : []
-  // What's live follows the newest message, so it's above cards nothing has followed yet.
-  const rows: ChatRow[] = said.filter((row) => row.kind !== 'cards')
-  const newest = rows.at(-1)
-  if (doing && newest?.kind === 'item') rows[rows.length - 1] = { ...newest, working: doing }
-  const cards = said.findIndex((row) => row.kind === 'cards')
-  if (!thread.needsYou || cards < 0) rows.push(...live)
-  else if (cards === said.length - 1) rows.push(...live, said[cards]!)
-  else {
-    rows.splice(cards, 0, said[cards]!)
-    rows.push(...live)
-  }
+/** A Bot's chat with yours that wait after it. That it's working is under its name, not here. The cards are among what's said. */
+export function chatRows(thread: ChatThread, said: readonly ChatRow[], going: readonly Going[] = []): ChatRow[] {
+  const rows: ChatRow[] = said.filter((row) => row.kind !== 'cards' || thread.needsYou)
   for (const message of thread.outbox) {
     const status = thread.outboxStatus(message)
     rows.push({ kind: 'unsent', key: message.id, message, failed: status?.kind === 'notSent', words: outboxWords(status) })
@@ -160,10 +143,10 @@ export function chatRows(thread: ChatThread, said: readonly ChatRow[], cardsAt: 
 const goingRow = (going: Going): ChatRow => ({ kind: 'going', key: going.id, going })
 
 /** All of a Bot's chat in one go, for where nothing is kept: the tests. */
-export function wholeChat(thread: ChatThread, advanced = false): ChatRow[] {
-  const { all: items, failure, replyTimes } = thread.state
+export function wholeChat(thread: ChatThread): ChatRow[] {
+  const { all: items, failure, isRunning, replyTimes } = thread.state
   const cardsAt = cardsIndex(items, null)
-  return chatRows(thread, chatSaid({ items, load: thread.transcriptLoad, advanced, newLine: newLineOf(thread, thread.readableItems()), cardsAt, failure, times: replyTimes, isForABot: thread.state.isRunning && thread.turnIsForABot }), cardsAt, advanced)
+  return chatRows(thread, chatSaid({ items, load: thread.transcriptLoad, newLine: newLineOf(thread, thread.readableItems()), cardsAt, failure, times: replyTimes, isRunning, isForABot: isRunning && thread.turnIsForABot }))
 }
 
 /** The first message you hadn't read when you opened it. */
@@ -175,8 +158,8 @@ export function newLineOf({ newLine }: Pick<ChatThread | RoomThread, 'newLine'>,
 export type AuthorOf = (memberId: string) => Author | null
 
 /** A room: what's been said, who's said it, and what it came with. */
-export function roomSaid({ items, load, advanced, newLine }: Said, room: RoomThread, authorOf: AuthorOf): ChatRow[] {
-  const shown = advanced ? items : items.filter((item) => !isToolActivity(item))
+export function roomSaid({ items, load, newLine }: Said, room: RoomThread, authorOf: AuthorOf): ChatRow[] {
+  const shown = items.filter((item) => !isToolActivity(item))
   const dates = dateLabels(shown)
   return shown.map((item) => {
     const answered = item.content.kind === 'member' ? room.state.replyTo(item.id) : undefined
@@ -193,6 +176,7 @@ export function roomSaid({ items, load, advanced, newLine }: Said, room: RoomThr
       answers: answered ? { itemId: answered.itemId, author: answered.memberId === null ? 'You' : (whose?.name ?? room.state.name(answered.memberId)), color: whose?.color ?? null, text: answered.text } : null,
       files: room.state.files.get(item.id) ?? none,
       time: null,
+      afterWork: false,
       spoken: {}
     }
   })

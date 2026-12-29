@@ -1,17 +1,14 @@
 /**
- * Once per gateway, after its first sign-in in this app, its Bots, the Simple or Advanced view until
- * you've picked one, and up to three things worth doing, the same rows as Settings › Gateway. Start
- * Chatting closes it; Settings keeps the choice and the list.
+ * Once per gateway, after its first sign-in in this app, its Bots and up to three things worth
+ * doing, the same rows as Settings › Gateway. Start Chatting closes it; Settings keeps the list.
  */
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { chatPreferences, useChatPreferences } from '@/features/settings/chatPreferences'
 import { PlainSection } from '@/features/settings/gateway/PlainSection'
 import { Spinner, WorthDoingRow } from '@/features/settings/gateway/WorthDoingRow'
 import { SettingsNote, SettingsSection } from '@/features/settings/parts'
-import { ViewChoice } from '@/features/settings/ViewChoice'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { firstRun } from '@/model/firstRun'
@@ -36,9 +33,6 @@ export function YoureInHost() {
 function YoureIn({ gateway, close }: { gateway: GatewayModel; close: () => void }) {
   const app = useApp()
   const checkup = useModel(gatewayCheckup(gateway))
-  useChatPreferences()
-  // Nobody has picked a view in this app yet. Read once, so picking doesn't hide the rows.
-  const [asksView] = useState(() => !chatPreferences.viewChosen)
   const online = checkup.isOnline
   useEffect(() => {
     if (online && !checkup.hasChecked) void checkup.refresh()
@@ -48,11 +42,6 @@ function YoureIn({ gateway, close }: { gateway: GatewayModel; close: () => void 
   const name = gatewayName(summary)
   const rows = checkup.worthDoing.slice(0, 3)
 
-  // Keeps the view shown as the one picked, so the next gateway doesn't ask again.
-  const start = () => {
-    if (asksView && !chatPreferences.viewChosen) chatPreferences.set('advancedView', chatPreferences.advancedView)
-    close()
-  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -69,11 +58,6 @@ function YoureIn({ gateway, close }: { gateway: GatewayModel; close: () => void 
           {gateway.contacts.length ? `${bots.length} ${bots.length === 1 ? 'Bot' : 'Bots'} on ${name}` : `Signed in to ${name}`}
         </DialogDescription>
       </div>
-      {asksView && (
-        <SettingsSection title="View" footer="You can change it in Settings › General.">
-          <ViewChoice />
-        </SettingsSection>
-      )}
       {!online ? (
         <SettingsSection title="Worth doing">
           <SettingsNote>Checks when you’re back online.</SettingsNote>
@@ -94,7 +78,7 @@ function YoureIn({ gateway, close }: { gateway: GatewayModel; close: () => void 
           </SettingsSection>
         )
       )}
-      <Button type="button" size="lg" className="w-full" onClick={start}>
+      <Button type="button" size="lg" className="w-full" onClick={close}>
         Start Chatting
       </Button>
     </div>

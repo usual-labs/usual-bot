@@ -1,10 +1,9 @@
 /**
  * The chat cards in the demo.
  *
- * Work: Forge asked three times this turn (one allowed for the chat, one denied), which fold into one
- * line, waits on a command and a folder behind it, and has Always-allow rules; Ops shows what you
- * allowed in its chat, has two helpers at work and a third finished, and its reply has run 84 s;
- * Atlas's and Forge's newest replies say how long they took; Forge asks in the launch room too.
+ * Work: Forge waits on a command and a folder behind it, and has Always-allow rules and one for its
+ * chat; Ops has two helpers at work, and its reply has run 84 s; Atlas's, Forge's and Ops's newest replies
+ * say how long they took, Ops's after a background task; Forge asks in the launch room too.
  * Home: a turn ends without a whole reply one way each (Hermes, Pantry, Garden, Travel, Post,
  * Music), and Errands asks you to its computer.
  */
@@ -38,7 +37,7 @@ function addReplyTimes(state: ThreadState, totals: number[]) {
   const replies: { id: number; calls: ToolStep[] }[] = []
   for (const item of state.items) {
     const content = item.content
-    if (content.kind === 'user' || content.kind === 'botMessage') calls = []
+    if (content.kind === 'user' || content.kind === 'botMessage' || content.kind === 'result') calls = []
     else if (content.kind === 'activity') calls = [...calls, ...content.steps]
     else if (content.kind === 'assistant') {
       if (calls.length > 0) replies.push({ id: item.id, calls })
@@ -110,7 +109,7 @@ log_min_duration_statement = 0 is set, so every statement is logged. That is why
 the logs grow by about 600 MB a day.`
 )
 
-/** Ops, busy finding what fills db-1's disk, has handed two parts of it to helpers still at work, and a third has finished. */
+/** Ops, busy finding what fills db-1's disk, has handed two parts of it to helpers still at work. */
 function showOpsHelpers(state: ThreadState, now: number) {
   const ago = (seconds: number) => (now - seconds * 1000) / 1000
   state.live.adoptHelpers(
@@ -120,34 +119,29 @@ function showOpsHelpers(state: ThreadState, now: number) {
     ],
     now
   )
-  const docker = { subagent_id: 'demo-docker', goal: 'List Docker images nothing uses', model: 'claude-haiku-5-5' }
   state.apply(event('subagent.tool', { subagent_id: 'demo-logs', tool_name: 'terminal', tool_preview: 'du -sh /var/log/postgresql/*' }), now)
   state.apply(event('subagent.tool', { subagent_id: 'demo-postgres', tool_name: 'read_file', tool_preview: 'postgresql.conf' }), now)
-  state.apply(event('subagent.start', docker), now)
-  state.apply(event('subagent.complete', { ...docker, status: 'completed', duration_seconds: 48 }), now)
   // Its reply has been running a while, so the working line says how long. Its start wasn't seen, so it gets no finished line.
   state.replyClock = startClock(now - 84_000, true)
 }
 
 // Added with each chat's transcript, so they stay once its long history loads (`showChat`).
 demoTranscriptAdditions.set('atlas', (state) => addReplyTimes(state, [38, 71]))
-demoTranscriptAdditions.set('forge', (state) => {
-  addReplyTimes(state, [46, 132])
-  state.addAnswered({ command: 'pnpm --filter web test', choice: 'once', subject: 'command' })
-  state.addAnswered({ command: 'pnpm --filter web build', choice: 'session', subject: 'command' })
-  state.addAnswered({ command: 'git push --force origin main', choice: 'deny', subject: 'command' })
+demoTranscriptAdditions.set('forge', (state) => addReplyTimes(state, [46, 132]))
+demoTranscriptAdditions.set('ops', (state) => {
+  // The two after its report on the night are too quick to show.
+  addReplyTimes(state, [9, 12, 64])
+  showOpsHelpers(state, Date.now())
 })
-demoTranscriptAdditions.set('ops', (state) => showOpsHelpers(state, Date.now()))
 
 function showWork(model: GatewayModel, context: DemoContext) {
   gatewayAllowLists(model).demoRules = new Map([['forge', forgeRules]])
   const forge = model.thread('forge')
   forge.approvals = [...forge.approvals, forgeFolder]
-  // Its build, allowed for the rest of the chat above (`demoTranscriptAdditions`).
   forge.allowedInChat = ['pnpm --filter web build']
   forge.announcedRequests.add(forgeFolder.id)
   forge.update()
-  // You allowed Ops's disk checks for the rest of its chat, so the line over its box shows.
+  // You allowed Ops's disk checks for the rest of its chat.
   const ops = model.thread('ops')
   ops.allowedInChat = ['ssh db-1 du -sh /var/*']
   ops.update()

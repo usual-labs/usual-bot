@@ -63,24 +63,9 @@ export class ThreadPrompts {
     this.approvals = this.approvals.filter((item) => item.id !== approval.id)
     const command = shortCommand(approval)
     this.state.addAnswered({ command, choice, subject: approval.kind ?? 'command' })
-    if (choice === 'session' && !this.allowedInChat.includes(command)) {
-      this.allowedInChat = [...this.allowedInChat, command]
-      this.hidesAllowedLine = false
-    }
+    if (choice === 'session' && !this.allowedInChat.includes(command)) this.allowedInChat = [...this.allowedInChat, command]
     this.respondTo(approval.id, { choice })
     this.announceRequests()
-    this.update()
-  }
-
-  /** Hides the “Allowed in this chat” line. What Hermes allowed stays allowed, and listed. */
-  hideAllowedInChat(this: ChatThread) {
-    this.hidesAllowedLine = true
-    this.update()
-  }
-
-  /** Brings the line back after ✕. */
-  showAllowedLine(this: ChatThread) {
-    this.hidesAllowedLine = false
     this.update()
   }
 

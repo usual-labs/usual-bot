@@ -8,7 +8,6 @@
  */
 import type { GatewaySummary } from '@shared/api'
 import { api } from '@/api'
-import { chatPreferences } from '@/features/settings/chatPreferences'
 import { errorWords } from '@/gateway/errors'
 import { type GatewayHTTP, gatewayHTTP } from '@/gateway/http'
 import { GatewayLink, type Link } from '@/gateway/link'
@@ -148,8 +147,6 @@ export class GatewayModel extends Observable {
   async start() {
     if (this.started) return
     this.started = true
-    // The Simple view leaves commands' notices out of the rows.
-    this.cleanups.push(chatPreferences.subscribe(() => this.sidebarChanged()))
     if (this.isDemo || !this.link) return
     watchIdle()
     this.cleanups.push(watchPage(this, (visible, focused) => this.pageChanged(visible, focused)))

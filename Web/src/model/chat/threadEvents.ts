@@ -12,7 +12,6 @@ import { terminalBackendOf } from '@/model/chat/terminalBackend'
 import { connectionAlertText } from '@/model/chat/connectionRequest'
 import { parseApproval, parseClarify, parseSecret, parseVault, secretAsk, shortCommand, vaultMethods } from '@/model/chat/prompts'
 import { waitingAsk } from '@/model/chat/approvalWords'
-import { chatPreferences } from '@/features/settings/chatPreferences'
 import { adoptTurnStart } from '@/model/chat/replyTime'
 import { type HistoryMessage, isReply, type TranscriptItem } from '@/model/chat/transcriptItem'
 import { failureAlertText } from '@/model/chat/turnFailure'
@@ -58,7 +57,6 @@ export class ThreadEvents {
         this.showTurnElsewhere(payload)
         adoptTurnStart(this.state, payload)
         this.adoptQueue(payload)
-        this.notePromptCache(payload)
         return this.update()
       case 'session.control.update':
         this.adoptGoal(field(payload, 'control'), true)
@@ -74,15 +72,10 @@ export class ThreadEvents {
       case 'background.complete':
         this.receiveBackgroundResult(payload)
         return this.update()
-      case 'session.usage':
-        // Between replies too: Hermes's cache keep-alives say so, and so does a switch that empties it.
-        this.notePromptCache(payload)
-        return this.update()
     }
     if (type === 'message.complete') {
       const usage = parseChatUsage(field(payload, 'usage'))
       if (usage) this.usage = usage
-      this.notePromptCache(payload)
     }
     // Sending from here marks the turn running before the gateway says it started. A turn Hermes
     // began itself brings its own line.
@@ -109,7 +102,6 @@ export class ThreadEvents {
     // so they're kept in the chat as stopped rather than left out.
     if (type === 'message.complete' && field(payload, 'status') === 'interrupted' && !this.helperControls) this.state.live.stopRunningHelpers()
     this.state.apply(event)
-    this.noteBranchEvent(type)
     if (type === 'message.complete' && wasRunning && !this.isVisible && !forABot) {
       const reply = this.state.items
         .slice(Math.min(itemsBefore, this.state.items.length))
@@ -230,7 +222,7 @@ export class ThreadEvents {
   /** Alerts about what's newly waiting on you, and takes back what no longer is. */
   announceRequests(this: ChatThread) {
     const waiting = [
-      ...this.approvals.map((item) => ({ id: item.id, text: waitingAsk(item, chatPreferences.advancedView) })),
+      ...this.approvals.map((item) => ({ id: item.id, text: waitingAsk(item) })),
       ...this.questions.map((item) => ({ id: item.id, text: item.questions[0] ? plainMarkdown(item.questions[0].text) : 'Has a question' })),
       ...this.secrets.map((item) => ({ id: item.id, text: secretAsk(item) })),
       ...this.vaultPrompts.map((item) => ({ id: item.id, text: 'Needs you for a sign-in' })),

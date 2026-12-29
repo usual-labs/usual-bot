@@ -1,5 +1,5 @@
 /**
- * The view, appearance, how chats show and send, push to talk, the Bots you've hidden and a Bot's browser.
+ * Appearance, how chats show and send, push to talk, the Bots you've hidden and a Bot's browser.
  * Kept on this Mac.
  */
 import { useEffect, useState } from 'react'
@@ -12,7 +12,6 @@ import { DiagnosticsSettings } from '@/features/settings/DiagnosticsSettings'
 import { LabsSettings } from '@/features/settings/LabsSettings'
 import { MacSettings } from '@/features/settings/MacSettings'
 import { PushToTalkSettings } from '@/features/settings/PushToTalkSettings'
-import { ViewChoice } from '@/features/settings/ViewChoice'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { SettingsPicker, SettingsSection, SettingsToggle } from '@/features/settings/parts'
 import { useActiveGateway } from '@/model/react'
@@ -24,9 +23,6 @@ export function GeneralSettings() {
   const gateway = useActiveGateway()
   return (
     <div className="flex flex-col gap-6">
-      <SettingsSection title="View">
-        <ViewChoice />
-      </SettingsSection>
       <AppearanceSection />
       <ChatSection showsSendKey={!isPhone} />
       {gateway && <HiddenBotsSettings />}
@@ -108,6 +104,7 @@ function ChatSection({ showsSendKey }: { showsSendKey: boolean }) {
           ]}
         />
       )}
+      {showsSendKey && <SettingsToggle label="Show the terminal" note={`A shell on the Hermes computer, under each Bot’s chat. ${isAppleKeyboard() ? '⌘J' : 'Ctrl+J'} opens it.`} checked={preferences.offersTerminal} onChange={(on) => preferences.set('offersTerminal', on)} />}
     </SettingsSection>
   )
 }

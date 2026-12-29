@@ -92,7 +92,7 @@ export function gatewayTurnPreview(text: string): string | null {
 }
 
 /**
- * A preview for a background command's or helpers' notice: how the Bot works, which the Simple view
+ * A preview for a background command's or helpers' notice: how the Bot works, which the chat
  * leaves out of the chat.
  */
 export function isWorkPreview(preview: string): boolean {

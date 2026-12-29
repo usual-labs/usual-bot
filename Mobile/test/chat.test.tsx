@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { State } from 'react-native-gesture-handler'
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils'
 import type { AppModel } from '@/model/AppModel'
+import { ThreadState } from '@/model/chat/threadState'
 import App from '../App'
 import { startDemo } from '../src/brain'
 import { wholeChat } from '../src/chat/rows'
@@ -57,6 +58,26 @@ describe('the phone’s chats', () => {
     await fireEvent.changeText(box, '')
     await fireEvent.press(screen.getByLabelText('Stop Tutor'))
     expect(await screen.findByLabelText('Call Tutor')).toBeTruthy()
+  })
+
+  it('says a background task failed when the Bot didn’t, and nothing once it has', async () => {
+    await openChat('Tutor')
+    const thread = app.active!.thread('tutor')
+    const notice = '[IMPORTANT: Background process proc_a failed (exit code 1).\nCommand: ./verify.sh\nOutput:\nno space left]'
+    const show = (reply: string[]) =>
+      act(async () => thread.showDemoChat(ThreadState.fromHistory([{ role: 'user', text: 'Check the backup', reactions: [] }, { role: 'user', text: notice, displayKind: 'process_complete', reactions: [] }, ...reply.map((text) => ({ role: 'assistant', text, reactions: [] }))], false)))
+    await show([])
+    expect(screen.getByText('A background task failed')).toBeTruthy()
+    expect(screen.queryByText(/verify\.sh/)).toBeNull()
+    await show(['The disk is full, so the check stopped.'])
+    expect(screen.queryByText('A background task failed')).toBeNull()
+  })
+
+  it('opens a long reply’s time onto what it did, by kind', async () => {
+    await openChat('Atlas')
+    await fireEvent.press((await screen.findAllByLabelText(/^(Worked for|After a background task)/)).at(-1)!)
+    const [kind] = await screen.findAllByText(/^(Read|Searched|Ran|Edited|Browsed|Used) /)
+    expect(kind).toBeTruthy()
   })
 
   it('shows the whole reply, once', async () => {

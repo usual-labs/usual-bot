@@ -34,10 +34,10 @@ function isProcessNotice(detail: string): boolean {
 }
 
 /**
- * What a Bot did on the way to a reply rather than said, which only the Advanced view shows: tool steps,
- * its to-do list and helpers, the approvals you answered, and Hermes's notices about a background command
+ * What a Bot did on the way to a reply rather than said, which the chat leaves out: tool steps, its
+ * to-do list and helpers, the approvals you answered, and Hermes's notices about a background command
  * or helpers. A command's notice holds the command and its raw output, and the Bot's reply usually says
- * what happened.
+ * what happened. The line under a long reply opens onto its steps (`stepGroups`).
  */
 export function isToolActivity(item: TranscriptItem): boolean {
   const content = item.content
@@ -47,8 +47,8 @@ export function isToolActivity(item: TranscriptItem): boolean {
 }
 
 /**
- * Background commands that failed with no reply after them: the Simple view keeps each as one plain
- * line (`ResultLine`), as Hermes can end a notice's turn without the Bot saying anything. One whose
+ * Background commands that failed with no reply after them: the chat keeps each as one plain
+ * line, as Hermes can end a notice's turn without the Bot saying anything. One whose
  * turn is still `running` waits, as its reply may be coming.
  */
 export function unansweredFailures(items: readonly TranscriptItem[], running: boolean): ReadonlySet<number> {
@@ -63,19 +63,19 @@ export function unansweredFailures(items: readonly TranscriptItem[], running: bo
 
 const noneKept: ReadonlySet<number> = new Set()
 
-/** Whether a view leaves this out: tool activity in the Simple view, unless it's `kept` (`unansweredFailures`). */
-export function isHidden(item: TranscriptItem, showingTools: boolean, kept: ReadonlySet<number> = noneKept): boolean {
-  return !showingTools && isToolActivity(item) && !kept.has(item.id)
+/** Whether the chat leaves this out: tool activity, unless it's `kept` (`unansweredFailures`). */
+export function isHidden(item: TranscriptItem, kept: ReadonlySet<number> = noneKept): boolean {
+  return isToolActivity(item) && !kept.has(item.id)
 }
 
 /**
  * The items from `start` in order with the cards at `split`, each of `exchanges` as one row. What's
  * live follows the newest message, so it sits above cards nothing has followed yet. The cards show
- * wherever they sit, after the whole of an exchange they came in. Without `showingTools`, tool
- * activity outside an exchange gets no row. `until` ends them short of the newest (a jump far up,
+ * wherever they sit, after the whole of an exchange they came in. Tool
+ * activity outside an exchange gets no row, unless it's `kept`. `until` ends them short of the newest (a jump far up,
  * `TranscriptWindow`), without what goes with the newest: what's live and the cards.
  */
-export function transcriptRows(items: readonly TranscriptItem[], split: number, start = 0, exchanges: readonly BotExchange[] = [], showingTools = true, kept: ReadonlySet<number> = noneKept, until: number | null = null): Row[] {
+export function transcriptRows(items: readonly TranscriptItem[], split: number, start = 0, exchanges: readonly BotExchange[] = [], kept: ReadonlySet<number> = noneKept, until: number | null = null): Row[] {
   const rows: Row[] = []
   let index = 0
   while (index < (until ?? items.length)) {
@@ -84,7 +84,7 @@ export function transcriptRows(items: readonly TranscriptItem[], split: number, 
       rows.push({ kind: 'exchange', exchange, id: items[index].id })
       index = exchange.end
     } else {
-      if (!isHidden(items[index], showingTools, kept)) rows.push({ kind: 'item', index, id: items[index].id })
+      if (!isHidden(items[index], kept)) rows.push({ kind: 'item', index, id: items[index].id })
       index += 1
     }
   }
@@ -97,10 +97,10 @@ export function transcriptRows(items: readonly TranscriptItem[], split: number, 
 }
 
 /** Whether a reply joins the replies shown either side of it: a date between them parts them, and a hidden tool line doesn't. */
-export function joins(items: readonly TranscriptItem[], index: number, dates: ReadonlyMap<number, string>, showingTools = true, kept: ReadonlySet<number> = noneKept): { above: boolean; below: boolean } {
+export function joins(items: readonly TranscriptItem[], index: number, dates: ReadonlyMap<number, string>, kept: ReadonlySet<number> = noneKept): { above: boolean; below: boolean } {
   const isReply = (item: TranscriptItem | undefined) => item?.content.kind === 'assistant'
   if (!isReply(items[index])) return { above: false, below: false }
-  const shown = (item: TranscriptItem) => !isHidden(item, showingTools, kept)
+  const shown = (item: TranscriptItem) => !isHidden(item, kept)
   const above = items.slice(0, index).findLast(shown)
   const below = items.slice(index + 1).find(shown)
   return {
@@ -108,6 +108,22 @@ export function joins(items: readonly TranscriptItem[], index: number, dates: Re
     below: below !== undefined && isReply(below) && !dates.has(below.id)
   }
 }
+
+/**
+ * Whether the reply at `index` came because a background task or helpers finished, not because someone
+ * wrote. What started a turn comes before everything the turn did.
+ */
+export function startedByWork(items: readonly TranscriptItem[], index: number): boolean {
+  for (let at = index - 1; at >= 0; at -= 1) {
+    const { kind } = items[at].content
+    if (kind === 'result') return isToolActivity(items[at])
+    if (!turnKinds.has(kind)) return false
+  }
+  return false
+}
+
+/** What a turn adds itself. */
+const turnKinds: ReadonlySet<TranscriptItem['content']['kind']> = new Set(['assistant', 'activity', 'progress', 'approvals', 'botAsk', 'notice', 'viewNotice'])
 
 /** Where the waiting cards sit: after the items there were when they appeared, so a message you send while one waits, and the answer, come after it like any other message. */
 export function cardsIndex(items: readonly TranscriptItem[], anchor: number | null): number {

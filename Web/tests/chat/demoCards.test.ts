@@ -3,6 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { makeDemoGateway } from '@/demo'
+import { startedByWork } from '@/features/thread/transcriptRows'
 import { errandsAsk } from '@/demo/chatCards'
 import { gatewayAllowLists } from '@/model/chat/alwaysAllowList'
 import { failureAction } from '@/model/chat/turnFailure'
@@ -14,25 +15,28 @@ function demo(id: 'demo-work' | 'demo-home') {
 }
 
 describe('the demo’s chat cards', () => {
-  it('has two helpers running and one finished, with Stop and Steer', () => {
+  it('has two helpers running, with Stop and Steer', () => {
     const ops = demo('demo-work').thread('ops')
-    expect(ops.state.live.helpers.map((helper) => helper.status)).toEqual(['running', 'running', 'done'])
+    expect(ops.state.live.helpers.map((helper) => helper.status)).toEqual(['running', 'running'])
     expect(ops.controlsHelpers).toBe(true)
     expect(ops.canControl(ops.state.live.helpers[0])).toBe(true)
     ops.stopHelper(ops.state.live.helpers[0].id)
-    expect(ops.state.live.helpers.map((helper) => helper.status)).toEqual(['stopped', 'running', 'done'])
+    expect(ops.state.live.helpers.map((helper) => helper.status)).toEqual(['stopped', 'running'])
   })
 
-  it('shows Forge’s answers in one line, its rules, and Ops’s allowed command', () => {
+  it('shows Forge’s requests, its rules, and Ops’s allowed command', () => {
     const model = demo('demo-work')
     const forge = model.thread('forge')
-    const line = forge.state.items.findLast((item) => item.content.kind === 'approvals')
-    expect(line?.content).toMatchObject({ kind: 'approvals', answers: [{ choice: 'once' }, { choice: 'session' }, { choice: 'deny' }] })
     expect(forge.approvals.at(-1)).toMatchObject({ kind: 'folder', readWrite: true })
     const contact = model.contacts.find((each) => each.id === 'forge')!
     expect(gatewayAllowLists(model).list(contact).rules).toHaveLength(3)
     expect(model.thread('ops').allowedInChat).toEqual(['ssh db-1 du -sh /var/*'])
     expect(Object.keys(forge.state.replyTimes)).toHaveLength(2)
+    const afterWork = ['atlas', 'forge', 'ops'].flatMap((id) => {
+      const { items, replyTimes } = model.thread(id).state
+      return items.flatMap((item, index) => (replyTimes[item.id] ? [startedByWork(items, index)] : []))
+    })
+    expect(new Set(afterWork)).toEqual(new Set([true, false]))
     expect(model.thread('ops').state.replyClock?.began).toBeLessThan(Date.now() - 80_000)
   })
 

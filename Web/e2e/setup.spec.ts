@@ -41,7 +41,7 @@ test.describe('wide page', () => {
     await sheet.getByRole('button', { name: 'Send' }).click()
     await expect(sheet).toBeHidden()
     await expect(page).toHaveURL(/\/c\/default$/)
-    // It looks first (Simple view folds the command away), then says its plan.
+    // It looks first (the command stays folded away), then says its plan.
     await expect(page.getByRole('paragraph').filter({ hasText: 'Gmail and Google Calendar can both connect. Here’s my plan:' })).toBeVisible()
   })
 

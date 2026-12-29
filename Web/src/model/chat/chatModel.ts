@@ -2,7 +2,7 @@
  * `ModelProvider`'s limits are the usage port's (`model/usage/planLimit.ts`); a chat adds which models
  * can't take a reasoning level.
  */
-import { field, int, isObject, nonBlank, num, str } from '@/gateway/json'
+import { field, int, isObject, nonBlank, str } from '@/gateway/json'
 import { type ModelProvider, parseModelProvider } from '@/model/usage/planLimit'
 
 /** How hard the Bot thinks before answering: Hermes's levels, lowest first, and off (`none`). */
@@ -122,35 +122,6 @@ export function parseChatUsage(json: unknown): ChatUsage | null {
     calls: count('calls'),
     compressions: count('compressions')
   }
-}
-
-/**
- * Whether the provider still has this chat's prompt cached, so the next message reads it cheaply,
- * and until when (Hermes 0.23.6 and later). In the past once it's cold: Hermes says `0` when a model
- * switch or a compaction emptied it.
- */
-export interface PromptCache {
-  /** ms since 1970. */
-  warmUntil: number
-}
-
-export function isWarm(cache: PromptCache, now = Date.now()): boolean {
-  return cache.warmUntil > now
-}
-
-/**
- * The cache's time left wherever Hermes put it in `payload`: a live agent's usage says
- * `cache_warm_until`, while a chat with no agent since a restart, and the keep-alive frames, say
- * `prompt_cache_warm_until`. Leaving the field out means it doesn't know, which isn't "cold".
- */
-export function reportedPromptCache(payload: unknown): PromptCache | null {
-  for (const container of [field(payload, 'usage'), payload]) {
-    for (const key of ['cache_warm_until', 'prompt_cache_warm_until']) {
-      const seconds = num(field(container, key))
-      if (seconds !== undefined && seconds >= 0) return { warmUntil: seconds * 1000 }
-    }
-  }
-  return null
 }
 
 /** `12.3k`, `1.2M`: token counts for people. */

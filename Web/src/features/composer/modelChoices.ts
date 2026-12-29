@@ -65,11 +65,3 @@ export function isBotDefault(details: { model?: string | null; provider?: string
 
 /** How full the context must be for the bar to turn amber and Compress to stand out. Hermes's own automatic threshold isn't reported, so the app doesn't name one. */
 export const fillingPercent = 70
-
-/** Whether the prompt cache is warm, and how long for, in words. */
-export function promptCacheWords(warmUntil: number, now = Date.now()): string {
-  if (warmUntil <= now) return 'Prompt cache cold: the next message costs full price'
-  const minutes = Math.floor((warmUntil - now) / 60_000)
-  if (minutes < 1) return 'Prompt cached for under a minute more'
-  return `Prompt cached for ${minutes} more min`
-}

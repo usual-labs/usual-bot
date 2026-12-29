@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { separator } from '@/components/menu'
 import { arrangeRows, countWords, switchedOn } from '@/features/profile/ProfileRows'
 import { relativeTime } from '@/features/profile/ProfileParts'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { gatewayAllowLists } from '@/model/chat/alwaysAllowList'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -21,7 +20,6 @@ import { Menu } from '../kit/Menu'
 import { SwitchRow, Tile, type TileColor } from '../kit/more'
 import { openPage, type Page, useBar, usePages } from '../kit/pages'
 import { Group, PageScroll, Row } from '../kit/rows'
-import { conjunction } from '../kit/words'
 import { navigation } from '../navigation'
 import { phoneAccess } from '../phone/access'
 import { useBotScreens } from '../screen/ways'
@@ -31,11 +29,12 @@ import { AlertsSection } from './AlertsSection'
 import { AllowedPage } from './AllowedPage'
 import { AppsPage } from './AppsPage'
 import { BackUp } from './BackUp'
-import { ChatSection, RunningSection } from './ChatSection'
+import { ChatSection } from './ChatSection'
 import { MachinePage } from './MachinePage'
 import { PhonePage, phoneSummary } from './PhonePage'
 import { RoutinesPage } from './RoutinesPage'
 import { SkillsPage } from './SkillsPage'
+import { RunningSection } from './RunningSection'
 import { isOnline, useBot, useNow } from './useBot'
 import { VaultPage } from './VaultPage'
 
@@ -132,9 +131,6 @@ function Pages({ gateway, contact, openRoutines, openComputer }: { gateway: Gate
   const allowed = useModel(gatewayAllowLists(gateway).list(contact))
   const phone = useModel(phoneAccess)
   const pages = usePages()
-  const theme = useTheme()
-  const [showsAdvanced, setShowsAdvanced] = useState(false)
-  const { advancedView } = useChatPreferences()
   const { id } = contact
   const count = (list: { phase: string }, words: () => string) => (list.phase === 'ready' ? words() : undefined)
   const push = (title: string, name: string, render: Page['render']) => () => pages.push({ title, name, render })
@@ -147,23 +143,11 @@ function Pages({ gateway, contact, openRoutines, openComputer }: { gateway: Gate
     ...(phone.isAvailable && !gateway.isDemo ? [{ id: 'phone', title: 'Phone', symbol: 'iphone', color: 'pink' as const, value: phoneSummary(phone.choices[profileOf(contact)]), open: push('Phone', 'phone_access', () => <PhonePage gateway={gateway} id={id} />) }] : []),
     { id: 'machine', title: 'Machine', symbol: 'server.rack', color: 'teal', open: push('Machine', 'machine', () => <MachinePage gateway={gateway} id={id} skills={skills} openComputer={openComputer} />) }
   ]
-  const { main, folded } = arrangeRows(rows, advancedView)
-  const row = ({ id: key, title, symbol, color, value, open }: (typeof rows)[number]) => <Row key={key} label={title} value={value} leading={<Tile symbol={symbol} color={color} />} opens onPress={open} />
-  const names = folded.map((item) => item.title)
   return (
     <Group title="Bot">
-      {main.map(row)}
-      {folded.length > 0 && (
-        <Row
-          label="Advanced"
-          leading={<Tile symbol="gearshape.fill" color="gray" />}
-          trailing={<Symbol name={showsAdvanced ? 'chevron.down' : 'chevron.right'} size={13} color={theme.secondary} />}
-          speech={`Advanced, ${showsAdvanced ? 'open' : 'closed'}`}
-          hint={showsAdvanced ? `Hides ${conjunction(names)}` : conjunction(names)}
-          onPress={() => setShowsAdvanced(!showsAdvanced)}
-        />
-      )}
-      {showsAdvanced && folded.map(row)}
+      {arrangeRows(rows).map(({ id: key, title, symbol, color, value, open }) => (
+        <Row key={key} label={title} value={value} leading={<Tile symbol={symbol} color={color} />} opens onPress={open} />
+      ))}
     </Group>
   )
 }

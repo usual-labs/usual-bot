@@ -6,7 +6,6 @@ import { useMemo, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { type MenuEntry, separator } from '@/components/menu'
 import { alertMenuEntries } from '@/features/notifications/ChatAlertsControls'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useDelayedNote } from '@/features/shell/LinkNotes'
 import { nameLineFor, useSecondsSince } from '@/features/shell/NameLine'
 import { linkNote, linkNoteText } from '@/gateway/linkStatus'
@@ -37,13 +36,12 @@ import type { Place } from './place'
 export function ChatName({ gateway, contact, thread }: { gateway: GatewayModel; contact: Contact; thread: ChatThread | null }) {
   const theme = useTheme()
   const { width } = useWindowDimensions()
-  const { advancedView } = useChatPreferences()
   useModel(gateway)
   useModel(thread)
   const now = gateway.contact(contact.id) ?? contact
   const note = useDelayedNote(linkNote(gateway.linkState, thread?.isCatchingUp ?? false))
   const members = now.memberIds.flatMap((id) => gateway.contact(id) ?? [])
-  const line = nameLineFor({ contact: now, members: members.length, thread, note, advanced: advancedView, phone: true })
+  const line = nameLineFor({ contact: now, members: members.length, thread, note, phone: true })
   const isBot = now.kind === 'agent'
   const seconds = useSecondsSince(line?.kind === 'reply' || line?.kind === 'background' ? line.since : null)
   const { computer, browser } = useBotScreens(gateway, isBot ? now : null)

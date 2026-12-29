@@ -10,7 +10,6 @@ import { useDismissal } from '@/components/dismissal'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShell } from '@/features/shell/ShellContext'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { type Observable, useModel } from '@/model/observable'
@@ -21,10 +20,10 @@ import { cn } from '@/lib/utils'
  * The rows, kept up to date: the gateway says when a chat starts or stops needing you, and each
  * chat or room listed says when one of its requests is answered, as when a Bot asks twice.
  */
-function useWaitingRows(gateway: GatewayModel, advanced: boolean): WaitingRow[] {
+function useWaitingRows(gateway: GatewayModel): WaitingRow[] {
   useModel(gateway)
   const [, setVersion] = useState(0)
-  const rows = sidebarWaitingRows(gateway, advanced)
+  const rows = sidebarWaitingRows(gateway)
   const ids = [...new Set(rows.map((row) => row.contact.id))]
   const key = ids.join('\n')
   useEffect(() => {
@@ -43,8 +42,7 @@ function useWaitingRows(gateway: GatewayModel, advanced: boolean): WaitingRow[] 
 /** The row above the chats: "Waiting on you" and its count, in the amber of the needs-you dot. In the rail, the hand with the count alone. Nothing while nothing waits. */
 export function WaitingEntryRow({ gateway, layout, openChat }: { gateway: GatewayModel; layout: 'mac' | 'phone' | 'rail'; openChat: (id: string) => void }) {
   const shell = useShell()
-  const advanced = useChatPreferences().advancedView
-  const count = useWaitingRows(gateway, advanced).length
+  const count = useWaitingRows(gateway).length
   if (!count) return null
   const open = () => shell.showDialog((close) => <WaitingSheet gateway={gateway} openChat={openChat} close={close} />)
   const badge = (
@@ -87,8 +85,7 @@ export function WaitingEntryRow({ gateway, layout, openChat }: { gateway: Gatewa
 /** Every row, approvals answered in place. */
 export function WaitingSheet({ gateway, openChat, close }: { gateway: GatewayModel; openChat: (id: string) => void; close: () => void }) {
   const { dialog, content } = useDismissal(close)
-  const advanced = useChatPreferences().advancedView
-  const rows = useWaitingRows(gateway, advanced)
+  const rows = useWaitingRows(gateway)
   const online = gateway.isDemo || gateway.onlineLink !== null
   const open = (id: string) => {
     close()
@@ -169,7 +166,7 @@ function WaitingRowView({ row, online, open }: { row: WaitingRow; online: boolea
   const text = (
     <span className="flex min-w-0 flex-1 flex-col">
       <span className="text-[13.5px] text-ink">{row.title}</span>
-      {row.detail && <span className={cn('truncate text-[12.5px] text-secondary-ink', row.isCommand && 'font-mono')}>{row.detail}</span>}
+      {row.detail && <span className="truncate text-[12.5px] text-secondary-ink">{row.detail}</span>}
     </span>
   )
   const avatar = <ContactAvatar contact={row.avatar ?? row.contact} members={[]} size={isPhone ? 32 : 28} showsStatus={false} />

@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { announce } from '@/components/announce'
 import { composerShown } from '@/features/composer/composerState'
 import { memberColor } from '@/features/rooms/memberColor'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { appearedAnnouncement } from '@/features/thread/announcements'
 import { receivedCount } from '@/features/thread/NewMessagesPill'
 import { widgetSuccession } from '@/features/thread/transcriptRows'
@@ -39,7 +38,6 @@ function readable({ id, content, date }: TranscriptItem): ReadableItem {
 
 export function RoomChat({ gateway, contact, room, item, link, taken, onPlace }: ChatProps & { room: RoomThread }) {
   useModel(goingOut)
-  const { advancedView } = useChatPreferences()
   const { id, name } = contact
   const { items } = room.state
   // Reads what's new while it's on screen; the gateway's word on a change reads it sooner.
@@ -87,7 +85,7 @@ export function RoomChat({ gateway, contact, room, item, link, taken, onPlace }:
   }, [approvals])
 
   const newLine = useMemo(() => newLineOf(room, items.map(readable)), [room, items, room.newLine])
-  const said = useMemo(() => roomSaid({ items, load: 0, advanced: advancedView, newLine }, room, authorOf), [items, advancedView, newLine, room, authorOf])
+  const said = useMemo(() => roomSaid({ items, load: 0, newLine }, room, authorOf), [items, newLine, room, authorOf])
   const needsYou = approvals > 0 || room.retries.length > 0 || pausedIn(room) !== null
   const rows = isOpen ? roomRows(room, said, authorOf, needsYou, goingOut.of(id)) : nothing
   const received = useMemo(() => receivedCount(items), [items])

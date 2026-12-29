@@ -1,48 +1,37 @@
 /**
- * How full a chat's context is, in each view.
- *
- * The Simple view calls it the chat's memory, says how full it is without tokens, and offers Make
- * Room only once it's filling. On the phone layout the profile's Context row opens it as a page of
- * its own (`/profile/context`): in Advanced, the numbers, the totals so far and Compress Chat.
+ * How full a chat's context is: the app calls it the chat's memory, says how full it is without
+ * tokens, and offers Make Room once it's filling. On the phone layout the profile's row opens it as a
+ * page of its own (`/profile/context`).
  */
 import { LoaderCircle } from 'lucide-react'
 import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { ChatThread } from '@/model/chat/ChatThread'
-import { type ChatUsage, tokens } from '@/model/chat/chatModel'
-import { modelName } from '@/model/chat/modelName'
+import type { ChatUsage } from '@/model/chat/chatModel'
 import { useThread } from '@/model/react'
 import { fillingPercent } from '@/features/composer/modelChoices'
 import { registerProfilePage } from '@/features/profile/extensions'
-import { ProfileForm, ProfileNote, ProfileRow, ProfileSection } from '@/features/profile/ProfileParts'
-import { chatPreferences, useChatPreferences } from '@/features/settings/chatPreferences'
+import { ProfileForm, ProfileNote, ProfileSection } from '@/features/profile/ProfileParts'
 
 type Context = NonNullable<ChatUsage['context']>
 
-/** The gauge's name in each view. */
-export function contextTitle(advanced: boolean): string {
-  return advanced ? 'Context' : 'Chat memory'
-}
+export const contextTitle = 'Chat memory'
 
 /** Hermes's own count rather than the provider's. */
 const approx = (context: Context) => (context.estimated ? '~' : '')
 export const isFilling = (context: Context) => context.percent >= fillingPercent
 
-/** The phone's row value: "38% full" in Simple, "38% used" in Advanced. */
-export function contextRowValue(context: Context, advanced: boolean): string {
-  return `${approx(context)}${context.percent}% ${advanced ? 'used' : 'full'}`
+/** "38% full". */
+export function contextRowValue(context: Context): string {
+  return `${approx(context)}${context.percent}% full`
 }
 
-/** Under Compress, or Make Room: what it does, and why it can't now. */
-export function compressFooter({ advanced, filling, canCompress, isCompressing, canSend }: { advanced: boolean; filling: boolean; canCompress: boolean; isCompressing: boolean; canSend: boolean }): string {
+/** Under Make Room: what it does, and why it can't now. */
+export function compressFooter({ filling, canCompress, isCompressing, canSend }: { filling: boolean; canCompress: boolean; isCompressing: boolean; canSend: boolean }): string {
   if (!canCompress && !isCompressing && canSend) return 'Try again once the Bot has finished.'
-  if (!advanced) {
-    const what = 'Sums up older messages. You still see them here.'
-    return filling ? `Nearly full. ${what}` : what
-  }
-  const what = 'Hermes summarises older messages. You still see them here.'
-  return filling ? `Filling up. ${what}` : what
+  const what = 'Sums up older messages. You still see them here.'
+  return filling ? `Nearly full. ${what}` : what
 }
 
 /** A bar filled to the context's share, amber once it's filling. Plain shapes, so it takes the colour. */
@@ -57,15 +46,15 @@ function ContextBar({ context, compressing, label }: { context: Context; compres
   )
 }
 
-/** The Simple view's gauge in the profile: Chat memory, how full it is, and Make Room once it's nearly full. */
-export function PlainContextGauge({ thread, context }: { thread: ChatThread; context: Context }) {
+/** The gauge in the profile: Chat memory, how full it is, and Make Room once it's nearly full. */
+export function ContextGauge({ thread, context }: { thread: ChatThread; context: Context }) {
   const filling = isFilling(context)
-  const title = contextTitle(false)
+  const title = contextTitle
   return (
     <div className="flex w-full flex-col gap-1.5" role="group" aria-label={title}>
       <div className="flex items-baseline gap-2">
         <span className="flex-1">{title}</span>
-        <span className={cn('text-[13px] tabular-nums', filling ? 'text-needs-you-ink' : 'text-secondary-ink')}>{contextRowValue(context, false)}</span>
+        <span className={cn('text-[13px] tabular-nums', filling ? 'text-needs-you-ink' : 'text-secondary-ink')}>{contextRowValue(context)}</span>
       </div>
       <ContextBar context={context} compressing={thread.isCompressing} label={title} />
       {thread.isCompressing ? (
@@ -94,18 +83,13 @@ export function PlainContextGauge({ thread, context }: { thread: ChatThread; con
   )
 }
 
-/**
- * The chat's context with room for it, the phone's page: how much is used of the model's window,
- * the totals so far, and Compress Chat with what it does. The Simple view: how full it is, and Make Room.
- */
+/** The phone's page: how full it is, and Make Room. */
 export function ContextPage({ thread }: { thread: ChatThread | null }) {
-  const advanced = useChatPreferences().advancedView
   useEffect(() => {
     void thread?.loadUsage()
   }, [thread])
-  const usage = thread?.usage ?? null
-  const context = usage?.context ?? null
-  if (!thread || !usage || !context) {
+  const context = thread?.usage?.context ?? null
+  if (!thread || !context) {
     return (
       <ProfileForm>
         <ProfileSection>
@@ -115,43 +99,19 @@ export function ContextPage({ thread }: { thread: ChatThread | null }) {
     )
   }
   const filling = isFilling(context)
-  const model = thread.model ? modelName(thread.model.name) : null
   return (
     <ProfileForm>
       <ProfileSection>
         <div className="flex flex-col gap-2.5 px-3.5 py-3.5">
-          {advanced ? (
-            <p className="flex items-baseline gap-1.5">
-              <span className="text-[30px] font-bold text-ink tabular-nums">
-                {approx(context)}
-                {tokens(context.used)}
-              </span>
-              <span className="text-[14px] text-secondary-ink">of {tokens(context.max)} tokens</span>
-            </p>
-          ) : (
-            <p className="text-[30px] font-bold text-ink tabular-nums">{contextRowValue(context, false)}</p>
-          )}
-          <ContextBar context={context} compressing={thread.isCompressing} label={contextTitle(advanced)} />
-          {advanced && (
-            <p className={cn('text-[13px]', filling ? 'text-needs-you-ink' : 'text-secondary-ink')}>
-              {model ? `${approx(context)}${context.percent}% of ${model}’s window` : contextRowValue(context, false)}
-            </p>
-          )}
+          <p className="text-[30px] font-bold text-ink tabular-nums">{contextRowValue(context)}</p>
+          <ContextBar context={context} compressing={thread.isCompressing} label={contextTitle} />
         </div>
       </ProfileSection>
-      {advanced && (
-        <ProfileSection title="This Chat So Far">
-          <Total label="Sent to the model" value={tokens(usage.input)} />
-          <Total label="Written by the model" value={tokens(usage.output)} />
-          <Total label="Calls" value={usage.calls.toLocaleString()} />
-          {usage.compressions > 0 && <Total label="Compressed" value={usage.compressions === 1 ? '1 time' : `${usage.compressions} times`} />}
-        </ProfileSection>
-      )}
-      <ProfileSection footer={compressFooter({ advanced, filling, canCompress: thread.canCompress, isCompressing: thread.isCompressing, canSend: thread.canSend })}>
+      <ProfileSection footer={compressFooter({ filling, canCompress: thread.canCompress, isCompressing: thread.isCompressing, canSend: thread.canSend })}>
         {thread.isCompressing ? (
           <p className="flex min-h-11 items-center gap-2.5 px-3.5 text-[14px] text-secondary-ink" role="status">
             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            {advanced ? 'Summarising older messages…' : 'Making room…'}
+            Making room…
           </p>
         ) : (
           <Button
@@ -161,20 +121,11 @@ export function ContextPage({ thread }: { thread: ChatThread | null }) {
             disabled={!thread.canCompress}
             onClick={() => void thread.compress()}
           >
-            {advanced ? 'Compress Chat' : 'Make Room'}
+            Make Room
           </Button>
         )}
       </ProfileSection>
     </ProfileForm>
-  )
-}
-
-function Total({ label, value }: { label: string; value: string }) {
-  return (
-    <ProfileRow className="justify-between tabular-nums">
-      <span>{label}</span>
-      <span className="text-secondary-ink">{value}</span>
-    </ProfileRow>
   )
 }
 
@@ -185,9 +136,7 @@ function ContextOfBot({ contactId }: { contactId: string }) {
 // The phone's Context row opens this; it has no row of its own.
 registerProfilePage({
   id: 'context',
-  get title() {
-    return contextTitle(chatPreferences.advancedView)
-  },
+  title: contextTitle,
   icon: LoaderCircle,
   hidden: true,
   render: ({ contact }) => <ContextOfBot contactId={contact.id} />

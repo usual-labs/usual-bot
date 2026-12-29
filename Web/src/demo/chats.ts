@@ -180,19 +180,6 @@ function showWork(model: GatewayModel, context: DemoContext) {
     }
   ]
 
-  // Forge builds the docs-search index on one branch while a helper writes the fallback's test in a
-  // worktree of its own, so the Advanced view shows "2 branches" above the message box.
-  const docsRepo = '/home/hermes/code/docs-site'
-  forge.branches = [
-    { path: docsRepo, branch: 'feat/search-index', repo: docsRepo, workers: [{}] },
-    {
-      path: docsRepo + '/.worktrees/search-fallback',
-      branch: 'test/search-fallback',
-      repo: docsRepo,
-      workers: [{ subagentId: 'demo-fallback', goal: 'Write a test for the search fallback' }]
-    }
-  ]
-
   const ops = thread('ops')
   const opsHistory = [
     ...dated(opsChat, ago(6 * 60 + 4), ago(6 * 60)),
@@ -303,8 +290,6 @@ function showWork(model: GatewayModel, context: DemoContext) {
     chat.model = { name: id === 'forge' ? 'claude-opus-5-5' : 'claude-sonnet-5-5', provider: 'anthropic', reasoning: 'medium' }
     chat.modelProviders = demoProviders(now).map((provider) => ({ ...provider, withoutReasoning: provider.slug === 'openrouter' ? ['deepseek/deepseek-v4'] : [] }))
     chat.usage ??= usage(76_000, 38, 412_000, 31_500, 46)
-    // Ops, busy all morning, has its prompt cached; the others have gone cold.
-    chat.promptCache = { warmUntil: id === 'ops' ? now + 42 * 60_000 : now - 600_000 }
     // Already "alerted", so answering one card doesn't notify about the rest.
     for (const prompt of [...chat.approvals, ...chat.questions, ...chat.secrets, ...chat.vaultPrompts]) chat.announcedRequests.add(prompt.id)
     chat.update()

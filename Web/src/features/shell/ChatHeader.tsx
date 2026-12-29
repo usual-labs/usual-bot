@@ -14,7 +14,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { linkNote } from '@/gateway/linkStatus'
 import { alertMenuEntries } from '@/features/notifications/ChatAlertsControls'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { botActionEntries, useBotActions } from '@/features/shell/botActions'
 import { withShortcut } from '@/features/shell/keyboard'
 import { useDelayedNote } from '@/features/shell/LinkNotes'
@@ -35,9 +34,8 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
   const navigation = useShellNavigation()
   const isBot = contact.kind === 'agent'
   const thread = useThread(isBot ? contact.id : null)
-  const { advancedView } = useChatPreferences()
   const note = useDelayedNote(linkNote(gateway.linkState, thread?.isCatchingUp ?? false))
-  const line = nameLineFor({ contact, members: members.length, thread, note, advanced: advancedView, phone: shell.isPhone })
+  const line = nameLineFor({ contact, members: members.length, thread, note, phone: shell.isPhone })
   const name = { contact, members, line, onClick: () => navigation.toggleDetails(), hint: isBot ? 'Shows routines and details' : 'Shows who’s in the room' }
 
   if (shell.isPhone) {

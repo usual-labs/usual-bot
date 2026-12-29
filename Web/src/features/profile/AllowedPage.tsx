@@ -17,7 +17,7 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import { registerProfilePage, type ProfilePageProps } from '@/features/profile/extensions'
-import { ProfileFailure, ProfileForm, ProfileLoading, ProfileNote, ProfileRow, ProfileSection } from '@/features/profile/ProfileParts'
+import { ProfileFailure, ProfileForm, ProfileLoading, ProfileNote, ProfileSection } from '@/features/profile/ProfileParts'
 import { type AllowRule, gatewayAllowLists, isGlob, ruleCovers } from '@/model/chat/alwaysAllowList'
 import { useModel } from '@/model/observable'
 import { useThread } from '@/model/react'
@@ -54,13 +54,6 @@ export function AllowedPage({ gateway, contact }: ProfilePageProps) {
               <span className="text-[12.5px] text-secondary-ink">And commands like it</span>
             </div>
           ))}
-          {thread.allowedInChat.length > 0 && thread.hidesAllowedLine && (
-            <ProfileRow>
-              <button type="button" onClick={() => thread.showAllowedLine()} className="cursor-pointer text-[14px] text-ink outline-none hover:opacity-80 focus-visible:underline">
-                Show Above the Message Box
-              </button>
-            </ProfileRow>
-          )}
         </ProfileSection>
       )}
       <ProfileSection

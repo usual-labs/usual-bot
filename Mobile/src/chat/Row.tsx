@@ -18,7 +18,7 @@ import { inkOf, useTheme } from '../theme'
 import { Bubble, IsMember, sideRoom } from './Bubble'
 import { Said, Titled, wordsOf, Yours } from './Bubbles'
 import { GoingRow } from './GoingRow'
-import { Code, Exchange, Fold, Line, Progress, Report, Took, Working } from './Lines'
+import { Code, Exchange, Fold, Line, Report, Took, Working } from './Lines'
 import { usePlace } from './place'
 import { Reply } from './Reply'
 import { type Author, type ChatRow, type ItemRow, sameRow } from './rows'
@@ -36,7 +36,7 @@ export const Row = memo(
         return (
           <Dated row={row} joins={row.joinsAbove}>
             <Item row={row} />
-            {row.time && <Took time={row.time} />}
+            {row.time && <Took time={row.time} afterWork={row.afterWork} />}
           </Dated>
         )
       case 'exchange':
@@ -45,8 +45,6 @@ export const Row = memo(
             <TalkRow row={row} />
           </Dated>
         )
-      case 'live':
-        return <Live row={row} />
       case 'unsent':
         return <Unsent {...row} />
       case 'failure':
@@ -132,7 +130,7 @@ function Item({ row }: { row: ItemRow }) {
         </Said>
       )
     default:
-      return <Line content={content} working={row.working ?? null} />
+      return <Line content={content} />
   }
 }
 
@@ -228,15 +226,6 @@ function TalkRow({ row }: { row: Extract<ChatRow, { kind: 'exchange' }> }) {
   const { contact, marks } = usePlace()
   const isFound = useSyncExternalStore(marks.subscribe, () => row.items.some((item) => item.id === marks.last))
   return <Exchange exchange={row.exchange} items={row.items} isRunning={row.isRunning} contact={contact} isFound={isFound} />
-}
-
-function Live({ row: { todos, helpers } }: { row: Extract<ChatRow, { kind: 'live' }> }) {
-  const { thread } = usePlace()
-  return (
-    <View style={styles.row}>
-      <Progress todos={todos} helpers={helpers} thread={thread} />
-    </View>
-  )
 }
 
 /** Yours, still on this phone: what holds it up, and what to do about it. */

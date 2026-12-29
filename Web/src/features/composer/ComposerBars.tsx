@@ -25,10 +25,8 @@ const phoneRank: Record<string, number> = {
   backgroundTasks: 5,
   goal: 6,
   processes: 7,
-  branches: 8,
-  sideQuestions: 9,
-  planLimit: 10,
-  allowed: 11
+  sideQuestions: 8,
+  planLimit: 9
 }
 
 const wideRank: Record<string, number> = {
@@ -37,13 +35,10 @@ const wideRank: Record<string, number> = {
   planLimit: 2,
   goal: 3,
   backgroundTasks: 4,
-  processes: 5,
-  branches: 6,
-  sideQuestions: 7,
-  sideQuestionAnswered: 7,
-  queue: 8,
-  stopFailed: 9,
-  allowed: 10
+  sideQuestions: 5,
+  sideQuestionAnswered: 5,
+  queue: 6,
+  stopFailed: 7
 }
 
 export interface ComposerBar {
