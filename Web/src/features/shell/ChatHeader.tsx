@@ -87,9 +87,9 @@ function FloatingHeader({ gateway, contact, own = false, children }: { gateway: 
   return (
     // The strip moves the window, so what shows beside the pills can't be clicked.
     <header className={cn('desktop-drag absolute inset-x-0 top-0 z-20 h-(--chat-top) px-5 pt-(--chat-header-gap)', own && 'own-window-header')}>
-      <div className={cn('chat-header-column flex h-[52px] items-center justify-between', split ? 'gap-2' : cn('gap-3 rounded-full pr-2 pl-2.5', floats))}>
-        {/* As wide as the longest usual line, so it keeps its size as the line under the name changes. */}
-        {split ? <div className={cn('flex h-full w-fit items-center rounded-full pr-4 pl-2.5', contact.kind === 'agent' ? 'min-w-[min(256px,100%-160px)]' : 'min-w-0', floats)}>{children}</div> : children}
+      <div className={cn('chat-header-column flex h-[52px] items-center justify-between', split ? 'gap-2' : cn('gap-3 rounded-full pr-2', floats))}>
+        {/* As wide as the longest usual line, so it keeps its size as the line under the name changes. The name fills it, so all of it can be pressed. */}
+        {split ? <div className={cn('flex h-full w-fit rounded-full *:w-full', contact.kind === 'agent' ? 'min-w-[min(256px,100%-160px)]' : 'min-w-0', floats)}>{children}</div> : children}
         {contact.kind === 'agent' && (
           <div className={cn('flex shrink-0 items-center', split ? 'gap-2' : 'gap-0.5')}>
             <HeaderButtons gateway={gateway} contact={contact} split={split} />
@@ -102,7 +102,7 @@ function FloatingHeader({ gateway, contact, own = false, children }: { gateway: 
 
 function HeaderButtons({ gateway, contact, split }: { gateway: GatewayModel; contact: Contact; split: boolean }) {
   const actions = useBotActions(gateway, contact)
-  return actions.filter(inHeader).map((action) => <LiveButton key={action.id} action={action} size={split ? 44 : 36} look={split ? 'round' : 'plain'} className={split ? 'border border-border' : 'text-ink'} />)
+  return actions.filter(inHeader).map((action) => <LiveButton key={action.id} action={action} size={split ? 44 : 36} look={split ? 'round' : 'plain'} className={split ? 'border border-border hover:bg-[color-mix(in_srgb,var(--ink)_6%,var(--floating))]' : 'text-ink hover:bg-ink/6'} />)
 }
 
 const inHeader = ({ id }: BotAction) => id === 'call' || id === 'computer' || id === 'browser'
@@ -181,7 +181,7 @@ export function NamePill({
       aria-description={hint}
       className={cn(
         'flex min-w-0 cursor-pointer items-center gap-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        phone ? 'h-11 max-w-full rounded-full bg-floating pr-[18px] pl-1.5 shadow-float hover:bg-selection' : 'h-11 rounded-full pr-2'
+        phone ? 'h-11 max-w-full rounded-full bg-floating pr-[18px] pl-1.5 shadow-float hover:bg-selection' : 'h-full rounded-full pr-4 pl-2.5 hover:bg-ink/6 data-[state=open]:bg-ink/6'
       )}
     >
       <ContactAvatar contact={quiet ? { ...contact, activity: 'idle' } : contact} members={members} size={32} />
