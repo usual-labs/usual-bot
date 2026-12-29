@@ -5,7 +5,7 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readF
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
-import { asked, cardWords, developerIDs, settingsIn } from './release.mjs'
+import { asked, cardWords, developerIDs, nativeIn, nativeNote, settingsIn, whyTestFlight } from './release.mjs'
 
 const made = []
 after(() => made.forEach((path) => rmSync(path, { recursive: true, force: true })))
@@ -19,7 +19,7 @@ const sha1 = 'A'.repeat(40)
 const certificate = `  1) ${'B'.repeat(40)} "Apple Development: Someone (AAAAAAAAAA)"\n  2) ${sha1} "Developer ID Application: Example (ABCDE12345)"\n     2 valid identities found\n`
 const settings = { DEVELOPMENT_TEAM: 'ABCDE12345', USUALBOT_DESKTOP_NOTARY: 'usual-bot', CLOUDFLARE_ACCOUNT_ID: '0123' }
 
-/** Somewhere to release from. `log` is what the faked programs were asked, `done` what GitHub keeps as statuses. */
+/** Somewhere to release from. `log` is what the faked programs were asked, `done` what GitHub keeps as statuses: commit, app and note. */
 function place() {
   const [root, origin, programs, home] = ['release', 'origin', 'programs', 'home'].map(folder)
   const [log, done] = [join(home, 'log'), join(home, 'done')]
@@ -35,19 +35,22 @@ function place() {
 
   fake('gh', `echo "gh $*" >> '${log}'
 case "$*" in
-  *"/status --jq"*) cat '${done}' ;;
+  *"/status --jq"*) commit=\${2%/status}; grep "^\${commit##*/}	" '${done}' | cut -f2- || true ;;
   "workflow run"*) [ -z "$REVIEW_SAYS_NO" ] || exit 1 ;;
-  *"/statuses/"*) for arg; do case "$arg" in context=*) echo "\${arg#context=}" >> '${done}' ;; esac; done ;;
+  *"/statuses/"*) for arg; do case "$arg" in context=*) app=\${arg#context=} ;; description=*) note=\${arg#description=} ;; esac; done; printf '%s\t%s\t%s\n' "\${2##*/}" "$app" "$note" >> '${done}' ;;
 esac`)
   fake('security', `cat <<'LIST'\n${certificate}LIST`)
   fake('xcrun', `echo "xcrun $*" >> '${log}'`)
   fake('npx', `echo "npx $*" >> '${log}'`)
-  fake('pnpm', ':')
+  // Expo's fingerprint: what's in the one file that stands for everything native.
+  fake('pnpm', `case "$*" in *runtimeversion:resolve*) echo "{\\"runtimeVersion\\":\\"$(cat native.txt)\\"}" ;; esac`)
   const said = (name) => `import { appendFileSync } from 'node:fs'\nimport { releaseNumbers } from '../../scripts/release-numbers.mjs'\nappendFileSync('${log}', ['${name}', releaseNumbers().version, process.env.USUALBOT_DESKTOP_SIGN, ...process.argv.slice(2)].join(' ') + '\\n')\n`
   for (const name of ['package', 'disk-image', 'publish-update']) write(`Desktop/scripts/${name}.mjs`, said(name))
+  for (const name of ['pages', 'publish']) write(`Mobile/scripts/${name}.mjs`, said(name))
+  write('Mobile/native.txt', 'aaaa1111')
   write('Web/package.json', '{}')
   write('Services/updates/wrangler.toml', '')
-  write('scripts/testflight.sh', `#!/bin/sh\necho "testflight $(git tag --points-at HEAD | tr '\\n' ' ')" >> '${log}'\n[ -z "$APPLE_SAYS_NO" ]\n`)
+  write('scripts/testflight.sh', `#!/bin/sh\necho "testflight $(git tag --points-at HEAD | tr '\\n' ' ')" >> '${log}'\nmkdir -p build/TestFlight && cp Mobile/native.txt build/TestFlight/native\n[ -z "$APPLE_SAYS_NO" ]\n`)
   write('scripts/changelog.sh', '#!/bin/sh\necho "New in this build:"; echo "• Faster chat list."; echo "• Calls end when you hang up."\n')
   write('scripts/version.sh', '#!/bin/sh\necho 0.24.0\n')
   for (const name of ['release.mjs', 'release-numbers.mjs', 'turn.sh']) copyFileSync(new URL(name, import.meta.url), join(root, 'scripts', name))
@@ -64,15 +67,24 @@ esac`)
   git('add', '-A')
   git('commit', '-qm', 'More')
   git('push', '-q', 'origin', 'main', 'v0.15.9')
+  mkdirSync(join(home, '.config', 'usual-bot'), { recursive: true })
+  writeFileSync(join(home, '.config', 'usual-bot', 'app-updates-key.pem'), '')
+  /** Something merged, that the next release takes. */
+  const merge = (path, text) => {
+    write(path, text)
+    git('add', '-A')
+    git('commit', '-qm', `Change ${path}`)
+    git('push', '-q', 'origin', 'main')
+  }
   const run = (args = [], env = settings) => {
     const { status, stdout, stderr } = spawnSync(process.execPath, ['scripts/release.mjs', ...args], { cwd: root, encoding: 'utf8', env: { PATH: `${programs}:${process.env.PATH}`, HOME: home, CI: '1', ...gitEnv, ...env } })
     return { status, said: stdout + stderr }
   }
   const asks = () => readFileSync(log, 'utf8').split('\n').filter(Boolean)
-  return { root, home, origin, git, write, fake, run, asks }
+  return { root, home, git, write, fake, merge, run, asks }
 }
 
-const programsRun = (asks) => asks.flatMap((line) => /^(testflight|package|disk-image|publish-update) /.exec(line)?.[1] ?? [])
+const programsRun = (asks) => asks.flatMap((line) => /^(testflight|publish|package|disk-image|publish-update) /.exec(line)?.[1] ?? [])
 
 test('a release is one number for both apps, from main and not from what’s in the checkout', () => {
   const { root, git, write, run, asks } = place()
@@ -96,6 +108,68 @@ test('a release is one number for both apps, from main and not from what’s in 
   assert.equal(again.status, 0)
   assert.match(again.said, /iPhone: \w{8} is out already\.\nMac: \w{8} is out already\./)
   assert.equal(programsRun(asks()).length, 4)
+})
+
+test('the iPhone gets a quick update until something native changes', () => {
+  const { git, merge, run, asks } = place()
+  // Which one is next is version.sh's to say: here the newest tag's next patch.
+  merge('scripts/version.sh', `#!/bin/sh\ngit describe --tags --abbrev=0 --match 'v0.24.*' 2> /dev/null | awk -F. '{ print "0.24." $3 + 1; f = 1 } END { if (!f) print "0.24.0" }'\n`)
+  assert.match(run(['iphone']).said, /iPhone: a TestFlight build, as GitHub doesn’t know which build people have\./)
+
+  merge('app.txt', 'a new screen\n')
+  assert.match(run(['--check']).said, /iPhone: a quick update, within minutes\. Nothing native changed\./)
+  const quick = run(['iphone'])
+  assert.match(quick.said, /iPhone: Usual Bot 0\.24\.1 \(\d{12}\) is out, as a quick update\./)
+  const built = git('rev-parse', 'v0.24.0^{commit}')
+  assert.match(asks().find((line) => line.startsWith('publish ')), new RegExp(`^publish 0\\.24\\.1 .*--words=Faster chat list\\. Calls end when you hang up\\. --installed=${built}$`))
+
+  merge('app.txt', 'another\n')
+  assert.match(run(['iphone', '--testflight']).said, /iPhone: a TestFlight build, as you asked\.[\s\S]*0\.24\.2 \(\d{12}\) is out\./)
+  merge('app.txt', 'and another\n')
+  assert.equal(run(['iphone']).status, 0)
+  merge('Mobile/native.txt', 'bbbb2222')
+  assert.match(run(['iphone']).said, /iPhone: a TestFlight build, as something native changed since the last one\./)
+  assert.deepEqual(programsRun(asks()), ['testflight', 'publish', 'testflight', 'publish', 'testflight'])
+  // Only what Apple has to look at.
+  assert.equal(asks().filter((line) => line.includes('beta-review.yml')).length, 3)
+
+  // Whichever release you ask, GitHub says which build it runs in.
+  const builds = [...asks().join('\n').matchAll(/description=Usual Bot (\S+) \((\d{12})\), native (\w+) from (\d{12})/g)]
+  assert.deepEqual(builds.map(([, version, , native]) => [version, native]), [['0.24.0', 'aaaa1111'], ['0.24.1', 'aaaa1111'], ['0.24.2', 'aaaa1111'], ['0.24.3', 'aaaa1111'], ['0.24.4', 'bbbb2222']])
+  assert.deepEqual([builds[1][4], builds[3][4]], [builds[0][2], builds[2][2]])
+  assert.equal(git('worktree', 'list').split('\n').length, 1)
+})
+
+test('without the key that signs quick updates nothing is numbered, and TestFlight still works', () => {
+  const { home, merge, git, run } = place()
+  assert.equal(run(['iphone']).status, 0)
+  merge('app.txt', 'two\n')
+  rmSync(join(home, '.config', 'usual-bot', 'app-updates-key.pem'))
+  const { status, said } = run(['iphone'], { DEVELOPMENT_TEAM: 'ABCDE12345' })
+  assert.equal(status, 1)
+  assert.match(said, /- The key that signs quick updates, at .*With --testflight it isn’t needed\.\n- CLOUDFLARE_ACCOUNT_ID[\s\S]*Nothing was released/)
+  assert.equal(git('tag', '--list', 'v0.24.*'), 'v0.24.0')
+})
+
+test('an older release isn’t finished once a later one is out', () => {
+  const { merge, run, asks } = place()
+  merge('scripts/version.sh', `#!/bin/sh\ngit describe --tags --abbrev=0 --match 'v0.24.*' > /dev/null 2>&1 && echo 0.24.1 || echo 0.24.0\n`)
+  assert.equal(run(['iphone'], { ...settings, APPLE_SAYS_NO: '1' }).status, 1)
+  merge('app.txt', 'two\n')
+  assert.match(run(['iphone']).said, /0\.24\.1 \(\d{12}\) is out\./)
+  const { status, said } = run(['0.24.0', 'iphone'])
+  assert.equal(status, 0)
+  assert.match(said, /iPhone: a later version is out already\./)
+  assert.equal(programsRun(asks()).length, 2)
+})
+
+test('a TestFlight build is replaced well before it stops opening', () => {
+  const last = { native: 'aaaa1111', since: '202701021130' }
+  const on = (day) => whyTestFlight({ last, native: 'aaaa1111', now: Date.parse(day) })
+  assert.equal(on('2027-03-01'), null)
+  assert.match(on('2027-03-05'), /from 2027-01-02, and a build stops opening after 90 days/)
+  assert.deepEqual(nativeIn(`Usual Bot 0.24.0 (202701021130), ${nativeNote(last)}`), last)
+  assert.equal(nativeIn('Usual Bot 0.24.0 (202701021130)'), null)
 })
 
 test('a release that stopped halfway is finished with the same number, also once main has moved on', () => {
@@ -150,7 +224,6 @@ test('--check makes nothing', () => {
 
 test('a laptop keeps what it needs in a file, and the environment wins', () => {
   const { home, run } = place()
-  mkdirSync(join(home, '.config', 'usual-bot'), { recursive: true })
   const file = join(home, '.config', 'usual-bot', 'release.env')
   assert.equal(existsSync(file), false)
   for (const [name, value] of Object.entries(settings)) appendFileSync(file, `${name}="${value}"\n`)
@@ -159,7 +232,7 @@ test('a laptop keeps what it needs in a file, and the environment wins', () => {
 })
 
 test('the command line', () => {
-  assert.deepEqual(asked(['0.24.0', 'mac', '--words=Faster']), { version: '0.24.0', only: 'mac', isCheck: false, words: 'Faster' })
+  assert.deepEqual(asked(['0.24.0', 'mac', '--words=Faster']), { version: '0.24.0', only: 'mac', isCheck: false, isTestFlight: false, words: 'Faster' })
   for (const args of [['windows'], ['iphone', 'mac'], ['--word=x'], ['v0.24.0']]) assert.throws(() => asked(args), /Usage/)
   assert.equal(cardWords('Bug fixes and improvements'), 'Bug fixes and improvements')
   assert.deepEqual(developerIDs(certificate), [{ sha1, name: 'Developer ID Application: Example (ABCDE12345)' }])

@@ -1157,6 +1157,9 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   [iphone.md](iphone.md) (Updates) and [Releasing](../guides/releasing.md). The Mac app's updates come
   from `bot.usual.dev/mac`; the iPhone doesn't say when a newer TestFlight build is out, as only
   TestFlight installs one.
+- **An iPhone release is a quick update whenever nothing native changed,** new features too: the maintainer wants
+  TestFlight only when it's needed (decided 2026-12-29), and knows Apple asks for significant changes to a beta to go through its
+  review. A build stops opening after 90 days, so a release after 60 makes a new one.
 - **Every release has its own SemVer version, worked out from the merged pull requests; build numbers are
   the upload time.** The developer wanted the version to move and mean something, not one number for
   weeks (decided 2026-12-17). `scripts/version.sh`: an `### Added` entry since the last release makes
@@ -1181,8 +1184,8 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   joins the group when it's submitted, before review. Unverified: that `filter[betaGroups]` narrows
   `/v1/builds` as expected.
 - **One Worker for everything about newer versions** (`Services/updates`): the maintainer didn't want two
-  services to look after. The price: publishing one part deploys the others too, and only from the
-  computer that has `public/`, the screens that are live. The push relay stays apart: it holds other
+  services to look after. The price: publishing one part deploys the others too. Any developer's Mac can,
+  because it first gets what's live from the service itself. The push relay stays apart: it holds other
   people's push tokens, and nothing here needs them.
 
 ## Read state

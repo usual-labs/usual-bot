@@ -8,8 +8,9 @@ node scripts/release.mjs
 ```
 
 - **The Mac app** becomes a download on GitHub Releases, signed and checked by Apple. Every Mac that has the app then offers
-  it, and [usual.dev/bot](https://usual.dev/bot) points at it.
-- **The iPhone app** goes to TestFlight: the internal group at once, everyone else once Apple has looked at it.
+  it, and [usual.dev/bot](https://usual.dev/bot) goes to the newest one.
+- **The iPhone app** gets a **quick update** when nothing native changed: everyone has it within minutes, without TestFlight.
+  Otherwise it goes to TestFlight: the internal group at once, everyone else once Apple has looked at it.
 - **The plugin** is updated by the apps themselves.
 
 It takes everything merged to `main` since the last release, not your checkout, so many pull requests make one version and
@@ -41,17 +42,43 @@ your way.
 `node scripts/release.mjs 0.24.0 mac`. It does only what's missing, under the same number, on this Mac or another: what's done is
 kept on GitHub.
 
-## Between releases: new screens for the iPhone
+## Quick update or TestFlight
 
-`pnpm publish-update` in `Mobile/` sends new screens and logic to every iPhone within minutes, without TestFlight.
-It reaches only iPhones whose installed build has the same native parts; after a change to Swift, a native package or
-`app.json`, they need a release first. `pnpm publish-update --dry-run` sends nothing.
+The release decides, and `--check` says which and why. An iPhone gets a quick update as long as its TestFlight build has the same native
+parts: Swift, packages with native code, and `app.json`. It asks for TestFlight when one of those changed, and when the last build
+is 60 days old, because a build stops opening after 90. `--testflight` asks for one anyway.
+
+GitHub keeps which build people have, in the note on each release's `release/iphone` status.
+
+To send iPhones something without a release, `pnpm publish-update` in `Mobile/` makes a quick update of the checkout you're in,
+under the last release's number. `--dry-run` sends nothing.
 
 ## When a version is bad
 
-Open **[bot.usual.dev/versions](https://bot.usual.dev/versions)**, sign in, and stop it. The apps on it go back to
-the version before by themselves, the Mac after asking. Then fix it and release again: a stopped version
-is never replaced under the same number. [Services/updates](../../Services/updates/README.md) says how.
+**A Mac version, or a quick update to iPhones:** open **[bot.usual.dev/versions](https://bot.usual.dev/versions)**, sign in with your
+Cloudflare login, and press Stop. The apps on it go back to the version before by themselves, the Mac after asking.
+[Services/updates](../../Services/updates/README.md#stop-a-version) says how. For a Mac version, take it off the download page too, which goes to
+the latest release: `gh release edit v<the one before> --latest`.
+
+**An iPhone build from TestFlight:** that page can't stop it. In App Store Connect, open TestFlight, choose the build and
+press Expire Build, so nobody else installs it. Those who have it need the next one.
+
+Then fix it and release again: a stopped version is never replaced under the same number.
+
+## Who can do it
+
+There's no list of releasers, and nobody approves a release: each step asks for its own sign-in.
+
+| To | You need |
+|---|---|
+| Stop a version | To be a member of the Cloudflare account with the update service. Rights on GitHub don't count |
+| Release anything | To be an admin of this repository: only they can make a `v` tag |
+| Send a quick update to iPhones | Also that Cloudflare account, and the key that signs them |
+| Release the iPhone app on TestFlight | Also Admin or Account Holder in the Apple team |
+| Release the Mac app | Also a Developer ID certificate with its key, Apple's sign-in for its check, and that Cloudflare account |
+| Expire a TestFlight build | Account Holder, Admin or App Manager in the Apple team |
+
+Turn on two-factor sign-in for all three accounts: whoever gets into one can do what its row says.
 
 ## The number
 
@@ -80,11 +107,14 @@ On each Mac that releases:
      make one, at [developer.apple.com](https://developer.apple.com/account/resources/certificates/add), with **G2 Sub-CA** if it
      asks: the older authority ends on 1 February 2027. It lasts a year. An app signed with it keeps opening after that, but the next
      release needs a new one, of the same team, or Macs turn the update down. Keep a copy of it and its key somewhere safe.
+     Anybody else makes the request in Keychain Access, and the Account Holder uploads it and sends back the `.cer`, which isn't
+     secret. The first time it signs, macOS asks whether `codesign` may use the key: choose **Always Allow**.
    - Apple's sign-in for its check, saved once under a name:
      `xcrun notarytool store-credentials usual-bot`, with a team App Store Connect key or an app password.
    - Cloudflare: `npx wrangler@4 login`, with the account that has the update service.
-4. **For new screens:** the key that signs them, at `~/.config/usual-bot/app-updates-key.pem`. Every installed iPhone app
-   trusts only this key, so losing it means a new install for everyone. Keep a copy in a password manager.
+4. **For quick updates to iPhones:** the key that signs them, at `~/.config/usual-bot/app-updates-key.pem`, from a developer who has it. Share it
+   only through a password manager, which is also its backup: every installed iPhone app trusts only this key, so losing it means a
+   new install for everyone. Cloudflare too, as above. Any Mac with both can send one: it starts from what's live.
 5. **The settings,** in `~/.config/usual-bot/release.env`:
 
    ```sh

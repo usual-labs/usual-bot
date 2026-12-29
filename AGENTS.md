@@ -38,13 +38,13 @@ The likely defect is a change that works where you tested and is missing elsewhe
 
 | What changed | iPhone | Mac |
 |---|---|---|
-| Screens or the brain | Published to the installed app, no new install | The next Mac version |
+| Screens or the brain | A quick update to the installed app, without TestFlight | The next Mac version |
 | Swift, a native package, `app.json` | A new TestFlight build | The next Mac version |
 | The gateway plugin | The app updates it and restarts Hermes once no Bot is working | The same |
 
 The Mac app is a download from GitHub Releases, signed and checked by Apple, and updates itself. The iPhone app is on TestFlight. A bad version of either can be stopped at `bot.usual.dev/versions`, and the apps on it go back.
 
-**Releases are made from a laptop, by a developer with write access, or by their agent when they ask.** GitHub makes none, and nothing releases on a schedule. `scripts/release.mjs` takes everything merged since the last one: [Releasing](docs/guides/releasing.md).
+**Releases are made from a laptop, by a developer with write access, or by their agent when they ask.** GitHub makes none, and nothing releases on a schedule. `scripts/release.mjs` takes everything merged since the last one, and sends the iPhone a quick update or a TestFlight build, whichever it needs: [Releasing](docs/guides/releasing.md).
 
 ## Versions
 
