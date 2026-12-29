@@ -583,6 +583,11 @@ read at Hermes `2bd378ed1b`. Both apps draw it with the same page (`Web/shared/w
   for Bots and gives the message no author field, so both sides go by its wording. The developer
   chose folding over upstream changes (November 2026). Rooms are untouched: Hermes delivers these
   only into Bot Chats.
+  - **Time ends one that nothing shown ends** (`ExchangeEnd`). A turn Hermes starts with a hidden prompt, such as a
+    reminder's, reaches the app as the reply alone, and the history has no turn IDs. So a second reply more than a
+    minute after the first, with no tool between, or anything more than half an hour after a reply or the other Bot's
+    message, is for you. A longer pause while tools run ends nothing. Left folded: a reminder that used a tool within
+    that half hour, and one after an exchange that ended in a tool and silence.
 - **A message sent on another device shows as its turn starts.** `message.start` doesn't carry the
   prompt, but the gateway's list of what runs and waits does, without its pictures; the stored row
   replaces it when the turn ends (Hermes stores the turn before `message.complete`, and its Desktop

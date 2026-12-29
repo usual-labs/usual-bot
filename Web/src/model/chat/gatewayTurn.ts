@@ -2,11 +2,11 @@
  * Turns Hermes starts itself. It stores them as user messages so the model reads them, and marks
  * them with a display kind, but nobody typed them.
  */
-import { field, int, rows, str } from '@/gateway/json'
-import { parseBotAnswers } from '@/model/chat/botTalk'
+import { field, int, nonBlank, rows, str } from '@/gateway/json'
+import { ExchangeEnd, parseBotAnswers } from '@/model/chat/botTalk'
 import { outcomeOfFirstLine, parseProcessReport, processOutcomeTitle, processOutcomeTitles } from '@/model/chat/resultReports'
 import { isSilenceMarker } from '@/model/chat/silence'
-import type { Content, HistoryMessage } from '@/model/chat/transcriptItem'
+import { type Content, historyDate, type HistoryMessage } from '@/model/chat/transcriptItem'
 import { isPluginModelLine, pluginCardKind, pluginCardPreview, pluginInLine, storedPluginCard } from '@/model/chat/pluginCard'
 
 export const processPrefix = '[IMPORTANT: Background process '
@@ -257,7 +257,7 @@ export function repliesToYou(history: HistoryMessage[]): HistoryMessage[] {
  */
 export function news(history: HistoryMessage[]): HistoryMessage[] {
   const found: HistoryMessage[] = []
-  let forABot = false
+  let forABot: ExchangeEnd | null = null
   // A routine's output, until the Bot replies to it.
   let unanswered: HistoryMessage | null = null
   for (const message of history) {
@@ -266,9 +266,13 @@ export function news(history: HistoryMessage[]): HistoryMessage[] {
       const text = message.text ?? ''
       const body = withoutFooter(text)
       const delivered = isDelivered(message.displayKind, text, body)
-      forABot = delivered && botMessage(body) !== null
+      forABot = delivered && botMessage(body) !== null ? new ExchangeEnd(historyDate(message)) : null
       unanswered = delivered && routineResult(body) !== null ? message : null
-    } else if (message.role === 'assistant' && !forABot && !isSilenceMarker(message.text ?? '')) {
+    } else if (message.role === 'tool') {
+      if (forABot?.isPast('work', historyDate(message))) forABot = null
+    } else if (message.role === 'assistant' && !isSilenceMarker(message.text ?? '')) {
+      if (nonBlank(message.text) !== undefined && forABot?.isPast('reply', historyDate(message))) forABot = null
+      if (forABot) continue
       found.push(message)
       unanswered = null
     }
