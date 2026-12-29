@@ -44,12 +44,12 @@ describe('the name over a chat', () => {
     expect(line()).toMatch(/^\d Bots$/)
   })
 
-  it('has what you can do with the Bot in its menu, and its computer, browser and a call beside it', async () => {
+  it('has what you can do with the Bot in its menu, and a call beside it', async () => {
     const page = await openPage('/g/{gateway}/c/forge')
-    expect([...document.querySelectorAll('header button')].map(nameOf).slice(1)).toEqual(['Forge’s Computer', 'Forge’s Browser', 'Voice Call'])
+    expect([...document.querySelectorAll('header button')].map(nameOf).slice(1)).toEqual(['Voice Call'])
     await page.menu(name())
     const items = menuItems()
-    expect(items.slice(0, 2)).toEqual(['Voice Call', 'Find in Chat'])
+    expect(items.slice(0, 4)).toEqual(['Voice Call', 'Find in Chat', 'Forge’s Computer', 'Forge’s Browser'])
     expect(items).toEqual(expect.arrayContaining(['Notifications', 'What You’ve Allowed', 'Open in New Window', 'Copy Link', 'Export Chat']))
     expect(items.some((item) => item.endsWith('…'))).toBe(false)
   })
@@ -83,13 +83,9 @@ describe('the name over a chat', () => {
     expect(findField()).not.toBeNull()
   })
 
-  it('puts a call and Find at the top of the profile, and leaves the computer and browser to the header', async () => {
+  it('puts the same actions at the top of the profile', async () => {
     const page = await openPage('/g/{gateway}/c/forge/profile')
-    expect(page.has('Find in Chat')).toBe(true)
-    const named = (label: string) => [...document.querySelectorAll('button')].filter((button) => nameOf(button) === label).length
-    expect(named('Voice Call')).toBe(2)
-    expect(named('Forge’s Computer')).toBe(1)
-    expect(named('Forge’s Browser')).toBe(1)
+    for (const label of ['Voice Call', 'Find in Chat', 'Forge’s Computer', 'Forge’s Browser']) expect(page.has(label)).toBe(true)
     expect(page.text()).toContain('Notify Me')
   })
 })
@@ -97,7 +93,7 @@ describe('the name over a chat', () => {
 describe('a computer or browser that isn’t set up', () => {
   for (const machine of ['computer', 'browser'] as const) {
     it(`puts a question about the ${machine} in the Bot’s own box, once, after what’s typed`, async () => {
-      const page = await openPage('/g/{gateway}/c/scribe')
+      const page = await openPage('/g/{gateway}/c/scribe/profile')
       await page.type('Morning')
       const name = machine === 'computer' ? 'Scribe’s Computer' : 'Scribe’s Browser'
       await page.press(name)
@@ -105,7 +101,7 @@ describe('a computer or browser that isn’t set up', () => {
       await page.press(name)
       await page.settle(50)
       expect(page.box().value).toBe(`Morning\n\n${setUpMessage(machine)}`)
-      expect(window.location.pathname).toMatch(/\/c\/scribe$/)
+      expect(window.location.pathname).toMatch(/\/c\/scribe\/profile$/)
     })
   }
 

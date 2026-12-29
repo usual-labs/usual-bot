@@ -1916,11 +1916,12 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 
 - **Each Bot sets up its own, from its own chat** (the developer's call, December 2026). Before, Settings and
   Needs You asked the main Bot to do it for the others.
-- **Over a chat: the name in one pill, and the computer, the browser and a call in one each,** the same on both
-  apps. One pill around them all was built and tried beside it, and lost. The words pass clear behind them:
+- **Over a chat: the name in one pill and a call in another,** the same on both apps. The computer and the
+  browser are in the profile: beside the call they were tried and taken out. One pill around it all was built and
+  tried too, and lost. The words pass clear behind them:
   a solid fade there read as a bar.
 - **The iPhone's chat has no ⋯.** Copy Link and Export Chat are in the ⋯ of the page the name opens. The
-  computer and the browser are over the chat and not in the profile too, and a call isn’t in the box. Holding the name opens Find on both apps.
+  empty box has no call button beside the one over the chat. Holding the name opens Find on both apps.
 - **Computer and Browser always show, and look the same set up or not.** Paler ones were turned down: nobody
   could work out what they meant. A press on one that isn't set up puts a message in that Bot's box
   (`setUpAsk.ts`), for someone who has never heard of it: the Bot explains first.

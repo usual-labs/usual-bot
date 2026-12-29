@@ -1,4 +1,4 @@
-/** A chat's or a room's top: who it's with and how the connection is, and for a Bot what you can watch and a call. */
+/** A chat's or a room's top: who it's with and how the connection is, and for a Bot a call. */
 import * as Haptics from 'expo-haptics'
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
@@ -17,11 +17,11 @@ import { calls } from '../call/current'
 import { ContactAvatar, WorkingDot } from '../kit/Avatar'
 import { openProfile } from '../profile/BotProfile'
 import { openRoomDetails } from '../rooms/RoomDetails'
-import { HeaderButton, headerButton, PillGlass, useBotScreens } from '../screen/ways'
+import { HeaderButton, headerButton, PillGlass } from '../kit/HeaderButton'
 import { useTheme } from '../theme'
 
 /**
- * The whole bar after Back, as its title. The buttons aren't items at the bar's end: iOS scrolls the chat to its
+ * The whole bar after Back, as its title. The call isn't an item at the bar's end: iOS scrolls the chat to its
  * top on a tap there that isn't on a button of its own, as on the clock.
  */
 export function ChatTop({ gateway, contact, thread }: { gateway: GatewayModel; contact: Contact; thread: ChatThread | null }) {
@@ -33,8 +33,8 @@ export function ChatTop({ gateway, contact, thread }: { gateway: GatewayModel; c
     // As wide as there's room for, with the name at its start: one as wide as its words was centred,
     // and moved as they changed.
     <View style={[styles.top, { width: whole }]}>
-      <ChatName gateway={gateway} contact={contact} thread={thread} room={isBot ? Math.max(whole - 3 * (headerButton.size + headerButton.gap), 0) : whole} />
-      {isBot && <ChatButtons gateway={gateway} contact={contact} />}
+      <ChatName gateway={gateway} contact={contact} thread={thread} room={isBot ? Math.max(whole - (headerButton.size + headerButton.gap), 0) : whole} />
+      {isBot && <CallButton gateway={gateway} contact={contact} />}
     </View>
   )
 }
@@ -107,21 +107,13 @@ function Mark({ kind }: { kind: StatusMark }) {
 
 const openDetails = (gateway: GatewayModel, contact: Contact) => (contact.kind === 'agent' ? openProfile(gateway, contact.id) : openRoomDetails(gateway, contact.id))
 
-/** A Bot's computer, its browser and a call. A room has none, and all else about a chat is on its page. */
-function ChatButtons({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
+/** A call with the Bot, or its end. A room has none. */
+function CallButton({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
   const theme = useTheme()
   const thread = useThread(contact.id)
   const isOnCall = useModel(calls).isWith(gateway.id, contact.id)
-  const screens = useBotScreens(gateway, contact)
-  if (!screens) return null
-  const { id, name } = contact
-  return (
-    <View style={styles.buttons}>
-      <HeaderButton symbol="display" label={`${name}’s Computer`} isInUse={screens.computer.isWorking} onPress={screens.computer.press} />
-      <HeaderButton symbol="globe" label={`${name}’s Browser`} isInUse={screens.browser.isWorking} onPress={screens.browser.press} />
-      {isOnCall ? <HeaderButton symbol="phone.down.fill" label="End Call" tone={theme.danger} onPress={() => calls.hangUp()} /> : <HeaderButton symbol="waveform" label="Voice Call" disabled={thread?.phase !== 'ready'} onPress={() => calls.start(gateway, id)} />}
-    </View>
-  )
+  if (isOnCall) return <HeaderButton symbol="phone.down.fill" label="End Call" tone={theme.danger} onPress={() => calls.hangUp()} />
+  return <HeaderButton symbol="waveform" label="Voice Call" disabled={thread?.phase !== 'ready'} onPress={() => calls.start(gateway, contact.id)} />
 }
 
 const styles = StyleSheet.create({
@@ -133,6 +125,5 @@ const styles = StyleSheet.create({
   note: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   mark: { width: 10, height: 14, alignItems: 'center', justifyContent: 'center' },
   busy: { transform: [{ scale: 0.5 }] },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  buttons: { flexDirection: 'row', alignItems: 'center', gap: headerButton.gap }
+  dot: { width: 6, height: 6, borderRadius: 3 }
 })

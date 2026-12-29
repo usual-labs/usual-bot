@@ -1,7 +1,5 @@
 /** The ways in to a Bot's computer and its browser. */
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import { useEffect } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
 import { askSetUp } from '@/features/screen/askSetUp'
 import type { AppModel } from '@/model/AppModel'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -14,8 +12,6 @@ import { type BotMachine, pressed } from '@/model/screen/setUpAsk'
 import { Tally } from '@/model/watch/watch'
 import { chatOnScreen, navigation, returnToChat } from '../navigation'
 import { base64Of } from '../phone/base64'
-import { Symbol } from '../Symbol'
-import { useTheme } from '../theme'
 import { openScreenSocket } from './screenPage'
 
 const hubs = new WeakMap<AppModel, MediaHub>()
@@ -85,36 +81,3 @@ export function useBotScreens(gateway: GatewayModel | null, contact: Contact | n
     browser: { isWorking: isUsing(thread, (tool) => tool.startsWith('browser')), press: () => press('browser') }
   }
 }
-
-/** One of the round buttons over a chat, as big as the name's pill is tall. */
-export function HeaderButton({ symbol, label, isInUse = false, disabled = false, tone, onPress }: { symbol: string; label: string; /** The Bot is using it now. */ isInUse?: boolean; disabled?: boolean; tone?: string; onPress: () => void }) {
-  const theme = useTheme()
-  return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} accessibilityValue={isInUse ? { text: 'In use' } : undefined} style={styles.button}>
-      {({ pressed: isPressed }) => (
-        <>
-          <PillGlass />
-          <View style={(isPressed || disabled) && styles.faint}>
-            <Symbol name={symbol} size={20} color={tone ?? theme.ink} />
-          </View>
-          {isInUse && <View style={[styles.dot, { backgroundColor: theme.online }]} />}
-        </>
-      )}
-    </Pressable>
-  )
-}
-
-/** What a pill over a chat is made of. Behind its words, not around them: glass recolours what it holds. */
-export function PillGlass() {
-  const theme = useTheme()
-  return <GlassView style={[styles.glass, !isLiquidGlassAvailable() && { backgroundColor: theme.floating, borderColor: theme.border, borderWidth: 1 }]} pointerEvents="none" />
-}
-
-export const headerButton = { size: 44, gap: 8 }
-
-const styles = StyleSheet.create({
-  button: { width: headerButton.size, height: headerButton.size, alignItems: 'center', justifyContent: 'center' },
-  glass: { ...StyleSheet.absoluteFill, borderRadius: headerButton.size / 2 },
-  faint: { opacity: 0.5 },
-  dot: { position: 'absolute', right: 5, bottom: 5, width: 9, height: 9, borderRadius: 5 }
-})

@@ -1,8 +1,8 @@
 /**
  * A chat's header. On a wide page it floats over the conversation, as wide as the message box: who the chat is
  * with (the picture, the name and what's going on, `NameLine`), which opens the profile or the room's details
- * (⌘I) and held down opens Find, and for a Bot its computer, its browser and a call. The name's menu has those,
- * Find and the terminal (`botActions`). On a phone the name is a pill between Back and the Bot's screens and ⋯.
+ * (⌘I) and held down opens Find, and for a Bot a call. The name's menu has that,
+ * Find, its computer, browser and terminal (`botActions`), as its profile does. On a phone the name is a pill between Back and the Bot's screens and ⋯.
  */
 import { AudioLines, ChevronLeft, Ellipsis, ShieldCheck, UserRound } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -85,17 +85,17 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
 /** What floats: solid, with an edge and a shadow, so it stands off the words under it. */
 const floats = 'border border-border bg-floating shadow-float'
 
-/** The name (`children`) in its pill, and at the other end a Bot's buttons, each in its own. */
+/** The name (`children`) in its pill, and at the other end a Bot's call in its own. */
 function FloatingHeader({ gateway, contact, own = false, children }: { gateway: GatewayModel; contact: Contact; own?: boolean; children: ReactNode }) {
   return (
     // The strip moves the window, so what shows beside the pills can't be clicked.
     <header className={cn('desktop-drag absolute inset-x-0 top-0 z-20 h-(--chat-top) px-5 pt-(--chat-header-gap)', own && 'own-window-header')}>
       <div className="chat-header-column flex h-[52px] items-center justify-between gap-2">
         {/* As wide as the longest usual line, so it keeps its size as the line under the name changes. The name fills it, so all of it can be pressed. */}
-        <div className={cn('flex h-full w-fit rounded-full *:w-full', contact.kind === 'agent' ? 'min-w-[min(256px,100%-160px)]' : 'min-w-0', floats)}>{children}</div>
+        <div className={cn('flex h-full w-fit rounded-full *:w-full', contact.kind === 'agent' ? 'min-w-[min(256px,100%-52px)]' : 'min-w-0', floats)}>{children}</div>
         {contact.kind === 'agent' && (
-          <div className="flex shrink-0 items-center gap-2">
-            <HeaderButtons gateway={gateway} contact={contact} />
+          <div className="shrink-0">
+            <CallButton gateway={gateway} contact={contact} />
           </div>
         )}
       </div>
@@ -103,12 +103,9 @@ function FloatingHeader({ gateway, contact, own = false, children }: { gateway: 
   )
 }
 
-/** The call last, at the end of the row, as on the iPhone. */
-const inHeader: Array<BotAction['id']> = ['computer', 'browser', 'call']
-
-function HeaderButtons({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
+function CallButton({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
   const actions = useBotActions(gateway, contact)
-  return inHeader.flatMap((id) => actions.filter((action) => action.id === id)).map((action) => <LiveButton key={action.id} action={action} size={44} look="round" className="border border-border hover:bg-[color-mix(in_srgb,var(--ink)_6%,var(--floating))]" />)
+  return actions.filter(({ id }) => id === 'call').map((action) => <LiveButton key={action.id} action={action} size={44} look="round" className="border border-border hover:bg-[color-mix(in_srgb,var(--ink)_6%,var(--floating))]" />)
 }
 
 function OwnWindowHeader({ gateway, contact, members, line, hold }: { gateway: GatewayModel; contact: Contact; members: Contact[]; line: NameLine | null; hold: ReturnType<typeof useHold> }) {

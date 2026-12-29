@@ -1071,8 +1071,8 @@ back.
 ## A Bot's computer
 
 A Bot can have a computer of its own: a Linux desktop Hermes runs for the Bot's profile, where it
-browses and uses apps. The **Computer** button (a display) at the top right of its chat opens it. A
-green dot on it means the Bot is using the computer right now.
+browses and uses apps. **Computer** in the Bot's profile (a display) opens it. A green dot
+on it, or **In use** on iPhone, means the Bot is using the computer right now.
 
 **Setting it up.** Press **Computer** on a Bot that doesn't have one, and a message appears in that Bot's
 own message box, for you to read and send. The Bot reads our short guide, tells you what a computer
@@ -1124,7 +1124,7 @@ button: open the Bot's own chat.
 A Bot can browse with a copy of your own browser profile, signed in where you are, in a browser
 that runs out of sight on your gateway (Hermes' `browser.use_real_profile`). With the
 [Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway,
-the **Browser** button (a globe) beside **Computer** shows it, with a green dot while the Bot is browsing.
+**Browser** (a globe) beside **Computer** in its profile shows it, and says when the Bot is browsing.
 
 **Setting it up.** Press **Browser** on a Bot that doesn't have it, and the same happens as with its
 [computer](#a-bots-computer): the Bot explains what it is, then asks whether you want it. It gets your
@@ -1234,8 +1234,8 @@ Library. Rooms can't be exported: Hermes keeps a room as a log, not a chat it ca
 
 Click the Bot's name at the top of the chat (⌘I) to open its profile beside the chat. On iPhone,
 tap the name or flick the chat to the left. On the Mac it starts with buttons for a **Call**,
-**Find** and, where the Bot has one, its **Terminal**; right-click the name for these and more in a menu.
-On iPhone its **…** menu has **Copy Link** and **Export Chat**. The profile shows this
+**Find**, and the Bot's **Computer**, **Browser** and, where it has one, **Terminal**; right-click the
+name for the same and more in a menu. On iPhone it has rows for **Computer** and **Browser**, and its **…** menu has **Copy Link** and **Export Chat**. The profile shows this
 chat's settings, a row for each part below showing at a glance how many are on, and **Next Up**,
 the Bot's two soonest routines with their switches. A row opens its page; on the Mac, the back
 button (or Esc, or ⌘[) returns to the profile.

@@ -24,6 +24,7 @@ import { Group, PageScroll, Row } from '../kit/rows'
 import { conjunction } from '../kit/words'
 import { navigation } from '../navigation'
 import { phoneAccess } from '../phone/access'
+import { useBotScreens } from '../screen/ways'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { AlertsSection } from './AlertsSection'
@@ -69,6 +70,7 @@ export function MoreMark() {
 function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
   const theme = useTheme()
   const thread = useThread(contact.id)
+  const screens = useBotScreens(gateway, contact)
   const routines = useModel(profileFeatures(gateway).routines(contact))
   const online = isOnline(gateway)
   const pages = usePages()
@@ -108,6 +110,12 @@ function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact
       {contact.details?.description ? <About text={contact.details.description} /> : null}
       {thread && <RunningSection thread={thread} />}
       {thread && <ChatSection gateway={gateway} contact={contact} thread={thread} />}
+      {screens && (
+        <Group>
+          <Row label="Computer" value={screens.computer.isWorking ? 'In use' : undefined} leading={<Tile symbol="display" color="indigo" />} opens onPress={screens.computer.press} hint="Watch its screen or take over" />
+          <Row label="Browser" value={screens.browser.isWorking ? 'In use' : undefined} leading={<Tile symbol="globe" color="blue" />} opens onPress={screens.browser.press} hint="Watch its browser" />
+        </Group>
+      )}
       <AlertsSection gateway={gateway} contact={contact} />
       <Pages gateway={gateway} contact={contact} openRoutines={openRoutines} openComputer={() => navigation.navigate('Computer', { id: contact.id, name: contact.name })} />
       <NextUp list={routines} open={openRoutines} />

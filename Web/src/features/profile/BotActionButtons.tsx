@@ -1,6 +1,5 @@
 /**
- * The chat's actions at the top of a wide page's profile, each an icon over its name: not the computer and the
- * browser, which are over the chat, beside this. A dot shows while the
+ * The chat's actions at the top of a wide page's profile, each an icon over its name. A dot shows while the
  * Bot is using what it opens; a ring, that it's open. What they do is `@/features/shell/botActions`'s.
  */
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -10,7 +9,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
 
 export function BotActionButtons({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
-  const actions = useBotActions(gateway, contact).filter(({ id }) => id !== 'computer' && id !== 'browser')
+  const actions = useBotActions(gateway, contact)
   return (
     <div className="flex gap-2">
       {actions.map((action) => (
