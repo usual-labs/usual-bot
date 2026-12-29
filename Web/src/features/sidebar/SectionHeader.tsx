@@ -49,14 +49,19 @@ export function SectionHeader({
       {/* Grok's phone app: the arrow follows the name. */}
       {phone && <Chevron folded={isFolded} phone />}
       <span className="flex-1" />
-      {isFolded && <ContactIndicator needsYou={block.needsYou} unreadCount={block.unreadCount} isMarkedUnread={block.hasMarkedUnread} />}
+      {isFolded && (
+        // The ⋯ takes its place while it shows, so it's where an open section has it.
+        <span className={cn('inline-flex', menu && !phone && 'group-hover:opacity-0 group-has-focus-visible:opacity-0 group-has-[[aria-haspopup=menu][data-state=open]]:opacity-0')}>
+          <ContactIndicator needsYou={block.needsYou} unreadCount={block.unreadCount} isMarkedUnread={block.hasMarkedUnread} />
+        </span>
+      )}
       {!phone && <Chevron folded={isFolded} phone={false} />}
     </button>
   )
   return (
     <div role="heading" aria-level={3} className="group relative">
       {menu ? <ChatContextMenu entries={menu}>{button}</ChatContextMenu> : button}
-      {menu && !phone && <MoreButton label={`More for ${title}`} entries={menu} className={cn('absolute top-[3px] bg-window', isFolded ? 'right-14' : 'right-7')} />}
+      {menu && !phone && <MoreButton label={`More for ${title}`} entries={menu} className="absolute top-[3px] right-7 bg-window" />}
     </div>
   )
 }
