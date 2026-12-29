@@ -18,6 +18,9 @@ export const isDesktopExtraWindow = desktopMac !== null && ['quick', 'talk'].inc
 /** The device that dials the gateway, as a sentence calls it. The phone has its own (`Mobile/src/phone/device.ts`). */
 export const thisDevice: string = 'this Mac'
 
+/** Which app a link was opened in (`shared/usualLinks.ts`). */
+export const linkSource: 'mac' | 'iphone' = 'mac'
+
 /** The traffic lights' room at 100% (Desktop/src/titleBar.ts), until the app says otherwise. */
 let titleBar: DesktopTitleBar = { left: 90, top: 38 }
 const titleBarListeners = new Set<() => void>()

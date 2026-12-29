@@ -2,12 +2,13 @@ import { app, Menu, type MenuItem, type MenuItemConstructorOptions, shell, type 
 import { type PageCommandId, pageCommands } from './commands.js'
 import type { DesktopMenuChoice, DesktopMenuState } from '../../Web/shared/desktop.js'
 import { watch } from '../../Web/src/model/watch/watch.js'
+import { usualLink } from '../../Web/shared/usualLinks.js'
 import type { PageIPC } from './fromPage.js'
 import { menuStateFrom, needsRebuild } from './menuState.js'
 import type { Windows } from './windows.js'
 
 /** Usual Bot's guide, as Help ▸ Usual Bot Help opens it in the Mac app. */
-const guide = 'https://github.com/usual-labs/usual-bot/blob/main/docs/guides/user-guide.md'
+const guide = usualLink('bot-guide', 'mac')
 
 /** View ▸ Load Screens From: the app itself, a server chosen before, or another (`frontDoor.ts`). */
 export interface PageChoices {

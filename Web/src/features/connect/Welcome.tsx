@@ -11,6 +11,7 @@
  * Get Hermes keeps looking for one (`ThisMac.tsx`).
  */
 import type { AppInfo } from '@shared/api'
+import { usualLink } from '@shared/usualLinks'
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
@@ -25,13 +26,13 @@ import { firstRun, type FirstRunPath } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
 import { gatewaySetups, setupWords } from '@/model/setup/gatewaySetup'
 import hermesMark from '@artwork/hermes-mark.png'
-import { desktop, newTab } from '@/lib/desktop'
+import { desktop, linkSource, newTab } from '@/lib/desktop'
 
 export const firstRunLinks = {
-  hermesDownload: 'https://hermes-agent.nousresearch.com/desktop',
-  hermesGuide: 'https://hermes-agent.nousresearch.com/docs/getting-started/installation',
-  nousPortal: 'https://portal.nousresearch.com/',
-  macApp: 'https://usual.dev/bot',
+  hermesDownload: usualLink('hermes', linkSource),
+  hermesGuide: usualLink('hermes-guide', linkSource),
+  nousPortal: usualLink('nous-portal', linkSource),
+  macApp: usualLink('mac', linkSource),
   installCommand: 'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash'
 }
 

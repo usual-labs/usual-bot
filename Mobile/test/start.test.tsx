@@ -94,7 +94,7 @@ describe('with a gateway', () => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'dismissedAction', activityType: undefined })
     await press('I’m new to this')
     await press('Send Me the Mac Link')
-    expect(share.mock.calls[0]![0]).toMatchObject({ url: 'https://usual.dev/bot' })
+    expect(share.mock.calls[0]![0]).toMatchObject({ url: 'https://l.usual.dev/mac?utm_source=iphone' })
     await press('Hermes Cloud')
     await screen.findByText('Open Nous Portal')
     await type('Gateway address', 'http://hermes.example.com')
