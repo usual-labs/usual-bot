@@ -48,7 +48,6 @@ _here = Path(__file__).resolve().parent
 _loaded_at = time.time()
 plugin = _load_package(_here.parent)
 store = plugin.store
-webpush = plugin.webpush
 router = APIRouter()
 STALE = "Restart Hermes to finish the update."
 _FAILED = "The Usual Bot plugin failed. Hermes's log says why."
@@ -106,21 +105,8 @@ router.include_router(_load("usual_bot_terminal_api", _here / "terminal_api.py")
 _SESSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 
 
-class Keys(BaseModel):
-    p256dh: str
-    auth: str
-
-
-class Subscription(BaseModel):
-    """A browser's `PushSubscription.toJSON()`; its `expirationTime` isn't kept."""
-
-    endpoint: str
-    keys: Keys
-
-
 class Device(BaseModel):
-    """What a device says about itself. Left out, a field stays as it was. A Mac or iPhone gives
-    its relay and keys; a browser gives its push subscription instead."""
+    """What a device says about itself. Left out, a field stays as it was."""
 
     relay: str | None = None
     name: str | None = None
@@ -134,10 +120,6 @@ class Device(BaseModel):
     muted: list[str] | None = None
     # Which of the device's gateways this is: its own ID for it, sealed into each notification.
     gateway: str | None = None
-    subscription: Subscription | None = None
-    # A browser's: it hears even while a Mac or iPhone is signed up. Off, it hears only while it's
-    # in use or when none is.
-    always: bool | None = None
     # Whether this device answers phone tools for the Bot (profile) this request is for. App 0.20.0+.
     phone: bool | None = None
 
@@ -193,13 +175,6 @@ def put_alerts(chat: str, new: Alerts) -> dict:
     return store.put_alerts(chat, new.model_dump())
 
 
-@router.get("/web-push")
-@_whole
-def web_push() -> dict:
-    """The key a browser subscribes with (`applicationServerKey`): base64url, 65 bytes."""
-    return {"key": webpush.public_key()}
-
-
 _RELAYED = ("relay", "send_key", "seal_key")
 
 
@@ -208,10 +183,6 @@ _RELAYED = ("relay", "send_key", "seal_key")
 def put_device(device_id: str, new: Device) -> dict:
     changes = new.model_dump(exclude_none=True)
     known = store.devices().get(device_id)
-    if webpush.forgotten(changes, known):
-        raise HTTPException(status_code=404, detail="This browser isn’t signed up here any more. Open Usual Bot to sign it up again.")
-    if "subscription" in changes or (known is not None and webpush.is_web(known)):
-        return _put_browser(device_id, changes, known)
     if known is None and not all(changes.get(key) for key in _RELAYED):
         raise HTTPException(status_code=400, detail="A new device needs its relay and both keys.")
     if "relay" in changes and not changes["relay"].startswith("https://"):
@@ -222,24 +193,6 @@ def put_device(device_id: str, new: Device) -> dict:
                 raise ValueError
         except ValueError:
             raise HTTPException(status_code=400, detail="That seal key isn't 32 bytes of base64.") from None
-    bot = plugin.phone.bot()
-    return store.public(device_id, store.put_device(device_id, changes, bot), bot)
-
-
-def _put_browser(device_id: str, changes: dict, known: dict | None) -> dict:
-    if any(key in changes or key in (known or {}) for key in _RELAYED):
-        raise HTTPException(
-            status_code=400, detail="A device signs up through Usual's push relay or as a browser, not both."
-        )
-    if known is None and "subscription" not in changes:
-        raise HTTPException(status_code=400, detail="A new browser needs its push subscription.")
-    if "phone" in changes:
-        # Phone tools wake a device through Usual's relay, which a browser isn't signed up to.
-        raise HTTPException(status_code=400, detail="Phone access is for the iPhone app, not a browser.")
-    if "subscription" in changes and (problem := webpush.check(changes["subscription"])):
-        raise HTTPException(status_code=400, detail=problem)
-    if known is None:
-        changes = {"platform": "web", webpush.ALWAYS: False} | changes
     bot = plugin.phone.bot()
     return store.public(device_id, store.put_device(device_id, changes, bot), bot)
 
@@ -264,13 +217,11 @@ def presence(new: Presence) -> dict:
 @router.post("/test")
 @_whole
 def test(new: Test) -> dict:
-    browser = webpush.is_web(store.devices().get(new.device) or {})
     fate = plugin.push.send_test(new.device)
     if fate == "gone":
         raise HTTPException(status_code=404, detail="Your gateway doesn’t know this device. Open Usual Bot again.")
     if fate != "sent":
-        service = "Your browser’s push service" if browser else "The push relay"
-        raise HTTPException(status_code=502, detail=f"{service} couldn’t deliver it. Try again in a moment.")
+        raise HTTPException(status_code=502, detail="The push relay couldn’t deliver it. Try again in a moment.")
     return {"ok": True}
 
 
