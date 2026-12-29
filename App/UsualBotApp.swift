@@ -478,6 +478,7 @@ struct UsualBotApp: App {
         private var rootView: some View {
             RootView(model: model, presenter: presenter)
                 .environment(\.quickMessageShortcut, quickPanel.keyboardShortcut.label)
+                .saysMacHasMoved()
                 .coveredWhileLocked(model.lock)
         }
     #else
