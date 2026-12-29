@@ -26,7 +26,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { contactMatches, neighbour } from '@/features/sidebar/chatOrder'
 import { ContactRow, type RowLayout } from '@/features/sidebar/ContactRow'
-import { drop, dropTarget, type DropTarget, type Over, sameTarget } from '@/features/sidebar/dropRules'
+import { drop, dropTarget, type DropTarget, type Over, sameTarget, type SectionTarget, sectionTarget } from '@/features/sidebar/dropRules'
 import { PinnedTiles } from '@/features/sidebar/PinnedTiles'
 import { useRailHover } from '@/features/sidebar/RailHoverCard'
 import { rowMenuEntries } from '@/features/sidebar/rowMenu'
@@ -58,18 +58,32 @@ export interface ContactListProps {
   numberKey: string
 }
 
+/** The ID of the section whose heading is dragged, or `null` when it's a chat. */
+const sectionIdOf = (dragged: string | number) => (String(dragged).startsWith('section:') ? String(dragged).slice(8) : null)
+
+// A dragged section goes to the nearest gap between sections, however tall they are.
+const nearestGap: CollisionDetection = ({ droppableContainers, droppableRects, pointerCoordinates: pointer }) => {
+  let nearest: { id: string | number; distance: number } | null = null
+  for (const { id } of droppableContainers) {
+    const rect = droppableRects.get(id)
+    if (!pointer || !rect || !/^(before|after):/.test(String(id)) || pointer.x < rect.left || pointer.x > rect.right) continue
+    const distance = Math.abs(rect.top - pointer.y)
+    if (!nearest || distance < nearest.distance) nearest = { id, distance }
+  }
+  return nearest ? [{ id: nearest.id }] : []
+}
+
 // A dragged chat over a pinned chat takes its place; anywhere else it goes to the block under it.
 const collisions: CollisionDetection = (args) => {
+  if (sectionIdOf(args.active.id) !== null) return nearestGap(args)
   const hits = pointerWithin(args)
   const pin = hits.find((hit) => String(hit.id).startsWith('pin:'))
   return pin ? [pin] : hits.filter((hit) => String(hit.id).startsWith('block:')).slice(0, 1)
 }
 
 function overOf(id: string | number | undefined): Over | null {
-  const text = String(id ?? '')
-  if (text.startsWith('pin:')) return { kind: 'pin', id: text.slice(4) }
-  if (text.startsWith('block:')) return { kind: 'block', id: text.slice(6) }
-  return null
+  const [, kind, target] = /^(pin|block|before|after):(.*)$/s.exec(String(id ?? '')) ?? []
+  return kind ? { kind: kind as Over['kind'], id: target } : null
 }
 
 export function ContactList({ gateway, layout, query, selected, onOpen: open, onRemoved, numbers, numberKey }: ContactListProps) {
@@ -80,7 +94,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
   }
   const [renaming, setRenaming] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<ContactSection | null>(null)
-  const [target, setTarget] = useState<DropTarget | null>(null)
+  const [target, setTarget] = useState<DropTarget | SectionTarget | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
   const [showsSnoozed, setShowsSnoozed] = useState(false)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
@@ -125,6 +139,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
       : gateway.blocks
   // Without headings an empty block shows nothing, and the Unread filter leaves empty sections out.
   const visible = blocks.filter((block) => (showsHeadings && !filtering) || block.contacts.length > 0)
+  const shownSections = visible.flatMap((block) => (block.section ? [block.section.id] : []))
   // The rail has no heading to open a folded section with, so it folds nothing.
   const isFolded = (block: SidebarBlock) => showsHeadings && sections.isFolded(block.id)
   const shown = visible.flatMap((block) => (isFolded(block) ? [] : block.contacts))
@@ -221,6 +236,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
         block={block}
         isFolded={isFolded(block)}
         phone={layout === 'phone'}
+        draggable={draggable && section !== null && shownSections.length > 1}
         toggle={() => sections.toggleFolded(block.id)}
         menu={section ? sectionMenu(section) : null}
       />
@@ -238,21 +254,29 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-contact-id="${CSS.escape(next.id)}"]`)?.focus())
   }
 
-  const onDragOver = (event: DragOverEvent) => {
-    const contact = contacts.find((item) => item.id === String(event.active.id))
-    const next = contact ? dropTarget(contact, overOf(event.over?.id), visible, isGrouped) : null
+  const onDragOver = ({ active, over }: DragOverEvent) => {
+    const sectionId = sectionIdOf(active.id)
+    const contact = contacts.find((item) => item.id === String(active.id))
+    const next = sectionId !== null ? sectionTarget(sectionId, overOf(over?.id), shownSections) : contact ? dropTarget(contact, overOf(over?.id), visible, isGrouped) : null
     if (!sameTarget(next, target)) setTarget(next)
   }
 
-  const onDragEnd = (event: DragEndEvent) => {
-    const contact = contacts.find((item) => item.id === String(event.active.id))
-    const landing = contact ? dropTarget(contact, overOf(event.over?.id), visible, isGrouped) : null
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
     setTarget(null)
     setDragging(null)
+    const sectionId = sectionIdOf(active.id)
+    if (sectionId !== null) {
+      const place = sectionTarget(sectionId, overOf(over?.id), shownSections)
+      if (place) sections.moveSection(sectionId, place.kind, place.id)
+      return
+    }
+    const contact = contacts.find((item) => item.id === String(active.id))
+    const landing = contact ? dropTarget(contact, overOf(over?.id), visible, isGrouped) : null
     if (contact && landing) drop(sections, contact, landing, visible, isGrouped)
   }
 
   const dragged = dragging ? contacts.find((contact) => contact.id === dragging) : null
+  const draggedSection = dragging ? sections.sections.find((section) => section.id === sectionIdOf(dragging)) : null
 
   if (searching && !blocks[0].contacts.length) {
     return <p className={cn('px-4 py-6 text-center text-[13px] text-secondary-ink', layout === 'phone' && 'text-[15px]')}>Nothing matches “{query.trim()}”</p>
@@ -276,7 +300,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
   )
 
   const list = (
-    <div ref={setListElement} onKeyDown={moveSelection} {...rail.handlers} className={cn('flex flex-col', layout === 'phone' ? 'pb-2' : layout === 'rail' ? 'gap-1 px-1.5 py-1.5' : 'gap-1 px-2.5 py-1.5')}>
+    <div ref={setListElement} onKeyDown={moveSelection} {...rail.handlers} className={cn('flex flex-col', layout === 'phone' ? 'pb-2' : layout === 'rail' ? 'gap-1 px-1.5 py-1.5' : 'gap-1 px-2.5 py-1.5', /* A section lands between rows, so none lights up under it. */ draggedSection && 'pointer-events-none')}>
       {jump && !jump.isBelow && pill}
       {layout !== 'rail' && <CrashReportCard />}
       {waiting && <div className={layout === 'phone' ? undefined : 'pb-1'}>{waiting}</div>}
@@ -288,8 +312,10 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
           enabled={draggable}
           spaced={layout !== 'phone'}
           highlighted={target?.kind === 'block' && target.id === block.id}
-          className={cn(showsHeadings && index > 0 && layout !== 'phone' && 'mt-2')}
+          className={cn(showsHeadings && index > 0 && layout !== 'phone' && 'mt-2', draggedSection && draggedSection.id === block.id && 'opacity-40')}
         >
+          {showsHeadings && draggable && block.section && <Gap side="before" id={block.id} target={target} />}
+          {showsHeadings && draggable && block.id === shownSections.at(-1) && <Gap side="after" id={block.id} target={target} />}
           {block.isPinned && layout !== 'rail' ? (
             <div className={layout === 'phone' ? 'px-4 pt-2 pb-4' : 'pb-1.5'}>
               <PinnedTiles
@@ -347,7 +373,10 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
           }}
         >
           {list}
-          <DragOverlay dropAnimation={null}>{dragged ? <ContactAvatar contact={dragged} members={membersOf(dragged)} size={32} showsStatus={false} /> : null}</DragOverlay>
+          <DragOverlay dropAnimation={null}>
+            {dragged ? <ContactAvatar contact={dragged} members={membersOf(dragged)} size={32} showsStatus={false} /> : null}
+            {draggedSection ? <p className="w-fit max-w-full truncate rounded-[10px] bg-floating px-2.5 py-1.5 text-[12px] text-ink shadow-float">{draggedSection.name}</p> : null}
+          </DragOverlay>
         </DndContext>
       ) : (
         list
@@ -394,8 +423,18 @@ function Block({
 }) {
   const { setNodeRef } = useDroppable({ id: `block:${id}`, disabled: !enabled })
   return (
-    <div ref={setNodeRef} className={cn('flex flex-col rounded-[12px]', spaced && 'gap-1', highlighted && 'bg-selection', className)}>
+    <div ref={setNodeRef} className={cn('relative flex flex-col rounded-[12px]', spaced && 'gap-1', highlighted && 'bg-selection', className)}>
       {children}
+    </div>
+  )
+}
+
+/** The space before a section, or after the last: a line in it says a dragged section goes there. As wide as the list. */
+function Gap({ side, id, target }: { side: SectionTarget['kind']; id: string; target: DropTarget | SectionTarget | null }) {
+  const { setNodeRef } = useDroppable({ id: `${side}:${id}` })
+  return (
+    <div ref={setNodeRef} aria-hidden="true" className={cn('pointer-events-none absolute -inset-x-2.5 h-0.5 px-2.5', side === 'before' ? '-top-1.5' : '-bottom-1.5')}>
+      {sameTarget(target, { kind: side, id }) && <div data-slot="section-gap" className="h-full rounded-full bg-new-line" />}
     </div>
   )
 }

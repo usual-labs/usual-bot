@@ -235,6 +235,22 @@ describe('moves and sections', () => {
     expect(sections.sections.map((section) => section.id)).toEqual(['sec-2', 'sec-1'])
   })
 
+  it('puts a section right before or after another', () => {
+    const { sections } = store()
+    sections.adoptShared({ sections: ['a', 'b', 'c'].map((id) => ({ id, name: id })) })
+    const move = (id: string, side: 'before' | 'after', target: string) => {
+      sections.moveSection(id, side, target)
+      return sections.shared.sections?.map((section) => section.id).join('')
+    }
+    expect(move('c', 'before', 'a')).toBe('cab')
+    expect(move('c', 'after', 'b')).toBe('abc')
+    expect(move('a', 'after', 'b')).toBe('bac')
+    // Nowhere to go: itself, or a section deleted meanwhile.
+    expect(move('a', 'before', 'a')).toBe('bac')
+    expect(move('a', 'before', 'gone')).toBe('bac')
+    expect(move('gone', 'before', 'a')).toBe('bac')
+  })
+
   it('tells the store what every browser shares, and folding only this one', () => {
     const { sections } = store()
     const shared: unknown[] = []

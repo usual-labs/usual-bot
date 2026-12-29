@@ -180,7 +180,8 @@ Sections group the sidebar however you like. Until you make one, the list has no
   unread count, so nothing waiting for you goes out of sight.
 - **Rename, reorder or delete one:** right-click its heading on the Mac, or touch and hold it on
   iPhone (with VoiceOver, they're the heading's actions). While renaming, Esc on the Mac or
-  **Cancel** on iPhone keeps the old name.
+  **Cancel** on iPhone keeps the old name. On the Mac you can also drag a heading up or down: a line
+  shows where the section will go. Other always stays last.
   Deleting a section keeps its chats: they move to Other.
 
 A Bot's section is saved on the Bot, so it shows on your other devices and in the Hermes desktop
