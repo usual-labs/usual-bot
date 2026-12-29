@@ -43,9 +43,18 @@
 .edge-scrim-top {
   background: linear-gradient(to bottom, var(--pane), transparent);
 }
-/* Under a floating header only above its pills, so words leave the window softly. Beside and behind the pills they stay clear. */
+/*
+ * Under a floating header, words leave the window softly: nearly gone above its pills, clear again by their
+ * middle. Only above them was too short to see, and all the way down looked like a bar behind them.
+ */
 .chat-under-header .edge-scrim-top {
-  background: linear-gradient(to bottom, var(--pane), transparent var(--chat-header-gap));
+  background: linear-gradient(
+    to bottom,
+    var(--pane),
+    color-mix(in srgb, var(--pane) 80%, transparent) var(--chat-header-gap),
+    color-mix(in srgb, var(--pane) 30%, transparent) calc(var(--chat-header-gap) + 14px),
+    transparent calc(var(--chat-header-gap) + 28px)
+  );
 }
 .edge-scrim-bottom {
   background: linear-gradient(to top, var(--pane), transparent);
