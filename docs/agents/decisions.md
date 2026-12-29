@@ -2359,7 +2359,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   every server to the app's own version.
 - **Nobody types it.** `scripts/version.sh` works it out from the changelog entries of the pull requests merged since
   the last one: something Added makes a minor, anything else a patch.
-- **It's settled once per commit, on GitHub, before anything is built.** `scripts/release-numbers.mjs` pushes two tags
+- **It's settled once per commit, on GitHub, before anything is built.** `scripts/release-numbers.mjs --settle` pushes two tags
   together: `v<version>` on the commit, with the build number in its message, and, when the plugin changed,
   `plugin-v<version>`. The builds read them from the commit's tag, so two laptops make the same numbers. A
   build of a commit without one says 0.0.0 and names no plugin commit.
