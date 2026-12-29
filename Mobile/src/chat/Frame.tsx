@@ -18,6 +18,7 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { stopwatch, Tally, watch } from '@/model/watch/watch'
 import { ScrollEdges } from '../../modules/phone-parts'
 import { Boundary } from '../kit/Boundary'
+import { useTapAway } from '../kit/tapAway'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { noteShown } from '../watch/opening'
@@ -88,6 +89,7 @@ export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, re
   const [afterSend] = useState(() => new AfterSend())
   const isUp = useRef(false)
   const { expectMove, handlers } = useScrollWatch('chat', chat)
+  const tapAway = useTapAway()
   const [isFar, setFar] = useState(false)
   const [atEnd, setAtEnd] = useState(true)
   const news = useNewBelow(received, load, atEnd)
@@ -134,6 +136,7 @@ export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, re
 
   const scrolled = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     handlers.onScroll(event)
+    tapAway.moved()
     const { contentOffset, contentSize, layoutMeasurement, contentInset } = event.nativeEvent
     const left = contentSize.height + contentInset.bottom - layoutMeasurement.height - contentOffset.y
     setFar(left > farPoints)
@@ -214,6 +217,7 @@ export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, re
             keyboardLiftBehavior="whenAtEnd"
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
+            {...tapAway.touches}
           />
           {ScrollEdges && <ScrollEdges list={made} style={styles.edges} />}
           {/* The pane's own colour: text under the clock and the name stayed sharp behind glass alone. */}

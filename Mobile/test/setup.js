@@ -52,7 +52,7 @@ jest.mock('@legendapp/list/keyboard', () => {
   const React = require('react')
   const { ScrollView } = require('react-native')
   return {
-    KeyboardAwareLegendList: ({ data, renderItem, keyExtractor, ListHeaderComponent, onScroll }) => React.createElement(ScrollView, { onScroll, testID: 'messages' }, ListHeaderComponent, data.map((item, index) => React.createElement(React.Fragment, { key: keyExtractor(item) }, renderItem({ item, index })))),
+    KeyboardAwareLegendList: ({ data, renderItem, keyExtractor, ListHeaderComponent, onScroll, onTouchStart, onTouchEnd }) => React.createElement(ScrollView, { onScroll, onTouchStart, onTouchEnd, testID: 'messages' }, ListHeaderComponent, data.map((item, index) => React.createElement(React.Fragment, { key: keyExtractor(item) }, renderItem({ item, index })))),
     useKeyboardChatComposerInset: () => ({ contentInsetEndAdjustment: { value: 0 }, onComposerLayout: () => {} })
   }
 })

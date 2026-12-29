@@ -24,6 +24,7 @@ import { Button } from '../Controls'
 import { UnreadBadge } from '../kit/Avatar'
 import { sayProblem } from '../kit/dialogs'
 import { Menu } from '../kit/Menu'
+import { useTapAway } from '../kit/tapAway'
 import { openChat } from '../navigation'
 import { openSettings } from '../settings/Settings'
 import type { Screens } from '../screens'
@@ -69,6 +70,7 @@ function Chats({ gateway, query }: { gateway: GatewayModel; query: string }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const isFocused = useIsFocused()
+  const tapAway = useTapAway()
   useSections()
   const filter = useUnreadOnly()
   const [showsSnoozed, setShowsSnoozed] = useState(false)
@@ -128,6 +130,8 @@ function Chats({ gateway, query }: { gateway: GatewayModel; query: string }) {
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
+        onScroll={tapAway.moved}
+        {...tapAway.touches}
         data={items}
         keyExtractor={(item) => item.key}
         initialNumToRender={14}
