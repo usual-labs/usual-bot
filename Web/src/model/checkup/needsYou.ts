@@ -8,6 +8,7 @@ import { askForRestart } from '@/model/checkup/botRestart'
 import type { GatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { needsFixing, type PluginUpdateRow } from '@/model/checkup/pluginUpdates'
 import { type WorthDoing, worthDoing, worthDoingNow } from '@/model/checkup/worthDoing'
+import { UsualPlugin } from '@/model/plugin'
 
 export type NeedsYouItem =
   | WorthDoing
@@ -80,11 +81,14 @@ export function needsYouMessage(item: NeedsYouItem, checkup: GatewayCheckup, has
         'After the restart, check which version is running and tell me.'
       ].join(' ')
     case 'pluginMissing':
-      return `${pluginMissingMessage(item.profiles, bot)} ${whichPlugin} ${askForRestart}`
+      return `${pluginMissingMessage(item.profiles, bot)} ${linkedCopies} ${whichPlugin} ${askForRestart}`
     case 'pluginBroken':
       return `The Usual Bot plugin is installed on the main Bot (Hermes profile \`default\`) but doesn’t work: its settings page answers with an error. Find out why and fix it. ${whichPlugin} ${askForRestart}`
-    case 'usualPluginUpdate':
-      return `Update the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share. ${whichPlugin} ${askForRestart}`
+    case 'usualPluginUpdate': {
+      const { keeping } = checkup.model.plugin
+      const said = keeping?.kind === 'failed' ? ` Usual Bot tried it by itself, and Hermes said: ${keeping.message.trim().replace(/\.+$/, '')}.` : ''
+      return `Update the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share.${said} ${whichPlugin} ${askForRestart}`
+    }
     case 'pluginUpdates':
       return pluginUpdatesMessage(checkup.plugins.rows, bot)
     case 'configProblems':
@@ -97,6 +101,18 @@ export function needsYouMessage(item: NeedsYouItem, checkup: GatewayCheckup, has
     }
   }
 }
+
+/**
+ * What Settings › Plugins and Ask Hermes ask the main Bot: Needs You's own words. `replacesOld`: a Bot still
+ * has one of the two plugins from before they became one.
+ */
+export function pluginRequest(checkup: GatewayCheckup, isUpdate: boolean, replacesOld = false): string {
+  const message = needsYouMessage(isUpdate ? { kind: 'usualPluginUpdate', version: UsualPlugin.version } : { kind: 'pluginMissing', profiles: ['default'] }, checkup, false)
+  return `${message}${replacesOld ? ' It replaces the older plugins `usual-push` and `usual-browser`: remove those from every Bot that has them.' : ''}`
+}
+
+/** What a Bot can't guess, and would make a copy for: an update then changes the one copy (`usualPluginInstall.ts`). */
+const linkedCopies = 'Every other Bot gets a link to the main Bot’s copy in its own plugins folder, not a copy of its own. Turn it on in each, and check that it loaded.'
 
 function pluginMissingMessage(profiles: string[], bot: (profile: string) => string): string {
   const install = 'Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share'

@@ -134,14 +134,14 @@ export async function allProfiles(rpc: RPC): Promise<string[]> {
 }
 
 /** Installs or updates the plugin on the gateway in use, then asks again what it has. True when the gateway has to restart first. */
-export async function installUsualPlugin(model: GatewayModel, onProfile?: (result: ProfileInstall) => void): Promise<boolean> {
+export async function installUsualPlugin(model: GatewayModel): Promise<boolean> {
   const rpc = model.onlineLink
   const http = model.http
   if (!rpc || !http) throw new Error(errorWords.notConnected)
   // Not installed, rather than older.
   const fresh = !model.plugin.isInstalled
   try {
-    const { restart, copies } = await installLinked(rpc, await allProfiles(rpc), () => linkProfiles(http), onProfile)
+    const { restart, copies } = await installLinked(rpc, await allProfiles(rpc), () => linkProfiles(http))
     await model.plugin.refresh(http)
     // Hermes's "no restart needed" isn't trusted: its live reload left the plugin half old once.
     model.plugin.installed(fresh, copies)

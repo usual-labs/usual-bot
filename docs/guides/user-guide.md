@@ -1015,19 +1015,17 @@ iPhone. It has three rows: the Usual Bot plugin, Bot's Browser and Bot's Compute
 stands and has at most one button. **Check Again** looks again.
 
 - **Usual Bot plugin** says whether it's up to date, waiting for an update, missing or too old, or
-  gives the error Hermes gave. **Install** or **Update** asks once, then has Hermes install one copy,
-  in your main Bot, from Usual Bot's GitHub, and links each other Bot, hidden ones included, to it, so
-  an update changes that one copy. A Bot with a different plugin of the same name keeps it. An older
-  Hermes can't link yet, so there each Bot gets its own copy, and the row says so. Hermes scans
-  plugins first, and this one passes. A Bot you make in Usual Bot is linked to it too.
+  gives the error Hermes gave. **Install** or **Update** opens your
+  main Bot's chat with the message already in its box, for you to send. The Bot installs one copy from Usual Bot's
+  GitHub and links your other Bots to it, so an update changes that one copy. Hermes scans plugins
+  first, and this one passes. A Bot you make in Usual Bot is linked to it too.
 - **It stays up to date by itself.** Once it's installed, Usual Bot updates it when a newer one comes
   with the app. It waits until no Bot is working, installs it and restarts Hermes: "Updating the
   plugin… Bots answer again in a moment." If that fails, the row says **Couldn't update by itself**,
   with **Update**. It never replaces a plugin that's newer than the app.
 - If Hermes still has to restart, the row has **Restart**, which asks first, saying how many replies
   still running it stops. A Hermes that can't be restarted from Usual Bot says to restart it where it
-  runs. If the install fails, the row shows Hermes's error and **Ask Hermes**, which asks your main
-  Bot to install the plugin and check it loaded.
+  runs.
 - **Bot's Browser** shows which Bots browse signed in as you. See [A Bot's browser](#a-bots-browser).
 - **Bot's Computer** shows whether your Hermes can give a Bot a computer. See
   [A Bot's computer](#a-bots-computer).
