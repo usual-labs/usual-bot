@@ -4,7 +4,7 @@ import Foundation
 /// inside and writes why only to the standard error, which goes nowhere on an iPhone. So that goes to
 /// a file, and the next launch notes the reason in the log and deletes it. The file can name your
 /// devices, so it's beside the caches, never in the log's folder, and `GoCrash` takes from it only
-/// words it knows. As the SwiftUI app does (`CrashReports.captureGoOutput`).
+/// words it knows.
 enum GoOutput {
   private static let file = URL.cachesDirectory.appending(path: "go-output")
   private static let most: off_t = 256 << 10

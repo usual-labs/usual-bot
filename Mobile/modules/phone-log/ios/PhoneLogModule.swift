@@ -20,7 +20,6 @@ public final class PhoneLogModule: Module {
       WatchLog.shared.write(text, at: Date(timeIntervalSince1970: at / 1000))
     }
 
-    AsyncFunction("sample") { MainActor.assumeIsolated { PhoneWatch.shared.sample() } }.runOnQueue(.main)
 
     AsyncFunction("framesStart") { MainActor.assumeIsolated { FrameWatch.shared.start() } }.runOnQueue(.main)
 

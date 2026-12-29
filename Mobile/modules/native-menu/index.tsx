@@ -22,7 +22,6 @@ export interface NativeMenuProps extends ViewProps {
   corner?: number
   label?: string
   onChoose: (event: { nativeEvent: { id: string } }) => void
-  onShown?: () => void
   children?: ReactNode
 }
 

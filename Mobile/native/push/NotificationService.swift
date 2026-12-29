@@ -2,14 +2,9 @@ import CryptoKit
 import Foundation
 import Intents
 import Security
+import UIKit
 import UserNotifications
 import os
-
-#if canImport(UIKit)
-    import UIKit
-#elseif canImport(AppKit)
-    import AppKit
-#endif
 
 /// Opens what the gateway sealed for this device, so the banner names the Bot and says what it
 /// said. Usual's relay and Apple carry only the sealed text and a generic title, which is what
@@ -39,7 +34,7 @@ final class NotificationService: UNNotificationServiceExtension {
             if let chat = opened.chat {
                 // What the app reads to open the chat on a tap, and to clear it once you've seen it.
                 // Each gateway has a `default`, so the thread names the gateway too (as
-                // `NotificationThread` spells it).
+                // `OwnNotes.swift` spells it).
                 content.threadIdentifier = opened.gateway.map { "\($0)/\(chat)" } ?? chat
                 content.userInfo["contact"] = chat
             }
@@ -52,7 +47,7 @@ final class NotificationService: UNNotificationServiceExtension {
                 }
             }
             // What the app looks for to take it down once the prompt is answered elsewhere or times
-            // out (`AgentNotifications.withdraw`).
+            // out (`RealPush.swift`).
             if let prompt = opened.prompt { content.userInfo["prompt"] = prompt }
             if opened.sound == false { content.sound = nil }
             // What a Bot says before its reply isn't unread on its own: the app counts the turn once.
@@ -163,7 +158,7 @@ private struct Sealed: Decodable {
         return try? decoder.decode(Sealed.self, from: plain)
     }
 
-    /// The key the app made when it signed up for push (`PushRelay`), in the keychain group both share.
+    /// The key the app made when it signed up for push (`Mobile/src/push/push.ts`), in the keychain group both share.
     private static func sealKey() -> Data? {
         struct Registration: Decodable { let sealKey: Data }
         guard let group = Bundle.main.object(forInfoDictionaryKey: "UsualPushKeychainGroup") as? String else {
@@ -298,15 +293,13 @@ private enum Communication {
         let group = shareGroup()
         guard let pictures = picturesFolder() else { return nil }
         return NotificationPictureLookup.picture(
-            speaker: speaker, dark: isDark(pictures: pictures), group: group, signatureHasGroup: true,
+            speaker: speaker, dark: isDark(pictures: pictures), group: group,
             pictures: pictures, pushGateway: gateway, savedGatewayIDs: Array(GatewayNames.load().keys))
     }
 
-    /// The App Group pictures folder, or `nil` until Info.plist names a group and, on the Mac,
-    /// the signature carries it. Touching the container before that check is the trap in
-    /// `ShareContainer.hasGroup`.
+    /// The App Group pictures folder, or `nil` until Info.plist names a group.
     private static func picturesFolder() -> URL? {
-        guard let group = shareGroup(), hasGroup(group),
+        guard let group = shareGroup(),
             let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
         else { return nil }
         return container.appending(path: "Glance", directoryHint: .isDirectory)
@@ -322,46 +315,14 @@ private enum Communication {
     /// The saved answer, or today's reading of the system's appearance when the app hasn't
     /// written it yet.
     private static func isDark(pictures: URL) -> Bool {
-        NotificationPictureLookup.isDark(pictures: pictures, fallback: systemIsDark)
-    }
-
-    private static var systemIsDark: Bool {
-        #if canImport(UIKit)
-            UITraitCollection.current.userInterfaceStyle == .dark
-        #elseif canImport(AppKit)
-            NSAppearance.currentDrawing().bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        #else
-            false
-        #endif
-    }
-
-    /// As `ShareContainer.hasGroup`: on the Mac, the signature must carry the group.
-    private static func hasGroup(_ group: String?) -> Bool {
-        guard let group, !group.isEmpty else { return false }
-        #if os(macOS)
-            guard let task = SecTaskCreateFromSelf(nil),
-                let groups = SecTaskCopyValueForEntitlement(
-                    task, "com.apple.security.application-groups" as CFString, nil) as? [String],
-                groups.contains(group)
-            else { return false }
-            var code: SecCode?
-            var staticCode: SecStaticCode?
-            var info: CFDictionary?
-            guard SecCodeCopySelf([], &code) == errSecSuccess, let code,
-                SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
-                SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info)
-                    == errSecSuccess
-            else { return false }
-            return (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] is String
-        #else
-            return true
-        #endif
+        NotificationPictureLookup.isDark(pictures: pictures, fallback: UITraitCollection.current.userInterfaceStyle == .dark)
     }
 }
 
-/// The actions a notification offers, by the names `NotificationAnswers.swift` registers: Reply on a message, Allow Once and Deny on an approval, a question's
-/// choices and a typed answer. The app registers the fixed categories each launch; a question's
-/// own choices get a category here, as nothing registered them before.
+/// The actions a notification offers, by the names `NotificationAnswers.swift` registers: Reply on a
+/// message, Allow Once and Don't Allow on an approval, a question's choices and a typed answer. The
+/// app registers the fixed categories each launch; a question's own choices get a category here, as
+/// nothing registered them before.
 private enum Answers {
     /// Sets the category and what the app needs to answer, and returns a question's choices when
     /// they need a category of their own. A push from an older plugin, without `ask`, offers none.
@@ -397,7 +358,7 @@ private enum Answers {
         }
     }
 
-    /// `NotificationActions.questionCategory(choices:)`.
+    /// As the app names it for its own (`QuestionButtons.category`).
     static func category(for choices: [String]) -> String {
         let digest = SHA256.hash(data: Data(choices.joined(separator: "\u{1F}").utf8))
         return "usualbot.question." + digest.prefix(8).map { String(format: "%02x", $0) }.joined()
@@ -429,7 +390,7 @@ private enum Answers {
         }
     }
 
-    /// `NotificationActions.title(_:)`: one line, cut with "…" past 40 characters.
+    /// One line, cut with "…" past 40 characters.
     private static func title(_ choice: String) -> String {
         let line = choice.split(whereSeparator: \.isNewline).joined(separator: " ")
         return line.count <= 40 ? line : String(line.prefix(39)) + "…"

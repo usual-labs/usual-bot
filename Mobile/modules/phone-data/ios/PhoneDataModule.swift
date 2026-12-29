@@ -53,8 +53,7 @@ public final class PhoneDataModule: Module, @unchecked Sendable {
       default: break
       }
       let shared = await Self.phone.calendars().filter { calendarIDs.contains($0.id) }
-      let scope = PhoneScope(
-        grants: Set(grants), calendars: shared, contactFields: grants.contains("contacts.read") ? PhoneChoices.contactFields : [])
+      let scope = PhoneScope(calendars: shared, sharesContacts: grants.contains("contacts.read"))
       return try Self.text(await Self.phone.run(PhoneRequest(operation: operation, arguments: given), scope: scope, inForeground: inForeground))
     }
   }

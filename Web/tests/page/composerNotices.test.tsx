@@ -9,8 +9,12 @@ function setValue(field: HTMLTextAreaElement, words: string) {
   field.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-/** Selects the first of `words` in the chat. */
+/** Selects the first of `words` in Tutor's chat. */
 async function select(page: Page, words: string) {
+  // The demo loads this chat's long history after its last messages, and draws them all again: words
+  // selected before that are gone.
+  const thread = page.app.active!.thread('tutor')
+  for (let tries = 0; tries < 200 && thread.transcriptLoad === 0; tries++) await page.settle(25)
   // Messages are drawn a moment after the chat opens.
   for (let tries = 0; tries < 40 && !document.querySelector('main')?.textContent?.includes(words); tries++) await page.settle(25)
   const chat = document.querySelector('main')!

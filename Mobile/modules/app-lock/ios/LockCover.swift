@@ -9,7 +9,7 @@ import UIKit
 final class LockCover {
   static let shared = LockCover()
 
-  let lock = AppLock(store: KeychainAppLockStore())
+  let lock = AppLock()
   var changed: (([String: Any]) -> Void)? { didSet { changed?(state) } }
   /// `light`, `dark` or the phone's own.
   var appearance = "" {

@@ -1,8 +1,7 @@
 import AVFoundation
 import UIKit
 
-/// What a sound or a video is before it plays, as in the SwiftUI app (`PlayableMedia.swift`):
-/// nothing when this iPhone can't play it.
+/// What a sound or a video is before it plays: nothing when this iPhone can't play it.
 enum Playable {
   static func sound(_ url: URL, bars: Int) async -> [String: Any]? {
     guard let seconds = await length(of: AVURLAsset(url: url)) else { return nil }

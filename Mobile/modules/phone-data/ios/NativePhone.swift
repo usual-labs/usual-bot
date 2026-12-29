@@ -7,7 +7,7 @@
     /// requests. Calendar, Reminders and Contacts work in the background once allowed; location only
     /// while the app is open (When In Use).
     @MainActor
-    public final class NativePhone: PhoneDevice {
+    public final class NativePhone {
         let store = EKEventStore()
         let contacts = CNContactStore()
         let location = PhoneLocation()

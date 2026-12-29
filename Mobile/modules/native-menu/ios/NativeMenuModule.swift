@@ -19,7 +19,7 @@ public final class NativeMenuModule: Module {
   public func definition() -> ModuleDefinition {
     Name("NativeMenu")
     View(NativeMenuView.self) {
-      Events("onChoose", "onShown")
+      Events("onChoose")
       Prop("items") { (view: NativeMenuView, items: [MenuItemRecord]) in view.items = items }
       Prop("title") { (view: NativeMenuView, title: String?) in view.title = title ?? "" }
       Prop("holds") { (view: NativeMenuView, holds: Bool) in view.holds = holds }
@@ -31,7 +31,6 @@ public final class NativeMenuModule: Module {
 
 final class NativeMenuView: ExpoView, UIContextMenuInteractionDelegate {
   let onChoose = EventDispatcher()
-  let onShown = EventDispatcher()
   var items: [MenuItemRecord] = [] { didSet { refresh() } }
   var title = "" { didSet { refresh() } }
   /// Touch and hold opens it, and what's inside keeps its taps. Otherwise a tap anywhere does.
@@ -42,9 +41,8 @@ final class NativeMenuView: ExpoView, UIContextMenuInteractionDelegate {
 
   private lazy var hold = UIContextMenuInteraction(delegate: self)
   private lazy var button: UIButton = {
-    let button = MenuButton(type: .custom)
+    let button = UIButton(type: .custom)
     button.showsMenuAsPrimaryAction = true
-    button.shown = { [weak self] in self?.onShown() }
     return button
   }()
 
@@ -86,7 +84,6 @@ final class NativeMenuView: ExpoView, UIContextMenuInteractionDelegate {
 
   func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
     guard !items.isEmpty else { return nil }
-    onShown()
     return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in self?.menu }
   }
 
@@ -97,16 +94,5 @@ final class NativeMenuView: ExpoView, UIContextMenuInteractionDelegate {
     look.visiblePath = UIBezierPath(roundedRect: bounds, cornerRadius: corner)
     look.backgroundColor = .clear
     return UITargetedPreview(view: self, parameters: look)
-  }
-}
-
-private final class MenuButton: UIButton {
-  var shown: (() -> Void)?
-
-  override func contextMenuInteraction(
-    _ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration, animator: (any UIContextMenuInteractionAnimating)?
-  ) {
-    super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
-    shown?()
   }
 }

@@ -51,7 +51,7 @@ enum Letters {
     let folder = URL.cachesDirectory.appending(path: "symbols", directoryHint: .isDirectory)
     let file = folder.appending(path: "\(name)-\(isBold ? "bold" : "plain")-\(Int(side))@3x.png")
     if FileManager.default.fileExists(atPath: file.path) { return file }
-    // 13 for letters of 15, as in the SwiftUI app (`InlineLinkDisplay.Metrics`).
+    // 13 for letters of 15.
     let look = UIImage.SymbolConfiguration(pointSize: side * 13 / 15 * 0.88, weight: isBold ? .semibold : .medium)
     guard let symbol = UIImage(systemName: name, withConfiguration: look)?.withTintColor(.black, renderingMode: .alwaysOriginal) else {
       throw PhonePartsFailure(words: "There’s no symbol called \(name).")

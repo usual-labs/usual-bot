@@ -37,9 +37,8 @@ export function bool(value: unknown): boolean | undefined {
 }
 
 /**
- * A string that holds a JSON object, as that object; anything else as it is
- * (`JSONValue.unwrappingObjectString`). Some tool results arrive that way, as an interrupted
- * `terminal` call's `{"output", "exit_code", "error"}` did.
+ * A string that holds a JSON object, as that object; anything else as it is. Some tool results
+ * arrive that way, as an interrupted `terminal` call's `{"output", "exit_code", "error"}` did.
  */
 export function unwrappingObjectString(value: unknown): unknown {
   if (typeof value !== 'string' || !value.startsWith('{')) return value

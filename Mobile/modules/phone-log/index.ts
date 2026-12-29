@@ -25,7 +25,6 @@ export interface Frames {
 
 declare class PhoneLog extends NativeModule<{ onLine: (line: NativeLine) => void }> {
   write(text: string, at: number): void
-  sample(): Promise<void>
   framesStart(): Promise<void>
   framesStop(): Promise<Frames>
   /** This launch's log and the ones before it, newest first. */

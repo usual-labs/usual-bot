@@ -3,9 +3,9 @@ import Speech
 import UIKit
 
 /// A call's sound: one engine for the microphone and the Bot's voice, so the phone's echo cancelling
-/// keeps the Bot from hearing itself. From the SwiftUI app's `CallAudio`, as it is, with its own
-/// clock: what keeps the microphone going can't wait for JavaScript. The microphone and playback call
-/// back on audio threads, so what they share is behind `lock`.
+/// keeps the Bot from hearing itself. It has a clock of its own: what keeps the microphone going can't
+/// wait for JavaScript. The microphone and playback call back on audio threads, so what they share is
+/// behind `lock`.
 final class CallSound: @unchecked Sendable {
   struct Problem: LocalizedError {
     let errorDescription: String?

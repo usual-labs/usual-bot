@@ -2,14 +2,6 @@ import Foundation
 
 // What `NativePhone` and its parts take and answer with.
 
-@MainActor
-public protocol PhoneDevice: AnyObject {
-  func permission(_ kind: PhoneKind) -> PhonePermission
-  func ask(_ kind: PhoneKind) async -> PhonePermission
-  func calendars() -> [PhoneCalendar]
-  func run(_ request: PhoneRequest, scope: PhoneScope, inForeground: Bool) async -> PhoneResult
-}
-
 public struct PhoneRequest: Sendable {
   public let operation: String
   public let arguments: [String: JSONValue]
@@ -74,13 +66,5 @@ extension JSONValue {
   var phoneNumber: Double? {
     if case .number(let value) = self { return value }
     return nil
-  }
-}
-
-extension JSONDecoder {
-  static var gateway: JSONDecoder {
-    let decoder = JSONDecoder()
-    decoder.keyDecodingStrategy = .convertFromSnakeCase
-    return decoder
   }
 }

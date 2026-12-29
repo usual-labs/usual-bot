@@ -104,7 +104,6 @@ public final class PhonePartsModule: Module {
 
     AsyncFunction("pickMedia") { (limit: Int) async throws -> [[String: Any]] in try await PhotoPick.shared.run(limit: limit) }
     AsyncFunction("takePicked") { (id: String) async throws -> [String: Any] in try await PhotoPick.shared.take(id) }
-    AsyncFunction("forgetPicked") { (id: String) in MainActor.assumeIsolated { PhotoPick.shared.forget(id) } }.runOnQueue(.main)
     // How far along it is comes as `onVideo`.
     AsyncFunction("exportVideo") { (id: String, source: URL, step: VideoStepRecord) async throws -> [String: Any] in
       try await Videos.export(id, source: source, step: step)

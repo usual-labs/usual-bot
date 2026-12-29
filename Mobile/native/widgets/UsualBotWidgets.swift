@@ -67,10 +67,6 @@ struct ChatDot: View {
 
     private static func picture(_ id: String, dark: Bool) -> Image? {
         guard let data = GlanceStore.appGroup()?.picture(for: id, dark: dark) else { return nil }
-        #if os(iOS)
-            return UIImage(data: data).map(Image.init(uiImage:))
-        #else
-            return NSImage(data: data).map(Image.init(nsImage:))
-        #endif
+        return UIImage(data: data).map(Image.init(uiImage:))
     }
 }

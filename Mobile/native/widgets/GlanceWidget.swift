@@ -16,11 +16,7 @@ struct GlanceWidget: Widget {
     }
 
     private static var families: [WidgetFamily] {
-        #if os(iOS)
-            [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
-        #else
-            [.systemSmall, .systemMedium, .systemLarge]
-        #endif
+        [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
     }
 }
 
@@ -72,11 +68,9 @@ struct GlanceView: View {
 
     var body: some View {
         switch family {
-        #if os(iOS)
-            case .accessoryCircular: circular
-            case .accessoryRectangular: rectangular
-            case .accessoryInline: inline
-        #endif
+        case .accessoryCircular: circular
+        case .accessoryRectangular: rectangular
+        case .accessoryInline: inline
         case .systemSmall: small
         default: list
         }
@@ -188,61 +182,59 @@ struct GlanceView: View {
 
     // MARK: - Lock Screen
 
-    #if os(iOS)
-        private var circular: some View {
-            ZStack {
-                AccessoryWidgetBackground()
-                VStack(spacing: 0) {
-                    Image(systemName: count > 0 ? "hand.raised.fill" : "checkmark")
-                        .font(.system(size: 13, weight: .semibold))
-                    if unavailable == nil {
-                        Text(count, format: .number).font(.system(.title3, design: .rounded).weight(.semibold))
-                    }
+    private var circular: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            VStack(spacing: 0) {
+                Image(systemName: count > 0 ? "hand.raised.fill" : "checkmark")
+                    .font(.system(size: 13, weight: .semibold))
+                if unavailable == nil {
+                    Text(count, format: .number).font(.system(.title3, design: .rounded).weight(.semibold))
                 }
             }
-            .widgetAccentable()
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Waiting on you"))
-            .accessibilityValue(Text("\(count) waiting"))
-            .widgetURL(glance?.openLink)
         }
+        .widgetAccentable()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Waiting on you"))
+        .accessibilityValue(Text("\(count) waiting"))
+        .widgetURL(glance?.openLink)
+    }
 
-        private var rectangular: some View {
-            VStack(alignment: .leading, spacing: 1) {
-                if let unavailable {
-                    unavailable.font(.caption)
-                } else {
-                    Group {
-                        if count > 0 {
-                            Label("\(count) waiting on you", systemImage: "hand.raised.fill")
-                        } else {
-                            Label("Nothing waiting", systemImage: "checkmark")
-                        }
-                    }
-                    .font(.headline)
-                    .widgetAccentable()
-                    ForEach((waiting + working).prefix(2)) { chat in
-                        Text(chat.status).font(.caption).lineLimit(1).privacySensitive()
+    private var rectangular: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if let unavailable {
+                unavailable.font(.caption)
+            } else {
+                Group {
+                    if count > 0 {
+                        Label("\(count) waiting on you", systemImage: "hand.raised.fill")
+                    } else {
+                        Label("Nothing waiting", systemImage: "checkmark")
                     }
                 }
+                .font(.headline)
+                .widgetAccentable()
+                ForEach((waiting + working).prefix(2)) { chat in
+                    Text(chat.status).font(.caption).lineLimit(1).privacySensitive()
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .widgetURL(glance?.openLink)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .widgetURL(glance?.openLink)
+    }
 
-        private var inline: some View {
-            Group {
-                if unavailable != nil {
-                    Label("Usual Bot", systemImage: "bubble.left.and.bubble.right")
-                } else if count > 0 {
-                    Label("\(count) waiting on you", systemImage: "hand.raised.fill")
-                } else if !working.isEmpty {
-                    Label("\(working.count) working", systemImage: "ellipsis.bubble")
-                } else {
-                    Label("Nothing waiting", systemImage: "checkmark")
-                }
+    private var inline: some View {
+        Group {
+            if unavailable != nil {
+                Label("Usual Bot", systemImage: "bubble.left.and.bubble.right")
+            } else if count > 0 {
+                Label("\(count) waiting on you", systemImage: "hand.raised.fill")
+            } else if !working.isEmpty {
+                Label("\(working.count) working", systemImage: "ellipsis.bubble")
+            } else {
+                Label("Nothing waiting", systemImage: "checkmark")
             }
-            .widgetURL(glance?.openLink)
         }
-    #endif
+        .widgetURL(glance?.openLink)
+    }
 }
