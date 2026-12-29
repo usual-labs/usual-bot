@@ -24,7 +24,7 @@ import { Drafts } from '@/model/drafts'
 import { Emitter } from '@/model/emitter'
 import { canDeleteBot, currentId, editingUnavailable, takenBotNames } from '@/model/gateway/bots'
 import { attachFeatures } from '@/model/gateway/attachments'
-import { attachChats, chatContext, roomContext } from '@/model/gateway/chats'
+import { attachChats, chatContext, readBotDeliveries, roomContext } from '@/model/gateway/chats'
 import { LinkFollower } from '@/model/gateway/connection'
 import { forgetAgent, moveAgent, RosterClock } from '@/model/gateway/roster'
 import { ActivityReport, EarlyEvents, handle, route, watchPage } from '@/model/gateway/routing'
@@ -390,6 +390,7 @@ export class GatewayModel extends Observable {
       this.openThread(contact)
     }
     this.showVisibleChat()
+    readBotDeliveries(this)
     if (id !== null) this.events.emit('alertsCleared', id)
     // A room reads its messages with the roster, which comes often while one is on screen.
     if (id !== null && this.rooms.has(id)) this.readRosterSoon()

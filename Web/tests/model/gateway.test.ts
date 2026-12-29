@@ -6,6 +6,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { chatPreferences } from '@/features/settings/chatPreferences'
 import { steerPreview } from '@/model/chat/gatewayTurn'
+import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, makeContact } from '@/model/contact'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { refreshRoster } from '@/model/gateway/roster'
@@ -111,6 +112,48 @@ describe('the gateway model', () => {
     // What a roster read ends with.
     model.attachChats()
     expect(opens()).toEqual([2, 1, 1])
+  })
+
+  it('asks Hermes which messages to other Bots still wait, for the chat on screen', async () => {
+    const { model, link } = setUp()
+    let deliveries: unknown[] = [{ target: 'ledger', state: 'working', preview: 'What did the disk…' }]
+    link.answers['bot_delivery.list'] = () => ({ deliveries })
+    const asked = () => link.sent.filter((call) => call.method === 'bot_delivery.list').map((call) => call.params.profile)
+    await online(model, link)
+    const scout = thread(model, 'scout')
+    const ask = (id: string, target: string, message: string): TranscriptItem => ({
+      id: Number(id),
+      rowId: null,
+      reactions: [],
+      date: Date.now(),
+      content: { kind: 'botAsk', ask: { id, to: [target], message, wantsReply: true, state: 'done' } }
+    })
+    // One Hermes still has, and one whose answer was lost: by the clock alone both would wait.
+    scout.state.items = [ask('1', 'ledger', 'What did the disk cost?'), ask('2', 'atlas', 'Where is the plan?')]
+    scout.attach('s1')
+    await settle()
+    expect(asked()).toEqual([])
+
+    model.setVisibleContact('scout')
+    await settle()
+    expect(asked()).toEqual(['scout'])
+    expect([...scout.waitingAsks]).toEqual(['1'])
+
+    // Read again with the roster, which a link that's back reads at once.
+    deliveries = []
+    link.set('reconnecting', null)
+    link.set('online', null)
+    await vi.waitFor(() => expect([...scout.waitingAsks]).toEqual([]))
+
+    // A chat that opens on screen asks once it has its messages.
+    model.setVisibleContact('default')
+    const main = thread(model, 'default')
+    main.state.items = [ask('3', 'ledger', 'And the backups?')]
+    await settle()
+    link.sent.length = 0
+    main.attach('s2')
+    await settle()
+    expect(asked()).toEqual(['default'])
   })
 
   it('hands events to the chat whose session they belong to, and keeps early ones while a chat opens', async () => {

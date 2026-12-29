@@ -2,6 +2,7 @@
 import { errorWords, isTimeout } from '@/gateway/errors'
 import type { RPC } from '@/gateway/rpc'
 import type { Contact } from '@/model/contact'
+import { readBotDeliveries } from '@/model/gateway/chats'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { contactFromProfile, isHiddenRow, parseProfileList, type ProfileRow } from '@/model/roster/profileRow'
 import { contactFromRoom, parseRoomSummary, roomContactId, type RoomSummary } from '@/model/rooms/room'
@@ -74,6 +75,7 @@ export async function readRosterWhileOnline(model: GatewayModel, connection: num
     if (model.connection !== connection) return
     model.rosterClock.noteRead()
     model.attachChats()
+    readBotDeliveries(model)
     // Chats may have been read elsewhere while the link was down; after that, a chat that turns
     // unread is looked at on the next read.
     if (first) model.readSync.somethingChanged()
