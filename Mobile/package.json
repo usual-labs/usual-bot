@@ -12,7 +12,7 @@
     "start": "expo start --dev-client",
     "ios": "expo run:ios",
     "licences": "node scripts/licences.mjs",
-    "publish-update": "node scripts/pages.mjs && node scripts/publish.mjs",
+    "publish-update": "node scripts/pages.mjs --publishing && node scripts/publish.mjs",
     "postinstall": "node scripts/pages.mjs && node scripts/tailscale.mjs",
     "typecheck": "tsc --noEmit",
     "test": "jest --forceExit",

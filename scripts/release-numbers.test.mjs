@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
-import { pluginFor, releaseNumbers, releaseOf } from './release-numbers.mjs'
+import { numbersToPublish, pluginFor, releaseNumbers, releaseOf } from './release-numbers.mjs'
 
 const made = []
 after(() => made.forEach((path) => rmSync(path, { recursive: true, force: true })))
@@ -126,6 +126,7 @@ test('a build takes the release’s numbers only at the commit they were made fo
   // An app tagged before the plugin shared its number, and tags that are no version.
   git('tag', '-a', 'v0.15.9', '-m', 'Usual Bot 0.15.9 (202612280000)')
   assert.deepEqual(releaseNumbers(root, {}), local)
+  assert.deepEqual(numbersToPublish(root, {}), local)
   const { plugin: theirs } = releaseOf(root, '1.0.0')
   git('tag', '-a', 'v1.0.0', '-m', 'Usual Bot 1.0.0 (202701010000)')
   git('tag', '-a', 'v2.0.0-beta', '-m', 'Usual Bot 2.0.0-beta (202701010000)')
@@ -134,6 +135,8 @@ test('a build takes the release’s numbers only at the commit they were made fo
   write('app.txt', 'two\n')
   commit('Later')
   assert.deepEqual(releaseNumbers(root, {}), local)
+  // New screens for an iPhone go on top of the release before them.
+  assert.deepEqual(numbersToPublish(root, {}), { version: '1.0.0', build: '202701010000', plugin: theirs })
   // The web image's build has no git and is told.
   assert.deepEqual(releaseNumbers(root, { USUALBOT_VERSION: '1.0.0', USUALBOT_PLUGIN_VERSION: '1.0.0', USUALBOT_PLUGIN_REF: 'b'.repeat(40) }).plugin, { version: '1.0.0', ref: 'b'.repeat(40) })
   assert.deepEqual(releaseNumbers(root, { USUALBOT_VERSION: '0.15.9', USUALBOT_PLUGIN_VERSION: '', USUALBOT_PLUGIN_REF: '' }), { ...local, version: '0.15.9' })

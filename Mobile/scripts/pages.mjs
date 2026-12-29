@@ -1,10 +1,11 @@
 // Makes the web pages the app shows inside itself into files Metro can take, as text: GPT-Live's call,
 // from Web/artwork, and a Bot's computer, drawn by noVNC. Also this build's numbers. Run by `pnpm install`
 // and before a publish; what it makes isn't committed.
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildSync } from 'esbuild'
-import { releaseNumbers } from '../../scripts/release-numbers.mjs'
+import { numbersToPublish, releaseNumbers } from '../../scripts/release-numbers.mjs'
 
 const here = join(import.meta.dirname, '..')
 const resources = join(here, '..', 'Web/artwork')
@@ -27,4 +28,7 @@ if (!screen.includes('/* screen.js */')) throw new Error('screen.html has no pla
 // A closing tag inside a string would end the script early.
 keep('screen', screen.replace('/* screen.js */', () => outputFiles[0].text.replaceAll('</script', '<\\/script')))
 
-writeFileSync(join(made, 'numbers.ts'), `// Made by scripts/pages.mjs.\nexport const numbers: { version: string; build: string | null; plugin: { version: string; ref: string | null } } = ${JSON.stringify(releaseNumbers())}\n`)
+// The last release may have been made on another machine.
+const isPublishing = process.argv.includes('--publishing')
+if (isPublishing) execFileSync('git', ['fetch', '--quiet', '--tags', 'origin'], { cwd: here, stdio: 'inherit' })
+writeFileSync(join(made, 'numbers.ts'), `// Made by scripts/pages.mjs.\nexport const numbers: { version: string; build: string | null; plugin: { version: string; ref: string | null } } = ${JSON.stringify(isPublishing ? numbersToPublish() : releaseNumbers())}\n`)

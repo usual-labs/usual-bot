@@ -1,6 +1,6 @@
 /** Settings: the gateways, how the app looks and tells you things, and what it is. */
 import { StyleSheet, View } from 'react-native'
-import { independenceLine, userGuideURL } from '@/features/settings/About'
+import { independenceLine, userGuideURL, versionText } from '@/features/settings/About'
 import { connectionStatus } from '@/features/settings/connectionStatus'
 import { useWorthDoingCount } from '@/features/settings/gateway/WorthDoingRow'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
@@ -83,6 +83,7 @@ function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; clo
         <Row label="Privacy" symbol="hand.raised" opens onPress={open('privacy')} />
       </Group>
       <Group title="About Usual Bot" footer={`${independenceLine} ${countedWords}`.trim()}>
+        <Row label="Version" value={versionText(app.info.build)} />
         {hasUpdate && <Row label="Update Usual Bot" detail="A new version is ready" symbol="arrow.down.circle" onPress={go(openUpdate)} />}
         <LinkRow label="User Guide" symbol="book" href={userGuideURL} />
         <LinkRow label="Source Code" symbol="chevron.left.forwardslash.chevron.right" href={repository} />

@@ -56,9 +56,9 @@ const pluginYaml = (root) => /^version:\s*"?([\d.]+)"?/m.exec(readFileSync(join(
  * win, for the web image, whose build has no git. `ref` is `null` in a build that isn't a release: it
  * installs the newest plugin on GitHub, as before, and never updates it by itself.
  */
-export function releaseNumbers(root = here, env = process.env) {
+export function releaseNumbers(root = here, env = process.env, commit = 'HEAD') {
   const said = (name) => env[name]?.trim() || null
-  const made = madeFor(root)
+  const made = madeFor(root, commit)
   return {
     version: said('USUALBOT_VERSION') ?? made?.version ?? '0.0.0',
     build: made?.build ?? null,
@@ -69,9 +69,19 @@ export function releaseNumbers(root = here, env = process.env) {
   }
 }
 
-/** What the commit checked out now was released as, from its `v<version>` tag: "Usual Bot 0.24.0 (202701021130)". */
-function madeFor(root) {
-  const [made] = git(root, ['for-each-ref', '--points-at', 'HEAD', 'refs/tags/v*', '--format=%(refname:strip=2) %(contents:subject)'])
+/**
+ * What screens sent to iPhones between releases carry (`Mobile/scripts/pages.mjs --publishing`): the
+ * release they go on top of, with its plugin. Nobody made a release of their own commit, and as 0.0.0 the app
+ * would neither say its version nor keep the plugin up to date.
+ */
+export function numbersToPublish(root = here, env = process.env) {
+  const tag = spawnSync('git', ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*'], { cwd: root, encoding: 'utf8' }).stdout.trim()
+  return releaseNumbers(root, env, tag ? `${tag}^{commit}` : 'HEAD')
+}
+
+/** What a commit was released as, from its `v<version>` tag: "Usual Bot 0.24.0 (202701021130)". */
+function madeFor(root, commit = 'HEAD') {
+  const [made] = git(root, ['for-each-ref', '--points-at', commit, 'refs/tags/v*', '--format=%(refname:strip=2) %(contents:subject)'])
     .split('\n')
     .flatMap((line) => {
       const [, version, build] = /^v(\S+) .*\((\d{12})\)$/.exec(line) ?? []

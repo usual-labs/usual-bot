@@ -37,7 +37,7 @@ async function call<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-const build = { version: numbers.version, build: 0, commit: '' }
+export const build = { version: numbers.version, build: Number(numbers.build ?? 0), commit: '' }
 
 export const api = {
   app: () => call(async (): Promise<AppInfo> => ({ build, demo: false, gateways: (await store.read()).gateways.map(summaryOf) })),
