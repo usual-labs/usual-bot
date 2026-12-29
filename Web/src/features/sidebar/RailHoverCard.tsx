@@ -80,7 +80,8 @@ function RailHoverCard({ contact, members, fadesIn }: { contact: Contact; member
       data-slot="rail-hover-card"
       className={cn(
         'pointer-events-none fixed top-0 left-0 z-40 flex w-max flex-col gap-1 rounded-[9px] border border-ink/12 bg-floating px-3 py-2.5 shadow-[0_2px_8px_rgb(0_0_0/0.12)]',
-        fadesIn && place && 'motion-safe:animate-in motion-safe:duration-120 motion-safe:fade-in motion-safe:slide-in-from-left-1'
+        // `duration-120` would time a transition too, and the card would fly in from the corner it is measured in.
+        fadesIn && place && 'motion-safe:animate-in motion-safe:animation-duration-120 motion-safe:fade-in motion-safe:slide-in-from-left-1'
       )}
       style={{ maxWidth: `min(${railCard.mostWidth}px, calc(100vw - ${2 * railCard.margin}px))`, left: place?.x, top: place?.y, visibility: place ? undefined : 'hidden' }}
     >

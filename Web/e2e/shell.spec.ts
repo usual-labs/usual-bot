@@ -130,6 +130,24 @@ test.describe('wide page', () => {
     await expect(sidebar(page)).toHaveCSS('width', '280px')
   })
 
+  test('fades the rail’s card in beside its picture, never flying in from the corner', async ({ page }) => {
+    await page.goto('/g/demo-work/c/forge')
+    await expect(row(page, 'Forge')).toBeVisible()
+    await page.keyboard.press(mod === 'Meta' ? 'Control+Meta+s' : 'Control+Alt+s')
+    await expect(sidebar(page)).toHaveCSS('width', '88px')
+    await page.evaluate(() => {
+      document.addEventListener('transitionrun', (event) => {
+        const { dataset } = event.target as HTMLElement
+        if (dataset.slot === 'rail-hover-card') document.documentElement.dataset.cardMoved = event.propertyName
+      })
+    })
+    await page.locator('[data-contact-id="scout"]').hover()
+    const card = page.locator('[data-slot="rail-hover-card"]')
+    await expect(card).toBeVisible()
+    await expect(card).toHaveCSS('animation-duration', '0.12s')
+    await expect(page.locator('html')).not.toHaveAttribute('data-card-moved')
+  })
+
   test('opens Settings over the chat and closes it with Esc', async ({ page }) => {
     await page.goto('/g/demo-work/c/forge')
     await pickFromFooter(page, 'Work', 'Settings')
