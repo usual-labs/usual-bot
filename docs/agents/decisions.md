@@ -1898,10 +1898,10 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **Settings › Plugins: three rows** (the plugin, Bot's Browser, Bot's Computer), each with its status and at
   most one button. Per-Bot rows, menus and copied commands read as too much. It restarts
   Hermes on request (hidden once a Hermes answers that it has no restart route). Everything else goes to the
-  main Bot through Ask Hermes: installing and updating our plugin, a Bot's computer, and the browser picker's
-  choice.
-- **No button runs the installer:** Install, Fix and Update write a message for the main Bot, in Settings ›
-  Plugins, Needs You and Worth Doing. The developer: "I don't want to run any command from the app, but I want
+  main Bot: installing and updating our plugin as a message in its box, a Bot's computer and the browser
+  picker's choice through Ask Hermes.
+- **No button runs the installer:** Install, Fix and Update put a message in the main Bot's box, in Settings ›
+  Plugins, Needs You and Worth Doing. No sheet in between: you read, change and send it there. The developer: "I don't want to run any command from the app, but I want
   the agent to run those commands", and "have it through bots as much as we can". When a Bot gets stuck, fix
   the message or the cause. What the app still installs itself: later updates once someone said yes
   (`keepPlugin.ts`, no click and no Bot's turn), and the link for a Bot made or brought over in the app.

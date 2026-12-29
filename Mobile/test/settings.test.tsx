@@ -6,6 +6,7 @@ import { chatPreferences } from '@/features/settings/chatPreferences'
 import { reportProblem } from '@/features/report/reportRequests'
 import type { AppModel } from '@/model/AppModel'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
+import { isMainBot } from '@/model/contact'
 import { alertsOf } from '@/model/notifications/alertRules'
 import { notificationChoices } from '@/model/notifications/choices'
 import { modelSetup } from '@/model/setup/modelSetup'
@@ -205,15 +206,16 @@ it('says how the plugin stands next to this app, and what it does about it by it
   expect(screen.getByText('Newer than this app')).toBeTruthy()
 })
 
-it('leaves updating the plugin to the main Bot, with a message you see first', async () => {
-  await open('Work', 'Plugins')
+it('leaves updating the plugin to the main Bot, with a message in its box for you to send', async () => {
+  // The other demo gateway has no main Bot.
+  app.switchTo(app.gateways.find((gateway) => gateway.name === 'Home')!.id)
+  await open('Home', 'Plugins')
   await act(async () => app.active!.plugin.showDemo(true))
   await press('Update the Usual Bot plugin')
-  const asked = (await screen.findByLabelText('Message to your main Bot')).props.value
-  expect(asked).toMatch(/^Update the Usual Bot plugin on the main Bot/)
-  expect(asked).not.toMatch(/Explain your plan first/)
-  // Nor is it offered once more below its own message.
-  expect(screen.queryByText(/^Install the Usual Bot plugin, so keys/)).toBeNull()
+  const main = app.active!.contacts.find(isMainBot)!
+  expect(app.active!.drafts.text(main.id)).toMatch(/^Update the Usual Bot plugin on the main Bot/)
+  // Its chat takes the place of Settings.
+  await waitFor(() => expect(screen.queryByText('About Usual Bot')).toBeNull())
 })
 
 it('credits what the app is made of, each with its license to read', async () => {

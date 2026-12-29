@@ -2,6 +2,7 @@
 import { type ReactNode, useCallback, useEffect, useReducer, useState } from 'react'
 import { ActivityIndicator } from 'react-native'
 import { askHermes } from '@/features/askHermes/askHermes'
+import { draftForMainBot } from '@/features/askHermes/draftForMainBot'
 import { usePluginInstall } from '@/features/settings/PluginInstallControl'
 import { PluginRequests, PluginSummary } from '@/features/settings/pluginsWords'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
@@ -75,15 +76,15 @@ export function useOldPlugin(gateway: GatewayModel): boolean {
 
 function PluginRow({ gateway, online }: { gateway: GatewayModel; online: boolean }) {
   const { status, line, button, request } = usePluginInstall(gateway, useOldPlugin(gateway))
-  const ask = () => {
-    watch('plugin.asked', { update: button === 'update' })
-    askHermes({ message: request, isPrepared: true })
+  const draft = () => {
+    watch('plugin.drafted', { update: button === 'update' })
+    draftForMainBot(gateway, request)
   }
   const action =
     button === 'restart' ? (
       <RowButton title="Restart" label="Restart Hermes" disabled={!online} onPress={() => void askToRestart(gatewayCheckup(gateway))} />
     ) : button ? (
-      <RowButton title={button === 'update' ? 'Update' : 'Install'} label={`${button === 'update' ? 'Update' : 'Install'} the Usual Bot plugin`} disabled={!online} onPress={ask} />
+      <RowButton title={button === 'update' ? 'Update' : 'Install'} label={`${button === 'update' ? 'Update' : 'Install'} the Usual Bot plugin`} disabled={!online} onPress={draft} />
     ) : undefined
   return <PluginLine symbol="puzzlepiece" title="Usual Bot Plugin" line={line} status={status} action={action} />
 }

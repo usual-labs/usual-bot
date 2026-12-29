@@ -1,10 +1,10 @@
 /**
- * The `usual-bot` plugin's status in words, and its one button. Install and Update ask the main Bot
- * (`pluginRequest`), as Needs You does: the app runs no installer here. Afterwards it asks for a restart
+ * The `usual-bot` plugin's status in words, and its one button. Install and Update put a message in
+ * the main Bot's box (`pluginRequest`), as Needs You does: the app runs no installer here. Afterwards it asks for a restart
  * until Hermes has had one (`pluginRestartOwed`), which the model keeps, so leaving the page doesn't lose it.
  */
 import { Button } from '@/components/ui/button'
-import { askHermes } from '@/features/askHermes/askHermes'
+import { draftForMainBot } from '@/features/askHermes/draftForMainBot'
 import { RestartButton } from '@/features/settings/gateway/RestartHermes'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { pluginRequest } from '@/model/checkup/needsYou'
@@ -60,12 +60,12 @@ export function usePluginInstall(gateway: GatewayModel, hasOldPlugin: boolean): 
   return { status, line, button, request: pluginRequest(checkup, plugin.needsUpdate, hasOldPlugin), problem }
 }
 
-/** Install or Update, which open Ask Hermes on their message, or Restart; nothing when it needs none. */
+/** Install or Update, which draft their message for the main Bot, or Restart; nothing when it needs none. */
 export function PluginInstallButton({ gateway, state, online }: { gateway: GatewayModel; state: PluginInstallState; online: boolean }) {
   if (!state.button) return null
   if (state.button === 'restart') return <RestartButton checkup={gatewayCheckup(gateway)} />
   return (
-    <Button type="button" variant="outline" size="sm" disabled={!online} onClick={() => askHermes({ message: state.request, isPrepared: true })}>
+    <Button type="button" variant="outline" size="sm" disabled={!online} onClick={() => draftForMainBot(gateway, state.request)}>
       {state.button === 'update' ? 'Update' : 'Install'}
     </Button>
   )

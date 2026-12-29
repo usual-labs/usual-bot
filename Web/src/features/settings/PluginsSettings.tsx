@@ -1,7 +1,7 @@
 /**
  * One card with the Usual Bot plugin, a Bot's browser and a Bot's computer, each with its status and at
- * most one button. What a button wants done goes to the main Bot as a goal through Ask Hermes, never as
- * commands to copy; only a restart is the app's.
+ * most one button. What a button wants done goes to the main Bot as a goal, never as commands to copy: in
+ * its message box for the plugin, through Ask Hermes for the others. Only a restart is the app's.
  *
  * The Mac opens this as a sheet from the sidebar's puzzle piece. The web has no sheet for it: it
  * replaces what was Settings › Plugins, which the same puzzle piece opens, so there is one place

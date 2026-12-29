@@ -1015,8 +1015,8 @@ iPhone. It has three rows: the Usual Bot plugin, Bot's Browser and Bot's Compute
 stands and has at most one button. **Check Again** looks again.
 
 - **Usual Bot plugin** says whether it's up to date, waiting for an update, missing or too old, or
-  gives the error Hermes gave. **Install** or **Update** opens [Ask Hermes](#ask-hermes)
-  with a message for your main Bot, which you see and send. The Bot installs one copy from Usual Bot's
+  gives the error Hermes gave. **Install** or **Update** opens your
+  main Bot's chat with the message already in its box, for you to send. The Bot installs one copy from Usual Bot's
   GitHub and links your other Bots to it, so an update changes that one copy. Hermes scans plugins
   first, and this one passes. A Bot you make in Usual Bot is linked to it too.
 - **It stays up to date by itself.** Once it's installed, Usual Bot updates it when a newer one comes
