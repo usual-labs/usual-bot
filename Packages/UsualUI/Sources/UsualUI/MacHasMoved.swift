@@ -4,17 +4,18 @@
     /// Everything this version's goodbye says.
     enum MovedWords {
         static var title: LocalizedStringKey { "Usual Bot has moved" }
-        static var keepsWorking: LocalizedStringKey {
-            "The Mac app is now a download that updates itself. This one gets no more updates."
+        static var download: LocalizedStringKey {
+            "New versions of Usual Bot for Mac won't be on TestFlight any more. You can download the newer version by clicking the link below."
         }
         static func stops(on day: String) -> LocalizedStringKey {
-            "The Mac app is now a download that updates itself. This one gets no more updates and stops opening on \(day)."
+            "This version stops opening on \(day). Your chats are on your gateway, so they'll be in the new app. You just have to sign in again."
         }
         static var chats: LocalizedStringKey {
-            "Your chats are on your gateway, so you'll find them there. You sign in once."
+            "Your chats are on your gateway, so they'll be in the new app. You just have to sign in again."
         }
+        static var link: LocalizedStringKey { "usual.dev/bot" }
         static var later: LocalizedStringKey { "Not Now" }
-        static var download: LocalizedStringKey { "Download" }
+        static var get: LocalizedStringKey { "Download" }
         static let page = URL(string: "https://usual.dev/bot")!
     }
 
@@ -56,11 +57,18 @@
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, 24)
-                VStack(spacing: 8) {
+                VStack(spacing: 12) {
+                    Text(MovedWords.download)
                     Text(
                         lastDay.map { MovedWords.stops(on: $0.formatted(.dateTime.day().month(.wide))) }
-                            ?? MovedWords.keepsWorking)
-                    Text(MovedWords.chats)
+                            ?? MovedWords.chats)
+                    Button {
+                        openURL(MovedWords.page)
+                    } label: {
+                        Text(MovedWords.link).underline().foregroundStyle(Theme.ink)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(.isLink)
                 }
                 .scaledFont(size: 14)
                 .foregroundStyle(Theme.secondaryInk)
@@ -72,7 +80,7 @@
                     Button(MovedWords.later, action: later)
                         .buttonStyle(.clickable(.bordered))
                         .keyboardShortcut(.cancelAction)
-                    Button(MovedWords.download) { openURL(MovedWords.page) }
+                    Button(MovedWords.get) { openURL(MovedWords.page) }
                         .buttonStyle(.inkProminent)
                         .keyboardShortcut(.defaultAction)
                 }
