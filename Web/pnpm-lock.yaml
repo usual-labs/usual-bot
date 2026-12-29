@@ -95,8 +95,8 @@ devDependencies:
     specifier: 0.19.1
     version: 0.19.1
   lucide-react:
-    specifier: 0.577.0
-    version: 0.577.0(react@19.3.0)
+    specifier: 1.95.0
+    version: 1.95.0(@types/react@19.3.3)(react@19.3.0)
   qrcode:
     specifier: 1.5.4
     version: 1.5.4
@@ -4406,11 +4406,16 @@ packages:
       yallist: 3.1.1
     dev: true
 
-  /lucide-react@0.577.0(react@19.3.0):
-    resolution: {integrity: sha512-4LjoFv2eEPwYDPg/CUdBJQSDfPyzXCRrVW1X7jrx/trgxnxkHFjnVZINbzvzxjN70dxychOfg+FTYwBiS3pQ5A==}
+  /lucide-react@1.95.0(@types/react@19.3.3)(react@19.3.0):
+    resolution: {integrity: sha512-fPg1dm4dSJH0dxfjPSm08KfAXWxOm4p/uUJABiN4usg3fYueVD7pMkp7ndtHigv84aKGSTQFnpdN41f8cP0Bfg==}
     peerDependencies:
+      '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
     dependencies:
+      '@types/react': 19.3.3
       react: 19.3.0
     dev: true
 
