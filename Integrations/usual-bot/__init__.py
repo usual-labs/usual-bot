@@ -1,7 +1,6 @@
 """usual-bot: what Usual Bot needs from your gateway, in one plugin.
 
   push.py                   tells your devices what Bots do, through Usual's push relay
-  webpush.py                and browsers, through their own push services (Web Push)
   prompts.py                which devices were asked to answer a prompt, to take it down once it's answered
   flags.py                  the Chrome flags a Bot's headless real-profile browser launches with
   context.py                tells a Bot, in the app's chats only, that it's talking through Usual Bot
@@ -41,7 +40,7 @@ def _older_ran() -> bool:
 
 _OLDER_RAN = _older_ran()
 
-from . import context, flags, links, phone, push, secret_prompt, store, webpush  # noqa: E402 - after `_older_ran`
+from . import context, flags, links, phone, push, secret_prompt, store  # noqa: E402 - after `_older_ran`
 
 log = logging.getLogger(__name__)
 
