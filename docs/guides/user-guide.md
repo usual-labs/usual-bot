@@ -233,7 +233,7 @@ Swipe a row right to mark it read or unread. Swipe it left for **Pin** or **Unpi
 - **Hiding** takes the Bot out of the sidebar, search and Quick Message on every device, and out
   of the Hermes app's list too. It keeps working: its routines run and it replies in rooms, but it
   doesn't notify you (with the Usual Bot plugin on the gateway). To bring it back, use
-  **Show** beside it in Settings › Bots › Hidden Bots. Bots hidden in the Hermes app are listed
+  **Show** beside it in Settings › General › Hidden Bots. Bots hidden in the Hermes app are listed
   there too.
 - **Deleting** removes the Bot's Hermes profile from the gateway, with its chats, routines, skills,
   memory, vault, keys and apps, from every app. You type its name to confirm. Rooms it was in keep
@@ -265,8 +265,8 @@ These need the gateway: offline, they're greyed out and say why.
 Moving from OpenClaw, Grok Bot, OpenBot, Claude Code, Codex or Cursor? Hermes's own importer
 (`hermes migrate`) brings over your Bots, what they know about you, their skills and their
 routines. Your main Bot (Hermes, the `default` profile) runs it in its chat, so you see each
-command and approve it as usual. On the Mac, open it from Settings › Bots or **File › Bring Over
-from Another Bot**; on iPhone, from Settings › Bots › **Bring Over Another Bot**.
+command and approve it as usual. On the Mac, open it from **File › Bring Over
+from Another Bot**; on iPhone, from Settings › your gateway › **Bring Over Another Bot**.
 
 - **Grok Bot** keeps everything in its cloud account and has no export button, so each Bot packs
   itself up. **Copy** Hermes's message, paste it into each Grok Bot's chat, and add the file each
@@ -1521,7 +1521,7 @@ connection or Tailscale, then choose **Try Again** to reconnect without waiting 
 Open **Settings** from the Usual Bot menu (⌘, on the Mac), the menu bar item, or **Settings** in the
 menu of the capsule at the foot of the sidebar. Its pages are grouped by what a change reaches: **This
 Mac** (on iPhone, this device) has General, Notifications, Voice and Privacy & Security; your gateway
-has Gateway and Usage; **Your Bots** has Bots and Connect Apps; then Help & About. On the Mac the pages
+has Gateway, Usage and Connect Apps; then Help & About. On the Mac the pages
 run down a sidebar, with **Search** above them to find a setting by name and open its page there, and
 **Ask Hermes** below them. On iPhone the gear sits at the top of the list, with a dot for the
 connection, and Settings opens with your gateways at the top (the one in use opens Gateway), then the
@@ -1533,7 +1533,8 @@ same groups. Preferences stay on this device.
   Display & Brightness or Accessibility settings. **Show posts from X** changes what chats show. On the
   Mac, choose Return or ⌘Return to send messages, turn **Check spelling while typing** off or on, and
   turn on **Show the terminal** for a shell under each Bot's chat (see
-  [A Bot's terminal](#a-bots-terminal-mac)). Under **This Mac**, choose whether to open at login and to
+  [A Bot's terminal](#a-bots-terminal-mac)). **Hidden Bots** lists the Bots you've hidden, with **Show**
+  to put each back in the sidebar. Under **This Mac**, choose whether to open at login and to
   show Usual Bot in the menu bar (without it, a closed window opens again from the Dock). **Updates**
   shows the version and an update on its way; **Update automatically** puts a downloaded update in
   while you're away from your Mac for 15 minutes with no call or dictation on, and otherwise it goes
@@ -1633,9 +1634,6 @@ same groups. Preferences stay on this device.
   from its price list unless your provider reports them, and models without a price count as
   nothing. An older Hermes doesn't report usage; updating it on the gateway adds it.
 
-- **Bots:** each of your Bots, opening its profile, where its model, skills, voice and notifications
-  are. **Hidden Bots** lists the Bots you've hidden, with **Show** to put each back in the sidebar.
-  **New Bot** and **Bring Over Another Bot** add one; on iPhone, **Ask Hermes** is here too.
 - **Connect Apps:** the [Usual Bot plugin](#plugins), and how a Bot's browser is shown here (**Picture quality**, **Pixel density**). On iPhone, **What Bots Can
   Use** lists what each Bot may use on this iPhone, with **Turn Off for All** (see
   [Phone access](#phone-access)).
@@ -1678,7 +1676,8 @@ use, the first row in Settings.
 - What changes Hermes from here asks first, in one sentence: an update to Hermes or to another plugin,
   and a restart. The Usual Bot plugin's **Install** and **Update** write a message to your main Bot
   instead. Offline, the page says it checks again when you're back. Parts an older Hermes can't do don't show.
-- Below the checkup is the connection: the gateway's name (for this device only), its address, its status,
+- On iPhone, **Ask Hermes** and **Bring Over Another Bot** come next (on the Mac, Ask Hermes is at the
+  foot of the Settings sidebar). Below them is the connection: the gateway's name (for this device only), its address, its status,
   who you're signed in as, and **Sign Out**. On the Mac, the gateways to switch between and **Add
   Gateway** are here too, and **Add iPhone** (also in the **Usual Bot** menu) shows the code your
   iPhone scans. On iPhone you switch and add gateways at the top of Settings. Signing out removes the

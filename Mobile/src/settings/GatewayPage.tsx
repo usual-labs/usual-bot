@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import type { GatewaySummary } from '@shared/api'
+import { askHermes } from '@/features/askHermes/askHermes'
+import { bringOverRequests } from '@/features/bringOver/BringOverFlow'
 import { reportProblem } from '@/features/report/reportRequests'
 import { connectionStatus } from '@/features/settings/connectionStatus'
 import { summaryLine } from '@/features/settings/gateway/CheckupSections'
@@ -29,6 +31,10 @@ export function GatewayPage() {
     <PageScroll key={gateway.id}>
       <Checkup gateway={gateway} summary={summary} />
       <CloudMachines app={app} />
+      <Group title="Ask Hermes" footer="Your main Bot sets up what Usual Bot has no screen for, and brings Bots over with Hermes’s importer.">
+        <Row label="Ask Hermes" symbol="text.bubble" onPress={() => askHermes()} />
+        <Row label="Bring Over Another Bot" symbol="square.and.arrow.down" onPress={() => bringOverRequests.open()} hint="Brings Bots over from Grok Bot, OpenClaw and others" />
+      </Group>
       <Connection gateway={gateway} summary={summary} />
       <SignOut id={gateway.id} name={gatewayName(summary)} />
     </PageScroll>

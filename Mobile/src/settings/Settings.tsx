@@ -16,7 +16,6 @@ import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { openUpdate, useNewScreens } from '../updates'
 import { appsPage } from './AppsPage'
-import { botsPage } from './BotsPage'
 import { GatewayPage } from './GatewayPage'
 import { GeneralPage } from './GeneralPage'
 import { helpPage } from './HelpPage'
@@ -36,7 +35,6 @@ export const settingsPages: Record<SettingsPage, Page> = {
   privacy: privacyPage,
   gateway: { title: settingsTitles.gateway, name: 'gateway', render: () => <GatewayPage /> },
   usage: { title: settingsTitles.usage, name: 'usage', render: () => <UsagePage /> },
-  bots: botsPage,
   apps: appsPage,
   help: helpPage
 }
@@ -48,7 +46,6 @@ const symbols: Record<SettingsPage, string> = {
   privacy: 'hand.raised',
   gateway: 'server.rack',
   usage: 'chart.bar',
-  bots: 'person.2',
   apps: 'puzzlepiece',
   help: 'questionmark.circle'
 }
@@ -68,7 +65,7 @@ function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; clo
   }
   const detail = (id: string, signedIn: boolean) => (id === active?.id && gateway ? connectionStatus(gateway) : !signedIn ? 'Signed out. Tap to sign in again.' : app.gatewaysWithNews.has(id) ? 'New notifications' : 'Tap to switch')
   // A page about the gateway in use needs one. Gateway itself heads the list, as the gateway's row.
-  const shown = (page: SettingsPage) => page !== 'gateway' && (gateway !== null || !['usage', 'bots'].includes(page))
+  const shown = (page: SettingsPage) => page !== 'gateway' && (gateway !== null || page !== 'usage')
   return (
     <PageScroll>
       {app.isDemo && (

@@ -1,8 +1,9 @@
 /**
- * Appearance, how chats show and send, Quick Message, and the Mac's own: opening at login, the menu bar
+ * Appearance, how chats show and send, the Bots you've hidden, Quick Message, and the Mac's own: opening at login, the menu bar
  * and updates. Kept on this device.
  */
 import { useEffect, useState } from 'react'
+import { HiddenBotsSettings } from '@/features/profile/HiddenBots'
 import { isAppleKeyboard } from '@/features/shell/keyboard'
 import { useIsPhone } from '@/features/shell/navigation'
 import { QuickMessageSection, ThisMacSection, UpdatesSection, useDesktopChoices } from '@/features/settings/MacSettings'
@@ -10,13 +11,16 @@ import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { SettingsPicker, SettingsSection, SettingsToggle } from '@/features/settings/parts'
 import { type Appearance, appearance, setAppearance } from '@/theme/appearance'
 import { desktop } from '@/lib/desktop'
+import { useActiveGateway } from '@/model/react'
 
 export function GeneralSettings() {
   const isPhone = useIsPhone()
+  const gateway = useActiveGateway()
   return (
     <div className="flex flex-col gap-6">
       <AppearanceSection />
       <ChatSection showsSendKey={!isPhone} />
+      {gateway && <HiddenBotsSettings />}
       {desktop && (
         <>
           <QuickMessageSection />

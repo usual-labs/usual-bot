@@ -19,6 +19,8 @@ import { CheckupSections } from '@/features/settings/gateway/CheckupSections'
 import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesSection'
 import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
 import { connectionCode } from '@/model/report/errorCode'
+import { askHermes } from '@/features/askHermes/askHermes'
+import { bringOverRequests } from '@/features/bringOver/BringOverFlow'
 import type { AppModel } from '@/model/AppModel'
 import { HermesAppButton, useHermesApp } from '@/features/settings/HermesAppButton'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -39,6 +41,8 @@ export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }
       <CheckupSections key={`checkup-${gateway.id}`} gateway={gateway} summary={app.activeGateway ?? gateway.summary} />
       <CloudMachinesSection app={app} />
       {showsGateways && <GatewayList app={app} />}
+      {/* The Mac's sidebar has Ask Hermes, and File has Bring Over; a phone has them here. */}
+      {!showsGateways && <AskHermesSection />}
       <GatewayDetails key={gateway.id} app={app} gateway={gateway} />
     </div>
   )
@@ -167,5 +171,20 @@ function NameRow({ app, summary }: { app: AppModel; summary: GatewaySummary }) {
         }}
       />
     </SettingsRow>
+  )
+}
+
+const actionRow = 'flex min-h-11 w-full cursor-pointer items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover:bg-selection focus-visible:bg-selection'
+
+function AskHermesSection() {
+  return (
+    <SettingsSection title="Ask Hermes" footer="Your main Bot sets up what Usual Bot has no screen for, and brings Bots over with Hermes’s importer.">
+      <button type="button" className={actionRow} onClick={() => askHermes()}>
+        Ask Hermes
+      </button>
+      <button type="button" className={actionRow} onClick={() => bringOverRequests.open()} aria-description="Brings Bots over from Grok Bot, OpenClaw and others">
+        Bring Over Another Bot
+      </button>
+    </SettingsSection>
   )
 }

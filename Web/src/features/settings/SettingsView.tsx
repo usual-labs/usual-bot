@@ -5,7 +5,7 @@
  * same groups as a list. The shell shows it at `/settings/:tab` over the app, with its close button and Esc.
  */
 import { Tabs as TabsPrimitive } from 'radix-ui'
-import { AudioLines, Bell, Bot, ChartColumn, Check, ChevronLeft, ChevronRight, CircleHelp, Lock, type LucideIcon, MessageSquareText, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
+import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, CircleHelp, Lock, type LucideIcon, MessageSquareText, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { askHermes } from '@/features/askHermes/askHermes'
@@ -13,7 +13,6 @@ import { settingsPath, useIsPhone, useShellNavigation, useShellRoute } from '@/f
 import { gatewayName, linkDotClass, NewsDot } from '@/features/sidebar/GatewayStatusButton'
 import { NotificationSettings } from '@/features/notifications/NotificationSettings'
 import { AppsSettings } from '@/features/settings/AppsSettings'
-import { BotsSettings } from '@/features/settings/BotsSettings'
 import { ConnectionSettings } from '@/features/settings/ConnectionSettings'
 import { connectionStatus } from '@/features/settings/connectionStatus'
 import { GeneralSettings } from '@/features/settings/GeneralSettings'
@@ -38,7 +37,6 @@ const icons: Record<SettingsPage, LucideIcon> = {
   privacy: Lock,
   gateway: Network,
   usage: ChartColumn,
-  bots: Bot,
   apps: Puzzle,
   help: CircleHelp
 }
@@ -68,8 +66,6 @@ function content(page: SettingsPage, isPhone: boolean): ReactNode {
     case 'usage':
       // Its own form: a Bot's numbers open inside it.
       return <UsageSettings />
-    case 'bots':
-      return <BotsSettings />
     case 'apps':
       return <AppsSettings />
     case 'help':
@@ -82,7 +78,6 @@ function GroupLabel({ group }: { group: SettingsGroup }) {
   const gateway = useActiveGateway()
   const app = useApp()
   if (group === 'device') return <span>{desktop ? 'This Mac' : 'This device'}</span>
-  if (group === 'bots') return <span>Your Bots</span>
   if (group === 'help' || !gateway) return null
   return (
     <span className="flex min-w-0 items-center gap-1.5">
@@ -149,7 +144,7 @@ function SettingsWindow({ page }: { page: SettingsPage }) {
       </div>
       <div ref={scroller} onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 36)} className="thin-scroll relative min-h-0 overflow-y-auto">
         {/* The title stays in sight once the big one scrolls away; clear of the close button. */}
-        <div aria-hidden="true" className={cn('sticky top-0 z-[5] flex h-12 items-center justify-center border-b bg-window px-14 text-[13.5px] font-medium text-ink transition-colors', scrolled && !searching ? 'border-border' : 'border-transparent text-transparent')}>
+        <div aria-hidden="true" className={cn('sticky top-0 z-[5] flex h-12 items-center justify-center border-b px-14 text-[13.5px] font-medium text-ink transition-colors', scrolled && !searching ? 'border-border bg-window' : 'border-transparent bg-transparent text-transparent')}>
           {searching ? '' : settingsTitles[page]}
         </div>
         {searching ? (

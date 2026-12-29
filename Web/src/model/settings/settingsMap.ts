@@ -1,13 +1,12 @@
 /**
  * Settings' pages, the order they come in, and what's on each, for both apps. The pages are grouped by
- * who a change reaches: this device, the gateway in use (every device and every Bot on it), your Bots,
- * then help. Each setting has one page; other places link to it.
+ * who a change reaches: this device, the gateway in use (every device and every Bot on it), then help. Each setting has one page; other places link to it.
  *
  * The entries are what Search finds. Each names its page and the section it's in, by the section's
  * title, so a result can open the page there. A setting only one app has says which.
  */
 
-export type SettingsPage = 'general' | 'notifications' | 'voice' | 'privacy' | 'gateway' | 'usage' | 'bots' | 'apps' | 'help'
+export type SettingsPage = 'general' | 'notifications' | 'voice' | 'privacy' | 'gateway' | 'usage' | 'apps' | 'help'
 
 export type SettingsDevice = 'mac' | 'iphone'
 
@@ -18,18 +17,16 @@ export const settingsTitles: Record<SettingsPage, string> = {
   privacy: 'Privacy & Security',
   gateway: 'Gateway',
   usage: 'Usage',
-  bots: 'Bots',
   apps: 'Connect Apps',
   help: 'Help & About'
 }
 
-export type SettingsGroup = 'device' | 'gateway' | 'bots' | 'help'
+export type SettingsGroup = 'device' | 'gateway' | 'help'
 
 /** The sidebar's (and the iPhone list's) groups, in order. */
 export const settingsGroups: ReadonlyArray<{ group: SettingsGroup; pages: readonly SettingsPage[] }> = [
   { group: 'device', pages: ['general', 'notifications', 'voice', 'privacy'] },
-  { group: 'gateway', pages: ['gateway', 'usage'] },
-  { group: 'bots', pages: ['bots', 'apps'] },
+  { group: 'gateway', pages: ['gateway', 'usage', 'apps'] },
   { group: 'help', pages: ['help'] }
 ]
 
@@ -92,11 +89,9 @@ export const settingsEntries: readonly SettingsEntry[] = [
   entry('gateway', 'Hermes Cloud', 'Cloud machines', { words: 'nous cloud machine' }),
   entry('gateway', 'Sign Out', 'Sign Out', { words: 'log out remove gateway' }),
   entry('usage', 'Where the tokens went', 'Usage', { words: 'tokens cost limit spend' }),
-  entry('bots', 'Your Bots', 'Your Bots', { words: 'profile bot settings' }),
-  entry('bots', 'Hidden Bots', 'Hidden Bots', { words: 'hide show' }),
-  entry('bots', 'Add a Bot', 'New Bot', { words: 'create make' }),
-  entry('bots', 'Add a Bot', 'Bring Over Another Bot', { words: 'import grok openclaw move' }),
-  entry('bots', 'Ask Hermes', 'Ask Hermes', { words: 'main bot set up help', only: 'iphone' }),
+  entry('general', 'Hidden Bots', 'Hidden Bots', { words: 'hide show bots' }),
+  entry('gateway', 'Ask Hermes', 'Ask Hermes', { words: 'main bot set up help', only: 'iphone' }),
+  entry('gateway', 'Ask Hermes', 'Bring Over Another Bot', { words: 'import grok openclaw move', only: 'iphone' }),
   entry('apps', 'Plugins', 'Usual Bot plugin', { words: 'plugin install update' }),
   entry('apps', 'Watching a Bot’s browser', 'Picture quality', { words: 'data pixel density' }),
   entry('apps', 'What Bots Can Use', 'Calendar, reminders, contacts and location', { words: 'device access permissions', only: 'iphone' }),

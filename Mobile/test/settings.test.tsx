@@ -50,7 +50,7 @@ async function open(...words: string[]) {
 
 it('lists the gateways and its pages', async () => {
   await open()
-  for (const words of ['Leave the Demo', 'Add Gateway', 'General', 'Notifications', 'Voice', 'Privacy & Security', 'Usage', 'Bots', 'Connect Apps', 'Help & About']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
+  for (const words of ['Leave the Demo', 'Add Gateway', 'General', 'Notifications', 'Voice', 'Privacy & Security', 'Usage', 'Connect Apps', 'Help & About']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
   for (const gateway of app.gateways) expect(screen.getAllByText(gateway.name).length).toBeGreaterThan(0)
   const other = app.gateways.find((gateway) => gateway.id !== app.active!.id)!
   await pressText(other.name)
@@ -96,11 +96,14 @@ it('changes the theme and what chats show', async () => {
   await flip('Show posts from X', true)
 })
 
-it('lists the Bots, opening each one’s profile, and ways to add one', async () => {
-  await open('Bots')
-  const bots = app.active!.contacts.filter((contact) => contact.kind === 'agent')
-  for (const bot of bots) expect(screen.getAllByText(bot.name).length).toBeGreaterThan(0)
-  for (const words of ['Hidden Bots', 'New Bot', 'Bring Over Another Bot', 'Ask Hermes']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
+it('has the hidden Bots in General', async () => {
+  await open('General')
+  expect((await screen.findAllByText('Hidden Bots')).length).toBeGreaterThan(0)
+})
+
+it('has Ask Hermes and Bring Over on the gateway', async () => {
+  await open('Work')
+  for (const words of ['Ask Hermes', 'Bring Over Another Bot']) expect((await screen.findAllByText(words)).length).toBeGreaterThan(0)
 })
 
 it('lets each gateway notify this iPhone, or not', async () => {
