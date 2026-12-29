@@ -41,7 +41,7 @@ test.describe('phone', () => {
     await page.getByRole('button', { name: 'General' }).click()
     await expect(page).toHaveURL(/\/settings\/general$/)
     await expect(page.getByRole('heading', { name: 'Hidden Bots' })).toBeVisible()
-    await page.getByRole('button', { name: 'Settings' }).click()
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await expect(page).toHaveURL(/\/settings$/)
   })
   test('brings Scout and Penny over from Grok Bot', async ({ page }) => {
