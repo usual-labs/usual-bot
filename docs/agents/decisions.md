@@ -1470,7 +1470,8 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **The count follows each keystroke; the chat moves to the newest match once typing pauses** (300 ms).
   Return straight after typing shows that one rather than going past it.
 - **Matches are marked in the words and in the margin:** a bar beside the message shows which ones match
-  while scrolling past. On iPhone a code block gets only the bar.
+  while scrolling past. On iPhone a code block gets only the bar. The match Find shows isn't outlined as
+  other jumps' messages are (`ChatFinder.outlines`): the outline ran into the bar and said the same twice.
 - **The Mac's rail is in Labs, off by default** (Settings › General › Labs): in a long chat its marks run
   together into a dark smudge. Labs is where features being tried out go. iPhone has Go To instead, a sheet
   from the chat's menu.

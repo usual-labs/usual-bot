@@ -701,7 +701,7 @@ These work the same in a chat and a room.
   a line break but not from one paragraph, list item or table cell into the next. It starts at the
   newest, and shows it once you pause typing if it's on screen or near; one further up waits for
   Return. Return or ⌘G goes further back, Shift-Return or ⇧⌘G forward, and the arrows in the bar do
-  the same; the message shown is outlined for a moment. Escape or **Done** closes it and clears the
+  the same. A bar beside each message that matches is solid for the one shown. Escape or **Done** closes it and clears the
   marks. It looks in what you and the Bots wrote, as search does, including a routine's result
   while routine results are shown and the words around maths (not the formulas), and not in tool
   lines, command output or a reply's quote. When a chat isn't all loaded, the bar says it finds only

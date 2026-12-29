@@ -2,7 +2,7 @@
  * Finding and jumping within the open chat or room. Find (⌥⌘F on a Mac, Ctrl+Alt+F elsewhere: ⌘F is the
  * browser's), your own messages, a quote's original and back, and the pinned messages. One per pane
  * (`ConversationFrame`). Every jump goes the way a search result's does (`Transcript`'s `target`), so it's
- * shown, kept built and outlined the same way. It reaches only what's loaded, but for a pin, which older
+ * shown and kept built the same way, and outlined unless Find marks it (`outlines`). It reaches only what's loaded, but for a pin, which older
  * messages are loaded to get to.
  *
  * ChatRail.tsx's rail (Labs, wide pages) and GoToSheet.tsx (a phone) jump through it too.
@@ -115,6 +115,11 @@ export class ChatFinder extends Observable {
     return this.matches[this.current] === item ? 'current' : 'match'
   }
 
+  /** Whether a jump to `item` outlines it for a moment. Not the match Find shows, which its bright words and the bar beside it already mark. */
+  outlines(item: number): boolean {
+    return this.mark(item) !== 'current'
+  }
+
   /** "3 of 12", "No matches", or nothing while the query is too short. */
   get countText(): string {
     if (FindPhrase.parse(this.query) === null) return ''
@@ -144,7 +149,7 @@ export class ChatFinder extends Observable {
 
   // MARK: Jumps
 
-  /** Shows `item`, outlined for a moment. */
+  /** Shows `item`. */
   go(item: number) {
     this.cursor = item
     this.jump = item

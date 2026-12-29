@@ -48,6 +48,9 @@ describe('Find in a chat', () => {
     finder.step(-1)
     expect(finder.countText).toBe('3 of 3')
     expect(finder.mark(items[0].id)).toBe('current')
+    // Marked already; a jump to any other message outlines it.
+    expect(finder.outlines(items[0].id)).toBe(false)
+    expect(finder.outlines(items[1].id)).toBe(true)
     expect(finder.mark(items[1].id)).toBe('match')
     finder.setQuery('zzz')
     expect(finder.countText).toBe('No matches')
