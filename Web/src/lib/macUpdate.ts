@@ -27,11 +27,6 @@ class MacUpdate extends Observable {
     return this.state?.state === 'ready' ? this.state : null
   }
 
-  /** A build made on somebody's own Mac looks for none. */
-  get looks(): boolean {
-    return this.state !== null && this.state.state !== 'off'
-  }
-
   putOff() {
     this.isPutOff = true
     this.changed()

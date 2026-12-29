@@ -2328,7 +2328,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 
 - **Both apps are counted from their update check, without a switch.** The check has to say which version is
   running. We add one to that day's total for the version and keep nothing about the device
-  (`Services/updates/src/counts.js`); a version that didn't start is counted as failed. Settings says so. Anything
+  (`Services/updates/src/counts.js`); a version that didn't start is counted as failed. The user guide says so. Anything
   more in the check, such as the iPhone's model, would need asking first.
 - **Nothing else is counted.** Feature tracking was built and taken out again before a release. If it comes back,
   it's off until someone says yes: German law asks for that before an app stores or reads anything it doesn't

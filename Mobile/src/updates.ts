@@ -100,9 +100,6 @@ export async function changeOver(theme: Theme) {
   await Updates.reloadAsync({ reloadScreenOptions: { backgroundColor: theme.pane, fade: true, spinner: { enabled: true, color: theme.secondary } } })
 }
 
-/** What looking for newer screens tells our server (`versionCount.ts`). Empty in a build that doesn't look. */
-export const countedWords = isOn ? 'Checking for updates tells our service which version this is. It keeps only how many iPhones are on each.' : ''
-
 /** Which screens these are, for telling whether a change has arrived. */
 export function screensFrom(): string {
   if (!isOn) return 'Screens from this Mac'

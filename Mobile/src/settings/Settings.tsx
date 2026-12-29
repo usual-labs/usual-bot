@@ -12,7 +12,7 @@ import { openSheet, type Page, usePages } from '../kit/pages'
 import { Group, LinkRow, PageScroll, Row } from '../kit/rows'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
-import { countedWords, openUpdate, useNewScreens } from '../updates'
+import { openUpdate, useNewScreens } from '../updates'
 import { GatewayPage } from './GatewayPage'
 import { GeneralPage } from './GeneralPage'
 import { licencesPage } from './LicencesPage'
@@ -82,7 +82,7 @@ function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; clo
         <Row label="Voice" symbol="waveform" opens onPress={open('voice')} />
         <Row label="Privacy" symbol="hand.raised" opens onPress={open('privacy')} />
       </Group>
-      <Group title="About Usual Bot" footer={`${independenceLine} ${countedWords}`.trim()}>
+      <Group title="About Usual Bot" footer={independenceLine}>
         <Row label="Version" value={versionText(app.info.build)} />
         {hasUpdate && <Row label="Update Usual Bot" detail="A new version is ready" symbol="arrow.down.circle" onPress={go(openUpdate)} />}
         <LinkRow label="User Guide" symbol="book" href={userGuideURL} />
