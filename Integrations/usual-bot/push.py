@@ -425,7 +425,7 @@ def _surface() -> str:
 
 
 # No "sudo" in a sentence: Hermes's install scan takes it for a command and stops (tests/test_install_scan.py).
-_ASKS = {"approval": "Wants to run “{}”", "sudo": "Asks for the administrator password", "secret": "Asks for a secret"}
+_ASKS = {"approval": "Wants to run a command", "sudo": "Asks for the administrator password", "secret": "Asks for a secret"}
 
 
 def on_request(kind="", platform="", prompt="", **_) -> None:
@@ -435,7 +435,7 @@ def on_request(kind="", platform="", prompt="", **_) -> None:
         platform = _surface()
     if platform not in _CHAT_PLATFORMS:
         return
-    asks = _ASKS[kind].format(prompt) if kind in _ASKS else plain(prompt)
+    asks = _ASKS.get(kind) or plain(prompt)
     _push_unless_hidden("needs_you", "{name} needs you", asks, _profile())
 
 
@@ -457,9 +457,17 @@ def prompt_hooks() -> bool:
         return False
 
 
+def _approval_asks(params: dict) -> str:
+    """No command: it reads as code, and the app keeps it behind Show Command. Hermes's own words for why
+    it asks do go, since Allow Once is on the notification."""
+    what = {"access": "Wants to open a folder", "network": "Wants to reach a site"}.get(str(params.get("kind")), _ASKS["approval"])
+    why = plain(str(params.get("description") or params.get("risk") or ""))
+    return f"{what}: {why}" if why else what
+
+
 def _asks(kind: str, params: dict) -> str | None:
     if kind == "approval":
-        return _ASKS["approval"].format(params.get("command") or "a command")
+        return _approval_asks(params)
     if kind == "clarify":
         # An event carries one question; a request frame, a list of them.
         questions = params.get("questions")
@@ -497,5 +505,4 @@ def on_prompt_settled(prompt_id="", **_) -> None:
 def on_room_activity(room_id="", member_id="", kind="", payload=None, **_) -> None:
     store.note_room(member_id, room_id)
     if kind == "request.opened":
-        command = (payload or {}).get("command") or "a command"
-        _push("needs_you", "{name} needs you", f"{member_id} wants to run “{command}”", f"room:{room_id}")
+        _push("needs_you", "{name} needs you", f"{member_id} wants to run a command", f"room:{room_id}")
