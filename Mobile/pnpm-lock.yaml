@@ -21,11 +21,11 @@ dependencies:
     specifier: 5.2.3
     version: 5.2.3
   '@react-navigation/native':
-    specifier: 7.5.1
-    version: 7.5.1(react-native@0.88.2)(react@19.3.0)
+    specifier: 7.5.5
+    version: 7.5.5(react-native@0.88.2)(react@19.3.0)
   '@react-navigation/native-stack':
-    specifier: 7.21.0
-    version: 7.21.0(@react-navigation/native@7.5.1)(react-native-safe-area-context@5.11.1)(react-native-screens@4.31.0)(react-native@0.88.2)(react@19.3.0)
+    specifier: 7.22.0
+    version: 7.22.0(@react-navigation/native@7.5.5)(react-native-safe-area-context@5.11.1)(react-native-screens@4.31.0)(react-native@0.88.2)(react@19.3.0)
   expo:
     specifier: ~58.1.5
     version: 58.1.5(@babel/core@7.29.21)(@expo/dom-webview@58.0.2)(react-native-webview@14.0.1)(react-native-worklets@0.13.3)(react-native@0.88.2)(react@19.3.0)(typescript@6.0.3)
@@ -2645,7 +2645,7 @@ packages:
       use-latest-callback: 0.2.6(react@19.3.0)
     dev: false
 
-  /@react-navigation/elements@2.9.49(@react-navigation/native@7.5.1)(react-native-safe-area-context@5.11.1)(react-native@0.88.2)(react@19.3.0):
+  /@react-navigation/elements@2.9.49(@react-navigation/native@7.5.5)(react-native-safe-area-context@5.11.1)(react-native@0.88.2)(react@19.3.0):
     resolution: {integrity: sha512-8oBX4NFdTTN6hpJ4zep45aEuTMXX/qDn7W2qphSA6yKzlWTSwiragfJ4mEtctonuK9lZZTT2E83h+bhdfqR1oA==}
     peerDependencies:
       '@react-native-masked-view/masked-view': '>= 0.2.0'
@@ -2657,7 +2657,7 @@ packages:
       '@react-native-masked-view/masked-view':
         optional: true
     dependencies:
-      '@react-navigation/native': 7.5.1(react-native@0.88.2)(react@19.3.0)
+      '@react-navigation/native': 7.5.5(react-native@0.88.2)(react@19.3.0)
       color: 4.2.3
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
@@ -2665,30 +2665,29 @@ packages:
       use-latest-callback: 0.2.6(react@19.3.0)
     dev: false
 
-  /@react-navigation/native-stack@7.21.0(@react-navigation/native@7.5.1)(react-native-safe-area-context@5.11.1)(react-native-screens@4.31.0)(react-native@0.88.2)(react@19.3.0):
-    resolution: {integrity: sha512-bYrNW87nDtbMXAJsosYwu59xwTqeuaurfCDA+62MQ6hY4+2Iv71+Sik3ulW92fOqg8s2SZinOJosHEWoi9Ayqw==}
+  /@react-navigation/native-stack@7.22.0(@react-navigation/native@7.5.5)(react-native-safe-area-context@5.11.1)(react-native-screens@4.31.0)(react-native@0.88.2)(react@19.3.0):
+    resolution: {integrity: sha512-jAvijG+iHf91UmumHw1zQo5i9deFhZhSBaadFgsHpRmJHRLKiAf6RPZryZfKKr9TA7R8JhrWAl+BduT5Y7Q0sQ==}
     peerDependencies:
-      '@react-navigation/native': ^7.5.1
+      '@react-navigation/native': ^7.5.5
       react: '>= 18.2.0'
       react-native: '*'
       react-native-safe-area-context: '>= 4.0.0'
       react-native-screens: '>= 4.0.0'
     dependencies:
-      '@react-navigation/elements': 2.9.49(@react-navigation/native@7.5.1)(react-native-safe-area-context@5.11.1)(react-native@0.88.2)(react@19.3.0)
-      '@react-navigation/native': 7.5.1(react-native@0.88.2)(react@19.3.0)
+      '@react-navigation/elements': 2.9.49(@react-navigation/native@7.5.5)(react-native-safe-area-context@5.11.1)(react-native@0.88.2)(react@19.3.0)
+      '@react-navigation/native': 7.5.5(react-native@0.88.2)(react@19.3.0)
       color: 4.2.3
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
       react-native-safe-area-context: 5.11.1(react-native@0.88.2)(react@19.3.0)
       react-native-screens: 4.31.0(react-native@0.88.2)(react@19.3.0)
       sf-symbols-typescript: 2.2.0
-      warn-once: 0.1.1
     transitivePeerDependencies:
       - '@react-native-masked-view/masked-view'
     dev: false
 
-  /@react-navigation/native@7.5.1(react-native@0.88.2)(react@19.3.0):
-    resolution: {integrity: sha512-p9xOvhG8q8rq0FPAoh0JC22ALbyRZt7U2uH8XrHRDjvqOEFrumME7szM6LaWW2WctolAVeZAfOTV+pUKULI/kQ==}
+  /@react-navigation/native@7.5.5(react-native@0.88.2)(react@19.3.0):
+    resolution: {integrity: sha512-bGjzZTr71a0dB+b+sG63e1CdJYTcNouc64qDNVJxjQ7ynt78YQyCIybm1Z6nEHGZCJeN61yVbJiSgrGLl8uPbA==}
     peerDependencies:
       react: '>= 18.2.0'
       react-native: '*'
@@ -2699,7 +2698,7 @@ packages:
       nanoid: 3.3.20
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21)(@react-native/metro-config@0.89.1)(@types/react@19.3.4)(react@19.3.0)
-      standard-navigation: 0.0.8(react@19.3.0)
+      standard-navigation: 0.0.9(react@19.3.0)
       use-latest-callback: 0.2.6(react@19.3.0)
     dev: false
 
@@ -6839,8 +6838,8 @@ packages:
     dependencies:
       type-fest: 0.7.1
 
-  /standard-navigation@0.0.8(react@19.3.0):
-    resolution: {integrity: sha512-TyVbo7INUDWtsUWDFn8RR7kwR87U0S4xHfLfbbnyeC581TmmyqQ+eM+nPw8rQTSD8QitRVcYfPaSHr/QJiUy1g==}
+  /standard-navigation@0.0.9(react@19.3.0):
+    resolution: {integrity: sha512-wPyhORF3kazxGp2lOOBrx5fFPzUNp3psBrKzkSrJRhs8/bk6gjjVrHq5mjz+4FBA9CfFl2zoxiirgEhqv4NOsw==}
     peerDependencies:
       react: '*'
     dependencies:
