@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { awayAfterSeconds, type PresenceBody, type PresenceInputs, PresenceReporter, presenceOf } from '@/model/notifications/presence'
 
 function setUp(device: string | null = 'device-1') {
-  const inputs: PresenceInputs = { visible: 'forge', focused: true, idleSeconds: 0, names: { forge: 'Forge' } }
+  const inputs: PresenceInputs = { visible: 'forge', focused: true, idleSeconds: 0, atMac: false, names: { forge: 'Forge' } }
   const sent: Array<{ body: PresenceBody; keepalive: boolean }> = []
   const sender = {
     fails: false,
@@ -31,10 +31,14 @@ afterEach(() => {
 
 describe('presenceOf', () => {
   it('names the chat only while the tab is in front, and active only while you use it', () => {
-    expect(presenceOf({ visible: 'forge', focused: true, idleSeconds: 5 })).toEqual({ chat: 'forge', active: true })
-    expect(presenceOf({ visible: 'forge', focused: false, idleSeconds: 5 })).toEqual({ chat: null, active: false })
-    expect(presenceOf({ visible: null, focused: true, idleSeconds: awayAfterSeconds })).toEqual({ chat: null, active: false })
-    expect(presenceOf({ visible: 'room:abc', focused: true, idleSeconds: awayAfterSeconds - 1 })).toEqual({ chat: 'room:abc', active: true })
+    expect(presenceOf({ visible: 'forge', focused: true, idleSeconds: 5, atMac: false })).toEqual({ chat: 'forge', active: true })
+    expect(presenceOf({ visible: 'forge', focused: false, idleSeconds: 5, atMac: false })).toEqual({ chat: null, active: false })
+    expect(presenceOf({ visible: null, focused: true, idleSeconds: awayAfterSeconds, atMac: false })).toEqual({ chat: null, active: false })
+    expect(presenceOf({ visible: 'room:abc', focused: true, idleSeconds: awayAfterSeconds - 1, atMac: false })).toEqual({ chat: 'room:abc', active: true })
+  })
+
+  it('is active at the Mac in another app, but reads nothing there', () => {
+    expect(presenceOf({ visible: 'forge', focused: false, idleSeconds: 900, atMac: true })).toEqual({ chat: null, active: true })
   })
 })
 

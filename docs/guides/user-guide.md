@@ -1634,12 +1634,12 @@ Voice and Privacy, and About Usual Bot at the end. Preferences stay on this devi
   says **Gets notifications** under **While the App Is Closed**, and **Send Test** checks the whole
   way. Without the plugin, the iPhone alerts only while connected or when iOS lets it check in.
 
-  The device you're using hears first, or the one you used last if you're using none; your iPhone
-  hears 20 seconds later, unless you've read that chat by then. What a Bot says on the way to its
-  reply reaches only the device that hears first; the others hear just the reply. A Mac you've left
-  alone for a minute doesn't count as in use, even with Usual Bot in front. After two minutes, or as
-  soon as it's locked or its display sleeps, it isn't reading the chat on its screen either. Replies
-  then count as unread there too, and your iPhone hears about them. When you come back, your first
+  The device you're using hears first. While you're at your Mac with Usual Bot open, in any app, that's
+  the Mac: your iPhone hears 20 seconds later, unless you've read that chat by then. Once the Mac is
+  locked or left alone for ten minutes, your iPhone hears first and the Mac 20 seconds later.
+  What a Bot says on the way to its reply reaches only the device that hears first; the others hear
+  just the reply. A chat left open on your Mac counts as read for two minutes after you last touched
+  Usual Bot. Replies then count as unread there too, and your iPhone hears about them. When you come back, your first
   touch of the keyboard or pointer reads the chat, with the **NEW** line above what came while you
   were away. Your gateway seals each notification for that device, and Usual's relay and Apple pass it
   on without reading it. Reading a chat on one device keeps it quiet on the others, and takes down the

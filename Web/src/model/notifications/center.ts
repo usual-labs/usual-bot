@@ -24,6 +24,7 @@ import { type PresenceInputs, type PresenceSender, PresenceReporter, presenceOf 
 import { desktopShelf, noShelf } from '@/model/notifications/desktop'
 import { leaveGateway } from '@/model/notifications/device'
 import { type NotificationHome, windowHome } from '@/model/notifications/home'
+import { Later } from '@/model/notifications/later'
 import { NotificationPictures } from '@/model/notifications/pictures'
 import { aboutChat, gatewaysShown, type NotificationShelf } from '@/model/notifications/shelf'
 import { alertsOf } from '@/model/notifications/alertRules'
@@ -71,6 +72,7 @@ export class NotificationCenter extends Observable {
   private lastPresence = ''
   private lastBadge: number | null = null
   private lastRemembered = ''
+  private readonly later = new Later()
 
   constructor(
     readonly app: AppModel,
@@ -131,7 +133,7 @@ export class NotificationCenter extends Observable {
         this.presence = new PresenceReporter(
           // The window in front says which chat you're reading: they're all this device to the plugin.
           () => (model.plugin.isInstalled && !this.pages.anotherIsFront ? this.choices.deviceId(model.id) : null),
-          () => presenceInputs(model),
+          () => ({ ...presenceInputs(model), atMac: this.hearsHere(model) }),
           this.presenceSender(model),
           this.options.presenceIntervalMs
         )
@@ -145,6 +147,11 @@ export class NotificationCenter extends Observable {
   /** A chat's own window leaves alerts and the counts to the main one while that's open. */
   private get leavesToMain(): boolean {
     return this.pages.isOwn && this.pages.hasMain
+  }
+
+  /** You're at this Mac and it says what the gateway has to say, so your iPhone can wait. One window says so for all. */
+  private hearsHere(model: GatewayModel): boolean {
+    return this.home.isAtMac?.() === true && this.choices.notifies(model.id) && !this.leavesToMain
   }
 
   /** The model changed: what the plugin hears and the badge may have too. Once per turn of the loop. */
@@ -164,7 +171,7 @@ export class NotificationCenter extends Observable {
       if (this.app.gateways.length === 0 && this.lastBadge !== 0) this.showBadge(0, null)
       return
     }
-    const presence = presenceOf({ visible: model.visibleContactId, focused: model.isFocused && !model.isUserAway, idleSeconds: 0 })
+    const presence = presenceOf({ visible: model.visibleContactId, focused: model.isFocused && !model.isUserAway, idleSeconds: 0, atMac: this.hearsHere(model) })
     const key = JSON.stringify(presence)
     if (key !== this.lastPresence) {
       this.lastPresence = key
@@ -227,6 +234,8 @@ export class NotificationCenter extends Observable {
     if (way === 'none') return
     const words = alertWords(alert, contact, this.choices.get('previews'))
     if (way === 'inTab') return this.events.emit('inTab', { gatewayId, contact, alert, words })
+    // Nobody's at this Mac: your iPhone hears first.
+    if (this.home.isAtMac?.() === false && !(await this.later.stands({ gatewayId, chat: contact.id, alertId: alert.id }))) return
     // With two gateways, the notification says which one, as the Mac's subtitle does.
     const gateway = this.app.gateways.length > 1 ? this.app.gateways.find((item) => item.id === gatewayId) : undefined
     const named = gateway ? gateway.name || displayAddress(gateway.address) : null
@@ -271,12 +280,14 @@ export class NotificationCenter extends Observable {
 
   private async withdraw(id: string) {
     this.events.emit('withdrawn', id)
+    this.later.drop((about) => about.alertId === id)
     for (const notification of await this.shelf.shown()) if (notification.data?.alertId === id) notification.close()
   }
 
   /** Takes down what was said about a chat you've now seen, or all of a gateway's (`null`). */
   async clear(gatewayId: string, contactId: string | null) {
     this.events.emit('cleared', { gatewayId, contactId })
+    this.later.drop((about) => about.gatewayId === gatewayId && (contactId === null || about.chat === contactId))
     const shown = await this.shelf.shown()
     for (const notification of aboutChat(shown, gatewayId, contactId, this.app.gateways.length)) notification.close()
     await this.lookForNews()
@@ -306,7 +317,7 @@ export class NotificationCenter extends Observable {
 }
 
 /** What presence says about a gateway's page right now. */
-export function presenceInputs(model: GatewayModel): PresenceInputs {
+export function presenceInputs(model: GatewayModel): Omit<PresenceInputs, 'atMac'> {
   const names: Record<string, string> = {}
   for (const contact of [...model.contacts, ...model.hiddenBots]) names[contact.id] = contact.name
   return { visible: model.visibleContactId, focused: model.isFocused && !model.isUserAway, idleSeconds: idleSeconds(), names }

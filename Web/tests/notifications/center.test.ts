@@ -7,6 +7,7 @@ import { memoryStore, NotificationChoices } from '@/model/notifications/choices'
 import { NotificationCenter } from '@/model/notifications/center'
 import { alertsOf } from '@/model/notifications/alertRules'
 import { type NotificationHome, windowHome } from '@/model/notifications/home'
+import { laterMs } from '@/model/notifications/later'
 import type { NotificationShelf, ShownNotification } from '@/model/notifications/shelf'
 import { announceResult, refreshInbox, routineInbox } from '@/model/routines/inbox'
 import type { DemoInbox } from '@/demo/inbox'
@@ -42,6 +43,7 @@ function setUp(home?: Partial<NotificationHome>) {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -133,6 +135,61 @@ describe('NotificationCenter', () => {
     app.events.emit('alertsCleared', { gatewayId: model.id, contactId: 'scribe' })
     await settle()
     expect(showing).toEqual([])
+  })
+
+  it('tells the gateway you’re at this Mac, in any app, unless it says nothing here', async () => {
+    const app = createDemoApp(info, new URLSearchParams())
+    app.start()
+    const model = app.active!
+    // What the demo leaves out: a gateway of its own, with the plugin.
+    Object.defineProperty(model, 'isDemo', { value: false })
+    Object.defineProperty(model.plugin, 'isInstalled', { value: true })
+    Object.assign(model, { isPageVisible: false, isFocused: false })
+    const choices = new NotificationChoices(memoryStore())
+    let isAtMac = true
+    let said: { active: boolean; chat: string | null } | null = null
+    vi.useFakeTimers()
+    const center = new NotificationCenter(app, {
+      choices,
+      home: { ...windowHome, listen: () => () => undefined, isAtMac: () => isAtMac },
+      presenceSender: () => ({ send: async ({ active, chat }) => void (said = { active, chat }) })
+    })
+    center.start()
+    const next = async () => {
+      said = null
+      await vi.advanceTimersByTimeAsync(5_000)
+      return said
+    }
+    expect(await next()).toEqual({ active: true, chat: null })
+    expect(await next()).toEqual({ active: true, chat: null })
+    choices.setNotifies(model.id, false)
+    expect(await next()).toEqual({ active: false, chat: null })
+    expect(await next()).toBeNull()
+    choices.setNotifies(model.id, true)
+    expect(await next()).toEqual({ active: true, chat: null })
+    isAtMac = false
+    expect(await next()).toEqual({ active: false, chat: null })
+    center.stop()
+  })
+
+  it('waits while nobody’s at this Mac, and stays quiet about what’s read or answered meanwhile', async () => {
+    vi.stubGlobal('document', { visibilityState: 'hidden' })
+    vi.useFakeTimers()
+    let isAtMac = false
+    const { app, model, posted, say } = setUp({ isAtMac: () => isAtMac })
+    say('scribe', { id: '20', kind: 'message', preview: 'Draft ready.' })
+    say('ops', { id: '21', kind: 'message', preview: 'Backed up.' })
+    say('forge', { id: '22', kind: 'needsYou', preview: 'May I?' })
+    await vi.advanceTimersByTimeAsync(laterMs - 1)
+    expect(posted).toEqual([])
+    app.events.emit('alertsCleared', { gatewayId: model.id, contactId: 'scribe' })
+    model.events.emit('alertWithdrawn', '22')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(posted.map(({ title }) => title)).toEqual(['Ops'])
+    isAtMac = true
+    say('scribe', { id: '23', kind: 'message', preview: 'And a second one.' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(posted.map(({ title }) => title)).toEqual(['Ops', 'Scribe'])
   })
 
   it('leaves what its gateway pushes to the push', async () => {
