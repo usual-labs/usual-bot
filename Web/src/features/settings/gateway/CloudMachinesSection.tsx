@@ -64,14 +64,10 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
   }
   if (!cloud.machines.length) return null
 
-  // At the limit, with a machine left that isn't one of this server's gateways.
-  const atLimit = !cloud.canAdd && cloud.machines.some((machine) => !cloud.savedGateway(machine))
   const footer = cloud.problem ? (
     <span role="alert" className="text-danger">
       {cloud.problem}
     </span>
-  ) : atLimit ? (
-    'Two gateways at most. Sign out of one to add a machine.'
   ) : undefined
 
   return (
@@ -96,7 +92,7 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
               type="button"
               variant="outline"
               size="sm"
-              disabled={cloud.adding !== null || !cloud.canAdd || !isOnline}
+              disabled={cloud.adding !== null || !isOnline}
               onClick={() => (machine.state === 'asleep' ? setConfirming(machine) : add(machine))}
             >
               Add

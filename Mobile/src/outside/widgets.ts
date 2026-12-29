@@ -37,7 +37,7 @@ export function followWidgets(app: AppModel) {
     if (timer) clearTimeout(timer)
     timer = null
     const gateway = app.active
-    // Between two gateways, or before the saved chats are read: what they show stands.
+    // Between gateways, or before the saved chats are read: what they show stands.
     if (app.signedIn.length > 0 && !gateway?.contacts.length) return
     const glance: Glance = gateway && app.signedIn.length > 0 ? glanceOf(gateway) : { isSignedIn: false, isOnline: false, waiting: [], working: [] }
     const pictures: Record<string, [string, string]> = {}

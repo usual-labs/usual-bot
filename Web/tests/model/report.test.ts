@@ -45,7 +45,7 @@ describe('setup codes', () => {
     const app = { gateways: [work, home], showsConnect: false, active: { id: 'work' }, returnGatewayId: null } as unknown as AppModel
     expect(setupChoice(app, { address: 'https://hermes.example.com', name: null })).toEqual({ kind: 'inUse' })
     expect(setupChoice(app, { address: 'https://HOME.example.com/', name: null })).toEqual({ kind: 'switchTo', id: 'home' })
-    expect(setupChoice(app, { address: 'https://other.example.com', name: null })).toEqual({ kind: 'full' })
+    expect(setupChoice(app, { address: 'https://other.example.com', name: null })).toEqual({ kind: 'add' })
     const connecting = { ...app, gateways: [work], showsConnect: true, active: null, returnGatewayId: 'work' } as unknown as AppModel
     expect(setupChoice(connecting, { address: 'https://hermes.example.com', name: null })).toEqual({ kind: 'switchTo', id: 'work' })
     expect(setupChoice(connecting, { address: 'https://other.example.com', name: null })).toEqual({ kind: 'add' })
@@ -80,7 +80,6 @@ describe('error codes', () => {
   it('names a sign-in that didn’t finish by the server’s answer', () => {
     expect(signInCode(new ApiFailure(400, 'bad_address', 'A gateway on the internet needs https.'))).toBe('UB-SIGNIN-INSECURE')
     expect(signInCode(new ApiFailure(400, 'bad_address', 'Enter the gateway’s address.'))).toBe('UB-SIGNIN-ADDRESS')
-    expect(signInCode(new ApiFailure(409, 'too_many', ''))).toBe('UB-SIGNIN-LIMIT')
     expect(signInCode(new ApiFailure(502, 'unreachable', ''))).toBe('UB-SIGNIN-UNREACHABLE')
     expect(signInCode(new ApiFailure(401, 'wrong_password', ''))).toBe('UB-SIGNIN-FAILED')
     expect(signInCode(new ApiFailure(0, 'offline', ''))).toBe('UB-SIGNIN-NETWORK')

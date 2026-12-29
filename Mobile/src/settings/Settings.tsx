@@ -58,7 +58,7 @@ function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; clo
           <Row label="Leave the Demo" tone="accent" onPress={go(() => onDemo(false))} />
         </Group>
       )}
-      <Group footer={app.canAddGateway || app.isDemo ? undefined : 'Two gateways at most.'}>
+      <Group>
         {app.gateways.map((saved) => {
           const isActive = saved.id === active?.id
           return (

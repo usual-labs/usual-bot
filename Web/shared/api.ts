@@ -4,9 +4,6 @@
  * `/api/gateways/:id/http/<gateway path>` and `/api/gateways/:id/ws` unchanged.
  */
 
-/** At most two gateways, one in use (decisions.md › Gateways). */
-export const MAX_GATEWAYS = 2
-
 export interface BuildInfo {
   version: string
   /** UTC upload time, `YYYYMMDDHHMM`, the same number TestFlight shows; `0` for a local build. */

@@ -4,7 +4,7 @@
  * (decisions.md › Gateways). The sign-ins aren't here: our server keeps them on the Mac, so every window
  * sees the same gateways, and the Keychain on the iPhone.
  */
-import { type AppInfo, type GatewaySummary, MAX_GATEWAYS } from '@shared/api'
+import { type AppInfo, type GatewaySummary } from '@shared/api'
 import { api } from '@/api'
 import { describeError } from '@/gateway/errors'
 import { local } from '@/lib/storage'
@@ -130,7 +130,7 @@ export class AppModel extends Observable {
   }
 
   get canAddGateway(): boolean {
-    return !this.isDemo && this.connect === null && this.signedIn.length < MAX_GATEWAYS
+    return !this.isDemo && this.connect === null
   }
 
   /** The gateway's model while it's the one in use. */

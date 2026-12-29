@@ -34,7 +34,6 @@ Shown where you add a gateway or sign in to one, with **Copy** beside it.
 |---|---|---|
 | `UB-SIGNIN-ADDRESS` | The address is empty or doesn't look like one. | Enter the gateway's address, such as `100.101.102.103:9120` or `https://hermes.example.com`. |
 | `UB-SIGNIN-INSECURE` | Plain `http://` to a public address. | Use `https://`, or reach the gateway over Tailscale. |
-| `UB-SIGNIN-LIMIT` | Usual Bot already keeps two gateways. | Sign out of one first. |
 | `UB-SIGNIN-ENDED` | The saved sign-in expired or was turned down. | Sign in again. |
 | `UB-SIGNIN-FAILED` | The username or password is wrong, or the sign-in in the browser didn't finish. | Try again. After signing in in a browser, copy the whole address it ended on. |
 | `UB-SIGNIN-UNREACHABLE` | Nothing answered at the gateway's address. | As `UB-CONN-UNREACHABLE`. |

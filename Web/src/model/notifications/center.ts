@@ -236,7 +236,7 @@ export class NotificationCenter extends Observable {
     if (way === 'inTab') return this.events.emit('inTab', { gatewayId, contact, alert, words })
     // Nobody's at this Mac: your iPhone hears first.
     if (this.home.isAtMac?.() === false && !(await this.later.stands({ gatewayId, chat: contact.id, alertId: alert.id }))) return
-    // With two gateways, the notification says which one.
+    // With more than one gateway, the notification says which one, as the Mac's subtitle does.
     const gateway = this.app.gateways.length > 1 ? this.app.gateways.find((item) => item.id === gatewayId) : undefined
     const named = gateway ? gateway.name || displayAddress(gateway.address) : null
     // A request the app has can be answered from its notification, as a pushed one can.

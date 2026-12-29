@@ -51,7 +51,7 @@ export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }
 /** Each gateway, Switch on the one not in use, then Add Gateway. Settings stays open; `closeSettings` minds where it was opened from. */
 function GatewayList({ app }: { app: AppModel }) {
   return (
-    <SettingsSection title="Gateways" footer={!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 ? 'Two gateways at most. Sign out of one first.' : undefined}>
+    <SettingsSection title="Gateways">
       {app.gateways.map((saved) => (
         <SettingsRow
           key={saved.id}
@@ -105,7 +105,7 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
     if (online) void gateway.loadDetails()
   }, [gateway, online])
   const notifies = choices.notifies(gateway.id)
-  // Two gateways, and this one's plugin can't say which sent a notification.
+  // More than one gateway, and this one’s plugin can’t say which sent a notification.
   const needsUpdate = app.gateways.length > 1 && gateway.plugin.isInstalled && !gateway.plugin.tagsGateway
 
   return (

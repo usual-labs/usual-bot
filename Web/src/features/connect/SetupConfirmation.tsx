@@ -26,8 +26,6 @@ export function setupTitle(choice: SetupChoice, host: string): string {
       return `Switch to ${host}?`
     case 'inUse':
       return `You’re Using ${host}`
-    case 'full':
-      return `Can’t Add ${host}`
   }
 }
 
@@ -38,8 +36,6 @@ export function setupLines(choice: SetupChoice, setup: GatewaySetup): string[] {
       return [`${address} is already in Usual Bot.`]
     case 'inUse':
       return [`Usual Bot is already connected to ${address}.`]
-    case 'full':
-      return ['Two gateways at most. Sign out of one in Settings first.']
     case 'add': {
       const lines = [`${address}. You’ll sign in to it next.`]
       if (isUnencrypted(setup.address)) lines.push('It uses plain http: others on this network could read what you send. Add it only on a network you trust.')

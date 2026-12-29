@@ -3,7 +3,7 @@
  * server's routes call these, and so does the iPhone app (Mobile/src/phone/gateways.ts),
  * so nothing here is Node's.
  */
-import { type AccountInfo, type AddGatewayRequest, type GatewaySummary, MAX_GATEWAYS, type SharedSettings } from '../shared/api.js'
+import { type AccountInfo, type AddGatewayRequest, type GatewaySummary, type SharedSettings } from '../shared/api.js'
 import { normalizeAddress } from './address.js'
 import { newGatewayName } from './cloud.js'
 import { GatewayError, type GatewaySession, unknownGateway } from './gateway.js'
@@ -31,12 +31,10 @@ export async function addGateway(store: SavedState, request: AddGatewayRequest):
   const added = await store.update((state) => {
     const existing = state.gateways.find((gateway) => gateway.address === address)
     if (existing) return existing
-    if (state.gateways.length >= MAX_GATEWAYS) return null
     const gateway: SavedGateway = { id: crypto.randomUUID(), name: request.name?.trim() || newGatewayName(state.gateways), address }
     state.gateways.push(gateway)
     return gateway
   })
-  if (!added) throw new GatewayError(409, 'too_many', `Usual Bot keeps ${MAX_GATEWAYS} gateways at most. Remove one first.`)
   return summaryOf(added)
 }
 
