@@ -44,16 +44,17 @@
   background: linear-gradient(to bottom, var(--pane), transparent);
 }
 /*
- * Under a floating header, words leave the window softly: nearly gone above its pills, clear again by their
- * middle. Only above them was too short to see, and all the way down looked like a bar behind them.
+ * Under a floating header, words leave the window softly: nearly gone above its pills, clear again at their
+ * bottom (52px down). It thins all the way, as one that stayed solid looked like a bar behind them.
  */
 .chat-under-header .edge-scrim-top {
   background: linear-gradient(
     to bottom,
     var(--pane),
     color-mix(in srgb, var(--pane) 94%, transparent) var(--chat-header-gap),
-    color-mix(in srgb, var(--pane) 58%, transparent) calc(var(--chat-header-gap) + 14px),
-    transparent calc(var(--chat-header-gap) + 32px)
+    color-mix(in srgb, var(--pane) 66%, transparent) calc(var(--chat-header-gap) + 20px),
+    color-mix(in srgb, var(--pane) 26%, transparent) calc(var(--chat-header-gap) + 37px),
+    transparent calc(var(--chat-header-gap) + 52px)
   );
 }
 .edge-scrim-bottom {
