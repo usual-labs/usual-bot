@@ -2,13 +2,13 @@ import Foundation
 
 /// What a crash report keeps from the Go runtime's own crash message: built-in Tailscale's node
 /// is Go, and a Go panic or fatal error aborts the app with its reason written only to the
-/// standard error, which goes nowhere on iPhone. `CrashReports` sends that to a file in Crash
-/// Reports, and the next launch reduces it to this and deletes it.
+/// standard error, which goes nowhere on iPhone. `GoOutput` sends that to a file, and the next launch
+/// reduces it to this and deletes it.
 ///
 /// The dump around it can hold tailnet and device names, `100.x` addresses, endpoints, keys and
 /// sign-in URLs, so nothing is copied from it as text: the message is kept only as one of
 /// `knownMessages`, written here, and the stack only as function names and file base names.
-struct GoCrash: Codable, Equatable, Sendable {
+struct GoCrash: Equatable, Sendable {
     /// `panic` or `fatal error`.
     var kind: String
     /// The listed message the crash line starts with, or `nil` when it starts with none.
@@ -151,11 +151,4 @@ struct GoCrash: Codable, Equatable, Sendable {
     private static let functionCharacters = CharacterSet(charactersIn: nameCharacters + "/*()[]")
     private static let fileCharacters = CharacterSet(charactersIn: nameCharacters)
     private static let argumentCharacters = CharacterSet(charactersIn: "0123456789abcdefx{}., ?")
-
-    /// The report's field.
-    var reportValue: [String: Any] {
-        var value: [String: Any] = ["kind": kind, "goroutine": goroutine]
-        if let message { value["message"] = message }
-        return value
-    }
 }

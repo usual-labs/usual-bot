@@ -151,7 +151,7 @@ async function runRoutine({ gateway: gatewayId = '', bot: botId = '', routine: i
   return routine.name
 }
 
-/** Allow Once, Deny, a question's choice or your own words, given on a notification. */
+/** Allow Once, Don't Allow, a question's choice or your own words, given on a notification. */
 async function respond({ fields, until: limit }: Work) {
   const { gateway: gatewayId = '', chat = '', name = '', prompt = '', picked = '', shown, text } = fields
   const gateway = await gatewayOf(gatewayId)

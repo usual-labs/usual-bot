@@ -3,7 +3,7 @@ import Network
 import UIKit
 import WebKit
 
-/// What `index.ts` calls: the app's own Tailscale device (`Tailnet.swift`, the SwiftUI app's file),
+/// What `index.ts` calls: the app's own Tailscale device (`Tailnet.swift`),
 /// and HTTP and sockets through it, since React Native's own only take the phone's network.
 public final class TailnetModule: Module, @unchecked Sendable {
   private lazy var tailnet = Tailnet(

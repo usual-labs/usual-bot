@@ -2,11 +2,6 @@
 
 ## Planned/aspirational
 
-- **With the next new iPhone install, take out Swift nothing calls:** `restartAway`, `afterUnlock`, `lockForDemo` and
-  `MemoryAppLockStore` (`Mobile/modules/app-lock`), `unwrappingObjectString` (`phone-data`), `reportValue` (`phone-log`),
-  `forgetPicked` (`phone-parts`) and `onShown` (`native-menu`). In the same one, an approval's notification answers
-  should say **Don't Allow**, as everywhere else, not **Deny** (`NotificationAnswers.swift`). Not worth an install alone.
-
 - **Remove an optional vault field.** `vault.update` drops `otp_secret`, `address_line2` and the like
   when sent empty; the edit form leaves empty fields out (`Web/src/model/vault/vaultEdit.ts`), so a "Remove
   authenticator key" switch would be the way in.

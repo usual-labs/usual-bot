@@ -57,7 +57,7 @@ final class NotificationAnswers: NSObject {
       identifier: Self.reply, title: "Reply", options: [.authenticationRequired], textInputButtonTitle: "Send",
       textInputPlaceholder: "Message")
     let allow = UNNotificationAction(identifier: "allow", title: "Allow Once", options: [.authenticationRequired])
-    let deny = UNNotificationAction(identifier: "deny", title: "Deny", options: [.authenticationRequired, .destructive])
+    let deny = UNNotificationAction(identifier: "deny", title: "Don’t Allow", options: [.authenticationRequired, .destructive])
     // What the notification extension gives them (`NotificationService.swift`), which adds a question's own choices itself.
     center.getNotificationCategories { known in
       let ours: [(String, [UNNotificationAction])] = [
