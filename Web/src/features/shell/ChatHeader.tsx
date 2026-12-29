@@ -86,7 +86,7 @@ function FloatingHeader({ gateway, contact, own = false, children }: { gateway: 
   const { splitHeader: split } = useChatPreferences()
   return (
     // The strip moves the window, so what shows beside the pills can't be clicked.
-    <header className={cn('desktop-drag absolute inset-x-0 top-0 z-20 h-(--chat-top) px-5 pt-3', own && 'own-window-header')}>
+    <header className={cn('desktop-drag absolute inset-x-0 top-0 z-20 h-(--chat-top) px-5 pt-(--chat-header-gap)', own && 'own-window-header')}>
       <div className={cn('chat-header-column flex h-[52px] items-center justify-between', split ? 'gap-2' : cn('gap-3 rounded-full pr-2 pl-2.5', floats))}>
         {/* As wide as the longest usual line, so it keeps its size as the line under the name changes. */}
         {split ? <div className={cn('flex h-full w-fit items-center rounded-full pr-4 pl-2.5', contact.kind === 'agent' ? 'min-w-[min(256px,100%-160px)]' : 'min-w-0', floats)}>{children}</div> : children}

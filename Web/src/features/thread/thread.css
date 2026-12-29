@@ -43,9 +43,9 @@
 .edge-scrim-top {
   background: linear-gradient(to bottom, var(--pane), transparent);
 }
-/* A floating header needs no fade: the words pass behind its pills, whose edge and shadow set them apart. */
+/* Under a floating header only above its pills, so words leave the window softly. Beside and behind the pills they stay clear. */
 .chat-under-header .edge-scrim-top {
-  display: none;
+  background: linear-gradient(to bottom, var(--pane), transparent var(--chat-header-gap));
 }
 .edge-scrim-bottom {
   background: linear-gradient(to top, var(--pane), transparent);

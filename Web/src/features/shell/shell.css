@@ -12,6 +12,8 @@
  */
 .chat-under-header {
   --chat-top: 72px;
+  /* From the window's top to the header's pills. */
+  --chat-header-gap: 12px;
 }
 .chat-header-column {
   --side: max(0px, (100% - var(--column-max)) / 2);
