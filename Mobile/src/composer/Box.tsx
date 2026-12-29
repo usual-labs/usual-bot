@@ -70,7 +70,6 @@ export interface BoxFiles {
 export interface BoxProps {
   gateway: GatewayModel
   chat: string
-  name: string
   /** Whose speech-to-text hears you: the chat's Bot, or none in a room. */
   profile: string | null
   words: BoxText
@@ -98,7 +97,6 @@ export interface BoxProps {
   prefill: { text: string | null; take: () => void; ahead: boolean }
   /** Goes up when something wants the box typed in. */
   focusRequests: number
-  call: (() => void) | null
   /** The call with this Bot, over the box's own row (`CallTray`). */
   tray?: ReactNode
   /** Chats: the box opens up while you type. */
@@ -141,7 +139,6 @@ export function Box(props: BoxProps) {
     hasAttachments: hasFiles && !pastesAsText,
     dictating: isDictating,
     inCall: isOnCall,
-    canCall: props.call !== null,
     canQueue: queue !== null
   })
 
@@ -452,14 +449,11 @@ export function Box(props: BoxProps) {
                   kind={kind}
                   accent={props.accent}
                   canSend={canPress}
-                  canCall={props.call !== null}
                   stopLabel={props.stopLabel}
-                  name={props.name}
                   stop={() => {
                     watch('stop.tap')
                     props.stop()
                   }}
-                  call={() => props.call?.()}
                   send={() => press(false)}
                   queue={() => press(true)}
                 />}

@@ -36,7 +36,7 @@ function readable({ id, content, date }: TranscriptItem): ReadableItem {
   return { id, kind: content.kind, text: content.kind === 'user' || content.kind === 'member' || content.kind === 'assistant' ? content.text : undefined, date }
 }
 
-export function RoomChat({ gateway, contact, room, item, link, taken, onPlace }: ChatProps & { room: RoomThread }) {
+export function RoomChat({ gateway, contact, room, item, link, taken }: ChatProps & { room: RoomThread }) {
   useModel(goingOut)
   const { id, name } = contact
   const { items } = room.state
@@ -46,7 +46,7 @@ export function RoomChat({ gateway, contact, room, item, link, taken, onPlace }:
 
   const { isOpen } = useVisit(gateway, id, room.phase === 'ready', () => room.opened())
   // A room has all of itself, so Find reaches it all.
-  const { finder, marks } = useChatFinder(items, () => true)
+  const { finder, marks } = useChatFinder(id, items, () => true)
   const { target, onJumped } = useTarget({ finder, items, item, link, returnTo: null, isWhole: room.phase === 'ready', taken })
 
   // Hidden Bots too: one may still be in the room.
@@ -94,7 +94,6 @@ export function RoomChat({ gateway, contact, room, item, link, taken, onPlace }:
 
   const actions = useRoomActions(gateway, contact, room, authorOf)
   const place = useMemo<Place>(() => ({ gateway, contact, thread: null, room, actions, finder, marks }), [gateway, contact, room, actions, finder, marks])
-  useEffect(() => onPlace(place), [onPlace, place])
   const { isOnline } = gateway.linkState
   const files = useMemo(() => {
     // Files a room's replies name are on the gateway, not in one Bot's chat.

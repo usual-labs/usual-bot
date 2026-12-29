@@ -2,6 +2,7 @@
 declare const __APP_VERSION__: string | undefined
 declare const __PLUGIN_VERSION__: string | undefined
 declare const __PLUGIN_REF__: string | undefined
+declare const __GUIDES_BRANCH__: string | undefined
 
 // What Vite gives the web's own pages, whose words the phone takes (standIns.js).
 declare module '*.css'

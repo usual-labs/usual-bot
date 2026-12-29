@@ -7,6 +7,24 @@
 }
 
 /*
+ * A wide page's header floats over the conversation in the message box's column. `--chat-top` is the room it
+ * takes at the top of what scrolls under it, 0 where it doesn't float.
+ */
+.chat-under-header {
+  --chat-top: 72px;
+  /* From the window's top to the header's pills. */
+  --chat-header-gap: 12px;
+}
+.chat-header-column {
+  --side: max(0px, (100% - var(--column-max)) / 2);
+  margin-inline: var(--side);
+}
+/* A chat's own window: beside the traffic lights, or in the column where that's further in. */
+.desktop-app .own-window-header .chat-header-column {
+  margin-left: max(var(--desktop-lights-left, 90px) - 20px, var(--side));
+}
+
+/*
  * The side panel slides in from the window's edge on an ease-out quartic, most of the way in the
  * first frames then a long settle. The chat takes its new width at once.
  */

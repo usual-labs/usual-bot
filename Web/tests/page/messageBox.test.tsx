@@ -2,6 +2,7 @@
 /**
  * The message box and the call in it.
  */
+import { act } from 'react'
 import { describe, expect, it } from 'vitest'
 import { openPage } from './openPage'
 
@@ -39,18 +40,25 @@ describe('the message box on a wide page', () => {
 })
 
 describe('the message box on a phone', () => {
-  it('has a call in the empty box, which Send takes over', async () => {
+  it('has the mic in the empty box, and Send beside it once there are words', async () => {
     const page = await openPage('/g/{gateway}/c/scribe', { phone: true })
-    expect(boxButtons()).toEqual(['Attach', 'Dictate with your gateway', 'Voice Call'])
+    expect(boxButtons()).toEqual(['Attach', 'Dictate with your gateway'])
     await page.type('Hello')
     expect(boxButtons()).toEqual(['Attach', 'Dictate with your gateway', 'Send'])
   })
 })
 
 describe('a call', () => {
+  // A phone's page has it in the ⋯ of its header.
+  const call = async (page: Awaited<ReturnType<typeof openPage>>) => {
+    await page.press('More')
+    const item = [...document.querySelectorAll('[role=menuitem]')].find((entry) => entry.textContent?.startsWith('Voice Call'))!
+    await act(async () => void item.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+  }
+
   it('is a tray in the box, with no mic beside it, and leaves its line in the chat when it ends', async () => {
     const page = await openPage('/g/{gateway}/c/scribe', { phone: true })
-    await page.press('Voice Call')
+    await call(page)
     await page.settle(50)
     const tray = document.querySelector('[data-slot=message-box] [data-slot=call-tray]')
     expect(tray).not.toBeNull()
@@ -64,12 +72,12 @@ describe('a call', () => {
     await page.settle(300)
     expect(document.querySelector('[data-slot=call-tray]')).toBeNull()
     expect(notes()).toBe(before + 1)
-    expect(boxButtons()).toEqual(['Attach', 'Dictate with your gateway', 'Voice Call'])
+    expect(boxButtons()).toEqual(['Attach', 'Dictate with your gateway'])
   })
 
   it('ends when you go to another chat', async () => {
     const page = await openPage('/g/{gateway}/c/scribe', { phone: true })
-    await page.press('Voice Call')
+    await call(page)
     await page.settle(50)
     await page.press('Chats')
     await page.settle(300)

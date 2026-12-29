@@ -1,6 +1,6 @@
-/** The ways in to a Bot's computer and its browser, shown only for a Bot that has them. */
+/** The ways in to a Bot's computer and its browser. */
 import { useEffect } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { askSetUp } from '@/features/screen/askSetUp'
 import type { AppModel } from '@/model/AppModel'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Contact } from '@/model/contact'
@@ -8,10 +8,10 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { useApp, useThread } from '@/model/react'
 import { MediaHub } from '@/model/screen/mediaHub'
+import { askAhead, type BotMachine, pressed } from '@/model/screen/setUpAsk'
 import { Tally } from '@/model/watch/watch'
+import { chatOnScreen, navigation, returnToChat } from '../navigation'
 import { base64Of } from '../phone/base64'
-import { Symbol } from '../Symbol'
-import { useTheme } from '../theme'
 import { openScreenSocket } from './screenPage'
 
 const hubs = new WeakMap<AppModel, MediaHub>()
@@ -40,36 +40,55 @@ function isUsing(thread: ChatThread | null, test: (tool: string) => boolean): bo
   return last?.kind === 'activity' && last.steps.some((step) => step.state === 'running' && test(step.name))
 }
 
-/** Whether this Bot has a computer or a browser to watch, and is using it. Asked as its chat opens, and again when the gateway is back. */
-export function useBotScreens(gateway: GatewayModel | null, contact: Contact | null | undefined) {
+export interface BotScreenButton {
+  /** The Bot is using it now. */
+  isWorking: boolean
+  /** Shows it, or puts a question about setting it up in the Bot's box. */
+  press: () => void
+}
+
+/**
+ * Asks what `contact` has while its chat is open (`askAhead`): a press on Computer or Browser then knows
+ * already, and waits for nothing.
+ */
+export function useAskedAhead(gateway: GatewayModel | null, contact: Contact | null | undefined, isRunning: boolean) {
   const app = useApp()
-  const canHave = gateway !== null && contact != null && !gateway.isDemo
-  const screen = useModel(canHave ? phoneHub(app).screen(gateway, contact) : null)
-  const browser = useModel(canHave ? phoneHub(app).browser(gateway, contact) : null)
+  const isBot = gateway !== null && contact?.kind === 'agent'
+  const screen = isBot ? phoneHub(app).screen(gateway, contact) : null
+  const browser = isBot ? phoneHub(app).browser(gateway, contact) : null
   const isOnline = gateway?.onlineLink != null
   useEffect(() => {
-    if (!isOnline) return
-    void screen?.refresh()
-    void browser?.refresh()
-  }, [screen, browser, isOnline])
-  const thread = useThread(contact?.id)
+    if (isOnline) askAhead(isRunning, screen, browser)
+  }, [screen, browser, isOnline, isRunning])
+  return { screen, browser }
+}
+
+/** The chat has slid in by then. A keyboard that loads on the way holds the slide up. */
+const slidMs = 450
+
+/** A Bot's Computer and Browser, always both and looking the same set up or not (`setUpAsk.ts`); `null` for a room. */
+export function useBotScreens(gateway: GatewayModel | null, contact: Contact | null | undefined): Record<BotMachine, BotScreenButton> | null {
+  const app = useApp()
+  const isBot = gateway !== null && contact?.kind === 'agent'
+  const thread = useThread(isBot ? contact.id : null)
+  const { screen, browser } = useAskedAhead(gateway, contact, thread?.state.isRunning ?? false)
+  useModel(screen)
+  useModel(browser)
+  if (!isBot) return null
+  const { id, name } = contact
+  const press = (machine: BotMachine) => {
+    const show = () => navigation.navigate(machine === 'computer' ? 'Computer' : 'Browser', { id, name })
+    if ((machine === 'computer' ? screen : browser)?.isSetUp) return show()
+    void pressed(phoneHub(app), gateway, contact, machine).then((does) => {
+      // You left while the gateway was asked.
+      if (chatOnScreen() !== id) return
+      if (does === 'open') return show()
+      returnToChat(id, name)
+      askSetUp(gateway, contact, machine, slidMs)
+    })
+  }
   return {
-    computer: screen?.hasScreen ? { isWorking: isUsing(thread, (tool) => tool === 'computer_use') } : null,
-    browser: browser?.isAvailable ? { isWorking: isUsing(thread, (tool) => tool.startsWith('browser')) } : null
+    computer: { isWorking: isUsing(thread, (tool) => tool === 'computer_use'), press: () => press('computer') },
+    browser: { isWorking: isUsing(thread, (tool) => tool.startsWith('browser')), press: () => press('browser') }
   }
 }
-
-export function HeaderButton({ symbol, label, isInUse = false, onPress }: { symbol: string; label: string; /** The Bot is using it now. */ isInUse?: boolean; onPress: () => void }) {
-  const theme = useTheme()
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityValue={isInUse ? { text: 'In use' } : undefined} hitSlop={6} style={styles.button}>
-      <Symbol name={symbol} size={22} color={theme.ink} />
-      {isInUse && <View style={[styles.dot, { backgroundColor: theme.online }]} />}
-    </Pressable>
-  )
-}
-
-const styles = StyleSheet.create({
-  button: { minWidth: 38, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
-  dot: { position: 'absolute', right: 4, bottom: 3, width: 9, height: 9, borderRadius: 5 }
-})

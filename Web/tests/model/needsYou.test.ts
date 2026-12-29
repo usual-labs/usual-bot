@@ -8,7 +8,7 @@ import type { AppInfo } from '@shared/api'
 import { createDemoApp } from '@/demo'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { GatewayCheckup, gatewayCheckup } from '@/model/checkup/GatewayCheckup'
-import { andList, browserIsOff, isSetUp, needsYouItems, needsYouMessage, needsYouSpeech, needsYouTitle, pluginRequest } from '@/model/checkup/needsYou'
+import { andList, isQuiet, needsYouItems, needsYouMessage, needsYouSpeech, needsYouTitle, pluginRequest } from '@/model/checkup/needsYou'
 import { restartConfirmWords, restartOwedWords } from '@/model/checkup/restartWords'
 import { pluginPresence, readPluginHealth } from '@/model/checkup/usualPluginList'
 import { pluginRestartOwed } from '@/model/checkup/worthDoing'
@@ -32,7 +32,7 @@ function demo(flags = '') {
 describe('Needs You in the demo', () => {
   it('lists what’s worth doing in its order, and counts it', () => {
     const checkup = demo()
-    expect(needsYouItems(checkup, false)).toEqual([
+    expect(needsYouItems(checkup)).toEqual([
       { kind: 'pluginMissing', profiles: ['atlas', 'ops'] },
       { kind: 'hermesUpdate', version: '0.23.7', current: '0.23.6' },
       { kind: 'configProblems', count: 1 },
@@ -41,12 +41,12 @@ describe('Needs You in the demo', () => {
     expect(checkup.worthDoingCount).toBe(4)
   })
 
-  it('puts the quiet plugin update and what to set up last, uncounted', () => {
+  it('puts the quiet plugin update last, uncounted', () => {
     const checkup = demo()
     checkup.showDemoPlugin('update')
-    const items = needsYouItems(checkup, true)
-    expect(items.filter(isSetUp)).toEqual([{ kind: 'usualPluginUpdate', version: UsualPlugin.version }, { kind: 'browser' }])
-    expect(items.findIndex(isSetUp)).toBe(items.length - 2)
+    const items = needsYouItems(checkup)
+    expect(items.filter(isQuiet)).toEqual([{ kind: 'usualPluginUpdate', version: UsualPlugin.version }])
+    expect(items.findIndex(isQuiet)).toBe(items.length - 1)
     expect(checkup.worthDoingCount).toBe(3)
   })
 
@@ -57,13 +57,6 @@ describe('Needs You in the demo', () => {
     expect(checkup.worthDoing[0]).toEqual({ kind: 'pluginBroken', profiles: ['default'] })
     checkup.showDemoPlugin('restart')
     expect(checkup.worthDoing[0]).toEqual({ kind: 'pluginRestart', notificationsAway: false })
-  })
-
-  it('offers the browser only when a Bot has the plugin and none browses', () => {
-    expect(browserIsOff([true, null], [false, false])).toBe(true)
-    expect(browserIsOff([true, true], [false, true])).toBe(false)
-    expect(browserIsOff([null, null], [false, false])).toBe(false)
-    expect(browserIsOff([false], [false])).toBe(false)
   })
 
   it('stops asking for a restart once Hermes restarted', async () => {
@@ -92,19 +85,19 @@ describe('Needs You’s words', () => {
 
   it('writes the main Bot’s message for each, and none for a restart', () => {
     const checkup = demo()
-    expect(needsYouMessage({ kind: 'hermesUpdate', version: '0.23.7', current: '0.23.6' }, checkup, true)).toBe(
+    expect(needsYouMessage({ kind: 'hermesUpdate', version: '0.23.7', current: '0.23.6' }, checkup)).toBe(
       'Update Hermes to the newest version, 0.23.7. Before you restart it, tell me what will stop and for how long, and wait for my OK. After the restart, check which version is running and tell me.'
     )
-    expect(needsYouMessage({ kind: 'pluginMissing', profiles: ['atlas', 'ops'] }, checkup, true)).toBe(
+    expect(needsYouMessage({ kind: 'pluginMissing', profiles: ['atlas', 'ops'] }, checkup)).toBe(
       `Install the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share, and on Atlas (Hermes profile \`atlas\`) and Ops (Hermes profile \`ops\`), which don’t have it. ${links} ${folder} ${restart}`
     )
-    expect(needsYouMessage({ kind: 'usualPluginUpdate', version: UsualPlugin.version }, checkup, true)).toBe(
+    expect(needsYouMessage({ kind: 'usualPluginUpdate', version: UsualPlugin.version }, checkup)).toBe(
       `Update the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share. ${folder} ${replacing} ${restart}`
     )
     // Not there yet: nothing to replace, so nothing to force.
-    expect(needsYouMessage({ kind: 'pluginMissing', profiles: ['default'] }, checkup, true)).not.toContain('--force')
-    expect(needsYouMessage({ kind: 'pluginBroken', profiles: ['default'] }, checkup, true)).toContain(`${folder} ${replacing}`)
-    expect(needsYouMessage({ kind: 'pluginRestart', notificationsAway: true }, checkup, true)).toBeNull()
+    expect(needsYouMessage({ kind: 'pluginMissing', profiles: ['default'] }, checkup)).not.toContain('--force')
+    expect(needsYouMessage({ kind: 'pluginBroken', profiles: ['default'] }, checkup)).toContain(`${folder} ${replacing}`)
+    expect(needsYouMessage({ kind: 'pluginRestart', notificationsAway: true }, checkup)).toBeNull()
   })
 
   it('asks the same from Settings › Plugins, with what stopped an update and the plugins it replaces', () => {
@@ -112,7 +105,7 @@ describe('Needs You’s words', () => {
     const { plugin } = checkup.model
     expect(pluginRequest(checkup, false)).toBe(`Install the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share. ${links} ${folder} ${restart}`)
     expect(pluginRequest(checkup, false, true)).toContain('replaces the older plugins `usual-push` and `usual-browser`')
-    expect(pluginRequest(checkup, true)).toBe(needsYouMessage({ kind: 'usualPluginUpdate', version: UsualPlugin.version }, checkup, true))
+    expect(pluginRequest(checkup, true)).toBe(needsYouMessage({ kind: 'usualPluginUpdate', version: UsualPlugin.version }, checkup))
     plugin.keep({ kind: 'failed', message: 'GitHub didn’t answer.' })
     expect(pluginRequest(checkup, true)).toContain('Usual Bot tried it by itself, and Hermes said: GitHub didn’t answer. It’s the')
   })

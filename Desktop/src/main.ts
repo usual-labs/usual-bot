@@ -45,6 +45,8 @@ if (options.length > 0) {
   console.error(`Usual Bot doesn’t open with options (${options.join(', ')}). Open it without them.`)
   app.exit(1)
 } else if (!app.requestSingleInstanceLock()) {
+  // The open copy comes forward instead. From a checkout that looks like a crash, so the terminal says why.
+  if (!app.isPackaged) console.error('\nUsual Bot is already open with the same data, so this copy closed. Quit the open one (⌘Q), then run this again.\n')
   app.quit()
 } else {
   // Each kind of run has its own logs too: a demo's never mix with a real day's, and the smoke test

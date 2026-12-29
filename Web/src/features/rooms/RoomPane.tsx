@@ -50,7 +50,7 @@ import { isToolActivity, type Row, widgetSuccession } from '@/features/thread/tr
 import { Centred, ConversationFrame, LoadFailed } from '@/features/thread/ThreadPane'
 import '@/features/thread/thread.css'
 
-export function RoomPane({ gatewayId, roomId }: { gatewayId: string; roomId: string }) {
+export function RoomPane({ gatewayId, roomId, header }: { gatewayId: string; roomId: string; header?: ReactNode }) {
   const gateway = useGateway(gatewayId)
   const contactId = roomContactId(roomId)
   const room = useRoom(contactId)
@@ -61,7 +61,7 @@ export function RoomPane({ gatewayId, roomId }: { gatewayId: string; roomId: str
 
   if (!gateway || !contact) return null
   return (
-    <ConversationFrame gatewayId={gatewayId} contactId={contactId}>
+    <ConversationFrame gatewayId={gatewayId} contactId={contactId} header={header}>
       {(openFile) => {
         if (!room || room.phase === 'loading') {
           return (

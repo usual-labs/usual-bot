@@ -29,7 +29,7 @@ describe('a chat’s own window', () => {
   it('has the name’s menu on a click, without a way to another window', async () => {
     const page = await openPage('/g/{gateway}/c/forge', { own: true })
     await page.settle(50)
-    await act(async () => void name().dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 })))
+    await act(async () => name().click())
     expect(menuItems()).toEqual(expect.arrayContaining(['Voice Call', 'Copy Link', 'What You’ve Allowed']))
     expect(menuItems()).not.toContain('Open in New Window')
   })
@@ -38,7 +38,7 @@ describe('a chat’s own window', () => {
     const page = await openPage('/g/{gateway}/c/forge', { own: true })
     const gateway = page.app.active!.id
     await page.settle(50)
-    await act(async () => void name().dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 })))
+    await act(async () => name().click())
     await page.press('What You’ve Allowed')
     await page.settle(50)
     expect(opened).toEqual([expect.stringMatching(new RegExp(`^/g/${gateway}/c/forge/profile/allowed`))])

@@ -24,7 +24,7 @@ export function ComputerScreen({ route }: NativeStackScreenProps<Screens, 'Compu
   const gateway = useActiveGateway()
   const contact = gateway?.contact(route.params.id)
   if (!gateway || !contact) return null
-  return <Computer screen={phoneHub(app).screen(gateway, contact)} name={contact.name} isOnline={gateway.onlineLink !== null} />
+  return <Computer screen={phoneHub(app).screen(gateway, contact)} name={contact.name} isOnline={gateway.isDemo || gateway.onlineLink !== null} />
 }
 
 function Computer({ screen: given, name, isOnline }: { screen: BotScreen; name: string; isOnline: boolean }) {
@@ -63,8 +63,9 @@ function Computer({ screen: given, name, isOnline }: { screen: BotScreen; name: 
     <View style={[styles.screen, { backgroundColor: theme.pane, paddingTop: header }]}>
       <View style={styles.bar}>
         <Text style={{ flex: 1, color: isMine ? theme.danger : theme.secondary, fontSize: 15, fontWeight: '600' }}>{who}</Text>
-        {status?.running && isMine && <Button title={types ? 'Hide Keyboard' : 'Keyboard'} onPress={() => setTypes(!types)} />}
+        {status?.running && !screen.isDemo && isMine && <Button title={types ? 'Hide Keyboard' : 'Keyboard'} onPress={() => setTypes(!types)} />}
         {status?.running &&
+          !screen.isDemo &&
           (isMine ? (
             <Button title="Hand Back" disabled={screen.isBusy || !isOnline} onPress={() => void screen.handBack()} hint={`Gives control back to ${name}`} />
           ) : (
@@ -78,6 +79,11 @@ function Computer({ screen: given, name, isOnline }: { screen: BotScreen; name: 
       ))}
       <View style={[styles.stage, isMine && { borderColor: theme.danger }]}>
         {socket instanceof ScreenPageSocket && <Drawn key={socketKey(socket)} screen={screen} socket={socket} isMine={isMine} send={send} label={isMine ? `${name}’s computer. You’re in control.` : `${name}’s computer`} />}
+        {screen.isDemo && (
+          <View style={styles.over}>
+            <Text style={styles.light}>On your own gateway, {name}’s screen shows here.</Text>
+          </View>
+        )}
         {connection.kind !== 'live' && (
           <View style={styles.over}>
             {connection.kind === 'failed' ? (

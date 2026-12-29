@@ -27,7 +27,7 @@ const licences = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), licences],
-  define: { __APP_VERSION__: JSON.stringify(version), __PLUGIN_VERSION__: JSON.stringify(plugin.version), __PLUGIN_REF__: JSON.stringify(plugin.ref ?? '') },
+  define: { __APP_VERSION__: JSON.stringify(version), __PLUGIN_VERSION__: JSON.stringify(plugin.version), __PLUGIN_REF__: JSON.stringify(plugin.ref ?? ''), __GUIDES_BRANCH__: JSON.stringify(process.env.USUALBOT_GUIDES ?? '') },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

@@ -19,7 +19,7 @@ export function BrowserScreen({ route }: NativeStackScreenProps<Screens, 'Browse
   const gateway = useActiveGateway()
   const contact = gateway?.contact(route.params.id)
   if (!gateway || !contact) return null
-  return <Browser browser={phoneHub(app).browser(gateway, contact)} name={contact.name} isOnline={gateway.onlineLink !== null} />
+  return <Browser browser={phoneHub(app).browser(gateway, contact)} name={contact.name} isOnline={gateway.isDemo || gateway.onlineLink !== null} />
 }
 
 function Browser({ browser: given, name, isOnline }: { browser: BotBrowser; name: string; isOnline: boolean }) {
@@ -78,7 +78,9 @@ function Browser({ browser: given, name, isOnline }: { browser: BotBrowser; name
         )}
         {(connection.kind !== 'live' || !frame) && (
           <View style={styles.over} pointerEvents="box-none">
-            {connection.kind === 'failed' ? (
+            {browser.isDemo ? (
+              <Text style={styles.light}>On your own gateway, the page {name} is on shows here.</Text>
+            ) : connection.kind === 'failed' ? (
               <>
                 <Text style={styles.light}>{connection.message}</Text>
                 <Button title="Try Again" disabled={!isOnline} onPress={() => browser.connect()} />

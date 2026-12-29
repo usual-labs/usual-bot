@@ -76,14 +76,12 @@ describe('cornerButtons', () => {
     hasAttachments: false,
     dictating: false,
     inCall: false,
-    canCall: true,
     canQueue: false
   }
   const kindOf = (state: SendState) => cornerButtons(state).kind
 
-  it('offers a call in an empty box, and Send once there are words', () => {
-    expect(kindOf(idle)).toBe('call')
-    expect(kindOf({ ...idle, canCall: false })).toBe('none')
+  it('leaves an empty box to the mic, and offers Send once there are words', () => {
+    expect(kindOf(idle)).toBe('none')
     expect(kindOf({ ...idle, hasNothingToSay: false })).toBe('send')
   })
 
@@ -98,7 +96,7 @@ describe('cornerButtons', () => {
   })
 
   it('keeps Stop in the corner of a wide page’s chat, with what you’d send left of it', () => {
-    const running = { ...idle, canCall: false, isRunning: true, canQueue: true, stopsInCorner: true }
+    const running = { ...idle, isRunning: true, canQueue: true, stopsInCorner: true }
     expect(cornerButtons(running)).toEqual({ kind: 'none', stop: true })
     expect(cornerButtons({ ...running, hasNothingToSay: false })).toEqual({ kind: 'queueAndSend', stop: true })
     expect(cornerButtons({ ...running, hasAttachments: true })).toEqual({ kind: 'queue', stop: true })

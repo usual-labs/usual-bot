@@ -25,7 +25,7 @@ export function FindingNotice({ gatewayId, contactId }: { gatewayId: string; con
   if (!finder || finder.contactId !== contactId || !finder.state) return null
   const state = finder.state
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-2 z-20 flex justify-center px-5">
+    <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--chat-top)+8px)] z-20 flex justify-center px-5">
       <div
         role="status"
         className="overlay-in pointer-events-auto flex min-h-10 max-w-full items-center gap-2 rounded-full bg-floating py-2 pr-2 pl-3.5 text-[13px] text-ink shadow-float"

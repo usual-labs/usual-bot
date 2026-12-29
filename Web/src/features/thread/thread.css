@@ -43,6 +43,20 @@
 .edge-scrim-top {
   background: linear-gradient(to bottom, var(--pane), transparent);
 }
+/*
+ * Under a floating header, words leave the window softly: nearly gone above its pills, clear again at their
+ * bottom (52px down). It thins all the way, as one that stayed solid looked like a bar behind them.
+ */
+.chat-under-header .edge-scrim-top {
+  background: linear-gradient(
+    to bottom,
+    var(--pane),
+    color-mix(in srgb, var(--pane) 94%, transparent) var(--chat-header-gap),
+    color-mix(in srgb, var(--pane) 66%, transparent) calc(var(--chat-header-gap) + 20px),
+    color-mix(in srgb, var(--pane) 26%, transparent) calc(var(--chat-header-gap) + 37px),
+    transparent calc(var(--chat-header-gap) + 52px)
+  );
+}
 .edge-scrim-bottom {
   background: linear-gradient(to top, var(--pane), transparent);
 }

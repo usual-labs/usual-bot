@@ -40,10 +40,9 @@ export interface ChatProps {
   link: MessageRef | undefined
   taken: () => void
   /** What the buttons at the top need of the chat. */
-  onPlace: (place: Place) => void
 }
 
-export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }: ChatProps & { thread: ChatThread }) {
+export function BotChat({ gateway, contact, thread, item, link, taken }: ChatProps & { thread: ChatThread }) {
   useModel(goingOut)
   const { id, name } = contact
   const { all: items, items: recent, failure, replyTimes, isRunning } = thread.state
@@ -53,7 +52,7 @@ export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }
   const { isOpen, returnTo } = useVisit(gateway, id, isReady, () => thread.opened())
   const hasAll = () => thread.hasFullHistory && !thread.hasEarlier
   const reach = useCallback<FindEarlier>((find, options) => thread.findEarlier(find, options), [thread])
-  const { finder, marks } = useChatFinder(items, hasAll, reach)
+  const { finder, marks } = useChatFinder(id, items, hasAll, reach)
   const { target, onJumped } = useTarget({ finder, items, item, link, returnTo, isWhole: thread.phase === 'ready' && (thread.hasFullHistory || thread.isAttached), taken })
   // Whether the chat goes back further than what it opened with, asked once for each copy of it.
   const { phase, isAttached } = thread
@@ -89,7 +88,6 @@ export function BotChat({ gateway, contact, thread, item, link, taken, onPlace }
 
   const actions = useChatActions(gateway, contact, thread)
   const place = useMemo<Place>(() => ({ gateway, contact, thread, room: null, actions, finder, marks }), [gateway, contact, thread, actions, finder, marks])
-  useEffect(() => onPlace(place), [onPlace, place])
   const files = useFiles(place, thread.sessionId ?? contact.chatId ?? null)
   const { turnsEnded } = thread
   const widgets = useMemo<WidgetChat>(() => ({ send: (words) => thread.sendFromWidget(words), turnsEnded, succession: widgetSuccession(items) }), [thread, turnsEnded, items])

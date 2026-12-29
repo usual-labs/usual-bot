@@ -1,11 +1,22 @@
 // @vitest-environment jsdom
 import './browser'
+import { act } from 'react'
 import { describe, expect, it } from 'vitest'
-import { nameOf, openPage } from './openPage'
+import { setUpMessage } from '@/model/screen/setUpAsk'
+import { nameOf, openPage, type Page } from './openPage'
 
 const name = () => document.querySelector<HTMLElement>('main:last-of-type header [data-slot=chat-name]')!
 /** The line under the name, as a screen reader reads it. */
 const line = () => nameOf(name().querySelector('[data-mark]')!.parentElement!)
+const findField = () => document.querySelector('main input[aria-label^="Find in"]')
+/** The mouse down on the name for `ms`, then up. */
+async function hold(page: Page, ms: number) {
+  const pointer = (type: string) => act(async () => void name().dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 })))
+  await pointer('pointerdown')
+  await page.settle(ms)
+  await pointer('pointerup')
+  await act(async () => name().click())
+}
 const menuItems = () => [...document.querySelectorAll('[role=menuitem]')].map(nameOf)
 
 describe('the name over a chat', () => {
@@ -33,21 +44,70 @@ describe('the name over a chat', () => {
     expect(line()).toMatch(/^\d Bots$/)
   })
 
-  it('has what you can do with the Bot in its menu, and no buttons beside it', async () => {
+  it('has what you can do with the Bot in its menu, and a call beside it', async () => {
     const page = await openPage('/g/{gateway}/c/forge')
-    expect(page.has(/Forge’s Computer/)).toBe(false)
+    expect([...document.querySelectorAll('header button')].map(nameOf).slice(1)).toEqual(['Voice Call'])
     await page.menu(name())
     const items = menuItems()
-    expect(items.slice(0, 2)).toEqual(['Voice Call', 'Find in Chat'])
+    expect(items.slice(0, 4)).toEqual(['Voice Call', 'Find in Chat', 'Forge’s Computer', 'Forge’s Browser'])
     expect(items).toEqual(expect.arrayContaining(['Notifications', 'What You’ve Allowed', 'Open in New Window', 'Copy Link', 'Export Chat']))
     expect(items.some((item) => item.endsWith('…'))).toBe(false)
   })
 
+  for (const [where, path] of [['a chat', 'c/forge'], ['a room', 'r/launch']] as const) {
+    it(`opens Find when held down over ${where}, and not what a click opens`, async () => {
+      const page = await openPage(`/g/{gateway}/${path}`)
+      await hold(page, 600)
+      expect(findField()).not.toBeNull()
+      expect(window.location.pathname).toMatch(new RegExp(`/${path}$`))
+    })
+  }
+
+  it('opens the profile from a click that wasn’t held', async () => {
+    const page = await openPage('/g/{gateway}/c/forge')
+    await hold(page, 50)
+    await page.settle(600)
+    expect(findField()).toBeNull()
+    expect(window.location.pathname).toMatch(/profile$/)
+  })
+
+  it('has its menu on a click in the chat’s own window, and Find when held', async () => {
+    const page = await openPage('/g/{gateway}/c/forge', { own: true })
+    await hold(page, 50)
+    await page.settle()
+    expect(menuItems()).toContain('Find in Chat')
+    await page.key(document.querySelector('[role=menu]')!, 'Escape')
+    await page.settle(300)
+    await hold(page, 600)
+    expect(menuItems()).toEqual([])
+    expect(findField()).not.toBeNull()
+  })
+
   it('puts the same actions at the top of the profile', async () => {
     const page = await openPage('/g/{gateway}/c/forge/profile')
-    expect(page.has('Voice Call')).toBe(true)
-    expect(page.has('Find in Chat')).toBe(true)
+    for (const label of ['Voice Call', 'Find in Chat', 'Forge’s Computer', 'Forge’s Browser']) expect(page.has(label)).toBe(true)
     expect(page.text()).toContain('Notify Me')
+  })
+})
+
+describe('a computer or browser that isn’t set up', () => {
+  for (const machine of ['computer', 'browser'] as const) {
+    it(`puts a question about the ${machine} in the Bot’s own box, once, after what’s typed`, async () => {
+      const page = await openPage('/g/{gateway}/c/scribe/profile')
+      await page.type('Morning')
+      const name = machine === 'computer' ? 'Scribe’s Computer' : 'Scribe’s Browser'
+      await page.press(name)
+      await page.settle(50)
+      await page.press(name)
+      await page.settle(50)
+      expect(page.box().value).toBe(`Morning\n\n${setUpMessage(machine)}`)
+      expect(window.location.pathname).toMatch(/\/c\/scribe\/profile$/)
+    })
+  }
+
+  it('has no buttons over a room', async () => {
+    await openPage('/g/{gateway}/r/launch')
+    expect([...document.querySelectorAll('header button')]).toHaveLength(1)
   })
 })
 

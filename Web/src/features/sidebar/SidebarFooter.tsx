@@ -3,13 +3,12 @@
  * what needs you, with its count. The rail keeps only the round button. The Mac app's menu bar has
  * Library and Plugins; a browser has none, so its menu has them too.
  */
-import { AlertTriangle, CircleArrowDown, Clock, Copy, Globe, LibraryBig, ListChecks, type LucideIcon, MessageSquareWarning, Puzzle, RotateCw, Server, Settings } from 'lucide-react'
+import { AlertTriangle, CircleArrowDown, Clock, Copy, LibraryBig, ListChecks, type LucideIcon, MessageSquareWarning, Puzzle, RotateCw, Server, Settings } from 'lucide-react'
 import { type ReactNode, useRef } from 'react'
 import { announce } from '@/components/announce'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { draftForMainBot } from '@/features/askHermes/draftForMainBot'
-import { hasSecretTool } from '@/features/askHermes/secretTool'
 import { openLibrary } from '@/features/library/LibraryView'
 import { reportProblem } from '@/features/report/reportRequests'
 import { useRestartQuestion } from '@/features/settings/gateway/RestartHermes'
@@ -23,13 +22,12 @@ import { desktop } from '@/lib/desktop'
 import { cn } from '@/lib/utils'
 import type { AppModel } from '@/model/AppModel'
 import { type GatewayCheckup, gatewayCheckup } from '@/model/checkup/GatewayCheckup'
-import { browserIsOff, isSetUp, type NeedsYouItem, needsYouItems, needsYouMessage, needsYouSpeech, needsYouTitle } from '@/model/checkup/needsYou'
+import { isQuiet, type NeedsYouItem, needsYouItems, needsYouMessage, needsYouSpeech, needsYouTitle } from '@/model/checkup/needsYou'
 import { restartOwedLine } from '@/model/checkup/restartWords'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { connectionCode } from '@/model/report/errorCode'
 import { routineInbox } from '@/model/routines/inbox'
-import { mediaHub } from '@/model/screen/mediaHub'
 
 /** Off the sidebar's own surface, a hairline round it. */
 const panelLook = 'rounded-[10px] bg-floating px-1 py-1.5 shadow-float ring-1 ring-border'
@@ -39,7 +37,7 @@ export function SidebarFooter({ app, gateway, compact, width }: { app: AppModel;
   return (
     <div className="flex items-center gap-2">
       {!compact && <ConnectionCapsule app={app} gateway={gateway} />}
-      <NeedsYouButton app={app} gateway={gateway} compact={compact} width={width} />
+      <NeedsYouButton gateway={gateway} compact={compact} width={width} />
     </div>
   )
 }
@@ -160,7 +158,6 @@ const icons: Record<NeedsYouItem['kind'], LucideIcon> = {
   pluginUpdates: Puzzle,
   pluginRestart: RotateCw,
   configProblems: AlertTriangle,
-  browser: Globe
 }
 
 /** The row's button. Each puts a message in the main Bot's box, except Restart, which asks first (Show, where Hermes can't be restarted from here, opens Settings › Gateway, which says so). */
@@ -174,14 +171,12 @@ export function needsYouVerb(item: NeedsYouItem, checkup: Pick<GatewayCheckup, '
       return pluginUpdates > 0 ? 'Update' : 'Fix'
     case 'pluginRestart':
       return checkup.canRestart ? 'Restart' : 'Show'
-    case 'browser':
-      return 'Set up'
     default:
       return 'Update'
   }
 }
 
-function NeedsYouButton({ app, gateway, compact, width }: { app: AppModel; gateway: GatewayModel; compact: boolean; width: number }) {
+function NeedsYouButton({ gateway, compact, width }: { gateway: GatewayModel; compact: boolean; width: number }) {
   const checkup = useModel(gatewayCheckup(gateway))
   const restart = useRestartQuestion(checkup)
   // The menu's own tooltip mustn't come back over what the press opened.
@@ -222,7 +217,7 @@ function NeedsYouButton({ app, gateway, compact, width }: { app: AppModel; gatew
             pressed.current = false
           }}
         >
-          <NeedsYouRows app={app} gateway={gateway} checkup={checkup} restart={restart.ask} onPress={() => (pressed.current = true)} />
+          <NeedsYouRows gateway={gateway} checkup={checkup} restart={restart.ask} onPress={() => (pressed.current = true)} />
         </DropdownMenuContent>
       </DropdownMenu>
       {restart.question}
@@ -230,23 +225,15 @@ function NeedsYouButton({ app, gateway, compact, width }: { app: AppModel; gatew
   )
 }
 
-function NeedsYouRows({ app, gateway, checkup, restart, onPress }: { app: AppModel; gateway: GatewayModel; checkup: GatewayCheckup; restart: () => void; onPress: () => void }) {
+function NeedsYouRows({ gateway, checkup, restart, onPress }: { gateway: GatewayModel; checkup: GatewayCheckup; restart: () => void; onPress: () => void }) {
   const navigation = useShellNavigation()
-  // From what Bots already said: opening the list asks none of them.
-  const browsers = gateway.contacts.filter((contact) => contact.kind === 'agent').map((contact) => mediaHub(app).browser(gateway, contact))
-  const items = needsYouItems(
-    checkup,
-    browserIsOff(
-      browsers.map((browser) => browser.hasPlugin),
-      browsers.map((browser) => browser.isAvailable)
-    )
-  )
+  const items = needsYouItems(checkup)
   const bot = (profile: string) => checkup.botName(profile)
   const updates = updatesWaiting(checkup)
   const press = (item: NeedsYouItem) => {
     onPress()
     if (item.kind === 'pluginRestart') return checkup.canRestart ? restart() : navigation.openSettings('gateway')
-    const message = needsYouMessage(item, checkup, hasSecretTool(gateway.plugin))
+    const message = needsYouMessage(item, checkup)
     if (message !== null) draftForMainBot(gateway, message)
   }
   if (items.length === 0) return <p className="px-2 py-2 text-[13px] text-secondary-ink">{checkup.isOnline ? 'Nothing needs you.' : 'Can’t check Hermes while it’s offline.'}</p>
@@ -262,15 +249,15 @@ function NeedsYouRows({ app, gateway, checkup, restart, onPress }: { app: AppMod
       >
         <Row
           icon={icons[item.kind]}
-          detail={isSetUp(item) ? <span className="flex w-[71px] justify-center">{verb}</span> : <span className="flex h-[22px] w-[71px] items-center justify-center rounded-md border border-border bg-bubble text-ink">{verb}</span>}
+          detail={isQuiet(item) ? <span className="flex w-[71px] justify-center">{verb}</span> : <span className="flex h-[22px] w-[71px] items-center justify-center rounded-md border border-border bg-bubble text-ink">{verb}</span>}
         >
           <span className="line-clamp-2 py-1 text-ink">{needsYouTitle(item, bot, updates)}</span>
         </Row>
       </DropdownMenuItem>
     )
   }
-  const worth = items.filter((item) => !isSetUp(item))
-  const setUp = items.filter(isSetUp)
+  const worth = items.filter((item) => !isQuiet(item))
+  const setUp = items.filter(isQuiet)
   return (
     <>
       {worth.map(row)}

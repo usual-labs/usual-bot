@@ -23,11 +23,11 @@ describe('a call in the message box', () => {
     app.stop()
   })
 
-  it('starts from the empty box, mutes, stays with you, and leaves its line in the chat', async () => {
+  it('starts from the button over the chat, mutes, stays with you, and leaves its line in the chat', async () => {
     await render(<App app={app} />)
     await fireEvent.press(await screen.findByLabelText('Snoozed, Folded'))
     await fireEvent.press(await screen.findByText('Tutor'))
-    await fireEvent.press(await screen.findByLabelText('Call Tutor'))
+    await fireEvent.press(await screen.findByLabelText('Voice Call'))
     expect(await screen.findByLabelText('Voice call with Tutor')).toBeTruthy()
     expect(await screen.findByLabelText(/^Call time, /)).toBeTruthy()
     // The microphone is the call's.

@@ -185,8 +185,8 @@ Confirm a call against a real gateway before building on it.
 - **The box's corner belongs to what you'd press next.** The mic stays beside Send when there's a
   draft. While a reply runs in a chat, Stop has the corner on the Mac whether or not there's a
   draft, with the mic, Queue and Send left of it; on a line above the box, the developer found it
-  the wrong place. Rooms keep a plain Stop for an empty box. On the Mac a call starts from the Bot's
-  profile, the menu of its name or ⌘K, not from the box; on iPhone an empty box's corner is Call.
+  the wrong place. Rooms keep a plain Stop for an empty box. A call starts from the button over
+  the chat, not from the box, whose corner is the mic until there are words.
 - **Send while a reply runs still steers; Queue is the second button.** The official app follows
   Hermes's `display.busy_input_mode`, whose default is `interrupt` (the terminal's is `queue`).
   Following either would change what Send has always done here without anyone asking, and
@@ -1421,7 +1421,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **A click chooses an item, a double click opens it** in its app, from a copy fetched first; Space is Quick
   Look. Links open in the browser.
 - **Export is Hermes's `session.export`** (0.22.7 or later), in both apps: File › Export Chat (⇧⌘E), and
-  the iPhone chat's menu. It returns the rendered text and writes nothing on the gateway; `session.save`
+  the ⋯ of the iPhone's profile. It returns the rendered text and writes nothing on the gateway; `session.save`
   writes on the gateway host, and REST `/api/sessions/{id}/export` is JSON only with no `redact`, so neither
   is used. It needs the live session (`_live_ref`), so it's off offline, with the reason. A gateway that
   answers "method not found" is told to update.
@@ -1435,7 +1435,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 
 - **Find in the open chat is the app's, over what's loaded,** newest first. Hermes's
   `/api/sessions/{id}/messages/around` and `/messages/{id}` could reach older messages, but the chat can't
-  hold a page apart from the rest (`improvement-ideas.md`). So Find, the rail and Go To say when the chat
+  hold a page apart from the rest (`improvement-ideas.md`). So Find and the rail say when the chat
   isn't all loaded. A pin does load older messages to reach its own. Rooms read their whole log, so they
   never say it.
 - **⌘F finds in the open chat or room;** ⌘K stays the search across chats, and ⌘F falls back to it when no
@@ -1458,8 +1458,8 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   while scrolling past. On iPhone a code block gets only the bar. The match Find shows isn't outlined as
   other jumps' messages are (`ChatFinder.outlines`): the outline ran into the bar and said the same twice.
 - **The Mac's rail is in Labs, off by default** (Settings › General › Labs): in a long chat its marks run
-  together into a dark smudge. Labs is where features being tried out go. iPhone has Go To instead, a sheet
-  from the chat's menu.
+  together into a dark smudge. Labs is where features being tried out go. The iPhone had a Go To sheet
+  instead, taken out as one row too many: Find reaches the same places.
 - **⌥↑ and ⌥↓ step through your messages from the last place a jump went,** or from the end. With a draft
   in the message box they stay the box's keys.
 - **A quote finds its original by its words:** the newest earlier message whose letters and digits hold the
@@ -1883,13 +1883,9 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **Watch only.** The feed ignores what the app sends.
 - **Text and frames are told apart by their first byte:** the feed's text is always a JSON object (`{`), and
   JPEG and PNG never start with one.
-- **The Browser button shows only for a Bot whose status says `available`**: real profile on and headless. A
-  gateway without the plugin answers 404, so the button stays hidden.
-- **Settings › Plugins: three rows** (the plugin, Bot's Browser, Bot's Computer), each with its status and at
-  most one button. Per-Bot rows, menus and copied commands read as too much. It restarts
-  Hermes on request (hidden once a Hermes answers that it has no restart route). Everything else goes to the
-  main Bot: installing and updating our plugin as a message in its box, a Bot's computer and the browser
-  picker's choice through Ask Hermes.
+- **Settings › Plugins on the Mac holds only our plugin,** with its status and at most one button. It restarts
+  Hermes on request (hidden once a Hermes answers that it has no restart route). Installing and updating the
+  plugin goes to the main Bot, as a message in its box.
 - **No button runs the installer:** Install, Fix and Update put a message in the main Bot's box, in Settings ›
   Plugins, Needs You and Worth Doing. No sheet in between: you read, change and send it there. The developer: "I don't want to run any command from the app, but I want
   the agent to run those commands", and "have it through bots as much as we can". When a Bot gets stuck, fix
@@ -1900,9 +1896,24 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   answers for any profile. Broken is the main Bot's row `"enabled"` while `/settings` answers HTTP 5xx or
   404; a restart owed wins, so a just installed plugin isn't called broken. Broken in another Bot isn't
   detectable without a change to the plugin.
-- **The browser request gives a goal rather than commands:** each Bot's profile and only the facts a Bot can't
-  guess (`browser.use_real_profile` per profile, headless, restart last, stop if sandboxed), and leaves the
-  steps to the Bot.
+
+## Setting up a Bot's computer or browser
+
+- **Each Bot sets up its own, from its own chat** (the developer's call, December 2026). Before, Settings and
+  Needs You asked the main Bot to do it for the others.
+- **Over a chat: the name in one pill and a call in another,** the same on both apps. The computer and the
+  browser are in the profile: beside the call they were tried and taken out. One pill around it all was built and
+  tried too, and lost. The words pass clear behind them:
+  a solid fade there read as a bar.
+- **The iPhone's chat has no ⋯.** Copy Link and Export Chat are in the ⋯ of the page the name opens. The
+  empty box has no call button beside the one over the chat. Holding the name opens Find on both apps.
+- **Computer and Browser always show, and look the same set up or not.** Paler ones were turned down: nobody
+  could work out what they meant. A press on one that isn't set up puts a message in that Bot's box
+  (`setUpAsk.ts`), for someone who has never heard of it: the Bot explains first.
+- **Two yeses.** Sending the message only asks what it is. The Bot changes nothing until you answer its question.
+- **The message is short and the guide is in `docs/bots/`,** read from `main` by every version of the app. So a
+  guide must suit older apps too, and moving or renaming one breaks the message in apps people already have.
+- **Nothing in the app turns a Bot's browser off again:** a button for it was dropped. You ask the Bot.
 
 ## A Bot's computer
 
@@ -2049,7 +2060,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   before connecting. Open a Chat and Start a Voice Chat only open the app.
 - **Same rules as the message box.** A message sent while a Bot replies is queued, or steers the reply where the
   gateway keeps no queue; slash commands run as typed. Rooms take Message a Bot but not Ask a Bot or a voice
-  chat, which need one Bot's answer. A voice chat starts only when the call button would show.
+  chat, which need one Bot's answer. A voice chat starts only when the call button would work.
 - **Offline, a Shortcut says why and sends nothing,** rather than leaving the message in the chat's outbox: on an
   iPhone in the background it would wait, unseen, until you next opened the app. A message to a chat whose
   outbox still holds earlier ones joins the outbox behind them, as typing would.

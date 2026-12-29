@@ -84,7 +84,6 @@ function Ready({ gateway, contact, thread, onSent }: { gateway: GatewayModel; co
       <Box
         gateway={gateway}
         chat={id}
-        name={name}
         profile={profileOf(contact)}
         words={isEditing ? editText(id, composer) : draftText(id, draft)}
         quotes={draft.quotes}
@@ -107,7 +106,6 @@ function Ready({ gateway, contact, thread, onSent }: { gateway: GatewayModel; co
         commands={{ list: thread.commands, load: () => void thread.loadCommands() }}
         prefill={{ text: thread.prefill, take: () => (thread.prefill = null), ahead: !isEditing }}
         focusRequests={composer.focusRequests}
-        call={thread.isAttached ? () => calls.start(gateway, id) : null}
         tray={call && <CallTray session={call.session} contact={contact} onEnd={() => calls.hangUp()} />}
         opens
         onSent={onSent}

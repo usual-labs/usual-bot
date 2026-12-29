@@ -6,8 +6,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useActiveGateway, useRoom, useThread } from '@/model/react'
 import { roomIdOf } from '@/model/rooms/room'
 import { BotChat } from './chat/BotChat'
-import type { Place } from './chat/place'
-import { ChatButtons, ChatName } from './chat/Top'
+import { ChatTop } from './chat/Top'
 import { Button } from './Controls'
 import { RoomChat } from './rooms/RoomChat'
 import type { Screens } from './screens'
@@ -26,18 +25,14 @@ export function ChatScreen({ route, navigation }: NativeStackScreenProps<Screens
   useLayoutEffect(() => {
     if (gateway && contact && isNew) gateway.thread(contact)
   }, [gateway, contact, isNew])
-  const [place, setPlace] = useState<Place | null>(null)
   const taken = useCallback(() => navigation.setParams({ item: undefined, link: undefined }), [navigation])
   useLayoutEffect(() => {
     if (!gateway || !contact) return
-    navigation.setOptions({
-      headerTitle: () => <ChatName gateway={gateway} contact={contact} thread={thread} />,
-      headerRight: () => <ChatButtons gateway={gateway} contact={contact} place={place} />
-    })
-  }, [navigation, gateway, contact, thread, place])
+    navigation.setOptions({ headerTitle: () => <ChatTop gateway={gateway} contact={contact} thread={thread} /> })
+  }, [navigation, gateway, contact, thread])
   if (gateway && !contact) return <Missing gateway={gateway} isRoom={isRoom} back={() => navigation.goBack()} />
   if (!gateway || !contact) return <View style={[styles.page, { backgroundColor: theme.pane }]} />
-  const shared = { gateway, contact, item, link, taken, onPlace: setPlace }
+  const shared = { gateway, contact, item, link, taken }
   if (room) return <RoomChat {...shared} room={room} />
   if (thread) return <BotChat {...shared} thread={thread} />
   return <View style={[styles.page, { backgroundColor: theme.pane }]} />

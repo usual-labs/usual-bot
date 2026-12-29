@@ -46,11 +46,16 @@ async function openScout() {
   await fireEvent.press(screen.getByText('Sign In'))
   await fireEvent.press(await screen.findByText('Scout'))
 }
+/** From the page its name opens. */
+async function openOnPage(row: string) {
+  await fireEvent.press(await screen.findByHintText('Shows routines and details'))
+  await fireEvent.press(await screen.findByText(row))
+}
 const says = (message: object) => act(async () => mockPage.says!(message))
 
 it('takes over a Bot’s computer, and hands it back', async () => {
   await openScout()
-  await fireEvent.press(await screen.findByLabelText('Scout’s Computer'))
+  await openOnPage('Computer')
   expect(await screen.findByText('Scout is in control')).toBeTruthy()
   await waitFor(() => expect(gateway.called('display.observe')).toHaveLength(1))
   // The page is on screen once the app knows where to reach the computer.
@@ -79,7 +84,7 @@ it.each([
 ])('shows a Bot’s browser %s', async (_name, isOlder) => {
   gateway.isOlder = isOlder
   await openScout()
-  await fireEvent.press(await screen.findByLabelText('Scout’s Browser'))
+  await openOnPage('Browser')
   expect(await screen.findByText('https://example.com/')).toBeTruthy()
   const feeds = network.dialled.filter(({ url }) => url.includes('/api/plugins/'))
   expect(feeds).toHaveLength(1)

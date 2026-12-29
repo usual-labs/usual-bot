@@ -7,7 +7,6 @@ import { Check, Loader2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { draftForMainBot } from '@/features/askHermes/draftForMainBot'
-import { hasSecretTool } from '@/features/askHermes/secretTool'
 import { Confirm } from '@/features/settings/gateway/Confirm'
 import { ConfigProblemsDialog, PluginUpdatesDialog } from '@/features/settings/gateway/CheckupDialogs'
 import { useRestartQuestion } from '@/features/settings/gateway/RestartHermes'
@@ -118,7 +117,7 @@ export function WorthDoingRow({ gateway, row, name, onDraft }: { gateway: Gatewa
       size="sm"
       disabled={!online}
       onClick={() => {
-        const message = needsYouMessage(row, checkup, hasSecretTool(gateway.plugin))
+        const message = needsYouMessage(row, checkup)
         if (message === null) return
         if (onDraft) onDraft(message)
         else draftForMainBot(gateway, message)

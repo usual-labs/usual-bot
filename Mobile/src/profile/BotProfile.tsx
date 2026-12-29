@@ -29,6 +29,7 @@ import { AlertsSection } from './AlertsSection'
 import { AllowedPage } from './AllowedPage'
 import { AppsPage } from './AppsPage'
 import { BackUp } from './BackUp'
+import { chatEntries } from './chatEntries'
 import { ChatSection } from './ChatSection'
 import { MachinePage } from './MachinePage'
 import { PhonePage, phoneSummary } from './PhonePage'
@@ -56,6 +57,15 @@ function BotProfile({ gateway, id, close }: { gateway: GatewayModel; id: string;
 /** About where its name has gone under the bar, which says it from there. */
 const nameGone = 150
 
+/** The ⋯ at a page's top. */
+export function MoreMark() {
+  return (
+    <View style={styles.more}>
+      <Symbol name="ellipsis" size={20} color={useTheme().ink} />
+    </View>
+  )
+}
+
 function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
   const theme = useTheme()
   const thread = useThread(contact.id)
@@ -71,10 +81,8 @@ function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact
   useBar({
     title: isAway ? contact.name : '',
     headerRight: () => (
-      <Menu entries={entries.filter((entry) => !last.includes(entry) && entry !== separator)} label={`Change ${contact.name}`}>
-        <View style={styles.more}>
-          <Symbol name="ellipsis" size={20} color={theme.ink} />
-        </View>
+      <Menu entries={[...chatEntries(gateway, contact, thread), separator, ...entries.filter((entry) => !last.includes(entry) && entry !== separator)]} label={`More about ${contact.name}`}>
+        <MoreMark />
       </Menu>
     )
   })
@@ -88,7 +96,6 @@ function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact
     void gatewayAllowLists(gateway).list(contact).refresh()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when it opens and each time the gateway comes back
   }, [gateway, contact.id, online])
-  const show = (screen: 'Computer' | 'Browser') => navigation.navigate(screen, { id: contact.id, name: contact.name })
   const openRoutines = () => pages.push(routinesPage(gateway, contact, routines))
   return (
     <PageScroll onScroll={({ nativeEvent }) => setAway(nativeEvent.contentOffset.y + bar > nameGone)}>
@@ -102,14 +109,14 @@ function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact
       {contact.details?.description ? <About text={contact.details.description} /> : null}
       {thread && <RunningSection thread={thread} />}
       {thread && <ChatSection gateway={gateway} contact={contact} thread={thread} />}
-      {(screens.computer || screens.browser) && (
+      {screens && (
         <Group>
-          {screens.computer && <Row label="Computer" leading={<Tile symbol="display" color="indigo" />} opens onPress={() => show('Computer')} hint="Watch its screen or take over" />}
-          {screens.browser && <Row label="Browser" leading={<Tile symbol="globe" color="blue" />} opens onPress={() => show('Browser')} hint="Watch its browser" />}
+          <Row label="Computer" value={screens.computer.isWorking ? 'In use' : undefined} leading={<Tile symbol="display" color="indigo" />} opens onPress={screens.computer.press} hint="Watch its screen or take over" />
+          <Row label="Browser" value={screens.browser.isWorking ? 'In use' : undefined} leading={<Tile symbol="globe" color="blue" />} opens onPress={screens.browser.press} hint="Watch its browser" />
         </Group>
       )}
       <AlertsSection gateway={gateway} contact={contact} />
-      <Pages gateway={gateway} contact={contact} openRoutines={openRoutines} openComputer={() => show('Computer')} />
+      <Pages gateway={gateway} contact={contact} openRoutines={openRoutines} openComputer={() => navigation.navigate('Computer', { id: contact.id, name: contact.name })} />
       <NextUp list={routines} open={openRoutines} />
       <BackUp gateway={gateway} contact={contact} />
       <Group footer={locked ?? 'A hidden Bot keeps working and comes back from Settings › General.'}>
