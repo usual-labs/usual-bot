@@ -170,9 +170,12 @@ describe('with a gateway', () => {
     await press('Finish Signing In')
     await screen.findByText(/doesn’t belong to this sign-in/)
 
+    // The new page, not the first one still in hand: that one has ended, and leaves the address alone.
+    const first = web.props!.source.uri
     await press('Sign In Another Way')
     await press('Sign In with Nous')
-    await waitFor(() => expect(screen.queryByText('Finish in Safari')).toBeNull())
+    await waitFor(() => expect(web.props!.source.uri).not.toBe(first))
+    expect(screen.queryByText('Finish in Safari')).toBeNull()
     await load(`http://127.0.0.1:53682/callback?code=abc&state=${state()}`)
     await screen.findByText('You’re in')
   })
