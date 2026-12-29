@@ -52,6 +52,8 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
   const pluginRow = checkup.worthDoing.find((row) => row.kind === 'pluginMissing' || row.kind === 'pluginBroken' || row.kind === 'usualPluginUpdate' || row.kind === 'pluginRestart')
   const navigation = useShellNavigation()
   const secretTool = hasSecretTool(gateway.plugin)
+  // A prepared message says all it needs to, and may be the plugin's own.
+  const offersPlugin = !secretTool && !request.isPrepared
   // Where it opened: the list, or straight on a caller's message.
   const [opensOnMessage] = useState(request.message !== undefined)
   const [message, setMessage] = useState(() => (request.message === undefined ? '' : request.isPrepared ? request.message : askHermesMessage(request.message, secretTool)))
@@ -106,13 +108,15 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
               <Terminal aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               It may run commands on {machine}. You approve each one.
             </li>
-            <li className="flex items-start gap-2">
-              <KeyRound aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              {secretTool ? 'Keys go in a private card, never in the chat.' : 'Install the Usual Bot plugin, so keys go in a private card, not the chat.'}
-            </li>
+            {(secretTool || offersPlugin) && (
+              <li className="flex items-start gap-2">
+                <KeyRound aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                {secretTool ? 'Keys go in a private card, never in the chat.' : 'Install the Usual Bot plugin, so keys go in a private card, not the chat.'}
+              </li>
+            )}
           </ul>
           {/* Settings › Gateway's own row, whose message takes this one's place. */}
-          {!secretTool && pluginRow && (
+          {offersPlugin && pluginRow && (
             <SheetSection>
               <WorthDoingRow gateway={gateway} row={pluginRow} name={machine} onDraft={setMessage} />
             </SheetSection>

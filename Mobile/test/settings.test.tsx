@@ -212,6 +212,8 @@ it('leaves updating the plugin to the main Bot, with a message you see first', a
   const asked = (await screen.findByLabelText('Message to your main Bot')).props.value
   expect(asked).toMatch(/^Update the Usual Bot plugin on the main Bot/)
   expect(asked).not.toMatch(/Explain your plan first/)
+  // Nor is it offered once more below its own message.
+  expect(screen.queryByText(/^Install the Usual Bot plugin, so keys/)).toBeNull()
 })
 
 it('credits what the app is made of, each with its license to read', async () => {

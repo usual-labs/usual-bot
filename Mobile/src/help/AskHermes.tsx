@@ -46,6 +46,8 @@ function Written({ gateway, request }: { gateway: GatewayModel; request: AskHerm
   const app = useApp()
   useModel(gateway.plugin)
   const secretTool = hasSecretTool(gateway.plugin)
+  // A prepared message says all it needs to, and may be the plugin's own.
+  const offersPlugin = !secretTool && !request.isPrepared
   const [message, setMessage] = useState(() => (request.isPrepared ? (request.message ?? '') : askHermesMessage(request.message ?? '', secretTool)))
   const [isSending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -87,8 +89,8 @@ function Written({ gateway, request }: { gateway: GatewayModel; request: AskHerm
       <MainBotNotice gateway={gateway} canQueue={thread?.canQueue === true} show={() => void show()} />
       <Group>
         <Row label={`It may run commands on ${machine}. You approve each one.`} symbol="terminal" />
-        <Row label={secretTool ? 'Keys go in a private card, never in the chat.' : 'Install the Usual Bot plugin, so keys go in a private card, not the chat.'} symbol="key" />
-        {!secretTool && <PluginRow gateway={gateway} online={online || gateway.isDemo} write={setMessage} />}
+        {(secretTool || offersPlugin) && <Row label={secretTool ? 'Keys go in a private card, never in the chat.' : 'Install the Usual Bot plugin, so keys go in a private card, not the chat.'} symbol="key" />}
+        {offersPlugin && <PluginRow gateway={gateway} online={online || gateway.isDemo} write={setMessage} />}
       </Group>
       {sandbox && (
         <Group>
