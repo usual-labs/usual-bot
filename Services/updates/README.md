@@ -4,7 +4,7 @@ One Cloudflare Worker for everything the apps ask about newer versions. It does 
 
 - **Tells the Mac app which version it should be on,** and where to download it.
 - **Gives the iPhone app its new screens** without an install.
-- **Says which TestFlight build is the newest,** for the Swift apps people still have. An app can't ask
+- **Says which TestFlight build is the newest,** for older TestFlight builds, which ask. An app can't ask
   TestFlight that, so the Worker asks App Store Connect.
 
 It also has a page that can stop a bad version of either app.
@@ -15,7 +15,7 @@ It answers at `bot.usual.dev`, which is built into every app, so that address ha
 
 | Address | Who asks | What for |
 |---|---|---|
-| `GET /v1/latest` | TestFlight builds | The newest build of each app |
+| `GET /v1/latest` | Older TestFlight builds | The newest build of each app |
 | `GET /mac?version=<its own>` | The Mac app | Which version it should have instead |
 | `GET /mac/<version>` | The Mac app's updater | Where that version is |
 | `GET /manifest` | The iPhone app | Whether there are newer screens |
@@ -28,7 +28,7 @@ Anything else answers 404, `Not found`.
 
 ### `GET /v1/latest`
 
-Nothing is sent but the address. Only the Swift apps' TestFlight builds ask, so it stays for as long as people have them.
+Nothing is sent but the address. Today's apps don't ask: it stays for as long as people have older TestFlight builds.
 
 ```json
 {
@@ -128,14 +128,17 @@ when that version isn't the newest any more, 403 when another site sent it, 404 
 
 ## Publish a Mac version
 
-From `Desktop/`, once the version is packaged and Apple has checked it (`pnpm package`, `pnpm disk-image`)
-and its GitHub release exists, with `gh` and Wrangler signed in:
+`node scripts/release.mjs mac` does it, or `node scripts/release.mjs` for both apps
+([Releasing](../../docs/guides/releasing.md)). The version's number comes from its tag, `v<version>`
+(`scripts/release-numbers.mjs`). Once the app is packaged and Apple has checked it, the script runs this in
+`Desktop/`, with `gh` and Wrangler signed in:
 
 ```sh
 pnpm publish-update --words="Faster chat list"
 ```
 
-It puts the app on the GitHub release, then adds a row to the database. It doesn't deploy the Worker.
+It makes the GitHub release if it isn't there, puts the app and its disk image on it, then adds a row to
+the database. It doesn't deploy the Worker.
 
 - **What's published is never replaced.** Macs tell versions apart by their number, so a fix is a new version.
 - **Every version stays on GitHub:** an older one is what a stopped one goes back to.
@@ -210,8 +213,7 @@ sent over a new one each.
 
 1. **A key.** An App Store Connect API key. It only reads apps and builds here, but holds whatever
    its role allows, so give it the least you can: a team key with the **Developer** role, or an
-   individual key from a user limited to Usual Bot, as in
-   [Releasing](../../docs/guides/releasing.md#the-upload-key). A team key also needs `ASC_ISSUER_ID`, the
+   individual key from a user limited to Usual Bot. A team key also needs `ASC_ISSUER_ID`, the
    issuer ID at the top of App Store Connect's Team Keys page; an individual key leaves it unset.
 2. **Secrets and the database**, from this folder, with Wrangler signed in to the account that holds the
    Worker. `wrangler.toml` names no account, so if your login sees several, set

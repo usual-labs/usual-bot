@@ -14,7 +14,7 @@ import { serverGone } from '@/lib/desktop'
 
 export { ApiFailure }
 
-/** Calls to our own server (never to a gateway directly: browsers can't, see docs/agents/web.md). */
+/** Calls to our own server (never to a gateway directly: it refuses pages). */
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {

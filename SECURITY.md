@@ -20,17 +20,17 @@ anonymous.
 
 Problems in this repository's code, for example:
 
-- how the app signs in, stores and refreshes tokens (`Packages/HermesKit/Sources/HermesKit/Auth`);
+- how the apps sign in, store and refresh tokens (`Web/server`, `Desktop/src/keychain.ts`, `Mobile/src/phone/signIns.ts`);
 - the loopback sign-in listener and its `state` and PKCE checks;
 - sending a sign-in or token over plain `http`, or to the wrong host;
-- the offline cache, notifications or logs exposing conversations;
+- another program or website reaching the server inside the Mac app, or a page in the app reaching more than it should;
+- the offline copy, notifications or logs exposing conversations;
 - the push relay (`Services/push-relay`) or the gateway plugin (`Integrations/usual-bot`)
   letting anyone read a notification, or push to a device that didn't give them its send key;
-- the update check (`Services/updates`) exposing its App Store Connect key, or making the app open
-  anything but TestFlight;
+- the update service (`Services/updates`) giving an app something we didn't sign, or letting anyone but a maintainer
+  stop a version;
 - a secret or sudo password reaching anything but the gateway that asked for it;
-- an approval being granted without the person choosing it;
-- the GPT-Live web view reaching more than it should.
+- an approval being granted without the person choosing it.
 
 Problems in **Hermes Agent** itself (the gateway, its sign-in pages, its permissions) belong to the
 Hermes project; please report those to
@@ -42,21 +42,24 @@ sure which side a problem is on, report it here and we'll help route it.
 Usual Bot is young. Fixes land on `main` and in the next release; older
 releases don't get separate patches.
 
-## How the app and its releases protect you
+## How the apps and their releases protect you
 
-- Tokens are stored in the Keychain, readable only on this device and only after it has been
-  unlocked once since it started.
-- The app refuses plain `http` to public addresses; it's allowed only for private and Tailscale
-  addresses.
-- The cached chats and your unsent drafts are written with file protection, in the app's own
-  container. Drafts are left out of device backups, and signing out deletes both.
-- Push notifications are sealed on your gateway with a key only that device and the gateway hold;
+- **Sign-ins stay on the device.** On the iPhone they're in the Keychain, readable only on this device and only after
+  it has been unlocked once since it started. On the Mac they're in one file, sealed with a key in the Keychain.
+- **Plain `http` is refused** to public addresses; it's allowed only for private and Tailscale addresses.
+- **The Mac app's own server answers only its own windows:** it listens on this Mac alone and wants a secret made
+  fresh at each start.
+- **Recent chats and unsent drafts are kept on the device**, so they open at once and offline. On the iPhone, iOS encrypts
+  them, and they're in no backup. On the Mac they're in your account's own folder, as in other chat apps: FileVault protects them
+  when the Mac is off, but a program running as you could read them. Signing out deletes them. The app's lock
+  hides them from people at your Mac, not from such programs.
+- **Push notifications are sealed** on your gateway with a key only that iPhone and the gateway hold;
   Usual's relay and Apple carry them without being able to read them. The relay stores only each
   device's push token, whether it uses Apple's sandbox and wants background wakes, when it signed
   up, and hashes of its two secrets.
-- TestFlight builds ask Usual's update check at `bot.usual.dev` which build is the latest. The
-  request carries nothing about you, and the service stores nothing.
-- Debug-only switches (such as recording socket frames) are compiled out of Release builds.
-- Builds ship through Apple's TestFlight, signed by the team and checked by Apple. Each version is
-  tagged in this repository. The older Homebrew and GitHub downloads (up to 0.3.0) were signed with
-  a Developer ID and notarized.
+- **Checking for an update sends the app's version**, and once a day a mark that lets us count how many use each
+  version. No ID, no account and nothing about your chats goes with it, and no address is stored.
+- **The Mac app is signed and notarized.** It takes an update only from the same Apple team. The iPhone app comes through
+  Apple's TestFlight, and takes new screens only when they're signed with a key that isn't on our servers.
+- **Every version is tagged** in this repository, and the plugin the apps install is named by its exact commit.
+- **Diagnostics are off until you turn them on,** stay on the device, and hold no message text, names or addresses.

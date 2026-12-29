@@ -71,7 +71,7 @@ marketing() {
     git -C "$repo" commit -q -m "Start $1"
 }
 
-# Tags HEAD as an upload, as the testflight-upload skill does.
+# Tags HEAD as an upload, as a release does.
 upload() { (cd "$repo" && scripts/version.sh --tag "$1" "${2:-202612180000}" > /dev/null); }
 
 expect() {

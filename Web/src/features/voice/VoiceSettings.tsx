@@ -2,9 +2,8 @@
  * One voice and one speech-to-text for every Bot, the call engine, and the voice this app reads aloud
  * with.
  *
- * A browser has no speech recognizer of its own (docs/agents/web.md › Not on the web), so there it
- * has no On-device choice for dictation or calls: both go through the gateway, and the page says
- * so. The Mac app has the Mac's, and the Mac app's choices with it.
+ * A page alone, as in development, has no speech recognizer, so there it has no On-device choice for
+ * dictation or calls: both go through the gateway, and the page says so. The Mac app has the Mac's.
  */
 import { Play, Square } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'

@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>A new home for your <a href="https://github.com/NousResearch/hermes-agent">Hermes</a> Bots.</strong><br>
-  A native messenger for Mac and iPhone, and a self-hosted one for the web.<br>
+  A messenger for Mac and iPhone.<br>
   Chat with your Bots, approve what they want to run, and group them in rooms.
 </p>
 
@@ -17,8 +17,8 @@
 <p align="center">
   <img alt="macOS 26+" src="https://img.shields.io/badge/macOS-26%2B-000000?logo=apple">
   <img alt="iOS 26+" src="https://img.shields.io/badge/iOS-26%2B-000000?logo=apple">
-  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white">
-  <img alt="SwiftUI" src="https://img.shields.io/badge/UI-SwiftUI-0A84FF">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white">
+  <img alt="Electron and React Native" src="https://img.shields.io/badge/UI-Electron%20%2B%20React%20Native-47848F?logo=electron&logoColor=white">
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/usual-labs/usual-bot"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/usual-labs/usual-bot/badge"></a>
 </p>
@@ -39,47 +39,33 @@ its chat, and you see the message before it goes.
 
 ## Install
 
-Usual Bot is in beta on **TestFlight**, for the Mac and the iPhone:
-**[join the beta](https://testflight.apple.com/join/y1wPqfUH)**. Install Apple's
-[TestFlight](https://apps.apple.com/app/testflight/id899247664) app first, then open the link on
-your Mac or iPhone. Needs macOS 26 or iOS 26 or later. You can also build it from source (below).
-
-The Homebrew cask and the GitHub download stopped at version 0.3.0. If you installed one, join
-the beta to keep getting updates.
-
-**On the web**, for Windows, Linux, Android or any browser: run Usual Bot for the web yourself,
-from a Docker image, on your tailnet or behind your own sign-in. It has the same features and talks
-to the same gateway; [Usual Bot for the web](docs/guides/web.md) shows how.
+- **Mac:** download it from **[usual.dev/bot](https://usual.dev/bot)**, open the disk image and drag Usual Bot into
+  Applications. It's checked by Apple and updates itself. Needs macOS 26 or later and Apple silicon.
+- **iPhone:** **[join the beta](https://testflight.apple.com/join/y1wPqfUH)** on TestFlight, with Apple's
+  [TestFlight](https://apps.apple.com/app/testflight/id899247664) app installed first. Needs iOS 26 or later.
 
 Then sign in to your gateway; [Getting started](docs/guides/getting-started.md#2-get-your-gateway-ready)
 shows what it needs.
 
-## Build from source
+**Coming from an earlier Mac version?** The one from TestFlight, Homebrew or a GitHub download from before 0.24.0 gets no more
+updates. Install the new one and sign in once: your chats are on your gateway, so they're all there.
 
-**Try it in a minute, without a gateway.** You need a Mac with Xcode 27 or newer.
+## Try it from source
+
+**In a couple of minutes, without a gateway.** You need a Mac with [Node](https://nodejs.org) 24 or newer,
+[pnpm](https://pnpm.io) and Xcode 27 or newer, for the parts of the app in Swift.
 
 ```sh
 git clone https://github.com/usual-labs/usual-bot.git
 cd usual-bot
-xcodebuild -project UsualBot.xcodeproj -scheme UsualBot -destination 'platform=macOS' \
-  -derivedDataPath build build
-USUALBOT_DEMO=1 build/Build/Products/Debug/UsualBot.app/Contents/MacOS/UsualBot
+(cd Web && pnpm install)
+cd Desktop && pnpm install
+USUALBOT_DEMO=1 pnpm dev
 ```
 
-That opens a made-up team of Bots, a room and some routines. Nothing is sent anywhere.
-
-**Use it with your own Bots.**
-
-1. `open UsualBot.xcodeproj`, pick the **UsualBot** scheme and **My Mac** (or an iPhone simulator),
-   and press **Run**.
-2. Turn on your Hermes gateway's Webapp, and make sure this device can reach it and it has a
-   sign-in set up. [Getting started](docs/guides/getting-started.md#2-get-your-gateway-ready)
-   shows how.
-3. In Usual Bot, enter the gateway's address, for example `https://hermes.example.com`, and sign in
-   on the gateway's page that opens. Your Bots appear as contacts.
-
-To run it on your own iPhone, set your Apple team in `Config/Local.xcconfig` first; see
-[Getting started](docs/guides/getting-started.md#run-it-on-your-iphone).
+That opens a made-up team of Bots, a room and some routines. Nothing is sent anywhere. Without `USUALBOT_DEMO=1` it's the
+real app: enter your gateway's address, for example `https://hermes.example.com`, and sign in on the page that opens.
+[Contributing](CONTRIBUTING.md#getting-set-up) has the rest, the iPhone app too.
 
 ## Screenshots
 
@@ -99,7 +85,7 @@ To run it on your own iPhone, set your Apple team in `Config/Local.xcconfig` fir
     <td><img src="docs/screenshots/mac-quick-message.png" alt="The quick message panel with requests waiting on you"></td>
   </tr>
   <tr>
-    <td>A Bot's routines beside its chat, and two background tasks running.</td>
+    <td>A Bot's profile beside its chat.</td>
     <td>Press ⌥Space anywhere to message a Bot or answer an approval.</td>
   </tr>
 </table>
@@ -111,7 +97,7 @@ To run it on your own iPhone, set your Apple team in `Config/Local.xcconfig` fir
   <img src="docs/screenshots/iphone-approval-dark.png" width="200" alt="An approval on iPhone in dark mode">
 </p>
 
-The film and all screenshots come from the built-in demo, with made-up Bots.
+The film and all screenshots come from the built-in demo, with made-up Bots. The film is of an earlier version.
 
 ## Features
 
@@ -148,9 +134,9 @@ The film and all screenshots come from the built-in demo, with made-up Bots.
 - **Side questions.** `/btw` asks about the conversation without interrupting the Bot.
 - **Background tasks.** `/bg` has the Bot do a task in the background while you keep chatting. You get a
   notification when it's done while the app runs; otherwise the result is there when you next open it.
-- **Push.** With the `usual-bot` plugin on your gateway, your Mac and iPhone hear from your Bots
-  even when Usual Bot is closed, sealed so nothing in between can read it. Push needs the
-  TestFlight app; a copy you build yourself alerts only while it runs.
+- **Push on iPhone.** With the `usual-bot` plugin on your gateway, your iPhone hears from your Bots
+  even when Usual Bot is closed, sealed so nothing in between can read it. The Mac tells you while Usual Bot is open,
+  its window or only its menu bar item.
 - **Rooms.** Group chats with several Bots.
 - **Routines.** Each Bot's scheduled jobs, with a switch to pause and resume them.
 - **Quick message (Mac).** ⌥Space opens a small panel to message any Bot from anywhere.
@@ -168,19 +154,17 @@ The [user guide](docs/guides/user-guide.md) walks through each of these.
 - **Sign-in on the gateway.** It needs a sign-in method (username and password, or OAuth); Usual
   Bot uses its browser sign-in for apps (`native_pkce` in `/api/status`).
 - **Tested with** Hermes Agent 0.22.7 to 0.23.3 (the Webapp), and 0.21.5 and 0.22.5 (the dashboard).
-- **The app** runs on macOS 26 and iOS 26 or later. Building it needs Xcode 27 or newer.
-- **On the web**, a computer that runs Docker and can reach the gateway, and a current browser.
+- **A Mac** with macOS 26 and Apple silicon, or **an iPhone** with iOS 26, or later.
 
 ## Documentation
 
 | Guide | For |
 | --- | --- |
-| [Getting started](docs/guides/getting-started.md) | Building the app, preparing your gateway and signing in |
+| [Getting started](docs/guides/getting-started.md) | Installing the app, preparing your gateway and signing in |
 | [User guide](docs/guides/user-guide.md) | Every feature, with keyboard shortcuts |
-| [Usual Bot for the web](docs/guides/web.md) | Running it yourself in a browser |
 | [Troubleshooting](docs/guides/troubleshooting.md) | What error messages mean and how to fix them |
 | [Architecture](docs/guides/architecture.md) | How the code is laid out and talks to the gateway |
-| [Releasing](docs/guides/releasing.md) | For maintainers: shipping a build through TestFlight |
+| [Releasing](docs/guides/releasing.md) | For maintainers: sending a version to everyone |
 | [Contributing](CONTRIBUTING.md) | Setting up, checks, and how to send a pull request |
 | [Changelog](CHANGELOG.md) | What changed in each version |
 
@@ -188,16 +172,12 @@ The [user guide](docs/guides/user-guide.md) walks through each of these.
 
 | Path | What lives there |
 | --- | --- |
-| `Packages/HermesKit` | Gateway sign-in, connection, protocol types and app state. No UI, no dependencies. |
-| `Packages/UsualUI` | The SwiftUI screens, shared by Mac and iPhone. |
-| `Packages/Tailnet` | Built-in Tailscale on iPhone, around Tailscale's TailscaleKit. |
-| `App/` | The thin app shell and platform pieces (sign-in, the ⌥Space panel, notifications). |
-| `NotificationService/`, `ShareExtension/` | The notification and share extensions. |
-| `Config/` | Build settings (`.xcconfig`), Info.plist and entitlements. |
-| `Web/` | Usual Bot for the web: the page (React) and its small server, built as a Docker image. |
+| `Web/` | The brain both apps run (`src/model`, `src/gateway`), the Mac's screens, and signing in. React and TypeScript. |
+| `Desktop/` | The Mac app around them: windows, menus, the ⌥Space panel, notifications, updates. Electron, with small Swift parts. |
+| `Mobile/` | The iPhone app's screens. React Native, with small Swift parts for calls, Siri, widgets and notifications. |
 | `Integrations/usual-bot` | The Hermes plugin for push, a Bot's browser and terminal. Runs on your gateway. |
-| `Services/` | The push relay and the TestFlight update check (Cloudflare Workers). |
-| `scripts/` | Checks, the TestFlight upload and release helpers. |
+| `Services/` | The push relay and the apps' updates (Cloudflare Workers). |
+| `scripts/` | Checks, the release and what it needs. |
 | `design/` | The avatar characters, including the one the app icon is drawn from. |
 
 ## Contributing
@@ -210,48 +190,8 @@ Bug reports, fixes, accessibility work and protocol support are very welcome. St
 ## License
 
 Usual Bot is licensed under the [Apache License 2.0](LICENSE). Hermes Agent is a separate project
-by Nous Research under its own license.
-
-The iPhone app includes TailscaleKit from
-[libtailscale](https://github.com/tailscale/libtailscale) for Built-in Tailscale, under this
-license:
-
-<details>
-<summary>libtailscale (BSD 3-Clause)</summary>
-
-```text
-BSD 3-Clause License
-
-Copyright (c) 2023 Tailscale & AUTHORS.
-All rights reserved.
-
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
-
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer.
-
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
-
-3. Neither the name of the copyright holder nor the names of its
-   contributors may be used to endorse or promote products derived from
-   this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
-
-</details>
+by Nous Research under its own license. Each app lists every open-source part it's made of, with its license, in
+Settings, under **Licenses and Credits**.
 
 Hermes and Hermes Agent are names of Nous Research. Usual Bot's icon is a fan drawing of the
 Hermes Agent character. Usual Bot is an independent project: it isn't made by, affiliated with or

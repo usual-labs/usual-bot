@@ -5,77 +5,49 @@ get the app, get your Hermes gateway ready, and sign in.
 
 ## 1. Get the app
 
-### Install the beta (Mac and iPhone)
+### On the Mac
 
-Usual Bot is in beta on TestFlight, and anyone can join:
+You need macOS 26 or later and a Mac with Apple silicon (M1 or newer).
 
-1. Install Apple's [TestFlight](https://apps.apple.com/app/testflight/id899247664) app on your Mac
-   or iPhone.
-2. Open the [Usual Bot beta link](https://testflight.apple.com/join/y1wPqfUH) on that device and
-   choose **Accept**, then **Install**.
-3. Open Usual Bot. TestFlight updates it when a new build is out, and the app says so too; your
-   sign-in and settings stay.
+1. Download Usual Bot from **[usual.dev/bot](https://usual.dev/bot)**.
+2. Open the disk image and drag **Usual Bot** into **Applications**.
+3. Open it. macOS says it was downloaded from the internet and that Apple checked it; choose **Open**.
 
-Each build lasts 90 days, and a newer one arrives before then. If you installed Usual Bot with
-Homebrew or from a GitHub download, those stopped at 0.3.0. Install the beta over it; you may have
-to sign in to your gateway again.
+It updates itself: when a new version is ready, a card in the app says so, and it changes over when you choose. Your
+sign-in, chats and settings stay.
 
-To change the code, build it yourself as below.
+**Coming from an earlier version?** Up to 0.23, Usual Bot for Mac came from TestFlight, and up to 0.3.0 from Homebrew
+or GitHub. Those get no more updates. Install the new one as above and sign in once: your chats are on your
+gateway, so they're all there. Messages you had typed but not sent stay in the old app. Then delete the old one, so
+two don't notify you.
 
-### Build it yourself
+### On the iPhone
 
-You need a Mac with **Xcode 27 or newer**. The app runs on macOS 26 and iOS 26 or later.
+Usual Bot is in beta on TestFlight, and anyone can join. You need iOS 26 or later.
 
-```sh
-git clone https://github.com/usual-labs/usual-bot.git
-cd usual-bot
-open UsualBot.xcodeproj
-```
+1. Install Apple's [TestFlight](https://apps.apple.com/app/testflight/id899247664) app.
+2. Open the [Usual Bot beta link](https://testflight.apple.com/join/y1wPqfUH) on the iPhone and choose **Accept**, then
+   **Install**.
+3. Open Usual Bot.
 
-In Xcode, pick the **UsualBot** scheme and a destination:
-
-- **My Mac** builds and runs the Mac app. Without an Apple team set, Xcode signs it "to run
-  locally", which is all you need on your own Mac.
-- **An iPhone simulator** works with no setup.
-- **Your iPhone** needs an Apple team; see [Run it on your iPhone](#run-it-on-your-iphone).
-
-Press **Run** (⌘R). The app opens on the connect screen.
+Small updates arrive in the app by themselves. A bigger one comes through TestFlight, which can install it for you. Each
+build lasts 90 days, and a newer one arrives before then.
 
 ### Look around first with the demo
 
-Debug builds started with the `USUALBOT_DEMO=1` environment variable show a made-up team of
-Bots, a room, an approval and some routines instead of signing in. The demo never connects to
-anything, so nothing you do in it is sent anywhere.
+The demo shows a made-up team of Bots, a room, an approval and some routines. It never connects to anything, so
+nothing you do in it is sent anywhere. On the iPhone, choose **Look at the Demo** on the first screen. On the Mac it's for
+now only in a copy you start from Terminal:
 
-- **In Xcode:** **Product › Scheme › Edit Scheme… › Run › Arguments**, add `USUALBOT_DEMO` with
-  the value `1` under **Environment Variables**, and run.
-- **From Terminal:**
+```sh
+USUALBOT_DEMO=1 "/Applications/Usual Bot.app/Contents/MacOS/Usual Bot"
+```
 
-  ```sh
-  xcodebuild -project UsualBot.xcodeproj -scheme UsualBot -destination 'platform=macOS' \
-    -derivedDataPath build build
-  USUALBOT_DEMO=1 build/Build/Products/Debug/UsualBot.app/Contents/MacOS/UsualBot
-  ```
+It keeps its own data, so it can run beside the real one.
 
-Remove the variable again before you sign in to a real gateway.
+### Build it yourself
 
-### Run it on your iPhone
-
-1. Copy the example settings: `cp Config/Local.xcconfig.example Config/Local.xcconfig`.
-2. In `Config/Local.xcconfig`, set `DEVELOPMENT_TEAM` to your team ID (Xcode › Settings ›
-   Accounts) and `BUNDLE_ID_PREFIX` to a reverse-DNS prefix you own, such as `com.yourname`.
-   The file is gitignored, so it stays on your machine.
-3. Connect the iPhone, pick it as the destination and press **Run**. The first time, Xcode may ask
-   to register the device, and iOS asks you to trust the developer in **Settings › General › VPN &
-   Device Management**.
-
-A signed build also carries the share extension, which needs an App Group
-(`group.<your prefix>.UsualBot`) in your team. Xcode registers it when it signs for you; if it
-reports a missing App Group, let it fix signing or build with `-allowProvisioningUpdates`. Builds
-that aren't signed for a team run without sharing from other apps.
-
-Setting a team also helps on the Mac: builds keep the same signature, so macOS stops asking for
-your Keychain password after each rebuild (see [Troubleshooting](troubleshooting.md#the-mac-asks-for-my-keychain-password-after-every-build)).
+[Contributing](../../CONTRIBUTING.md#getting-set-up) shows how, for both apps.
 
 ## 2. Get your gateway ready
 
@@ -173,7 +145,7 @@ Usual Bot opens on **Welcome**, which asks how you're starting:
   Hermes, or gets it, and the rest follows once you're signed in.
 - **I'm new to this** helps you get Hermes. On the Mac, **Get Hermes** links to Hermes's download
   and waits: once you turn on **Web Access** in Hermes (Settings › Web Access › Start), it signs in
-  by itself. Prefer Terminal? It copies Hermes's install command. On iPhone, Hermes runs on a
+  by itself. **Copy Install Command for Terminal** is there too. On iPhone, Hermes runs on a
   computer: send yourself the Mac app's link and scan its code, paste a Hermes Cloud machine's
   address from [Nous Portal](https://portal.nousresearch.com/), or follow Hermes's
   [installation guide](https://hermes-agent.nousresearch.com/docs/getting-started/installation)
@@ -204,8 +176,8 @@ If it answers without sign-in, the card says to turn on Web Access. Nothing is s
 3. The page hands the sign-in back to the app, and your Bots appear as contacts. On the Mac,
    switch back to Usual Bot; the browser tab says you can close it.
 
-The app keeps your sign-in in the Keychain and refreshes it as it goes, so you won't sign in again
-unless the gateway ends your session.
+The app keeps your sign-in on this device, in the iPhone's Keychain or sealed with a key in the Mac's, and
+refreshes it as it goes, so you won't sign in again unless the gateway ends your session.
 
 **Add your iPhone from the Mac.** Once the Mac is signed in, choose **Usual Bot › Add iPhone**
 (or **Settings › Gateway › Add iPhone**). It shows the gateway's setup code and two checks:

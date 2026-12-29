@@ -1,6 +1,6 @@
 // Closes the ways Electron lets another program on the Mac use the app as its own: started as plain
 // Node, or with code of its own loaded, it would have the app's Keychain items and permissions.
-// Read from the program itself, so it has to happen before signing. docs/agents/desktop.md has the why.
+// Read from the program itself, so it has to happen before signing. docs/agents/mac.md has the why.
 import { flipFuses, FuseState, FuseV1Options, FuseVersion, getCurrentFuseWire } from '@electron/fuses'
 
 const wanted = {

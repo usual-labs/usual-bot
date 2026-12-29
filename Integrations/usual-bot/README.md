@@ -2,8 +2,9 @@
 
 A Hermes plugin with what Usual Bot needs from your gateway:
 
-- **Push.** Tells your devices when a Bot replies, messages you or needs you, even when Usual Bot is
-  closed: Macs and iPhones through Usual's push relay, browsers through their own push services.
+- **Push.** Tells your iPhones, through Usual's push relay, when a Bot replies, messages you or needs
+  you, even when Usual Bot is closed. A Mac isn't sent any: its app shows alerts itself while it's open,
+  also with its window closed.
 - **Phone access.** Wakes your iPhone when a Bot uses one of Hermes Mobile's phone tools, so
   Usual Bot answers it even when it's closed.
 - **A Bot's browser.** Lets you watch a Bot's browser live, while it runs headless on your gateway.
@@ -17,7 +18,8 @@ It does nothing for chats you have in a terminal, the Hermes app or anywhere els
 
 ## Install
 
-In Usual Bot, open **Plugins** from the sidebar's footer on a Mac and choose **Install**. Hermes
+In Usual Bot, open **Settings › Plugins** on a Mac, or your gateway's page in Settings and then
+**Plugins** on an iPhone, and choose **Install**. Hermes
 installs one copy, in the main Bot (the default profile's `plugins/usual-bot`), and every other Bot's
 `plugins/usual-bot` becomes a link to it, turned on there. Update changes that one copy, and a Bot
 you make in the app afterwards gets a link. Hermes 1.0.3 and later load an update into the running
@@ -25,9 +27,10 @@ gateway, but the app still asks you to restart Hermes afterwards, and the plugin
 it has restarted: a live reload once left the plugin's routes calling code the gateway didn't have. A folder by that name that isn't this plugin is left
 alone.
 
-The Electron and React Native apps, not out yet, go further: each release installs the exact plugin it was made with, and
-updates an older one by itself, with that restart, when no Bot is working. Nobody types their number: a release writes it
-into `plugin.yaml`, `__init__.py` and `dashboard/manifest.json` (`scripts/release-numbers.mjs`).
+Each release of the apps installs the exact plugin it was made with. Where the plugin was installed or
+updated from the app, a newer app also updates it by itself, with that restart, when no Bot is working.
+Nobody types the plugin's number: a release writes it into `plugin.yaml`, `__init__.py` and
+`dashboard/manifest.json` (`scripts/release-numbers.mjs`).
 
 Or, where your gateway runs:
 
@@ -55,9 +58,9 @@ Each notification is sealed on your gateway for one device, with a key only that
 gateway have. Usual's push relay ([`Services/push-relay`](../../Services/push-relay/README.md)) and
 Apple pass it on without being able to read it. The relay knows only where to reach each device.
 
-Sign in to your gateway in Usual Bot. Each device adds itself, so there's nothing to fill in. Under
-**Settings › Notifications** you'll see **This device: Gets notifications**, a **Send Test** button,
-and a switch for each Bot on that device.
+Sign in to your gateway in Usual Bot. Each iPhone adds itself, so there's nothing to fill in. Under
+**Settings › Notifications** on the iPhone you'll see **This iPhone: Gets notifications** and a
+**Send Test** button. Both apps set each Bot's and room's level there.
 
 What it sends:
 
@@ -76,13 +79,13 @@ Helpers, routines and other platforms stay quiet, and so does the reply to a pro
 itself (a goal's next step), a Bot's reply to another Bot's message (it goes back to that Bot,
 whose own report to you notifies you; an approval or question in it still does), and a Bot you've
 hidden, in Usual Bot or the Hermes app, except in rooms. The reply to a widget's button notifies
-like any other. A chat you're reading on any device is quiet on all of them. Everything else goes
-first to the device you're using, or the one you used last, and 20 seconds later to every other
-device that hasn't turned that Bot off, unless you've read that chat by then. Opening a chat on one device takes down what your other
-devices show about it, with a silent push that names nothing outside its seal. With previews off on
-a device, its notifications say only who needs you.
+like any other. A chat you're reading on any device, a Mac included, is quiet on all of them. Everything
+else goes first to the iPhone you're using, or the one you used last, and 20 seconds later to every other
+one, unless you've read that chat by then. A Mac in use doesn't make them wait. Opening a
+chat on one device takes down what your other devices show about it, with a silent push that names
+nothing outside its seal. With previews off on a device, its notifications say only who needs you.
 
-To hear from a routine, set its **Results** to **Post in this chat**. Its output then lands in the
+To hear from a routine, set its **Send results to** to **This chat**. Its output then lands in the
 Bot's chat, the Bot replies there, and that reply notifies you. Don't have a Bot load this plugin's
 files to send its own notifications: they're private and change between versions.
 
@@ -117,9 +120,9 @@ has no Phone access.
 
 ## Push to a browser
 
-Usual Bot's web client gets notifications too (plugin 0.21.0 and later). Each browser signs up as a
-device beside your Macs and iPhones, and the plugin sends it Web Push itself, straight to that
-browser's push service (Google's, Mozilla's, Apple's…). Usual's relay isn't involved. Each
+The plugin (0.21.0 and later) can also notify a browser, for a web page that signs it up. Neither
+Usual Bot app does. Each browser signs up as a device beside your iPhones, and the plugin sends it Web
+Push itself, straight to that browser's push service (Google's, Mozilla's, Apple's…). Usual's relay isn't involved. Each
 notification is encrypted for that one browser (`aes128gcm`, RFC 8291) and signed with your
 gateway's own key (VAPID, RFC 8292), so the push service can't read it and no one else can push to
 that browser.
@@ -128,7 +131,7 @@ Who hears it:
 
 - A browser you're using (its tab open and in front) is like any device you're using: it hears
   first, and your other devices 20 seconds later unless you've read the chat by then.
-- A browser you aren't using hears only when no Mac or iPhone is signed up to this gateway, unless
+- A browser you aren't using hears only when no iPhone is signed up to this gateway, unless
   you chose **Always** for that browser. Then it waits its turn like your other devices.
 - A chat open in a browser quiets every device, as on a Mac.
 
@@ -141,7 +144,7 @@ plugin forget that browser; one asking it to slow down (429) gets nothing for as
 The key browsers subscribe with is made once, in `~/.hermes/usual-push/vapid.json`, readable only
 by your user. Deleting it makes a new one, and every browser has to subscribe again.
 
-### Routes for the web client
+### Routes for a web page
 
 Under `/api/plugins/usual-bot`, behind the gateway's sign-in, like the app's:
 
@@ -180,7 +183,7 @@ Under `/api/plugins/usual-bot`, behind the gateway's sign-in, like the app's:
 - `DELETE /devices/<id>` answers `{"ok": true}`. Send it when the browser signs out of that gateway
   or turns notifications off.
 - `PUT /presence` with `{"device": "<id>", "chat": "<chat>" | null, "active": true | false,
-  "names": {"forge": "Forge", "room:abc": "Design"}}`, as the Apple apps send it. `chat` is the
+  "names": {"forge": "Forge", "room:abc": "Design"}}`, as the apps send it. `chat` is the
   chat on screen while the tab is in front, else `null`; `active` is true while the tab is in front
   and you've used it in the last minute. A chat sent with `active: false` isn't read: it holds no
   push and takes down no notification on other devices (0.21.1 and later). Send it every few seconds while either holds (the plugin

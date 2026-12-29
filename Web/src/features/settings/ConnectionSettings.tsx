@@ -5,8 +5,7 @@
  * name, whether it notifies this app, its address, status, Hermes version and who you're signed in as,
  * and Sign Out.
  *
- * On the web the name is the deployment's, kept on our server for every browser; notifications
- * stay this app's (Storage in docs/agents/web.md).
+ * The name is kept with the sign-in, on our server; notifications are this app's own choice.
  */
 import type { GatewaySummary } from '@shared/api'
 import { useEffect, useState } from 'react'

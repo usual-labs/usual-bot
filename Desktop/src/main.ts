@@ -1,6 +1,6 @@
 /**
  * The Mac app: `Web/`'s page in a window. It runs the page's own server on a loopback port, lets only its own
- * windows reach it, and shows the page. docs/agents/desktop.md has the why and the traps.
+ * windows reach it, and shows the page. docs/agents/mac.md has the why and the traps.
  */
 import { homedir } from 'node:os'
 import { join } from 'node:path'

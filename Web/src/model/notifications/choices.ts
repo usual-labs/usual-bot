@@ -1,9 +1,9 @@
 /**
- * What this app wants to hear about. Kept per browser (docs/agents/web.md › Storage); the plugin gets a
+ * What this app wants to hear about. Kept on this device; the plugin gets a
  * copy with every `PUT /devices/<id>`, so this app's copy is the one that counts and a device the
  * plugin forgot comes back as it was.
  *
- * Per gateway, also per browser: this app's device ID with that gateway's plugin, and whether
+ * Per gateway, also on this device: this app's device ID with that gateway's plugin, and whether
  * that gateway notifies here at all (Settings › Connection › Notifications). `wipeGateway` deletes
  * those when the gateway is signed out (`GatewayStore.wipe`). Each chat's level and mute are the
  * gateway's (`alertRules.ts`), which replaced this app's mute list (`mutedKey`).

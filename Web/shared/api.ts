@@ -1,6 +1,6 @@
 /**
- * The page ↔ server contract. The page talks only to our server; the server talks to gateways the
- * way the Mac app does (decisions in docs/agents/web.md). Gateway calls pass through
+ * The page ↔ server contract. The page talks only to our server, inside the Mac app, and the server talks to
+ * gateways, which refuse pages (docs/agents/mac.md). Gateway calls pass through
  * `/api/gateways/:id/http/<gateway path>` and `/api/gateways/:id/ws` unchanged.
  */
 

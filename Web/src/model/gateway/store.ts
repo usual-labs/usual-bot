@@ -1,7 +1,7 @@
 /**
  * What a gateway's model keeps outside itself: the offline copy in IndexedDB (this app's), the
- * sidebar's sections and pins on our server (every browser's, `SharedSidebar`), and the folded
- * sections and last chat in localStorage (this app's). Decisions in docs/agents/web.md.
+ * sidebar's sections and pins with the sign-ins, on our server (`SharedSidebar`), and the folded
+ * sections and last chat in localStorage (this app's).
  */
 import type { SharedSettings } from '@shared/api'
 import { local } from '@/lib/storage'
