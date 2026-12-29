@@ -46,5 +46,6 @@ iPhone whose build has the same native parts, within minutes, so the same rule h
 
 ## A bad version
 
-The developer stops it at https://bot.usual.dev/versions, signed in. The apps on it go back by themselves. Then the fix is a new
+The developer stops it at https://bot.usual.dev/versions, with their Cloudflare login. The apps on it go back by themselves.
+An iPhone build from TestFlight can't be stopped there ([releasing.md](../../../docs/guides/releasing.md#when-a-version-is-bad)). Then the fix is a new
 release: a number that's out is never used again.

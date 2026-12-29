@@ -49,9 +49,30 @@ It reaches only iPhones whose installed build has the same native parts; after a
 
 ## When a version is bad
 
-Open **[bot.usual.dev/versions](https://bot.usual.dev/versions)**, sign in, and stop it. The apps on it go back to
-the version before by themselves, the Mac after asking. Then fix it and release again: a stopped version
-is never replaced under the same number. [Services/updates](../../Services/updates/README.md) says how.
+**A Mac version, or new iPhone screens:** open **[bot.usual.dev/versions](https://bot.usual.dev/versions)**, sign in with your
+Cloudflare login, and press Stop. The apps on it go back to the version before by themselves, the Mac after asking.
+[Services/updates](../../Services/updates/README.md#stop-a-version) says how. For a Mac version, take it off the download page too, which goes to
+the latest release: `gh release edit v<the one before> --latest`.
+
+**An iPhone build from TestFlight:** that page can't stop it. In App Store Connect, open TestFlight, choose the build and
+press Expire Build, so nobody else installs it. Those who have it need the next one.
+
+Then fix it and release again: a stopped version is never replaced under the same number.
+
+## Who can do it
+
+There's no list of releasers, and nobody approves a release: each step asks for its own sign-in.
+
+| To | You need |
+|---|---|
+| Stop a version | To be a member of the Cloudflare account with the update service. Rights on GitHub don't count |
+| Release anything | To be an admin of this repository: only they can make a `v` tag |
+| Release the iPhone app | Also Admin or Account Holder in the Apple team |
+| Release the Mac app | Also a Developer ID certificate with its key, Apple's sign-in for its check, and that Cloudflare account |
+| Send new iPhone screens | That Cloudflare account, the key that signs them, and the Mac that has what's live (`Services/updates/public/`) |
+| Expire a TestFlight build | Account Holder, Admin or App Manager in the Apple team |
+
+Turn on two-factor sign-in for all three accounts: whoever gets into one can do what its row says.
 
 ## The number
 
