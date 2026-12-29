@@ -8,7 +8,7 @@ node scripts/release.mjs
 ```
 
 - **The Mac app** becomes a download on GitHub Releases, signed and checked by Apple. Every Mac that has the app then offers
-  it, and [usual.dev/bot](https://usual.dev/bot) goes to the newest one.
+  it, and [usual.dev/bot](https://usual.dev/bot) points at it.
 - **The iPhone app** goes to TestFlight: the internal group at once, everyone else once Apple has looked at it.
 - **The plugin** is updated by the apps themselves.
 
@@ -49,30 +49,9 @@ It reaches only iPhones whose installed build has the same native parts; after a
 
 ## When a version is bad
 
-**A Mac version, or new iPhone screens:** open **[bot.usual.dev/versions](https://bot.usual.dev/versions)**, sign in with your
-Cloudflare login, and press Stop. The apps on it go back to the version before by themselves, the Mac after asking.
-[Services/updates](../../Services/updates/README.md#stop-a-version) says how. For a Mac version, take it off the download page too, which goes to
-the latest release: `gh release edit v<the one before> --latest`.
-
-**An iPhone build from TestFlight:** that page can't stop it. In App Store Connect, open TestFlight, choose the build and
-press Expire Build, so nobody else installs it. Those who have it need the next one.
-
-Then fix it and release again: a stopped version is never replaced under the same number.
-
-## Who can do it
-
-There's no list of releasers, and nobody approves a release: each step asks for its own sign-in.
-
-| To | You need |
-|---|---|
-| Stop a version | To be a member of the Cloudflare account with the update service. Rights on GitHub don't count |
-| Release anything | To be an admin of this repository: only they can make a `v` tag |
-| Release the iPhone app | Also Admin or Account Holder in the Apple team |
-| Release the Mac app | Also a Developer ID certificate with its key, Apple's sign-in for its check, and that Cloudflare account |
-| Send new iPhone screens | That Cloudflare account, the key that signs them, and the Mac that has what's live (`Services/updates/public/`) |
-| Expire a TestFlight build | Account Holder, Admin or App Manager in the Apple team |
-
-Turn on two-factor sign-in for all three accounts: whoever gets into one can do what its row says.
+Open **[bot.usual.dev/versions](https://bot.usual.dev/versions)**, sign in, and stop it. The apps on it go back to
+the version before by themselves, the Mac after asking. Then fix it and release again: a stopped version
+is never replaced under the same number. [Services/updates](../../Services/updates/README.md) says how.
 
 ## The number
 
@@ -101,8 +80,6 @@ On each Mac that releases:
      make one, at [developer.apple.com](https://developer.apple.com/account/resources/certificates/add), with **G2 Sub-CA** if it
      asks: the older authority ends on 1 February 2027. It lasts a year. An app signed with it keeps opening after that, but the next
      release needs a new one, of the same team, or Macs turn the update down. Keep a copy of it and its key somewhere safe.
-     Anybody else makes the request in Keychain Access, and the Account Holder uploads it and sends back the `.cer`, which isn't
-     secret. The first time it signs, macOS asks whether `codesign` may use the key: choose **Always Allow**.
    - Apple's sign-in for its check, saved once under a name:
      `xcrun notarytool store-credentials usual-bot`, with a team App Store Connect key or an app password.
    - Cloudflare: `npx wrangler@4 login`, with the account that has the update service.
