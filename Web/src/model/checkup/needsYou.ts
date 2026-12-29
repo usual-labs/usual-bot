@@ -83,11 +83,11 @@ export function needsYouMessage(item: NeedsYouItem, checkup: GatewayCheckup, has
     case 'pluginMissing':
       return `${pluginMissingMessage(item.profiles, bot)} ${linkedCopies} ${whichPlugin} ${askForRestart}`
     case 'pluginBroken':
-      return `The Usual Bot plugin is installed on the main Bot (Hermes profile \`default\`) but doesn’t work: its settings page answers with an error. Find out why and fix it. ${whichPlugin} ${askForRestart}`
+      return `The Usual Bot plugin is installed on the main Bot (Hermes profile \`default\`) but doesn’t work: its settings page answers with an error. Find out why and fix it. ${whichPlugin} ${replacing} ${askForRestart}`
     case 'usualPluginUpdate': {
       const { keeping } = checkup.model.plugin
       const said = keeping?.kind === 'failed' ? ` Usual Bot tried it by itself, and Hermes said: ${keeping.message.trim().replace(/\.+$/, '')}.` : ''
-      return `Update the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share.${said} ${whichPlugin} ${askForRestart}`
+      return `Update the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share.${said} ${whichPlugin} ${replacing} ${askForRestart}`
     }
     case 'pluginUpdates':
       return pluginUpdatesMessage(checkup.plugins.rows, bot)
@@ -113,6 +113,13 @@ export function pluginRequest(checkup: GatewayCheckup, isUpdate: boolean, replac
 
 /** What a Bot can't guess, and would make a copy for: an update then changes the one copy (`usualPluginInstall.ts`). */
 const linkedCopies = 'Every other Bot gets a link to the main Bot’s copy in its own plugins folder, not a copy of its own. Turn it on in each, and check that it loaded.'
+
+/**
+ * For a plugin that's there already: Hermes replaces it only with `--force`, which also accepts what its scan
+ * finds, so a Bot stops and asks. Hermes scans first, so "already exists" means the scan passed.
+ */
+const replacing =
+  'Install it without `--force` first, so Hermes’s security scan decides. If Hermes then only says the plugin already exists, the scan passed: run it again with `--force`, which replaces the old copy. If the scan stops it, don’t force it, and tell me what it found.'
 
 function pluginMissingMessage(profiles: string[], bot: (profile: string) => string): string {
   const install = 'Install the Usual Bot plugin on the main Bot (Hermes profile `default`), which the other Bots share'

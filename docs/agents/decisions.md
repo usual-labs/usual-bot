@@ -1788,8 +1788,10 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   (`Integrations/install-usual-bot.sh`). **The verdict has to be "safe",** since a Bot that installs it stops
   at "caution" and asks about findings nobody can judge. One "high" finding is enough for "caution", and up to
   0.24.0 it was "sudo" in a notification's text; "medium" ones, like the `subprocess` in `flags.py`, don't
-  count. Fix what's flagged rather than have the message accept it. `force: true`, which replaces the copy
-  that's there, would accept a "caution" too. Run with the scanners of Hermes 0.23.0, 0.23.6, 1.0.0 and 1.0.6
+  count. Fix what's flagged rather than have the message accept it. `force`, which replaces the copy
+  that's there, would accept a "caution" too, so a Bot told only to update stopped there and asked, also with a
+  "safe" plugin. Hermes scans before it looks for that copy: the message has the Bot install without `--force`
+  first, and use it once "already exists" is all that's left. Run with the scanners of Hermes 0.23.0, 0.23.6, 1.0.0 and 1.0.6
   (29 December 2026); 1.1.0's rules for it are the same. Keep `links.py` off the scan's patterns: no `shutil.rmtree` of a literal path, no link
   inside the plugin's folder. A running gateway loads it at once (`activate_plugin_now`); `restart_required`
   comes back when none answered. New plugin routes mount on the first request to them
