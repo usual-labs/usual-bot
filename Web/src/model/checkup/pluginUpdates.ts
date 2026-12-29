@@ -1,9 +1,9 @@
 /**
- * Port of HermesKit/Gateway/PluginUpdates.swift: other plugins' updates, for Settings › Gateway.
- * Hermes 1.0's read-only `plugins.manage check` in every Bot, and each update the user says yes to.
- * The Usual Bot plugin has its own row, so it isn't listed here. Hidden when Hermes has no `check`
- * (0.23.x answers 4017 "unknown plugins action").
+ * Other plugins' updates, for Settings › Gateway. Hermes 1.0's read-only `plugins.manage check` in every
+ * Bot, and each update the user says yes to. The Usual Bot plugin has its own row, so it isn't listed here.
+ * Hidden when Hermes has no `check` (0.23.x answers 4017 "unknown plugins action").
  */
+import { askForRestart } from '@/model/checkup/botRestart'
 import { describeError, errorWords } from '@/gateway/errors'
 import type { RPC } from '@/gateway/rpc'
 import { Observable } from '@/model/observable'
@@ -100,7 +100,7 @@ export function pluginFixRequest(row: PluginUpdateRow, bot: string, problem: str
   const reason = (row.check.needsFixing ?? problem ?? row.check.reason).trim()
   const parts = [`Hermes won't update the ${row.check.name} plugin in ${bot} (Hermes profile \`${row.profile}\`).`]
   if (reason) parts.push(`It says: ${reason}`)
-  parts.push('Find out what’s wrong and whether the update is safe. Tell me what you found, and ask me before you update it.')
+  parts.push('Find out what’s wrong and whether the update is safe. Tell me what you found, and ask me before you update it.', askForRestart)
   return parts.join('\n\n')
 }
 

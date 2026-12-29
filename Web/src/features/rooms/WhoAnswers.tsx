@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Room/WhoAnswers.swift's views (`WhoAnswersSection`, `RoomSettingsSheet`): the
- * form section that chooses who answers a room message that names nobody, and the sheet that
- * changes it with the room's purpose and notes. Hermes saves the four together.
+ * The form section that chooses who answers a room message that names nobody, and the sheet that changes it
+ * with the room's purpose and notes. Hermes saves the four together.
  */
 import { useId, useState } from 'react'
 import { Input } from '@/components/ui/input'
@@ -48,7 +47,7 @@ export function WhoAnswersSection({
       </Row>
       {routing === 'lead' &&
         (members.length === 0 ? (
-          <p className="text-[13px] text-secondary-ink">Pick the Bots first, then the one that leads.</p>
+          <p className="text-[13px] text-secondary-ink">Pick the Bots, then the lead.</p>
         ) : (
           <Row id={ids.lead} label="Lead">
             <Select value={shownLead ?? undefined} onValueChange={setLead}>
@@ -141,7 +140,7 @@ export function RoomSettingsSheet({
         </SheetSection>
         <SheetSection
           title={<label htmlFor={ids.notes}>Notes</label>}
-          footer="Facts every Bot should keep in mind. Each Bot gets the purpose and the notes with every message, starting with the next one."
+          footer="Facts every Bot should keep in mind, from the next message on."
         >
           <Textarea id={ids.notes} value={draft.notes} rows={4} className="min-h-24 text-[14px]" onChange={(event) => setDraft({ ...draft, notes: event.target.value })} />
         </SheetSection>

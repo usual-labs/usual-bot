@@ -1,6 +1,4 @@
 /**
- * Port of `PastedTextTile` and `PastedTextSheet` in UsualUI/Thread/PastedText.swift.
- *
  * A paste waiting in the box: its first line and size. It opens to read or change the text, or to
  * put it back in the message.
  */
@@ -37,7 +35,7 @@ export function PastedTextChip({ attachment, save, putBack }: { attachment: Atta
         onClick={() => setOpen(true)}
         disabled={text === null}
         aria-label={`Pasted text, ${summary.size}: ${summary.firstLine}`}
-        aria-description="Opens it to read, change, or put back in your message"
+        aria-description="Opens it to read, change or put back"
         className="flex min-h-10 cursor-pointer items-center gap-2 rounded-[12px] bg-ink/8 pr-5 pl-3 text-left outline-none hover:bg-ink/12 focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <AlignLeft className="size-4 shrink-0 text-secondary-ink" aria-hidden="true" />

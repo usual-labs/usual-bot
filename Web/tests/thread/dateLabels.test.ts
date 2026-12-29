@@ -1,4 +1,3 @@
-/** Port of UsualUITests/DateLabelTests.swift (src/features/thread/dateLabels.ts). */
 import { describe, expect, it } from 'vitest'
 import { dateLabels, dateText } from '@/features/thread/dateLabels'
 
@@ -36,13 +35,10 @@ describe('dateLabels', () => {
 })
 
 describe('dateText', () => {
-  it('names the weekday within a week, then the date, then the year', () => {
-    const threeDaysAgo = new Date(now.getTime() - 3 * 24 * hour)
-    expect(dateText(threeDaysAgo, now, 'en-US')).toBe(`${threeDaysAgo.toLocaleDateString('en-US', { weekday: 'long' })} ${threeDaysAgo.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`)
-    const lastMonth = new Date(2026, 9, 12, 16, 10)
-    expect(dateText(lastMonth, now, 'en-US')).toBe('Oct 12, 4:10 PM')
-    const lastYear = new Date(2025, 11, 6, 15, 0)
-    expect(dateText(lastYear, now, 'en-US')).toContain('2025')
+  it('gives anything older its date, and the year once it’s another year’s', () => {
+    expect(dateText(new Date(2026, 11, 3, 15, 0), now, 'en-US')).toBe('Thu, Dec 3, 3:00 PM')
+    expect(dateText(new Date(2026, 9, 12, 16, 10), now, 'en-US')).toBe('Mon, Oct 12, 4:10 PM')
+    expect(dateText(new Date(2025, 11, 6, 15, 0), now, 'en-US')).toBe('Sat, Dec 6, 2025, 3:00 PM')
   })
 
   it('says Today and Yesterday with the time', () => {

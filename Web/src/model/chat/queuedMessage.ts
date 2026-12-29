@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Queue.swift's `QueuedMessage`, ChatThread+SideQuestions.swift's
- * `SideQuestion` and ChatThread+Background.swift's `BackgroundTask`: the values the chat keeps
- * beside its transcript. Plain data, so the offline copy keeps them as they are (but `originals`).
+ * The values the chat keeps beside its transcript. Plain data, so the offline copy keeps them as they are
+ * (but `originals`).
  */
 import { type Attachment, type AttachmentRef, refLine, submittedImage } from '@/model/chat/attachment'
 
@@ -20,7 +19,7 @@ export interface QueuedMessage {
   id: string
   /** What you typed, without its files. */
   text: string
-  /** On this browser only, and not sent until you say so: Stop took it back from the gateway, or the gateway couldn't be given it. */
+  /** On this app only, and not sent until you say so: Stop took it back from the gateway, or the gateway couldn't be given it. */
   isHeld: boolean
   /** The gateway's own name for it, once the gateway has it. */
   admissionId?: string

@@ -9,18 +9,12 @@ import type {
   SharedSettings,
   SignInProvider
 } from '@shared/api'
+import { ApiFailure, jsonInit, readJSON } from '@/gateway/apiFailure'
+import { serverGone } from '@/lib/desktop'
 
-/** Calls to our own server (never to a gateway directly: browsers can't, see docs/agents/web.md). */
-export class ApiFailure extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string
-  ) {
-    super(message)
-  }
-}
+export { ApiFailure }
 
+/** Calls to our own server (never to a gateway directly: it refuses pages). */
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
@@ -29,7 +23,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers: { ...(init.body ? { 'content-type': 'application/json' } : {}), ...init.headers }
     })
   } catch {
-    throw new ApiFailure(0, 'offline', 'Can’t reach the Usual Bot server. Check your connection.')
+    throw new ApiFailure(0, 'offline', serverGone)
   }
   if (response.status === 204) return undefined as T
   const body = (await response.json().catch(() => null)) as (T & Partial<ApiError>) | null
@@ -43,6 +37,8 @@ const json = (body: unknown): RequestInit => ({ body: JSON.stringify(body) })
 
 export const api = {
   app: () => call<AppInfo>('/api/app'),
+  /** The Mac app, when the saved sign-ins couldn't be opened (`AppInfo.locked`). */
+  startOverSavedSignIns: () => call<{ ok: true }>('/api/saved-sign-ins/start-over', { method: 'POST' }),
   addGateway: (request: AddGatewayRequest) => call<GatewaySummary>('/api/gateways', { method: 'POST', ...json(request) }),
   renameGateway: (id: string, name: string) => call<GatewaySummary>(`/api/gateways/${id}`, { method: 'PATCH', ...json({ name }) }),
   removeGateway: (id: string) => call<void>(`/api/gateways/${id}`, { method: 'DELETE' }),
@@ -58,6 +54,8 @@ export const api = {
   saveShared: (id: string, settings: SharedSettings) =>
     call<void>(`/api/gateways/${id}/shared`, { method: 'PUT', ...json(settings) }),
   account: (id: string) => call<AccountInfo>(`/api/gateways/${id}/account`),
+  /** A post on X, as X's own embeds read it (server/xPosts.ts). */
+  xPost: (id: string) => call<unknown>(`/api/x/posts/${id}?lang=${encodeURIComponent(navigator.language.split('-')[0].toLowerCase())}`),
   /** Adds a Hermes Cloud machine that gateway `homeId` lists, signed in with a pass from it. */
   addCloudMachine: (homeId: string, request: AddCloudMachineRequest) =>
     call<GatewaySummary>(`/api/gateways/${homeId}/cloud-machines`, { method: 'POST', ...json(request) })
@@ -69,16 +67,7 @@ export function gatewayFetch(gatewayId: string, path: string, init?: RequestInit
 }
 
 export async function gatewayJSON<T>(gatewayId: string, path: string, init: RequestInit = {}): Promise<T> {
-  const response = await gatewayFetch(gatewayId, path, {
-    ...init,
-    headers: { ...(init.body && typeof init.body === 'string' ? { 'content-type': 'application/json' } : {}), ...init.headers }
-  })
-  const body = await response.json().catch(() => null)
-  if (!response.ok) {
-    const detail = (body as { message?: string; detail?: string } | null)?.message ?? (body as { detail?: string } | null)?.detail
-    throw new ApiFailure(response.status, 'gateway', detail ?? `The gateway answered ${response.status}.`)
-  }
-  return body as T
+  return readJSON<T>(await gatewayFetch(gatewayId, path, jsonInit(init)))
 }
 
 /** A same-origin socket address under our server, `ws:` or `wss:` to match the page. */

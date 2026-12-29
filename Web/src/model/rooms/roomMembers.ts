@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Rooms/RoomThread+Members.swift: changing who's in a room after it was made
- * (`groups.members.update`, Hermes after 0.23.6). The room keeps its ID, messages and files; a Bot
- * that joins sees the recent conversation on its first turn.
+ * Changing who's in a room after it was made (`groups.members.update`, Hermes after 0.23.6). The room keeps
+ * its ID, messages and files; a Bot that joins sees the recent conversation on its first turn.
  */
 import { InvalidResponse } from '@/gateway/channel'
 import { at, field, int, isObject, type JSONObject, rows, str, uuid } from '@/gateway/json'
@@ -27,9 +26,9 @@ export function editsMembers(room: RoomThread): boolean {
 
 /** Why the members can't be changed now, in the room's words; `null` when they can. Hermes takes the change only while the room has nothing running or waiting. */
 export function membersLocked(room: RoomThread): string | null {
-  if (room.approvals.length > 0) return 'Answer what the room is waiting on first, then change its members.'
-  if (room.retries.length > 0) return 'Try again or dismiss the reply that stopped partway first.'
-  if (room.isBusy || room.pending.length > 0) return 'Members can be changed once the Bots finish. Wait, or stop them.'
+  if (room.approvals.length > 0) return 'Answer what the room is waiting on first.'
+  if (room.retries.length > 0) return 'Try again or dismiss the stopped reply first.'
+  if (room.isBusy || room.pending.length > 0) return 'Wait for the Bots to finish, or stop them.'
   return null
 }
 

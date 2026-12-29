@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/Silence.swift.
- *
  * A Bot's word for "nothing to say": a reply that is only `[SILENT]` or `NO_REPLY`. Hermes asks for
  * one when a routine finds nothing new, another Bot sends a note, or a background process ends, and
  * keeps it in the history as the model wrote it. Its own chats drop it before you see it

@@ -1,7 +1,7 @@
 /**
- * Port of HermesKit/Rooms/RoomThread.swift: one room, its transcript, who is answering, the
- * approvals its Bots wait on, and sending. Its lead, routing, purpose and notes are
- * `RoomThreadSettings`'s; files and members are in roomFiles.ts and roomMembers.ts.
+ * One room, its transcript, who is answering, the approvals its Bots wait on, and sending. Its lead,
+ * routing, purpose and notes are `RoomThreadSettings`'s; files and members are in roomFiles.ts and
+ * roomMembers.ts.
  *
  * `sync()` reads the log after the last event it has, then the room's status. A gateway that says
  * when a room moves (`groups.changed`, Hermes 0.23.3 and later) has it read then, and the room view
@@ -12,7 +12,7 @@
 import { describeError } from '@/gateway/errors'
 import { bool, field, int, rows, uuid } from '@/gateway/json'
 import type { Link } from '@/gateway/link'
-import { plainMarkdown } from '@/model/chat/agentAlert'
+import { bannerText } from '@/model/chat/notificationBanner'
 import type { CachedRoom } from '@/model/chat/cachedThread'
 import { type ApprovalChoice, shortCommand } from '@/model/chat/prompts'
 import { NewLineKeeper, type NewLine } from '@/model/chat/readState'
@@ -59,6 +59,8 @@ export class RoomThread extends RoomThreadSettings {
   unreadCount = 0
   /** When you last had the room on screen, in ms. */
   lastViewed: number | null = null
+  /** How many messages you've sent here, counted once each. The iPhone taps for each. */
+  sends = 0
   /** Whether the gateway's room service is running; rooms can't be used without it. */
   driverRunning = true
   /** The room calls the gateway takes (`groups.capabilities`'s `methods`); empty where it can't say. */
@@ -149,15 +151,36 @@ export class RoomThread extends RoomThreadSettings {
   set isVisible(visible: boolean) {
     const was = this.visible
     this.visible = visible
-    if (!visible) return
+    if (!visible) {
+      if (was) this.newLines.wentOffScreen()
+      return
+    }
     if (!was) this.newLines.cameOnScreen(this.unreadCount, this.lastViewed)
     this.markViewed()
   }
 
-  /** The room was opened: a NEW line from an earlier visit goes. */
+  /** The room was opened: a NEW line from an earlier visit goes, and unread messages, if it isn't on screen yet, place one. */
   opened() {
-    this.newLines.opened()
+    this.newLines.opened(null, this.unreadCount, this.lastViewed)
     this.changed()
+  }
+
+  /** Where opening the room goes now, whichever comes first: the view opening it or the room counting as looked at. */
+  get openingLine(): NewLine | null {
+    return this.newLines.opening(this.unreadCount, this.lastViewed)
+  }
+
+  /** Another chat or room took this one's place, or its window closed (`NewLineKeeper.left`). */
+  left() {
+    if (this.visible) return
+    this.newLines.left()
+    this.changed()
+  }
+
+  /** You sent a message here. */
+  noteSent() {
+    this.sends += 1
+    this.context.sent?.()
   }
 
   markViewed() {
@@ -251,7 +274,7 @@ export class RoomThread extends RoomThreadSettings {
         this.unreadCount += newReplies
         this.announceNewestReply()
       }
-      // The first load sets the baseline: replies from before this browser saw the room aren't new.
+      // The first load sets the baseline: replies from before this app saw the room aren't new.
       if (this.visible || this.lastViewed === null) this.lastViewed = Date.now()
       if (this.visible) this.unreadCount = 0
       await this.readStatus(link)
@@ -277,7 +300,7 @@ export class RoomThread extends RoomThreadSettings {
     return JSON.stringify([phase, failure, room, status, settings, routingModes, maxContinues, unreadCount])
   }
 
-  /** A reply counts as unread when it arrived after you last looked; the first load of a room this browser never showed counts nothing. */
+  /** A reply counts as unread when it arrived after you last looked; the first load of a room this app never showed counts nothing. */
   private isNew(event: RoomEvent): boolean {
     return this.lastViewed !== null && event.createdAt !== null && event.createdAt > this.lastViewed
   }
@@ -286,7 +309,8 @@ export class RoomThread extends RoomThreadSettings {
     for (let index = this.state.items.length - 1; index >= 0; index--) {
       const content = this.state.items[index].content
       if (content.kind !== 'member') continue
-      this.context.alert({ id: uuid(), kind: 'message', subtitle: this.state.name(content.id), preview: plainMarkdown(content.text) })
+      const sender = this.state.anyMember(content.id)?.profile ?? content.id
+      this.context.alert({ id: uuid(), kind: 'message', subtitle: this.state.name(content.id), preview: bannerText(content.text), sender })
       return
     }
   }
@@ -354,21 +378,30 @@ export class RoomThread extends RoomThreadSettings {
 
   /** Sends a message to the room. Without @mentions every member answers (or the room's routing picks); with them, only those named. */
   send(text: string) {
+    void this.post(text)
+  }
+
+  /** `send`, answering whether the gateway took it: `false` once it's back in the message box, or when nothing could go. */
+  async post(text: string): Promise<boolean> {
     const words = text.trim()
-    if (this.isSample && words !== '') return void postSample(this, words, [])
+    if (words === '') return false
+    if (this.isSample) return postSample(this, words, []).then(() => true)
     const link = this.context.link()
-    if (!this.canSend || words === '' || !link) return
+    if (!this.canSend || !link) return false
+    this.noteSent()
     const clientId = uuid().toLowerCase()
     this.pending = [...this.pending, { id: clientId, text: words, eventId: userEventId(clientId) }]
     this.update()
-    void link.request('groups.send', { room_id: this.roomId, event_id: clientId, payload: { text: words, thread_id: clientId } }).then(
-      () => this.sync(),
-      (error) => {
-        this.pending = this.pending.filter((message) => message.id !== clientId)
-        this.unsent = words
-        this.addNotice(`Your message didn’t send, so it’s back in the message box: ${describeError(error)}`)
-      }
-    )
+    try {
+      await link.request('groups.send', { room_id: this.roomId, event_id: clientId, payload: { text: words, thread_id: clientId } })
+    } catch (error) {
+      this.pending = this.pending.filter((message) => message.id !== clientId)
+      this.unsent = words
+      this.addNotice(`Didn’t send. It’s back in the message box: ${describeError(error)}`)
+      return false
+    }
+    void this.sync()
+    return true
   }
 
   /** Asks every Bot in the room to stop. */

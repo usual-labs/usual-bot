@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Rooms/RoomThread.swift's `RoomApproval` and the retries `groups.state` lists:
- * what a room's Bots wait on you for.
- */
+/** What a room's Bots wait on you for. */
 import { at, field, int, rows, str } from '@/gateway/json'
 import type { ApprovalChoice, ApprovalPrompt } from '@/model/chat/prompts'
 

@@ -1,6 +1,4 @@
 /**
- * Port of `Markup` in UsualUI/Pictures/Markup.swift and HermesKit/Chat/PictureNotes.swift.
- *
  * Lines drawn over a picture and numbered pins with a note each. Points run from 0 to 1 across the
  * picture, so marks land in the same place at any size. Each change makes a new `Markup`, so a
  * view can hold one in its state.
@@ -72,6 +70,13 @@ export class Markup {
     const marks = this.marks.slice(0, -1)
     return last === 'stroke' ? new Markup(this.strokes.slice(0, -1), this.pins, marks) : new Markup(this.strokes, this.pins.slice(0, -1), marks)
   }
+}
+
+/** "Picture with 2 pins: 1, the button is cut off. 2, no note yet." */
+export function spokenPicture(markup: Markup): string {
+  if (markup.pins.length === 0) return markup.strokes.length === 0 ? 'Picture, not marked yet' : 'Picture with drawing'
+  const pins = markup.pins.map((pin, index) => `${index + 1}, ${pin.note === '' ? 'no note yet' : pin.note}`)
+  return `Picture with ${markup.pins.length === 1 ? '1 pin' : `${markup.pins.length} pins`}: ${pins.join('. ')}`
 }
 
 /** A marked-up picture's name: its own, as PNG when it was one and JPEG otherwise. */

@@ -1,13 +1,14 @@
 /**
- * Port of HermesKit/Stores/AppModel+Bots.swift's "Making and changing Bots" and
- * AppModel+Plugin.swift's `installPlugin(into:)`: the write side, on the gateway in use. Make
- * Default isn't here: it changes a Bot everywhere, and the web leaves it to the Hermes app.
+ * The write side, on the gateway in use. Make Default isn't here: it changes a Bot everywhere, and the web
+ * leaves it to the Hermes app.
  */
+import { ThreadState } from '@/model/chat/threadState'
 import { errorWords } from '@/gateway/errors'
 import type { Link } from '@/gateway/link'
+import { installUsualPluginInto } from '@/model/checkup/usualPluginInstall'
+import { allBotsVoice } from '@/model/voice/allBotsVoice'
 import { type Contact, makeContact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { installPlugin } from '@/model/plugin'
 import { BotMetaWrite } from '@/model/roster/botMetaWrite'
 import { type BotName, botNameProblem } from '@/model/roster/botName'
 import { BotProfiles } from '@/model/bots/botProfiles'
@@ -62,13 +63,14 @@ export async function createBot(model: GatewayModel, name: BotName, about: strin
     }
     canReply = (await BotProfiles.canReply(rpc, profile)) ?? true
     // In the background: Hermes clones the plugin for it, which can take a while.
-    void installPluginInto(model, profile, rpc)
+    void installPluginInto(model, profile, rpc).then(() => giveSharedVoice(model, contact))
   }
   if (picture && !pictureFailed) {
     contact = { ...contact, picture: { revision: -1, isPhoto: true } }
     model.pictures.show(picture, contact.id)
   }
   listNewBot(model, contact)
+  if (model.isDemo) void giveSharedVoice(model, contact)
   return { id: contact.id, canReply, pictureFailed }
 }
 
@@ -79,7 +81,7 @@ export function listNewBot(model: GatewayModel, contact: Contact) {
   model.renamedAgents.delete(contact.id)
   model.contacts = [...model.contacts.filter((item) => item.id !== contact.id), contact]
   // The demo has no gateway to open its chat on: it opens empty, with things to try.
-  if (model.isDemo) model.thread(contact.id).showDemo({})
+  if (model.isDemo) model.thread(contact.id).showDemoChat(new ThreadState())
   listed(model)
 }
 
@@ -90,7 +92,14 @@ export function listNewBot(model: GatewayModel, contact: Contact) {
  */
 export async function installPluginInto(model: GatewayModel, profile: string, rpc: Link) {
   if (model.plugin.phase !== 'ready' || model.plugin.needsUpdate) return
-  await installPlugin(rpc, [profile]).catch(() => undefined)
+  if (model.http) await installUsualPluginInto(rpc, model.http, [profile]).catch(() => undefined)
+}
+
+/** A new Bot speaks and hears as the others do (Settings › Voice). A failed write leaves it listed there as different. */
+async function giveSharedVoice(model: GatewayModel, contact: Contact) {
+  const voice = allBotsVoice(model)
+  if (!voice.isLoaded) await voice.refresh()
+  await voice.applyShared({ profile: profileOf(contact), name: contact.name })
 }
 
 /** Renames a Bot everywhere it shows, in every app. Only its name changes: its profile, and so its chats, routines and settings, stay as they are. */
@@ -122,6 +131,24 @@ function setPicture(model: GatewayModel, id: string, picture: Contact['picture']
   model.rosterHolds.setPicture(id, picture)
   model.contacts = model.contacts.map((item) => (item.id === id ? { ...item, picture } : item))
   model.sidebarChanged()
+}
+
+/** Comparing what was typed with the Bot's name, ignoring case and accents, as Foundation's compare does. */
+export function sameName(typed: string, name: string): boolean {
+  const fold = (text: string) =>
+    text
+      .trim()
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLocaleLowerCase()
+  return fold(typed) === fold(name)
+}
+
+/** What deleting it now would cut short, if anything. */
+export function activityNote(contact: Contact): string | null {
+  if (contact.activity === 'working') return `${contact.name} is working on something. Deleting it stops that.`
+  if (contact.activity === 'needsYou') return `${contact.name} is waiting on you. Deleting it drops that request.`
+  return null
 }
 
 /** Deletes a Bot for good, with its chats, routines, skills, memory and keys, and forgets everything this page kept about it. */

@@ -1,4 +1,3 @@
-/** Port of HermesKit/Terminal/BotTerminal.swift. */
 import type { GatewayHTTP } from '@/gateway/http'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { describeError } from '@/gateway/errors'

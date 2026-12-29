@@ -1,4 +1,4 @@
-/** Port of UsualUITests/PluginsWordsTests.swift: the Plugins card's statuses, and what it asks the main Bot. */
+/** The Plugins card's statuses, and what it asks the main Bot. */
 import { describe, expect, it } from 'vitest'
 import { PluginRequests, PluginSummary } from '@/features/settings/pluginsWords'
 
@@ -50,7 +50,7 @@ describe('the Plugins card', () => {
     expect(message).toContain('sandbox that can’t reach this Hermes, stop')
     expect(message).not.toContain('hermes -p')
     expect(message).not.toContain('config set')
-    expect(message).toContain('Restart Hermes last')
+    expect(message).toContain('ask me to send /restart here')
   })
 
   it('leaves out a side of the browser request with no Bots', () => {

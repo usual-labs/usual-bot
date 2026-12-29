@@ -1,4 +1,6 @@
-/** HelperTests.swift's cases: what each helper shows, the list a chat reads when it attaches, and Stop and Steer. */
+/**
+ * What each helper shows, the list a chat reads when it attaches, and Stop and Steer.
+ */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Helper } from '@/model/chat/liveActivity'
@@ -126,7 +128,7 @@ describe('helpers', () => {
     await gateway.answer(1, 'subagent.interrupt', { found: false, subagent_id: 'sa-1' })
     await until(() => thread.busyHelpers.size === 0, 'the stop')
     expect(thread.state.live.helpers[0].status).toBe('running')
-    expect(thread.state.items.some((item) => item.content.kind === 'notice' && item.content.text.includes('can’t stop it from this chat'))).toBe(true)
+    expect(thread.state.items.some((item) => item.content.kind === 'viewNotice' && item.content.advanced.includes('can’t stop it from this chat'))).toBe(true)
   })
 
   it('that still run after Stop are the ones the list names', async () => {

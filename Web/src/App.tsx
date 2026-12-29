@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ApiFailure } from '@/api'
+import { api, ApiFailure } from '@/api'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoApp } from '@/demo'
@@ -8,32 +8,46 @@ import { SetupScanButton } from '@/features/connect/SetupScan'
 import { PageStartHosts } from '@/features/connect/StartHosts'
 import { FirstRunFlow } from '@/features/connect/Welcome'
 import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesSection'
-import { loadAppInfo } from '@/features/notifications/pwa'
+import { AppLockCover } from '@/features/lock/AppLockCover'
 import { routeGatewayId, parseRoute } from '@/features/shell/routes'
+import { KeychainWait, SavedSignInsLocked } from '@/features/shell/SavedSignIns'
+import { MacGoBack } from '@/features/sidebar/MacUpdateCard'
+import { ChatWindow } from '@/features/shell/ChatWindow'
 import { Shell } from '@/features/shell/Shell'
 import { AppModel } from '@/model/AppModel'
+import { keepPlugin } from '@/model/checkup/keepPlugin'
 import { firstRun } from '@/model/firstRun'
 import { useModel } from '@/model/observable'
 import { gatewaySetups } from '@/model/setup/gatewaySetup'
 import { AppProvider } from '@/model/react'
+import { desktop, serverGone } from '@/lib/desktop'
+import { isOwnWindow } from '@/lib/ownWindow'
+import type { SavedSignInLock } from '@shared/api'
 
 /**
- * Loads what the server knows (gateways, build, update) into the app model, then shows sign-in
+ * Loads what the server knows (gateways, build) into the app model, then shows sign-in
  * until a gateway is signed in, and the app after that. Demo mode (`USUALBOT_DEMO=1`) never connects.
  */
 export function App() {
   const [app, setApp] = useState<AppModel | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const [locked, setLocked] = useState<SavedSignInLock | null>(null)
 
   useEffect(() => {
     let made: AppModel | null = null
+    let stopKeeping = () => {}
     let cancelled = false
-    // The last answer kept in this browser when the server can't be reached: the offline copy still shows.
-    loadAppInfo().then(
+    api.app().then(
       (info) => {
         if (cancelled) return
+        // Sign-ins that the Keychain couldn't open: no app until the person chooses.
+        if (info.locked) return setLocked(info.locked)
         made = info.demo ? createDemoApp(info) : new AppModel(info)
+        // The gateway in use is the main window's choice.
+        made.keepsChoice = !isOwnWindow()
         made.start()
+        // A chat in a window of its own leaves it to the main one.
+        if (!isOwnWindow()) stopKeeping = keepPlugin(made)
         // The demo's switches for You're In and the first Bot (`?demo-youre-in`, `?demo-first-bot`).
         if (made.isDemo) firstRun(made).showDemo(new URLSearchParams(window.location.search), made.active?.id ?? null)
         // A link or a reload names its gateway: go there before the stored one gets far connecting.
@@ -44,18 +58,23 @@ export function App() {
         setApp(made)
       },
       (error: unknown) => {
-        if (!cancelled) setProblem(error instanceof ApiFailure ? error.message : 'Can’t reach the Usual Bot server.')
+        if (!cancelled) setProblem(error instanceof ApiFailure ? error.message : serverGone)
       }
     )
     return () => {
       cancelled = true
+      stopKeeping()
       made?.stop()
     }
   }, [])
 
   return (
     <TooltipProvider delayDuration={500}>
-      {app ? (
+      {/* The window's title bar: first, so what's clickable below it stays clickable (styles.css). */}
+      {desktop && <div className="desktop-titlebar" aria-hidden="true" />}
+      {locked ? (
+        <SavedSignInsLocked reason={locked} onStartedOver={() => window.location.reload()} />
+      ) : app ? (
         <AppProvider app={app}>
           <Screen app={app} />
           <PageStartHosts />
@@ -63,6 +82,9 @@ export function App() {
       ) : (
         <div className="grid h-full place-items-center text-secondary-ink">{problem ? <p className="max-w-sm text-center">{problem}</p> : null}</div>
       )}
+      {desktop && <KeychainWait />}
+      {desktop && !isOwnWindow() && <MacGoBack />}
+      {desktop && <AppLockCover />}
       <Toaster />
     </TooltipProvider>
   )
@@ -72,6 +94,7 @@ export function App() {
 function Screen({ app }: { app: AppModel }) {
   useModel(app)
   const setups = useModel(gatewaySetups(app))
+  if (isOwnWindow()) return <ChatWindow app={app} />
   const reload = () => void app.reload()
   const info = { ...app.info, gateways: app.gateways }
   // The Welcome when this server keeps no gateway, and in the demo with `?demo-welcome`.

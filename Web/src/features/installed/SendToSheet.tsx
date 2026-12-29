@@ -1,11 +1,11 @@
 /**
- * Port of UsualUI/Share/SharedItemSheet.swift, and the iPhone's New Message quick action: the Bots
- * and rooms in the sidebar's order, to pick who what you shared goes to, or who to write to.
+ * The Bots and rooms in the sidebar's order, to pick who what you shared goes to, or who to write to.
  * Picking one opens that chat with the text and files in its message box, for you to read and send.
  */
 import { File as FileIcon, Search } from 'lucide-react'
 import { useState } from 'react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
+import { useDismissal } from '@/components/dismissal'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { attachmentsFrom } from '@/features/composer/attachments'
@@ -21,17 +21,30 @@ import { type SharedItem, shareRefusal } from '@/model/share/shared'
 export async function putInChat(gateway: GatewayModel, contact: Contact, item: SharedItem | null) {
   const composer = composerState(gateway.id, contact.id)
   if (item?.text) {
-    const draft = gateway.drafts.text(contact.id)
-    gateway.drafts.setText(contact.id, draft.trim() ? `${draft.trimEnd()}\n\n${item.text}` : item.text)
+    gateway.drafts.append(contact.id, item.text)
   }
   if (item?.files.length) composer.addAttachments(await attachmentsFrom(item.files))
   composer.requestFocus()
 }
 
-export function SendToSheet({ gateway, item, open, close }: { gateway: GatewayModel; item: SharedItem | null; open: (id: string) => void; close: () => void }) {
+export function SendToSheet({
+  gateway,
+  item,
+  why = null,
+  open,
+  close
+}: {
+  gateway: GatewayModel
+  item: SharedItem | null
+  /** Why it isn't in the chat it was for. */
+  why?: string | null
+  open: (id: string) => void
+  close: () => void
+}) {
+  const { dialog, content } = useDismissal(close)
   useModel(gateway)
   const [query, setQuery] = useState('')
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<string | null>(why)
   const contacts = gateway.orderedContacts.filter((contact) => !query.trim() || contactMatches(contact, query))
   const pick = (contact: Contact) => {
     const refusal = shareRefusal(item, contact)
@@ -43,8 +56,8 @@ export function SendToSheet({ gateway, item, open, close }: { gateway: GatewayMo
     })
   }
   return (
-    <Dialog open onOpenChange={(isOpen) => !isOpen && close()}>
-      <DialogContent className="flex max-h-[min(600px,calc(100%-48px))] flex-col bg-floating shadow-float sm:max-w-[480px]">
+    <Dialog {...dialog}>
+      <DialogContent {...content} className="flex max-h-[min(600px,calc(100%-48px))] flex-col bg-floating shadow-float sm:max-w-[480px]">
         <DialogHeader>
           <DialogTitle>{item ? 'Send to' : 'New message'}</DialogTitle>
           <DialogDescription>{item ? 'It goes into the chat’s message box, for you to read and send.' : 'Choose who to write to.'}</DialogDescription>
@@ -81,7 +94,7 @@ export function SendToSheet({ gateway, item, open, close }: { gateway: GatewayMo
               </button>
             </li>
           ))}
-          {!contacts.length && <li className="px-2 py-6 text-center text-[13px] text-secondary-ink">{query.trim() ? `No chats match “${query.trim()}”` : 'No Bots or rooms yet.'}</li>}
+          {!contacts.length && <li className="px-2 py-6 text-center text-[13px] text-secondary-ink">{query.trim() ? `Nothing matches “${query.trim()}”` : 'No Bots or rooms yet.'}</li>}
         </ul>
         <DialogFooter>
           <Button variant="outline" onClick={close}>

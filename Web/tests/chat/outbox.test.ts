@@ -1,6 +1,6 @@
 /**
- * Port of OutboxTests.swift: messages written while the chat couldn't reach the gateway wait at the
- * end of the chat, go in order once it's back, and say "Not sent" when the gateway turns one down.
+ * Messages written while the chat couldn't reach the gateway wait at the end of the chat, go in order once
+ * it's back, and say "Not sent" when the gateway turns one down.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { GatewayRPCError } from '@/gateway/channel'
@@ -62,6 +62,19 @@ describe('the outbox', () => {
     expect(thread.queuedOnGateway.map((item) => item.text)).toEqual(['Second'])
     expect(thread.state.items.some((item) => item.content.kind === 'user' && item.content.text === 'First')).toBe(true)
     expect(heardOutbox[heardOutbox.length - 1]).toEqual([])
+  })
+
+  it('keeps an answer given away from the app before it goes, and says which message it is', async () => {
+    const { thread, gateway } = await openChat(idle)
+    gateways.push(gateway)
+    const kept: string[][] = []
+    thread.context.outboxChanged = (outbox) => kept.push(outbox.map((item) => item.id))
+    // The chat is here, so it goes at once, under the ID a second try would have too.
+    const id = thread.sendWhenAble('On my way')
+    expect(kept[0]).toEqual([id])
+    expect(await gateway.answer(1, 'prompt.submit', { status: 'started' })).toMatchObject({ text: 'On my way', submission_id: id })
+    await until(() => thread.outbox.length === 0, 'the answer to go')
+    expect(kept[kept.length - 1]).toEqual([])
   })
 
   it('says “Not sent” when the gateway turns one down, and the ones behind it wait for it', async () => {

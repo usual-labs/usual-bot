@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Settings/GatewaySettings.swift's checkup: the gateway's name and one line about
- * it, what works, and what's worth doing, each with one button. While offline it says it checks
- * again; the first read shows "Checking Hermes…".
+ * The gateway's name and one line about it, what works, and what's worth doing, each with one button. While
+ * offline it says it checks again; the first read shows "Checking Hermes…".
  *
  * The Mac's "iPhone can connect" row isn't here: our server dials the gateway, so the page can't
  * see which devices reach it.
@@ -28,13 +27,13 @@ export function routeName(address: string): string | null {
     return null
   }
   if (isTailnet(address)) return 'Tailscale'
-  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) return 'This server'
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) return 'This Mac'
   if (/^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(host) || /\.(local|lan|home\.arpa)$/.test(host) || !host.includes('.')) return 'Your network'
   return 'Internet'
 }
 
 /** "Hermes 0.23.6 · 5 Bots · Tailscale": what's known of it. */
-function summaryLine(gateway: GatewayModel, summary: GatewaySummary): string | null {
+export function summaryLine(gateway: GatewayModel, summary: GatewaySummary): string | null {
   const bots = gateway.contacts.filter((contact) => contact.kind === 'agent').length
   const parts = [
     gateway.details?.version ? `Hermes ${gateway.details.version}` : null,

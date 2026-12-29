@@ -1,6 +1,5 @@
 /**
- * Port of App/macOS/PushToTalkKey.swift, HoldKey.swift and PushToTalkSettings.swift's choices, for
- * a page: which key you hold, how long before it counts, what cancels it, and who hears you.
+ * Which key you hold, how long before it counts, what cancels it, and who hears you.
  *
  * The Mac hears the key in any app, with Input Monitoring. A page hears keys only while it has the
  * keyboard, so here push to talk works only while Usual Bot's tab or window is in front. Browsers
@@ -38,6 +37,9 @@ const storageKeys = { key: 'pushToTalkKey', recipient: 'pushToTalkRecipient', re
 
 /** Settings › General › Push to Talk, kept per browser; the recipient per gateway, as Bots are. */
 export class PushToTalkChoices extends Observable implements PushToTalkSettings {
+  /** Set in the Mac app, which has Quick Message. */
+  lastRecipient?: (gatewayId: string) => string | null
+
   get key(): HoldKeyCode | null {
     return local.get(storageKeys.key) as HoldKeyCode | null
   }

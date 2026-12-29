@@ -1,4 +1,4 @@
-/** Port of HermesKitTests/ModelSetupTests.swift: the Model page's reads and changes, checking a key before it's saved, and never reading one back. */
+/** The Model page's reads and changes, checking a key before it's saved, and never reading one back. */
 import { describe, expect, it } from 'vitest'
 import { GatewayHTTPFailure, type GatewayHTTP } from '@/gateway/http'
 import { type ModelKey, ModelSetup, isShownAccount, offeredFreeModel, parseAccounts, parseEndpoints, parseKeys } from '@/model/setup/modelSetup'

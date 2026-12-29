@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Files/FileViewer.swift's text and code view.
- *
  * Text and code in the file viewer, highlighted by shiki in the page's own colours: shiki's
  * css-variables theme, with each kind of token mapped to a colour token from src/styles.css, so it
  * follows light and dark like everything else. Plain text and languages shiki doesn't know stay

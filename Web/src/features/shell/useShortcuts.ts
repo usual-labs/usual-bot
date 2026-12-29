@@ -1,11 +1,11 @@
 /**
- * Port of UsualUI's menu-bar commands (AppCommands.swift), ChatShortcuts.swift's ⌘-held numbers and
- * Thread/TypingFocus.swift, for a page: one key listener on the window hands each shortcut in
- * `keyboard.ts` to whoever registered it last with `useShortcut`. A feature registers its own
- * (the thread its Stop, the composer its Dictate) the same way.
+ * One key listener on the window hands each shortcut in `keyboard.ts` to whoever registered it last with
+ * `useShortcut`. A feature registers its own (the thread its Stop, the composer its Dictate) the same way.
  */
 import { useEffect, useRef, useState } from 'react'
-import { chatNumber, combosOf, isAppleKeyboard, isPlain, matches, type ShortcutId, shortcuts } from '@/features/shell/keyboard'
+import { pageMenu } from '@/features/shell/menuBar'
+import { chatNumber, combosOf, holdsNumberKey, isAppleKeyboard, isPlain, matches, type ShortcutId, shortcuts } from '@/features/shell/keyboard'
+import { desktop } from '@/lib/desktop'
 import { pushToTalkChoices } from '@/model/voice/pushToTalkKey'
 
 /** Return `false` to leave the key to the browser after all. */
@@ -28,10 +28,12 @@ export function useShortcut(id: ShortcutId, handler: ShortcutHandler, enabled = 
     const list = registry.get(id) ?? []
     list.push(entry)
     registry.set(id, list)
+    pageMenu.setListening(id, true)
     return () => {
       const left = (registry.get(id) ?? []).filter((item) => item !== entry)
       if (left.length) registry.set(id, left)
       else registry.delete(id)
+      pageMenu.setListening(id, left.length > 0)
     }
   }, [id, enabled])
 }
@@ -84,11 +86,28 @@ function run(id: ShortcutId, event: KeyboardEvent): void | false {
 }
 
 /**
- * Whether ⌥ (Alt elsewhere) is held by itself a moment, so the sidebar shows the number that opens
- * each chat. Long enough that ⌥-typed letters don't flash the numbers; once they show, they stay
- * while the key does, to go from chat to chat.
+ * The app's menu bar: an item picked with the pointer does what its key does. Its keys
+ * aren't registered with the menu, so a key still reaches the page once, through the listener above.
  */
-export function useOptionHeld(): boolean {
+export function useDesktopCommands() {
+  useEffect(() => {
+    if (!desktop) return
+    return desktop.onCommand((command) => {
+      if (pageMenu.picked(command) || isModalOpen()) return
+      const [id, number] = command.split(':')
+      if (!(id in shortcuts)) return
+      // A chat by its place reads as ⌘ and that digit.
+      run(id as ShortcutId, new KeyboardEvent('keydown', number ? { key: number, code: `Digit${number}`, metaKey: true } : undefined))
+    })
+  }, [])
+}
+
+/**
+ * Whether ⌘ is held by itself a moment, so the sidebar shows the number that opens each chat. Long enough
+ * that a shortcut doesn't flash the numbers; once they show, they stay while the key does, to go from chat
+ * to chat.
+ */
+export function useCommandHeld(): boolean {
   const [held, setHeld] = useState(false)
   useEffect(() => {
     let pending: ReturnType<typeof setTimeout> | null = null
@@ -99,11 +118,13 @@ export function useOptionHeld(): boolean {
       shown = value
       setHeld(value)
     }
-    const alone = (event: KeyboardEvent) => event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey
+    const apple = isAppleKeyboard()
+    const modifier = apple ? 'Meta' : 'Control'
+    const alone = (event: KeyboardEvent) => holdsNumberKey(event, apple)
     const down = (event: KeyboardEvent) => {
-      // Right ⌥ held to talk isn't ⌥ held for a chat's number.
+      // The key held to talk isn't held for a chat's number.
       if (!alone(event) || event.code === pushToTalkChoices.key) return set(false)
-      if (event.key === 'Alt') {
+      if (event.key === modifier) {
         if (!shown && !pending) pending = setTimeout(() => set(true), 250)
       } else if (pending) {
         // A shortcut pressed straight away needs no numbers.
@@ -112,7 +133,7 @@ export function useOptionHeld(): boolean {
       }
     }
     const up = (event: KeyboardEvent) => {
-      if (event.key === 'Alt' || !event.altKey) set(false)
+      if (event.key === modifier || !alone(event)) set(false)
     }
     // Switching apps or tabs takes the key's release with it.
     const left = () => set(false)
@@ -132,9 +153,8 @@ export function useOptionHeld(): boolean {
 }
 
 /**
- * Typing while nothing takes it goes into the message box, as after clicking a chat in the sidebar
- * (TypingFocus.swift). The box marks itself with `data-typing-target`; focus moves before the key
- * lands, so the letter goes in with it.
+ * Typing while nothing takes it goes into the message box, as after clicking a chat in the sidebar. The box
+ * marks itself with `data-typing-target`; focus moves before the key lands, so the letter goes in with it.
  */
 export function useTypingFocus() {
   useEffect(() => {

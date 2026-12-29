@@ -33,7 +33,7 @@ body:
     attributes:
       label: Usual Bot version
       description: The version the problem happened on, or unknown.
-      placeholder: 0.3.0
+      placeholder: 0.24.0
     validations:
       required: true
   - type: input

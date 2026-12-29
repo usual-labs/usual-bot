@@ -1,17 +1,14 @@
 /**
- * Port of HermesKit/Library/LibraryItem.swift and HermesKit/Stores/AppModel+Library.swift: every
- * file, image and link in the chats and rooms this browser holds, newest first. Built from what's
- * loaded: each Bot Chat's history once attached (the offline copy's last messages until then) and
- * each room's log. Chats this browser holds only part of are named in `partial`, so the Library can
- * say their older items aren't here. Each chat is read again only from where it grew.
- *
- * Not on the web: files sent with a room message (the Mac's room files, `groups.attachment.download`),
- * which the web's rooms don't keep.
+ * Every file, image and link in the chats and rooms this app holds, newest first. Built from what's
+ * loaded: each Bot Chat's history once attached (the offline copy's last messages until then) and each
+ * room's log. Chats this app holds only part of are named in `partial`, so the Library can say their
+ * older items aren't here. Each chat is read again only from where it grew.
  */
 import { refName, splitAttachments } from '@/model/chat/attachment'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { isWidgetPage, parseWidgetDirective } from '@/model/chat/widgetDirective'
 import { type Contact, profileOf } from '@/model/contact'
+import type { RoomFile } from '@/model/rooms/roomMessages'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { fold } from '@/model/search/messageSearch'
 
@@ -37,6 +34,8 @@ export interface LibraryItem {
   isWeb: boolean
   /** Whose files a gateway path names: the chat's Bot, or a room reply's author. `null` for a link, or a file whose owner isn't known here. */
   profile: string | null
+  /** Set for a file sent with a room's message: the room keeps it (`roomFileData`), not a path. */
+  roomFile?: RoomFile
   /** Its place among the items found in the same message, so two in one message differ. */
   position: number
   /** Its name and address folded, for search: worked out once, not on every keystroke. */
@@ -47,9 +46,9 @@ export interface LibraryItem {
 export interface LibraryContents {
   /** Newest first; those with no time after, chats in order of last activity. */
   items: LibraryItem[]
-  /** Chats and rooms whose older messages aren't in this browser, so their older items are missing. */
+  /** Chats and rooms whose older messages aren't in this app, so their older items are missing. */
   partial: string[]
-  /** Not connected: only what this browser keeps is here. */
+  /** Not connected: only what this app keeps is here. */
   isOffline: boolean
 }
 
@@ -277,7 +276,7 @@ export function libraryContents(model: GatewayModel): LibraryContents {
   return { items, partial, isOffline: !isOnline }
 }
 
-/** `contact`'s items in transcript order, and whether this browser holds only part of its chat; `null` when nothing of it is loaded. */
+/** `contact`'s items in transcript order, and whether this app holds only part of its chat; `null` when nothing of it is loaded. */
 function libraryItems(model: GatewayModel, index: LibraryIndex, contact: Contact): { items: LibraryItem[]; partial: boolean } | null {
   const thread = contact.kind === 'agent' ? model.threads.get(contact.id) : undefined
   const room = contact.kind === 'room' ? model.room(contact.id) : null
@@ -286,8 +285,8 @@ function libraryItems(model: GatewayModel, index: LibraryIndex, contact: Contact
   let profile: (author: EntryAuthor) => string | null
   let memberName: (id: string) => string = (id) => id
   if (thread) {
-    transcript = thread.state.items
-    partial = !thread.hasFullHistory
+    transcript = thread.state.all
+    partial = !thread.hasFullHistory || thread.hasEarlier === true
     // Files you send land in the chat's workspace, which is the Bot's too.
     const own = profileOf(contact)
     profile = () => own
@@ -321,7 +320,37 @@ function libraryItems(model: GatewayModel, index: LibraryIndex, contact: Contact
       folded: fold(`${thing.title} ${thing.address}`)
     }
   })
+  if (room) items.push(...sentWithRoom(contact.id, room.state.files, transcript, memberName))
   return { items, partial }
+}
+
+/** After whatever the message's words name, so the two never share an ID. */
+const roomFilePosition = 1_000
+
+/** The files sent with a room's messages, yours and its members'. */
+function sentWithRoom(contactId: string, files: ReadonlyMap<number, readonly RoomFile[]>, transcript: readonly TranscriptItem[], memberName: (id: string) => string): LibraryItem[] {
+  if (files.size === 0) return []
+  return transcript.flatMap((item) => {
+    const author: LibraryAuthor = item.content.kind === 'member' ? { kind: 'member', name: memberName(item.content.id) } : { kind: 'you' }
+    return (files.get(item.id) ?? []).map((file, index): LibraryItem => {
+      const position = roomFilePosition + index
+      return {
+        id: `${contactId}#${item.id}#${position}`,
+        contactId,
+        itemId: item.id,
+        author,
+        date: item.date,
+        kind: file.kind === 'image' ? 'image' : 'file',
+        title: file.name,
+        address: file.name,
+        isWeb: false,
+        profile: null,
+        roomFile: file,
+        position,
+        folded: fold(file.name)
+      }
+    })
+  })
 }
 
 /** Changes whenever `libraryContents` would: each chat's and room's size and ends, and whether it's loaded whole. Touches no message, so a view can follow it on every change and rebuild only when it moves. */
@@ -331,8 +360,8 @@ export function libraryRevision(model: GatewayModel): string {
     parts.push(contact.id, contact.name)
     const thread = contact.kind === 'agent' ? model.threads.get(contact.id) : undefined
     const room = contact.kind === 'room' ? model.room(contact.id) : null
-    const items = thread?.state.items ?? room?.state.items
-    if (items) parts.push(items.length, items[0]?.id, items[items.length - 1]?.id, thread?.hasFullHistory, thread?.transcriptLoad)
+    const items = thread?.state.all ?? room?.state.items
+    if (items) parts.push(items.length, items[0]?.id, items[items.length - 1]?.id, thread?.hasFullHistory, thread?.hasEarlier, thread?.transcriptLoad, room?.state.files.size)
   }
   return JSON.stringify(parts)
 }

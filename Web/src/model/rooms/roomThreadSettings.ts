@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Rooms/RoomThread+Settings.swift: a room's purpose, notes and who answers, and
- * carrying on a discussion paused at its cap. `RoomThread` builds on it.
+ * A room's purpose, notes and who answers, and carrying on a discussion paused at its cap. `RoomThread`
+ * builds on it.
  */
 import { describeError } from '@/gateway/errors'
 import { field } from '@/gateway/json'
@@ -78,12 +78,12 @@ export abstract class RoomThreadSettings extends Observable {
       .request('groups.continue', { room_id: this.roomId, discussion_event_id: pause.discussionId })
       .catch((error) => {
         this.answeredPauses.delete(pause.id)
-        this.addNotice(`The discussion didn’t carry on: ${describeError(error)}`)
+        this.addNotice(`Couldn’t continue: ${describeError(error)}`)
       })
       .then(() => this.sync())
   }
 
-  /** Leaves a paused discussion where it stopped. Nothing is told to the gateway: the offer only goes from this browser, until the page next loads. */
+  /** Leaves a paused discussion where it stopped. Nothing is told to the gateway: the offer only goes from this app, until the page next loads. */
   leavePaused(pause: PausedDiscussion) {
     this.answeredPauses.add(pause.id)
     this.update()

@@ -1,10 +1,7 @@
 name: CodeQL
 
-# Scans the Swift code and the workflows with CodeQL; findings show up in code scanning. Swift is
-# built with scripts/check.sh on the Xcode 27 runner like CI, so the app target is scanned as well
-# as the packages (GitHub's default setup only built the packages). That traced build takes about
-# half an hour and holds one of the five macOS runners GitHub gives this repository, so Swift is
-# scanned weekly and by hand only; the workflows are scanned on every push and pull request.
+# Looks for security mistakes in the TypeScript of both apps, the services and the scripts, and in the
+# workflows. Findings show up in code scanning. The Swift isn't scanned: that needs a Mac for half an hour.
 
 on:
   push:
@@ -21,13 +18,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  actions:
-    name: Analyze (actions)
+  analyze:
+    name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
       contents: read # check out the source
       security-events: write # report findings in code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,34 +36,12 @@ jobs:
 
       - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          languages: actions
+          languages: ${{ matrix.language }}
           build-mode: none
+          # Not ours, and made-up chats.
+          config: |
+            paths-ignore: [Web/vendor, Web/src/demo/chats, design]
 
       - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          category: /language:actions
-
-  swift:
-    name: Analyze (swift)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: xcode-27
-    timeout-minutes: 60
-    permissions:
-      contents: read # check out the source
-      security-events: write # report findings in code scanning
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
-        with:
-          languages: swift
-          build-mode: manual
-
-      - name: Build the app
-        run: scripts/check.sh macos
-
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
-        with:
-          category: /language:swift
+          category: /language:${{ matrix.language }}

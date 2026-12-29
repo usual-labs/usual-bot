@@ -1,4 +1,3 @@
-/** Port of HermesKit/Routines/RoutineBackend.swift. */
 import { type HTTPSource, escapePart, isStatus, profilePath, requireHTTP } from '@/model/profile/http'
 import { deliveryApps, type DeliveryTarget, type RoutineFeatures } from '@/model/routines/features'
 import { isObject, parseRoutine, type Routine } from '@/model/routines/routine'

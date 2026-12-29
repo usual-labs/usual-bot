@@ -1,16 +1,16 @@
 /**
- * Port of HermesKit/Diagnostics/ProblemReport.swift and Stores/AppModel+Report.swift: what a
- * problem report carries besides the user's own words. The page, the browser, the gateway in
- * general terms, the connection and the last few minutes of the page's trace, with everything
- * private left out (`reportRedaction.ts`). The form shows all of it, and nothing goes until the
- * user sends it themselves: Copy, Save (a download) and a GitHub issue. There's no upload.
+ * What a problem report carries besides the user's own words. The app, the gateway in general terms, the
+ * connection and the last few minutes of the page's trace, with everything private left out
+ * (`reportRedaction.ts`). The form shows all of it, and nothing goes until the user sends it themselves:
+ * Copy, Save (a download) and a GitHub issue. There's no upload.
  *
- * The web takes no screenshot: a page can't capture its own window without asking for the screen.
+ * The Mac app can add a screenshot (features/report).
  */
+import type { DesktopAbout } from '@shared/desktop'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { otherPages } from '@/model/gateway/otherPages'
 import { parseGatewayStatus } from '@/model/gatewayStatus'
-import { deviceNameFrom, isStandalone } from '@/model/notifications/platform'
 import { UsualPlugin } from '@/model/plugin'
 import { connectionCode, type ErrorCode } from '@/model/report/errorCode'
 import { addressKind, isDotted, keptMethods, traceLine } from '@/model/report/reportRedaction'
@@ -24,10 +24,12 @@ export interface ReportSection {
 }
 
 export interface ProblemReport {
-  /** "Usual Bot for the web 0.7.0 (202612060217)". */
+  /** "Usual Bot for Mac 0.24.0 (202612060217)". */
   app: string
-  /** "Chrome on Mac, in a tab, wide layout": a kind of browser, not this one. */
+  /** What it runs in and how it's laid out: "Electron 45.8.2, wide layout". */
   browser: string
+  /** The Mac app's macOS and Mac: "macOS 27.3", "Mac15,6". */
+  system?: string[]
   /** The gateway in general terms; `null` when not signed in. */
   gateway: string[] | null
   connection: string
@@ -47,7 +49,7 @@ const issueURLLimit = 7000
 export function reportSections(report: ProblemReport): ReportSection[] {
   const sections: ReportSection[] = []
   if (report.errorCode) sections.push({ title: 'Error', lines: [report.errorCode] })
-  sections.push({ title: 'App', lines: [report.app, report.browser] })
+  sections.push({ title: 'App', lines: [report.app, report.browser, ...(report.system ?? [])] })
   if (report.gateway) sections.push({ title: 'Gateway', lines: report.gateway })
   sections.push({ title: 'Connection', lines: [report.connection] })
   sections.push({
@@ -117,13 +119,11 @@ function versionNumbers(version: string | null | undefined): string | null {
   return /^v?(\d+(?:\.\d+){0,3})/.exec(version?.trim() ?? '')?.[1] ?? null
 }
 
-/** The browser in general terms. */
-function browserLine(): string {
-  if (typeof navigator === 'undefined') return 'A browser'
-  const kind = deviceNameFrom(navigator.userAgent, navigator.maxTouchPoints)
-  const where = isStandalone() ? 'installed as an app' : 'in a tab'
-  const layout = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 699.98px)').matches ? 'phone layout' : 'wide layout'
-  return `${kind}, ${where}, ${layout}`
+/** How the window is laid out. */
+function layoutLine(): string {
+  const isNarrow = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 699.98px)').matches
+  // A chat's own window is laid out as the wide page at any width.
+  return otherPages.isOwn ? 'a chat’s own window' : isNarrow ? 'narrow layout' : 'wide layout'
 }
 
 /** The gateway in general terms: what kind of address, its Hermes, its protocol and the optional calls this connection knows it takes. Nothing that names it. */
@@ -131,7 +131,7 @@ function gatewayLines(gateway: GatewayModel, version: string | null): string[] {
   const lines = [`Address: ${addressKind(gateway.summary.address)}`]
   const numbers = versionNumbers(version)
   lines.push(numbers ? `Hermes ${numbers}` : 'Hermes version not known')
-  if (gateway.isDemo || gateway.link?.isOnline) lines.push('Protocol: the Webapp’s')
+  if (gateway.isDemo || gateway.link?.isOnline) lines.push('Connected through the Webapp')
   const calls: string[] = []
   if (gateway.isDemo || gateway.link?.reportsActivity) calls.push('client.activity')
   if (gateway.isDemo) calls.push('groups.context', 'groups.continue')
@@ -182,18 +182,22 @@ export function demoTrace(now: number): TraceLine[] {
 }
 
 /**
- * What a report says about this page, browser, gateway and connection now, and the last `minutes`
+ * What a report says about this app, gateway and connection now, and the last `minutes`
  * of the trace, private details removed. `version` is the gateway's Hermes, once
- * `reportedHermesVersion` has read it.
+ * `reportedHermesVersion` has read it. `place` is what the iPhone says it runs in instead.
  */
-export function problemReport(app: AppModel, code: ErrorCode | null, options: { version?: string | null; minutes?: number; now?: number } = {}): ProblemReport {
+export function problemReport(app: AppModel, code: ErrorCode | null, options: { version?: string | null; minutes?: number; now?: number; about?: DesktopAbout | null; place?: Pick<ProblemReport, 'app' | 'browser'> } = {}): ProblemReport {
   const now = options.now ?? Date.now()
   const minutes = options.minutes ?? 5
   const build = app.info.build
   const gateway = app.showsConnect ? null : app.active
+  const { about } = options
   return {
-    app: `Usual Bot for the web ${build.build > 0 ? `${build.version} (${build.build})` : `${build.version} (built locally)`}`,
-    browser: browserLine(),
+    ...(options.place ?? {
+      app: `Usual Bot for Mac ${build.build > 0 ? `${build.version} (${build.build})` : `${build.version} (built locally)`}`,
+      browser: about ? `Electron ${about.electron}, ${layoutLine()}` : layoutLine()
+    }),
+    ...(about && { system: [about.system, about.device] }),
     gateway: gateway ? gatewayLines(gateway, gateway.isDemo ? '0.23.6' : (options.version ?? gateway.details?.version ?? null)) : null,
     connection: connectionLine(gateway, now),
     errorCode: code,

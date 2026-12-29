@@ -1,9 +1,8 @@
 /**
- * Port of the download half of HermesKit/Stores/MediaStore.swift (`localFile(at:profile:)`): a
- * file a chat names, whole, as the Bot sees it, through `GET /api/fs/download` (no size cap). A
- * relative path, such as a file you sent (`attachments/spec.md`), names the Bot Chat's session too:
- * the gateway resolves it in that session's workspace. The demo has no gateway: its files come
- * from `registerDemoFile`, some made in this browser when first asked for.
+ * A file a chat names, whole, as the Bot sees it, through `GET /api/fs/download` (no size cap). A relative
+ * path, such as a file you sent (`attachments/spec.md`), names the Bot Chat's session too: the gateway
+ * resolves it in that session's workspace. The demo has no gateway: its files come from `registerDemoFile`,
+ * some made in this app when first asked for.
  */
 import { gatewayFetch } from '@/api'
 import { errorWords } from '@/gateway/errors'
@@ -52,7 +51,7 @@ export async function loadFile(options: { gatewayId: string; file: ViewedFile; p
     const blob = await made
     if (!blob) {
       madeDemoFiles.delete(file.path)
-      throw new FileProblem('This browser couldn’t make the demo’s file.')
+      throw new FileProblem('Usual Bot couldn’t make the demo’s file.')
     }
     return blob.type === type ? blob : new Blob([blob], { type })
   }
@@ -73,7 +72,12 @@ export async function loadFile(options: { gatewayId: string; file: ViewedFile; p
 async function failureWords(response: Response): Promise<string> {
   const body = (await response.json().catch(() => null)) as { detail?: unknown; message?: unknown } | null
   const detail = typeof body?.detail === 'string' ? body.detail : typeof body?.message === 'string' ? body.message : ''
-  if (response.status === 404) return 'The file isn’t on the gateway anymore, or this Bot can’t see it.'
-  if (response.status === 401 || response.status === 403) return 'The gateway didn’t let Usual Bot read this file. Sign in again, then try again.'
-  return detail ? `The gateway couldn’t send the file: ${detail}` : `The gateway couldn’t send the file (it answered ${response.status}).`
+  return refusalWords(response.status, detail)
+}
+
+/** What a file's refusal says, from the gateway's status and its own words. */
+export function refusalWords(status: number, detail = ''): string {
+  if (status === 404) return 'The file isn’t on the gateway anymore, or this Bot can’t see it.'
+  if (status === 401 || status === 403) return 'The gateway didn’t let Usual Bot read this file. Sign in again, then try again.'
+  return detail ? `The gateway couldn’t send the file: ${detail}` : `The gateway couldn’t send the file (it answered ${status}).`
 }

@@ -1,10 +1,7 @@
 /**
- * Port of HermesKit/Stores/AppModel.swift's `saveCache`, AppModel+Gateways.swift's `loadCache`, and
- * SidebarSections.swift's storage.
- *
- * What a gateway's model keeps outside itself: the offline copy in IndexedDB (this browser's), the
- * sidebar's sections and pins on our server (every browser's, `SharedSidebar`), and the folded
- * sections and last chat in localStorage (this browser's). Decisions in docs/agents/web.md.
+ * What a gateway's model keeps outside itself: the offline copy in IndexedDB (this app's), the
+ * sidebar's sections and pins with the sign-ins, on our server (`SharedSidebar`), and the folded
+ * sections and last chat in localStorage (this app's).
  */
 import type { SharedSettings } from '@shared/api'
 import { local } from '@/lib/storage'
@@ -54,7 +51,7 @@ export class GatewayStore {
 
   /**
    * What other parts of the page keep for a gateway and delete with the rest: notifications take
-   * this browser off the gateway's push list and forget its device ID and mutes. Each runs before
+   * this app off the gateway's push list and forget its device ID and mutes. Each runs before
    * our server signs out, while the gateway may still answer.
    */
   private static wipeHooks: Array<(gatewayId: string) => Promise<void> | void> = []
@@ -63,17 +60,19 @@ export class GatewayStore {
     if (!GatewayStore.wipeHooks.includes(hook)) GatewayStore.wipeHooks.push(hook)
   }
 
-  /** Deletes what this browser keeps for a gateway: signed out here or elsewhere, or its sign-in ended. */
+  /** Deletes what this app keeps for a gateway: signed out here or elsewhere, or its sign-in ended. */
   static async wipe(gatewayId: string, cache: OfflineCache) {
     for (const key of [draftsKey(gatewayId), GatewayStore.foldedKey(gatewayId), GatewayStore.lastChatKey(gatewayId)]) local.set(key, null)
     await Promise.all(GatewayStore.wipeHooks.map((hook) => Promise.resolve().then(() => hook(gatewayId)).catch(() => undefined)))
     await cache.delete(gatewayId)
   }
 
-  /** Hooks the sections up to this browser's folding and our server's settings. */
+  /** Hooks the sections up to this app's folding and our server's settings. */
   start() {
     const sections = this.model.sections
     const id = this.model.id
+    // Left by versions that had New Chat and pausing Bots.
+    for (const key of [`earlierChats.${id}`, `botPauses.${id}`]) local.set(key, null)
     const folded = local.getJSON<unknown>(GatewayStore.foldedKey(id), [])
     sections.folded = new Set(Array.isArray(folded) ? folded.filter((item): item is string => typeof item === 'string') : [])
     sections.onFoldedChange = (ids) => local.setJSON(GatewayStore.foldedKey(id), ids.length ? ids : undefined)
@@ -194,7 +193,7 @@ export class GatewayStore {
       .save(this.model.id, { ...sections.shared })
       .catch((error: unknown) => {
         console.warn('[usual-bot] Couldn’t save the sidebar’s settings', error)
-        sections.problem = 'Couldn’t save the sidebar’s sections on the Usual Bot server. They’re saved with your next change.'
+        sections.problem = 'Couldn’t save the sidebar’s sections. They’re saved with your next change.'
         this.model.notify()
       })
       .finally(() => {

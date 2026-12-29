@@ -1,5 +1,5 @@
 /**
- * Plays a recording through a chat, as QueueTests.swift's and GoalTests.swift's `play`: each
+ * Plays a recording through a chat: each
  * recorded request is a step the test takes, answered as the gateway answered it, with the events in
  * between in the order they came. The app's own submission IDs take the recorded ones' place in what
  * the gateway sends back.

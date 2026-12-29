@@ -1,4 +1,4 @@
-/** Port of HermesKitTests/AskHermesTests.swift: the message Ask Hermes sends the main Bot, and which Bot that is. */
+/** The message Ask Hermes sends the main Bot, and which Bot that is. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { demoGateways, makeDemoGateway } from '@/demo'
 import { askHermes, askHermesCare, askHermesMessage, askHermesRequests, askHermesTopics } from '@/features/askHermes/askHermes'

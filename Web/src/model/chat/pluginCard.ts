@@ -1,9 +1,8 @@
 /**
- * Port of HermesKit/Chat/PluginCard.swift: a card a Hermes plugin posted into a chat
- * (`ctx.post_card`, Hermes 0.23.6), a note nobody typed, with no turn of the Bot's. Hermes stores it
- * as a `user` row of kind `plugin_card` whose text is a line for the model, `[<plugin id> posted a
- * card <reference>]`, with the card's words in `display_text`; attached apps also get the live
- * `plugin.card` event.
+ * A card a Hermes plugin posted into a chat (`ctx.post_card`, Hermes 0.23.6), a note nobody typed, with no
+ * turn of the Bot's. Hermes stores it as a `user` row of kind `plugin_card` whose text is a line for the
+ * model, `[<plugin id> posted a card <reference>]`, with the card's words in `display_text`; attached apps
+ * also get the live `plugin.card` event.
  *
  * A card can name a directive: a component the plugin's own half of the official app draws. This
  * app has none, so it shows the card's words, which is what every client without that component
@@ -33,7 +32,13 @@ export function pluginInLine(line: string): string | null {
   const found = line.indexOf(marker)
   if (found < 0) return null
   const id = line.slice(1, found)
-  return id === '' || /\s/.test(id) ? null : id
+  // Hermes's own characters for an id, so `[Bob] posted a card…` someone wrote isn't one.
+  return /^[A-Za-z0-9][A-Za-z0-9._/@:-]{0,127}$/.test(id) ? id : null
+}
+
+/** Hermes's whole line for the model, as a compaction leaves it without its kind: nothing you'd type. */
+export function isPluginModelLine(text: string): boolean {
+  return /^\[[A-Za-z0-9][A-Za-z0-9._/@:-]{0,127} posted a card [0-9a-f]{16}\]$/.test(text)
 }
 
 /** How a stored card reads: its words, or a line saying a card came when the row has none. */

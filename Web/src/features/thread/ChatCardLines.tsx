@@ -1,7 +1,4 @@
-/**
- * Port of UsualUI/Thread/AnsweredApprovalsLine.swift, PluginCardLine.swift and ReplyTimeLine.swift
- * (`ReplyTimeLine`; `ReplyElapsed` is FoldedLines.tsx's `useReplyElapsed`): quiet lines in a conversation.
- */
+/** Quiet lines in a conversation. */
 import { Clock, Puzzle, ShieldCheck, ShieldX } from 'lucide-react'
 import { type AnsweredApproval, answeredSummary, answerWords, subjectLabel } from '@/model/chat/answeredApproval'
 import { pluginName } from '@/model/chat/pluginCard'

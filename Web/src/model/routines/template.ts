@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Routines/RoutineTemplate.swift.
- *
  * A fill-in routine from the gateway's `/api/cron/blueprints` (Hermes calls them blueprints): a
  * title, a line about it, and the fields to fill. Hermes keeps the prompt and the skills it loads
  * to itself and fills them in when `POST /api/cron/blueprints/instantiate` creates the routine, so

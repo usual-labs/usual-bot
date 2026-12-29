@@ -1,13 +1,14 @@
 /**
- * Port of HermesKit/Stores/AppModel+Plugin.swift's `installPlugin`: installs the `usual-bot`
- * plugin into every Bot, hidden ones included, or updates it there, with Hermes's own installer
- * (`plugins.manage`), then asks the gateway again what it has. Keeps how each profile went, so
- * Settings › Plugins can say it per Bot, and keeps it while the gateway is in use.
+ * Installs the `usual-bot` plugin into every Bot, hidden ones included, or updates it there, with Hermes's
+ * own installer (`plugins.manage`, `usualPluginInstall.ts`), then asks the gateway again what it has. Keeps
+ * how each profile went, so Settings › Plugins can say it per Bot, and keeps it while the gateway is in
+ * use.
  */
 import { describeError, errorWords } from '@/gateway/errors'
+import { allProfiles, installUsualPlugin } from '@/model/checkup/usualPluginInstall'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { Observable } from '@/model/observable'
-import { installPlugin, type ProfileInstall } from '@/model/plugin'
+import type { ProfileInstall } from '@/model/plugin'
 
 export type InstallPhase = 'idle' | 'installing' | 'finished' | 'failed'
 
@@ -16,8 +17,6 @@ export class PluginInstaller extends Observable {
   /** Every profile it's going through, in order. */
   profiles: string[] = []
   results: ProfileInstall[] = []
-  /** The gateway has to restart before the plugin runs: Hermes says so when no running gateway took it. */
-  needsRestart = false
   problem: string | null = null
 
   constructor(private readonly model: GatewayModel) {
@@ -35,7 +34,6 @@ export class PluginInstaller extends Observable {
     this.phase = 'installing'
     this.results = []
     this.problem = null
-    this.needsRestart = false
     this.changed()
     try {
       if (model.isDemo) {
@@ -47,18 +45,16 @@ export class PluginInstaller extends Observable {
           this.changed()
         }
         model.plugin.showDemo(false)
+        model.plugin.installed(false)
       } else {
-        const link = model.onlineLink
-        if (!link) throw new Error(errorWords.notConnected)
-        const list = await link.request<{ profiles?: Array<{ name?: unknown }> }>('profiles.list', { include_sessions: false })
-        if (!Array.isArray(list?.profiles)) throw new Error(errorWords.invalidResponse)
-        this.profiles = list.profiles.flatMap((row) => (typeof row.name === 'string' ? [row.name] : []))
+        if (!model.onlineLink) throw new Error(errorWords.notConnected)
+        this.profiles = await allProfiles(model.onlineLink)
         this.changed()
-        this.needsRestart = await installPlugin(link, this.profiles, (result) => {
+        // Whatever Hermes says about restarting, the row then asks for one (`PluginStatus.restartOwed`).
+        await installUsualPlugin(model, (result) => {
           this.results = [...this.results, result]
           this.changed()
         })
-        if (model.http) await model.plugin.refresh(model.http)
       }
       this.phase = 'finished'
     } catch (error) {

@@ -1,8 +1,6 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Processes.swift's `BackgroundProcess`, and `ProcessRow.tail` and
- * `RunTime.text` from UsualUI/Thread/ProcessesBar.swift: a background process the Bot started from
- * this chat that is still running, as `process.list` last said: what it runs, since when, and the end
- * of what it printed.
+ * A background process the Bot started from this chat that is still running, as `process.list` last said:
+ * what it runs, since when, and the end of what it printed.
  */
 import { field, num, str } from '@/gateway/json'
 
@@ -26,16 +24,16 @@ export function processTitle(process: Pick<BackgroundProcess, 'command'>): strin
 }
 
 /** The Simple view's line for any number of them: no command, which reads as code. */
-export const processesPlainSummary = 'Working in the background'
+export const processesPlainSummary = 'Running in background'
 
 /** What's running, in a line: the command when there's one, how many otherwise. */
 export function processesSummary(processes: readonly BackgroundProcess[]): string | null {
   if (processes.length === 0) return null
   if (processes.length === 1) {
     const title = processTitle(processes[0])
-    return title === '' ? 'A command running in the background' : `Running ${title}`
+    return title === '' ? 'A command running in background' : `Running ${title}`
   }
-  return `${processes.length} commands running in the background`
+  return `${processes.length} commands running in background`
 }
 
 /**

@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/InlineWidget.swift and WidgetFrame.swift: a `::preview{file="…"}` page in
- * a reply, running live in the message as in Hermes's desktop app. It sizes itself to the page: the
- * height follows it, within `widgetBridge`'s limits, and the width is the page's first measured
- * width.
+ * A `::preview{file="…"}` page in a reply, running live in the message as in Hermes's desktop app. It sizes
+ * itself to the page: the height follows it, within `widgetBridge`'s limits, and the width is the page's
+ * first measured width.
  *
  * The page runs in a sandboxed frame of its own (shared/widgetFrame.ts), never with the page's
  * origin. It talks back only through a private port: its size, your taps, `window.hermes.send`,
@@ -94,7 +93,7 @@ export function InlineWidget({ directive, place }: { directive: WidgetDirective;
   let card: { detail: string; tryAgain?: () => void } | null = null
   if (!runs) card = { detail: 'Open the chat in Usual Bot to use this widget.' }
   else if (phase.kind === 'offline') card = { detail: 'Usual Bot isn’t connected to the gateway. This widget loads when it is.' }
-  else if (phase.kind === 'replaced') card = { detail: 'A newer message below uses this widget’s file, so this one can’t show it anymore.' }
+  else if (phase.kind === 'replaced') card = { detail: 'A newer message below shows this widget’s file instead.' }
   else if (phase.kind === 'failed')
     // A failure while the gateway is reachable may not pass by itself, such as a page the Bot hasn't written yet, so it can be tried again.
     card = {

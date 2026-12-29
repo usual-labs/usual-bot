@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Routines/InboxView.swift: the Inbox on the Routines page, every Bot's routine
- * results filed there, newest first and unread in bold; one result in full in a sheet, with a reply
- * that carries the run on as a chat with its Bot; and the unread count on the Routines buttons.
+ * The Inbox on the Routines page, every Bot's routine results filed there, newest first and unread in bold;
+ * one result in full in a sheet, with a reply that carries the run on as a chat with its Bot; and the
+ * unread count on the Routines buttons.
  */
 import { ArrowUp, Ellipsis, Mail, MailOpen } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils'
 export function InboxList({ inbox: shared, contactOf, open, online }: { inbox: RoutineInbox; contactOf: (profile: string) => Contact | undefined; open: (result: InboxResult) => void; online: boolean }) {
   const inbox = useModel(shared)
   return (
-    <ProfileSection footer="Routines set to send results to the Inbox file them here.">
+    <ProfileSection footer="Results from routines that post to the Inbox.">
       {inbox.results.length === 0 &&
         (inbox.phase === 'loading' && online ? (
           <ProfileLoading label="Loading the Inbox" />
@@ -116,7 +116,7 @@ export function InboxResultSheet({ chat: shared, agentName, online, done }: { ch
     setReply('')
     void chat.reply(text)
   }
-  const prompt = !online ? 'Offline. Reply when the link is back.' : chat.result.running ? 'Still running. Reply when it’s done.' : `Reply to carry this run on with ${agentName}`
+  const prompt = !online ? 'Offline. Reply when the gateway is back.' : chat.result.running ? 'Still running. Reply when it’s done.' : `Reply to continue with ${agentName}`
   const scope = `inbox:${resultId(chat.result)}`
 
   return (

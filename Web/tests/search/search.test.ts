@@ -1,7 +1,6 @@
 /**
- * Port of MessageSearchTests.swift and GatewaySearchTests.swift: what a search finds in the chats
- * and rooms this browser holds, the gateway's snippets, asking the gateway for older history, and
- * opening a message it found.
+ * What a search finds in the chats and rooms this browser holds, the gateway's snippets, asking the gateway
+ * for older history, and opening a message it found.
  */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -11,9 +10,10 @@ import { GatewayHTTPFailure } from '@/gateway/http'
 import { type Contact, makeContact } from '@/model/contact'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
+import { steerClose, steerOpen } from '@/model/chat/gatewayTurn'
 import { OfflineCache } from '@/model/offline/OfflineCache'
 import { contactFromRoom, parseRoomSummary } from '@/model/rooms/room'
-import { gatewayHit, type GatewaySearchResult, parseSearchPage, parseSnippet } from '@/model/search/gatewaySearch'
+import { gatewayHit, type GatewaySearchResult, parseSearchPage, parseSnippet, withoutSteerMarker } from '@/model/search/gatewaySearch'
 import { messageSearcher } from '@/model/search/MessageSearcher'
 import { fold, MessageSearch } from '@/model/search/messageSearch'
 import { plainMessage } from '@/model/chat/attachment'
@@ -44,6 +44,7 @@ function setUp(chats: Array<[Contact, HistoryMessage[]]>, http = fakeHTTP({})) {
     const thread = model.thread(contact)
     thread.replaceTranscript(history)
     thread.hasFullHistory = true
+    thread.hasEarlier = false
   }
   const searcher = messageSearcher(model)
   searcher.gatewaySearch.delayMs = 0
@@ -199,6 +200,25 @@ describe('the gateway’s snippets', () => {
     const hit = gatewayHit(result('All but two. I matched 39 of 41 receipts to the bank statement; the two >>>Hetzner<<< invoices'), 'ledger', MessageSearch.parse('hetzner')!)!
     expect(hit.snippet).toBe('…statement; the two Hetzner invoices')
     expect(hit.matches.map((range) => hit.snippet.slice(range.start, range.end))).toEqual(['Hetzner'])
+  })
+
+  it('shows only your words of a message sent while the Bot worked', () => {
+    const wrapped = (words: string) => `${steerOpen}\n${words}\n${steerClose}`
+    const read = (raw: string) => {
+      const { text, matches } = withoutSteerMarker(parseSnippet(raw))
+      return [text, ...matches.map((range) => text.slice(range.start, range.end))]
+    }
+    // Cut anywhere in the wrapping, at either end.
+    expect(read('...not a new delivery when replayed from conversation history]\nUse the >>>blue<<< one\n[/OUT-OF-BAND USER...')).toEqual(['Use the blue one', 'blue'])
+    expect(read(wrapped('Use the >>>blue<<< one'))).toEqual(['Use the blue one', 'blue'])
+    expect(read('[OUT-OF-BAND USER MESSAGE — older wording]\nUse the >>>blue<<< one')).toEqual(['Use the blue one', 'blue'])
+    expect(read('...use the >>>blue<<< one...')).toEqual(['…use the blue one…', 'blue'])
+    expect(read(`you wrote ${steerClose} and >>>blue<<< after it`)).toEqual([`you wrote ${steerClose} and blue after it`, 'blue'])
+
+    const search = MessageSearch.parse('blue')!
+    expect(gatewayHit(result(wrapped('Use the >>>blue<<< one'), 'user'), 'scout', search)!.snippet).toBe('Use the blue one')
+    // A reply quoting the wrapping keeps it.
+    expect(gatewayHit(result(`It said ${steerOpen} then >>>blue<<< then ${steerClose}`), 'scout', search)!.snippet).toContain(steerClose)
   })
 
   it('takes only your messages and the Bot’s', () => {
@@ -363,7 +383,7 @@ describe('asking the gateway', () => {
     const hit = gatewayHit(result("I matched 39 of 41 receipts; the two >>>Hetzner<<< invoices are missing, so I've"), 'ledger', MessageSearch.parse('hetzner')!)!
     const thread = model.thread('ledger')
     const location = searcher.locate(hit)
-    // The gateway's copy arrives: the older message, then the one this browser had.
+    // The gateway's copy arrives: the older message, then the one this browser had. It's all there is.
     thread.replaceTranscript([message('user', 'Are the receipts in?'), message('assistant', ledgerReply), message('assistant', 'October invoices drafted')])
     thread.hasFullHistory = true
     expect(await location).toEqual({ kind: 'item', itemId: 1 })
@@ -372,6 +392,7 @@ describe('asking the gateway', () => {
   it('says so when the message is gone', async () => {
     const { model, searcher } = twoChats()
     model.thread('ledger').hasFullHistory = true
+    model.thread('ledger').hasEarlier = false
     const hit = gatewayHit(result('>>>Hetzner<<< invoices are missing'), 'ledger', MessageSearch.parse('hetzner')!)!
     const location = await searcher.locate(hit)
     expect(location.kind).toBe('unavailable')
@@ -390,7 +411,7 @@ describe('asking the gateway', () => {
     expect(hit.itemId).toBeNull()
     const location = await searcher.locate(hit)
     expect(location.kind).toBe('item')
-    const item = model.thread('ledger').state.items.find((entry) => location.kind === 'item' && entry.id === location.itemId)
+    const item = model.thread('ledger').state.all.find((entry) => location.kind === 'item' && entry.id === location.itemId)
     expect(item?.content.kind === 'assistant' && item.content.text).toContain('Hetzner')
   })
 })

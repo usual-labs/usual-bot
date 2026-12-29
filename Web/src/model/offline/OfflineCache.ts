@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Stores/OfflineCache.swift.
- *
  * The roster and recent messages from the last connection, so the page shows your chats straight
  * away and while offline. In IndexedDB, one record per gateway, kept across visits and deleted when
  * the gateway signs out or is removed (also when another browser signed it out: `keepOnly`). The
@@ -33,7 +31,6 @@ export class OfflineCache {
 
   private open(): Promise<IDBPDatabase | null> {
     this.database ??= (async () => {
-      if (typeof indexedDB === 'undefined') return null
       try {
         return await openDB(this.name, 1, {
           upgrade(database) {

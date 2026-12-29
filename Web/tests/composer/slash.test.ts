@@ -1,4 +1,3 @@
-/** Port of UsualUITests/SlashMenuTests.swift, with the web's menu rules (src/features/composer/slash.ts). */
 import { describe, expect, it } from 'vitest'
 import { commandSuggestions, complete, type Mention, matchingCommands, menuFor, returnPicks, roomSkillCommands, slashWord } from '@/features/composer/slash'
 import type { SlashCommand } from '@/model/chat/slashCommand'

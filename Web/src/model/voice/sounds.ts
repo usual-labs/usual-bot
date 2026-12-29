@@ -1,6 +1,5 @@
 /**
- * Port of the one-sound-at-a-time rule between UsualUI's `MediaPlayback` and `ReadAloud`: whatever
- * starts making a sound says so here, and everything else that plays stops. A voice memo stops a
+ * Whatever starts making a sound says so here, and everything else that plays stops. A voice memo stops a
  * reading, a reading pauses a voice memo, and a call stops both.
  */
 type Listener = (owner: string) => void

@@ -1,13 +1,11 @@
-/**
- * Port of NewLineTests.swift and ChatThreadTests.swift's unread cases: where the NEW line goes,
- * and what counts as unread when a chat opens.
- */
+/** Where the NEW line goes, and what counts as unread when a chat opens. */
 import { afterEach, describe, expect, it } from 'vitest'
 import { ChatThread, type ThreadContext } from '@/model/chat/ChatThread'
 import { type NewLine, newLineItem, type ReadableItem } from '@/model/chat/readState'
 import { ThreadState } from '@/model/chat/threadState'
-import { eventFrame, type ScriptedGateway, until } from './gateway'
-import { openChat } from './play'
+import type { CachedThread } from '@/model/chat/cachedThread'
+import { chatOn, eventFrame, ScriptedGateway, until } from './gateway'
+import { openChat, readyFrame } from './play'
 
 const items: ReadableItem[] = [
   { id: 0, kind: 'assistant', text: 'Old', date: 900_000 },
@@ -125,6 +123,157 @@ describe('the NEW line', () => {
     thread.isVisible = true
     thread.opened()
     expect(lineItem(thread)).toBe(1)
+  })
+})
+
+describe('leaving a chat', () => {
+  it('clears the line when it’s shown again, unless replies came while it was away', () => {
+    const thread = sample()
+    thread.lastViewed = 1_000_000
+    thread.unreadCount = 2
+    thread.isVisible = true
+    thread.opened()
+    thread.isVisible = false
+    thread.left()
+    thread.isVisible = true
+    thread.opened(true)
+    expect(thread.newLine).toBeNull()
+    expect(thread.openingLine).toBeNull()
+
+    thread.isVisible = false
+    thread.left()
+    thread.lastViewed = 1_250_000
+    thread.unreadCount = 1
+    expect(newLineItem(thread.openingLine!, thread.readableItems())).toBe(3)
+    thread.opened(true)
+    thread.isVisible = true
+    expect(lineItem(thread)).toBe(3)
+  })
+
+  it('keeps the line in a window of its own, and when the window only went behind another', () => {
+    const thread = sample()
+    thread.lastViewed = 1_000_000
+    thread.unreadCount = 2
+    thread.isVisible = true
+    thread.opened()
+    thread.opened(true)
+    expect(lineItem(thread)).toBe(2)
+    // Still on screen elsewhere.
+    thread.left()
+    expect(lineItem(thread)).toBe(2)
+    thread.isVisible = false
+    thread.isVisible = true
+    expect(lineItem(thread)).toBe(2)
+  })
+
+  it('opens at the same place whichever comes first: the view, or the chat being looked at', () => {
+    for (const viewFirst of [true, false]) {
+      const thread = sample()
+      thread.lastViewed = 1_250_000
+      thread.unreadCount = 1
+      if (viewFirst) thread.opened()
+      thread.isVisible = true
+      expect(newLineItem(thread.openingLine!, thread.readableItems())).toBe(3)
+      if (!viewFirst) thread.opened()
+      expect(newLineItem(thread.openingLine!, thread.readableItems())).toBe(3)
+    }
+  })
+
+  it('keeps the line Mark as Unread left', () => {
+    const thread = sample()
+    thread.isVisible = true
+    thread.markUnread(thread.readableItems()[1])
+    thread.isVisible = false
+    thread.isVisible = true
+    thread.opened()
+    thread.isVisible = false
+    thread.left()
+    thread.isVisible = true
+    thread.opened(true)
+    expect(lineItem(thread)).toBe(1)
+  })
+})
+
+describe('a chat that comes on screen before its replies loaded', () => {
+  const gateways: ScriptedGateway[] = []
+  afterEach(() => gateways.splice(0).forEach((gateway) => gateway.stop()))
+
+  const saved = { lastViewed: 1_000_000, unreadCount: 0 } as CachedThread
+  const resumed = (newer: number) => ({
+    session_id: 'local-chat',
+    running: false,
+    display_messages: [
+      { role: 'assistant', text: 'Old', timestamp: 900 },
+      { role: 'user', text: 'Question', timestamp: 950 },
+      ...Array.from({ length: newer }, (_, index) => ({ role: 'assistant', text: `New ${index + 1}`, timestamp: 1_200 + index * 100 }))
+    ]
+  })
+
+  async function waiting(places = true) {
+    const gateway = new ScriptedGateway()
+    gateways.push(gateway)
+    await gateway.connect(readyFrame)
+    const { thread } = chatOn(gateway, 'scribe', {}, saved)
+    thread.placesLineAfterLoad = places
+    const load = async (newer: number) => {
+      const asked = gateway.sent.length
+      thread.open('local-chat')
+      await gateway.answer(asked, 'session.resume', resumed(newer))
+      await until(() => thread.isAttached, 'the chat to attach')
+    }
+    return { thread, load }
+  }
+  const text = (thread: ChatThread) => {
+    const id = lineItem(thread)
+    const content = thread.state.items.find((item) => item.id === id)?.content
+    return content && 'text' in content ? content.text : null
+  }
+
+  it('gets its line from the first load, once', async () => {
+    const { thread, load } = await waiting()
+    thread.isVisible = true
+    expect(thread.newLine).toBeNull()
+    await load(2)
+    expect(text(thread)).toBe('New 1')
+    expect(thread.openingLine).toEqual(thread.newLine)
+    expect(thread.lineLoads).toBe(1)
+    expect(thread.unreadCount).toBe(0)
+  })
+
+  it('gets none after you sent something, left, or where the app doesn’t place one', async () => {
+    const sent = await waiting()
+    sent.thread.isVisible = true
+    sent.thread.send('Anything new?')
+    await sent.load(2)
+    expect(sent.thread.newLine).toBeNull()
+
+    const left = await waiting()
+    left.thread.isVisible = true
+    left.thread.isVisible = false
+    await left.load(2)
+    expect(left.thread.lineLoads).toBe(0)
+
+    const page = await waiting(false)
+    page.thread.isVisible = true
+    await page.load(2)
+    expect(page.thread.newLine).toBeNull()
+    expect(page.thread.lineLoads).toBe(0)
+  })
+
+  it('goes above what came after a read elsewhere', async () => {
+    const { thread, load } = await waiting()
+    thread.isVisible = true
+    thread.adoptRead(1_250_000)
+    await load(2)
+    expect(text(thread)).toBe('New 2')
+  })
+
+  it('places nothing from a later load', async () => {
+    const { thread, load } = await waiting()
+    thread.isVisible = true
+    await load(0)
+    expect(thread.readBeforeLoad).toBeNull()
+    expect(thread.lineLoads).toBe(0)
   })
 })
 

@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/RewindConfirmation.swift's `RewindRequest`: a change that takes messages
- * out of a chat for good, waiting for your yes. An edit of one of your messages, or the last reply
- * asked again. Asked only when more than the last exchange goes, or when the Bot acted in what goes
- * (`needsConfirmation`).
+ * A change that takes messages out of a chat for good, waiting for your yes. An edit of one of your
+ * messages, or the last reply asked again. Asked only when more than the last exchange goes, or when the
+ * Bot acted in what goes (`needsConfirmation`).
  */
 import type { RewindCost } from '@/model/chat/threadEdit'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
@@ -23,17 +22,16 @@ export function rewindTitle({ request, cost }: RewindRequest): string {
 
 /** What goes, that it can't come back, and what a rewind doesn't reach: the Bot's own actions. */
 export function rewindMessage({ request, cost }: RewindRequest, agentName: string): string {
+  const acted = cost.steps > 0
   const lines: string[] = []
-  if (request.kind === 'tryAgain') lines.push(`${agentName}’s reply is removed, and it answers your message again.`)
-  else if (!cost.reachesBack) lines.push(`${agentName}’s reply is removed, and it answers your new message.`)
-  else lines.push(`The chat goes back to this message, and ${agentName} answers your new one. What’s removed can’t be brought back.`)
-  if (cost.fromHermes === 1) lines.push('One of them came from Hermes itself, such as a routine’s result.')
-  else if (cost.fromHermes > 1) lines.push(`${cost.fromHermes} of them came from Hermes itself, such as a routine’s result.`)
-  if (cost.steps > 0) {
-    lines.push(`${agentName} already acted on what’s removed, such as running commands or changing files. That stays done, and it may do it again.`)
-  } else {
-    lines.push(`Anything ${agentName} already did stays done: files it changed, commands it ran, messages it sent.`)
+  if (request.kind === 'edit' && cost.reachesBack) lines.push(acted ? 'The chat goes back to here. This can’t be undone.' : `The chat goes back to here. This can’t be undone, and what ${agentName} already did stays done.`)
+  else {
+    const again = request.kind === 'tryAgain' ? `${agentName} answers your message again.` : `${agentName} answers your new message.`
+    lines.push(acted ? again : `${again} What it already did stays done.`)
   }
+  if (cost.fromHermes === 1) lines.push('One of them is from Hermes, such as a routine’s result.')
+  else if (cost.fromHermes > 1) lines.push(`${cost.fromHermes} of them are from Hermes, such as a routine’s result.`)
+  if (acted) lines.push(`${agentName} already took steps here, such as running commands. That stays done, and it may do it again.`)
   return lines.join('\n\n')
 }
 

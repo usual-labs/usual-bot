@@ -1,7 +1,4 @@
-/**
- * Port of UsualUI/Report/ReportProblem.swift's `ErrorCodeLine` and `ReportProblemButton`: an
- * error's code, with Copy, and Report a Problem, which opens the report with the code filled in.
- */
+/** An error's code, with Copy, and Report a Problem, which opens the report with the code filled in. */
 import { useEffect, useState } from 'react'
 import { reportProblem } from '@/features/report/reportRequests'
 import { cn } from '@/lib/utils'
@@ -34,23 +31,23 @@ export function ErrorCodeLine({ code, className }: { code: ErrorCode; className?
       >
         {copied ? 'Copied' : 'Copy'}
       </button>
-      <button type="button" className={linkButton} aria-description="Opens a report with this code, for you to read before sending" onClick={() => reportProblem(code)}>
-        Report a Problem…
+      <button type="button" className={linkButton} aria-description="Opens a report with this code to read before sending" onClick={() => reportProblem(code)}>
+        Report a Problem
       </button>
     </div>
   )
 }
 
-/** Report a Problem…, for Settings › About. */
+/** Report a Problem, for Settings › About. */
 export function ReportProblemButton() {
   return (
     <button
       type="button"
       onClick={() => reportProblem()}
-      aria-description="Shows everything a report would include, for you to read before sending"
+      aria-description="Shows what a report includes, to read before sending"
       className="flex min-h-11 cursor-pointer items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover:bg-selection focus-visible:bg-selection"
     >
-      Report a Problem…
+      Report a Problem
     </button>
   )
 }

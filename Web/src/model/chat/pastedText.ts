@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/PastedText.swift's `PastedText`.
- *
  * A long paste goes as a text file rather than into the box, where it would bury what you write
  * around it. The Bot still reads all of it: Hermes puts a text file's contents in the message, or
  * for a very long one says where it is to read.
@@ -39,11 +37,16 @@ export function shownFileName(name: string): string {
 
 const two = (value: number) => String(value).padStart(2, '0')
 
-/** The paste as a file to send, named as Hermes's desktop app names one, in local time. */
-export function pastedAttachment(text: string, at = new Date()): Attachment {
+/** What to call a paste's file: as Hermes's desktop app names one, in local time. */
+export function pastedFileName(at = new Date()): string {
   const stamp = `${at.getFullYear()}${two(at.getMonth() + 1)}${two(at.getDate())}-${two(at.getHours())}${two(at.getMinutes())}${two(at.getSeconds())}`
   const tag = uuid().replace(/-/g, '').slice(0, 4).toLowerCase()
-  return { id: uuid(), name: `pasted_content_${stamp}_${tag}.txt`, data: new Blob([text], { type: 'text/plain' }) }
+  return `pasted_content_${stamp}_${tag}.txt`
+}
+
+/** The paste as a file to send. */
+export function pastedAttachment(text: string, at = new Date()): Attachment {
+  return { id: uuid(), name: pastedFileName(at), data: new Blob([text], { type: 'text/plain' }) }
 }
 
 /** `message` with pastes back in it as text, after what you wrote, for when they can't go as files now. */

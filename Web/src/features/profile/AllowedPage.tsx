@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Profile/AllowedView.swift: what a Bot may do without asking. What you allowed in its
- * chat, and its Always-allow rules, which you can remove. The Mac's chat menu and the line above the
- * message box open it in a sheet; here they open this page of the Bot's profile.
+ * What a Bot may do without asking. What you allowed in its chat, and its Always-allow rules, which you can
+ * remove. The Mac's chat menu and the line above the message box open it in a sheet; here they open this
+ * page of the Bot's profile.
  *
  * Registered as the profile's Allowed page, after Vault, as the Mac lists it.
  */
@@ -46,13 +46,13 @@ export function AllowedPage({ gateway, contact }: ProfilePageProps) {
       {thread && (
         <ProfileSection
           title="In This Chat"
-          footer="Hermes keeps these until the chat starts over or the gateway restarts, and can’t turn one off sooner. To take them back now, start a fresh chat: it begins with none."
+          footer="These last until the gateway restarts or the chat is summarised."
         >
-          {thread.allowedInChat.length === 0 && <ProfileNote>Nothing yet. Choosing Allow in this chat on a card adds the command here.</ProfileNote>}
+          {thread.allowedInChat.length === 0 && <ProfileNote>None yet. Allow in This Chat on a card adds one here.</ProfileNote>}
           {thread.allowedInChat.map((command) => (
             <div key={command} className="flex flex-col gap-0.5 px-3.5 py-2.5">
               <span className="line-clamp-2 font-mono text-[13.5px] break-all text-ink">{command}</span>
-              <span className="text-[12.5px] text-secondary-ink">And commands like it, until this chat starts over</span>
+              <span className="text-[12.5px] text-secondary-ink">And commands like it</span>
             </div>
           ))}
           {thread.allowedInChat.length > 0 && thread.hidesAllowedLine && (
@@ -66,23 +66,23 @@ export function AllowedPage({ gateway, contact }: ProfilePageProps) {
       )}
       <ProfileSection
         title="Always Allowed"
-        footer={`${agentName} runs these without asking, in every chat, room and routine. Hermes saves one when you choose Always allow on a card. Removing one makes ${agentName} ask again; it never allows anything new.`}
+        footer={`${agentName} runs these without asking, in every chat, room and routine. Remove one to make it ask again.`}
       >
         {list.phase === 'loading' && <ProfileLoading label="Loading the rules" />}
         {list.phase === 'failed' && (
           <>
             <ProfileFailure message={list.failure ?? ''} retry={() => list.refresh()} />
-            <ProfileNote>They’re in command_allowlist in {agentName}’s config.yaml on the gateway, where Hermes saves them.</ProfileNote>
+            <ProfileNote>Hermes keeps them in command_allowlist in {agentName}’s config.yaml.</ProfileNote>
           </>
         )}
         {list.phase === 'ready' && (
           <>
             {list.isOldFormat ? (
               <ProfileNote>
-                {agentName} has rules saved in an older form this page can’t read. Hermes still uses them. See command_allowlist in {agentName}’s config.yaml on the gateway.
+                These rules are in an older form. Hermes still uses them: see command_allowlist in config.yaml.
               </ProfileNote>
             ) : (
-              list.rules.length === 0 && <ProfileNote>None. Choosing Always allow on a card adds a rule here.</ProfileNote>
+              list.rules.length === 0 && <ProfileNote>None. Always Allow on a card adds one here.</ProfileNote>
             )}
             {list.rules.map((rule) => (
               <div key={rule} className="flex items-baseline gap-3 px-3.5 py-2.5">

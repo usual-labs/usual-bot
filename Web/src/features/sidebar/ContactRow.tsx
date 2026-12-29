@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Contacts/ContactRow.swift.
- *
  * One sidebar row: avatar, name, preview and an unread count, with a dot on the avatar while the Bot
  * works or needs you. As in Grok, the phone's list says when each chat was last active and the
  * Mac's sidebar doesn't. In the narrow window's rail it's the avatar alone with the count as a
@@ -16,7 +14,6 @@ import { AvatarBadge, ContactIndicator } from '@/components/avatar/Badges'
 import type { MenuEntry } from '@/components/menu'
 import { MutedMark } from '@/features/notifications/ChatAlertsControls'
 import { ChatContextMenu, MoreButton, ShortcutHint } from '@/features/sidebar/ChatMenu'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { previewText, rowSpeech, stamp } from '@/features/sidebar/speech'
 import { SwipeRow, type Swipes } from '@/features/sidebar/SwipeRow'
 import type { Contact } from '@/model/contact'
@@ -70,8 +67,7 @@ export function ContactRow(props: RowProps) {
   const drag = useDraggable({ id: contact.id, disabled: !draggable })
   const drop = useDroppable({ id: `pin:${contact.id}`, disabled: !pinTarget })
   const phone = layout === 'phone'
-  const { advancedView } = useChatPreferences()
-  const preview = previewText(contact, advancedView)
+  const preview = previewText(contact)
   const when = phone && contact.lastActive !== undefined ? stamp(contact.lastActive) : null
   const press = pressHandlers(onOpen)
   const alerts = useChatAlertsWords(gateway, contact)
@@ -86,8 +82,7 @@ export function ContactRow(props: RowProps) {
             type="button"
             data-contact-id={contact.id}
             aria-current={selected ? 'page' : undefined}
-            aria-label={rowSpeech(contact, '', null)}
-            title={contact.name}
+            aria-label={rowSpeech(contact, preview, null, alerts)}
             {...drag.listeners}
             onPointerDown={(event) => {
               drag.listeners?.onPointerDown?.(event)

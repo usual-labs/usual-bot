@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Vault/VaultList.swift: one Bot's credential vault on the gateway, what's saved
- * as metadata, and its password managers. Every call names the profile: without it the gateway
- * would use its launch profile. Never kept in the offline copy: this stays in memory, and the
- * gateway never sends a secret back.
+ * One Bot's credential vault on the gateway, what's saved as metadata, and its password managers. Every
+ * call names the profile: without it the gateway would use its launch profile. Never kept in the offline
+ * copy: this stays in memory, and the gateway never sends a secret back.
  */
 import { describeError, errorWords } from '@/gateway/errors'
 import { field } from '@/gateway/json'
@@ -239,6 +238,6 @@ export class VaultList extends Observable {
 
 /** An error in words for the page, with no secret in it. */
 function message(error: unknown, secrets: readonly string[] = []): string {
-  if ((error as { code?: unknown } | null)?.code === -32601) return 'This gateway’s Hermes has no credential vault. Update Hermes on it.'
+  if ((error as { code?: unknown } | null)?.code === -32601) return 'Update Hermes to use the vault.'
   return scrub(describeError(error), secrets)
 }

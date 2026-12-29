@@ -1,4 +1,3 @@
-/** Port of HermesKit/Routines/RoutineSchedule.swift. */
 import { clockName, type RoutineClock } from '@/model/routines/clock'
 
 /** Routine schedules in plain words, and the common ones as choices that write a cron expression. */
@@ -47,7 +46,7 @@ export function presetTitle(preset: SchedulePreset): string {
     case 'interval':
       return 'Interval'
     case 'once':
-      return 'Once, in…'
+      return 'Once'
     case 'custom':
       return 'Custom'
   }
@@ -163,7 +162,8 @@ export function plainWords(schedule: string, locale?: string, clock?: RoutineClo
   const text = schedule.trim()
   const every = spanMinutes(text, 'every')
   if (every !== null) return interval(every)
-  const delay = spanMinutes(text, 'in')
+  // The gateway writes "once in 3h" once, when the routine is made, and never updates it.
+  const delay = spanMinutes(text.replace(/^once\s+/i, ''), 'in')
   if (delay !== null) return `Once, in ${delayWords(delay)}`
   const cron = parseCron(text)
   const words = cron ? cronWords(cron, locale, clock ?? null) : null
@@ -189,7 +189,7 @@ function interval(minutes: number): string {
   return minutes === 1 ? 'Every minute' : `Every ${minutes} minutes`
 }
 
-/** A time of day as this browser writes it, "9:00 AM" or "09:00". */
+/** A time of day as this app writes it, "9:00 AM" or "09:00". */
 export function timeOfDay(hour: number, minute: number, locale?: string): string {
   return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(Date.UTC(2000, 0, 1, hour, minute))
 }

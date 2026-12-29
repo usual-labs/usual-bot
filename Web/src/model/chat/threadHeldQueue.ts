@@ -1,10 +1,9 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Queue.swift's queue held on Stop (Hermes 1.0) and
- * ChatThread.swift's `stopFailure`. A mixin of `ChatThread`.
+ * A mixin of `ChatThread`.
  *
  * A gateway that can hold its own queue says so by putting `queue_held` in its lists of what waits
  * (`adoptQueueHold`); only then does Stop ask it to (`hold_queue`), so an older Hermes keeps the old
- * way: the queued messages come back and wait in this browser (`holdQueue`). Held on the gateway,
+ * way: the queued messages come back and wait in this app (`holdQueue`). Held on the gateway,
  * they go once you resume them, or behind them once you send another message. Helpers and
  * background commands carry on either way: Stop ends only the reply.
  */
@@ -35,6 +34,7 @@ export class ThreadHeldQueue {
 
   /** A message you send while the gateway holds the queue: it lets the held ones go, and they go first, so it waits behind them in the queue instead of showing as sent. */
   sendBehindHeld(this: ChatThread, text: string) {
+    this.noteSent()
     this.gatewayHoldsQueue = false
     this.enqueueItem(queuedMessage(uuid(), text))
     if (this.isDemo) this.startNextDemoQueued()
@@ -50,7 +50,7 @@ export class ThreadHeldQueue {
     this.update()
     link.request('prompt.resume_queue', { session_id: sessionId }).catch((error: unknown) => {
       this.gatewayHoldsQueue = true
-      this.notice(`Couldn’t send the held messages: ${describeError(error)}`)
+      this.notice(`Couldn’t send the queued messages: ${describeError(error)}`)
     })
   }
 

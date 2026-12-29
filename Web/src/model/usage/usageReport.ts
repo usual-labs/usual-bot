@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Usage/UsageReport.swift.
- *
  * One Bot's token use over a period, from the gateway's `GET /api/analytics/usage`. Hermes counts
  * the Bot's own model per session (`daily`, `totals`) and the side models it calls on the side
  * (shortening chats, naming them, reading images…) only in `by_task`, so the two add up without
@@ -28,7 +26,7 @@ export const addTokens = (a: Tokens, b: Tokens): Tokens => ({
 })
 
 export interface UsageDay {
-  /** The start of the day in this browser's time zone, in ms. */
+  /** The start of the day in this app's time zone, in ms. */
   date: number
   tokens: Tokens
 }

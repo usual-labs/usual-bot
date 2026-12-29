@@ -1,9 +1,8 @@
 /**
- * Port of HermesKit/Setup/ModelSetup.swift and ModelSetup+Free.swift: what powers Hermes, the
- * default model, the provider accounts it's signed in to, the API keys it holds and your own
- * endpoints. Read and changed through the Webapp's own routes, the ones the official app's Models
- * and Keys settings use (`hermes_cli/web_routers/models.py`, `oauth.py`, `config_env.py`). Every
- * route is the gateway's main profile, the one the Webapp runs as.
+ * What powers Hermes, the default model, the provider accounts it's signed in to, the API keys it holds and
+ * your own endpoints. Read and changed through the Webapp's own routes, the ones the official app's Models
+ * and Keys settings use (`hermes_cli/web_routers/models.py`, `oauth.py`, `config_env.py`). Every route is
+ * the gateway's main profile, the one the Webapp runs as.
  *
  * A saved key is never read back: `/api/env` gives only whether each is set (its preview isn't even
  * decoded), and `/api/env/reveal` isn't used. Signing in and saving keys are in `modelSetupChanges.ts`.

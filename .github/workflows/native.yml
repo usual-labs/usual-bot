@@ -1,0 +1,60 @@
+name: Native
+
+# What only a Mac can check, after the merge and only when something native changed: the Mac app's Swift, and
+# both apps built, unsigned. Never on a pull request, and nothing waits for it: GitHub's Macs are scarce
+# and sometimes never start. When none came, run it again, or `scripts/check.sh mac` and `apps` on a Mac.
+#
+# The runner has the Xcode in .xcode-version, which scripts/xcode.sh selects. Change the image here when
+# that Xcode moves to another one.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Desktop/helper/**
+      - Desktop/extensions/**
+      - Desktop/scripts/**
+      - Desktop/package.json
+      - Desktop/pnpm-lock.yaml
+      - Mobile/modules/**
+      - Mobile/native/**
+      - Mobile/plugins/**
+      - Mobile/app.json
+      - Mobile/app.config.js
+      - Mobile/package.json
+      - Mobile/pnpm-lock.yaml
+      - Mobile/scripts/tailscale.mjs
+      - .xcode-version
+      - scripts/check.sh
+      - scripts/xcode.sh
+      - .github/workflows/native.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read # check out the source
+
+# One Mac at a time. The newest waits, with everything the ones it replaced changed.
+concurrency:
+  group: native
+  cancel-in-progress: false
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: 0 # pnpm, at the version each package.json names
+
+jobs:
+  native:
+    name: Swift, and both apps built
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: corepack enable && (cd Desktop && pnpm install --frozen-lockfile)
+      - name: The Mac app's Swift
+        run: scripts/check.sh mac
+      - name: Both apps
+        run: scripts/check.sh apps

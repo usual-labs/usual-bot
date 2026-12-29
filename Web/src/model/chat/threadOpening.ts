@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Chat/ChatThread.swift's attaching: `open`, `rejoin`, `attach`, `adoptOpenState`,
- * `openFailed`, `replaceTranscript`, `release` and `detach`. A mixin of `ChatThread`.
+ * `open`, `rejoin`, `attach`, `adoptOpenState`, `openFailed`, `replaceTranscript`, `release` and `detach`.
+ * A mixin of `ChatThread`.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { reconnectBackoffDelayMs } from '@vendor/hermes/reconnect-backoff'
@@ -16,6 +16,7 @@ import { beginReplay, carriedReplyTimes, endReplay } from '@/model/chat/replyTim
 import { keepLiveDetails } from '@/model/chat/threadKept'
 import { ThreadState } from '@/model/chat/threadState'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
+import { watch } from '@/model/watch/watch'
 
 const present = <T>(value: T | null): value is T => value !== null
 
@@ -67,8 +68,6 @@ export class ThreadOpening {
     void (async () => {
       let reopen = false
       try {
-        if (this.released) await this.released
-        this.released = null
         if (!current()) return
         const profile = this.context.profile()
         // Anything wrong catching up, the full load below is what the chat did before.
@@ -138,26 +137,33 @@ export class ThreadOpening {
     // Replayed all at once, missed events would time the running reply wrong.
     beginReplay(this.state, missed.length > 0)
     for (const event of [...missed, ...this.context.earlyEvents(opened.sessionId)]) {
+      // An event in what was missed let go of the session (a replay gap): the rest isn't this chat's any more.
+      if (this.sessionId !== opened.sessionId) break
       if ((event.seq ?? 0) > this.lastSeq) this.apply(event)
     }
     endReplay(this.state)
-    if (this.isVisible) this.markViewed()
+    if (this.sessionId !== opened.sessionId) return false
     // The replay should have ended a reply that ended while away. If the chat still thinks it runs,
-    // its copy is wrong somewhere: loading it in full is right.
-    if (this.state.isRunning && !opened.running && this.sessionId === opened.sessionId) {
-      console.error('[usual-bot] A chat caught up still running; loading it in full')
+    // its copy is wrong somewhere: loading it in full is right. So it is when the opening's read time
+    // came from a read elsewhere since the drop (`opensOnReplayedDates`).
+    const stillRunning = this.state.isRunning && !opened.running
+    if (stillRunning || this.opensOnReplayedDates(missed)) {
+      watch('chat.reload_full', { why: stillRunning ? 'still_running' : 'read_elsewhere' })
+      if (this.isVisible) this.markViewed()
       this.forcesFullOpen = true
       this.detach()
       return false
     }
+    this.placeLineAfterLoad('catch_up')
+    if (this.isVisible) this.markViewed()
     this.forcesFullOpen = false
+    // What was written meanwhile goes before this chat's own questions: the gateway answers in order.
+    this.flushOutbox()
     this.recoverMissed(true, true)
     this.checkProcesses()
     this.checkHelpers()
     this.checkBranchesOnAttach()
     this.update()
-    // Once the attach is done and the chat ready: what was written meanwhile goes.
-    queueMicrotask(() => this.flushOutbox())
     return true
   }
 
@@ -205,16 +211,20 @@ export class ThreadOpening {
     const earlier = this.state
     const loaded = ThreadState.fromHistory(opened.history, opened.running, opened.inflight, this.backgroundResults, opened.todoState)
     keepLiveDetails(loaded, earlier)
+    loaded.keepReplySoFar(earlier)
     loaded.replyTimes = carriedReplyTimes(earlier, loaded.items, loaded.replyTimes)
     this.state = loaded
     this.transcriptLoad += 1
-    this.banner = opened.historyOmitted ? 'Earlier messages are too long to load here.' : null
     this.historyOmitted = opened.historyOmitted
     this.hasFullHistory = !opened.historyOmitted
+    this.restartEarlier(opened.history, opened.hasEarlier ?? null)
+    this.banner = opened.historyOmitted && !this.hasEarlier ? 'Earlier messages are too long to load here.' : null
+    const load = this.forcesFullOpen ? 'reload' : 'attach'
     this.forcesFullOpen = false
     this.loadingSince = null
     this.openFailures = 0
     this.adoptOpenState(opened)
+    this.placeLineAfterLoad(load)
     if (this.isVisible) {
       this.markViewed()
     } else if (this.lastViewed !== null) {
@@ -226,7 +236,7 @@ export class ThreadOpening {
       // didn't answer counts, without an alert: routines stay quiet.
       if (this.unreadCount > unreadBefore && !opened.running && fresh[fresh.length - 1]?.role === 'assistant') this.announceReply(fresh)
     } else {
-      // First time this browser sees the chat: nothing is new here yet. Nobody looked at it, so the
+      // First time this app sees the chat: nothing is new here yet. Nobody looked at it, so the
       // gateway isn't told it was read: that would clear it on your other devices.
       this.lastViewed = Date.now()
       this.unreadCount = 0
@@ -241,13 +251,13 @@ export class ThreadOpening {
       for (const event of early) if ((event.seq ?? 0) > opened.lastSequence) this.apply(event)
       endReplay(this.state)
     }
+    // What was written meanwhile goes before this chat's own questions: the gateway answers in order.
+    this.flushOutbox()
     this.recoverMissed(rejoined)
     this.checkProcesses()
     this.checkHelpers()
     this.checkBranchesOnAttach()
     this.update()
-    // Once the attach is done and the chat ready: what was written meanwhile goes.
-    queueMicrotask(() => this.flushOutbox())
   }
 
   /** Shows the gateway's copy of the transcript in place of the one on screen. */
@@ -258,6 +268,7 @@ export class ThreadOpening {
     loaded.replyTimes = carriedReplyTimes(earlier, loaded.items, loaded.replyTimes)
     this.state = loaded
     this.transcriptLoad += 1
+    this.restartEarlier(history)
     this.update()
   }
 

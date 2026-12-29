@@ -1,10 +1,9 @@
 /**
- * Port of the picture half of UsualUI/QuickMessage/ScreenContext.swift, for a browser: ask about
- * what's on your screen. The Mac's ⌥Space panel takes the front window or an area you drag out; a
- * page can only ask the browser to share a screen, window or tab (`getDisplayMedia`), where the
- * browser lets it (not on phones). One frame is kept as a picture for the next message, and the
- * sharing stops at once. Nothing is taken until you pick in the browser's own chooser. The Mac's
- * Selected Text has no browser equivalent: a page can't read another app's selection.
+ * Ask about what's on your screen. The Mac's ⌥Space panel takes the front window or an area you drag out; a
+ * page can only ask the browser to share a screen, window or tab (`getDisplayMedia`), where the browser
+ * lets it (not on phones). One frame is kept as a picture for the next message, and the sharing stops at
+ * once. Nothing is taken until you pick in the browser's own chooser. The Mac's Selected Text has no
+ * browser equivalent: a page can't read another app's selection.
  */
 import { toast } from 'sonner'
 import { uuid } from '@/gateway/json'
@@ -13,7 +12,7 @@ import type { Attachment } from '@/model/chat/attachment'
 /** The longest side of the picture: enough to read a screen, and well under the gateway's 25 MB. */
 const maxPixels = 2560
 
-/** Whether this browser can share the screen with a page. */
+/** Whether this app can share the screen with a page. */
 export function canSnapshotScreen(): boolean {
   return typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getDisplayMedia === 'function'
 }
@@ -36,7 +35,7 @@ export async function snapshotScreen(taken: readonly string[]): Promise<Attachme
   } catch (error) {
     const name = (error as { name?: string } | null)?.name
     if (name === 'NotAllowedError' || name === 'AbortError') return null
-    throw new ScreenSnapshotProblem(`The browser didn’t share the screen: ${(error as Error)?.message ?? String(error)}`)
+    throw new ScreenSnapshotProblem(`macOS didn’t share the screen: ${(error as Error)?.message ?? String(error)}`)
   }
   try {
     const track = stream.getVideoTracks()[0]

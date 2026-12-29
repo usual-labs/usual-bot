@@ -1,7 +1,4 @@
 /**
- * Port of HermesKit/Transport/JSONRPCChannel+Canonical.swift, and the canonical parts of
- * JSONRPCChannel.swift (`handle`, `respond`, `decline`).
- *
  * The gateway's own listener speaks the canonical session protocol; the app speaks the legacy one.
  * Each legacy call becomes what the canonical gateway takes, and its result the legacy shape. Calls
  * with nothing to translate go as they are, with their session's `profile`. One per socket: the
@@ -97,13 +94,13 @@ export function describeRefusal(reason: string, detail?: string): string {
     case 'launch_credentials_unavailable':
       return 'Hermes has no working sign-in for that model’s provider.'
     case 'runtime_coordination_required':
-      return 'The gateway can’t run rooms right now. Restart Hermes and try again.'
+      return 'Hermes can’t run rooms right now. Restart it and try again.'
     case 'unsupported_command':
       return detail ?? 'Hermes doesn’t run that command here.'
     case 'export_too_large':
       return 'This chat is too long for Hermes to export.'
     case 'invalid_params':
-      return detail !== undefined ? `Hermes didn’t accept the request: ${detail}` : 'Hermes didn’t accept the request. Updating Usual Bot or Hermes may fix it.'
+      return detail !== undefined ? `Hermes didn’t accept the request: ${detail}` : 'Hermes didn’t accept the request. Try updating Usual Bot or Hermes.'
     default:
       return detail ?? `Hermes refused: ${reason.replaceAll('_', ' ')}.`
   }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Port of HermesKitTests/GatewaySwitchingTests.swift: two gateways, one in use. */
+/** Two gateways, one in use. */
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppInfo, GatewaySummary } from '@shared/api'
@@ -13,7 +13,7 @@ const work: GatewaySummary = { id: 'work', name: 'Work', address: 'https://herme
 const home: GatewaySummary = { id: 'home', name: 'Home', address: 'https://home.example.com', signedIn: true }
 
 function info(gateways: GatewaySummary[]): AppInfo {
-  return { build: { version: '1.0', build: 0, commit: 'test' }, demo: false, gateways, allowedGateways: [] }
+  return { build: { version: '1.0', build: 0, commit: 'test' }, demo: false, gateways }
 }
 
 function setUp(gateways: GatewaySummary[] = [work, home]) {

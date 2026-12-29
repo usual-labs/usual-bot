@@ -1,6 +1,5 @@
 /**
- * Port of RoutineWeekView in UsualUI/Routines/AllRoutinesView.swift: the coming seven days, each
- * with the routines that run on it and when, every Bot's merged in time order.
+ * The coming seven days, each with the routines that run on it and when, every Bot's merged in time order.
  */
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { groupWeek, type GroupWeekEntry, type RoutineGroup } from '@/model/routines/groups'
@@ -19,7 +18,7 @@ export function RoutineWeekView({ groups, open, now = Date.now() }: { groups: Ro
           ))}
         </ProfileSection>
       ))}
-      <p className="px-1 text-[12.5px] text-secondary-ink">Paused routines aren’t shown. Times are this browser’s.</p>
+      <p className="px-1 text-[12.5px] text-secondary-ink">Paused routines aren’t shown. Times are this Mac’s.</p>
     </>
   )
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { BotScreen, parseDisplayStatus, viewerHash } from '@/model/screen/botScreen'
 import { BotBrowser, isFeedText, pictureQuery } from '@/model/screen/botBrowser'
-import { isUnencrypted } from '@/model/screen/mediaHub'
+import { isUnencrypted } from '@/model/gateway/unencrypted'
 import { relayPath } from '@/model/screen/socket'
+import { otherPages } from '@/model/gateway/otherPages'
 import { FakeRPC, fakeHTTP } from './fakes'
 import { socketFactory } from './fakeSocket'
 
@@ -107,6 +108,29 @@ describe('BotScreen', () => {
     expect(releases[1]).toMatchObject({ force: true, profile: 'atlas' })
     expect(screen.control).toBe('agent')
     expect(screen.problem).toBeNull()
+  })
+
+  it('hands back what another window of yours has, and nobody else’s', async () => {
+    let hear: (message: unknown) => void = () => undefined
+    otherPages.start(false, { say: () => undefined, onHeard: (handler) => (hear = handler), close: () => undefined })
+    hear({ from: 'the computer’s window', is: 'here', isOwn: true, isFront: true, reading: null, usedAt: Date.now(), viewers: ['mine'] })
+    const { screen, link } = makeScreen()
+    await screen.refresh()
+    const held = (viewer_hash: string, epoch: number) => screen.apply({ type: 'display.lease', payload: { profile_key: 'pk-atlas', lease: { holder: 'human', viewer_hash, epoch } } } as never)
+    link.answers['display.lease.release'] = (params) => {
+      if (!params.force) throw new Error('unknown viewer')
+      return { lease: { holder: 'agent', epoch: 9 } }
+    }
+    held('someone', 2)
+    expect(screen.isYours).toBe(false)
+    await screen.handBack()
+    expect(screen.control).toBe('someoneElse')
+    held('mine', 3)
+    // Yours, but this page’s own keys don’t go to it.
+    expect([screen.isYours, screen.control]).toEqual([true, 'someoneElse'])
+    await screen.handBack()
+    expect(screen.control).toBe('agent')
+    otherPages.stop()
   })
 
   it('watches again when someone else takes control, and says so', async () => {

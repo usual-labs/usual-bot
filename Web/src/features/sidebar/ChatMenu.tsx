@@ -52,7 +52,7 @@ export function MoreButton({ label, entries, className }: { label: string; entri
   )
 }
 
-/** "⌥3" on a chat while ⌥ is held: the key that opens it (`ShortcutHint` in ChatShortcuts.swift). */
+/** "⌥3" on a chat while ⌥ is held: the key that opens it. */
 export function ShortcutHint({ number, label, className }: { number: number; label: string; className?: string }) {
   return (
     <span

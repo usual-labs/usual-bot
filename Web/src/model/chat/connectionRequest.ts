@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Chat/ConnectionRequest.swift, and `ConnectionCard` from
- * ChatThread+Connections.swift. The apps themselves (`ConnectionTarget`) are shared with the Apps
- * page (`model/apps/connectionTarget.ts`).
+ * The apps themselves (`ConnectionTarget`) are shared with the Apps page
+ * (`model/apps/connectionTarget.ts`).
  *
  * The Bot asked to connect apps (Hermes's `manage_connections`): hosted connectors such as Gmail,
  * which sign in through the Nous Portal, or MCP servers on the gateway. Hermes keeps one of these
@@ -78,7 +77,7 @@ export interface ConnectionRequest {
   ending: ConnectionEnding | null
 }
 
-/** A connection request on screen, and what this browser is doing about it. */
+/** A connection request on screen, and what this app is doing about it. */
 export interface ConnectionCard {
   request: ConnectionRequest
   /** Apps whose sign-in page was opened here: their card waits for you to finish there. */
@@ -185,7 +184,7 @@ export function endNotices(request: ConnectionRequest): string[] {
   const connected = names(['connected'])
   if (connected !== '') lines.push(`You connected ${connected}`)
   const skipped = names(['skipped'])
-  if (skipped !== '') lines.push(`You chose Not now for ${skipped}`)
+  if (skipped !== '') lines.push(`You chose Not Now for ${skipped}`)
   const left = names(['not_connected', 'pending', 'initiated', 'failed', 'expired'])
   if (left !== '') {
     if (request.ending === 'deadline') lines.push(`Nobody finished connecting ${left} in time.`)

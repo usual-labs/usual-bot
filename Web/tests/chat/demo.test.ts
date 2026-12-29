@@ -1,7 +1,4 @@
-/**
- * Port of QueueTests.swift's, GoalTests.swift's and DemoTests.swift's demo cases: the demo's chats
- * and room show full conversations, and answer, queue and run a goal without a gateway.
- */
+/** The demo's chats and room show full conversations, and answer, queue and run a goal without a gateway. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeDemoGateway } from '@/demo'
 import { goalStopReason, makeGoal } from '@/model/chat/goal'

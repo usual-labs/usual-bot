@@ -1,4 +1,4 @@
-/** Port of HermesKitTests/DemoTests.swift: the demo's two made-up gateways, without a gateway. */
+/** The demo's two made-up gateways, without a gateway. */
 import { describe, expect, it } from 'vitest'
 import type { AppInfo } from '@shared/api'
 import { createDemoApp, makeDemoGateway } from '@/demo'
@@ -6,7 +6,7 @@ import { registerDemo } from '@/demo/registry'
 import { alertsOf } from '@/model/notifications/alertRules'
 import { pinnedBlockId, unassignedBlockId } from '@/model/sidebar/blocks'
 
-const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [], allowedGateways: [] }
+const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [] }
 
 function started() {
   const app = createDemoApp(info, new URLSearchParams())
@@ -30,7 +30,6 @@ describe('the demo', () => {
     expect(blocks.map((block) => block.contacts.map((contact) => contact.id))).toEqual([['atlas', 'scribe'], ['forge'], ['ops', 'ledger'], ['room:launch', 'scout']])
     const tutor = work.sidebarContacts.find((contact) => contact.id === 'tutor')!
     expect(tutor.snoozedUntil).toBeGreaterThan(Date.now())
-    expect(tutor.pausedSince).toBeLessThan(Date.now())
     expect(alertsOf(work).alerts('atlas').muted).toBe(true)
     expect(alertsOf(work).allows('ledger', true)).toBe(false)
     expect(work.room('room:launch')?.members.map((member) => member.profile)).toEqual(['forge', 'atlas', 'scribe'])

@@ -1,14 +1,14 @@
 /**
- * Port of UsualUI/Contacts/SidebarSwipes.swift: a phone row's swipe actions, the same choices as its
- * menu. Read or Unread from the leading edge, which a full swipe does at once; Hide, Snooze (or
- * Bring Back) and Pin from the trailing one, which never takes a full swipe. Hide asks nothing, as
- * in the menu, and Settings › General lists the Bot to show again. Touch only: a mouse or a screen
- * reader has the same choices in the row's menu.
+ * A phone row's swipe actions, the same choices as its menu. Read or Unread from the leading edge, which a
+ * full swipe does at once; Hide, Snooze (or Bring Back) and Pin from the trailing one, which never takes a
+ * full swipe. Hide asks nothing, as in the menu, and Settings › General lists the Bot to show again. Touch
+ * only: a mouse or a screen reader has the same choices in the row's menu.
  */
 import type { LucideIcon } from 'lucide-react'
 import { EyeOff, Mail, MailOpen, Moon, Pin, PinOff, Sunrise } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
+import { useDismissal } from '@/components/dismissal'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import type { ShellUI } from '@/features/shell/ShellContext'
@@ -85,12 +85,13 @@ export function rowSwipes(gateway: GatewayModel, contact: Contact, shell: Pick<S
 
 /** Snooze's lengths, asked for after a swipe (`snoozeDialog`). */
 function SnoozeDialog({ gateway, contact, close }: { gateway: GatewayModel; contact: Contact; close: () => void }) {
+  const { dismiss, dialog, content } = useDismissal(close)
   return (
-    <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent className="bg-floating shadow-float sm:max-w-sm">
+    <Dialog {...dialog}>
+      <DialogContent {...content} className="bg-floating shadow-float sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>Snooze {contact.name}</DialogTitle>
-          <DialogDescription>It leaves the list until then, or until it needs you. Snoozes stay in this browser.</DialogDescription>
+          <DialogDescription>It leaves the list until then, or until it needs you. Snoozes stay on this Mac.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2">
           {snoozeLengths.map((length) => (
@@ -100,7 +101,7 @@ function SnoozeDialog({ gateway, contact, close }: { gateway: GatewayModel; cont
               onClick={() => {
                 snoozesOf(gateway).snooze(contact.id, length)
                 announce(`${contact.name} snoozed ${snoozedUntilWords(snoozeEnd(length, Date.now()))}`)
-                close()
+                dismiss()
               }}
             >
               {snoozeChoice(length)}

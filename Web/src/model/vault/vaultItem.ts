@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Vault/VaultItem.swift: one saved item as the gateway lists it (metadata only),
- * where logins can come from, and a new item on its way to `vault.add`.
+ * One saved item as the gateway lists it (metadata only), where logins can come from, and a new item on its
+ * way to `vault.add`.
  */
 import { bool, field, rows, str } from '@/gateway/json'
 

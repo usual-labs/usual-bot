@@ -1,7 +1,4 @@
 /**
- * Port of UsualUI/Thread/Markdown.swift's `MarkdownBlock.parse` and `filePaths`, and
- * LineBreaks.swift's `keepingLineBreaks`.
- *
  * A reply splits into Markdown and what isn't Markdown: `MEDIA:` lines (Hermes's line-level file
  * delivery), `::preview` widgets, and lines that are only a file's path. The Markdown between them
  * goes to Streamdown whole; the Mac's own parser splits it further, which Streamdown does itself.
@@ -29,6 +26,17 @@ function mediaPath(value: string): string | null {
   const first = path[0]
   if (first && '`"\''.includes(first) && path.length > 1 && path.endsWith(first)) path = path.slice(1, -1)
   return path === '' ? null : path
+}
+
+/** A picture on the gateway a line's Markdown shows, and nothing else on it: `![Chart](/tmp/chart.png)`. */
+function shownPicture(line: string): string | null {
+  const path = /^!\[[^\]]*\]\((\/[^)\s]+)\)$/.exec(line)?.[1]
+  if (!path) return null
+  try {
+    return decodeURI(path)
+  } catch {
+    return path
+  }
 }
 
 // A chat's views render again on every change to it: parsing every message each time made long chats slow.
@@ -72,6 +80,9 @@ export function parseBlocks(raw: string): MessageBlock[] {
     } else if (media) {
       flush()
       blocks.push({ kind: 'media', path: media, voice })
+    } else if (!inFence && shownPicture(trimmed)) {
+      flush()
+      blocks.push({ kind: 'media', path: shownPicture(trimmed)!, voice: false })
     } else if (bare && sameList(filePaths(bare), [bare])) {
       // A line that's only the path to an image or a document: agents outside the desktop app name
       // the files they make that way.

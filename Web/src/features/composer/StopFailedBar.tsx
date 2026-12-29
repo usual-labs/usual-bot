@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/StopFailedBar.swift.
- *
  * Stop didn't reach Hermes, so the reply runs on. Retry asks again; the bar goes once the reply
  * ends, however it ends.
  */
@@ -18,7 +16,7 @@ export function StopFailedBar({ thread }: { thread: ChatThread }) {
         disabled={!thread.canSend}
         onClick={() => thread.stop()}
         aria-label="Retry Stop"
-        aria-description="Asks Hermes again to stop the reply"
+        aria-description="Tries to stop the reply again"
         className="shrink-0 cursor-pointer rounded-md px-1 text-[12.5px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 disabled:no-underline"
       >
         Retry

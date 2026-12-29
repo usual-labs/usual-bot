@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Stores/Demo+BringOver.swift: Bring Over in the demo. Two Grok Bot exports,
- * Scout's and Penny's, already added. Sending them plays the main Bot running the importer, then
- * Scout and Penny join with their routines paused. Only Home has a main Bot (`default`); Work shows
- * it missing.
+ * Bring Over in the demo. Two Grok Bot exports, Scout's and Penny's, already added. Sending them plays the
+ * main Bot running the importer, then Scout and Penny join with their routines paused. Only Home has a main
+ * Bot (`default`); Work shows it missing.
  */
 import { DemoRoutines } from '@/demo/profileRoutines'
 import { registerDemo } from '@/demo/registry'

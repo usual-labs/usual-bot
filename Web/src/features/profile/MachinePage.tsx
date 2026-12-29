@@ -1,7 +1,4 @@
-/**
- * Port of UsualUI/Profile/MachineView.swift: what the Bot runs on, a still of its computer when it
- * has one, its profile and model, and the gateway.
- */
+/** What the Bot runs on, a still of its computer when it has one, its profile and model, and the gateway. */
 import { useEffect } from 'react'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -10,6 +7,7 @@ import type { SkillList } from '@/model/skills/SkillList'
 import { ProfileForm, ProfileRow, ProfileSection } from '@/features/profile/ProfileParts'
 import { ComputerSection } from '@/features/screen/ComputerStill'
 import { modelName } from '@/model/chat/modelName'
+import { HermesAppButton, useHermesApp } from '@/features/settings/HermesAppButton'
 
 /**
  * The skills the Bot can use, as the profile's Skills row counts them, once they've loaded. The
@@ -23,6 +21,7 @@ export function MachinePage({ gateway, contact, skills }: { gateway: GatewayMode
   const details = contact.details
   const usable = skillsOn(useModel(skills))
   const online = gateway.linkState.kind === 'online'
+  const hermesApp = useHermesApp()
   useEffect(() => {
     if (online) void gateway.loadDetails()
   }, [gateway, online])
@@ -43,12 +42,20 @@ export function MachinePage({ gateway, contact, skills }: { gateway: GatewayMode
         <Row label="Provider" value={details?.provider} />
         <Row label="Skills" value={usable === null ? undefined : String(usable)} />
       </ProfileSection>
-      <ProfileSection title="Gateway" footer="Its model, skills and tools are set in the Hermes app.">
+      <ProfileSection title="Gateway" footer={hermesApp ? undefined : 'Its model, skills and tools are set in the Hermes app.'}>
         <Row label="Address" value={gateway.summary.address} />
         <Row label="Version" value={gateway.details?.version} />
         <Row label="Status" value={status} />
         <Row label="Signed in as" value={gateway.details?.account} />
       </ProfileSection>
+      {hermesApp && (
+        // hermes://open/settings names no gateway or profile.
+        <ProfileSection footer="Hermes may be signed in to another gateway." plain>
+          <div className="px-1">
+            <HermesAppButton />
+          </div>
+        </ProfileSection>
+      )}
     </ProfileForm>
   )
 }

@@ -1,4 +1,4 @@
-/** Port of RoutineTemplateTests.swift and SkillListTests.swift: templates, the routines made from them, and a Bot's skills. */
+/** Templates, the routines made from them, and a Bot's skills. */
 import { describe, expect, it, vi } from 'vitest'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { GatewayRoutines } from '@/model/routines/backend'

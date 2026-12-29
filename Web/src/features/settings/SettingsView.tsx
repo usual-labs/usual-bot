@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Settings/SettingsView.swift: preferences for this browser; Bot and gateway
- * administration stay in Hermes.
+ * Preferences for this app; Bot and gateway administration stay in Hermes.
  *
  * A wide page is the Mac's Settings window: a tab for each page across the top, each a grouped
  * form. A phone is iPhone's: the gateways first (the one in use opens Connection, another switches
@@ -9,28 +8,33 @@
  * it as a sheet from the sidebar's puzzle piece, which here opens this tab.
  */
 import { Tabs as TabsPrimitive } from 'radix-ui'
-import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, type LucideIcon, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
+import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, Lock, type LucideIcon, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { settingsPath, useIsPhone, useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { gatewayName, linkDotClass, NewsDot } from '@/features/sidebar/GatewayStatusButton'
 import { NotificationSettings } from '@/features/notifications/NotificationSettings'
 import { AboutSection } from '@/features/settings/About'
-import { ConnectionSettings, connectionStatus, useGatewayChange } from '@/features/settings/ConnectionSettings'
+import { ConnectionSettings } from '@/features/settings/ConnectionSettings'
+import { connectionStatus } from '@/features/settings/connectionStatus'
 import { GeneralSettings } from '@/features/settings/GeneralSettings'
+import { PrivacySettings } from '@/features/settings/PrivacySettings'
 import { PluginsSettings } from '@/features/settings/PluginsSettings'
 import { UsageSettings } from '@/features/usage/UsageSettings'
 import { VoiceSettings } from '@/features/voice/VoiceSettings'
 import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
+import { appLock } from '@/lib/appLock'
 import { cn } from '@/lib/utils'
 import { useActiveGateway, useApp } from '@/model/react'
 
-export type SettingsPage = 'general' | 'notifications' | 'voice' | 'gateway' | 'usage' | 'plugins'
+export type SettingsPage = 'general' | 'notifications' | 'voice' | 'privacy' | 'gateway' | 'usage' | 'plugins'
 
 export const settingsPages: Array<{ id: SettingsPage; title: string; icon: LucideIcon }> = [
   { id: 'general', title: 'General', icon: Settings },
   { id: 'notifications', title: 'Notifications', icon: Bell },
   { id: 'voice', title: 'Voice', icon: AudioLines },
+  // The app lock, which only the Mac app has.
+  ...(appLock.state ? [{ id: 'privacy' as const, title: 'Privacy', icon: Lock }] : []),
   { id: 'gateway', title: 'Gateway', icon: Network },
   { id: 'usage', title: 'Usage', icon: ChartColumn },
   { id: 'plugins', title: 'Plugins', icon: Puzzle }
@@ -59,6 +63,8 @@ function content(page: SettingsPage, isPhone: boolean): ReactNode {
       return <NotificationSettings />
     case 'voice':
       return <VoiceSettings />
+    case 'privacy':
+      return <PrivacySettings />
     case 'gateway':
       return <ConnectionSettings showsGateways={!isPhone} />
     case 'usage':
@@ -107,7 +113,6 @@ function PhoneList() {
   const app = useApp()
   const gateway = useActiveGateway()
   const navigation = useShellNavigation()
-  const changeGateway = useGatewayChange()
   const worthDoing = useWorthDoingCount(gateway)
   return (
     <div className="flex min-h-full flex-col bg-window">
@@ -120,7 +125,7 @@ function PhoneList() {
             return (
               <PhoneRow
                 key={saved.id}
-                onClick={() => (inUse ? navigation.openSettings('gateway') : changeGateway(() => (saved.signedIn ? app.switchTo(saved.id) : app.addGateway())))}
+                onClick={() => (inUse ? navigation.openSettings('gateway') : saved.signedIn ? app.switchTo(saved.id) : app.addGateway())}
                 hint={inUse ? undefined : 'Switches to this gateway'}
                 leading={
                   <span className="relative grid size-11 shrink-0 place-items-center rounded-full bg-selection text-ink">
@@ -138,7 +143,7 @@ function PhoneList() {
             )
           })}
           <PhoneRow
-            onClick={() => changeGateway(() => app.addGateway())}
+            onClick={() => app.addGateway()}
             disabled={!app.canAddGateway}
             leading={
               <span className="grid size-11 shrink-0 place-items-center">
@@ -147,7 +152,7 @@ function PhoneList() {
             }
           >
             <span className="text-ink">Add Gateway</span>
-            {!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 && <span className="text-[14px] text-secondary-ink">Usual Bot connects to two gateways at most.</span>}
+            {!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 && <span className="text-[14px] text-secondary-ink">Two gateways at most. Sign out of one first.</span>}
             {app.isDemo && <span className="text-[14px] text-secondary-ink">The demo’s gateways are made up.</span>}
           </PhoneRow>
           <PageRow page="usage" />
@@ -156,6 +161,7 @@ function PhoneList() {
           <PageRow page="general" />
           <PageRow page="notifications" />
           <PageRow page="voice" />
+          {appLock.state && <PageRow page="privacy" />}
           <PageRow page="plugins" />
         </PhoneGroup>
         <AboutSection />

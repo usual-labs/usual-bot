@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/** Port of the first-run parts of HermesKitTests/CheckupTests.swift and CloudMachinesTests.swift, and of BotStarters' naming. */
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { GatewaySummary } from '@shared/api'
 import type { AppModel } from '@/model/AppModel'

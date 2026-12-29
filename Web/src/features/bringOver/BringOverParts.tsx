@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/BringOver/BringOverParts.swift: a step of a Bring Over plan, the Hermes step, the
- * main Bot hidden or missing with the one thing to do, a file added, and a count in the preview.
+ * A step of a Bring Over plan, the Hermes step, the main Bot hidden or missing with the one thing to do, a
+ * file added, and a count in the preview.
  */
 import { Check, FileText, LoaderCircle, type LucideIcon, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -11,7 +11,6 @@ import { cn } from '@/lib/utils'
 import { showBot } from '@/model/bots/editing'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { bringOverProblem, mainBotState } from '@/model/mainBot'
-import { resumeBot } from '@/model/bots/pausing'
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 
@@ -37,10 +36,9 @@ export function BringOverStep({ number, done = false, title, detail, trailing, c
 }
 
 /** The steps, numbered for a screen reader too. */
-export function BringOverSteps({ title, children }: { title: string; children: ReactNode }) {
+export function BringOverSteps({ children }: { children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-[13px] text-secondary-ink">{title}</h3>
       <ol className="flex flex-col gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5">{children}</ol>
     </section>
   )
@@ -71,7 +69,7 @@ export function HermesStep({ gateway, connect, getHermes }: { gateway: GatewayMo
   )
 }
 
-/** The main Bot paused, hidden or missing: what's wrong, and the one thing to do about it. */
+/** The main Bot hidden or missing: what's wrong, and the one thing to do about it. */
 export function MainBotNotice({ gateway }: { gateway: GatewayModel }) {
   useModel(gateway)
   const [fixing, setFixing] = useState(false)
@@ -86,9 +84,6 @@ export function MainBotNotice({ gateway }: { gateway: GatewayModel }) {
       void showBot(gateway, state.bot)
         .catch((error: unknown) => setProblem(describeError(error)))
         .finally(() => setFixing(false))
-    } else if (state.kind === 'paused') {
-      setFixing(true)
-      void resumeBot(gateway, state.bot).finally(() => setFixing(false))
     } else {
       gateway.readRosterSoon()
     }
@@ -98,7 +93,7 @@ export function MainBotNotice({ gateway }: { gateway: GatewayModel }) {
       <p className="text-ink">{text}</p>
       <div className="flex items-center gap-2">
         <Button type="button" variant="outline" size="sm" disabled={fixing} onClick={fix}>
-          {state.kind === 'hidden' ? `Show ${state.bot.name}` : state.kind === 'paused' ? `Resume ${state.bot.name}` : 'Check Again'}
+          {state.kind === 'hidden' ? `Show ${state.bot.name}` : 'Check Again'}
         </Button>
         {fixing && <LoaderCircle aria-hidden="true" className="size-4 animate-spin text-secondary-ink" />}
       </div>

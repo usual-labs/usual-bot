@@ -1,11 +1,10 @@
 /**
- * Port of HermesKit/Push/PushSettings+Alerts.swift: each Bot Chat's and room's notification level
- * and mute (`ChatAlerts`), for one gateway.
+ * Each Bot Chat's and room's notification level and mute (`ChatAlerts`), for one gateway.
  *
  * The usual-bot plugin keeps them on the gateway from 0.17.0 (`PUT /alerts/<chat>`, `alerts` in
  * `GET /settings`), and skips the pushes they turn off for every device. With an older plugin, or
- * none, this browser keeps them for itself: its own alerts leave out what they silence, and the
- * plugin hears the chats silenced outright as this browser's mute list, which every plugin with Web
+ * none, this app keeps them for itself: its own alerts leave out what they silence, and the
+ * plugin hears the chats silenced outright as this app's mute list, which every plugin with Web
  * Push honours. A level of "Only When It Needs Me" can't be said that way, so with an older plugin
  * its pushes still come.
  *
@@ -35,6 +34,7 @@ import {
 import { mutedKey } from '@/model/notifications/choices'
 import { Observable } from '@/model/observable'
 import type { PluginStatus } from '@/model/plugin'
+import { thisDevice } from '@/lib/desktop'
 
 export const alertRulesKey = (gatewayId: string) => `chatAlerts.${gatewayId}`
 
@@ -43,7 +43,7 @@ interface Stored {
   chats?: Record<string, unknown>
 }
 
-/** Where a gateway's rules are kept in this browser; tests pass a map. */
+/** Where a gateway's rules are kept in this app; tests pass a map. */
 export interface AlertRuleStore {
   load(gatewayId: string): Stored | null
   save(gatewayId: string, stored: Stored | null): void
@@ -67,7 +67,7 @@ const longestWaitMs = 24 * 3600_000
 
 export class ChatAlertRules extends Observable {
   chats = new Map<string, ChatAlerts>()
-  /** The gateway keeps them for every device (plugin 0.17.0 and later). Until it says, what this browser saw last. */
+  /** The gateway keeps them for every device (plugin 0.17.0 and later). Until it says, what this app saw last. */
   onGateway = false
   /** The gateway answered since the page opened, so where the rules are kept is known. Until then they can't change. */
   isSettled = false
@@ -114,11 +114,12 @@ export class ChatAlertRules extends Observable {
       .sort()
   }
 
-  /** Why the level and mute apply to this browser alone, or `null` when every device shares them. */
+  /** Why the level and mute apply to this app alone, or `null` when every device shares them. */
   hereOnly(plugin: Pick<PluginStatus, 'phase'>): string | null {
     if (this.onGateway) return null
-    if (plugin.phase === 'notInstalled') return 'This applies to this browser only. Install the Usual Bot plugin on your gateway to keep it the same on every device.'
-    return 'This applies to this browser only. Update the Usual Bot plugin on your gateway to keep it the same on every device.'
+    const here = `This applies to ${thisDevice} only.`
+    if (plugin.phase === 'notInstalled') return `${here} Install the Usual Bot plugin on your gateway to keep it the same on every device.`
+    return `${here} Update the Usual Bot plugin on your gateway to keep it the same on every device.`
   }
 
   // MARK: - Changing
@@ -175,7 +176,7 @@ export class ChatAlertRules extends Observable {
 
   // MARK: - Where they're kept
 
-  /** This gateway's rules as this browser last saw them, before the gateway answers. */
+  /** This gateway's rules as this app last saw them, before the gateway answers. */
   load(gatewayId: string) {
     this.gatewayId = gatewayId
     const stored = this.store.load(gatewayId)
@@ -188,7 +189,7 @@ export class ChatAlertRules extends Observable {
 
   /**
    * What the gateway answered: its rules, or `null` from a plugin that doesn't keep them (or no
-   * plugin), which leaves this browser with its own.
+   * plugin), which leaves this app with its own.
    */
   heard(entries: Map<string, ChatAlerts> | null) {
     this.isSettled = true
@@ -201,7 +202,7 @@ export class ChatAlertRules extends Observable {
       // Muted here before the gateway kept rules: muted for every device now.
       for (const chat of moving) void this.setAlerts(chat, { level: 'all', muted: true }).catch(() => undefined)
     } else if (this.onGateway) {
-      // The plugin went back to an older one: start from this browser's own again.
+      // The plugin went back to an older one: start from this app's own again.
       this.show(new Map(), false)
     } else {
       this.show(this.chats, false)

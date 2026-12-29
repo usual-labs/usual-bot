@@ -3,10 +3,26 @@
 
 /* Appearance is per browser: system, light or dark. `src/theme/appearance.ts` puts `.dark` on <html>. */
 @custom-variant dark (&:where(.dark, .dark *));
+/* The phone's layout and the wide one (`useIsPhone`). A chat's own window is narrow and laid out wide: `html.own-window`. */
+@custom-variant phone {
+  @media (max-width: 699.98px) {
+    :root:not(.own-window) & {
+      @slot;
+    }
+  }
+}
+@custom-variant wide {
+  @media (min-width: 700px) {
+    @slot;
+  }
+  :root.own-window & {
+    @slot;
+  }
+}
 
 /*
- * Usual Bot's colours, from UsualUI's Theme.swift (light / dark pairs), under shadcn's names so its
- * components pick them up. Keep the two in step: a colour changed on the Mac changes here too.
+ * Usual Bot's colours in light and dark pairs, under shadcn's names so its components pick them up.
+ * Mobile/src/theme.ts has the same ones: a colour changed here changes there too.
  * Near-black and off-white on purpose, never pure black or white text in dark mode.
  */
 :root {
@@ -30,12 +46,25 @@
   --new-pill: #1f5fd6;
   --danger: #b42318;
   --online: #1fa971;
-  /* A merged pull request or a done issue, and one in progress (TrackedLinkChip.swift, Theme.updateDot). */
+  /* The message box (Theme.boxEdge) and its round buttons; the call tray's open settings, End and grey voice. */
+  --box-edge: #d9d9d9;
+  --box-button: #ebebeb;
+  --box-button-selected: #b6b6b6;
+  /* ✕ and Stop while you dictate (Theme.takeButton). */
+  --take-button: #cacad0;
+  --call-end: #b42318;
+  --tray-grey: #5c5c5c;
+  /* A merged pull request or a done issue, and one in progress. */
   --merged: #8250df;
   --update-dot: #e09b00;
   --found-fill: #fff3bf;
   --found-border: #f2c94c;
-  /* Settings › Usage: the chart's three kinds of tokens, a palette checked for colour blindness (UsageParts.swift). */
+  /* Find's phrase in the message shown, and in the others (Theme.findCurrent, findMatch). */
+  --find-current: #ffc21a;
+  --find-match: rgb(255 194 26 / 0.35);
+  /* An open pull request's icon beside a link, where `--online` is too light for its size. */
+  --open-link: #1a7f37;
+  /* Settings › Usage: the chart's three kinds of tokens, a palette checked for colour blindness. */
   --usage-reused: #2a78d6;
   --usage-fresh: #eb6834;
   --usage-written: #1baf7a;
@@ -71,13 +100,13 @@
   --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-ring: var(--ring);
 
-  /* Rows and highlights 12, bubbles 18, cards 20 (Theme.swift, Bubbles.swift). */
+  /* Rows and highlights 12, bubbles 18, cards 20. */
   --radius: 12px;
   --radius-bubble: 18px;
   --radius-bubble-joined: 6px;
   --radius-card: 20px;
   --bubble-max: 560px;
-  --column-max: 960px;
+  --column-max: 768px;
   --shadow-float: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
 }
 
@@ -100,10 +129,18 @@
   --new-line: #5b95f5;
   --new-pill: #2f6fe4;
   --danger: #f97066;
+  --box-edge: #3a3a3a;
+  --box-button: #323232;
+  --box-button-selected: #4a4a4a;
+  --take-button: #666666;
+  --tray-grey: #8a8a8a;
   --merged: #a371f7;
   --update-dot: #f5c36b;
   --found-fill: #3d3410;
   --found-border: #8a7320;
+  --find-current: #f5c542;
+  --find-match: rgb(245 197 66 / 0.18);
+  --open-link: #1fa971;
   --usage-reused: #3987e5;
   --usage-fresh: #d95926;
   --usage-written: #199e70;
@@ -164,10 +201,17 @@
   --color-new-pill: var(--new-pill);
   --color-danger: var(--danger);
   --color-online: var(--online);
+  --color-box-edge: var(--box-edge);
+  --color-box-button: var(--box-button);
+  --color-box-button-selected: var(--box-button-selected);
+  --color-take-button: var(--take-button);
+  --color-call-end: var(--call-end);
+  --color-tray-grey: var(--tray-grey);
   --color-merged: var(--merged);
   --color-update-dot: var(--update-dot);
   --color-found-fill: var(--found-fill);
   --color-found-border: var(--found-border);
+  --color-open-link: var(--open-link);
   --color-usage-reused: var(--usage-reused);
   --color-usage-fresh: var(--usage-fresh);
   --color-usage-written: var(--usage-written);
@@ -196,7 +240,20 @@
     @apply bg-window text-foreground font-sans antialiased;
     font-size: 14px;
   }
-  /* Messages: 15 px, line height 1.5, letter-spacing 0.2 (Theme.swift); 18 on phones. */
+  /*
+   * As in an app, a drag or a double-click marks no words in what's around the messages: names, times,
+   * counts and buttons (`select-none` on the chat list, a call and the panel). A field in one still does.
+   */
+  header,
+  nav {
+    user-select: none;
+  }
+  input,
+  textarea,
+  [contenteditable='true'] {
+    user-select: text;
+  }
+  /* Messages: 15 px, line height 1.5, letter-spacing 0.2; 18 on phones. */
   .message-text {
     font-size: 15px;
     line-height: 1.5;
@@ -217,7 +274,7 @@
   }
 }
 
-/* The terminal drawer's look (TerminalStyle.swift). It stays dark in light mode too, as most
+/* The terminal drawer's look. It stays dark in light mode too, as most
    terminals do: shells colour their output for a dark background, and yellow or white on white
    can't be read. The --terminal-ansi-* are xterm's 16 colours, read by xterm.js. */
 :root {
@@ -254,4 +311,63 @@
   --color-terminal-secondary-ink: var(--terminal-secondary-ink);
   --color-terminal-selected-tab: var(--terminal-selected-tab);
   --color-terminal-failed: var(--terminal-failed);
+}
+
+/*
+ * The Mac app (Desktop/): its window has no title bar. The traffic lights sit in the sidebar's
+ * empty top left, the top of the window moves it (`.desktop-titlebar`, and the sidebar's and the
+ * chat's top rows), and what can be clicked there still clicks. `html.desktop-app` is set only there.
+ */
+.desktop-app .desktop-titlebar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 28px;
+  /* Clicks pass through to the page; the window server still sees the region to drag. */
+  pointer-events: none;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.desktop-app .desktop-drag {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.desktop-app :is(button, a, input, textarea, select, [role='button'], [role='tab'], [role='menuitem'], [data-no-drag]) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+/*
+ * Anything that reaches the window's top left keeps the lights' room clear, as the sidebar's top
+ * row does. Wide, a bar along the top starts right of the lights (`.desktop-lights-row`). The
+ * phone's layout starts below them instead, the page and every full-window view over it
+ * (`.desktop-lights-below`): there's no room beside them. Both move with the zoom.
+ */
+.desktop-app .desktop-lights-row {
+  @variant wide {
+    padding-left: var(--desktop-lights-left, 90px);
+  }
+}
+.desktop-app #root,
+.desktop-app .desktop-lights-below {
+  @variant phone {
+    padding-top: var(--desktop-lights-top, 38px);
+  }
+}
+
+/*
+ * A Bot at work costs what Chromium's 60 frames a second cost, however small the ring or spinner:
+ * 8–12% of a core on a Mac. Any motion costs most of that, even stepped or a few frames a second,
+ * so in a window you aren't using (behind others, another app in front) the loops hold still: the
+ * working ring as a steady halo, spinners where they are. A new message or toast still comes in.
+ * In a hidden one everything waits, and picks up on return. In front, they move again.
+ */
+.page-hidden *,
+.page-hidden *::before,
+.page-hidden *::after,
+.window-inactive :is(.working-pulse, [class*='animate-spin'], [class*='animate-pulse']) {
+  animation-play-state: paused !important;
+}
+:is(.page-hidden, .window-inactive) .working-pulse {
+  animation: none !important;
+  transform: scale(1.7);
+  opacity: 0.3;
 }

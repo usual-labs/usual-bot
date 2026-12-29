@@ -1,7 +1,4 @@
 /**
- * Port of the iPhone's chat list in UsualUI/RootView.swift (`ContactsSplitView`'s iOS branch and
- * `phoneSettingsButton`).
- *
  * A narrow page is laid out as the iPhone app: Settings (its dot the gateway's state), the link's
  * pill once it has held a moment, Library, Filter, Routines and New at the top; the list; a search field at the foot that
  * filters the list and searches messages below it.
@@ -11,8 +8,6 @@ import { useState } from 'react'
 import { linkNote, linkStatusText } from '@/gateway/linkStatus'
 import { LinkPill, useDelayedNote } from '@/features/shell/LinkNotes'
 import { useShellNavigation } from '@/features/shell/navigation'
-import { UpdateNotices } from '@/features/shell/UpdateBanner'
-import type { UpdateWatch } from '@/features/shell/updates'
 import { SearchResults } from '@/features/search/SearchResults'
 import { LibraryButton } from '@/features/library/LibraryView'
 import { ContactList } from '@/features/sidebar/ContactList'
@@ -26,7 +21,7 @@ import { cn } from '@/lib/utils'
 
 const noNumbers = new Map<string, number>()
 
-export function PhoneList({ gateway, watch, selected }: { gateway: GatewayModel; watch: UpdateWatch; selected: string | null }) {
+export function PhoneList({ gateway, selected }: { gateway: GatewayModel; selected: string | null }) {
   const navigation = useShellNavigation()
   const [query, setQuery] = useState('')
   const state = gateway.linkState
@@ -62,7 +57,6 @@ export function PhoneList({ gateway, watch, selected }: { gateway: GatewayModel;
       <h1 className="sr-only">Chats</h1>
 
       <nav aria-label="Chat list" className="thin-scroll min-h-0 flex-1 overflow-y-auto pb-4">
-        <UpdateNotices watch={watch} className="px-4 pb-3" />
         {contacts.length ? (
           <ContactList
             gateway={gateway}

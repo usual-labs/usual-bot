@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/BringOver/GrokBotExport.swift: a Grok Bot export read in the browser, for the
- * preview before anything is sent. It follows the importer's reader (`parse_export` in
- * `agent-importers/grok_bot.py`) closely enough to count what will come over and to refuse what the
- * importer refuses; the importer itself does the import.
+ * A Grok Bot export read in the browser, for the preview before anything is sent. It follows the importer's
+ * reader (`parse_export` in `agent-importers/grok_bot.py`) closely enough to count what will come over and
+ * to refuse what the importer refuses; the importer itself does the import.
  */
 import { listed } from '@/model/bringOver/bringOverSource'
 
@@ -39,7 +38,7 @@ export function problemText(problem: GrokBotProblem): string {
     case 'cutOff':
       return 'This looks cut off. Ask the Bot to send the rest.'
     case 'credentials':
-      return `Hermes won’t take this: it has keys or passwords in it (${problem.keys.slice(0, 3).join(', ')}). Ask the Bot to export again without them.`
+      return `This has keys or passwords in it (${problem.keys.slice(0, 3).join(', ')}). Ask the Bot to export again without them.`
     case 'unsupportedVersion':
       return 'This export is a newer kind Hermes can’t read yet.'
   }

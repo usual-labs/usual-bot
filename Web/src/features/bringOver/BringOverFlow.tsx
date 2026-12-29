@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/BringOver/BringOverFlow.swift: "I'm moving from another bot". Pick the old bot,
- * then what each needs. Hermes's importer (`hermes migrate`) does the work, run by the main Bot in
- * its chat, where each command asks first. Grok Bot's files are read here for the preview.
+ * "I'm moving from another bot". Pick the old bot, then what each needs. Hermes's importer (`hermes
+ * migrate`) does the work, run by the main Bot in its chat, where each command asks first. Grok Bot's files
+ * are read here for the preview.
  *
  * `bringOverRequests.open()` shows it over the app (Settings' row, the Welcome's "moving from
  * another bot"); `BringOverFlow` is the flow itself, for a caller that shows it before Hermes is

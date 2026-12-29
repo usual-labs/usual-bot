@@ -1,7 +1,4 @@
-/**
- * Port of RoutineOptionsTests.swift, RoutineClockTests.swift and RoutineOutcomeTests.swift: a
- * routine's options, the clock it keeps, runs that didn't start or were stopped, and Stop.
- */
+/** A routine's options, the clock it keeps, runs that didn't start or were stopped, and Stop. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { demoRoutineList } from '@/demo/profileRoutines'
 import { GatewayHTTPFailure } from '@/gateway/http'
@@ -359,7 +356,7 @@ describe('Stop', () => {
     await routines.refresh()
     expect(routines.features.stop).toBe(true)
     routines.stop(routines.routines[0]!)
-    await vi.waitFor(() => expect(routines.outcomes.get('brief')?.message).toBe('This gateway can’t stop a run. Hermes 0.22.6 and later can.'))
+    await vi.waitFor(() => expect(routines.outcomes.get('brief')?.message).toBe('Stopping a run needs Hermes 0.22.6 or later.'))
     expect(routines.features.stop).toBe(false)
 
     let jobs = [clockJob()]

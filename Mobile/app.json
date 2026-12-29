@@ -1,0 +1,100 @@
+{
+  "expo": {
+    "name": "Usual Bot",
+    "slug": "usual-bot",
+    "scheme": "usualbot",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "icon": "../Web/artwork/app-icon/icon-1024.png",
+    "userInterfaceStyle": "automatic",
+    "platforms": [
+      "ios"
+    ],
+    "ios": {
+      "bundleIdentifier": "labs.usual.UsualBot",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        },
+        "NSLocalNetworkUsageDescription": "Usual Bot connects to your Hermes gateway on your home network.",
+        "UIBackgroundModes": [
+          "audio",
+          "fetch",
+          "remote-notification"
+        ],
+        "NSMicrophoneUsageDescription": "Dictate messages to your Bots, call them, and record voice notes and videos to send them.",
+        "NSSpeechRecognitionUsageDescription": "Turn what you say into message text, on this device when it can.",
+        "NSCameraUsageDescription": "Take photos, videos and document scans to send to a Bot, and scan a gateway’s setup code.",
+        "NSPhotoLibraryUsageDescription": "Send the photos you pick to a Bot.",
+        "NSCalendarsFullAccessUsageDescription": "A Bot you let use your calendar can see your events and add new ones.",
+        "NSRemindersFullAccessUsageDescription": "A Bot you let use your reminders can see them, add new ones and tick them off.",
+        "NSContactsUsageDescription": "A Bot you let use your contacts can look up a person’s details.",
+        "NSHealthShareUsageDescription": "A Bot you let read your health data can answer questions about your activity, sleep, workouts and more.",
+        "NSHealthUpdateUsageDescription": "A Bot you let log health data can add what you tell it, such as a glass of water or your weight.",
+        "NSAlarmKitUsageDescription": "A Bot you let set alarms and timers can make this iPhone ring, also in Silent mode.",
+        "NSSupportsLiveActivities": true,
+        "NSLocationWhenInUseUsageDescription": "A Bot you let use your location can ask where you are while Usual Bot is open.",
+        "NSUserActivityTypes": [
+          "INSendMessageIntent"
+        ],
+        "UsualPushKeychainGroup": "$(AppIdentifierPrefix)labs.usual.UsualBot.push",
+        "BGTaskSchedulerPermittedIdentifiers": [
+          "labs.usual.UsualBot.check-in"
+        ],
+        "NSFaceIDUsageDescription": "Unlock Usual Bot with Face ID when you’ve turned on its lock in Settings.",
+        "NSPhotoLibraryAddUsageDescription": "Save a picture from a chat to Photos.",
+        "UsualShareGroup": "group.labs.usual.UsualBot",
+        "NSHumanReadableCopyright": "An independent app, not made by, affiliated with or endorsed by Nous Research.",
+        "LSApplicationCategoryType": "public.app-category.productivity",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "keychain-access-groups": [
+          "$(AppIdentifierPrefix)labs.usual.UsualBot",
+          "$(AppIdentifierPrefix)labs.usual.UsualBot.push"
+        ],
+        "aps-environment": "development",
+        "com.apple.developer.healthkit": true,
+        "com.apple.developer.usernotifications.time-sensitive": true,
+        "com.apple.developer.usernotifications.communication": true,
+        "com.apple.security.application-groups": [
+          "group.labs.usual.UsualBot"
+        ]
+      }
+    },
+    "plugins": [
+      [
+        "./plugins/iosVersion",
+        {
+          "version": "26.0"
+        }
+      ],
+      [
+        "./plugins/native",
+        {
+          "iosVersion": "26.0"
+        }
+      ],
+      "./plugins/launchScreen",
+      "expo-image",
+      "expo-font",
+      "expo-video",
+      "expo-web-browser"
+    ],
+    "experiments": {
+      "tsconfigPaths": false
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://bot.usual.dev/manifest",
+      "codeSigningCertificate": "./certs/app-updates.pem",
+      "codeSigningMetadata": {
+        "keyid": "main",
+        "alg": "rsa-v1_5-sha256"
+      }
+    }
+  }
+}

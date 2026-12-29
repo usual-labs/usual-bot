@@ -1,10 +1,9 @@
 /**
- * Port of HermesKit/Chat/Transcript.swift's values: `TranscriptItem`, `Reaction`, `ToolStep`,
- * `HistoryMessage` and `InflightTurn`. `ThreadState`, which builds them, is in threadState.ts.
+ * `TranscriptItem`, `Reaction`, `ToolStep`, `HistoryMessage` and `InflightTurn`. `ThreadState`, which
+ * builds them, is in threadState.ts.
  *
  * Plain data only, so the offline copy can keep them as they are. Dates are ms since 1970.
  */
-import type { WebSource } from '@/model/chat/webSources'
 import { field, int, num, rows, str } from '@/gateway/json'
 import type { AnsweredApproval } from '@/model/chat/answeredApproval'
 import type { BotAnswer, BotAsk } from '@/model/chat/botTalk'
@@ -21,6 +20,8 @@ export type Content =
   | { kind: 'activity'; steps: ToolStep[] }
   /** A centred system line, e.g. "Stopped" or an error. */
   | { kind: 'notice'; text: string }
+  /** A notice that names a command or a helper's goal: the Simple view shows `simple`, which names neither, and the Advanced view `advanced`. */
+  | { kind: 'viewNotice'; simple: string; advanced: string }
   /** What a background task (`/bg`) came back with: the task you gave and the Bot's answer. */
   | { kind: 'background'; task: string; result: string }
   /** What a Hermes command printed, laid out for a terminal (tables, aligned columns). */
@@ -41,6 +42,8 @@ export type Content =
   | { kind: 'pluginCard'; plugin: string; text: string }
   /** Approvals you answered in a turn, folded into one line (`answeredApproval.ts`). */
   | { kind: 'approvals'; answers: AnsweredApproval[] }
+  /** A voice call in this chat that came up, and how long it was: drawn by the app and kept only here and in the offline copy. The gateway never hears of it. */
+  | { kind: 'voiceCall'; seconds: number }
 
 export type ContentKind = Content['kind']
 
@@ -139,8 +142,6 @@ export interface ToolStep {
   command?: string
   output?: string
   exitCode?: number
-  /** The web pages a search or read found, for the reply's Sources (`webSources.ts`). */
-  sources?: WebSource[]
 }
 
 // MARK: - History

@@ -91,6 +91,37 @@ class PresenceActiveTests(unittest.TestCase):
         self.assertEqual(self.cleared, [(["phone"], "ada")])
 
 
+    def test_a_mac_app_in_use_keeps_the_phone_waiting(self):
+        """The Mac app isn't signed up for push: it tells you itself."""
+        waited: list[int] = []
+        with mock.patch.object(push.time, "sleep", waited.append):
+            push.present("electron", "bo", True)
+            self.deliver()
+            self.assertEqual((waited, sorted(self.sent)), ([push.LATER], ["mac", "phone"]))
+            # What a Bot says on the way to its reply reaches only the device you're using.
+            push.deliver("message", "{name}", "on it", "ada", interim=True)
+            self.assertEqual(len(self.sent), 2)
+
+    def test_a_mac_app_in_use_and_read_there_leaves_the_phone_alone(self):
+        push.present("electron", "bo", True)
+        with mock.patch.object(push.time, "sleep", lambda _: push.present("electron", "ada", True)):
+            self.assertEqual(self.deliver(), [])
+
+    def test_a_mac_app_you_left_holds_nothing_back(self):
+        push.present("phone", None, True)
+        self.now += 60
+        push.present("electron", "bo", True)
+        self.now += store.PRESENCE_LIFETIME
+        with mock.patch.object(push.time, "sleep", lambda _: self.assertEqual(self.sent, ["phone"])):
+            self.assertEqual(sorted(self.deliver()), ["mac", "phone"])
+
+    def test_the_phone_in_your_hand_hears_first_beside_a_mac_app(self):
+        push.present("electron", "bo", True)
+        push.present("phone", None, True)
+        with mock.patch.object(push.time, "sleep", lambda _: self.assertEqual(self.sent, ["phone"])):
+            self.deliver()
+
+
 class _Inline:
     def __init__(self, target, args=(), daemon=None):
         self.target, self.args = target, args

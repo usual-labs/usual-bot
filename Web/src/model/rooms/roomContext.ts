@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Rooms/RoomThread.swift's `channel`, `PendingMessage` and `userEventID`: what a
- * room gets from its gateway's model, and the small types `RoomThread` exports beside it.
- */
+/** What a room gets from its gateway's model, and the small types `RoomThread` exports beside it. */
 import { uuid } from '@/gateway/json'
 import type { Link } from '@/gateway/link'
 import type { AgentAlert } from '@/model/chat/cachedThread'
@@ -17,6 +14,8 @@ export interface RoomContext {
   sidebarChanged(): void
   alert(alert: AgentAlert): void
   alertWithdrawn(id: string): void
+  /** You sent a message here. */
+  sent?(): void
 }
 
 export type RoomPhase = 'loading' | 'ready' | 'failed'

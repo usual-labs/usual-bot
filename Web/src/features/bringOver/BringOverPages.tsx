@@ -1,8 +1,8 @@
 /**
- * Port of UsualUI/BringOver/BringOverPages.swift. OpenClaw, OpenBot, Claude Code, Codex and Cursor
- * keep their files on a computer, which Hermes's importer reads there: the main Bot runs its
- * preview and tells you what would come over, and nothing is written until you say go in its chat.
- * Any other bot writes down what it knows, and the main Bot sets that up here.
+ * OpenClaw, OpenBot, Claude Code, Codex and Cursor keep their files on a computer, which Hermes's importer
+ * reads there: the main Bot runs its preview and tells you what would come over, and nothing is written
+ * until you say go in its chat. Any other bot writes down what it knows, and the main Bot sets that up
+ * here.
  */
 import { Plus } from 'lucide-react'
 import { useId, useRef } from 'react'
@@ -34,18 +34,18 @@ export function LocalBotPage({ gateway, progress, connect, getHermes, opened, cl
       back={{ label: back, perform: () => progress.go({ kind: 'sources' }) }}
       cancel={close}
       action={{
-        title: 'Show What Comes Over',
+        title: 'Preview',
         enabled: mainBotIsReady(gateway),
         perform: () => gateway && void progress.send(() => sendToMainBot(gateway, localImportMessage(source)), opened)
       }}
       busy={progress.sending ? 'Sending…' : null}
     >
-      <BringOverSteps title={`Hermes reads ${name}’s files, so both need to be on the same computer.`}>
+      <BringOverSteps>
         <HermesStep gateway={gateway} connect={connect} getHermes={getHermes} />
         <BringOverStep number={2} title={`${name} on the same computer as Hermes`} />
         <BringOverStep
           number={3}
-          title="Bring it over"
+          title="Preview, then say go in the chat"
           detail={source === 'openclaw' ? 'You’ll see everything first, and choose whether keys come too.' : 'You’ll see everything before it’s written.'}
         />
       </BringOverSteps>
@@ -77,7 +77,7 @@ export function WrittenDownPage({ gateway, progress, connect, getHermes, opened,
       action={{ title: `Send to ${botName}`, enabled: hasAnswer && mainBotIsReady(gateway), isDefault: false, perform: send }}
       busy={progress.sending ? 'Sending…' : null}
     >
-      <BringOverSteps title="Your old bot writes down what it knows.">
+      <BringOverSteps>
         <HermesStep gateway={gateway} connect={connect} getHermes={getHermes} />
         <BringOverStep
           number={2}

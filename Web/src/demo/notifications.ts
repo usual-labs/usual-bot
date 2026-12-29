@@ -1,11 +1,13 @@
 /**
- * The notifications' demo. Settings › Notifications shows this browser signed up with the plugin
+ * The notifications' demo. Settings › Notifications shows this app signed up with the plugin
  * (`PushDevice.showDemo`); push itself needs a real gateway. `?demo-alert` shows the alert a Bot
  * waiting on you makes while Usual Bot is in front, a moment after the page opens, from a chat that
- * isn't on screen: Forge's approval, which a hidden tab's notification can answer; `?demo-alert=message` a reply's.
+ * isn't on screen: Forge's approval, which a hidden tab's notification can answer; `?demo-alert=message`
+ * a reply's, and `?demo-alert=result` a routine's result in the Inbox.
  */
 import { chatPreferences } from '@/features/settings/chatPreferences'
 import { registerDemo } from '@/demo/registry'
+import { announceResult, routineInbox } from '@/model/routines/inbox'
 
 let shown = false
 
@@ -14,6 +16,11 @@ registerDemo((model, { scene, flags }) => {
   if (kind === null || scene !== 'work' || shown) return
   shown = true
   setTimeout(() => {
+    if (kind === 'result') {
+      const result = routineInbox(model).results.find((item) => item.unread)
+      if (result) announceResult(model, result)
+      return
+    }
     // Forge's approval, when Forge isn't on screen: its notification offers Allow once and Don't allow where the browser shows buttons.
     const forge = kind === 'message' ? undefined : model.contacts.find((candidate) => candidate.id === 'forge' && !model.isShown(candidate.id))
     const contact = forge ?? model.contacts.find((candidate) => candidate.kind === 'agent' && !model.isShown(candidate.id))

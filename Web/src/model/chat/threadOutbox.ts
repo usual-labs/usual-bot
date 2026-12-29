@@ -1,11 +1,11 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Outbox.swift. A mixin of `ChatThread`.
+ * A mixin of `ChatThread`.
  *
  * The outbox: messages written while the gateway can't be reached or the chat is reconnecting.
  * They wait in `queue`, after what waits on the gateway, show at the end of the chat, and go in
  * order once the chat is back, as messages of their own: they join the gateway's queue (`admit`)
  * under the ID they were written with, so a try that went unheard can't send one twice. A message
- * written while some still wait goes behind them. This browser keeps them beside the drafts
+ * written while some still wait goes behind them. This app keeps them beside the drafts
  * (`Drafts.outbox`), so they survive a reload, and forgets them when the gateway signs out. Commands
  * and files don't wait: a command does its work when you send it, and files go up to the gateway
  * before the message, so both stay in the box.
@@ -101,16 +101,27 @@ export class ThreadOutbox {
       // Commands run when you send them, so they don't wait in line.
       if (this.canSend) return false
       this.prefill = text
-      this.notice('Commands need the gateway, so this one is back in the box. Send it once you’re connected.')
+      this.notice('Commands need a connection. It’s back in the message box.')
       return true
     }
-    this.queue = [...this.queue, queuedMessage(uuid(), text, { outbox: 'waiting' })]
+    this.sendWhenAble(text)
+    this.comeBackInDemo()
+    return true
+  }
+
+  /**
+   * Keeps `text` here first, then sends it once the chat can, behind what already waits: the ID it
+   * goes under. For an answer typed on a notification, too: the phone may stop the app at any moment.
+   */
+  sendWhenAble(this: ChatThread, text: string): string {
+    const message = queuedMessage(uuid(), text, { outbox: 'waiting' })
+    this.queue = [...this.queue, message]
+    this.heldByYou += 1
     // Something new from you: what Stop held back goes again, before it.
     this.outboxPaused = false
     this.update()
     this.flushOutbox()
-    this.comeBackInDemo()
-    return true
+    return message.id
   }
 
   /** Tries a message that wasn't sent again, in its place: the ones behind it wait for it. For one Stop held back, sends what waits. */
@@ -198,7 +209,7 @@ export class ThreadOutbox {
     if (temporary && !linkWent(error)) setTimeout(() => this.flushOutbox(), outboxRetryMs)
   }
 
-  /** Takes in what this browser kept from before the page was closed. One that was on its way waits again: sent under the same ID, the gateway can't take it twice. */
+  /** Takes in what this app kept from before the page was closed. One that was on its way waits again: sent under the same ID, the gateway can't take it twice. */
   restoreOutbox(this: ChatThread, saved: readonly QueuedMessage[]) {
     const known = new Set(this.queue.map((item) => item.id))
     const added = saved.filter((item) => isOutbox(item) && !known.has(item.id)).map((item): QueuedMessage => (item.outbox === 'sending' ? { ...item, outbox: 'waiting' } : item))

@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI's `onInSight`: whether a view is on screen, for work that runs only while it is
- * (a diagram's frame, a pull request's lookup). The transcript also unmounts rows far off screen.
+ * Whether a view is on screen, for work that runs only while it is (a diagram's frame, a pull request's
+ * lookup). The transcript also unmounts rows far off screen.
  */
 import { type RefObject, useEffect, useState } from 'react'
 

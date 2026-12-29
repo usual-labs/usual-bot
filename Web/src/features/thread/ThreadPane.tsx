@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Thread/ThreadPane.swift: a Bot's conversation and, under it, the message box
- * (`Composer`). The shell draws the chat's header (name, link note, the Bot's computer, browser and
- * terminal buttons) above this and the terminal drawer below it, so this fills the space between.
- * It's mounted once per open chat (`key` is the contact), which stands in for the Mac's kept
- * transcripts: each chat has its own scroll and its own rows.
+ * A Bot's conversation and, under it, the message box (`Composer`). The shell draws the chat's header
+ * (name, link note, the Bot's computer, browser and terminal buttons) above this and the terminal drawer
+ * below it, so this fills the space between. It's mounted once per open chat (`key` is the contact), which
+ * stands in for the Mac's kept transcripts: each chat has its own scroll and its own rows.
  *
  * A file a message names opens beside the conversation, as the Mac's `fileViewer` does, and over
  * the whole page on a phone. Opening one closes the profile, and the profile opening closes it: the
@@ -91,15 +90,15 @@ export function ConversationFrame({ gatewayId, contactId, children }: { gatewayI
         </div>
         <Composer gatewayId={gatewayId} contactId={contactId} />
       </div>
-      {viewer && (shell.isPhone ? <div className="push-in fixed inset-0 z-40 bg-pane pt-[env(safe-area-inset-top)]">{viewer}</div> : <FileSide>{viewer}</FileSide>)}
+      {viewer && (shell.isPhone ? <div className="push-in fixed inset-0 z-40 bg-pane pt-[env(safe-area-inset-top)]"><div className="desktop-lights-below h-full">{viewer}</div></div> : <FileSide>{viewer}</FileSide>)}
     </div>
   )
 }
 
 /**
- * This pane's finder (ChatFinder.swift), and its keys: Find (⌥⌘F; ⌘F is the browser's) and your
- * previous and next message (⌥⇧↑ and ⌥⇧↓; ⌥↑ and ⌥↓ go from chat to chat on the web). With a draft
- * in the box, those two move through it as they always do.
+ * This pane's finder, and its keys: Find (⌥⌘F; ⌘F is the browser's) and your previous and next message (⌥⇧↑
+ * and ⌥⇧↓; ⌥↑ and ⌥↓ go from chat to chat on the web). With a draft in the box, those two move through it
+ * as they always do.
  */
 function useFinderShortcuts(): ChatFinder {
   const [finder] = useState(() => new ChatFinder())
@@ -131,7 +130,7 @@ export function Centred({ children }: { children: ReactNode }) {
   return <div className="flex h-full flex-col items-center justify-center gap-2.5 px-8 text-[13px] text-secondary-ink">{children}</div>
 }
 
-/** Port of LinkNotes.swift's `SlowLoadingNote`: after ten seconds of loading, says the wait is the network's. */
+/** After ten seconds of loading, says the wait is the network's. */
 export function SlowLoadingNote({ name, since, delay = 10_000 }: { name: string; since: number | null; delay?: number }) {
   const [shown, setShown] = useState(false)
   useEffect(() => {
@@ -143,7 +142,7 @@ export function SlowLoadingNote({ name, since, delay = 10_000 }: { name: string;
   if (!shown) return null
   return (
     <p role="status" className="max-w-sm pt-1 text-center text-[13px] text-secondary-ink">
-      {name}’s chat is still loading. The network is slow, so this can take a minute.
+      {name}’s chat is still loading. The network is slow.
     </p>
   )
 }

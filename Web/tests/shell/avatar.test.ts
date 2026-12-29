@@ -1,4 +1,3 @@
-/** Port of UsualUITests/ThemeTests.swift's avatar and colour tests (src/components/avatar/avatarStyle.ts). */
 import { describe, expect, it } from 'vitest'
 import { agentTint, avatarCharacters, avatarStyle, cssRGB, fnv1a, parseCSSColor } from '@/components/avatar/avatarStyle'
 

@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Gateway/GatewayStatus.swift and AppModel.loadGatewayDetails.
- *
  * The public `GET /api/status` readout: what a client needs to pick a sign-in flow (our server
  * reads it for that), plus the version and overall health the Machine page and Settings show.
  */

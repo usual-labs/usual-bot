@@ -1,16 +1,19 @@
 /**
- * Port of UsualUI/Room/RoomMessageParts.swift: what a member's reply answers, as a quote over it,
- * and the files that came with a room message, as tiles. Images show a small copy; any file opens
- * in the file viewer once it's read from the gateway (`groups.attachment.download`).
+ * What a member's reply answers, as a quote over it, and the files that came with a room message, as tiles.
+ * Images show a small copy and open in the picture viewer; any other file opens in the file viewer once
+ * it's read from the gateway (`groups.attachment.download`).
  */
 import { FileText, ImageIcon, LoaderCircle, Reply } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { fileSizeWords } from '@/lib/fileSize'
 import type { ViewedFile } from '@/features/files/fileSource'
 import { memberColorClass, memberColorStyle, type MemberColor } from '@/features/rooms/memberColor'
 import { describeError } from '@/gateway/errors'
 import { cn } from '@/lib/utils'
-import { opensFiles, roomFileData } from '@/model/rooms/roomFiles'
+import { useChatPicture } from '@/features/thread/chatPicture'
+import { useMediaSource } from '@/features/thread/mediaSource'
+import { opensFiles, roomFileAddress, roomFileData } from '@/model/rooms/roomFiles'
 import type { RoomFile } from '@/model/rooms/roomMessages'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 
@@ -43,25 +46,16 @@ export function RoomReplyQuote({ author, text, color, onShow }: { author: string
   )
 }
 
-/** A file's size as a file browser says it. */
-export function fileSizeWords(bytes: number): string {
-  if (bytes < 1000) return bytes === 1 ? '1 byte' : `${bytes} bytes`
-  const [size, unit] = bytes < 1e6 ? [bytes / 1e3, 'KB'] : bytes < 1e9 ? [bytes / 1e6, 'MB'] : [bytes / 1e9, 'GB']
-  const shown = size < 10 && unit !== 'KB' ? size.toFixed(1).replace(/\.0$/, '') : String(Math.round(size))
-  return `${shown} ${unit}`
-}
-
 /** Addresses of files already read, for the page's life; large ones aren't kept. */
 const addresses = new Map<string, string>()
 
-async function addressOf(room: RoomThread, file: RoomFile): Promise<{ url: string; kept: boolean }> {
+async function addressOf(room: RoomThread, file: RoomFile): Promise<string> {
   const known = addresses.get(file.attachmentId)
-  if (known) return { url: known, kept: true }
+  if (known) return known
   const data = await roomFileData(room, file)
   const url = URL.createObjectURL(data)
-  const kept = data.size <= 4_000_000
-  if (kept) addresses.set(file.attachmentId, url)
-  return { url, kept }
+  if (data.size <= 4_000_000) addresses.set(file.attachmentId, url)
+  return url
 }
 
 /** The files that came with a room message. Yours sit against the trailing edge, as your bubble does. */
@@ -78,33 +72,19 @@ export function RoomFilesRow({ files, room, isMine, openFile }: { files: RoomFil
 /** One file from a room message: an image as a small picture once read, anything else by name. */
 function RoomFileTile({ file, room, openFile }: { file: RoomFile; room: RoomThread; openFile: (file: ViewedFile) => void }) {
   const opens = opensFiles(room)
-  const [thumbnail, setThumbnail] = useState<string | null>(() => addresses.get(file.attachmentId) ?? null)
+  const source = useMediaSource()
+  // A failure leaves the name.
+  const { phase } = useChatPicture(file.kind === 'image' && opens ? roomFileAddress(file) : null)
+  const thumbnail = phase.kind === 'ready' ? phase.url : null
   const [loading, setLoading] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (file.kind !== 'image' || !opens || thumbnail !== null) return
-    let current = true
-    let made: string | null = null
-    addressOf(room, file).then(
-      ({ url, kept }) => {
-        if (!kept) made = url
-        if (current) setThumbnail(url)
-        else if (made) URL.revokeObjectURL(made)
-      },
-      // A failure leaves the name.
-      () => undefined
-    )
-    return () => {
-      current = false
-      if (made) URL.revokeObjectURL(made)
-    }
-  }, [file, room, opens, thumbnail])
-
   const open = () => {
+    // Among the room's other pictures, and the viewer reads it itself.
+    if (file.kind === 'image' && source?.openPicture) return source.openPicture(roomFileAddress(file), null)
     setLoading(true)
     addressOf(room, file)
-      .then(({ url }) => openFile({ name: file.name, url, mime: file.mime, size: file.size }))
+      .then((url) => openFile({ name: file.name, url, mime: file.mime, size: file.size }))
       .catch((error: unknown) => setProblem(`“${file.name}” couldn’t be read from the gateway. ${describeError(error)}`))
       .finally(() => setLoading(false))
   }
@@ -116,7 +96,7 @@ function RoomFileTile({ file, room, openFile }: { file: RoomFile; room: RoomThre
         type="button"
         onClick={open}
         disabled={!opens || loading}
-        title={opens ? `Open ${file.name}` : 'This gateway can’t send files back'}
+        title={opens ? undefined : 'This gateway can’t send files back'}
         aria-label={label}
         className="cursor-pointer rounded-[12px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default"
       >
@@ -153,9 +133,4 @@ function RoomFileTile({ file, room, openFile }: { file: RoomFile; room: RoomThre
       )}
     </>
   )
-}
-
-/** What a message you're sending carries, beside it until the room has it. */
-export function sendingFilesWords(files: readonly string[]): string {
-  return files.length === 1 ? `Sending ${files[0]}…` : `Sending ${files.length} files…`
 }

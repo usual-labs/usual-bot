@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Settings/GatewaySettings.swift's setup entries and AskHermesSheet.swift's
- * `AskHermesSection`: what powers Hermes, Ask Hermes and Bring Over, each in a section of its own
- * on the Gateway page. Models and keys opens a page in place of the Gateway page, as on the Mac (its
- * settings pane has no navigation stack). The page is the address's `?page=`, replaced rather than
- * pushed: Settings' close goes back one entry, to where it opened from.
+ * What powers Hermes, Ask Hermes and Bring Over, each in a section of its own on the Gateway page. Models
+ * and keys opens a page in place of the Gateway page, as on the Mac (its settings pane has no navigation
+ * stack). The page is the address's `?page=`, replaced rather than pushed: Settings' close goes back one
+ * entry, to where it opened from.
  */
 import { ChevronLeft } from 'lucide-react'
 import { useEffect, useRef } from 'react'
@@ -48,7 +47,7 @@ export function GatewaySetupSections({ gateway, open }: { gateway: GatewayModel;
           onClick={() => askHermes()}
           className="flex min-h-11 w-full cursor-pointer items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover:bg-selection focus-visible:bg-selection"
         >
-          Ask Hermes…
+          Ask Hermes
         </button>
       </SettingsSection>
       <BringOverSection />

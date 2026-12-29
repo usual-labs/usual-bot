@@ -1,6 +1,6 @@
 /**
  * Hermes 1.0's session calls through the real link and canonical channel: they name the Bot's
- * profile as HermesKit's do, and their refusals read as HermesKit's (`JSONRPCChannel+Canonical`).
+ * profile, and their refusals say what to do.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { describeRefusal, GatewayRPCError } from '@/gateway/channel'

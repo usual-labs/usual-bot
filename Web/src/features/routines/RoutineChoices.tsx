@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/RoutineDeliveryChoices.swift, RoutineOptions.swift and the amount
- * stepper in RoutineEditor.swift: the editor's and a template's "Send results to", the Options past
- * the basics, and an interval's or a delay's number and unit.
+ * The editor's and a template's "Send results to", the Options past the basics, and an interval's or a
+ * delay's number and unit.
  */
 import { useId, useState } from 'react'
 import { Input } from '@/components/ui/input'
@@ -198,7 +197,7 @@ export function RoutineOptions({
               Each run sees the last one’s output
               <Switch id={ids.continuity} checked={draft.continuity} onCheckedChange={(on) => onChange({ ...draft, continuity: on })} />
             </label>
-            <p className="text-[12px] text-secondary-ink">Good for watching something: {agentName} can skip what it already told you.</p>
+            <p className="text-[12px] text-secondary-ink">So {agentName} can skip what it already told you.</p>
           </div>
         )}
         {features.missedRuns && (
@@ -218,7 +217,7 @@ export function RoutineOptions({
                 </SelectContent>
               </Select>
             </div>
-            <p className="text-[12px] text-secondary-ink">What happens to a run whose time passed while the gateway was off.</p>
+            <p className="text-[12px] text-secondary-ink">For runs due while the gateway was off.</p>
           </div>
         )}
       </div>

@@ -1,6 +1,6 @@
 /**
- * Port of RoomMessagePartsTests.swift and RoomTests.swift's naming cases: which message a late
- * reply answers, files in rooms, Bots named as the sidebar names them, and changing who's in a room.
+ * Which message a late reply answers, files in rooms, Bots named as the sidebar names them, and changing
+ * who's in a room.
  */
 import { describe, expect, it } from 'vitest'
 import type { Content } from '@/model/chat/transcriptItem'
@@ -98,9 +98,9 @@ describe('files in rooms', () => {
   it('says too many or too large files before sending', () => {
     const small = attachment('a.txt', 1)
     expect(filesProblem([small])).toBeNull()
-    expect(filesProblem(Array.from({ length: 9 }, () => small))).toBe('A room message takes up to 8 files. Remove some and send again.')
-    expect(filesProblem([attachment('big.bin', 15_000_001)])).toBe('“big.bin” is over the room’s 15 MB limit for a file.')
-    expect(filesProblem([attachment('a.bin', 14_000_000), attachment('b.bin', 14_000_000)])).toContain('more than the room’s 25 MB')
+    expect(filesProblem(Array.from({ length: 9 }, () => small))).toBe('A message takes up to 8 files. Remove some.')
+    expect(filesProblem([attachment('big.bin', 15_000_001)])).toBe('“big.bin” is over the 15 MB limit.')
+    expect(filesProblem([attachment('a.bin', 14_000_000), attachment('b.bin', 14_000_000)])).toContain('over 25 MB')
   })
 })
 

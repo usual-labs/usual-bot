@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Room/MemberColor.swift: each Bot's colour in a room, its avatar's own, so a name
- * matches the face beside it on messages, quotes and the member list. Bots' colours can be
- * anything, yellow included, so it's darkened as far as the light pane needs to read it and
- * lightened as far as the dark one does. A Bot's colour is its own data, not a theme token: the
- * two shades go in as CSS variables, and `memberColorClass` picks one for the appearance.
+ * Each Bot's colour in a room, its avatar's own, so a name matches the face beside it on messages, quotes
+ * and the member list. Bots' colours can be anything, yellow included, so it's darkened as far as the light
+ * pane needs to read it and lightened as far as the dark one does. A Bot's colour is its own data, not a
+ * theme token: the two shades go in as CSS variables, and `memberColorClass` picks one for the appearance.
  */
 import type { CSSProperties } from 'react'
 import { agentColors, avatarStyle, cssRGB, parseCSSColor, type RGB } from '@/components/avatar/avatarStyle'

@@ -1,11 +1,10 @@
 /*
- * The conversation's own look, from UsualUI/Thread (Bubbles.swift, MessageText.swift, EdgeScrim.swift,
- * TranscriptView.swift's transitions). Colours only through the tokens in src/styles.css.
+ * The conversation's own look. Colours only through the tokens in src/styles.css.
  */
 
 /* On a phone a Bot's messages and cards stop short of the right edge, as in Grok's phone app, so they read as the Bot's side even when long (Theme.agentSideRoom). */
 @media (max-width: 699.98px) {
-  .bot-side {
+  :root:not(.own-window) .bot-side {
     margin-right: 44px;
     width: auto;
     /* A long code line or a wide table scrolls inside the message instead of pushing it off the screen. */
@@ -13,7 +12,7 @@
   }
 }
 
-/* A row arriving: yours rises from the message box, a reply settles in (TranscriptView.swift's `arrival`). */
+/* A row arriving: yours rises from the message box, a reply settles in. */
 @keyframes thread-settle {
   from {
     opacity: 0;
@@ -40,7 +39,7 @@
  * Only the newest messages are built (TranscriptWindow), which keeps long chats quick instead.
  */
 
-/* The top and bottom of the conversation fade under the bar and the message box (EdgeScrim.swift). */
+/* The top and bottom of the conversation fade under the bar and the message box. */
 .edge-scrim-top {
   background: linear-gradient(to bottom, var(--pane), transparent);
 }
@@ -48,22 +47,27 @@
   background: linear-gradient(to top, var(--pane), transparent);
 }
 
-/* A Bot's working dot: still, as the words beside it say what's happening (WorkingPulse). */
-@keyframes thread-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-.working-pulse {
-  animation: thread-pulse 1.4s ease-in-out infinite;
-}
-
-/* Markdown in a message (MessageText.swift): 15 px with 1.5 line height from `.message-text`. */
+/* Markdown in a message: 15 px with 1.5 line height from `.message-text`. */
 .message-markdown {
   overflow-wrap: anywhere;
 }
 .message-markdown > * + * {
   margin-top: 0.6em;
+}
+/* On a wide page a reply is plain words on the pane (Theme.messageBlockSpacing, messageItemSpacing, messageTracking): looser, so a long one reads less dense. */
+@media (min-width: 700px) {
+  .message-markdown {
+    letter-spacing: 0.2px;
+  }
+  .message-markdown > * + * {
+    margin-top: 14px;
+  }
+}
+.own-window .message-markdown {
+  letter-spacing: 0.2px;
+}
+.own-window .message-markdown > * + * {
+  margin-top: 14px;
 }
 .message-markdown p {
   white-space: pre-wrap;
@@ -118,6 +122,27 @@
   text-underline-offset: 2px;
   text-decoration-thickness: 1px;
 }
+/* An icon and a short label (ReplyLink.tsx): underlined under the pointer, as the icon says it's a link. */
+.message-markdown a.reply-link {
+  color: var(--ink);
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+.message-markdown a.reply-link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Find's phrase (findMarks.ts): faint in the messages it's in, bright in the one shown. */
+/* Words you're replying to, while the field for it has the keyboard (ReplyToWords). */
+::highlight(reply-words) {
+  background-color: color-mix(in srgb, Highlight 55%, transparent);
+}
+::highlight(find-match) {
+  background-color: var(--find-match);
+}
+::highlight(find-current) {
+  background-color: var(--find-current);
+  color: #111111;
+}
 .message-markdown :not(pre) > code {
   font-family: var(--font-mono);
   font-size: 0.88em;
@@ -127,7 +152,9 @@
   padding: 0.1em 0.35em;
 }
 .message-markdown table {
-  border-collapse: collapse;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.93em;
 }
 .message-markdown th,
@@ -138,6 +165,9 @@
   vertical-align: top;
   /* Whole words: `anywhere` above lets a narrow table split "pgvector" into "pgvecto r"; the table scrolls instead. */
   overflow-wrap: break-word;
+}
+.message-markdown tbody tr:last-child td {
+  border-bottom: 0;
 }
 .message-markdown th {
   font-weight: 600;
@@ -177,7 +207,7 @@
 }
 
 /* A message is outlined round its bubble instead, 6px outside it: a box the column's width left a
-   short one sitting at one end (FoundHighlight in TranscriptView.swift). */
+   short one sitting at one end. */
 .found-row:has([data-found-bubble]) > :last-child {
   margin: 0;
   padding: 0;
@@ -190,8 +220,17 @@
     0 0 0 6px var(--found-border);
 }
 
-/* A table at full size (ReplyTable.tsx): every column at its own width, scrolling both ways. */
-.full-table th,
-.full-table td {
-  white-space: nowrap;
+/* A table expanded (TableViewer.tsx): it fills the sheet, wrapping its cells, and its column names stay as the rows scroll. */
+.expanded-table table {
+  min-width: 100%;
+}
+.expanded-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bubble);
+  color: var(--secondary-ink);
+}
+.expanded-table th,
+.expanded-table td {
+  padding: 0.45em 1.2em 0.45em 0;
 }

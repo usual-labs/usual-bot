@@ -1,4 +1,3 @@
-/** Port of HermesKit/Apps/MCPServer.swift. */
 import { targetTitle } from '@/model/apps/connectionTarget'
 import { type MCPToolFilter, parseToolEffect, parseToolFilter, type ToolEffect } from '@/model/apps/mcpTools'
 import { isObject, str } from '@/model/routines/routine'
@@ -206,10 +205,7 @@ export function splitArguments(text: string): string[] {
   return words
 }
 
-/**
- * Port of HermesKit/Vault/VaultRedaction.swift's `scrub`: `text` without `secrets`, `password=…`-style
- * pairs, or anything shaped like a card number.
- */
+/** `text` without `secrets`, `password=…`-style pairs, or anything shaped like a card number. */
 export function scrubSecrets(text: string, secrets: string[] = []): string {
   const hidden = '[hidden]'
   let scrubbed = text

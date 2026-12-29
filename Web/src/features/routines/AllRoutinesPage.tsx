@@ -1,12 +1,12 @@
 /**
- * Port of UsualUI/Routines/AllRoutinesView.swift and RoutinesWindow.swift: every Bot's routines in
- * one place, a list grouped by Bot with the soonest to run first, the coming week day by day, or the
- * Inbox of results. On the web it's a page of its own (`/g/:id/routines`) where the Mac opens a
- * window: in the chat's place beside the sidebar, or the whole page on a phone. A routine or a result
- * opens in a sheet over it, as on iPhone.
+ * Every Bot's routines in one place, a list grouped by Bot with the soonest to run first, the coming week
+ * day by day, or the Inbox of results. On the web it's a page of its own (`/g/:id/routines`) where the Mac
+ * opens a window: in the chat's place beside the sidebar, or the whole page on a phone. A routine or a
+ * result opens in a sheet over it, as on iPhone.
  */
 import { ChevronLeft, Plus, TriangleAlert, WifiOff } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { IconButton } from '@/components/IconButton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -65,6 +65,16 @@ export function AllRoutinesPage({ gateway: shared, isPhone }: { gateway: Gateway
     setChosen(next)
     local.set(modeKey, next)
   }
+  // A notification about a result opens the Inbox, here already or not.
+  const { search, pathname } = useLocation()
+  const navigate = useNavigate()
+  const asksForInbox = new URLSearchParams(search).get('show') === 'inbox'
+  useEffect(() => {
+    if (!asksForInbox) return
+    local.set(modeKey, 'inbox')
+    setChosen('inbox')
+    void navigate(pathname, { replace: true })
+  }, [asksForInbox, navigate, pathname])
   // The Inbox chosen on a gateway without one shows the list.
   const mode = chosen === 'inbox' && !inbox.isAvailable ? 'list' : chosen
   const [sheet, setSheet] = useState<Sheet | null>(null)
@@ -114,13 +124,13 @@ export function AllRoutinesPage({ gateway: shared, isPhone }: { gateway: Gateway
             {!online && (
               <p className="flex items-start gap-1.5 px-1 text-[12.5px] text-secondary-ink">
                 <WifiOff className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                Offline. These are the routines as last seen; they update when the gateway is back.
+                Offline. These may be out of date.
               </p>
             )}
             {failing > 0 && (
               <p className="flex items-start gap-1.5 px-1 text-[13px] font-medium text-danger">
                 <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                {failing === 1 ? '1 routine went wrong last time. It’s marked in red below.' : `${failing} routines went wrong last time. They’re marked in red below.`}
+                {failing === 1 ? '1 routine went wrong last time, marked in red.' : `${failing} routines went wrong last time, marked in red.`}
               </p>
             )}
           </div>
@@ -157,7 +167,7 @@ function RoutineGroups({ groups, online, open, create }: { groups: RoutineGroup[
           {groups.some((group) => group.list.phase === 'loading') && online ? (
             <ProfileLoading label="Loading routines" />
           ) : (
-            <ProfileNote>{failure ?? 'No routines yet. Open a Bot and add one, or ask it in chat, like “every weekday at 9, check my inbox”.'}</ProfileNote>
+            <ProfileNote>{failure ?? 'No routines yet. Add one on a Bot’s page, or ask the Bot in chat.'}</ProfileNote>
           )}
         </ProfileSection>
       )}
@@ -179,7 +189,7 @@ function RoutineGroups({ groups, online, open, create }: { groups: RoutineGroup[
               className="flex w-full cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover:bg-selection/60 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
             >
               <Plus className="size-4 text-secondary-ink" aria-hidden="true" />
-              New routine for {group.contact.name}
+              New Routine for {group.contact.name}
             </button>
           ))}
         </ProfileSection>
@@ -199,7 +209,7 @@ function BotSection({ group, create, children }: { group: RoutineGroup; create: 
         <h2 id={id} className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-ink">
           {name}
         </h2>
-        <SectionAction label={`New Routine for ${name}`} icon={Plus} onClick={create} disabled={group.list.phase !== 'ready'} />
+        <SectionAction label={`New Routine for ${name}`} tip="New Routine" icon={Plus} onClick={create} disabled={group.list.phase !== 'ready'} />
       </div>
       <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">{children}</div>
     </section>

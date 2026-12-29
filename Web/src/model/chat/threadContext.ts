@@ -1,13 +1,11 @@
-/**
- * Port of HermesKit/Chat/ChatThread.swift's `Context`: what a chat gets from its gateway's model, and
- * the small types `ChatThread` exports beside it.
- */
+/** What a chat gets from its gateway's model, and the small types `ChatThread` exports beside it. */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { GatewayHTTP } from '@/gateway/http'
 import type { Link } from '@/gateway/link'
 import type { AgentAlert } from '@/model/chat/cachedThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
 import type { SidebarSummary } from '@/model/chat/sidebarSummary'
+import type { HermesRestarter } from '@/model/chat/threadRestart'
 import { Observable } from '@/model/observable'
 
 /** What a chat gets from its gateway's model. Made by `GatewayModel`; tests make their own. */
@@ -39,8 +37,12 @@ export interface ThreadContext {
   http?(): GatewayHTTP | null
   /** The gateway's address, for a page of Hermes's own Webapp (`threadFailures.ts`). */
   gatewayAddress?(): string
-  /** What waits to send changed, for this browser to keep beside the drafts (`threadOutbox.ts`). */
+  /** You sent a message here. */
+  sent?(): void
+  /** What waits to send changed, for this app to keep beside the drafts (`threadOutbox.ts`). */
   outboxChanged?(outbox: QueuedMessage[]): void
+  /** How `/restart` restarts Hermes (`threadRestart.ts`). */
+  restarter?(): HermesRestarter | null
 }
 
 export type ThreadPhase = 'loading' | 'ready' | 'failed'

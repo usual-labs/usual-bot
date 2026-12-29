@@ -1,4 +1,4 @@
-// Port of UsualUITests/DetectedTextTests.swift, with the web's own detector for dates, addresses and numbers.
+// The page's own detector for dates, addresses and numbers.
 import { describe, expect, it } from 'vitest'
 import { calendarFile, copiedPath, detectedEvent, detectedParts, dialled, findDetected, mapsURL, masking, resolveDate, type DetectedItem } from '@/model/chat/detectedText'
 

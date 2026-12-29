@@ -1,10 +1,12 @@
 /**
- * What the window holds besides the address (RootView.swift's `@State`): which sheets are up, the
- * terminal drawer, the call, the sidebar's rail. Features reach it with `useShell()`; the shell
- * mounts `ShellProvider` once.
+ * What the window holds besides the address: which sheets are up, the terminal drawer, the call, the
+ * sidebar's rail. Features reach it with `useShell()`; the shell mounts `ShellProvider` once.
  */
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react'
+import { currentCall } from '@/features/voice/currentCall'
 import { local } from '@/lib/storage'
+import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useModel } from '@/model/observable'
 
 export interface ShellUI {
   /** The page is laid out as the iPhone app (narrower than 700 px). */
@@ -17,7 +19,7 @@ export interface ShellUI {
   setPalette(open: boolean): void
   shortcutsSheet: boolean
   setShortcutsSheet(open: boolean): void
-  /** New Bot… and New Room…: their sheets, which open the new chat when made. */
+  /** New Bot and New Room: their sheets, which open the new chat when made. */
   newBot(): void
   newRoom(): void
   /** The terminal drawer under a Bot's chat (⌃`): open for every Bot's chat until you hide it, as on the Mac. */
@@ -59,14 +61,14 @@ const terminalKey = 'showsTerminal'
 let nextDialog = 1
 
 /** The shell's state; `ShellProvider` hands `ui` to features. */
-export function useShellState(options: { isPhone: boolean; isRail: boolean; toggleSidebar: () => void }): ShellState {
-  const { isPhone, isRail, toggleSidebar } = options
+export function useShellState(options: { gateway: GatewayModel; isPhone: boolean; isRail: boolean; toggleSidebar: () => void }): ShellState {
+  const { gateway, isPhone, isRail, toggleSidebar } = options
   const [palette, setPalette] = useState(false)
   const [shortcutsSheet, setShortcutsSheet] = useState(false)
   const [newBotOpen, setNewBotOpen] = useState(false)
   const [newRoomOpen, setNewRoomOpen] = useState(false)
   const [terminalShown, setTerminal] = useState(() => local.get(terminalKey) === '1')
-  const [calling, setCalling] = useState<string | null>(null)
+  const calling = useModel(currentCall).contactId
   const [dialogs, setDialogs] = useState<ShownDialog[]>([])
 
   const setTerminalShown = useCallback((shown: boolean) => {
@@ -96,15 +98,15 @@ export function useShellState(options: { isPhone: boolean; isRail: boolean; togg
       terminalShown,
       setTerminalShown,
       calling,
-      startCall: (contactId) => setCalling(contactId),
-      endCall: () => setCalling(null),
+      startCall: (contactId) => currentCall.start(gateway, contactId),
+      endCall: () => currentCall.end(),
       showDialog: (render) => {
         const id = nextDialog++
         setPalette(false)
         setDialogs((list) => [...list, { id, render }])
       }
     }),
-    [isPhone, isRail, toggleSidebar, palette, shortcutsSheet, terminalShown, setTerminalShown, calling]
+    [gateway, isPhone, isRail, toggleSidebar, palette, shortcutsSheet, terminalShown, setTerminalShown, calling]
   )
   return { ui, newBotOpen, setNewBotOpen, newRoomOpen, setNewRoomOpen, dialogs, closeDialog }
 }

@@ -1,17 +1,14 @@
 /**
- * Settings' models: installing the plugin in every Bot (HermesKitTests/PluginInstallTests.swift),
- * a gateway's things going on sign-out, and starting with the server out of reach.
+ * Settings' models: installing the plugin in every Bot, and a gateway's things going on sign-out.
  */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AppInfo } from '@shared/api'
-import { ApiFailure } from '@/api'
-import { loadAppInfo, rememberAppInfo, rememberedAppInfo } from '@/features/notifications/pwa'
 import { pluginInstaller } from '@/features/settings/pluginInstall'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { GatewayStore } from '@/model/gateway/store'
 import { OfflineCache } from '@/model/offline/OfflineCache'
-import { installPlugin, type ProfileInstall, UsualPlugin } from '@/model/plugin'
+import { installLinked } from '@/model/checkup/usualPluginInstall'
+import { type ProfileInstall, UsualPlugin } from '@/model/plugin'
 import { FakeLink, fakeHTTP, fakeSharedStore, profile, TestThread } from '../model/fakes'
 
 const made: GatewayModel[] = []
@@ -52,13 +49,13 @@ async function onlineModel(profiles = ['default', 'scout']) {
   return { model, link, http, update: (next: string) => (version = next) }
 }
 
-describe('installPlugin', () => {
+describe('installLinked', () => {
   it('installs in each profile, says how each went, and takes out the plugins it replaces', async () => {
     const link = new FakeLink()
     manage(link, { restart: ['scout'] })
     const results: ProfileInstall[] = []
-    const restart = await installPlugin(link, ['default', 'scout'], (result) => results.push(result))
-    expect(restart).toBe(true)
+    const outcome = await installLinked(link, ['default', 'scout'], async () => null, (result) => results.push(result))
+    expect(outcome).toEqual({ restart: true, copies: true })
     expect(results).toEqual([
       { profile: 'default', ok: true, restart: false },
       { profile: 'scout', ok: true, restart: true }
@@ -77,7 +74,7 @@ describe('installPlugin', () => {
     const link = new FakeLink()
     manage(link, { failing: ['scout'] })
     const results: ProfileInstall[] = []
-    await expect(installPlugin(link, ['default', 'scout', 'writer'], (result) => results.push(result))).rejects.toThrow()
+    await expect(installLinked(link, ['default', 'scout', 'writer'], async () => null, (result) => results.push(result))).rejects.toThrow()
     expect(results.map((result) => `${result.profile}:${result.ok}`)).toEqual(['default:true', 'scout:false'])
     expect(link.sent.some((call) => call.params.profile === 'writer')).toBe(false)
   })
@@ -96,7 +93,8 @@ describe('PluginInstaller', () => {
     expect(installer.phase).toBe('finished')
     expect(installer.profiles).toEqual(['default', 'scout'])
     expect(installer.resultFor('default')).toEqual({ profile: 'default', ok: true, restart: true })
-    expect(installer.needsRestart).toBe(true)
+    // Whatever Hermes said, the row then asks for a restart.
+    expect(model.plugin.restartOwed).toBe(true)
     expect(model.plugin.needsUpdate).toBe(false)
     expect(link.sent.find((call) => call.method === 'profiles.list' && call.params.include_sessions === false)).toBeTruthy()
   })
@@ -125,53 +123,5 @@ describe('GatewayStore.wipe', () => {
     GatewayStore.onWipe(hook)
     await GatewayStore.wipe('gw', new OfflineCache(`settings-wipe-${databases++}`))
     expect(seen).toEqual(['gw'])
-  })
-})
-
-describe('starting without the server', () => {
-  const info: AppInfo = {
-    build: { version: '1.0', build: 3, commit: 'abc' },
-    demo: false,
-    gateways: [{ id: 'gw', name: 'Work', address: 'https://hermes.example.com', signedIn: true }],
-    allowedGateways: []
-  }
-
-  function stubStorage() {
-    const values = new Map<string, string>()
-    vi.stubGlobal('window', {
-      localStorage: {
-        getItem: (key: string) => values.get(key) ?? null,
-        setItem: (key: string, value: string) => void values.set(key, value),
-        removeItem: (key: string) => void values.delete(key)
-      }
-    })
-    return values
-  }
-
-  it('uses the gateways the server last gave when it can’t be reached', async () => {
-    stubStorage()
-    await loadAppInfo(async () => info)
-    expect(rememberedAppInfo()?.gateways.map((gateway) => gateway.id)).toEqual(['gw'])
-    const offline = await loadAppInfo(async () => {
-      throw new ApiFailure(0, 'unreachable', 'The server can’t be reached.')
-    })
-    expect(offline.gateways).toEqual(info.gateways)
-  })
-
-  it('doesn’t hide a refusal from the server', async () => {
-    stubStorage()
-    rememberAppInfo(info)
-    await expect(
-      loadAppInfo(async () => {
-        throw new ApiFailure(500, 'broken', 'Broken')
-      })
-    ).rejects.toBeInstanceOf(ApiFailure)
-  })
-
-  it('forgets a gateway signed out of', async () => {
-    stubStorage()
-    rememberAppInfo(info)
-    await GatewayStore.wipe('gw', new OfflineCache(`settings-wipe-${databases++}`))
-    expect(rememberedAppInfo()?.gateways).toEqual([])
   })
 })

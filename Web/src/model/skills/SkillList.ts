@@ -1,4 +1,3 @@
-/** Port of HermesKit/Skills/SkillList.swift. */
 import { describeError } from '@/gateway/errors'
 import { Observable } from '@/model/observable'
 import { type HTTPSource, profilePath } from '@/model/profile/http'

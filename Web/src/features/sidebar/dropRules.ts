@@ -1,7 +1,4 @@
 /**
- * Port of UsualUI/Contacts/SidebarDrag.swift's `SidebarDropTarget` and `SidebarDropRules`, and
- * `ContactList.drop`.
- *
  * What a chat dropped on the sidebar does. On a pinned chat it takes that one's place, pinned if it
  * wasn't. On the pinned chats' empty space it's pinned last. On a section it leaves the pinned
  * chats and is filed there; with no sections, it only leaves the pinned chats.

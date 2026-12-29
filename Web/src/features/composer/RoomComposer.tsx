@@ -1,17 +1,17 @@
 /**
- * The message box half of UsualUI/Room/RoomPane.swift: a room's box, with `@` suggesting its
+ * A room's message box, with `@` suggesting its
  * members and `/` their skills (`RoomSkills`), the plan-limit strip of the fullest member above it,
  * and Stop asking everyone to stop. Rooms take files where the gateway does (`takesFiles`), and
  * have no queue or call.
  */
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
-import { approvalPlaceholder } from '@/features/composer/approvalKeys'
 import { ChatDropZone } from '@/features/composer/ChatDropZone'
 import { useComposerState } from '@/features/composer/composerState'
 import { BarSlot } from '@/features/composer/ComposerBars'
 import { ConnectionNotice } from '@/features/composer/ConnectionNotice'
 import { MessageBox } from '@/features/composer/MessageBox'
-import { pageSelection, selectionQuote } from '@/features/composer/selectionReply'
+import { roomCantSend, roomPlaceholder } from '@/features/composer/placeholder'
+import { ReplyToWords } from '@/features/composer/ReplyToWords'
 import { roomSkillCommands, type Mention } from '@/features/composer/slash'
 import { useShell } from '@/features/shell/ShellContext'
 import { useShortcut } from '@/features/shell/useShortcuts'
@@ -21,7 +21,7 @@ import type { DraftEntry } from '@/model/drafts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { useDraft, useGateway, useRoom } from '@/model/react'
-import { sendWithFiles, takesFiles } from '@/model/rooms/roomFiles'
+import { maxRoomFileBytes, sendWithFiles, takesFiles } from '@/model/rooms/roomFiles'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 import type { SkillList } from '@/model/skills/SkillList'
 
@@ -78,31 +78,18 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
   })
 
   useShortcut('stopReply', () => room.stop(), working)
-  useShortcut('replyToSelection', () => {
-    // A room's rows say whose they are; words from elsewhere aren't a reply to anyone.
-    const quote = selectionQuote(pageSelection(), { fallbackAuthor: null })
-    if (!quote) return false
-    composer.reply(gateway.drafts, quote)
-  })
 
   const approval = room.approvals[0]
-  const placeholder = approval ? approvalPlaceholder : (room.settings?.routing ?? 'everyone') === 'everyone' ? 'Ask everyone, or @ one Bot' : 'Ask the room, or @ one Bot'
-  const online = gateway.linkState.kind === 'online'
-  const cantSend = room.canSend
-    ? null
-    : gateway.isDemo
-      ? 'Rooms in the demo don’t take messages. Connect your own gateway to talk to a room.'
-      : !online
-        ? `${contact.name} is reconnecting. What you wrote stays here; send it once it’s back.`
-        : room.driverRunning
-          ? 'The room is still loading. What you wrote stays here.'
-          : 'The gateway’s room service isn’t running, so Bots won’t answer. What you wrote stays here.'
+  const placeholder = roomPlaceholder(room)
+  const cantSend = roomCantSend(room, contact.name, gateway)
 
   const attaches = takesFiles(room)
   return (
     <>
-      {attaches && <ChatDropZone enabled onDrop={(files) => composer.addAttachments(files)} />}
-      {/* Stacked on a phone too, as RoomPane.swift keeps them: a room has only these two. */}
+      {attaches && <ChatDropZone enabled limit={maxRoomFileBytes} onDrop={(intake) => composer.take(intake)} />}
+      {/* A room's rows say whose they are; words from elsewhere aren't a reply to anyone. */}
+      <ReplyToWords composer={composer} drafts={gateway.drafts} author={null} />
+      {/* Stacked on a phone too: a room has only these two. */}
       <BarSlot>
         <ConnectionNotice state={gateway.linkState} subject={contact.name} asOf={null} onRetry={() => gateway.reconnect()} />
       </BarSlot>
@@ -125,6 +112,10 @@ function RoomBox({ gateway, room, draft, contact }: { gateway: GatewayModel; roo
             ? {
                 attachments: composer.attachments,
                 add: (files) => composer.addAttachments(files),
+                take: (intake) => composer.take(intake),
+                notice: composer.notice,
+                clearNotice: () => composer.setNotice(null),
+                fileLimit: maxRoomFileBytes,
                 remove: (attachment) => composer.removeAttachment(attachment.id),
                 update: (attachment) => composer.replaceAttachment(attachment),
                 canSend: room.canSend,

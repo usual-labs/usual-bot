@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Diagnostics/Trace.swift, much smaller: the page's own record of what its link
- * did, kept in memory for a problem report and nowhere else. It goes with the page.
+ * The page's own record of what its link did, kept in memory for a problem report and nowhere else. It goes
+ * with the page.
  *
  * Lines are the Mac's shape (`link.dropped attempt=1 reason=UB-CONN-502`), so a report keeps them
  * by the same rules (`reportRedaction.ts`). The web logs only what the link and the page do; the
@@ -19,8 +19,19 @@ export interface TraceLine {
 const limit = 400
 const lines: TraceLine[] = []
 
+/** Who else hears each line: the log on the device (`model/watch`). Nobody in a browser. */
+const listeners = new Set<(text: string, at: number) => void>()
+
+export function onTrace(listener: (text: string, at: number) => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
 export function trace(text: string, at = Date.now()) {
   lines.push({ at, text })
+  for (const listener of listeners) listener(text, at)
   if (lines.length > limit) lines.splice(0, lines.length - limit)
 }
 

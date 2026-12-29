@@ -1,4 +1,4 @@
-/** The context in each view (UsualUI/Thread/ContextGauge.swift, ProfilePhone.swift's `ContextPage`). */
+/** The context in each view. */
 import { describe, expect, it } from 'vitest'
 import { compressFooter, contextRowValue, contextTitle, isFilling } from '@/features/profile/ContextPage'
 
@@ -19,9 +19,9 @@ describe('the chat’s memory', () => {
 
   it('says what Make Room and Compress do, and why they wait for a reply', () => {
     const ready = { filling: false, canCompress: true, isCompressing: false, canSend: true }
-    expect(compressFooter({ ...ready, advanced: false })).toBe('Sums up older messages so the Bot has room again. You still see them here.')
+    expect(compressFooter({ ...ready, advanced: false })).toBe('Sums up older messages. You still see them here.')
     expect(compressFooter({ ...ready, advanced: false, filling: true })).toMatch(/^Nearly full\. /u)
-    expect(compressFooter({ ...ready, advanced: true, filling: true })).toMatch(/^The context is filling up\. Hermes summarizes/u)
-    expect(compressFooter({ ...ready, advanced: true, canCompress: false })).toBe('Compress works between replies. Try again when the Bot has finished.')
+    expect(compressFooter({ ...ready, advanced: true, filling: true })).toMatch(/^Filling up\. Hermes summarises/u)
+    expect(compressFooter({ ...ready, advanced: true, canCompress: false })).toBe('Try again once the Bot has finished.')
   })
 })

@@ -1,9 +1,8 @@
 /**
- * Port of UsualUI/Settings/CloudMachinesSection.swift: Hermes Cloud, the machines the Hermes you're
- * connected to lists from Nous, each with its state and Add. Settings › Gateway shows it for the
- * gateway in use, Add Gateway for the one it left. Hidden on a Hermes without the Cloud routes.
- * Reading the list never wakes a machine; Add on one that's asleep asks first, because starting it
- * runs on the Hermes Cloud plan.
+ * Hermes Cloud, the machines the Hermes you're connected to lists from Nous, each with its state and Add.
+ * Settings › Gateway shows it for the gateway in use, Add Gateway for the one it left. Hidden on a Hermes
+ * without the Cloud routes. Reading the list never wakes a machine; Add on one that's asleep asks first,
+ * because starting it runs on the Hermes Cloud plan.
  */
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -15,7 +14,7 @@ import type { AppModel } from '@/model/AppModel'
 import { type CloudMachine, cloudMachines } from '@/model/cloud/CloudMachines'
 import { useModel } from '@/model/observable'
 
-function stateLine(cloud: ReturnType<typeof cloudMachines>, machine: CloudMachine): string {
+export function machineState(cloud: ReturnType<typeof cloudMachines>, machine: CloudMachine): string {
   if (cloud.adding?.id === machine.id) return cloud.adding.step === 'starting' ? 'Starting…' : 'Connecting…'
   if (machine.state === 'running') return machine.address ? 'Running' : 'Setting up'
   return machine.state === 'asleep' ? 'Asleep' : 'Starting…'
@@ -46,7 +45,7 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
       <SettingsSection title="Hermes Cloud">
         <SettingsRow label="Sign in to Nous to see your Cloud machines.">
           <Button type="button" variant="outline" size="sm" disabled={!isOnline} onClick={() => askHermes({ message: 'Sign in to Nous Portal so you can list my Hermes Cloud machines.' })}>
-            Ask Hermes…
+            Ask Hermes
           </Button>
         </SettingsRow>
       </SettingsSection>
@@ -72,7 +71,7 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
       {cloud.problem}
     </span>
   ) : atLimit ? (
-    'Usual Bot connects to two gateways at most. Sign out of one to add a machine.'
+    'Two gateways at most. Sign out of one to add a machine.'
   ) : undefined
 
   return (
@@ -90,7 +89,7 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
               </Button>
             )
         } else if (cloud.adding?.id === machine.id) {
-          action = <Spinner label={stateLine(cloud, machine)} />
+          action = <Spinner label={machineState(cloud, machine)} />
         } else {
           action = (
             <Button
@@ -100,7 +99,7 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
               disabled={cloud.adding !== null || !cloud.canAdd || !isOnline}
               onClick={() => (machine.state === 'asleep' ? setConfirming(machine) : add(machine))}
             >
-              {machine.state === 'asleep' ? 'Add…' : 'Add'}
+              Add
             </Button>
           )
         }
@@ -110,7 +109,7 @@ export function CloudMachinesSection({ app, offersSignIn = true }: { app: AppMod
             label={
               <span className="flex flex-col gap-0.5">
                 <span className="truncate">{machine.name}</span>
-                <span className="text-[13px] text-secondary-ink">{stateLine(cloud, machine)}</span>
+                <span className="text-[13px] text-secondary-ink">{machineState(cloud, machine)}</span>
               </span>
             }
           >

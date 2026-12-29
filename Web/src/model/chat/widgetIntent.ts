@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/WidgetIntent.swift.
- *
  * What an inline widget's `window.hermes.send(prompt)` resolves to, in the shape Hermes's desktop
  * app gives (`IntentAck` in `inline-preview-directive.tsx`), so a widget written for it works here.
  * `ok` means the gateway has the prompt, not that the Bot has answered.

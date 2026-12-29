@@ -1,12 +1,12 @@
 name: Beta Review
 
 # Adds a TestFlight build to the external test group and sends it to Apple's beta review, with
-# scripts/beta-review.mjs. Run it by hand from the Actions tab, or with
+# scripts/beta-review.mjs. A release starts it for the iPhone app. By hand: the Actions tab, or
 # `gh workflow run beta-review.yml -f build=202611142230 -f submit=true`. With Submit off it only
 # looks the build and group up and says what it would do.
 #
-# It uses the same individual App Store Connect API key as the TestFlight workflow, from the
-# `testflight` environment, which only main may use.
+# It uses an individual App Store Connect API key limited to Usual Bot, from the `testflight`
+# environment, which only main may use.
 
 on:
   workflow_dispatch:
@@ -18,8 +18,8 @@ on:
       platforms:
         description: Which apps
         type: choice
-        options: [both, mac, iphone]
-        default: both
+        options: [iphone, mac, both]
+        default: iphone
       what_to_test:
         description: What to Test (empty keeps the build's own)
         type: string

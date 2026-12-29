@@ -31,5 +31,15 @@ export const local = {
   },
   setJSON(key: string, value: unknown) {
     local.set(key, value === undefined ? null : JSON.stringify(value))
+  },
+  /** Another page of Usual Bot in this app changed `key`: a second tab, or a chat in a window of its own. Returns the way to stop. */
+  onChange(key: string, heard: () => void): () => void {
+    // The iPhone app has one page, and no such event.
+    if (typeof window === 'undefined' || typeof StorageEvent === 'undefined') return () => undefined
+    const listener = (event: StorageEvent) => {
+      if (event.key === PREFIX + key || event.key === null) heard()
+    }
+    window.addEventListener('storage', listener)
+    return () => window.removeEventListener('storage', listener)
   }
 }

@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/RenderedBlock.swift's `RenderedBlock` and `DiagramBlock`: a ```mermaid
- * block, drawn in a sandboxed frame of its own (shared/renderedFrame.ts). The block as written shows
- * until the frame says it's drawn, and for good if it fails: offline before the browser kept the
+ * A ```mermaid block, drawn in a sandboxed frame of its own (shared/renderedFrame.ts). The block as written
+ * shows until the frame says it's drawn, and for good if it fails: offline before the browser kept the
  * renderer, a syntax error, or too slow. Drawn, a bar over it has Copy and Show Code.
  *
  * The frame runs only on screen, and stops 20 s after it scrolls away, as on the Mac. The

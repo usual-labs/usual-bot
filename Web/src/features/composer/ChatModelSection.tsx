@@ -1,9 +1,7 @@
 /**
- * Port of `ChatModelSection` (UsualUI/Thread/ModelControls.swift), UsualUI/Thread/ContextGauge.swift
- * (`ContextGauge`, `ThinkingControl`, `PromptCacheLine`) and `PhoneChatSection`
- * (UsualUI/Profile/ProfilePhone.swift): the chat's model, how hard it thinks and how full its context
- * is, as the Bot profile's "This Chat" section. A model or level pick changes this chat only; Make
- * Default saves it as the Bot's own. Registers itself with the profile when this module loads.
+ * The chat's model, how hard it thinks and how full its context is, as the Bot profile's "This Chat"
+ * section. A model or level pick changes this chat only; Make Default saves it as the Bot's own. Registers
+ * itself with the profile when this module loads.
  */
 import { Brain, ChevronRight, ChevronsUpDown, Gauge, LoaderCircle, Pin, Snowflake, Zap } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -213,8 +211,8 @@ export function ContextGauge({ thread, usage, context }: { thread: ChatThread; u
               variant={filling ? 'default' : 'outline'}
               disabled={!thread.canCompress}
               onClick={() => void thread.compress()}
-              title="Summarize the older part of this chat so the Bot has room again"
-              aria-description="Summarizes older messages so the Bot has room again"
+              title="Summarises older messages so the Bot has room again"
+              aria-description="Summarises older messages so the Bot has room again"
               className={cn('h-7 rounded-full px-3 text-[12px]', filling && 'bg-needs-you-ink text-primary-foreground hover:bg-needs-you-ink/90')}
             >
               Compress

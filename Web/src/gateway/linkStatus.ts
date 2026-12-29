@@ -1,8 +1,5 @@
-/**
- * Port of HermesKit/Stores/AppModel+Link.swift (`LinkNote`, `LinkStatus`) and the link's words in
- * UsualUI/Settings/GatewayStatusButton.swift (`statusText`, `emptyListText`, `offersTryAgain`).
- */
 import type { Link } from '@/gateway/link'
+import { thisDevice } from '@/lib/desktop'
 
 /** What a chat says under its name about the link, while there's something to say. */
 export type LinkNote = 'noNetwork' | 'connecting' | 'updating'
@@ -74,7 +71,7 @@ export function linkStatusText(state: LinkState): string {
 export function emptyListText(state: LinkState): string {
   if (state.kind === 'online') return 'No Bots on this gateway yet.'
   if (state.kind === 'connecting') return 'Connecting…'
-  return 'Can’t reach your gateway. Check your connection, and that the Usual Bot server can reach it.'
+  return `Can’t reach your gateway. Check ${thisDevice}’s connection.`
 }
 
 /** Offline, the empty list offers to reconnect now instead of waiting for the next retry. */

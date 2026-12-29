@@ -1,7 +1,4 @@
-/**
- * Port of UsualUI/Tip.swift and the round bar buttons (`SidePanelIcon`, the sidebar footer's
- * Settings): an icon button whose tooltip is also what a screen reader says it does.
- */
+/** An icon button whose tooltip is also what a screen reader says it does. */
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'

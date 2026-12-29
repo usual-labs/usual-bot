@@ -1,8 +1,6 @@
 /**
- * The web's ⌘L (⌃⌘L here, as the browser keeps ⌘L) from UsualUI/Thread/MessageText.swift's
- * `replyToSelection`: words selected in a message become a quote above the message box. The Mac
- * opens a Reply field under the selection first; here the quote goes straight above the box, and
- * clicking its chip adds what you say to it.
+ * Reply to a selection (⌘L; ⌃⌘L in a browser, which keeps ⌘L): words selected in a message become a quote above the message box, with what you
+ * say to them, typed in a field at the selection (`ReplyToWords`).
  *
  * A message row says whose it is with `data-quote-author` (and, in a room, the member's handle in
  * `data-quote-mention`), so the quote names them.
@@ -14,6 +12,18 @@ export interface SelectionLike {
   text: string
   /** Where the selection starts. */
   anchor: Element | null
+}
+
+/** Words you're replying to, and where they are on the page (`null` where that isn't known). */
+export interface SelectedWords {
+  quote: DraftQuote
+  range: Range | null
+}
+
+/** Where the selected words are, kept as the selection itself moves on. */
+export function selectedRange(): Range | null {
+  const selection = typeof window === 'undefined' ? null : window.getSelection()
+  return selection && selection.rangeCount > 0 && !selection.isCollapsed ? selection.getRangeAt(0).cloneRange() : null
 }
 
 /** The selected words in the page, and the element they start in. */
@@ -36,8 +46,8 @@ export function selectionQuote(selection: SelectionLike | null, options: { fallb
   if (!selection || selection.text.trim() === '' || !selection.anchor) return null
   const anchor = selection.anchor
   if (anchor.closest('textarea, input, [contenteditable="true"]')) return null
-  // The open chat or room, not the sidebar or a panel beside it.
-  if (!anchor.closest('main')) return null
+  // The open conversation, not what's around it: a call's time, the sidebar, a panel beside it.
+  if (!anchor.closest('[role="log"]')) return null
   const row = anchor.closest('[data-quote-author]')
   const author = row?.getAttribute('data-quote-author') ?? options.fallbackAuthor
   if (!author) return null

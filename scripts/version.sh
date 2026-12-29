@@ -18,7 +18,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-# The one place that names upload tags. The workflows that match on them (web-image.yml) say so.
+# The one place that names upload tags.
 prefix=v
 
 usage() {
@@ -119,7 +119,7 @@ if [ "$mode" = --dry-run ]; then
     echo "Last upload: $tag ($major.$minor.$patch), commit $(git rev-parse --short "$since")"
     count=$(git rev-list --count --first-parent "$since..HEAD")
     if [ "$count" = 0 ]; then
-        echo "Nothing new on $(git rev-parse --short HEAD) since then: the testflight-upload skill wouldn't upload."
+        echo "Nothing new on $(git rev-parse --short HEAD) since then: there's nothing to release."
         echo "Uploaded anyway, it would be $next ($bump: $reason)."
     else
         echo "Since then: $count commits on the first-parent line"

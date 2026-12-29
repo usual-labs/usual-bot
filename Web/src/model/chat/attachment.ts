@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/Attachment.swift, and MessageSearch.plain from Search/MessageSearch.swift.
- *
  * A file to send with a message: an image the Bot looks at, or any other file it can open with its
  * tools. The browser hands one over as a `File` or `Blob`; `bytes` are read when it's sent.
  */

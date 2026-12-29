@@ -1,7 +1,7 @@
 /**
- * Port of CanonicalGatewayTests.swift's `CanonicalCallTests`: the calls whose canonical form
- * differs from what the chat asks for, through the real link and canonical channel. The last Swift
- * case, declining a request the app doesn't show, is the vendored client's: it answers -32601 itself.
+ * The calls whose canonical form differs from what the chat asks for, through the real link and canonical
+ * channel. The last Swift case, declining a request the app doesn't show, is the vendored client's: it
+ * answers -32601 itself.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { GatewayRPCError } from '@/gateway/channel'

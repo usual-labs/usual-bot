@@ -1,85 +1,55 @@
-# Usual Bot for the web
+# Web: the brain, and the Mac's screens
 
-The same Usual Bot as the Mac and iPhone apps, in a browser, self-hosted. Same features, another
-surface. Why it's built this way is in [docs/agents/web.md](../docs/agents/web.md); read it first.
-
-## Shape
-
-- **The page** (`src/`, Vite + React + TypeScript) runs the chat logic, as the Mac app does.
-- **Our server** (`server/`, Hono on Node) signs in to gateways, keeps their tokens, relays the
-  gateway's socket and HTTP API, and serves the page. Browsers can't talk to a gateway directly: it
-  refuses other websites and its sign-in returns only to 127.0.0.1.
-- **The contract** between them is `shared/api.ts`. Gateway calls pass through unchanged:
-  `/api/gateways/:id/ws` (the JSON-RPC socket), `/api/gateways/:id/socket?path=…` (other gateway
-  sockets) and `/api/gateways/:id/http/<gateway /api path>`.
-- **Hermes's own client** is in `vendor/hermes/` (MIT, copied by `scripts/vendor-hermes.sh`). Don't
-  edit it; wrap it in `src/gateway/`.
+What Usual Bot knows and does, for both apps, and what the Mac app shows. How the Mac app is put
+together is in [docs/agents/mac.md](../docs/agents/mac.md), how a gateway is talked to in
+[canonical-protocol.md](../docs/agents/canonical-protocol.md).
 
 ## Where things go
 
 | Path | What |
 |---|---|
-| `src/gateway/` | The link (`GatewayLink`), the canonical protocol's routing and fences, anything about the wire |
-| `src/model/` | Domain classes ported from HermesKit (AppModel, ChatThread, RoomThread, Roster…), extending `Observable` |
-| `src/features/<area>/` | Screens and components for one area, ported from UsualUI (`shell`, `sidebar`, `thread`, `composer`, `rooms`, `profile`, `routines`, `apps`, `settings`, `setup`, `askHermes`, `bringOver`, `voice`, `terminal`, `screen`, `search`, `library`, `files`, `vault`, `pause`, `notifications`, `installed`, `report`, `usage`, `connect`) |
-| `src/components/ui/` | shadcn/ui components, restyled with our tokens where needed |
-| `src/demo/` | Demo mode's made-up gateways and Bots (the port of `AppModel.demo()`) |
-| `src/styles.css` | Theme tokens from UsualUI's `Theme.swift`, light and dark |
-| `public/sw.js` | The service worker: Web Push and the installable app |
-| `tests/` | Vitest; protocol tests replay `../Packages/HermesKit/Tests/HermesKitTests/Fixtures/*.jsonl` |
-| `e2e/` | Playwright, against demo mode |
+| `src/model/` | **The brain, run by both apps.** Classes extending `Observable`: the gateways, chats, rooms, the list, routines, vault, voice… |
+| `src/gateway/` | The link to a gateway: its socket, its two protocols, its errors. The iPhone runs this too |
+| `shared/` | What the page, its server and the Mac app agree on. `api.ts` is the page's calls to the server |
+| `server/` | Signs in, keeps tokens, and passes the page's calls and sockets to the gateway, which refuses pages. On the Mac it runs inside the app. The iPhone runs its sign-in files (`gateway.ts`, `gateways.ts`, `cloud.ts`, `pkce.ts`, `address.ts`): nothing of Node's in them |
+| `src/features/<area>/` | The Mac's screens. `desk` is what the app has around its window: the panel, menu bar item, Dock, widget |
+| `src/components/ui/` | shadcn/ui components, restyled with our tokens |
+| `src/demo/` | Demo mode, for both apps. A feature adds its made-up state with `registerDemo` (`registry.ts`) |
+| `vendor/hermes/` | Hermes's own client (MIT), copied by `scripts/vendor-hermes.sh`. Don't edit it; wrap it in `src/gateway/` |
+| `artwork/` | Pictures both apps use, and the GPT-Live call's page |
+| `tests/`, `e2e/` | Vitest, whose protocol tests replay `tests/fixtures/gateway/*.jsonl`; Playwright, against the demo |
 
-## Porting from Swift
+## The brain
 
-- Port behaviour, not just screens. HermesKit and UsualUI hold years of gateway quirks; each one is a
-  bug if it's dropped. Start each ported file with `/** Port of HermesKit/Chat/ChatThread+Queue.swift. */`
-  and keep the Swift comments that explain a reason.
-- Domain classes extend `Observable` (`src/model/observable.ts`) and call `changed()` after a change.
-  Views read them with `useModel(model)`. No other state library.
-- Gateway access only through `GatewayLink` (RPC and events) and `gatewayFetch`/`gatewayJSON` (HTTP).
+- **It draws nothing** and asks `@/lib/page` rather than `window` or `document`, because the iPhone has neither
+  ([iphone.md](../docs/agents/iphone.md), Traps). After a change here, run `pnpm check` in `Mobile/` too.
+- A change calls `changed()`; views read with `useModel(model)`. No other state library.
+- The gateway is reached only through `GatewayLink` (calls and events) and `gatewayFetch`/`gatewayJSON` (HTTP).
   Every call about a session carries its `profile` (canonical-protocol.md).
-- Where the web can't do what the Mac does, say so in a comment and follow docs/agents/web.md ›
-  Not on the web.
+- `AppModel` makes one `GatewayModel` for the gateway in use and lets it go on switching.
+- Comments that name a gateway version or a `file.py:line` hold years of its quirks. Keep them.
+
+## Where things are kept
+
+- **On the gateway:** a Bot's section and pin (`BotMetaWrite`), and each chat's notification level and mute (the
+  plugin's `settings["alerts"]`), so every device agrees.
+- **With the sign-ins, on this device:** the sections and their order, pinned chats' order, a room's section and
+  pin (`/api/gateways/:id/shared`).
+- **On this device** (`src/lib/storage.ts`, and the offline copy in `src/model/offline/`): drafts, the last chat,
+  snoozes, looks and choices. `GatewayStore.wipe` deletes a gateway's when it's signed out: a new key that belongs
+  to a gateway registers with `GatewayStore.onWipe`.
 
 ## Look and words
 
-- shadcn/ui (Radix, Tailwind 4) and Lucide icons, coloured only through the tokens in
-  `src/styles.css` (`bg-pane`, `text-secondary-ink`, `bg-user-bubble`…), never raw colours.
-- Match the Mac app's layout, sizes and spacing (UsualUI `Theme.swift`, `Bubbles.swift`); the phone
-  layout follows the iPhone app. No glass: what floats is solid `bg-floating` with `shadow-float`.
-- Text says what happened and what to do next. Users see "Bots", never "agents".
-- Light and dark, keyboard and screen readers, offline and reconnecting, a reply running: every
-  screen handles all of them.
-
-## Storage
-
-- On the server (`/api/gateways/:id/shared`, `SharedSidebar`), shared by every browser: the list
-  and order of sidebar sections, the order of pinned chats, a room's section and pin. A Bot's own
-  section and pin are saved on the Bot (`BotMetaWrite`). Gateways and sign-ins are the server's own.
-- On the gateway where Hermes has a place: a Bot's pause (`ui_meta['usual-bot']`, with its
-  revision) and, from plugin 0.17.0, each chat's notification level and mute (the plugin's
-  `settings["alerts"]`; older plugins keep them per browser).
-- Per browser (`src/lib/storage.ts`; IndexedDB for the offline copy, `src/model/offline/`): the
-  gateway in use, the last chat on each, folded sections, appearance, Simple or Advanced, sidebar
-  width, dictation choice, drafts, offline copy, notification choices, pinned messages and earlier
-  chats, snoozes, the Unread filter, a Bring Over under way.
-  `GatewayStore.wipe` deletes a gateway's when it's signed out, here or in another browser: a new
-  per-gateway key registers with `GatewayStore.onWipe`.
-
-## The model
-
-- `AppModel` holds the gateways and the one in use; it makes one `GatewayModel` for that gateway and
-  lets it go on switching. Views get them from `src/model/react.tsx` (`useApp`, `useActiveGateway`,
-  `useThread`…). In development the page also sets `window.usualBot` to the app model.
-- Feature state for the demo goes through `registerDemo` in `src/demo/registry.ts`.
+- Colours only through the tokens in `src/styles.css` (`bg-pane`, `text-secondary-ink`, `bg-user-bubble`…), Lucide
+  icons, no glass: what floats is solid `bg-floating` with `shadow-float`.
+- Text follows [writing.md](../docs/guides/writing.md). People see "Bots", never "agents".
+- Every screen handles light and dark, the keyboard and VoiceOver, offline and reconnecting, a reply running.
+- What only the Mac app can do is behind `isDesktop` and the bridge in `shared/desktop*.ts`.
 
 ## Working here
 
-- `pnpm install`, then `pnpm dev` (server on 8788, page on 5173). `USUALBOT_DEMO=1 pnpm dev` runs
-  demo mode with no gateway. Run builds and tests under `taskpolicy -c utility`: the developer's
-  gateway shares this Mac.
-- `pnpm check` (types, lint, tests) before calling anything done; `pnpm build` for the image's files.
-- Packages: prefer what Hermes's web app already uses. Name every new one and why in the pull request.
-- Keep files under 500 lines.
-- Never write to the developer's real gateway: test against a throwaway gateway or demo mode. On the
-  real one, only a throwaway Bot may be written to; real Bots are read-only.
+- `pnpm install`, then see it in the app: `USUALBOT_DEMO=1 pnpm live` in `Desktop/`. `USUALBOT_DEMO=1 pnpm dev` here
+  opens the page alone, in a browser, which is quicker for a screen that needs nothing of the Mac's.
+- `pnpm check` (types, lint, tests) before calling anything done. Browser tests (`pnpm e2e`) only when asked.
+- In development `window.usualBot` is the app model.

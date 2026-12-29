@@ -1,7 +1,6 @@
 /**
- * Settings › Gateway's checkup (GatewayCheckupTests.swift, PluginUpdatesTests.swift,
- * ConfigProblemsTests.swift, UsualPluginTests.swift): reading what Hermes answers, hiding what it
- * doesn't, and installing the plugin once, linked into every other Bot.
+ * Settings › Gateway's checkup: reading what Hermes answers, hiding what it doesn't, and installing the
+ * plugin once, linked into every other Bot.
  */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -163,7 +162,8 @@ describe('the checkup on a gateway', () => {
     expect(checkup.config.bots).toEqual([])
     expect(checkup.plugins.rows).toEqual([])
     expect(http.calls).not.toContain('GET /api/config/issues?profile=forge')
-    expect(link.sent.filter((call) => call.method === 'plugins.manage')).toHaveLength(1)
+    // Once for whether the plugin is on, once for its update.
+    expect(link.sent.filter((call) => call.method === 'plugins.manage').map((call) => call.params.profile)).toEqual(['default', 'default'])
     expect(checkup.worthDoing.map((row) => row.kind)).toContain('hermesUpdate')
   })
 

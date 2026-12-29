@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Contacts/ContactList.swift (and SidebarDrag.swift's drop layer, with dnd-kit).
- *
  * The sidebar: "Waiting on you" while anything is, the pinned chats as tiles in the order you put
  * them, then every other Bot and room by its newest message, grouped into sections once there are
  * any, and last the snoozed chats, folded. A search lists its matches together, snoozed ones too,
@@ -30,10 +28,12 @@ import { contactMatches, neighbour } from '@/features/sidebar/chatOrder'
 import { ContactRow, type RowLayout } from '@/features/sidebar/ContactRow'
 import { drop, dropTarget, type DropTarget, type Over, sameTarget } from '@/features/sidebar/dropRules'
 import { PinnedTiles } from '@/features/sidebar/PinnedTiles'
+import { useRailHover } from '@/features/sidebar/RailHoverCard'
 import { rowMenuEntries } from '@/features/sidebar/rowMenu'
 import { SectionHeader, SectionNameField } from '@/features/sidebar/SectionHeader'
 import { NoUnreadChats, UnreadFilterBar, UnreadPill } from '@/features/sidebar/SidebarFilter'
 import { rowSwipes } from '@/features/sidebar/SwipeRow'
+import { CrashReportCard } from '@/features/sidebar/CrashReportCard'
 import { WaitingEntryRow } from '@/features/sidebar/WaitingOnYou'
 import { hideBot } from '@/features/sidebar/botActions'
 import { useShell } from '@/features/shell/ShellContext'
@@ -94,6 +94,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
   const contacts = gateway.sidebarContacts
   const byId = new Map([...gateway.hiddenBots, ...contacts].map((contact) => [contact.id, contact]))
   const membersOf = (contact: Contact) => contact.memberIds.flatMap((id) => byId.get(id) ?? [])
+  const rail = useRailHover(layout === 'rail', (id) => byId.get(id), membersOf)
   const searching = query.trim() !== ''
   const isGrouped = sections.sections.length > 0 && !searching
   const showsHeadings = isGrouped && layout !== 'rail'
@@ -254,7 +255,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
   const dragged = dragging ? contacts.find((contact) => contact.id === dragging) : null
 
   if (searching && !blocks[0].contacts.length) {
-    return <p className={cn('px-4 py-6 text-center text-[13px] text-secondary-ink', layout === 'phone' && 'text-[15px]')}>No chats match “{query.trim()}”</p>
+    return <p className={cn('px-4 py-6 text-center text-[13px] text-secondary-ink', layout === 'phone' && 'text-[15px]')}>Nothing matches “{query.trim()}”</p>
   }
 
   const waiting = searching ? null : <WaitingEntryRow gateway={gateway} layout={layout} openChat={onOpen} />
@@ -275,8 +276,9 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
   )
 
   const list = (
-    <div ref={setListElement} onKeyDown={moveSelection} className={cn('flex flex-col', layout === 'phone' ? 'pb-2' : layout === 'rail' ? 'gap-1 px-1.5 py-1.5' : 'gap-1 px-2.5 py-1.5')}>
+    <div ref={setListElement} onKeyDown={moveSelection} {...rail.handlers} className={cn('flex flex-col', layout === 'phone' ? 'pb-2' : layout === 'rail' ? 'gap-1 px-1.5 py-1.5' : 'gap-1 px-2.5 py-1.5')}>
       {jump && !jump.isBelow && pill}
+      {layout !== 'rail' && <CrashReportCard />}
       {waiting && <div className={layout === 'phone' ? undefined : 'pb-1'}>{waiting}</div>}
       {filtering && layout !== 'rail' && <UnreadFilterBar phone={layout === 'phone'} />}
       {visible.map((block, index) => (
@@ -326,6 +328,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
         </div>
       )}
       {jump?.isBelow && pill}
+      {rail.card}
     </div>
   )
 

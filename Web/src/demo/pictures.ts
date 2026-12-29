@@ -1,15 +1,14 @@
 /**
- * Port of HermesKit/Stores/Demo+Pictures.swift: Forge's chat yesterday, a screenshot you marked up
- * and Forge's three of the fixed page, so the picture viewer has a chat to step through. Drawn
- * here, so the demo needs no files.
+ * Forge's chat yesterday, a screenshot you marked up and Forge's three of the fixed page, so the picture
+ * viewer has a chat to step through. Drawn here, so the demo needs no files.
  */
 import { registerDemoFile } from '@/features/files/fileSource'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
 
 const markedPath = '/home/hermes/shared/search-phone-marked.png'
-const desktopPath = '/home/hermes/.hermes/profiles/forge/cache/screenshots/search-desktop.png'
-const tabletPath = '/home/hermes/.hermes/profiles/forge/cache/screenshots/search-tablet.png'
-const phonePath = '/home/hermes/.hermes/profiles/forge/cache/screenshots/search-phone.png'
+export const desktopPath = '/home/hermes/.hermes/profiles/forge/cache/screenshots/search-desktop.png'
+export const tabletPath = '/home/hermes/.hermes/profiles/forge/cache/screenshots/search-tablet.png'
+export const phonePath = '/home/hermes/.hermes/profiles/forge/cache/screenshots/search-phone.png'
 
 export const picturesTurn: HistoryMessage[] = [
   {

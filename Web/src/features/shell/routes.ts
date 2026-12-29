@@ -1,7 +1,7 @@
 /**
- * The page's addresses. The Mac keeps the open chat, its side panel and Back and Forward in the
- * window; the web keeps them in the address, so a reload lands on the same chat and the browser's
- * Back and Forward walk through the chats you opened (`ChatHistory` in AppCommands.swift).
+ * The page's addresses. The Mac keeps the open chat, its side panel and Back and Forward in the window; the
+ * web keeps them in the address, so a reload lands on the same chat and the browser's Back and Forward walk
+ * through the chats you opened.
  *
  *   /                                   the gateway in use, its last chat
  *   /g/:gatewayId                       a gateway, no chat open (the phone's chat list)
@@ -108,8 +108,9 @@ export function contactPath(gatewayId: string, contactId: string, options: { pan
   return options.messageId === undefined ? path : `${path}?m=${encodeURIComponent(String(options.messageId))}`
 }
 
-export function routinesPath(gatewayId: string): string {
-  return `${gatewayPath(gatewayId)}/routines`
+/** Every Bot's routines; `show` opens the Inbox rather than what was last chosen. */
+export function routinesPath(gatewayId: string, show?: 'inbox'): string {
+  return `${gatewayPath(gatewayId)}/routines${show ? `?show=${show}` : ''}`
 }
 
 export function settingsPath(tab?: string | null): string {

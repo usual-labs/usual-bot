@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Settings/BrowserSettings.swift: how a Bot's browser is shown in this browser.
- * One choice for every Bot, kept per browser; an open browser view picks it up straight away.
+ * How a Bot's browser is shown in this app. One choice for every Bot, kept per browser; an open browser
+ * view picks it up straight away.
  */
 import { useState } from 'react'
 import { browserPictureChanged } from '@/features/screen/BrowserView'
@@ -15,12 +15,11 @@ export function BrowserSettings() {
     window.dispatchEvent(new Event(browserPictureChanged))
   }
   return (
-    <SettingsSection
-      title="Bot’s Browser"
-      footer="For watching a Bot’s browser in this browser. Best is lossless and several times bigger than Standard. 2× makes text sharper on high-resolution screens and uses about four times the data. Neither changes the Bot’s browser."
-    >
+    // Says these change only the picture here, not the Bot's browser.
+    <SettingsSection title="Watching a Bot’s browser">
       <SettingsPicker
         label="Picture quality"
+        note="Best is lossless and uses several times the data."
         value={picture.quality}
         onChange={(quality) => save({ ...picture, quality: quality as BrowserPicture['quality'] })}
         choices={[
@@ -31,6 +30,7 @@ export function BrowserSettings() {
       />
       <SettingsPicker
         label="Pixel density"
+        note="2× is sharper on high-resolution screens and uses about 4× the data."
         value={String(picture.density)}
         onChange={(density) => save({ ...picture, density: density === '2' ? 2 : 1 })}
         choices={[

@@ -1,6 +1,6 @@
 /**
- * Port of BranchesTests.swift: the git checkouts a chat and its helpers work in (Hermes 1.0's
- * `session.worktrees`), read on attach and when helpers start or finish, and none on Hermes 0.23.
+ * The git checkouts a chat and its helpers work in (Hermes 1.0's `session.worktrees`), read on attach and
+ * when helpers start or finish, and none on Hermes 0.23.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { branchWorkers, parseBranches, repoName } from '@/model/chat/threadBranches'

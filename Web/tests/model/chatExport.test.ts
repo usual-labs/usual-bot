@@ -1,4 +1,6 @@
-/** Ports of HermesKit's ChatExportTests: the file's name, asking Hermes for it, and an older Hermes without `session.export`. */
+/**
+ * The file's name, asking Hermes for it, and an older Hermes without `session.export`.
+ */
 import { describe, expect, it } from 'vitest'
 import { demoExport, exportChat, exportFileName, exportUnavailable, exportWords, offersExport } from '@/model/chat/chatExport'
 import type { ChatThread } from '@/model/chat/ChatThread'

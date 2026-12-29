@@ -1,8 +1,8 @@
 /**
- * Port of `SuggestionMenu` in UsualUI/Thread/SlashMenu.swift: what matches what you're typing,
- * above the message box. Up and Down move the highlight, Return or Tab picks it, Escape closes the
- * menu; the pointer highlights too. Skills (✦) and commands (⌘) share the menu; the icon tells them
- * apart. It's a listbox the text box owns (`aria-activedescendant`), so focus stays in the box.
+ * What matches what you're typing, above the message box. Up and Down move the highlight, Return or Tab
+ * picks it, Escape closes the menu; the pointer highlights too. Skills (✦) and commands (⌘) share the menu;
+ * the icon tells them apart. It's a listbox the text box owns (`aria-activedescendant`), so focus stays in
+ * the box.
  */
 import { Command, Sparkles } from 'lucide-react'
 import { useEffect, useRef } from 'react'

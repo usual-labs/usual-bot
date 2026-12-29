@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Chat/ChatThread.swift's answers to approvals and questions,
- * ChatThread+Secrets.swift and ChatThread+Vault.swift. A mixin of `ChatThread`.
+ * A mixin of `ChatThread`.
  *
  * Every answer leaves this page once: notices name what was asked for, never the answer.
  */
@@ -110,7 +109,7 @@ export class ThreadPrompts {
     this.update()
   }
 
-  // MARK: - Secrets (ChatThread+Secrets.swift)
+  // MARK: - Secrets
 
   /** Sends the value to the gateway. It goes nowhere else. An empty value means "skipped" to the gateway, so that's `skipSecret`'s job. */
   answerSecret(this: ChatThread, prompt: SecretPrompt, value: string) {
@@ -145,7 +144,7 @@ export class ThreadPrompts {
     return true
   }
 
-  // MARK: - Vault (ChatThread+Vault.swift)
+  // MARK: - Vault
 
   /**
    * Takes over the prompts still waiting when the chat attaches. One that can't be shown isn't

@@ -1,7 +1,5 @@
 /**
- * Port of the key handling in UsualUI/Thread/MessageBox.swift (`onKeyPress` on the field) and
- * ReplyField.swift, as decisions a test can check: what Return, the arrows, Tab and Escape do in
- * the message box, given what's open around it.
+ * What Return, the arrows, Tab and Escape do in the message box, given what's open around it.
  *
  * On the Mac, Return sends and Shift-Return starts a line, or ⌘Return sends when Settings says so;
  * ⌥Return queues. On iPhone Return starts a line and the button sends: the web follows that where
@@ -10,6 +8,8 @@
 
 export interface KeyPress {
   key: string
+  /** `NumpadEnter` is the keypad's Enter, and Fn-Return. */
+  code?: string
   shiftKey: boolean
   altKey: boolean
   metaKey: boolean
@@ -61,6 +61,8 @@ export function boxKeyDecision(press: KeyPress, state: BoxKeyState, apple: boole
     case 'Enter': {
       // Menu completion wins over sending.
       if (!press.shiftKey && menu && state.returnPicks) return { kind: 'pick' }
+      // The keypad's Enter sends, however Settings has Return.
+      if (press.code === 'NumpadEnter' && !press.shiftKey) return { kind: 'send', queueing: press.altKey }
       if (state.touch) {
         // iPhone: Return starts a line, and the button sends; a hardware keyboard's ⌘Return still sends.
         return hasCommand(press, apple) ? { kind: 'send', queueing: false } : ignore

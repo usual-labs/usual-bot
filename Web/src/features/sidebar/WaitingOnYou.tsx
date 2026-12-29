@@ -1,12 +1,12 @@
 /**
- * Port of UsualUI/QuickMessage/WaitingSheet.swift and WaitingOnYou.swift's rows: "Waiting on you"
- * at the top of the sidebar (wide) and the chat list (phone), and the sheet it opens. Approvals are
- * answered in place, a room reply that stopped partway is tried again in place, and the rest open
- * their chat. Answering the last one leaves the sheet saying so, with Done to close it.
+ * "Waiting on you" at the top of the sidebar (wide) and the chat list (phone), and the sheet it opens.
+ * Approvals are answered in place, a room reply that stopped partway is tried again in place, and the rest
+ * open their chat. Answering the last one leaves the sheet saying so, with Done to close it.
  */
 import { CircleCheck, Hand } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
+import { useDismissal } from '@/components/dismissal'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -57,7 +57,7 @@ export function WaitingEntryRow({ gateway, layout, openChat }: { gateway: Gatewa
           type="button"
           onClick={open}
           aria-label={`Waiting on you, ${count} waiting`}
-          title="Approvals, questions and sign-ins waiting on you"
+          title="Waiting on you"
           className="relative inline-flex size-10 cursor-pointer items-center justify-center rounded-full bg-needs-you-fill text-needs-you-ink outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <Hand className="size-4 fill-current" aria-hidden="true" />
@@ -71,7 +71,7 @@ export function WaitingEntryRow({ gateway, layout, openChat }: { gateway: Gatewa
       type="button"
       onClick={open}
       aria-label={`Waiting on you, ${count} waiting`}
-      title={layout === 'mac' ? 'Approvals, questions and sign-ins waiting on you' : undefined}
+      title={layout === 'mac' ? 'Waiting on you' : undefined}
       className={cn(
         'flex w-full cursor-pointer items-center gap-2.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         layout === 'phone' ? 'px-4 py-3 active:bg-selection' : 'rounded-[12px] bg-needs-you-fill px-3 py-[9px]'
@@ -86,6 +86,7 @@ export function WaitingEntryRow({ gateway, layout, openChat }: { gateway: Gatewa
 
 /** Every row, approvals answered in place. */
 export function WaitingSheet({ gateway, openChat, close }: { gateway: GatewayModel; openChat: (id: string) => void; close: () => void }) {
+  const { dialog, content } = useDismissal(close)
   const advanced = useChatPreferences().advancedView
   const rows = useWaitingRows(gateway, advanced)
   const online = gateway.isDemo || gateway.onlineLink !== null
@@ -94,8 +95,8 @@ export function WaitingSheet({ gateway, openChat, close }: { gateway: GatewayMod
     openChat(id)
   }
   return (
-    <Dialog open onOpenChange={(isOpen) => !isOpen && close()}>
-      <DialogContent className="flex max-h-[min(560px,calc(100%-48px))] flex-col bg-floating shadow-float sm:max-w-[600px]">
+    <Dialog {...dialog}>
+      <DialogContent {...content} className="flex max-h-[min(560px,calc(100%-48px))] flex-col bg-floating shadow-float sm:max-w-[600px]">
         <DialogHeader>
           <DialogTitle>Waiting on you</DialogTitle>
         </DialogHeader>
@@ -110,8 +111,8 @@ export function WaitingSheet({ gateway, openChat, close }: { gateway: GatewayMod
         ) : (
           <div role="status" className="flex flex-col items-center gap-2 py-10 text-center">
             <CircleCheck className="size-7 text-secondary-ink" aria-hidden="true" />
-            <p className="text-[15px] font-medium text-ink">Nothing is waiting on you</p>
-            <p className="text-[13px] text-secondary-ink">When a Bot needs an approval, an answer or a sign-in, it shows here.</p>
+            <p className="text-[15px] font-medium text-ink">Nothing waiting</p>
+            <p className="text-[13px] text-secondary-ink">Approvals, questions and sign-ins show here.</p>
           </div>
         )}
         <DialogFooter>
@@ -125,7 +126,6 @@ export function WaitingSheet({ gateway, openChat, close }: { gateway: GatewayMod
 function WaitingRowView({ row, online, open }: { row: WaitingRow; online: boolean; open: (id: string) => void }) {
   const { isPhone } = useShell()
   const action = row.action
-  const isApproval = action.kind === 'approve'
   // Offline, an answer couldn't reach the Bot, so only Open works.
   const buttons = (
     <div className="flex shrink-0 items-center gap-2">
@@ -134,18 +134,18 @@ function WaitingRowView({ row, online, open }: { row: WaitingRow; online: boolea
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="outline" size="sm" className="rounded-full" disabled={!online} onClick={() => action.answer('deny')}>
-                Don’t allow
+                Don’t Allow
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Doesn’t run it. {row.contact.name} is told and carries on.</TooltipContent>
+            <TooltipContent>Skips it. {row.contact.name} is told and carries on.</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button size="sm" className="rounded-full" disabled={!online} onClick={() => action.answer('once')}>
-                Allow once
+                Allow Once
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Allows it this time only.</TooltipContent>
+            <TooltipContent>This time only.</TooltipContent>
           </Tooltip>
         </>
       )}
@@ -169,7 +169,7 @@ function WaitingRowView({ row, online, open }: { row: WaitingRow; online: boolea
   const text = (
     <span className="flex min-w-0 flex-1 flex-col">
       <span className="text-[13.5px] text-ink">{row.title}</span>
-      {row.detail && <span className={cn('truncate text-[12.5px] text-secondary-ink', isApproval && 'font-mono')}>{row.detail}</span>}
+      {row.detail && <span className={cn('truncate text-[12.5px] text-secondary-ink', row.isCommand && 'font-mono')}>{row.detail}</span>}
     </span>
   )
   const avatar = <ContactAvatar contact={row.avatar ?? row.contact} members={[]} size={isPhone ? 32 : 28} showsStatus={false} />

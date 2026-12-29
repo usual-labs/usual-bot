@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Room/RoomInfo.swift (`RoomPanel`): who's in the room and which model each answers
- * with, who answers a message that names nobody, the room's purpose and notes, and Room Settings…,
- * Change Members…, Rename Room… and Delete Room…. Members answer with their Bot's default model; it
- * changes from the Bot's own chat (Make Default), which a member's row opens.
+ * Who's in the room and which model each answers with, who answers a message that names nobody, the room's
+ * purpose and notes, and Room Settings, Change Members…, Rename Room… and Delete Room…. Members answer with
+ * their Bot's default model; it changes from the Bot's own chat (Make Default), which a member's row opens.
  *
  * The shell shows it in the side panel on a wide page (`/r/:roomId/info`, ⌘I or the room's name)
  * and as a page of its own on a phone, with the close or back button already drawn.
@@ -10,6 +9,7 @@
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AgentAvatar, RoomAvatar } from '@/components/avatar/AgentAvatar'
+import { ChatAlertsSection } from '@/features/notifications/ChatAlertsControls'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
 import { memberColor, memberColorClass, memberColorStyle } from '@/features/rooms/memberColor'
@@ -130,6 +130,8 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
         Each Bot answers here with its default model. To change one, open its chat from this list and choose Make Default in its model menu.
       </p>
 
+      <ChatAlertsSection gateway={gateway} contact={contact} />
+
       {settings && room.routingModes.length > 0 ? (
         <section aria-label="Who answers" className="flex flex-col gap-1 rounded-[14px] bg-pane p-3">
           <h3 className="text-[12px] font-medium text-secondary-ink">Who answers</h3>
@@ -152,11 +154,11 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
       )}
 
       <div className="flex flex-col divide-y divide-border rounded-[14px] bg-pane px-3">
-        {settings && <Action title="Room Settings…" disabled={unavailable !== null} onClick={() => setSettingsShown(true)} />}
+        {settings && <Action title="Room Settings" disabled={unavailable !== null} onClick={() => setSettingsShown(true)} />}
         {/* Hermes after 0.23.6; before it, a room's Bots are the ones it was made with. */}
-        {editsMembers(room) && everyone.length > 0 && <Action title="Change Members…" disabled={unavailable !== null} onClick={() => setMembersShown(true)} />}
-        <Action title="Rename Room…" disabled={unavailable !== null} onClick={() => askRoomEdit({ kind: 'rename', gateway, contact })} />
-        <Action title="Delete Room…" destructive disabled={unavailable !== null} onClick={() => askRoomEdit({ kind: 'delete', gateway, contact, removed })} />
+        {editsMembers(room) && everyone.length > 0 && <Action title="Change Members" disabled={unavailable !== null} onClick={() => setMembersShown(true)} />}
+        <Action title="Rename Room" disabled={unavailable !== null} onClick={() => askRoomEdit({ kind: 'rename', gateway, contact })} />
+        <Action title="Delete Room" destructive disabled={unavailable !== null} onClick={() => askRoomEdit({ kind: 'delete', gateway, contact, removed })} />
       </div>
       {unavailable && <p className="text-[12px] leading-snug text-secondary-ink">{unavailable}</p>}
 

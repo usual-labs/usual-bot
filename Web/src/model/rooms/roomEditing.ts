@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/AppModel+Rooms.swift's write side and RoomThread.swift's `create`:
- * making, renaming and deleting rooms, and saving a room's settings, on the gateway in use. The
- * demo has no gateway: a new room starts empty, and its members don't answer.
+ * Making, renaming and deleting rooms, and saving a room's settings, on the gateway in use. The demo has no
+ * gateway: a new room starts empty, and its members don't answer.
  */
 import { errorWords, describeError } from '@/gateway/errors'
 import { field, rows, uuid } from '@/gateway/json'
@@ -56,7 +55,7 @@ export async function createRoom(model: GatewayModel, name: string, agents: Cont
     try {
       await link.request('groups.context', settingsParams(settings, summary.id, true))
     } catch (error) {
-      room.addNotice(`The room was made, but everyone answers in it for now: who answers wasn’t saved. ${describeError(error)}`)
+      room.addNotice(`The room was made, but who answers wasn’t saved, so everyone does. ${describeError(error)}`)
     }
   }
   void room.sync()
@@ -87,7 +86,7 @@ export async function newRoomRouting(model: GatewayModel): Promise<RoomRouting[]
 /** Why a room can't be changed right now, such as being offline; `null` when it can. */
 export function roomEditingUnavailable(model: GatewayModel): string | null {
   if (model.isDemo || model.onlineLink) return null
-  return model.linkState.kind === 'connecting' ? 'Connecting to the gateway. Try again in a moment.' : 'You’re offline. Rooms can be changed once the gateway is back.'
+  return model.linkState.kind === 'connecting' ? 'Connecting to the gateway. Try again in a moment.' : 'Offline. Change rooms when the gateway is back.'
 }
 
 /** Saves a room's purpose, notes and who answers, for everyone in it. */

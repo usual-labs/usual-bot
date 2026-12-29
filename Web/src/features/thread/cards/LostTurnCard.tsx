@@ -1,0 +1,23 @@
+/**
+ * A turn the gateway lost when it stopped partway through it. The chat's queue waits behind it until it's
+ * let go.
+ */
+import { History } from 'lucide-react'
+import { CardActions, CardButton, CardSurface, CardTitle } from '@/features/thread/cards/Card'
+import { type LostTurn, lostTurnNote, lostTurnTitle } from '@/model/chat/lostTurn'
+
+export function LostTurnCard({ turn, disabled, onDiscard }: { turn: LostTurn; disabled: boolean; onDiscard: () => void }) {
+  const text = turn.text.trim()
+  return (
+    <CardSurface label={lostTurnTitle}>
+      <CardTitle icon={History}>{lostTurnTitle}</CardTitle>
+      {text !== '' && <p className="line-clamp-3 text-[13px] text-ink select-text">“{text}”</p>}
+      <p className="text-[13px] text-secondary-ink">{lostTurnNote}</p>
+      <CardActions>
+        <CardButton prominent disabled={disabled} title={disabled ? 'Not connected to the gateway.' : undefined} onClick={onDiscard}>
+          Discard
+        </CardButton>
+      </CardActions>
+    </CardSurface>
+  )
+}

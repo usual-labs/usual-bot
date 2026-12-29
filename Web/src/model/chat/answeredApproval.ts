@@ -1,7 +1,7 @@
 /**
- * Port of HermesKit/Chat/AnsweredApproval.swift: an approval you answered, as the transcript keeps
- * it. Each turn's answers fold into one quiet line that opens to show each command, folder or site
- * with its answer (`Content` `approvals`). The cards themselves go once answered.
+ * An approval you answered, as the transcript keeps it. Each turn's answers fold into one quiet line that
+ * opens to show each command, folder or site with its answer (`Content` `approvals`). The cards themselves
+ * go once answered.
  */
 import { startsTurn } from '@/model/chat/botTalk'
 import type { ApprovalKind } from '@/model/chat/approvalWords'

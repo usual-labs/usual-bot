@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Screen/ComputerAskCard.swift and UsualUI/Thread/AllowedInChat.swift: two things
- * that sit above a chat's message box. Registered with the composer when this module loads, at
- * Composer.swift's places on the Mac: the computer card first of all (-10), the allowed line last (60).
+ * Two things that sit above a chat's message box. Registered with the composer when this module loads:
+ * the computer card first of all (-10), the allowed line last (60).
  */
 import { Monitor, ShieldCheck, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -62,9 +61,9 @@ function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
   const finish = async () => {
     setIsFinishing(true)
     try {
-      if (screen?.control === 'you') {
+      if (screen?.isYours) {
         await screen.handBack()
-        if (screen.control === 'you') return
+        if (screen.isYours) return
       }
       thread.finishComputerAsk()
     } finally {
@@ -96,7 +95,7 @@ function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
         </div>
       </div>
       <div className={isPhone ? 'flex flex-col gap-2' : 'flex flex-wrap justify-end gap-2'}>
-        <CardButton fill={isPhone} onClick={() => thread.skipComputerAsk()} aria-description={`Puts this away. Nothing is sent to ${agentName}.`}>
+        <CardButton fill={isPhone} onClick={() => thread.skipComputerAsk()} aria-description={`Hides this. Nothing is sent to ${agentName}.`}>
           Skip
         </CardButton>
         {/* Says what it does: it sends a message, which starts a reply. */}
@@ -108,7 +107,7 @@ function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
         >
           Tell {agentName} to Carry On
         </CardButton>
-        <CardButton prominent fill={isPhone} onClick={() => navigation.openScreen('computer')} aria-description={`Shows ${agentName}’s screen live, where you can take over`}>
+        <CardButton prominent fill={isPhone} onClick={() => navigation.openScreen('computer')} aria-description={`Shows ${agentName}’s screen live, to watch or take over`}>
           Open Screen
         </CardButton>
       </div>
@@ -132,13 +131,13 @@ export function AllowedInChat({ commands, hide, open }: { commands: readonly str
             <span className="line-clamp-2 min-w-0 text-[12.5px] [overflow-wrap:anywhere] text-ink">Allowed in this chat: {listed} and commands like it</span>
           </button>
         </TooltipTrigger>
-        <TooltipContent>Shows what you’ve allowed. Hermes keeps this until the chat starts over.</TooltipContent>
+        <TooltipContent>Shows what you’ve allowed. It lasts until the gateway restarts or the chat is summarised.</TooltipContent>
       </Tooltip>
       <button
         type="button"
         onClick={hide}
         aria-label="Hide"
-        aria-description="Hides this line. What you allowed stays allowed, and listed."
+        aria-description="Hides this. What you allowed stays allowed."
         className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-ink outline-none hover:bg-ink/8 hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <X className="size-3.5" aria-hidden="true" />

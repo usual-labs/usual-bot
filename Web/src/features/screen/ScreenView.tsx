@@ -1,8 +1,7 @@
 /**
- * A Bot's computer or its browser (BotScreen.tsx, the port of UsualUI/Screen/ScreenView.swift and
- * BrowserView.swift). The Mac opens a window and iPhone a full-screen cover; the web shows it
- * over the whole page at `/c/:contactId/computer` (or `/browser`), so Back closes it. The shell
- * draws the frame's close button; `onClose` goes back to the chat.
+ * A Bot's computer or its browser. The Mac opens a window and iPhone a full-screen cover; the web shows it
+ * over the whole page at `/c/:contactId/computer` (or `/browser`), so Back closes it. The shell draws the
+ * frame's close button; `onClose` goes back to the chat.
  */
 import { useEffect, useMemo } from 'react'
 import { BotScreen } from '@/features/screen/BotScreen'

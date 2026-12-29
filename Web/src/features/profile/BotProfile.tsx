@@ -1,9 +1,10 @@
 /**
- * Port of UsualUI/Profile/ProfilePanel.swift and ProfilePhone.swift: a Bot's card. Who it is, a
- * row for each of its pages (routines, skills, apps, vault, the machine it runs on) and its next
- * routines. In the side panel (`layout: 'panel'`, the Mac) a row opens its page in place with a
- * back button, and ⋯ holds Rename, picture, Hide and Delete; on a phone (`layout: 'page'`) the Bot
- * is centred at the top, as a contact's info page, with Hide and Delete at the end.
+ * A Bot's card. Who it is, on a wide page a button for a call, Find, its computer, browser and terminal,
+ * what it left running, a row for each of its pages (routines, skills, apps, vault, the machine it runs on)
+ * and its next routines. In the side panel (`layout: 'panel'`, the Mac) a row opens its page in place with
+ * a back button, and ⋯ holds the chat's link, window and export, then Rename, picture, Hide and Delete; on
+ * a phone (`layout: 'page'`) the Bot is centred at the top, as a contact's info page, with Hide and Delete
+ * at the end.
  *
  * The page in view is the profile's address (`/profile/<page>`) when the shell passes `page` and
  * `onPageChange`, so a reload lands on it; without them it's kept here.
@@ -12,22 +13,28 @@ import { ChevronLeft, Ellipsis, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
 import { IconButton } from '@/components/IconButton'
-import { DropdownMenuEntries } from '@/components/menu'
+import { DropdownMenuEntries, separator } from '@/components/menu'
+import { Reveal } from '@/components/Reveal'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
-import { useGateway } from '@/model/react'
+import { useGateway, useThread } from '@/model/react'
 import { AppsPage } from '@/features/apps/AppsPage'
+import { ChatAlertsSection } from '@/features/notifications/ChatAlertsControls'
+import { BotActionButtons } from '@/features/profile/BotActionButtons'
 import { BackUpSection } from '@/features/profile/BackUpSection'
 import { applyBotPicture, askBotEdit, BotEditorHost, botMenuEntries, hide, usePictureDrop } from '@/features/profile/BotEditing'
 import { type ProfilePageProps, profilePageExtensions, profileSectionExtensions } from '@/features/profile/extensions'
 import { MachinePage } from '@/features/profile/MachinePage'
 import { NextRoutines, type ProfilePage, ProfileRows, pageTitles } from '@/features/profile/ProfileRows'
 import { ProfileSection } from '@/features/profile/ProfileParts'
+import { RunningSection } from '@/features/profile/RunningSection'
 import { SkillsPage } from '@/features/profile/SkillsPage'
+import { useShell } from '@/features/shell/ShellContext'
+import { chatCopyEntries } from '@/features/thread/chatMore'
 import { RoutinesPage } from '@/features/routines/RoutinesPage'
 
 export interface BotProfileProps {
@@ -64,6 +71,8 @@ function Profile({ gateway, contact, layout, onClose, page: shownPage, onPageCha
   const apps = features.apps(contact)
   const connectors = features.connectors(contact)
   const extensions = profilePageExtensions()
+  const shell = useShell()
+  const thread = useThread(contact.id)
   const pageProps: ProfilePageProps = { gateway, contact }
   const [ownPage, setOwnPage] = useState('')
   const page = shownPage ?? ownPage
@@ -102,10 +111,10 @@ function Profile({ gateway, contact, layout, onClose, page: shownPage, onPageCha
   const menu = (includesHide: boolean) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label="Edit Bot" icon={Ellipsis} size={phone ? 44 : 32} />
+        <IconButton label={phone ? 'Edit Bot' : 'More'} icon={Ellipsis} size={phone ? 44 : 32} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48 bg-floating shadow-float">
-        <DropdownMenuEntries entries={botMenuEntries(gateway, contact, { includesHide, removed })} />
+        <DropdownMenuEntries entries={[...(phone ? [] : chatCopyEntries(shell, gateway, contact, thread)), separator, ...botMenuEntries(gateway, contact, { includesHide, removed })]} />
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -181,6 +190,7 @@ function Overview({
   const editing = gateway.botEditingUnavailable === null
   const drop = usePictureDrop(editing, (file) => void applyBotPicture(gateway, contact, file))
   const phone = layout === 'page'
+  const thread = useThread(contact.id)
   const avatar = (size: number) => (
     <div {...drop.handlers} className="relative shrink-0 rounded-full" aria-label={editing ? `${contact.name}’s picture. Drop a picture here to change it.` : undefined}>
       <AgentAvatar contact={{ ...contact, activity: 'idle' }} size={size} />
@@ -213,9 +223,12 @@ function Overview({
           <About text={contact.details.description} limit={120} ink />
         </div>
       )}
+      {!phone && <BotActionButtons gateway={gateway} contact={contact} />}
+      <Reveal>{thread && thread.runningProcesses.length > 0 ? <RunningSection thread={thread} /> : null}</Reveal>
       {profileSectionExtensions().map((section) => (
         <div key={section.id}>{section.render({ ...pageProps, layout, open })}</div>
       ))}
+      <ChatAlertsSection gateway={gateway} contact={contact} />
       <ProfileRows {...lists} extensions={profilePageExtensions()} props={pageProps} open={open} />
       <NextRoutines list={lists.routines} open={() => open('routines')} />
       <BackUpSection gateway={gateway} contact={contact} />
@@ -235,7 +248,7 @@ function Overview({
               disabled={!editing}
               onClick={() => askBotEdit({ kind: 'delete', gateway, contact, removed: () => removed() })}
             >
-              Delete Bot…
+              Delete Bot
             </Button>
           )}
         </ProfileSection>

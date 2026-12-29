@@ -1,0 +1,80 @@
+/**
+ * The menu bar's items that no key opens, and
+ * the words of the ones that change. In a browser nothing asks for them: each is in the page too.
+ */
+import { useEffect } from 'react'
+import { toast } from 'sonner'
+import { askHermes } from '@/features/askHermes/askHermes'
+import { openBringOver } from '@/features/bringOver/BringOverFlow'
+import { alertMenuEntries } from '@/features/notifications/ChatAlertsControls'
+import { reportProblem } from '@/features/report/reportRequests'
+import { useChatPreferences } from '@/features/settings/chatPreferences'
+import { desktopDiagnostics } from '@/features/settings/desktopDiagnostics'
+import { AddPhoneDialog } from '@/features/settings/gateway/AddPhoneDialog'
+import { copyChatLink } from '@/features/shell/chatLinks'
+import { pageMenu, useMenuWords } from '@/features/shell/menuBar'
+import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
+import { routeHasPanel } from '@/features/shell/routes'
+import type { ShellUI } from '@/features/shell/ShellContext'
+import { useShortcut } from '@/features/shell/useShortcuts'
+import { desktop } from '@/lib/desktop'
+import type { AppModel } from '@/model/AppModel'
+import { hasUnread } from '@/model/contact'
+import { useModel } from '@/model/observable'
+import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { alertsOf } from '@/model/notifications/alertRules'
+import { markAllRead, unreadOnly, useUnreadOnly } from '@/model/sidebar/unread'
+
+/** The menu bar for a window of its own: Settings opens in the main one, and what needs the sidebar is off, as on the Mac. `showsChat` is false for a Bot's computer or browser. */
+export function useOwnWindowCommands({ gateway, shell, contactId, showsChat }: { gateway: GatewayModel; shell: ShellUI; contactId: string; showsChat: boolean }) {
+  const navigation = useShellNavigation()
+  const { advancedView } = useChatPreferences()
+  useWindowCommands({ gateway, shell, openChat: contactId })
+  useShortcut('settings', () => navigation.openSettings())
+  useShortcut('terminal', () => shell.setTerminalShown(!shell.terminalShown), showsChat && advancedView && gateway.contact(contactId)?.kind === 'agent')
+  useMenuWords('findInChat', { label: 'Find in Chat' })
+}
+
+export function useMenuCommands({ app, gateway, shell, openChat, order, isPhone }: { app: AppModel; gateway: GatewayModel; shell: ShellUI; openChat: string | null; order: string[]; isPhone: boolean }) {
+  const panelShown = routeHasPanel(useShellRoute())
+  const contact = openChat === null ? null : gateway.contact(openChat)
+  useWindowCommands({ gateway, shell, openChat })
+  useShortcut('addPhone', () => shell.showDialog((close) => <AddPhoneDialog gateway={app.activeGateway ?? gateway.summary} open onOpenChange={(open) => !open && close()} />), desktop !== null)
+  useShortcut('bringOver', () => openBringOver(), desktop !== null)
+  useShortcut('unreadOnly', () => unreadOnly.toggle(), desktop !== null && !isPhone)
+  useShortcut('markAllRead', () => markAllRead(gateway), desktop !== null && gateway.sidebarContacts.some(hasUnread))
+
+  useMenuWords('unreadOnly', { ticked: useUnreadOnly().on })
+  useMenuWords('toggleSidebar', { label: shell.isRail ? 'Expand Sidebar' : 'Collapse Sidebar' })
+  useMenuWords('findInChat', { label: openChat === null ? 'Find' : 'Find in Chat' })
+  useMenuWords('details', { label: contact?.kind === 'room' ? (panelShown ? 'Hide Room Details' : 'Show Room Details') : panelShown ? 'Hide Profile' : 'Show Profile' })
+
+  // Go's chats.
+  const names = order.slice(0, 9).map((id) => gateway.contact(id)?.name ?? '')
+  const said = names.join('\n')
+  useEffect(() => pageMenu.setChats(said === '' ? [] : said.split('\n')), [said])
+}
+
+/** What a chat's own window (ChatWindow.tsx) has too: its chat's items, and those that open in the main window. */
+function useWindowCommands({ gateway, shell, openChat }: { gateway: GatewayModel; shell: ShellUI; openChat: string | null }) {
+  const navigation = useShellNavigation()
+  const contact = openChat === null ? null : gateway.contact(openChat)
+
+  useShortcut('checkHermes', () => navigation.openSettings('gateway'), desktop !== null)
+  useShortcut('plugins', () => navigation.openSettings('plugins'), desktop !== null)
+  useShortcut('askHermes', () => askHermes(), desktop !== null)
+  useShortcut('reportProblem', () => reportProblem(), desktop !== null)
+  const { state: diagnostics } = useModel(desktopDiagnostics)
+  useShortcut('markSlowMoment', () => desktopDiagnostics.markSlowMoment() && void toast('Slow moment marked', { duration: 2_000 }), diagnostics?.records === true)
+  useShortcut('copyChatLink', () => openChat !== null && copyChatLink(gateway, openChat), desktop !== null && openChat !== null)
+  useShortcut('allowed', () => navigation.openProfile('allowed'), desktop !== null && contact?.kind === 'agent')
+  useMenuWords('terminal', { label: shell.terminalShown ? 'Hide Terminal' : 'Show Terminal' })
+
+  // View › Notifications, which is read as it's picked.
+  useEffect(() => {
+    pageMenu.setNotifications(contact ? () => (alertMenuEntries(gateway, contact)[0] as { entries: ReturnType<typeof alertMenuEntries> }).entries : null)
+    return () => pageMenu.setNotifications(null)
+  }, [gateway, contact])
+  const rules = alertsOf(gateway)
+  useEffect(() => rules.subscribe(() => pageMenu.changed()), [rules])
+}

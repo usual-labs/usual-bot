@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Stores/Demo+Usage.swift and the plan limits in Demo.swift: made-up usage for
- * the demo's Bots. Forge codes most days, Ops runs nightly routines, Ledger works weekdays only.
- * Each period is cut from the same 90 days, so the numbers agree when you switch. The Claude login
- * is near its weekly limit, so chats and rooms warn.
+ * Made-up usage for the demo's Bots. Forge codes most days, Ops runs nightly routines, Ledger works
+ * weekdays only. Each period is cut from the same 90 days, so the numbers agree when you switch. The Claude
+ * login is near its weekly limit, so chats and rooms warn.
  */
 import type { ModelProvider } from '@/model/usage/planLimit'
 import { addTokens, emptyReport, reportIsEmpty, startOfDay, type Tokens, tokenTotal, type UsageReport } from '@/model/usage/usageReport'

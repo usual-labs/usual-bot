@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/VoiceNote.swift.
- *
  * A voice note you send: a recording that goes as a file, named so the app can show it again as
  * one, with what the Bot's speech-to-text heard written in the message. Hermes's Webapp doesn't
  * transcribe an audio file itself (an `@file:` to one reaches the model as "binary file, use your

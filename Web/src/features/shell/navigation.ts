@@ -16,12 +16,15 @@ import {
   parseRoute,
   roomPath,
   routeContactId,
+  routeGatewayId,
   routinesPath,
   routeHasPanel,
   type ScreenKind,
   type ShellRoute,
   settingsPath
 } from '@/features/shell/routes'
+import { openInMain, openInOwnWindow, staysInOwnWindow } from '@/features/shell/ownWindows'
+import { isOwnWindow } from '@/lib/ownWindow'
 import { useApp } from '@/model/react'
 
 /** Narrower than this the page is laid out as the iPhone app: the list, then the chat on its own. */
@@ -39,8 +42,9 @@ export function useMediaQuery(query: string): boolean {
   )
 }
 
+/** A chat's own window is as narrow as a phone's page, and laid out as the wide one (styles.css's `phone:` leaves it out too). */
 export function useIsPhone(): boolean {
-  return useMediaQuery(`(max-width: ${phoneBreakpoint - 0.02}px)`)
+  return useMediaQuery(`(max-width: ${phoneBreakpoint - 0.02}px)`) && !isOwnWindow()
 }
 
 export function useReducedMotion(): boolean {
@@ -75,6 +79,8 @@ export interface ShellNavigation {
   openGateway(gatewayId: string): void
   /** A Bot's chat or a room. On a wide page the side panel stays open from chat to chat, as on the Mac. */
   openContact(contactId: string, options?: { gatewayId?: string; panel?: boolean; messageId?: string | number; replace?: boolean }): void
+  /** An address of this page's: a chat a link names. */
+  openPath(path: string): void
   /** The phone's back button: the chat list. */
   closeChat(): void
   /** The open chat's profile, or the open room's details: ⌃⌘I and the name at the top. */
@@ -82,6 +88,7 @@ export interface ShellNavigation {
   /** A page of the open chat's profile (`''` for its first), for the profile's own links. */
   openProfile(page?: string): void
   closeDetails(): void
+  /** A Bot's computer or browser: over the page, or in the Mac app in a window beside it. */
   openScreen(kind: ScreenKind): void
   closeScreen(): void
   /** Settings, at `tab`. Switching tabs replaces the address, so Back leaves Settings. */
@@ -105,6 +112,7 @@ export function useShellNavigation(): ShellNavigation {
     const route = parseRoute(location.pathname)
     const go = (path: string, replace = false, state?: OverlayState) => {
       if (path === here(location)) return
+      if (isOwnWindow() && !staysInOwnWindow(path, here(location))) return openInMain(path)
       navigate(path, { replace, state })
     }
     const openChat = route.kind === 'chat' || route.kind === 'room' ? route : null
@@ -118,6 +126,7 @@ export function useShellNavigation(): ShellNavigation {
         const panel = options.panel ?? (!isPhone && routeHasPanel(parseRoute(window.location.pathname)))
         go(contactPath(gatewayId, contactId, { panel, messageId: options.messageId }), options.replace)
       },
+      openPath: (path) => go(path),
       closeChat: () => {
         const gatewayId = openChat?.gatewayId ?? activeId
         if (gatewayId) go(gatewayPath(gatewayId))
@@ -137,7 +146,9 @@ export function useShellNavigation(): ShellNavigation {
       closeDetails: () => leaveDetails(),
       openScreen: (kind) => {
         if (route.kind !== 'chat') return
-        go(chatPath(route.gatewayId, route.contactId, { screen: kind }), false, { from: here(location) })
+        const path = chatPath(route.gatewayId, route.contactId, { screen: kind })
+        // A window of its own, as the Mac's; one that's open comes forward.
+        openInOwnWindow(path)
       },
       closeScreen: () => {
         if (route.kind === 'chat' && route.screen) leave(navigate, location, chatPath(route.gatewayId, route.contactId))
@@ -149,8 +160,12 @@ export function useShellNavigation(): ShellNavigation {
       closeSettings: () => {
         if (route.kind !== 'settings') return
         const state = location.state as OverlayState | null
-        if (state?.from && state.fromList && window.history.length > 2) navigate(-2)
-        else leave(navigate, location, lastChatPath(app) ?? '/')
+        const chats = lastChatPath(app) ?? '/'
+        // Settings can switch gateway: going back to the other one's page would switch again.
+        const from = state?.from ? routeGatewayId(parseRoute(state.from.split('?')[0]!)) : null
+        if (from !== null && from !== app.active?.id) navigate(chats, { replace: true })
+        else if (state?.from && state.fromList && window.history.length > 2) navigate(-2)
+        else leave(navigate, location, chats)
       },
       openRoutines: () => {
         if (activeId && route.kind !== 'routines') go(routinesPath(activeId), false, { from: here(location) })

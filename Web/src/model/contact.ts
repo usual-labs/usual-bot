@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Domain/Contact.swift.
- *
  * One entry in the sidebar: a Hermes profile (a Bot) or a hosted room (a group chat). Contacts are
  * plain objects, changed by copying (`{ ...contact, name }`), so they go into IndexedDB as they are.
  * Dates are milliseconds since 1970.
@@ -55,21 +53,19 @@ export interface Contact {
    */
   picture?: ContactPicture
   /**
-   * Between replies, the commands a Bot left running in its chat, as the Advanced view names them
-   * (`processesSummary`); the Simple view says only that it's working in the background. Absent
-   * when nothing runs, a reply is running, or the row has something unread to show.
+   * What a working Bot's row says besides its last message, in the words of the view shown
+   * (`workingLine`): its helpers, or the commands it left running between replies. Absent when
+   * nothing of the kind runs, or the row has something unread to show.
    */
   backgroundWork?: string
   /** The sidebar section this contact is filed under. A Bot's comes from the gateway; a room's from our server (`SidebarSections`). */
   sectionId?: string
   /** The section's name as last saved on the Bot, for rebuilding it on another device. */
   sectionName?: string
-  /** Snoozed in this browser until then (`ChatSnoozes`): out of the sidebar's sections. Not kept with the roster, and absent while the chat needs you. */
+  /** Snoozed in this app until then (`ChatSnoozes`): out of the sidebar's sections. Not kept with the roster, and absent while the chat needs you. */
   snoozedUntil?: number
   /** When a snooze ended, which puts the chat at the top until something newer comes. */
   returnedAt?: number
-  /** Paused since then (`BotPauses`). Not kept with the roster. */
-  pausedSince?: number
 }
 
 /** A contact with the defaults the Swift initializer gives. */

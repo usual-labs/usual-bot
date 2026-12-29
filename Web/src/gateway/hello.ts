@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Transport/JSONRPCChannel+Hello.swift.
- *
  * Hermes 1.0 folds a reconnect's first calls into one (`client.hello`, read from the 1.0 source,
  * `gateway/session_hello.py`): the capabilities, and each open chat's `session.events.since`, in one
  * round trip. The gateway reads each window through the same handler as the call it replaces, so it

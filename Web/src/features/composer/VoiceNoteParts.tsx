@@ -1,14 +1,13 @@
 /**
- * Port of the views in UsualUI/Thread/VoiceNotes.swift: the row while a voice note records (✕,
- * how long and how loud, Stop). The note waiting in the box is `VoiceNoteChip`.
+ * The row while a voice note records (✕, how long and how loud, Stop). The note waiting in the box is
+ * `VoiceNoteChip`.
  */
 import { Square, X } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import { announce } from '@/components/announce'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { roundButton } from '@/features/composer/AttachmentChips'
-import { barHeight } from '@/features/voice/DictationButton'
+import { ComposerButton } from '@/features/composer/ComposerButtons'
+import { barHeight } from '@/features/voice/waveform'
 import { cn } from '@/lib/utils'
 import type { Attachment } from '@/model/chat/attachment'
 import { profileOf } from '@/model/contact'
@@ -37,32 +36,12 @@ export function useVoiceNoteRecorder(conversation: string, gatewayId: string, co
   return { recorder, start }
 }
 
-function BoxButton({ label, phone, size, disabled, onClick, children }: { label: string; phone: boolean; size: number; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          disabled={disabled}
-          onClick={onClick}
-          className={cn(roundButton, phone ? 'bg-ink/8 text-ink' : 'text-secondary-ink hover:bg-ink/8 hover:text-ink')}
-          style={{ width: size, height: size }}
-        >
-          {children}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="top">{label}</TooltipContent>
-    </Tooltip>
-  )
-}
-
 /** The ✕ that starts the row while a voice note records: the recording goes. */
-export function VoiceNoteCancelButton({ recorder, phone, size, done }: { recorder: VoiceNoteRecorder; phone: boolean; size: number; done: () => void }) {
+export function VoiceNoteCancelButton({ recorder, size, done }: { recorder: VoiceNoteRecorder; size: number; done: () => void }) {
   return (
-    <BoxButton
+    <ComposerButton
       label="Discard voice note"
-      phone={phone}
+      look="take"
       size={size}
       onClick={() => {
         recorder.cancel()
@@ -71,16 +50,16 @@ export function VoiceNoteCancelButton({ recorder, phone, size, done }: { recorde
       }}
     >
       <X className="size-4" aria-hidden="true" />
-    </BoxButton>
+    </ComposerButton>
   )
 }
 
 /** Stops the recording and puts the note in the box, to send with Send. */
-export function VoiceNoteStopButton({ recorder, phone, size, done }: { recorder: VoiceNoteRecorder; phone: boolean; size: number; done: () => void }) {
+export function VoiceNoteStopButton({ recorder, size, done }: { recorder: VoiceNoteRecorder; size: number; done: () => void }) {
   return (
-    <BoxButton
+    <ComposerButton
       label="Stop recording"
-      phone={phone}
+      look="take"
       size={size}
       disabled={recorder.phase !== 'recording'}
       onClick={() => {
@@ -89,7 +68,7 @@ export function VoiceNoteStopButton({ recorder, phone, size, done }: { recorder:
       }}
     >
       <Square className="size-3 fill-current" aria-hidden="true" />
-    </BoxButton>
+    </ComposerButton>
   )
 }
 

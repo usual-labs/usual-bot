@@ -1,7 +1,4 @@
-/**
- * Port of UsualUI/AppCommands.swift's `ChatOrder`: Next and Previous Chat and ⌥1 to ⌥9 follow the
- * sidebar's order, without the chats in folded sections.
- */
+/** Next and Previous Chat and ⌥1 to ⌥9 follow the sidebar's order, without the chats in folded sections. */
 import type { Contact } from '@/model/contact'
 import type { SidebarBlock } from '@/model/sidebar/blocks'
 

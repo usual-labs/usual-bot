@@ -1,15 +1,16 @@
 /**
- * Port of HermesKit/Stores/AppModel+AskHermes.swift's request: setup the app has no screen for,
- * written as a message to the main Bot, which you see before it goes (the Ask Hermes sheet). Any
- * screen asks with `askHermes(…)`; the sheet, mounted once in the app, follows `askHermesRequests`.
- * Keys never go in the chat: a message ends with `AskHermes.care(secretTool:)`'s words, which the
- * sheet adds (`askHermesMessage`).
+ * Setup the app has no screen for, written as a message to the main Bot, which you see before it goes (the
+ * Ask Hermes sheet). Any screen asks with `askHermes(…)`; the sheet, mounted once in the app, follows
+ * `askHermesRequests`. Keys never go in the chat: a message ends with `AskHermes.care(secretTool:)`'s
+ * words, which the sheet adds (`askHermesMessage`).
  */
 import { Observable } from '@/model/observable'
 
 export interface AskHermesRequest {
   /** The message to start from. None opens on the list of prepared messages. */
   message?: string
+  /** `message` as it is, with no line about plans and keys added. */
+  isPrepared?: boolean
   /** What to run on the gateway's computer instead, for when the main Bot can't. */
   command?: string
 }

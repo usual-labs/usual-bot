@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Terminal/BotCommandsView.swift.
- *
  * The commands the Bot ran in this chat, oldest first, as a terminal would have shown them: each
  * command, then what it printed and how it ended. Read only. A reloaded chat has the commands
  * alone: Hermes's history keeps no tool's result.
@@ -24,7 +22,7 @@ export function BotCommandsView({ botName, items }: { botName: string; items: re
     end.current?.scrollIntoView({ block: 'end' })
   }, [commands.length, newestOutput, newestState])
   if (!commands.length) {
-    return <p className="flex h-full items-center justify-center px-6 text-center font-mono text-[12px] text-terminal-secondary-ink">{botName} hasn’t run any commands in this chat.</p>
+    return <p className="flex h-full items-center justify-center px-6 text-center font-mono text-[12px] text-terminal-secondary-ink">No commands in this chat yet.</p>
   }
   return (
     <div className="h-full overflow-y-auto p-2.5 font-mono text-[12px] leading-[1.45] select-text" role="log" aria-label={`${botName}’s commands`}>

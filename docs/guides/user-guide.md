@@ -13,13 +13,17 @@ iPhone unless a section says otherwise.
 - [Model, thinking and context](#model-thinking-and-context)
 - [Dictation and voice calls](#dictation-and-voice-calls)
 - [The Usual Bot plugin](#the-usual-bot-plugin)
+- [Needs You (Mac)](#needs-you-mac)
+- [Ask Hermes](#ask-hermes)
 - [A Bot's computer](#a-bots-computer)
 - [A Bot's browser](#a-bots-browser)
 - [A Bot's terminal (Mac)](#a-bots-terminal-mac)
 - [Rooms](#rooms)
-- [A Bot's profile: routines, skills, apps, vault, allowed and machine](#a-bots-profile-routines-skills-apps-vault-allowed-and-machine)
+- [A Bot's profile: routines, skills, apps, vault, allowed, phone and machine](#a-bots-profile-routines-skills-apps-vault-allowed-phone-and-machine)
 - [Quick message (Mac)](#quick-message-mac)
+- [Widgets](#widgets)
 - [Sharing from other apps](#sharing-from-other-apps)
+- [Siri, Shortcuts and the app icon](#siri-shortcuts-and-the-app-icon)
 - [Offline and reconnecting](#offline-and-reconnecting)
 - [Settings](#settings)
 - [Reporting a problem](#reporting-a-problem)
@@ -75,16 +79,18 @@ list. Pinned chats come first, in the order you put them, then the rest by their
 - When unread chats are scrolled out of sight, a pill such as **↓ 2 unread** floats over the list.
   Tap it to scroll to the nearest one.
 - **Unread only:** on iPhone, the filter button at the top of the list has **Unread Only** and
-  **Mark All as Read**. On the Mac they're in the View menu and in ⌘K. The filter keeps chats with
+  **Mark All as Read**. On the Mac so does the filter button at the top of the sidebar, and they're in
+  the View menu and in ⌘K too. The filter keeps chats with
   something unread or waiting on you, and the chat you have open; **Show All** at the top of the
   list turns it off. Mark All as Read covers every chat and room, snoozed ones too.
 - On the Mac, ⌘K or the Search button at the top of the sidebar (in the narrow rail, ⌘K or
   **Go › Search**) finds a chat or room, and opens New
-  Bot, New Room, Settings or a theme. Esc closes it. On iPhone, search filters the list.
+  Bot, New Room, Settings or a theme. Esc closes it. On iPhone, the search field is at the foot of
+  the list and filters it.
 - Search also finds messages once you type two letters or more: under the chats, Messages lists
   the newest that hold every word you typed, from all your chats and rooms, ignoring case and
   accents, with when each was said. Choose one to open its chat at that message, highlighted for a
-  moment. The app searches what it has loaded first: everything once a chat is connected, and your
+  moment. Usual Bot searches what it has loaded first: everything once a chat is connected, and your
   recent messages until then or while offline (search says so). For a Bot whose chat isn't loaded
   yet, the gateway searches the rest and adds its best match, marked "Earlier"; opening it loads the
   chat and goes to the message. The gateway's search doesn't cover rooms, and a chat too long for
@@ -105,16 +111,18 @@ list. Pinned chats come first, in the order you put them, then the rest by their
   gateway and its state, **Gateways** (Settings › Gateway, to switch to your other gateway, add one
   or sign out), **Routines** and **Settings**. A blue count at its right end is the Routines Inbox's
   unread results. Beside it, the round **Needs You** button lists what needs doing on your gateway,
-  with a yellow count; see [Needs You](#needs-you-mac). On iPhone the connection dot sits on the settings gear at the top
-  left, with a yellow count of the same things when any are waiting; tap it to open Settings, where your gateways come first, and tap the one in use for its details, Built-in Tailscale and
-  Sign Out.
+  with a yellow count; see [Needs You](#needs-you-mac). On iPhone the connection dot sits on the
+  settings gear at the top left, with a yellow count of the same things when any are waiting. Tap it
+  to open Settings, where your gateways come first, and tap the one in use for its details and Sign
+  Out.
 
 ### A chat in its own window (Mac)
 
 Choose **Open in New Window** in a chat's or room's menu in the sidebar, by right-clicking the name
 at the top of the chat, or in the **File** menu (⌥⌘O); or ⌘-double-click it in the sidebar. The
 chat opens in a window of its own, titled with the Bot's or room's name: just the conversation and
-the message box. Click the Bot's name there for its menu: a call, Find, its computer and the rest. The main window keeps working beside it.
+the message box. Click the Bot's name there for its menu: a call, Find, its computer and the rest.
+The main window keeps working beside it.
 
 It's the same chat in both windows: what you type shows in both, a message read in one is read in
 the other, and each window keeps its own place in the conversation. A chat open in its own window
@@ -132,9 +140,7 @@ reply still running there carries on. Each gateway reopens the chat you left ope
 The other gateway still notifies you, with its name under the Bot's, and tapping a notification
 switches to it. A dot by the gateway's name says it has notifications waiting. In Settings ›
 Gateway, give a gateway a name of your own (it's for this device only) or turn its notifications
-off. Notifications from a gateway whose push plugin is older than 0.5.0 can't say which gateway they
-came from: tapping one opens the app, and that gateway's settings ask you to update the plugin.
-On iPhone, Built-in Tailscale is one device in one tailnet, so a second gateway must be on the same
+off. On iPhone, Built-in Tailscale is one device in one tailnet, so a second gateway must be on the same
 tailnet or reachable without Tailscale. A room's Bots are always from one gateway.
 
 ### Hermes Cloud machines
@@ -150,8 +156,8 @@ new one when a pass runs out or is refused. Settings › Gateway names it under 
 through**. If you sign out of that Hermes on this device, or it signs out of Nous, the machine asks
 you to sign in again the next time its pass runs out.
 
-Looking at the list never wakes a machine, and on iPhone the app doesn't check in on a Cloud
-machine in the background. While the app is connected to one, it keeps it awake, as any open
+Looking at the list never wakes a machine, and on iPhone Usual Bot doesn't check in on a Cloud
+machine in the background. While Usual Bot is connected to one, it keeps it awake, as any open
 connection does.
 
 A Cloud machine counts as one of the two gateways. At two, **Add** turns off and the list says to
@@ -185,19 +191,18 @@ section.
 
 A Bot's pin is saved on the Bot, so it's pinned on your other devices and in the Hermes desktop
 app. A room's pin stays on the device where you pinned it, and so does the order of your pinned
-chats. Pinning a Bot needs the gateway: offline,
-the pin is undone and the app says why.
+chats. Pinning a Bot needs the gateway: offline, the pin is undone and Usual Bot says why.
 
 ### Sections
 
 Sections group the sidebar however you like. Until you make one, the list has no headings.
 
 - **Make one:** right-click a chat on the Mac, or touch and hold it on iPhone, and choose **Move to
-  New Section**. Type a name and press Return.
+  New Section**. Type a name and press Return, or **Save** on iPhone.
 - **Move a chat:** use **Move to Section** in the same menu, or on the Mac drag it to a section.
   **Remove from Section** puts it back under Other, which holds everything not in a section.
-- **Fold a section:** click its heading. A folded section still shows how many chats it holds and
-  the needs-you dot or an unread count, so nothing waiting for you goes out of sight.
+- **Fold a section:** click or tap its heading. A folded section still shows the needs-you dot or an
+  unread count, so nothing waiting for you goes out of sight.
 - **Rename, reorder or delete one:** right-click its heading on the Mac, or touch and hold it on
   iPhone (with VoiceOver, they're the heading's actions). While renaming, Esc on the Mac or
   **Cancel** on iPhone keeps the old name.
@@ -231,14 +236,15 @@ Swipe a row right to mark it read or unread. Swipe it left for **Pin** or **Unpi
 
 ## Making and changing Bots
 
-- **New Bot:** **+** › **New Bot** at the top of the sidebar (or ⌘N on the Mac). Give it
-  a name, and if you like a picture and a line on what it's for. It starts with Hermes's own model,
-  skills and tools, and the gateway's sign-ins; change those in the Hermes app. Its chat opens once
-  it's made. If Hermes has no model it can use, the app says so before opening it.
-- **Quick starts:** the chips at the top of New Bot (Inbox & calendar, Research, Writing, Coding,
-  Home & errands, Just chat) fill in a name, a drawn picture and a one-line role, such as Pip, "Finds
-  things out and sums them up." Change any of them before you make it. The role becomes the Bot's
-  description. If you're new to Hermes, the same choice makes your first Bot after you sign in.
+- **New Bot:** **+** › **New Bot** at the top of the sidebar or the list (or ⌘N on the Mac). Give it
+  a name, and if you like a picture and a line on what it's for, which becomes its description. It
+  starts with Hermes's own model, skills and tools, and the gateway's sign-ins; change those in the
+  Hermes app. Its chat opens once it's made. If Hermes has no model it can use, Usual Bot says so
+  before opening it.
+- **Your first Bot:** if you're new to Hermes, Usual Bot asks what it should help with after you sign
+  in (Inbox & calendar, Research, Writing, Coding, Home & errands, Just chat). Pick one and the Bot
+  is made with a name, a drawn picture and a one-line role, such as Pip, "Finds things out and sums
+  them up." **Not Now** skips it.
 - **An empty chat** shows the Bot's picture, name and role, and three things to try for its role.
   Tap one to send it. A Bot made elsewhere, or whose role you changed, offers Just chat's three.
 - **Rename, change or remove its picture, hide or delete it:** right-click the Bot in the sidebar (touch
@@ -251,7 +257,7 @@ Swipe a row right to mark it read or unread. Swipe it left for **Pin** or **Unpi
   profile rename`, Usual Bot keeps its chat, picture and section.
 - **Hiding** takes the Bot out of the sidebar, search and Quick Message on every device, and out
   of the Hermes app's list too. It keeps working: its routines run and it replies in rooms, but it
-  doesn't notify you (with the push plugin 0.3.0 or later on the gateway). To bring it back, use
+  doesn't notify you (with the Usual Bot plugin on the gateway). To bring it back, use
   **Show** beside it in Settings › General › Hidden Bots. Bots hidden in the Hermes app are listed
   there too.
 - **Deleting** removes the Bot's Hermes profile from the gateway, with its chats, routines, skills,
@@ -267,7 +273,7 @@ These need the gateway: offline, they're greyed out and say why.
 
 - **Back Up** near the end of a Bot's profile saves it to one file, such as "Scout backup
   2026-12-09.tar.gz". Hermes packs it first, which can take a while for a Bot with long chats; then
-  the Mac asks where to save it, and iPhone opens Files. It needs Hermes 1.0, and doesn't show on
+  the Mac asks where to save it, and iPhone opens the share sheet. It needs Hermes 1.0, and doesn't show on
   older versions.
 - **What's in it:** the Bot's settings, SOUL.md, memory, skills, routines and chats. Hermes leaves
   out its keys and sign-ins, and blanks secrets it finds in text files. The main Bot's backup has no
@@ -284,34 +290,34 @@ These need the gateway: offline, they're greyed out and say why.
 Moving from OpenClaw, Grok Bot, OpenBot, Claude Code, Codex or Cursor? Hermes's own importer
 (`hermes migrate`) brings over your Bots, what they know about you, their skills and their
 routines. Your main Bot (Hermes, the `default` profile) runs it in its chat, so you see each
-command and approve it as usual. Open it from Settings › Gateway › **Bring Over from Another Bot**,
-or on the Mac from **File › Bring Over from Another Bot**.
+command and approve it as usual. On the Mac, open it from Settings › Gateway or **File › Bring Over
+from Another Bot**; on iPhone, from Settings › your gateway › **Bring Over Another Bot**.
 
 - **Grok Bot** keeps everything in its cloud account and has no export button, so each Bot packs
   itself up. **Copy** Hermes's message, paste it into each Grok Bot's chat, and add the file each
-  one writes (or drop the files on the Mac's window). The app reads them and shows what comes
+  one writes (or drop the files there on the Mac). Usual Bot reads them and shows what comes
   over before anything is sent: the Bots, how many notes they have about you, their skills and
   their routines. **Bring Over** sends the files to your main Bot, which makes a Bot for each one
   with the same name and runs the importer into it. Routines arrive **paused**, so nothing runs
   twice while Grok Bot still has them.
 - An export with keys or passwords in it is refused, as Hermes would refuse it. Ask that Bot to
   export again without them.
-- When the Bots are here, the app says so. **Turn On** starts their routines once you've turned
+- When the Bots are here, Usual Bot says so. **Turn On** starts their routines once you've turned
   Grok Bot's off. Routines that start on an event (Slack, GitHub, email…) and app sign-ins can't
   come over; **Ask Hermes** asks your main Bot to help rebuild them.
 - **OpenClaw, OpenBot, Claude Code, Codex and Cursor** keep their files on a computer, and Hermes
-  reads them there, so both need to be on the same one. **Show What Comes Over** asks your main
-  Bot to run the importer's preview and tell you what would come over. Nothing is written until you
-  tell it to go in the chat. For OpenClaw it asks first whether your keys and bot tokens come too.
+  reads them there, so both need to be on the same one. **Preview** asks your main Bot to run
+  the importer's preview and tell you what would come over. Nothing is written until you tell it to go in
+  the chat. For OpenClaw it asks first whether your keys and bot tokens come too.
 - **Something else:** copy a message for your old bot, which asks it to write down what it knows
   about you, its role, its routines and its skills. Paste its answer, or add it as a file, and
   your main Bot sets it up here, with routines paused.
-- If your main Bot is hidden, the app says so, with **Show**.
+- If your main Bot is hidden, Usual Bot says so, with **Show**.
 
 ## Chatting with a Bot
 
 Type in the message box and press Return to send (Shift-Return for a new line). On the Mac you
-can change the send shortcut to ⌘Return in Settings, leaving Return for new lines. With an input
+can change the send shortcut to ⌘Return in Settings › General, leaving Return for new lines. With an input
 method, such as Japanese or Chinese, Return first confirms what you're composing: press your send
 shortcut when you've finished composing. After you click a Bot in the Mac sidebar or somewhere in
 the chat, typing goes straight into the message box.
@@ -327,8 +333,8 @@ Markdown, code blocks you can copy, tables, diagrams and maths (below). In the A
 the Bot uses tools, one line such as "Forge edited a file and ran a command" sums them up; click it
 to see each step. The Simple view leaves out those lines, to-do lists, helpers and the approvals you
 answered: messages, Bots talking to each other and routines' results stay. While a Bot works, the line under its name at the top of
-the chat says **Working**, and **Typing** once its reply is coming in; at rest it says **Online**. The Advanced view's lines say what each
-step was.
+the chat says **Working**, and **Typing** once its reply is coming in; at rest it says **Online**.
+The Advanced view's lines say what each step was.
 
 Once a reply has run a minute, that line also says for how long, in whole minutes, such as
 "Working · 2m" or "Working · 1h 5m". In a room, each
@@ -336,9 +342,10 @@ Bot's "is replying…" line says the same, where the gateway says when its turn 
 is done, a quiet line under it says how many steps (tool calls) it took and how long, such as
 "6 steps · 46s". Click it to see each step with its own time, and each stretch of thinking. Replies
 that took under 5 seconds don't get one. Finished times come from what this device saw the reply do,
-so a reply that was already running when you opened the chat, or that ran while the app was away
-from the gateway, has none; its working line still says how long it has been going. The times are kept with the chat on this device; your other devices only have
-the ones they saw. Only the Advanced view shows these lines.
+so a reply that was already running when you opened the chat, or that ran while Usual Bot was away
+from the gateway, has none; its working line still says how long it has been going. The times are
+kept with the chat on this device; your other devices only have the ones they saw. Only the Advanced
+view shows these lines.
 
 A date such as "Yesterday 12:27 PM" sits above the first message and again after a new day starts
 or an hour passes; older messages show their date, such as "Fri, Dec 18, 6:51 PM". Hover a message
@@ -361,28 +368,26 @@ chat's models, as a failed reply's **Switch Model** does. It's left out while th
 connected. While a used-up limit's Bot is replying on a fallback model, the notice says so in place
 of when it can reply again. A room's notice has none, since its Bots don't share one model.
 
-On the Mac, a chat with messages you haven't read opens at the first of them, with the **NEW** line
-near the top, so a long reply reads from its start. When everything new fits on the screen, or
-there's nothing new, it opens at its newest message, as it always does on iPhone. It follows new
-replies while you’re at the end.
+A chat with messages you haven't read opens at the first of them, with the **NEW** line near the
+top, so a long reply reads from its start. When everything new fits on the screen, or there's nothing
+new, it opens at its newest message. It follows new replies while you’re at the end.
 Scroll up to read older messages without being pulled back down. A long chat opens on its latest
 page; **Load earlier messages** at the top of what's built brings about 70 more. The round arrow button above the
 message box takes you back to the newest message and follows replies again; it has a dot when something new
 came in while you were away. When a Bot or someone in a room sent messages meanwhile, a blue pill
 says how many instead: click it to go down to them, or click its × to keep reading where you are. Scrolling to the end, or sending a message, does the same; on the Mac, so does a message that waits to send until the chat is connected. On iPhone,
-sending also puts the keyboard away; tap the message box to write again.
+sending also puts the keyboard away, and so does a tap anywhere in the chat; tap the message box to write again.
 
 - **Drafts.** What you type and don't send stays in that chat's message box, with the messages
   you're replying to and what you said to them. Switch to another chat or a room, or quit the app,
   and it's there when you come back. Rooms keep theirs the same way. Drafts are kept on this device
   only, so your other devices don't show them, and signing out deletes them. Attached files aren't
   kept: they go when you leave the chat.
-- **Attachments.** Use **+** or drag and drop, or on the Mac paste a copied image or file with ⌘V.
-  On iPhone, pick from Photos, the camera or Files. Images up to 25 MB and other files up to
-  50 MB. On the Mac you can drop a screenshot or screen recording straight from its thumbnail in
-  the corner of the screen. A dropped or pasted file that can't be read or is too big says so under
-  the box; if it was a thumbnail's, the app keeps a copy for a week, and **Show in Finder** shows
-  it.
+- **Attachments.** Use **+**, or on the Mac drag and drop, or paste a copied image or file with ⌘V.
+  On iPhone, **+** has **Photo or Video**, **Camera**, **File** and **Paste a Picture**. Images can be
+  up to 25 MB and other files up to 50 MB; iPhone makes a longer video smaller first, to fit. A file
+  that can't be read or is too big says so under the box. To send what's in a folder, add the files
+  in it.
 - **Long pastes.** Paste more than 3,000 characters or 40 lines and it goes in as a **Pasted
   text** attachment showing its first line and size, so the box stays yours to write in. The Bot
   still gets all of it. Click or tap the attachment to read or change the text, or **Put Back in
@@ -420,16 +425,15 @@ sending also puts the keyboard away; tap the message box to write again.
   too, but Bots there aren't told about them yet. In the ⌥Space panel a widget shows as a card:
   open the chat to use it. If its file can't be read, the card says why.
 - **Widgets that answer back.** A button in a widget can ask the Bot to do something, such as clear
-  old logs. That goes to the Bot without showing as your message, and the widget changes when the
-  Bot has done it. If the Bot is still replying, it waits in the queue as "From a widget", where you
-  can remove it. Offline, or on the dashboard while the Bot is replying, the widget is told it
-  wasn't sent. Widgets in rooms can't send. A widget sends only when you tap it or press a key in
-  it, so a page can't ask the Bot for things on its own.
+  old logs. That goes to the Bot without showing as your message, and the widget changes when the Bot
+  has done it. If the Bot is still replying, it waits in the queue as "From a widget", where you can
+  remove it. Offline, the widget is told it wasn't sent. Widgets in rooms can't send. A widget sends
+  only when you tap it or press a key in it, so a page can't ask the Bot for things on its own.
 - **Diagrams and maths.** A Mermaid code block shows as its diagram, with **Copy** and **Show
-  Code** above it. Maths between `$…$` or `$$…$$` (or `\(…\)` and `\[…\]`) is typeset. The app
-  fetches the drawing code (Mermaid or KaTeX) from the web the first time a reply needs it, then
-  keeps it; until it has, or if the Bot's diagram or formula has a mistake, you see the block as
-  the Bot wrote it. Maths in a list or a heading stays as written.
+  Code** beside it (on iPhone **Show Code** is under it). Maths between `$…$` or `$$…$$` (or `\(…\)`
+  and `\[…\]`) is typeset. Usual Bot fetches the code that draws diagrams from the web the first
+  time a reply needs it; until it has, or if the Bot's diagram has a mistake, you see the block as
+  the Bot wrote it.
 - **JSON.** A JSON code block has **Show Tree**: the same data as a tree whose objects and lists
   open and close with a click or tap. **Show Code** goes back.
 - **Tables.** A table in a reply sits on a card of its own, between the words before and after it,
@@ -452,7 +456,7 @@ sending also puts the keyboard away; tap the message box to write again.
 - **Pull requests and issues.** On the Mac a GitHub pull request reads as its number with an icon
   coloured by its state, such as **#128** in purple once merged or green while open, and a Linear
   issue as **ENG-42**. Hold the pointer over it for its state, title and repository. Hermes 1.0
-  looks it up with the Bot's own GitHub or Linear access, so the app needs no sign-in. In a room
+  looks it up with the Bot's own GitHub or Linear access, so Usual Bot needs no sign-in. In a room
   it's the Bot that wrote the reply. Without Hermes 1.0, or when the Bot can't see it, the icon
   stays grey. A GitHub issue's icon is always grey: Hermes can't look issues up yet. On iPhone a
   link reads the same way: tap it to open it, and touch and hold it for **Open Link** and **Copy
@@ -472,25 +476,26 @@ sending also puts the keyboard away; tap the message box to write again.
   in Chat**, which closes it and scrolls to the message the picture came with. It shows the
   pictures this device has loaded. A picture opened from the ⌥Space panel opens in the main
   window.
-- **Viewing files.** Click a PDF or a Markdown file (`.md`) in a chat or room, whether a Bot sent
-  it, named it in its reply or you attached it, to read it beside the conversation. On the Mac it
-  opens on the right, where the profile opens, and you can drag its edge to make it wider; on
-  iPhone it opens as its own page. Share it, or on the Mac save it, from the buttons at the top.
-  Opening the profile closes the file, and opening a file closes the profile. Other kinds of file
-  can be shared but not viewed.
+- **Viewing files.** Click or tap a file in a chat or room, whether a Bot sent it, named it in its
+  reply or you attached it, to read it beside the conversation: a PDF, Markdown, plain text or code
+  (its first 2 MB), a picture, audio or a video. On the Mac it opens on the right, where the profile
+  opens, and you can drag its edge to make it wider; on iPhone it opens as its own page. Share it, or
+  on the Mac save it, from the buttons at the top. Opening the profile closes the file, and opening
+  a file closes the profile. Other kinds of file can be shared but not viewed.
 - **Audio and video.** Voice replies (Hermes's text to speech), audio files and videos play in the
   chat or room, one at a time; leaving the chat stops them. A voice memo has its waveform, a speed
   button and, when Hermes sent the words it spoke, **Show Transcript**. A video plays in place;
-  use its full-screen button for more room. **…** shares the file, or saves it on the Mac. The
-  app downloads each file before it plays and deletes the copies when you sign out or quit; a file
+  use its full-screen button for more room. **…** shares the file, or saves it on the Mac. Usual
+  Bot downloads each file before it plays and deletes the copies when you sign out or quit; a file
   that isn't downloaded yet while you're offline says so. Types this device can't play (such as
   WebM) can still be shared.
-- **While the Bot works.** It says **Working**, or **Typing** once its reply is coming in, and after
-  a minute for how long, such as "Working · 2m". That's the line under the Bot's name at the top of
-  the chat, on the Mac and iPhone. Where iPhone's bar is short of room, the time goes first. In the Advanced view, if it
-  keeps a to-do list or hands work to helpers, a line such as "2 of 5 done" or "2 helpers working" shows that; click it to
-  see each one. A helper left working in the background stays listed after the reply until it
-  finishes, and the Bot's row in the list says how many helpers are working.
+- **While the Bot works.** It says **Working**, or **Typing** once its reply is coming in, and after a
+  minute for how long, such as "Working · 2m". That's the line under the Bot's name at the top of the
+  chat, on the Mac and iPhone. Where iPhone's bar is short of room, the time goes first. In the
+  Advanced view, if it keeps a to-do list or hands work to helpers, a line such as "2 of 5 done" or "2
+  helpers working" shows that; click it to see each one. A helper left working in the background stays
+  listed after the reply until it finishes, and the Bot's row in the list says how many helpers are
+  working.
 - **Watch, steer or stop a helper.** Each working helper shows what it was asked, how long it has
   run, the model it runs on and its latest step. Click it to see what it has written lately, tell
   it something ("only look at the last hour"), or **Stop** it: the other helpers and the reply go
@@ -500,44 +505,43 @@ sending also puts the keyboard away; tap the message box to write again.
 - **See the branches a chat works in.** In the Advanced view, when a Bot and its helpers work in
   separate git checkouts, "2 branches" shows above the message box (Hermes 1.0 and later). Click it for each
   branch, its repo and who works there: the chat itself or a helper, by what it was asked.
-  **Copy Branch Name** copies it, to check it out elsewhere. The folders are on the Hermes
-  machine, so they can't be opened from the app. A detached checkout says "Detached". Rooms
+  **Copy Branch Name** (**Copy Name** on iPhone) copies it, to check it out elsewhere. The folders are
+  on the Hermes machine, so they can't be opened here. A detached checkout says "Detached". Rooms
   don't show branches.
 - **Stop and steer.** While a reply runs, the send button becomes Stop, and ⌘. stops it even once
-  you've started typing (on the Mac it's also View ▸ Stop Reply). On the Mac, Stop stays in the
+  you've started typing (on the Mac it's also View › Stop Reply). On the Mac, Stop stays in the
   box's corner while you type, with the mic, Queue and Send beside it. Or just send another
   message: it steers the running turn instead of waiting for it.
-- **Queue a message for later.** To have a message wait instead, type it while a reply runs and
-  choose **Queue** beside Send (on the Mac, ⌥Return). It's sent as a message of its own when the
-  reply ends, and several go one after another, in order. Queued messages wait above the message
-  box, each with **Edit** (back into the box, to change and queue or send again), **Send Now**
-  (steers the reply that's running) and **Remove**. Your gateway keeps the queue, so it goes out
-  with the app closed or offline, and the official Hermes app shows the same one. An approval or a
-  question holds the reply, and the queue behind it, until you answer.
-  **Stop** stops the reply and holds what's queued, so the next message doesn't start by itself.
-  On Hermes 1.0 Hermes holds them itself: they show under "Queued. These go with your next message." until you choose
-  **Resume** or send a new message, which lets them go first and waits behind them. You can still
-  edit or remove one. On older Hermes, held messages stay on this device, through a relaunch too,
-  until you choose **Resume** (they go in order again), send one now or remove it. A message your
-  gateway couldn't take is held the same way. Stop ends the reply only: helpers working in the
-  background and commands the Bot left running carry on, each with its own Stop. If Stop can't
-  reach Hermes, a line over the message box says so, with **Retry**. Commands run when you send them. A message with files can't steer a reply, so while
-  one runs it can only be queued: its files upload, then wait with it. **Send Now** works for it
-  once nothing runs, and **Edit** puts the files back in the box until you quit the app. The queue
-  needs the gateway's Webapp; on the older dashboard there's no Queue button, a message steers, and
-  files wait for the reply to end. Rooms and the ⌥Space panel don't queue.
+- **Queue a message for later.** To have a message wait instead, type it while a reply runs and choose
+  **Queue** beside Send (on the Mac, ⌥Return). It's sent as a message of its own when the reply ends,
+  and several go one after another, in order. Queued messages wait above the message box, each with
+  **Edit** (back into the box, to change and queue or send again), **Send Now** (steers the reply
+  that's running) and **Remove**. Your gateway keeps the queue, so it goes out with Usual Bot closed
+  or offline, and the official Hermes app shows the same one. An approval or a question holds the
+  reply, and the queue behind it, until you answer. **Stop** stops the reply and holds what's queued,
+  so the next message doesn't start by itself. On Hermes 1.0 Hermes holds them itself: they stay above
+  the box, under a line saying they go with your next message, until you choose **Resume** or send a
+  new message, which lets them go first and waits behind them. You can still edit or remove one. On
+  older Hermes, held messages stay on this device, through a relaunch too, until you choose **Resume**
+  (they go in order again), send one now or remove it. A message your gateway couldn't take is held
+  the same way. Stop ends the reply only: helpers working in the background and commands the Bot left
+  running carry on, each with its own Stop. If Stop can't reach Hermes, a line over the message box
+  says so, with **Retry**. Commands run when you send them. A message with files can't steer a reply,
+  so while one runs it can only be queued: its files upload, then wait with it. **Send Now** works for
+  it once nothing runs, and **Edit** puts the files back in the box until you quit Usual Bot. Rooms
+  and the ⌥Space panel don't queue.
 - **Give a Bot a goal.** Send `/goal` and what you want, such as `/goal Free 20 GB on db-1 without
   touching the backups`, and the Bot keeps working on it by itself: after each reply Hermes checks
   whether the goal is done, and if not sends the Bot on to the next step. The goal shows in one
   line above the message box with how many turns it has used of those it's allowed (20 unless
   your gateway says otherwise). Tap the line for the whole goal, what Hermes made of the last
-  reply, and anything added with `/subgoal`. Your gateway keeps the goal, so it carries on with the
-  app closed, and shows the same on your other devices and in the official app.
+  reply, and anything added with `/subgoal`. Your gateway keeps the goal, so it carries on with
+  Usual Bot closed, and shows the same on your other devices and in the official app.
   **Stop Goal** on that line stops the goal and the reply that's running. It's a different button
   from the message box's Stop (⌘.), which ends one reply: Hermes then judges what the reply got to
   and sends the Bot on, and a line in the chat says so. A goal also stops by itself when it runs
   out of turns or when Hermes finds it can't go on, and the line says which and why; you get a
-  notification when a goal ends without you, if the app is connected. **Continue** carries on with
+  notification when a goal ends without you, if Usual Bot is connected. **Continue** carries on with
   a stopped goal with a full set of turns, and **Clear** removes one that's stopped or done.
   "Not running" means the goal is still set but nothing will start by itself, after a reply that
   was stopped before it said anything or a gateway restart: Continue picks it up.
@@ -569,7 +573,7 @@ sending also puts the keyboard away; tap the message box to write again.
   it. A card doesn't notify you or mark the chat unread. In the official app a plugin can draw its
   own card; here you see its words. Rooms have no cards or reactions.
 - **Read aloud.** A Bot's message has **Read Aloud** in the same places: **…** beside it or a
-  right-click on the Mac, a long-press on iPhone, and its VoiceOver actions. The app reads the
+  right-click on the Mac, a long-press on iPhone, and its VoiceOver actions. Usual Bot reads the
   words and leaves out code blocks, Markdown marks, file lines and the folders in a file path; a
   message that's only code or a file has nothing to read, so it isn't offered. **Stop Reading**
   shows under the message while it's read, and in the same menu. It uses this device's voice, with
@@ -614,10 +618,9 @@ sending also puts the keyboard away; tap the message box to write again.
 - **Dates, places, phone numbers and file paths.** These get a faint underline once a reply has
   finished. Tap one on iPhone, or click or right-click it on the Mac, for what it can do: a date
   goes to Calendar (you see the event before it's added) or is copied; an address opens in Maps
-  or is copied; a phone number is called, messaged or copied on iPhone, and called with FaceTime
-  or copied on the Mac; a file path is copied as written. Paths usually name files on your
-  gateway's machine; Show in Finder appears only for a file the Mac app is allowed to read, which
-  in practice means system folders, not your own. Nothing in code is underlined. With VoiceOver they're in the message's actions.
+  or is copied; a phone number is called or copied; a file path names a file on your gateway's
+  machine, which opens in the file viewer, or is copied as written. Nothing in code is underlined.
+  With VoiceOver they're in the message's actions.
 - **Edit, Try Again and Undo.** These take the chat back to an earlier point; there's still one
   chat per Bot, with no branches.
   - **Edit**, on any message of yours, puts it back in the box. Send it to replace that message and
@@ -630,7 +633,7 @@ sending also puts the keyboard away; tap the message box to write again.
     or another Bot's message or answer, or when your message had a picture.
   - **Undo**, on your last message, takes the last exchange back.
 
-  What's removed can't be brought back, so the app asks first when more than the last exchange
+  What's removed can't be brought back, so Usual Bot asks first when more than the last exchange
   would go, or when the Bot ran commands or changed files in what would go. Going back changes
   the conversation only: files the Bot changed, commands it ran and messages it sent stay as they
   are, and the Bot may do them again. All three wait for a reply to end and need the gateway, and
@@ -639,30 +642,30 @@ sending also puts the keyboard away; tap the message box to write again.
 - **When a reply fails.** A card takes the place of the error and says what happened, with one
   button for what to do next:
   - **Sign In Again** when the Bot's sign-in to its provider has ended, or **Update Key** when the
-    provider turned down its key. These open the Model page ([Settings › Gateway](#settings--gateway)) over the chat (Update
-    Key only for your main Bot, since other Bots keep their own copy of a key). Where the app
-    can't, such as in the quick message panel or on an older Hermes, they open Hermes's settings
-    on your gateway in the browser; on a gateway without the Webapp the card says where instead
-    and offers Try Again.
-  - **Set Up Model** when Hermes has no provider it can use. It opens the Model page too.
+    provider turned down its key. These open Models and keys
+    ([Settings › Gateway](#settings--gateway)) over the chat (Update Key only for your main Bot,
+    since other Bots keep their own copy of a key). Where Usual Bot can't, such as in the quick
+    message panel or on an older Hermes, they open Hermes's settings on your gateway in the browser.
+  - **Set Up Model** when Hermes has no provider it can use. It opens Models and keys too.
   - **Add Credit** when the provider is out of credit and Hermes knows its billing page, or
     **Switch Model** when it doesn't, when the model is gone, or when the chat has grown too long
     for it.
   - **Continue When the Limit Resets**, when a usage limit is used up and the provider said when
-    it lifts. Your message goes again by itself then, from this device while the app is running
+    it lifts. Your message goes again by itself then, from this device while Usual Bot is running
     (a phone that's asleep sends it once it wakes); the card shows the time, with **Cancel**.
   - **Carry On** when a reply stopped partway: it sends "continue", which is how Hermes picks up
     where it left off. It's also under **Stopped** when you stop a reply that had said something.
   - **Try Again** for the rest: it sends your message again, taking the failed one back first
     when Hermes kept it, so it isn't in the chat twice.
 
-  ✕ hides the card and leaves the error line. Sending anything else moves on too. A Bot you aren't
+  The card also shows a [code](error-codes.md), with **Copy** and **Report a Problem**. ✕ hides the
+  card and leaves the error line. Sending anything else moves on too. A Bot you aren't
   looking at alerts you when its reply fails. An older gateway gives no reason, so the card shows
   Hermes's words with Try Again.
 - **Lost in a gateway restart.** If the gateway stopped while the Bot was working on a message,
   Hermes can't tell whether it finished and won't run it again, and messages queued behind it wait.
   A card shows the message with **Discard**, which lets it go so the queue moves on. Send it again
-  yourself if you still want an answer. Gateways on the dashboard don't report these.
+  yourself if you still want an answer.
 - If Hermes closes a chat's live session on the gateway (to free it up, say), the chat says so
   and reconnects by itself. Nothing you sent is lost, though a reply that was running may have
   stopped.
@@ -675,9 +678,8 @@ writes the file, so it looks as Hermes's own `/save` makes it. **Hide secrets**,
 Hermes mask the keys, tokens and passwords it recognises; read the file before you share it, since it
 can miss some. The Mac then asks where to save; iPhone opens the share sheet, with **Save to Files**.
 
-Exporting needs the gateway connected, and its own listener (the Webapp): a gateway still on the
-dashboard can't export, so the item isn't there. A reply still being written isn't in the file yet.
-Rooms can't be exported.
+Exporting needs the gateway connected, with Hermes 0.22.7 or later. A reply still being written isn't
+all in the file yet. Rooms can't be exported.
 
 ### One chat with each Bot
 
@@ -702,9 +704,8 @@ These work the same in a chat and a room.
   the same; the message shown is outlined for a moment. Escape or **Done** closes it and clears the
   marks. It looks in what you and the Bots wrote, as search does, including a routine's result
   while routine results are shown and the words around maths (not the formulas), and not in tool
-  lines, command output or a reply's quote. In a long chat the bar says "Searching…" for a moment
-  the first time. To search all your chats at once, use ⌘K (or
-  search on iPhone).
+  lines, command output or a reply's quote. When a chat isn't all loaded, the bar says it finds only
+  what's on this device. To search all your chats at once, use ⌘K (or search on iPhone).
 - **Days and your messages.** On the Mac, with **Show an outline beside long chats** on in Settings ›
   General › Labs (it's off at first: in a long chat its marks crowd together), and when the window
   leaves room beside the messages, a slim rail at the conversation's right marks where each day starts (a line) and each message of yours
@@ -736,8 +737,9 @@ can with Hermes 0.23, the line says so and **Open Forge's Chat** shows it there.
 In the other Bot's chat, everything it did for that request folds into one line, such as **Talked
 with Atlas · 4 steps**, or **Working for Atlas…** while it runs. Its reply went back to Atlas, so it
 isn't a message to you: it doesn't notify or count as unread, and the sidebar says "Talked with
-Atlas". Click the line to see Atlas's message, each step and the reply. You can still stop it, and
-anything you type waits until it's done. If it needs your OK or has a question, the card shows and
+Atlas". Click the line to see Atlas's message, each step and the reply. What the Bot writes to you later
+by itself, such as a reminder, is a message of its own. You can still stop its work, and anything you type waits
+until it's done. If it needs your OK or has a question, the card shows and
 notifies you as usual.
 
 With the Usual Bot plugin installed, a Bot answering another Bot is also told that its reply goes
@@ -756,9 +758,9 @@ in the chat with what it wants to run and why:
 | **Don't Allow** | Skips it; the Bot is told and carries on. |
 
 Allow Once is filled in, as the choice to make when in doubt. Don't Allow sits beside it. In the
-Advanced view the card shows the command, and the wider allows sit apart, with what they cover
-under the buttons; on the Mac pointing at Allow Once or Don't Allow says what it does. The Simple view says what the
-command does instead, keeps the command behind **Show Command**, and puts the wider allows in
+Advanced view the card shows the command, and the wider allows sit apart, with what they cover under
+the buttons; on the Mac pointing at Allow Once or Don't Allow says what it does. The Simple view says
+what the command does instead, keeps the command behind **Show Command**, and puts the wider allows in
 **More** (see [Simple and Advanced](#simple-and-advanced)).
 
 On the Mac, while a card waits and the message box is empty, **Return** or **1** allows once and
@@ -772,11 +774,11 @@ After **Allow in This Chat**, a line above the message box says what you allowed
 You've Allowed**, which is also in the chat's **…** menu on iPhone, under **View › What You've
 Allowed** on the Mac, and on the Bot's profile as **Allowed**. It lists:
 
-- **In this chat:** what you allowed for this chat. Hermes keeps these until the chat is summarised
-  or the gateway restarts, and can't take one back sooner, so there's no Turn off. **✕** on the line
-  only hides it; **Show Above the Message Box** brings it back. The list is gone after the app
+- **In This Chat:** what you allowed for this chat. Hermes keeps these until the chat is summarised
+  or the gateway restarts, and can't take one back sooner, so there's no **Remove**. **✕** on the line
+  only hides it; **Show Above the Message Box** brings it back. The list is gone after Usual Bot
   quits, though Hermes may still allow those commands until then.
-- **Always allowed:** the Bot's Always Allow rules, which hold in every chat, room and routine, each
+- **Always Allowed:** the Bot's Always Allow rules, which hold in every chat, room and routine, each
   with what it covers. **Remove** asks first, then takes the rule out of the Bot's settings on the
   gateway, so the Bot asks again. Removing never allows anything new. If the gateway can't show
   them, they're in `command_allowlist` in the Bot's `config.yaml`.
@@ -796,8 +798,8 @@ or type your own answer. When it asks one thing with one answer, the card is lig
 or type your answer in the message box, which says **Answer** while the question waits. **✕** skips
 it. Once you answer several questions, your message shows each question above your answer.
 Approvals also wait in **Waiting on you** at the top of the list of chats, in the ⌥Space panel and
-the menu bar on the Mac, and in the widgets, so you can answer without opening the chat. A card stays where it appeared: a message you send while it waits, and
-the reply, come after it.
+the menu bar on the Mac, so you can answer without opening the chat; the widgets list them. A card
+stays where it appeared: a message you send while it waits, and the reply, come after it.
 
 When a Bot needs a secret, such as an API key or a bot token, or a command needs your sudo password,
 a card asks for it in a masked field. **Send** gives it to your gateway, and **Skip** lets the Bot
@@ -817,7 +819,7 @@ one-time code, and you can skip any of them. On that same kind of plain `http` g
 secret goes out until you tick **Send it anyway** for that send.
 
 <p align="center">
-  <img src="../screenshots/iphone-vault.png" width="240" alt="A Bot's Vault tab on iPhone, with saved logins, a card, an address and password managers">
+  <img src="../screenshots/iphone-vault.png" width="240" alt="A Bot's Vault page on iPhone, with saved logins, a card, an address and password managers">
   <img src="../screenshots/iphone-secret.png" width="240" alt="A card in a chat on iPhone asking for a secret in a masked field">
 </p>
 
@@ -857,10 +859,12 @@ Commands that only make sense in a terminal or the desktop app are left out of t
 app's chat, so Usual Bot runs it itself when you type it alone in a chat's message box. If replies
 are running, it says how many and waits for `/restart` again within two minutes, as a restart
 stops them; a message you send in between ends that wait, so the next `/restart` counts again. The
-chat shows "You asked Hermes to restart." rather than your message, since nothing goes to the Bot. Your chats reconnect when Hermes is back, and the chat says so. If the same Hermes is
-still running afterwards, it says Hermes didn't restart; if Hermes isn't back within two minutes,
-it says so. Sent any other way, such as from a Shortcut, Hermes doesn't run it. When your main Bot installs or updates a plugin for you, it asks you to send `/restart`
-at the end: a Bot can't restart the Hermes it runs on.
+chat shows "You asked Hermes to restart." rather than your message, since nothing goes to the Bot.
+Your chats reconnect when Hermes is back, and the chat says so. If the same Hermes is still running
+afterwards, it says Hermes didn't restart; if Hermes isn't back within two minutes, it says so. Sent
+any other way, such as from a Shortcut, Hermes doesn't run it. When your main Bot installs or updates
+a plugin for you, it asks you to send `/restart` at the end: a Bot can't restart the Hermes it runs
+on.
 
 ## Side questions and background tasks
 
@@ -868,7 +872,7 @@ at the end: a Bot can't restart the Hermes it runs on.
   appears in a card above the message box; close it when you're done. It isn't added to the chat.
 - **`/bg <task>`** (or `/background`) has the Bot do the task separately, in the background, while
   you keep chatting. A bar above the message box shows what's running; when a task finishes, its
-  result joins the chat and you get a notification if the app isn't in front. If you quit the app
+  result joins the chat and you get a notification if Usual Bot isn't in front. If you quit Usual Bot
   meanwhile, the result is picked up the next time you open it.
 
 ## Model, thinking and context
@@ -919,21 +923,19 @@ Bot's name above the chat):
   Slide away to cancel.** Slide your finger away and it says **Let go to cancel**; slide back to
   send. During the hold the bar shows your voice and the held button, not ✕ and Send. The keyboard
   stays as it was: up if you were typing, down if it was down, and the mic stays under your finger.
-  With VoiceOver, the mic's **Talk, then send** action starts it, and activating the button again
-  sends.
 - **Push to talk (Mac).** In **Settings › General › Push to Talk**, choose a key to hold: Right ⌥,
   Right ⌘, Right ⌃ or Fn. Hold it in any app and talk; a pill near the bottom of the screen shows
   who's listening and your words so far, with a red dot while the microphone is on. Let go to send.
   Esc, another key or a click while it's held cancels, so the key still works in shortcuts, and a
-  quick tap does nothing (Right ⌥ waits a little longer, since it's often held before a letter).
-  It doesn't start while a password field has the keyboard, during a call, or while you dictate
-  in a message box. It sends to the Bot or room you last used in the ⌥Space panel, or the one you
-  pick under **Send to**; if that one is gone, it says so instead of sending to another. Each
-  gateway keeps its own pick. The first hold asks for the microphone and sends nothing. The reply arrives as usual, in the chat, the ⌥Space panel and a
-  notification; turn on **Read Bot replies aloud** to hear it. Choosing a key asks for **Input
-  Monitoring**, which lets Usual Bot notice the key while you're in other apps; if it's off,
-  Settings says so with a button to open it in System Settings. Push to talk hears you the way
-  dictation does, on the device or through the gateway.
+  quick tap does nothing (Right ⌥ waits a little longer, since it's often held before a letter). It
+  doesn't start while a password field has the keyboard, during a call, or while you dictate in a
+  message box. It sends to the Bot or room you last used in the ⌥Space panel, or the one you pick
+  under **Send to**; if that one is gone, it says so instead of sending to another. Each gateway keeps
+  its own pick. The first hold asks for the microphone and sends nothing. The reply arrives as usual,
+  in the chat, the ⌥Space panel and a notification; turn on **Read Bot replies aloud** to hear it.
+  Choosing a key asks for **Input Monitoring**, which lets Usual Bot notice the key while you're in
+  other apps; if it's off, Settings says so with a button to open it in System Settings. Push to talk
+  hears you the way dictation does, on the device or through the gateway.
 - **Dictation through your gateway.** In **Settings › Voice › Dictation**, choose a Gateway
   provider to have every Bot's speech-to-text on Hermes hear you instead. Your voice goes to your gateway,
   which may send it on to a paid service, depending on how its speech-to-text is set up. Words
@@ -966,7 +968,9 @@ Bot's name above the chat):
   of silence: nobody speaking, and the Bot not answering. The chat then says **The call ended after
   5 minutes of silence.**
 
-  The gear in the call opens its settings. Speed is a slider you can drag while the Bot talks, in steps of 0.25× from 0.75× to 2×. Engine is last. A GPT-Live voice sets its own pace, so that call shows **This voice sets its own pace** instead of the slider.
+  The gear in the call opens its settings. Speed goes from 0.75× to 2× in steps of 0.25×, and you can
+  change it while the Bot talks: a slider on the Mac, a menu on iPhone. A GPT-Live voice sets its own
+  pace, and its settings say so instead.
 
   Settings is where you pick the voice, speed and engine:
   - **On-device** speech uses Apple's speech recognition and voices. Free. Your words are
@@ -997,78 +1001,77 @@ Bot's name above the chat):
 
 ## The Usual Bot plugin
 
-Usual Bot's plugin runs on your gateway. It sends notifications to your devices, lets you watch a
-Bot's browser, opens a shell for a Bot's terminal, and tells your Bots, in the chats you open in Usual Bot, that you're talking through
-Usual Bot, how to write in a chat (short messages with the answer first, unless a Bot's own
-instructions say otherwise) and what shows there: Markdown, files and widgets. It tells them
-nothing about you or your device, and does nothing for chats in your other apps. Rooms get only
-the reminder to write like a chat.
+Usual Bot's plugin runs on your gateway. It sends notifications to your iPhone, lets you watch a Bot's
+browser, opens a shell for a Bot's terminal, and tells your Bots, in the chats you open in Usual Bot,
+that you're talking through Usual Bot, how to write in a chat (short messages with the answer first,
+unless a Bot's own instructions say otherwise) and what shows there: Markdown, files and widgets. It
+tells them nothing about you or your device, and does nothing for chats in your other apps. Rooms get
+only the reminder to write like a chat.
 
-### The Plugins sheet (Mac)
+### Plugins
 
-**Plugins**, in the Usual Bot menu, is one card with three rows: the Usual Bot plugin, Bot's
-Browser and Bot's Computer. Each says where it stands and has at most one button. **Check Again**
-looks again; **Done** closes it. When a Usual Bot plugin update is waiting, **Needs You** in the sidebar lists
-it quietly, below the counted rows.
+**Plugins** is in the Usual Bot menu and in Settings on the Mac, and in Settings › your gateway on
+iPhone. It has three rows: the Usual Bot plugin, Bot's Browser and Bot's Computer. Each says where it
+stands and has at most one button. **Check Again** looks again.
 
-- **Usual Bot plugin** shows Installed, Update available, Older version, Not installed, or the
-  error Hermes gave. **Install** or **Update** asks once, then has Hermes install one copy, in
-  your main Bot, from Usual Bot's GitHub, and links each other Bot, hidden ones included, to it,
-  so an update changes that one copy. A Bot with a different plugin of the same name keeps it. An
-  older plugin can't link yet, so the first install gives each Bot its own copy, and the next
-  update turns those into links; when that happens, the row says each Bot has its own copy. Hermes checks plugins first and marks this one "caution",
-  because it reads your browser's version and its notifications mention sudo; agreeing accepts
-  that. A Bot you make in Usual Bot is linked to it too. Afterwards the row says **Updated.
-  Restart Hermes to finish.** (or Installed), with **Restart**, until Hermes has restarted, even
-  when Hermes says it loaded the plugin already. Restart asks first, saying how many replies still
-  running it stops.
-  A Hermes that can't be restarted from the app says to restart it where it runs. If the install fails, the row shows Hermes's error and **Ask Hermes**,
-  which asks your main Bot to install the plugin and check it loaded.
+- **Usual Bot plugin** says whether it's up to date, waiting for an update, missing or too old, or
+  gives the error Hermes gave. **Install** or **Update** asks once, then has Hermes install one copy,
+  in your main Bot, from Usual Bot's GitHub, and links each other Bot, hidden ones included, to it, so
+  an update changes that one copy. A Bot with a different plugin of the same name keeps it. An older
+  Hermes can't link yet, so there each Bot gets its own copy, and the row says so. Hermes checks
+  plugins first and marks this one "caution", because it reads your browser's version and its
+  notifications mention sudo; agreeing accepts that. A Bot you make in Usual Bot is linked to it too.
+- **It stays up to date by itself.** Once it's installed, Usual Bot updates it when a newer one comes
+  with the app. It waits until no Bot is working, installs it and restarts Hermes: "Updating the
+  plugin… Bots answer again in a moment." If that fails, the row says **Couldn't update by itself**,
+  with **Update**. It never replaces a plugin that's newer than the app.
+- If Hermes still has to restart, the row has **Restart**, which asks first, saying how many replies
+  still running it stops. A Hermes that can't be restarted from Usual Bot says to restart it where it
+  runs. If the install fails, the row shows Hermes's error and **Ask Hermes**, which asks your main
+  Bot to install the plugin and check it loaded.
 - **Bot's Browser** shows which Bots browse signed in as you. See [A Bot's browser](#a-bots-browser).
 - **Bot's Computer** shows whether your Hermes can give a Bot a computer. See
   [A Bot's computer](#a-bots-computer).
 
 The plugin replaces the two older ones, `usual-push` and `usual-browser`, and keeps your devices.
-[Settings › Gateway](#settings--gateway) offers **Fix** or **Update** on Mac and iPhone: each puts a
-message in your main Bot's box, for you to send. The Plugins sheet is what installs.
 
 ## Needs You (Mac)
 
 The round button beside the gateway's capsule, at the bottom of the sidebar, lists what needs you
 on the gateway in use, with a yellow count of the rows: a Hermes update, the Usual Bot plugin
 missing or off in one or more Bots, the plugin broken in the main Bot, a restart owed, config
-problems, other plugins' updates, and, when Hermes answers only this Mac, **iPhone can't connect**.
-A row whose update or install is already running from Settings › Gateway leaves the list until
-it's done. Below a line, in grey and not counted, it offers **Usual Bot plugin** with
-**Update** when the main Bot's copy is older than this app's, and **Set up** for Bot's Browser when
-no Bot browses signed in as you. With nothing there it says "Nothing needs you."; offline it can't
-check, and says so.
+problems and other plugins' updates. A row whose update or install is already running from Settings ›
+Gateway leaves the list until it's done. Below a line, in grey and not counted, it offers **Set up**
+for Bot's Browser when no Bot browses signed in as you, and **Usual Bot plugin** with **Update** when
+Usual Bot can't update it by itself. With nothing there it says "Nothing needs you."; offline it
+can't check, and says so.
 
 **No plugin in Ops** (or **No plugin in 2 Bots**) means those Bots lack the plugin or have it off.
 **No Usual Bot plugin** means the main Bot lacks it. **Plugin broken** means the plugin is
-on in the main Bot but its settings page answers with an error. Hover a missing or broken row to
-see the Bots' names; hover **Usual Bot plugin** to see which version is installed. **Restart to finish** asks first, then Usual Bot restarts Hermes.
+on in the main Bot but its settings page answers with an error. **Restart to finish** asks first,
+then Usual Bot restarts Hermes; where it can't, **Show** opens Settings › Gateway, which says what to
+do.
 
 **Update**, **Fix** and **Set up** don't change anything themselves. Each puts a message in your
 main Bot's message box, after anything you'd typed, and opens its chat, for you to read, change and
 send. An update or install asks the Bot to finish, then ask you to send `/restart`. Pressing it
 again doesn't add the message twice. The row stays until what it says changes. With no main Bot in
-the sidebar, Ask Hermes opens on the message instead. **iPhone can't connect** links to
-[how to reach Hermes from your iPhone](#reach-hermes-from-your-iphone). On iPhone the same rows
-are in Settings › Gateway › Worth doing, and **Fix** drafts the same way.
+the sidebar, Ask Hermes opens on the message instead. On iPhone the same things are in Settings ›
+your gateway › Worth doing.
 
 ## Ask Hermes
 
 For setup Usual Bot has no screen for, **Ask Hermes** writes a message to your main Bot (the
-gateway's own Bot, `default`), which does the work in its chat. It's in Settings › Gateway, and on
-the Mac in the Usual Bot menu too.
+gateway's own Bot, `default`), which does the work in its chat. It's in Settings › Gateway (on iPhone,
+Settings › your gateway), and on the Mac in the Usual Bot menu too.
 
 Pick what you want from the list: connect email or a calendar, add a skill, set up voice replies,
 back up Hermes, connect Discord, Slack or Signal, or "Something isn't working". The message shows
 before it goes, and you can change it. Every message asks the Bot to explain its plan and ask before
 changing anything. Commands it runs still ask for your approval. With the Usual Bot plugin, a Bot
 asks for keys and passwords in a private card, never in the chat; without it, the message tells the
-Bot not to ask for them there, and the sheet offers to install the plugin. **Send** puts the message in your main Bot's chat and opens it.
+Bot not to ask for them there, and the sheet offers to install the plugin. **Send** puts the message
+in your main Bot's chat and opens it.
 
 Your main Bot can change Hermes only when its commands run on the gateway's computer. If they run
 in a sandbox (Docker, SSH, Modal and others), Ask Hermes says so and gives the `hermes` command to
@@ -1121,7 +1124,7 @@ gateway neither shows, and the **Computer** button works as before.
 
 Hermes gives a Bot a computer when its gateway runs on Linux with the desktop packages installed,
 or when the Bot's terminal runs in a Docker or SSH sandbox whose image has them. Set that up in
-Hermes; Usual Bot only shows it. On the Mac, **Plugins** sums it up across your Bots: On or
+Hermes; Usual Bot only shows it. **Plugins** sums it up across your Bots: On or
 Ready (naming the Bots when it's one or two), Not installed, or Not on this gateway. When your
 Hermes could run one but hasn't the desktop installed, **Set Up** asks your main Bot to install
 it and check it works. Rooms have no Computer button: open the Bot's own chat.
@@ -1133,17 +1136,16 @@ that runs out of sight on your gateway (Hermes' `browser.use_real_profile`). Wit
 [Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway, there's
 a **Browser** button (a globe) beside **Computer**, with a green dot while the Bot is browsing.
 
-On the Mac, **Plugins** in the Usual Bot menu helps set it up. Its Bot's
-Browser row says Off, the Bots that browse signed in as you (by name for one or two), or "Needs
-the plugin". **Set Up** asks "Who can browse signed in as you?" and lists every Bot, with the ones
-that do now checked and marked On. They get your browser's sign-ins, so check only Bots you trust
-with them. **Ask Hermes** writes your main Bot a message to turn it on for the Bots you added and
-off for the ones you cleared; you read it before it goes. The message gives the goal, not
-commands: the main Bot works out what your Hermes needs (Hermes's `browser.use_real_profile`,
-for each Bot's profile, with the browser running headless), does it, checks it works, and asks
-you first if it needs you, such as closing your browser. It restarts Hermes last, which drops
-the chat for a moment. If its terminal runs in a sandbox that can't reach Hermes, it stops and
-says so.
+[Plugins](#plugins) helps set it up. Its Bot's Browser row says Off, the Bots that browse signed in as
+you (by name for one or two), or "Needs the plugin". **Set Up** asks "Who can browse signed in as
+you?" and lists every Bot, with the ones that do now checked. They get your browser's sign-ins, so
+check only Bots you trust with them. **Ask Hermes** (**Ask** on iPhone) writes your main Bot a message
+to turn it on for the Bots you added and off for the ones you cleared; you read it before it goes. The
+message gives the goal, not commands: the main Bot works out what your Hermes needs (Hermes's
+`browser.use_real_profile`, for each Bot's profile, with the browser running headless), does it,
+checks it works, and asks you first if it needs you, such as closing your browser. It restarts Hermes
+last, which drops the chat for a moment. If its terminal runs in a sandbox that can't reach Hermes, it
+stops and says so.
 
 - **Watch.** The Mac opens the page in a window of its own; iPhone shows it full screen, and you
   pinch to zoom. The bar shows the open tab's title and address, and the view follows the tab the
@@ -1176,10 +1178,9 @@ taller. It stays open as you move between Bots, and remembers its height and tab
   they ended. A chat opened again later shows the commands without their output, because Hermes
   doesn't keep it.
 
-The shell needs the [Usual Bot plugin](../../Integrations/usual-bot/README.md) 0.10.0 or later on
-your gateway. A Bot whose commands run in a Docker, SSH or other sandbox has no shell here, because
-its commands run somewhere else; its Commands tab still works. Rooms have no terminal: open the
-Bot's own chat.
+The shell needs the [Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway. A Bot
+whose commands run in a Docker, SSH or other sandbox has no shell here, because its commands run
+somewhere else; its Commands tab still works. Rooms have no terminal: open the Bot's own chat.
 
 ## Rooms
 
@@ -1233,7 +1234,7 @@ like "Forge, Atlas & Scribe".
   rounds again (as many times as Hermes allows for one message), and **Leave It**, which hides the card. Nothing
   went wrong and nothing waits on you; sending a new message moves on as well.
 
-- **Files.** Attach files and pictures as in a chat: the paperclip, paste or drop them. Up to 8
+- **Files.** Attach files and pictures as in a chat: use **+**, or on the Mac paste or drop them. Up to 8
   go with a message, each up to 15 MB and 25 MB in all. Every Bot in the room gets them. Pictures
   show in the conversation; click one, or a file, to open it, share it or save it on the Mac. This
   needs Hermes 0.22.7 or later on the gateway; on an older one rooms are text only. A long paste
@@ -1242,9 +1243,9 @@ like "Forge, Atlas & Scribe".
   pictures from the screen only.
 
 On a gateway with Hermes 0.23.3 or later a room updates as soon as something happens in it. On an
-older one the app checks for news every few seconds while you have the room open.
+older one Usual Bot checks for news every few seconds while you have the room open.
 
-A room's links, the files sent in it and the files its Bots name in their replies are in the
+A room's links, the files sent in it and the files its Bots name in their replies are in the Mac's
 Library. Rooms can't be exported: Hermes keeps a room as a log, not a chat it can render.
 
 ## A Bot's profile: routines, skills, apps, vault, allowed, phone and machine
@@ -1261,7 +1262,7 @@ button (or Esc, or ⌘[) returns to the profile.
   last run failed or didn't start if it did. The switch pauses or resumes one. Times are this
   device's; a routine set up elsewhere may keep the gateway's clock, and then its times name that
   clock, like "8:00 AM UTC".
-  - **New Routine** (the **+** beside Scheduled) asks for a name, what to do, when, and where results go. **When** offers every
+  - **New Routine** asks for a name, what to do, when, and where results go. **When** offers every
     day, weekdays, every week, every month, every hour and every 15 minutes, **Interval** (every
     so many minutes, hours or days), **Once** (a single run after a delay), or **Custom** for
     text like "every monday 9am" or "0 9 * * 1-5". If the gateway can't read it, it says which
@@ -1290,35 +1291,36 @@ button (or Esc, or ⌘[) returns to the profile.
     channel to post in. A routine set up in Hermes to send somewhere else keeps going there unless
     you change it. Rooms aren't offered: Hermes doesn't list them as a place for results.
   - Open a routine to **Edit** it, **Run Now**, **Delete** it, or read its **Runs**. On the Mac it
-    opens in the profile in place of the list, and the back button returns to the list; on iPhone
-    it opens as a sheet. Run Now can take a few minutes; you can close it and keep going, and the
-    routine shows when it's done, or that Hermes stopped it before it started and why. Running a
-    paused routine turns it back on.
+    opens over the window; on iPhone, as its own page. Run Now can take a few minutes; you can close
+    it and keep going, and the routine shows when it's done, or that Hermes stopped it before it
+    started and why. Running a paused routine turns it back on.
   - **Stop** shows while a run is going, whether you started it or its time came, on a gateway
     with Hermes 0.22.6 or later. It ends that run only: the routine runs again at its next time.
   - **Runs** starts with the next run, then each past one: how it went in a sentence, when, and
     how long it took. A run that failed or didn't start is red. A run opens to what the Bot said;
     one that only ran a script shows the start of what it printed.
   - You can still ask the Bot in the chat, for example "every Monday at 9, check our dependencies".
-- **Every Bot's routines** are in one place on the Mac: **Routines** in the Mac sidebar capsule's menu (or
-  Go › Routines, ⇧⌘R) opens a Routines window. They aren't on iPhone. **List** groups them by Bot, the soonest to run first, and says at the top when any went
-  wrong last time. **Week** shows the next seven days, each with the routines that run on it and
-  when; one that runs often shows how many times. A routine opens in a panel beside the
-  list, and **+** beside a Bot's name starts a new one for it.
+- **Every Bot's routines** are in one place on the Mac: **Routines** in the sidebar capsule's menu (or
+  Go › Routines, ⇧⌘R) opens them in the chat's place. They aren't on iPhone. **List** groups them by
+  Bot, the soonest to run first, and says at the top when any went wrong last time. **Week** shows the
+  next seven days, each with the routines that run on it and when; one that runs often shows how many
+  times. A routine opens over the page, and a Bot's **New Routine** starts a new one for it.
 - **The Inbox** sits beside List and Week, on a gateway with Hermes 0.23.6 or later. It holds the
   results of routines set to send to the Inbox, every Bot's, newest first: the routine, its Bot,
-  when it ran and how it went in a line, unread in bold. The Routines window's Inbox shows how many are
-  unread. Opening a result marks it read on every device; **Mark as Unread** is in its menu. **Reply** under a result carries that run on as a chat with its Bot, as
-  Hermes's own app does: the reply and the Bot's answer show there, not in the Bot's chat. A result
-  still running can't be replied to until it ends. While the app is open, a new result notifies
-  you. On the Mac the notification opens the Inbox; on iPhone it opens that Bot's chat. With the app closed, results don't notify yet.
+  when it ran and how it went in a line, unread in bold, with how many are unread beside its name.
+  Opening a result marks it read on every device; **Mark as Unread** is in its menu. **Reply** under a
+  result carries that run on as a chat with its Bot, as Hermes's own app does: the reply and the
+  Bot's answer show there, not in the Bot's chat. A result still running can't be replied to until it
+  ends. While Usual Bot is open, a new result notifies you. On the Mac the notification opens the
+  Inbox; on iPhone, which has no Inbox, it opens that Bot's chat. With Usual Bot closed, results don't
+  notify yet.
 - **Skills** lists what the Bot can do, with switches to turn skills on and off.
 - **Apps** are the Bot's MCP servers, which give it tools from other services. See
   [Apps](#apps) below.
 - **Vault** lists what the Bot can sign in with; see
   [Approvals and questions](#approvals-and-questions).
 - **Allowed** is what the Bot may do without asking: what you allowed in this chat, and its
-  Always-allow rules, each with **Remove**. See [Approvals and questions](#approvals-and-questions).
+  Always Allow rules, each with **Remove**. See [Approvals and questions](#approvals-and-questions).
 - **Phone** (iPhone only) lets the Bot use this iPhone. See [Phone access](#phone-access) below.
 - **Machine** shows the Bot's model and provider, and the gateway's address, Hermes version,
   connection status and who you're signed in as. On the Mac, when the official Hermes app is
@@ -1326,40 +1328,42 @@ button (or Esc, or ⌘[) returns to the profile.
 
 ### Phone access
 
-A Bot can read your calendar, add events, read and complete reminders, look up a contact or ask
-where you are, through this iPhone. Each Bot has its own switches on its profile's **Phone** page:
+A Bot can read your calendar, add events, read and complete reminders, look up a contact, ask where
+you are, read and log Health data, and set alarms and timers, through this iPhone. Each Bot has its
+own switches on its profile's **Phone** page:
 
-- **Calendar:** **Read Events** and **Add Events**, and **Calendars**, which of the iPhone's
-  calendars it sees and adds to (all of them to start with).
+- **Calendar:** **Read Events** and **Add Events**.
 - **Reminders:** **Read Reminders**, and **Add and Complete**, which also lets it edit one or move
   it to another list.
 - **Contacts:** **Look Up Contacts** searches by name, email address or phone number and gives the
   Bot that person's phone numbers, email addresses, birthday and address. There's no way for it to
   list your whole address book.
 - **Location:** **Current Location**, only while Usual Bot is open on the iPhone.
+- **Health:** **Read Health Data**, and **Log Health Data** for water, food, weight and mindful
+  minutes. iOS asks which kinds of data to share. Health can't be read while the iPhone is locked.
+- **Alarms:** **Set Alarms and Timers**. They ring in Silent mode and in a Focus. A Bot sees only the
+  ones it set; **Set on This iPhone** lists them, each with **Cancel**.
 
-Switching one on asks you first; the first time for each kind, iOS asks too. If you said no to
-iOS, the switch stays off and **Open Settings** takes you to Usual Bot's page in the iPhone's
-Settings. Switching off takes effect at once: anything the Bot asked for that hadn't been answered
-is cancelled. What the Bot reads goes into the chat and to its model provider, like anything else
-it reads. Settings › Privacy lists the Bots that use the iPhone, with **Turn Off for All**.
+Switching one on asks you first; the first time for each kind, iOS asks too. The Bot can use it from
+your next message, and that reply costs more, because the whole conversation is sent again. Switching
+off takes effect at once: anything the Bot asked for that hadn't been answered is cancelled. What the
+Bot reads goes into the chat and to its model provider, like anything else it reads. Settings ›
+Privacy › **What Bots Can Use** lists the Bots that use the iPhone, with **Turn Off for All**.
 
 How it works: your Bots ask through Hermes Mobile, the phone connector Hermes installs on every
 Bot from 0.23.6. Usual Bot is the phone that answers. When a Bot asks, Hermes wakes the iPhone with
-a silent notification (with the Usual Bot plugin 0.20.0 or later), and Usual Bot answers in the
-background. It also answers whenever you open the app, and at once while you watch the chat. If
-iOS doesn't wake the app in time, the Bot hears its answer is pending and gets it a little later.
-A gateway without Hermes Mobile says **Needs Hermes 0.23.6 or later**, with **Ask Hermes** to have
-the main Bot turn it on.
+a silent notification (with the Usual Bot plugin), and Usual Bot answers in the background. It also
+answers whenever you open it, and at once while you watch the chat. If iOS doesn't wake Usual Bot in
+time, the Bot hears its answer is pending and gets it a little later. Without Hermes Mobile on the
+gateway, the page says it needs Hermes 0.23.6 or later with that plugin on.
 
 - Hermes's own text for these tools tells the Bot to send you to "Hermes Agent Settings → Device
   Access". In Usual Bot that's the Bot's **Phone** page.
-- Not yet: Health, alarms and timers, and the Mac. The Mac has no Phone page; set it up on the
-  iPhone.
+- The Mac has no Phone page; set it up on the iPhone.
 
 ### Apps
 
-The Apps tab lists the Bot's MCP servers with where each runs: a web address or a program on the
+The Apps page lists the Bot's MCP servers with where each runs: a web address or a program on the
 gateway's machine. The switch turns one on or off. One marked Plugin comes with a Hermes plugin and
 can't be changed here.
 
@@ -1375,8 +1379,9 @@ can't be changed here.
   tokens go to the gateway and are saved there, not on this device. On a plain http gateway away from
   this device and outside Tailscale, tick "Send it anyway" to send one.
 - **Sign in.** An app that signs in with its provider's page shows Sign In. Usual Bot opens the page
-  in your browser; sign in there and come back. The sheet updates on its own. The provider sends your
-  browser back to the gateway, so the gateway's address must open in this device's browser.
+  in your browser (on iPhone, in a sheet); sign in there and come back. It updates on its own. The
+  provider sends your browser back to the gateway, so the gateway's address must open in this device's
+  browser.
 - **Remove** takes the app off the Bot. A key or sign-in saved for it stays on the gateway.
 
 **Connected accounts**, under the MCP servers, lists the apps Hermes can reach through your Nous
@@ -1428,23 +1433,23 @@ you’re doing.
   apps to connect, with Open.
 
 Usual Bot keeps running in the menu bar after you close its window. Quick Message stays available
-there even if you disable its shortcut. Quit the app from the menu bar item.
+there even if you disable its shortcut. Quit Usual Bot from the menu bar item.
 
-While anything waits on you, the menu bar item shows how many, and its menu lists them at the top.
-An approval opens to its command (in the Simple view, what it does), **Allow Once** and **Don't
-Allow**; a room's reply that stopped, to
-**Try Again**; each can open its chat, and the rest open it when you choose them. Offline, only
-opening works.
+While anything waits on you, the menu bar item shows how many, and its menu lists them at the top. An
+approval opens to its command (in the Simple view, what it does), **Allow Once** and **Don't Allow**;
+a room's reply that stopped, to **Try Again**; each can open its chat, and the rest open it when you
+choose them. Offline, only opening works.
 
 ## Widgets
 
-Add the **Waiting on you** widget to the Home Screen or Lock Screen on iPhone, or to the desktop
-or Notification Center on the Mac. It lists which Bots and rooms wait on you, then which are
-working, each with its avatar; tap one to open its chat. The small and Lock Screen widgets open **Waiting on you**. It names the Bot and what it waits for, never a message or a
-command. On a locked iPhone, iOS can hide the names until you unlock it.
+Add the **Waiting on you** widget to the Home Screen or Lock Screen on iPhone, or to the desktop or
+Notification Center on the Mac. It lists which Bots and rooms wait on you, then which are working,
+each with its avatar; tap one to open its chat. The small and Lock Screen widgets open **Waiting on
+you**. It names the Bot and what it waits for, never a message or a command. On a locked iPhone, iOS
+can hide the names until you unlock it.
 
-The widget shows what Usual Bot last saw, and says when that was. It changes only while the app
-runs: on iPhone, while it's open and for a short while after you leave it. Open the app to bring
+The widget shows what Usual Bot last saw, and says when that was. It changes only while Usual Bot
+runs: on iPhone, while it's open and for a short while after you leave it. Open Usual Bot to bring
 it up to date. Before you've signed in it says so.
 
 ## Sharing from other apps
@@ -1454,55 +1459,50 @@ in the share sheet on iPhone, or in the **Share** menu on the Mac. If it isn't l
 scroll the row of apps to **More** and turn it on; on the Mac, turn it on in System Settings ›
 General › Login Items & Extensions › Sharing.
 
-- Pick a Bot or room from the list, add a message if you like, and tap **Send**. The Bots and
-  rooms you message most are at the top. On iPhone, the Bots you message also show in the share
-  sheet's top row: picking one there opens Usual Bot's sheet with that Bot already picked.
-- On iPhone it sends from the share sheet, and the reply comes in Usual Bot as usual. If a reply is
-  running, your message waits behind it.
-- Sometimes Usual Bot opens to send it instead, and opens that chat: when Usual Bot reaches your
-  gateway through its built-in Tailscale, when the files are over 10 MB in all or a photo is a
-  large HEIC (most from recent iPhones), when the gateway doesn't answer, when your sign-in needs
-  renewing, or when the Bot is waiting for an answer from you.
-  Offline, text waits in the chat and goes once Usual Bot reconnects; files that can't be sent
-  after a few seconds go in the chat's message box for you to send.
-- On the Mac, Usual Bot sends it in the background, even with its window closed. If it can't, the
-  window opens on that chat with it in the message box.
-- If the gateway stopped answering while it went, the share sheet says it may not have arrived.
-  Check the chat before you send it again: Usual Bot keeps a copy under **Send to**.
-- Before you've signed in, Usual Bot opens on **Send to**, with what you shared at the top. Pick a
-  Bot or room: its chat opens with the text in the message box, after anything you'd already typed
-  there, and the files attached. **Don't Send** deletes it. Closing **Send to** keeps it, and Usual
-  Bot asks again the next time you come back to it. If Usual Bot doesn't open, the share sheet says
-  so.
-- Text, web links, images up to 25 MB and other files up to 50 MB, ten at a time. Anything larger,
-  or a kind Usual Bot can't take, is left out, and the share sheet says so.
-- Rooms take text and links only, so a room is greyed out when you're sharing a file.
+- Pick a Bot or room from the list, add a message if you like, and choose **Send**. On the Mac the
+  Bots and rooms you message most are at the top. On iPhone, the Bots you message also show in the
+  share sheet's top row: picking one there opens Usual Bot's sheet with that Bot already picked.
+- On iPhone, Usual Bot opens on that chat and sends it from there. Offline, text waits in the chat and
+  goes once Usual Bot reconnects; files that can't be sent wait in the chat's message box for you to
+  send. If the Bot is on your other gateway, switch to that one and share it again.
+- On the Mac, Usual Bot sends it in the background, even with its window closed. If it can't within
+  two minutes, the window opens on that chat with it in the message box.
+- If a reply is running, your message waits behind it.
+- If the Mac doesn't know your Bots yet, or the one you picked isn't on the gateway in use, Usual Bot
+  opens on **Send to**, with what you shared at the top. Pick a Bot or room: its chat opens with the
+  text in the message box, after anything you'd already typed there, and the files attached.
+- Text, web links, pictures and files, ten at a time, up to 50 MB each (25 MB for a picture on the
+  Mac; iPhone makes pictures smaller to send). Anything larger, or a kind Usual Bot can't take, is left
+  out, and the share sheet says so.
+- On the Mac rooms take text and links only here, so a room is greyed out when you're sharing a file.
 - The share sheet's list of Bots and rooms, and anything waiting to be sent, stay on this device
-  only. Signing out deletes them, and the suggestions in the top row.
+  only.
 
 ## Siri, Shortcuts and the app icon
 
 Usual Bot's actions are in the Shortcuts app, in Spotlight and in Siri on iPhone and Mac, with no
-setup. They use the gateway you're signed in to, and connect to it if the app isn't running.
+setup. They use the gateway you're signed in to, and connect to it if Usual Bot isn't running.
 
 - **Message a Bot** sends text to a Bot or room, as if you'd typed it. **Ask a Bot** sends a
   question and hands the answer back as text, for the next step of a shortcut or for Siri to read
   out. Both say what they'll send and wait for you to confirm. While a Bot is replying, your
-  message waits in its queue, as in the chat. If the answer takes longer than about 25 seconds on
-  iPhone (90 on the Mac), the action says so and the answer is in the chat. An action made while
-  using your other gateway asks you to switch to it first.
-- **Open a Chat** and **Start a Voice Chat** open the app on that chat; a voice chat starts once
+  message waits in its queue, as in the chat. If the answer takes longer than about 25 seconds, the
+  action says so and the answer is in the chat. An action made while using your other gateway asks you
+  to switch to it first.
+- **Open a Chat** and **Start a Voice Chat** open Usual Bot on that chat; a voice chat starts once
   the Bot has finished any reply it's writing.
 - **Run a Routine Now** runs one of a Bot's routines, as Run Now does, after you confirm. Its
   result goes wherever the routine sends it.
 - Say things like "Message Forge in Usual Bot", "Ask a Bot in Usual Bot" or "Talk to Forge in
   Usual Bot". To run one from the Action button, make a shortcut with the action, then choose
   **Shortcut** for the Action button in the iPhone's Settings.
+- On iPhone, **Mark a Slow Moment** notes in your diagnostics that something felt slow; see
+  [Recording diagnostics](#recording-diagnostics).
 - If Usual Bot isn't signed in, or can't reach your gateway, the action says so and sends nothing.
+  **Ask a Bot** also needs Usual Bot unlocked, if you lock it.
 
 On iPhone, touch and hold the app icon for **Waiting on You** (when a chat needs an answer; it
-opens the list),
-**New Message**, and the Bots you talked to last.
+opens the list), **New Message**, and the Bots you talked to last.
 
 ### Links
 
@@ -1547,11 +1547,12 @@ A link pasted into a message, yours or a Bot's, can be clicked or tapped to open
 
 ## Offline and reconnecting
 
-The app caches your recent chats, so they open instantly and stay readable without a connection.
+Usual Bot keeps your recent chats on this device, so they open instantly and stay readable without a
+connection.
 When the connection drops, it reconnects by itself and catches up on what it missed: replies that
 arrived meanwhile, background results and side answers. It fetches only what's new, so coming back
 on a slow network is quick. On iPhone, the connection stays up for a few seconds after you leave
-the app, so a quick look elsewhere doesn't drop it.
+Usual Bot, so a quick look elsewhere doesn't drop it.
 
 While the connection is down, the chat stays as it was. Under the chat's name it says
 **Connecting…** or **No network**, and after a few seconds a note above the message box says
@@ -1561,10 +1562,10 @@ shows the same between its two buttons; tap it to see the connection in Settings
 ### Writing while offline
 
 You can still write to a Bot while the connection is down or its chat is reconnecting. What you
-send shows at the end of the chat, paler, with **Queued until you're connected** under it, and goes once the chat
-is back, in the order you wrote it. If a reply is running by then, it waits in the queue behind it.
-Waiting messages are kept on this device with your drafts, so they're still there after you quit
-the app; signing out deletes them.
+send shows at the end of the chat, paler, with **Queued until you're connected** under it, and goes
+once the chat is back, in the order you wrote it. If a reply is running by then, it waits in the queue
+behind it. Waiting messages are kept on this device with your drafts, so they're still there after you
+quit Usual Bot; signing out deletes them.
 
 - **Edit** and **Delete** are in a waiting message's menu (right-click, or touch and hold).
 - If your gateway turns one down, it says **Not sent** and why, with **Retry**, **Edit** and
@@ -1575,125 +1576,118 @@ the app; signing out deletes them.
   you choose **Send** under them.
 - Commands (anything starting with `/`) and files can't wait: they need the gateway when you send
   them, so they stay in the message box until you're connected.
-- Rooms don't hold messages: their message box waits for the connection, as before. Neither do
-  widgets: offline, a widget is told the app isn't connected.
+- Rooms don't hold messages: their message box waits for the connection. Neither do widgets: offline,
+  a widget is told Usual Bot isn't connected.
 
 If an answer couldn't be recovered (for example, the gateway restarted meanwhile), the chat says
 so instead of leaving you waiting.
 
-If the app can't reach your gateway and has no chats saved yet, the list says so: check your
+If Usual Bot can't reach your gateway and has no chats saved yet, the list says so: check your
 connection or Tailscale, then choose **Try Again** to reconnect without waiting for the next retry.
 
 ## Settings
 
-Open **Settings** from the Usual Bot menu (⌘, on Mac), the menu bar item, or **Settings** in the menu of
-the capsule at the foot of the sidebar. On iPhone the gear sits at the top of the list, with a dot for the connection,
-and Settings opens with your gateway at the top. Preferences stay on this device.
+Open **Settings** from the Usual Bot menu (⌘, on the Mac), the menu bar item, or **Settings** in the
+menu of the capsule at the foot of the sidebar. It has a page each for General, Notifications, Voice,
+Privacy, Gateway, Usage and Plugins. On iPhone the gear sits at the top of the list, with a dot for
+the connection, and Settings opens with your gateways at the top, then Usage, General, Notifications,
+Voice and Privacy, and About Usual Bot at the end. Preferences stay on this device.
 
-- **General:** follow the system appearance or choose light or dark. On iPhone, change chat text
-  size; the whole app also follows the text size in the system's Display & Brightness or
-  Accessibility settings, with chat text size on top of it. On the Mac, **Zoom** makes everything in
-  the window bigger or smaller, from 80% to 150%: text, pictures, the sidebar, the message column
-  and the side panels. **View › Zoom In** (⌘+), **Zoom Out** (⌘−) and **Actual Size** (⌘0) do the
-  same, and the quick message panel and sheets follow it. Switches, pop-up menus and the toolbar's
-  buttons, which the Mac draws itself, keep their size. **Show posts from X** turns the cards for
-  posts on X in replies on or off. **Hidden Bots** lists the Bots
-  you've hidden, with **Show** to put each back in the sidebar. On Mac, choose Return or ⌘Return to send messages, and whether to launch at login.
-  **Labs** holds features being tried out, each off until you turn it on, with a line saying what
-  it does. For now it's the Mac's **Show an outline beside long chats**.
+- **General:** choose the **Simple** or **Advanced** view, and a light or dark **Theme**, or follow the
+  system. On iPhone, change chat text size; Usual Bot also follows the text size in the system's
+  Display & Brightness or Accessibility settings, with chat text size on top of it. On the Mac,
+  **Zoom** makes everything in the window bigger or smaller, from 67% to 200%; **View › Zoom In**
+  (⌘+), **Zoom Out** (⌘−) and **Actual Size** (⌘0) do the same. **Show routine results in full** and
+  **Show posts from X** change what chats show. **Hidden Bots** lists the Bots you've hidden, with
+  **Show** to put each back in the sidebar. On the Mac, choose Return or ⌘Return to send messages, and
+  whether to launch at login. **Labs** (Mac) holds features being tried out, each off until you turn
+  it on. For now it's **Show an outline beside long chats**.
+- **Storage (iPhone):** in General, **Files and Pictures** shows how much space the files kept on this
+  iPhone take, with **Clear**, and what diagnostics take.
 - **Quick Message (Mac):** in General, click the keyboard shortcut and press a new combination
   including Control, Option or Command. Esc cancels. A shortcut macOS refuses leaves your previous
   choice in place. **Disable Shortcut** keeps Quick Message available from the menu bar;
   **Restore Default** tries ⌥Space, then ⌃⌥Space if needed, such as when macOS uses ⌥Space to switch
-  input sources. The menu bar and Help ▸ Keyboard Shortcuts show the active shortcut.
+  input sources. The menu bar and Help › Keyboard Shortcuts show the active shortcut.
   Quick Message itself always uses Return to send and ⌘Return to open the full chat.
 - **Push to Talk (Mac):** in General, off until you choose a key. See
   [Dictation and voice calls](#dictation-and-voice-calls).
 - **Notifications:** choose what alerts you: messages and replies, a Bot needing you, and
   background tasks finishing, plus sounds and previews. A preview shows a reply's words without its
-  Markdown marks, and a reply's preview is its first line (pushed ones need the push plugin 0.23.0
-  or later). With previews off, new alerts say only who it's from. System notification settings and Focus also apply. A chat you're reading doesn't alert;
-  any other does, even while you're in the app. A message's notification shows the Bot's picture
-  in the appearance of Settings › Theme, or the device when Theme is System. Tapping one opens
-  that chat. You can also answer from the notification itself, without opening the app:
-  **Allow Once** or **Don't Allow** an approval,
-  pick one of a question's choices (when it has four or fewer) or type an answer, and **Reply** to
-  a message, in a chat or a room. The answer shows in the chat as if you'd given it there. If the
-  question was already answered on another device, timed out or was withdrawn, a notification says
-  so and nothing is sent; if Usual Bot can't reach your gateway in time, one says that, and a reply
-  waits in the chat to send once you're connected (or, if the chat can't hold it, in its message
-  box). Answering needs your iPhone unlocked, except Don't Allow. An approval's
-  notification is time-sensitive, so it can come through a Focus that allows that. On a push,
-  answering an approval or question needs the push plugin 0.18.0 or later; Reply works with any.
-  Questions asking several things at once, secrets and passwords, and a room's approvals still
-  open the app. The app's icon, in
-  the Dock and on the Home Screen, shows how many replies you haven't read, leaving out chats you
-  muted. If you'd allowed notifications before this came in, turn on **Badges** for Usual Bot in
-  the system's notification settings.
-- **Push** (in Notifications): with the [Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway, every device you sign in on is reached, even with Usual Bot closed. The device you're
-  using hears first, or the one you used last if you're using none; your other devices hear 20
-  seconds later, unless you've read that chat by then (plugin 0.13.0 or later). What a Bot says
-  on the way to its reply reaches only the device that hears first; the others hear just the reply
-  (plugin 0.15.0 or later). A Mac you've left
-  alone for a minute doesn't count as in use, even with Usual Bot in front. After two minutes, or
-  as soon as it's locked, its display sleeps or the screen saver starts, it isn't reading the chat
-  on its screen either. Replies then count as unread there too, and your other devices hear about
-  them. When you come back, your first touch of the keyboard or pointer reads the chat, with the
-  **New** line above what came while you were away. Your
-  gateway seals each notification for that device, and Usual's relay and Apple pass it on without
-  reading it. Reading a chat on one device keeps it quiet on the others, and takes down the
-  notifications they already show about it (push plugin 0.4.0 or later). If you swiped Usual Bot
-  away in the iPhone's app switcher, they go when you next open it. On iPhone, a notification also
-  lets the app load that chat in the background when iOS allows it, so tapping it soon opens the
-  chat already there and connected; iOS doesn't do this for an app swiped away, or always in Low
-  Power Mode. Under **Bots on this
-  device**, turn a Bot off to keep it quiet here only; **Send Test** checks the whole way. Signing
-  out stops pushes to that device. Without the plugin, the Mac alerts while the app runs (the menu
-  bar is enough), and the iPhone only while connected or when iOS lets it check in. Push works in
-  the TestFlight app; a copy you build yourself alerts only the same way as without the plugin.
+  Markdown marks, and a reply's preview is its first line. With previews off, new alerts say only who
+  it's from. System notification settings and Focus also apply. A chat you're reading doesn't alert;
+  any other does, even while you're in Usual Bot. A message's notification shows the Bot's picture.
+  Tapping one opens that chat. You can also answer from the notification itself, without opening
+  Usual Bot: **Allow Once** or **Don't Allow** an approval, pick one of a question's choices (when it
+  has four or fewer) or type an answer, and **Reply** to a message, in a chat or a room. The answer
+  shows in the chat as if you'd given it there. If the question was already answered on another
+  device, timed out or was withdrawn, a notification says so and nothing is sent; if Usual Bot can't
+  reach your gateway in time, one says that, and a reply waits in the chat to send once you're
+  connected (or, if the chat can't hold it, in its message box). Answering needs your iPhone
+  unlocked, except Don't Allow. On iPhone an approval's notification is time-sensitive, so it can come
+  through a Focus that allows that. Questions asking several things at once, secrets and passwords,
+  and a room's approvals still open Usual Bot. The icon, in the Dock and on the Home Screen, shows how
+  many replies you haven't read, leaving out chats you muted.
+- **With Usual Bot closed:** your Mac is notified while Usual Bot is open, also with its window closed.
+  Once you quit it, only your iPhone is. Your iPhone is reached even with Usual Bot closed, with the
+  [Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway: Settings › Notifications
+  says **Gets notifications** under **While the App Is Closed**, and **Send Test** checks the whole
+  way. Without the plugin, the iPhone alerts only while connected or when iOS lets it check in.
+
+  The device you're using hears first, or the one you used last if you're using none; your iPhone
+  hears 20 seconds later, unless you've read that chat by then. What a Bot says on the way to its
+  reply reaches only the device that hears first; the others hear just the reply. A Mac you've left
+  alone for a minute doesn't count as in use, even with Usual Bot in front. After two minutes, or as
+  soon as it's locked or its display sleeps, it isn't reading the chat on its screen either. Replies
+  then count as unread there too, and your iPhone hears about them. When you come back, your first
+  touch of the keyboard or pointer reads the chat, with the **NEW** line above what came while you
+  were away. Your gateway seals each notification for that device, and Usual's relay and Apple pass it
+  on without reading it. Reading a chat on one device keeps it quiet on the others, and takes down the
+  notifications they already show about it. If you swiped Usual Bot away in the iPhone's app switcher,
+  they go when you next open it. On iPhone, a notification also lets Usual Bot load that chat in the
+  background when iOS allows it, so tapping it soon opens the chat already there and connected; iOS
+  doesn't do this for an app swiped away, or always in Low Power Mode. Signing out stops
+  notifications to that device.
 - **A Bot's or a room's notifications:** in a Bot's profile, a room's details, the Notifications
   menu on its sidebar row (right-click on a Mac, touch and hold on iPhone), the chat's **…** menu on
-  iPhone, or View ▸ Notifications on a Mac, choose **All**, **Only When It Needs Me** (approvals,
+  iPhone, or View › Notifications on a Mac, choose **All**, **Only When It Needs Me** (approvals,
   questions, sign-ins and secrets it asks for, and a run that failed) or **Nothing**. **Mute** silences
   it for an hour, until tomorrow morning (8:00) or until you turn it back on; the profile shows the
   time left, and **Unmute** ends it early. A muted or turned-down chat has a bell with a line
   through it on its sidebar row, stays where it is, and leaves the icon's count. Muting isn't
-  snoozing: snooze hides a chat from the list for a while, mute only silences it. With the plugin
-  0.17.0 or later your gateway keeps this, so it's the same on all your devices. With an older plugin
-  or none, it applies to the device you set it on, and says so: that device's own alerts follow it,
-  and what the gateway still pushes there arrives quietly in Notification Center, without a sound,
-  banner or badge.
+  snoozing: snooze hides a chat from the list for a while, mute only silences it. With the Usual Bot
+  plugin your gateway keeps this, so it's the same on all your devices. Without it, it applies to the
+  device you set it on, and says so. Settings › Notifications lists the ones you've changed.
 - **Voice:** choose the gateway voice and dictation every Bot uses, speed, the call engine and
   language, and **Device voice** for Read Aloud and on-device calls. Choosing a voice or a Gateway
   dictation provider writes it to every Bot. If some Bots differ, a line names them, with **Use for
   All**. Speed includes 1.75×. These preferences are shared with the controls inside a call, and
   Read Aloud uses the language, Device voice and speed too. GPT-Live's voice stays on the gateway.
-  A GPT-Live call's settings say that voice sets its own pace. To change the speech provider, use
-  **Set up voice replies**.
-- **Privacy:** on iPhone, **Phone Access** lists the Bots that use this iPhone and what each may
-  use, with **Turn Off for All** (see [Phone access](#phone-access)). **Require Face ID** (Touch
-  ID, Optic ID, the passcode or your Mac's password,
-  whichever the device has) locks Usual Bot behind a plain cover with its icon and **Unlock**. It's
-  off until you turn it on. **Lock** chooses when: immediately, or after 1 minute, 15 minutes or an
-  hour away, even if a Mac window stays in view behind another app; it always locks when the app
-  opens. Face ID or Touch ID falls back to the passcode, and cancelling leaves the cover up with
-  **Unlock**. If the device no longer has a passcode, **Unlock** opens without asking and the cover
-  says so. Turning the lock off asks first. While locked,
+  To change the speech provider, use **Set up voice replies** in [Ask Hermes](#ask-hermes).
+- **Privacy:** **App Lock** has **Require Face ID** (or Touch ID, Optic ID, the passcode or your Mac's
+  password, whichever the device has), which locks Usual Bot behind a plain cover with its icon and
+  **Unlock**. It's off until you turn it on. **Lock** chooses when: immediately, or after 1 minute, 15
+  minutes or an hour away; it always locks when Usual Bot opens. Face ID or Touch ID falls back to the
+  passcode, and cancelling leaves the cover up with **Unlock**. If the iPhone no longer has a passcode,
+  **Unlock** opens without asking and the cover says so. Turning the lock off asks first. While locked,
   replies still arrive, notifications still come and messages waiting to send still go: only the
-  screen is covered, and a link you open waits until you unlock. On the Mac, Quick Message and the
-  push-to-talk key ask to unlock first, windows, sheets and popovers are covered, the menu bar's
-  commands are off, and its menu shows how many things wait but not what they are. On iPhone, once
-  you've left the app, the app switcher shows the cover instead of your chats, whether or not the
-  lock is on; with the lock on it's covered as soon as you swipe up. The lock doesn't
-  hide notifications: to keep what Bots say off the Lock Screen, set Show Previews to When Unlocked
-  in the system's notification settings for Usual Bot, or turn off **Show previews** in
-  Notifications. Widgets never show message text. Siri and Shortcuts can still
-  send a message or run a routine while the app is locked, but **Ask a Bot** won't give an answer
-  until you unlock; **Start a Voice Chat** waits behind the cover until you do.
+  screen is covered, and a link you open waits until you unlock. On the Mac, Quick Message and the menu
+  bar lock too, and its menu shows how many things wait but not what they are. On iPhone, the app
+  switcher shows the cover instead of your chats. The lock doesn't hide notifications: to keep what
+  Bots say off the Lock Screen, set Show Previews to When Unlocked in the system's notification
+  settings for Usual Bot, or turn off **Show previews** in Notifications. Widgets never show message
+  text. Siri and Shortcuts can still send a message or run a routine while Usual Bot is locked, but
+  **Ask a Bot** won't give an answer until you unlock; **Start a Voice Chat** waits behind the cover
+  until you do.
+
+  On iPhone, **What Bots Can Use** lists what each Bot may use on this iPhone, with **Turn Off for
+  All** (see [Phone access](#phone-access)), and **Tailscale** has **Built-in Tailscale**, which
+  reaches Hermes on your tailnet with the Tailscale app off, **Connect Again** and **Sign Out of
+  Tailscale**.
 - **Gateway:** see [Settings › Gateway](#settings--gateway) below.
 - **Usage:** see where your Bots' tokens went over the last 7, 30 or 90 days: a chart per day,
-  the total, the cost when Hermes knows it, and the share each Bot used. On iPhone it's the row
-  under your gateway. **Where the tokens went** splits them into what the model wrote, what was
+  the total, the cost when Hermes knows it, and the share each Bot used. In the Advanced view, **Where
+  the tokens went** splits them into what the model wrote, what was
   sent to it new, and what was sent again (the chat so far and the Bot's instructions, resent with
   every step, which providers charge less for), then the background work Hermes does beside your
   chats, such as shortening long chats or naming them. Choose a Bot for its own numbers. A Bot's
@@ -1703,27 +1697,25 @@ and Settings opens with your gateway at the top. Preferences stay on this device
   from its price list unless your provider reports them, and models without a price count as
   nothing. An older Hermes doesn't report usage; updating it on the gateway adds it.
 
-The About section has the app version, guide, source and license links, and
-[Report a Problem](#reporting-a-problem). Most Bot settings and provider keys stay in Hermes.
+**About Usual Bot**, at the end of General on the Mac and of Settings on iPhone, has the version, the
+user guide, the source, **Report a Problem** and **Licenses and Credits**, which lists every part Usual
+Bot is made of with its license. Most Bot settings and provider keys stay in Hermes.
 
 ### Settings › Gateway
 
 The top names your gateway, with its Hermes version, how many Bots it has and how you reach it:
 Tailscale, your network, the internet or, for an address like `localhost`, this Mac only. On the
-Mac, **Check Hermes** in the Usual Bot menu opens this page.
+Mac, **Check Hermes** in the Usual Bot menu opens this page. On iPhone it's the page of the gateway in
+use, the first row in Settings.
 
-- **Working** lists what works: the model your main Bot uses, and on the Mac, whether your iPhone
-  can connect.
-- **Worth doing** lists only what's missing, each with one button. A yellow dot on the Gateway tab
-  (Mac), the yellow count on **Needs You** in the sidebar (Mac), the same count on the chat list's
-  gear (iPhone) and a dot by your gateway at the top of Settings (iPhone) says something's there.
+- **Worth doing** lists only what's missing, each with one button. The yellow count on **Needs You**
+  in the sidebar (Mac), the same count on the chat list's gear (iPhone) and a dot by your gateway at
+  the top of Settings (iPhone) says something's there.
   - The Usual Bot plugin rows use the same titles as **Needs You**: **No plugin in 2 Bots**,
     **No Usual Bot plugin**, **Plugin broken**, **Restart to finish**, or the quiet
-    **Usual Bot plugin**. **Fix** and **Update** put a message in your main Bot's box, for
-    you to send; they don't install. **Restart** asks first, then Usual Bot restarts Hermes and
-    waits for it to come back; a Hermes that can't be restarted from the app says to restart it
-    yourself. If this device can't tell the plugin you're here, the row says **Notifications think
-    you're away**. On the Mac, **Needs You** lists the same rows.
+    **Usual Bot plugin**. **Restart** asks first, then Usual Bot restarts Hermes and waits for it to
+    come back; a Hermes that can't be restarted from Usual Bot says to restart it yourself. If this
+    device can't tell the plugin you're here, the row says **Notifications think you're away**.
   - **Hermes 0.23.7 is out** updates Hermes, when Hermes can update itself (a git install; Docker
     and package installs update where they run). Before it starts, Usual Bot says what stops:
     replies that are running finish first, then Hermes restarts and Bots stop answering for about a
@@ -1739,11 +1731,9 @@ Mac, **Check Hermes** in the Usual Bot menu opens this page.
     Hermes's safety scan flags, changes nothing and offers **Ask Hermes**, as does a plugin whose
     update address changed. If an update needs a restart, the list offers **Restart**. The Usual
     Bot plugin isn't listed here: it has its own row.
-  - **iPhone can't connect** shows on the Mac when Hermes answers only this Mac. **How** opens
-    [Reach Hermes from your iPhone](#reach-hermes-from-your-iphone).
-- **Model** shows what powers Hermes: the provider and model your main Bot uses, or **Not
-  working** when Hermes says it can't reply. It replaces Working's Model line where Hermes has
-  these settings. Its page (in place on the Mac, with **Gateway** to go back) has:
+- **Models and keys** shows what powers Hermes: the provider and model your main Bot uses, or **Not
+  working** when Hermes says it can't reply. Its page (in place on the Mac, with **Gateway** to go
+  back) has:
   - **Free Model:** on Hermes 1.0, Nous's free model (`nous/welcome`), which needs no account or
     key. It shows only when Hermes offers it, and Hermes offers it only once its own Desktop app
     or `hermes setup` on that computer has claimed it; Usual Bot can't claim it. **Use Free
@@ -1757,7 +1747,7 @@ Mac, **Check Hermes** in the Usual Bot menu opens this page.
     Bot's profile ([Model, thinking and context](#model-thinking-and-context)).
   - **Accounts:** providers you sign in to rather than paste a key for, such as Nous Portal or a
     ChatGPT subscription. **Sign In** opens the provider's page in the browser; most show a code
-    to enter there, which the app shows with **Copy**. Some send the browser back to the Hermes
+    to enter there, which Usual Bot shows with **Copy**. Some send the browser back to the Hermes
     machine: on another device, paste the code or the page's address the provider shows into the
     field. Hermes keeps the sign-in; **Sign Out** asks first. Providers Hermes signs in to only
     from its own terminal (Anthropic, Claude Code) show once they're signed in.
@@ -1767,17 +1757,19 @@ Mac, **Check Hermes** in the Usual Bot menu opens this page.
     the new one.
   - **Your Servers:** OpenAI-compatible servers Hermes lists (`providers` in its config), and the
     one in use. Their models are in the Default list. Add one in Hermes for now.
+
   Keys and sign-ins are the main Bot's. Bots made in Usual Bot share its sign-ins but got a copy
   of its keys when they were made. Offline, the page shows what it last read and changes wait. On
   a Hermes without these settings the row doesn't show.
 - Install and Update each ask first, in one sentence. Offline, the page says it checks again when
   you're back. Parts an older Hermes can't do don't show.
-- Below the checkup: on the Mac, the gateways to switch between and **Add Gateway**; then the
-  gateway's name (for this device only), its notifications on this device, its address, **Add
-  iPhone** (Mac, also in the **Usual Bot** menu: the code your iPhone scans, and whether it can
-  connect), its status, who you're signed in as, and **Sign Out**. Signing out
-  removes the saved sign-in and cached chats for that gateway from this device, so the app asks
-  first; with two gateways, the app goes on to the other one.
+- Below the checkup are **Ask Hermes**, **Bring Over from Another Bot** and the connection: the
+  gateway's name (for this device only), its notifications on this device, its address, its status,
+  who you're signed in as, and **Sign Out**. On the Mac, the gateways to switch between and **Add
+  Gateway** are here too, and **Add iPhone** (also in the **Usual Bot** menu) shows the code your
+  iPhone scans. On iPhone you switch and add gateways at the top of Settings. Signing out removes the
+  saved sign-in and cached chats for that gateway from this device, so Usual Bot asks first; with two
+  gateways, it goes on to the other one.
 
 After you sign in to a gateway for the first time on a device, having chosen **I use Hermes** on the
 Welcome (or with a setup code), **You're in** shows its Bots and up
@@ -1787,99 +1779,96 @@ list.
 #### Reach Hermes from your iPhone
 
 Hermes at `localhost` or `127.0.0.1` answers only the Mac it runs on. To use it from your iPhone,
-reach it over Tailscale (turn on Web Access in Hermes, or serve it with `tailscale serve`) and sign
-in on the iPhone with that address. On the Mac, **Usual Bot › Add iPhone** (or **Add iPhone** in Settings › Gateway)
-gives the iPhone the address to scan.
+reach it over Tailscale (turn on Web Access in Hermes, or serve it with `tailscale serve`), and sign
+in with that address on both. On the Mac, **Usual Bot › Add iPhone** (or **Add iPhone** in Settings ›
+Gateway) then shows a code with it for the iPhone to scan. It says so when the address works only on
+this Mac; otherwise it can't check that the iPhone reaches it.
 
 ### Updates
 
-When TestFlight has a newer build, a note below the chat list says so (at the bottom of the list on
-iPhone). An app can't install itself from TestFlight, so updating takes two taps: **Update** opens
-Usual Bot's page in TestFlight, where you tap **Update** again. **Later** hides that build until the
-next one comes out, and Settings › About still offers **Update**. The app checks every few hours and
-sends nothing about you.
+**On the Mac**, Usual Bot comes from [usual.dev/bot](https://usual.dev/bot) and updates itself. It looks
+for a new version soon after it opens and every hour, and downloads it in the background. A card at
+the foot of the sidebar then says it's ready: **Restart** installs it now, and after **Later** it goes
+in when you quit. **Check for Updates** in the Usual Bot menu looks right away, and the sidebar shows the download.
+Opened from its disk image, it can't update, so it offers to move itself to your Applications folder.
 
-The first time the app opens after an update, the same place says **Updated to** the new version and
-offers TestFlight's Automatic Updates, which install the next one without any taps. **Show Me** opens
-Usual Bot's page in TestFlight, where the Automatic Updates switch is; the close button hides the
-tip. It shows once, and never on a first install.
+**On iPhone**, Usual Bot comes from TestFlight and gets most new versions by itself: it looks when you
+open it or come back to it, and downloads what's new. **Update Usual Bot** then offers **Update**, which
+opens it again. After **Not Now**, it's used the next time Usual Bot starts, and Settings has **Update
+Usual Bot** until then. Some versions need a new install, which comes through TestFlight: turn on
+Automatic Updates for Usual Bot there to get those without a tap.
+
+If a version turns out to have a serious problem, Usual can stop it. The Mac then says so and offers
+**Go Back** to the version before; the iPhone goes back by itself. Looking for a version tells Usual
+only which one you have, and it keeps only how many devices are on each.
+
+The [Usual Bot plugin](#the-usual-bot-plugin) on your gateway is updated by Usual Bot too, once no Bot
+is working.
 
 ## Reporting a problem
 
-**Help › Report a Problem** on the Mac (also in the menu bar item's menu and Settings › About), or
-**Settings › About › Report a Problem** on iPhone, opens a short form:
+**Help › Report a Problem** on the Mac (also in the menu bar item's menu and Settings › General › About
+Usual Bot), or **Report a Problem** at the end of Settings on iPhone, opens a short form:
 
 - **What happened**, in your words. They go as you write them.
-- **Screenshot**: the app's window as it was. It's off until you turn on **Include this
-  screenshot**, and goes as it is, chats included.
-- **What's included** lists, in full, everything else that goes: the app's version and build, the
-  system and kind of device (such as `Mac15,6`), the gateway's Hermes version, protocol and the
-  optional calls it offers, whether the app is online, the error's code if you came from one, and
-  the last five minutes of the app's own timings.
+- **Screenshot** (Mac): the window as it was. It's off until you turn on **Include this screenshot**,
+  and goes as it is, chats included.
+- **What's included** lists, in full, everything else that goes: Usual Bot's version, the system (and
+  on the Mac, which model, such as `Mac15,6`), the gateway's Hermes and plugin versions and the
+  optional calls it offers, whether Usual Bot is online, the error's code if you came from one, and
+  the last five minutes of Usual Bot's own timings.
 - **What's left out**: messages, Bot and chat names, file names, sign-in tokens, and anything that
   identifies a chat, a reply or a device. Your gateway's address shows only as what kind it is: a
   Tailscale address, a local network address, or a public one shown as `hermes.example.com`.
 
 Nothing leaves your device until you send it yourself: **Share** (Save to Files, Mail, AirDrop and
-the rest), **Save Report** on the Mac, **Copy Report**, or **Open a GitHub Issue**, which opens a
+the rest; **Share Report** on iPhone), **Save Report** and **Save Screenshot** on the Mac, **Copy
+Report**, or **Open a GitHub Issue**, which opens a
 new issue in your browser, filled in, for you to read and submit. The report travels in the
 link, so GitHub receives it and your browser's history keeps it as soon as the issue opens; once
-submitted, anyone can read it. If it's too long for a link, the app copies it and the issue asks
-you to paste it. The link can't carry the screenshot: attach it there yourself if you want it in. Usual Bot has no server
-that collects reports.
+submitted, anyone can read it. If it's too long for a link, Usual Bot copies it and the issue
+asks you to paste it. The link can't carry the screenshot: attach it there yourself if you want it in.
+Usual Bot has no server that collects reports.
 
-Where the app shows an error (signing in, the gateway being offline, a reply that failed) it also
-shows a short code such as `UB-CONN-401`, with **Copy** and **Report a Problem**, which opens the
-form with the code filled in. On the Mac the gateway menu in the sidebar has them while offline;
-on iPhone, Settings › Gateway does. [Error codes](error-codes.md) lists every code, what it
+Where Usual Bot shows an error (signing in, the gateway being offline, a reply that failed) it also
+shows a short code such as `UB-CONN-401`, with **Report a Problem**, which opens the form with the code
+filled in. While the gateway is offline, the code is in the menu at the foot of the sidebar and
+Settings › Gateway on the Mac, and in Settings › your gateway on iPhone, where a tap on it opens the
+form. [Error codes](error-codes.md) lists every code, what it
 means and what to do.
 
-In the demo (`USUALBOT_DEMO=1`) the form shows made-up details, with the private parts already taken
-out.
+In the demo the form shows made-up details, with the private parts already taken out.
 
 ### Recording diagnostics
 
-When the app feels slow now and then, turn on **Settings › General › Diagnostics › Record
-diagnostics**. It's off until you turn it on. While it's on, the app keeps timings and counts in a
-file on this device: how long each step took, moments the app stopped responding and what it was
-doing then, how the previous run ended, frames that came late while something moved, keyboard and
-message-box motion, how much you scrolled, typed and tapped or clicked (counts, never which keys,
-what or where), CPU and memory once a minute, which screen and sheet were open, what a call,
-dictation, Load earlier messages, the draft editor and a picture pile did,
-and one health line a session. The export also holds `summary.json`, those health lines.
-Each file starts with the app's version, this device's model code (such as `Mac15,6`) and its
-system version and build, zoom or text size, and theme. It never keeps messages, Bot or chat names, file names, addresses or keys. A chat shows only as a short
-code, made with a key that stays on this device and isn't in an export, so the export alone can't
-be turned back into a name. A message you send is kept by the ID it carries to your gateway,
-unchanged, so a recording can be lined up with the gateway's own log. On iPhone it records only while
-the app is in front. Turning it off stops it at once. If the app ever fails to finish starting
-while it records, it opens next time with recording off, and the section says so.
+When Usual Bot feels slow now and then, turn on **Settings › General › Diagnostics › Record
+diagnostics**. It's off until you turn it on. While it's on, Usual Bot keeps timings and counts in a
+file on this device: how long each step took, moments it stopped responding, how the previous run
+ended, frames that came late while something moved, which screen was open, and what the connection, a
+call or dictation did. It never keeps messages, Bot or chat names, file names, addresses or keys.
+Turning it off stops it at once.
 
 When something feels slow, mark the moment: **Help › Mark a Slow Moment** (⇧⌘M) on the Mac. On
 iPhone, use the **Mark a Slow Moment** shortcut, and set it on Back Tap (Settings › Accessibility ›
-Touch › Back Tap) or the Action button, so it's one move away while you use the app. If Back Tap
+Touch › Back Tap) or the Action button, so it's one move away while you use Usual Bot. If Back Tap
 doesn't list it, add it in the Shortcuts app first. A small **Slow moment marked** note confirms it.
 
 The section shows the space used and the days kept: 7 days and 200 MB at most, oldest first out.
-**Export** makes a zip, shown in the Finder on the Mac and in the share sheet on iPhone, for you to
-send to whoever's looking into it; nothing goes anywhere on its own. **Delete** removes it all. Apple's
-own performance reports for the app (MetricKit) are kept beside it when the system delivers them,
-with any text they hold taken out.
+**Export** makes a zip for you to send to whoever's looking into it; nothing goes anywhere on its own.
+**Delete** removes it all.
 
 **Keep crash reports** is on until you turn it off. When Usual Bot quits unexpectedly, it saves a
-report on this device: the kind of crash and the call stack, never messages, names or keys. On
-iPhone, a crash inside Built-in Tailscale also says what kind of error it was and where in
-Tailscale's code it happened. The next
-time the chat list is on screen, it offers the report once: **Not Now** or **Share Report**. Share
-Report opens the share sheet on iPhone, or the share menu on the Mac; nothing is sent unless you
-share it. After Not Now, Settings › Diagnostics lists each crash, with Share. Crash reports are kept
+report on this device: the kind of crash and where in the code it happened, never messages, names or
+keys. The next time you open Usual Bot, it offers the report once: **Not Now** or **Share Report**.
+Nothing is sent unless you share it. After that, Settings › General › Diagnostics lists each crash,
+with Share. Crash reports are kept
 30 days, 5 at most. Turning Keep crash reports off stops new ones; those already kept stay until
 Delete or their 30 days.
 
 ## Keyboard shortcuts
 
 On the Mac these are also in the menu bar (File, View, Go and Window), and **Help › Keyboard Shortcuts**
-(⌘/) lists them in the app.
+(⌘/) lists them.
 
 | Shortcut | Where | What it does |
 | --- | --- | --- |
@@ -1893,7 +1882,7 @@ On the Mac these are also in the menu bar (File, View, Go and Window), and **Hel
 | ⌃Tab / ⌃⇧Tab | Mac | Next / previous chat, in sidebar order, skipping folded sections |
 | ⌘1 to ⌘9 | Mac | Open one of the first nine chats, in sidebar order, skipping folded sections. Hold ⌘ to see the numbers |
 | ⌃⌘S | Mac | Collapse or expand the sidebar |
-| ⇧⌘R | Mac | Open the Routines window: every Bot's routines and when they run |
+| ⇧⌘R | Mac | Open Routines: every Bot's routines and when they run |
 | ⌘, | Mac | Open Settings |
 | ⌘I | Chat or room | Show the profile or room details |
 | ⌘J | Mac chat | Show or hide the terminal |
@@ -1910,6 +1899,7 @@ On the Mac these are also in the menu bar (File, View, Go and Window), and **Hel
 | Return | Message box | Send by default, or pick from the open `/` or `@` menu |
 | ⌘Return | Mac message box | Send when chosen in Settings |
 | ⌥Return | Mac message box, while a reply runs | Queue the message for when the reply ends |
+| ⌥⌘E | Mac message box | Open the draft in a larger editor |
 | Shift-Return | Message box | New line |
 | ⌘Z, right after a long paste | Message box | Put the pasted text back in the box instead of attaching it |
 | ⌘. | Chat or room, while a reply runs | Stop the reply |

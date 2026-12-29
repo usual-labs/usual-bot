@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Routines/RunningRoutines.swift.
- *
  * Which Bots have a routine running, so the sidebar shows them working. A run lives in its own
  * session, which no chat attaches to, so its events reach no one: this reads `live_execution` from
  * every profile's jobs (`/api/cron/jobs?profile=all`), which Hermes fills while a run holds its

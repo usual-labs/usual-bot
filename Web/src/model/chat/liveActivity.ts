@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/LiveActivity.swift.
- *
  * What a chat's Bot is doing between its messages. None of it is cached: a chat reopened mid-turn
  * gets the to-do list back from Hermes. A finished turn keeps its list and helpers as a transcript
  * item (`progress`).
@@ -27,8 +25,8 @@ export function parseTodo(row: unknown): Todo | null {
 export type HelperStatus = 'running' | 'done' | 'failed' | 'stopped'
 
 /**
- * A subagent the turn handed part of the work to (LiveActivity+Helpers.swift). A finished turn keeps
- * its finished helpers in the transcript, so every field added later is optional: older copies lack it.
+ * A subagent the turn handed part of the work to. A finished turn keeps its finished helpers in the
+ * transcript, so every field added later is optional: older copies lack it.
  */
 export interface Helper {
   id: string
@@ -111,7 +109,7 @@ export class LiveActivity {
 
   /** What the turn is waiting on, when that's something other than the model thinking. */
   get status(): string | null {
-    return this.compressing ? 'Compressing the conversation…' : this.wait
+    return this.compressing ? 'Summarising the chat…' : this.wait
   }
 
   /** The latest line of the Bot's reasoning, when Hermes is set to share it. */

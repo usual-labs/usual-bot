@@ -1,7 +1,6 @@
 /**
- * Port of the sidebar's widths in UsualUI/RootView.swift (`ContactsSplitView`): the list as wide as
- * you left it, from the rail's 88 px to 380 px, folding to the rail when the window leaves the chat
- * too little room. The width is this browser's own.
+ * The list as wide as you left it, from the rail's 88 px to 380 px, folding to the rail when the window
+ * leaves the chat too little room. The width is this app's own.
  */
 import { local } from '@/lib/storage'
 
@@ -36,9 +35,17 @@ export function fits(windowWidth: number, list: number, panel: number): boolean 
   return windowWidth === 0 || windowWidth - list - panel >= chatMinWidth
 }
 
-/** The width the sidebar shows at: the wanted one, or the rail when the window is too narrow for it. */
-export function shownWidth(stored: number, dragging: number | null, windowWidth: number, panel: number): number {
-  const wanted = wantedWidth(stored, dragging)
+/** The sidebar header's buttons, and the room right of them (Sidebar.tsx). */
+const headerButtons = 148
+
+/**
+ * The width the sidebar shows at: the wanted one, or the rail when the window is too narrow for it.
+ * In the Mac app a list is also wide enough that its header's buttons clear the traffic
+ * lights, which cover `lights` of the left at small zooms.
+ */
+export function shownWidth(stored: number, dragging: number | null, windowWidth: number, panel: number, lights = 0): number {
+  const chosen = wantedWidth(stored, dragging)
+  const wanted = dragging === null && !isRail(chosen) ? Math.max(chosen, Math.min(lights + headerButtons, maxWidth)) : chosen
   return dragging === null && !fits(windowWidth, wanted, panel) ? railWidth : wanted
 }
 

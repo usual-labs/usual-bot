@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Rooms/RoomSettings.swift: who answers a room message, the room's purpose and
- * notes, and a discussion paused at its cap.
- */
+/** Who answers a room message, the room's purpose and notes, and a discussion paused at its cap. */
 import { field, int, nonBlank, str, uuid } from '@/gateway/json'
 
 /**
@@ -60,8 +57,8 @@ export function sameSettings(lhs: RoomSettings | null, rhs: RoomSettings | null)
 /** Why the gateway would refuse these, before asking it. */
 export function settingsProblem(settings: RoomSettings): string | null {
   if ([...settings.purpose].length > longestPurpose) return `The purpose can be up to ${longestPurpose} characters.`
-  if (new TextEncoder().encode(settings.notes).length > mostNotesBytes) return 'The notes are too long. Hermes keeps up to 4 KB of them.'
-  if (settings.routing === 'lead' && settings.leadId === null) return 'Pick the Bot that leads.'
+  if (new TextEncoder().encode(settings.notes).length > mostNotesBytes) return 'Notes can be up to 4 KB.'
+  if (settings.routing === 'lead' && settings.leadId === null) return 'Pick the lead.'
   return null
 }
 

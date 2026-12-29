@@ -1,8 +1,10 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Failures.swift's failed turns (`TurnFailure`). A mixin of
- * `ChatThread`. Lost turns aren't ported here.
+ * What to do about a turn that ended without a whole reply (`TurnFailure`), and about one the gateway lost
+ * (`LostTurn`). A mixin of `ChatThread`.
  */
+import { describeError } from '@/gateway/errors'
 import type { ChatThread } from '@/model/chat/ChatThread'
+import type { LostTurn } from '@/model/chat/lostTurn'
 import { goalStep } from '@/model/chat/gatewayTurn'
 import { editableText } from '@/model/chat/threadEdit'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
@@ -35,7 +37,7 @@ export class ThreadFailures {
     const thread = this as unknown as ChatThread
     const failure = thread.state.failure
     if (!failure) return null
-    const noMessage = 'There’s no message of yours to send again. Write to the Bot instead.'
+    const noMessage = 'There’s no message to send again. Write a new one.'
     const action = failureAction(failure)
     switch (action?.kind) {
       case 'signInAgain':
@@ -49,8 +51,9 @@ export class ThreadFailures {
       case 'tryAgainAt':
         // It goes later, so being offline or busy now doesn't matter.
         return thread.failedMessage === null ? noMessage : null
-      case 'carryOn':
       case 'switchModel':
+        return thread.modelSwitchUnavailable
+      case 'carryOn':
         return thread.canSend ? null : 'Not connected to the gateway. Try again once it’s back.'
       default:
         return null
@@ -110,6 +113,35 @@ export class ThreadFailures {
     if (this.retryAt === null) return
     this.retryAt = null
     this.update()
+  }
+
+  /** Lets go of a turn the gateway lost, so the queue behind it runs. It doesn't run it again: send it again yourself if you still want an answer. */
+  async discardLostTurn(this: ChatThread, turn: LostTurn) {
+    const without = () => this.lostTurns.filter((lost) => lost.id !== turn.id)
+    if (this.isDemo) {
+      this.lostTurns = without()
+      return this.update()
+    }
+    const sessionId = this.sessionId
+    const link = this.context.link()
+    if (sessionId === null || !link) return
+    this.discarding.add(turn.id)
+    this.lostTurns = without()
+    this.update()
+    try {
+      await link.request('prompt.resolve_unknown', { session_id: sessionId, admission_id: turn.id, ...(turn.generation === null ? {} : { execution_generation: turn.generation }) })
+    } catch (error) {
+      this.discarding.delete(turn.id)
+      this.lostTurns = [turn, ...without()]
+      this.notice(`Couldn’t discard the lost reply: ${describeError(error)}`)
+    }
+  }
+
+  /** Why this chat's model can't be switched now; `null` when it can. */
+  get modelSwitchUnavailable(): string | null {
+    const thread = this as unknown as ChatThread
+    if (!thread.model) return 'Hermes hasn’t said which model this chat uses yet.'
+    return thread.canSend ? null : 'Not connected to the gateway. Try again once it’s back.'
   }
 
   /** A turn ended: a retry waiting for a limit that's no longer on screen is let go. */

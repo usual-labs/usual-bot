@@ -1,9 +1,9 @@
 /**
- * Port of HermesKit/Search/GatewaySearch.swift: one match from the gateway's
- * `GET /api/sessions/search`, and what the gateway found for the current search as its answers
- * arrive.
+ * One match from the gateway's `GET /api/sessions/search`, and what the gateway found for the current
+ * search as its answers arrive.
  */
 import { field, rows, str } from '@/gateway/json'
+import { steerClose, steerOpen, steerPrefix } from '@/model/chat/gatewayTurn'
 import { fold, type MessageHit, type MessageSearch, type TextRange } from '@/model/search/messageSearch'
 import { Observable } from '@/model/observable'
 
@@ -39,7 +39,8 @@ export function isInBotChat(result: GatewaySearchResult, chatId: string): boolea
 export function gatewayHit(result: GatewaySearchResult, contactId: string, query: MessageSearch): MessageHit | null {
   const author = result.role === 'user' ? ({ kind: 'you' } as const) : result.role === 'assistant' ? ({ kind: 'agent' } as const) : null
   if (!author) return null
-  const parsed = parseSnippet(result.snippet)
+  // Only your messages are stored wrapped; a reply quoting the wrapper keeps it.
+  const parsed = result.role === 'user' ? withoutSteerMarker(parseSnippet(result.snippet)) : parseSnippet(result.snippet)
   if (parsed.text === '') return null
   // Hermes's LIKE fallback marks nothing; show the query's words instead.
   const matches = parsed.matches.length ? parsed.matches : query.rangesIn(parsed.text)
@@ -66,6 +67,41 @@ export function leadingUpTo(match: number | null, text: string, matches: TextRan
     return lower < 1 ? [] : [{ start: lower, end: range.end - start + 1 }]
   })
   return { text: shown, matches: moved }
+}
+
+/**
+ * A message you sent while the Bot worked is stored wrapped for the model (`gatewayTurn.ts`), and the
+ * snippet can hold some of the wrapping, cut anywhere in it. Only your words stay. The closing marker
+ * is cut only where Hermes puts it: after the opening one, or ending the snippet.
+ */
+export function withoutSteerMarker(parsed: { text: string; matches: TextRange[] }): { text: string; matches: TextRange[] } {
+  const { text } = parsed
+  const cut = text.startsWith('…')
+  const core = cut ? text.slice(1) : text
+  let start = 0
+  if (core.startsWith(steerPrefix)) {
+    // The whole opening line, or another wording's up to its first `]`.
+    const bracket = core.indexOf(']')
+    start = (cut ? 1 : 0) + (core.startsWith(steerOpen) ? steerOpen.length : bracket < 0 ? core.length : bracket + 1)
+  } else if (cut) {
+    // Cut inside the opening line: what's left of it, word by word, ends the same.
+    const words = steerOpen.split(' ')
+    const tail = words.map((_, index) => words.slice(index).join(' ')).find((tail, index) => index > 0 && core.startsWith(tail))
+    if (tail !== undefined) start = 1 + tail.length
+  }
+  let end = text.length
+  const close = start > 0 ? text.indexOf(steerClose, start) : -1
+  if (close >= 0) end = close
+  else {
+    const cutCloses = Array.from({ length: steerClose.length - 3 }, (_, index) => `${steerClose.slice(0, steerClose.length - 1 - index)}…`)
+    const tail = [steerClose, `${steerClose}…`, ...cutCloses].find((tail) => text.endsWith(tail))
+    if (tail !== undefined) end = text.length - tail.length
+  }
+  if ((start === 0 && end === text.length) || start > end) return parsed
+  while (start < end && /\s/u.test(text[start])) start += 1
+  while (start < end && /\s/u.test(text[end - 1])) end -= 1
+  const matches = parsed.matches.flatMap((range) => (range.start >= start && range.end <= end ? [{ start: range.start - start, end: range.end - start }] : []))
+  return { text: text.slice(start, end), matches }
 }
 
 /**

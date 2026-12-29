@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Settings/UsageParts.swift: the totals, the chart of tokens per day and where
- * the tokens went, for every Bot or one. The Simple view leads with the cost, and its chart has one
- * bar a day, for which days were busy, without kinds or a scale of tokens.
+ * The totals, the chart of tokens per day and where the tokens went, for every Bot or one. The Simple view
+ * leads with the cost, and its chart has one bar a day, for which days were busy, without kinds or a scale
+ * of tokens.
  *
  * The chart is drawn here in SVG (the Mac uses Swift Charts). Its three colours are the Mac's,
  * checked for colour blindness in light and dark; the light green is under 3:1 against the page,
@@ -20,7 +20,7 @@ export const usageKinds = [
   {
     id: 'reused',
     title: 'Sent again',
-    detail: 'The chat so far and the Bot’s instructions, sent again with each step. Providers charge less for it.',
+    detail: 'The chat so far and the Bot’s instructions, sent again each step. Usually cheaper.',
     color: 'var(--usage-reused)'
   }
 ] as const satisfies ReadonlyArray<{ id: keyof Tokens; title: string; detail: string; color: string }>
@@ -30,7 +30,7 @@ export const periodTitle = (period: UsagePeriod) => `${period} Days`
 /** Hermes's names for its side models' jobs (`auxiliary` tasks), in words. */
 export function jobTitle(name: string): string {
   const titles: Record<string, string> = {
-    compression: 'Shortening long chats',
+    compression: 'Summarising long chats',
     title_generation: 'Naming chats',
     vision: 'Looking at images',
     session_search: 'Searching past chats',

@@ -1,19 +1,18 @@
 /**
- * Port of UsualUI/Pictures/MarkupSheet.swift.
- *
  * Mark up a picture waiting in the message box before it goes: draw on it, and drop numbered pins
  * with a short note each. Done puts the marked-up copy in its place, with the notes to send as
  * text; Cancel leaves the picture as it was.
  */
 import { MapPin, PenLine, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useDismissal } from '@/components/dismissal'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { decodePicture, drawMarkup, markupInk, renderMarkup } from '@/features/composer/markupDrawing'
 import { isAppleKeyboard } from '@/features/shell/keyboard'
 import type { Attachment } from '@/model/chat/attachment'
-import { Markup, type MarkPoint } from '@/model/chat/markup'
+import { Markup, type MarkPoint, spokenPicture } from '@/model/chat/markup'
 
 type Tool = 'draw' | 'pin'
 
@@ -22,13 +21,6 @@ function fitted(pixels: { width: number; height: number }, space: { width: numbe
   if (pixels.width <= 0 || pixels.height <= 0) return space
   const scale = Math.min(space.width / pixels.width, space.height / pixels.height)
   return { width: Math.floor(pixels.width * scale), height: Math.floor(pixels.height * scale) }
-}
-
-/** "Picture with 2 pins: 1, the button is cut off. 2, no note yet." */
-function spokenPicture(markup: Markup): string {
-  if (markup.pins.length === 0) return markup.strokes.length === 0 ? 'Picture, not marked yet' : 'Picture with drawing'
-  const pins = markup.pins.map((pin, index) => `${index + 1}, ${pin.note === '' ? 'no note yet' : pin.note}`)
-  return `Picture with ${markup.pins.length === 1 ? '1 pin' : `${markup.pins.length} pins`}: ${pins.join('. ')}`
 }
 
 export function MarkupDialog({
@@ -44,6 +36,7 @@ export function MarkupDialog({
   onClose: () => void
   done: (marked: Attachment | null, markup: Markup) => void
 }) {
+  const { dismiss, dialog, content } = useDismissal(onClose)
   const [markup, setMarkup] = useState(before)
   const [picture, setPicture] = useState<ImageBitmap | null>(null)
   const [failed, setFailed] = useState(false)
@@ -113,12 +106,12 @@ export function MarkupDialog({
     // Nothing marked: the picture as it was, and no notes.
     if (markup.isEmpty) {
       done(null, markup)
-      return onClose()
+      return dismiss()
     }
     const rendered = await renderMarkup(picture, markup, original.name)
     if (!rendered) return setRenderFailed(true)
     done({ id: original.id, name: rendered.name, data: rendered.data, notes: markup.notes }, markup)
-    onClose()
+    dismiss()
   }
 
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -130,12 +123,12 @@ export function MarkupDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent onKeyDown={onKeyDown} className="flex h-[min(760px,calc(100%-32px))] flex-col gap-3 bg-floating shadow-float sm:max-w-3xl">
+    <Dialog {...dialog}>
+      <DialogContent {...content} onKeyDown={onKeyDown} className="flex h-[min(760px,calc(100%-32px))] flex-col gap-3 bg-floating shadow-float sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>Mark Up</DialogTitle>
           <DialogDescription>
-            {tool === 'pin' ? 'Tap the picture to drop a numbered pin, then write what it’s about.' : 'Draw on the picture, or pick Pin to drop numbered notes. The notes go with the picture as text.'}
+            {tool === 'pin' ? 'Tap the picture to drop a numbered pin, then write what it’s about.' : 'Draw, or pick Pin to add numbered notes. Notes go with the picture as text.'}
           </DialogDescription>
         </DialogHeader>
         <div ref={area} className="relative flex min-h-0 flex-1 items-center justify-center">
@@ -202,7 +195,7 @@ export function MarkupDialog({
             Clear
           </Button>
         </div>
-        {renderFailed && <p className="text-[12.5px] text-secondary-ink">The marks couldn’t be drawn into the picture. Try Done again, or Cancel to send it as it is.</p>}
+        {renderFailed && <p className="text-[12.5px] text-secondary-ink">Couldn’t add the marks. Try Done again, or Cancel to send it without them.</p>}
         {markup.pins.length > 0 && (
           <ol className="thin-scroll flex max-h-[180px] flex-col gap-2 overflow-y-auto border-t border-border pt-3">
             {markup.pins.map((pin, index) => (
@@ -228,7 +221,7 @@ export function MarkupDialog({
           </ol>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={dismiss}>
             Cancel
           </Button>
           <Button disabled={!picture} onClick={() => void finish()}>

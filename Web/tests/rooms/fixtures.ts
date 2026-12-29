@@ -1,4 +1,4 @@
-/** A room as the gateway lists and logs it: RoomTests.swift's and RoomRoutingTests.swift's fixtures. */
+/** A room as the gateway lists and logs it. */
 
 /** A `groups.list` row shaped like `gateway/hosted_rooms.py::_room_from_row`. */
 export const launchRoom = {

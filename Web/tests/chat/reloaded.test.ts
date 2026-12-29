@@ -1,7 +1,7 @@
 /**
- * Port of ReloadedChatTests.swift: a chat loaded again from the gateway, after a reload or a
- * reconnect, keeps what this page saw live that Hermes doesn't store: a command's time and
- * failure, where a turn was stopped, and how full the context was.
+ * A chat loaded again from the gateway, after a reload or a reconnect, keeps what this page saw live that
+ * Hermes doesn't store: a command's time and failure, where a turn was stopped, and how full the context
+ * was.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { afterEach, describe, expect, it } from 'vitest'

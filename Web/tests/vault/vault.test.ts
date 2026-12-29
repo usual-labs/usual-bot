@@ -1,7 +1,6 @@
 /**
- * Port of VaultListTests.swift: a Bot's vault read and changed through the gateway's `vault.*`
- * calls, each naming the profile, with no secret ever reaching what the page shows. Secret-looking
- * values are made up.
+ * A Bot's vault read and changed through the gateway's `vault.*` calls, each naming the profile, with no
+ * secret ever reaching what the page shows. Secret-looking values are made up.
  */
 import { describe, expect, it } from 'vitest'
 import { demoVault } from '@/demo/vault'
@@ -100,7 +99,7 @@ describe('a Bot’s vault', () => {
   it('says an older gateway and no connection in words', async () => {
     const { list } = make({ 'vault.list': refused('unknown method: vault.list', -32601) })
     await list.refresh()
-    expect(list.failure).toBe('This gateway’s Hermes has no credential vault. Update Hermes on it.')
+    expect(list.failure).toBe('Update Hermes to use the vault.')
     const offline = new VaultList('scout', () => null, () => false)
     await offline.refresh()
     expect(offline.phase).toBe('failed')

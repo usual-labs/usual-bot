@@ -1,4 +1,4 @@
-/** Port of MCPToolSwitchTests.swift: Hermes 1.0's Apps, with no catalog, per-tool switches and tool annotations. */
+/** Hermes 1.0's Apps, with no catalog, per-tool switches and tool annotations. */
 import { describe, expect, it } from 'vitest'
 import { type GatewayHTTP, GatewayHTTPFailure } from '@/gateway/http'
 import { catalogTitle, parseCatalogEntry } from '@/model/apps/mcpServer'

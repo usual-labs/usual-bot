@@ -130,7 +130,7 @@ test('adds a picture of what you share on screen', async ({ page }) => {
   await page.goto('/g/demo-work/c/tutor')
   const main = chat(page, 'Tutor')
   await main.getByRole('button', { name: 'Attach' }).click()
-  await page.getByRole('menuitem', { name: 'Add What’s on Screen…' }).click()
+  await page.getByRole('menuitem', { name: 'Add What’s on Screen' }).click()
   await expect(main.getByRole('button', { name: /^Remove (Screen|Window|Browser tab)\.png$/ })).toBeVisible()
   await expect(main.getByRole('textbox', { name: 'Ask Tutor' })).toBeFocused()
 })
@@ -152,22 +152,23 @@ test('holding the push-to-talk key sends what was heard to the chat on screen', 
   await expect(main.getByText('Can you check whether last night’s backup finished?').last()).toBeVisible()
 })
 
-test('holding Right ⌥ to talk doesn’t show the sidebar’s numbers, as Left ⌥ does', async ({ page }) => {
-  await page.addInitScript(() => window.localStorage.setItem('usualbot.pushToTalkKey', 'AltRight'))
+test('the key held to talk doesn’t show the sidebar’s numbers, as the other one does', async ({ page }) => {
+  // ⌘ on a Mac, Ctrl elsewhere.
+  await page.addInitScript((key) => window.localStorage.setItem('usualbot.pushToTalkKey', key), `${mod}Right`)
   await page.goto('/g/demo-work/c/tutor')
   await expect(chat(page, 'Tutor').getByRole('textbox', { name: 'Ask Tutor' })).toBeVisible()
-  const firstNumber = page.getByRole('complementary', { name: 'Chats' }).getByText(/^(⌥|Alt\+?)1$/)
+  const firstNumber = page.getByRole('complementary', { name: 'Chats' }).getByText(/^(⌘|Ctrl\+)1$/)
 
-  await page.keyboard.down('AltRight')
+  await page.keyboard.down(`${mod}Right`)
   await expect(page.getByRole('status').filter({ hasText: /^Listening for Tutor$/ })).toHaveCount(1)
   await page.waitForTimeout(500)
   await expect(firstNumber).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await page.keyboard.up('AltRight')
+  await page.keyboard.up(`${mod}Right`)
 
-  await page.keyboard.down('AltLeft')
+  await page.keyboard.down(`${mod}Left`)
   await expect(firstNumber).toBeVisible()
-  await page.keyboard.up('AltLeft')
+  await page.keyboard.up(`${mod}Left`)
 })
 
 test('Esc while holding the key sends nothing', async ({ page }) => {

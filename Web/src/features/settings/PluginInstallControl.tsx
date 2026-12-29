@@ -1,11 +1,8 @@
 /**
- * Port of UsualUI/Settings/PluginsSettings.swift's `PluginRow` state and its Install or Update
- * button: the `usual-bot` plugin's status in words, and Hermes's own installer (`pluginInstaller`,
- * which the Gateway page shares) after you say yes to its "caution" rating. When the installer
- * fails, Ask Hermes hands the job to the main Bot (`PluginRequests.installPlugin`).
- *
- * Restarting Hermes from here is the Gateway checkup's; until it's on the web, a plugin that needs
- * a restart says so and offers no button.
+ * The `usual-bot` plugin's status in words, and Hermes's own installer (`pluginInstaller`, which the
+ * Gateway page shares) after you say yes to its "caution" rating. When the installer fails, Ask Hermes
+ * hands the job to the main Bot (`PluginRequests.installPlugin`). Afterwards it asks for a restart until
+ * Hermes has had one (`pluginRestartOwed`), which the model keeps, so leaving the page doesn't lose it.
  */
 import { useState } from 'react'
 import {
@@ -20,8 +17,12 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { askHermes } from '@/features/askHermes/askHermes'
+import { RestartButton } from '@/features/settings/gateway/RestartHermes'
 import { pluginInstaller } from '@/features/settings/pluginInstall'
-import { PluginRequests } from '@/features/settings/pluginsWords'
+import { installPluginWords, PluginRequests } from '@/features/settings/pluginsWords'
+import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
+import { restartOwedLine } from '@/model/checkup/restartWords'
+import { pluginRestartOwed } from '@/model/checkup/worthDoing'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 
@@ -33,41 +34,52 @@ export interface PluginInstallState {
   /** The line under the title. */
   line: { text: string; tone: PluginTone }
   /** The one button, if any. */
-  button: 'install' | 'update' | 'askHermes' | null
+  button: 'install' | 'update' | 'askHermes' | 'restart' | null
   problem: string | null
 }
 
-export function usePluginInstall(gateway: GatewayModel): PluginInstallState {
+/** `hasOldPlugin`: an older `usual-browser` still serves the browser view, so it's not nothing. */
+export function usePluginInstall(gateway: GatewayModel, hasOldPlugin: boolean): PluginInstallState {
   const plugin = useModel(gateway.plugin)
   const installer = useModel(pluginInstaller(gateway))
-  const installing = installer.phase === 'installing'
-  const isUpdate = plugin.needsUpdate
+  const { keeping } = plugin
+  const installing = installer.phase === 'installing' || keeping?.kind === 'updating'
+  const isUpdate = plugin.needsUpdate || hasOldPlugin
   const offersInstall = plugin.phase === 'notInstalled' || plugin.needsUpdate
   // Hermes's installer refused, in its words.
   const problem = installer.phase === 'failed' ? (installer.problem ?? 'Hermes’s installer stopped.') : null
+  const checkup = useModel(gatewayCheckup(gateway))
+  const restarting = checkup.isRestarting
+  const owed = !installing && pluginRestartOwed(checkup)
+  const restartProblem = owed ? checkup.restartProblem : null
 
   let status: PluginInstallState['status']
-  if (installing || plugin.phase === 'loading') status = null
-  else if (plugin.phase === 'ready') status = plugin.needsUpdate ? { text: 'Update available', tone: 'needsYou' } : { text: 'Installed', tone: 'secondary' }
-  else if (plugin.phase === 'notInstalled') status = { text: 'Not installed', tone: 'needsYou' }
+  if (installing || restarting || plugin.phase === 'loading') status = null
+  else if (owed) status = { text: 'Restart needed', tone: 'needsYou' }
+  else if (plugin.phase === 'ready') status = keeping?.kind === 'waiting' ? { text: 'Update waiting', tone: 'secondary' } : plugin.needsUpdate ? { text: 'Update available', tone: 'needsYou' } : { text: plugin.isNewer ? 'Newer than this app' : 'Up to date', tone: 'secondary' }
+  else if (plugin.phase === 'notInstalled') status = { text: hasOldPlugin ? 'Older version' : 'Not installed', tone: 'needsYou' }
   else status = { text: 'Couldn’t check', tone: 'danger' }
 
   let line: PluginInstallState['line']
   if (problem) line = { text: problem, tone: 'danger' }
-  else if (installer.needsRestart) line = { text: 'Restart Hermes to finish.', tone: 'needsYou' }
+  else if (restarting) line = { text: 'Restarting Hermes…', tone: 'secondary' }
+  else if (restartProblem) line = { text: restartProblem, tone: 'danger' }
+  else if (owed) line = { text: restartOwedLine(checkup), tone: 'needsYou' }
   else if (installing) line = { text: isUpdate ? 'Updating…' : 'Installing…', tone: 'secondary' }
+  else if (keeping?.kind === 'waiting') line = { text: 'Updates by itself when no Bot is working.', tone: 'secondary' }
+  else if (keeping?.kind === 'failed' && plugin.needsUpdate) line = { text: `Couldn’t update by itself. ${keeping.message}`, tone: 'danger' }
   else if (plugin.phase === 'failed' && plugin.failure) line = { text: plugin.failure, tone: 'danger' }
-  else if (plugin.phase === 'ready') line = { text: 'Notifications, the browser view and private key cards. One copy, linked into every Bot, including new ones.', tone: 'secondary' }
   else line = { text: 'Notifications, the browser view and private key cards.', tone: 'secondary' }
 
-  const button: PluginInstallState['button'] = installing ? null : problem ? 'askHermes' : installer.needsRestart ? null : offersInstall ? (isUpdate ? 'update' : 'install') : null
-  return { status, line, button, problem }
+  const button: PluginInstallState['button'] = installing || restarting ? null : problem ? 'askHermes' : owed ? (checkup.canRestart ? 'restart' : null) : offersInstall ? (isUpdate ? 'update' : 'install') : null
+  return { status, line, button, problem: problem ?? restartProblem }
 }
 
 /** Install, Update or Ask Hermes, whichever the plugin needs; nothing when it needs none. */
 export function PluginInstallButton({ gateway, state, online }: { gateway: GatewayModel; state: PluginInstallState; online: boolean }) {
   const [confirming, setConfirming] = useState(false)
   if (!state.button) return null
+  if (state.button === 'restart') return <RestartButton checkup={gatewayCheckup(gateway)} />
   if (state.button === 'askHermes') {
     return (
       <Button type="button" variant="outline" size="sm" onClick={() => askHermes({ message: PluginRequests.installPlugin(state.problem) })}>
@@ -85,8 +97,7 @@ export function PluginInstallButton({ gateway, state, online }: { gateway: Gatew
         <AlertDialogContent className="bg-floating shadow-float">
           <AlertDialogHeader>
             <AlertDialogTitle>{verb === 'Update' ? 'Update the Usual Bot plugin?' : 'Install the Usual Bot plugin?'}</AlertDialogTitle>
-            {/* The same sentence as the Gateway page's row: installing accepts Hermes's "caution" rating. */}
-            <AlertDialogDescription>Hermes adds it to every Bot from GitHub, accepting its “caution” rating, and may restart.</AlertDialogDescription>
+            <AlertDialogDescription>{installPluginWords}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -103,19 +114,4 @@ export const toneClass: Record<PluginTone, string> = {
   ink: 'text-ink',
   needsYou: 'text-needs-you-ink',
   danger: 'text-danger'
-}
-
-/** The plugin as one row of its own, for Ask Hermes's sheet when keys can't go in a private card. */
-export function PluginInstallRow({ gateway }: { gateway: GatewayModel }) {
-  const state = usePluginInstall(gateway)
-  const online = gateway.isDemo || gateway.linkState.kind === 'online'
-  return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2.5 text-[13px]">
-      <span className="min-w-0 flex-1">
-        <span className="text-ink">Usual Bot plugin</span>
-        {state.status && <span className={`ml-2 ${toneClass[state.status.tone]}`}>{state.status.text}</span>}
-      </span>
-      <PluginInstallButton gateway={gateway} state={state} online={online} />
-    </div>
-  )
 }

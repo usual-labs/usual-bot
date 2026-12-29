@@ -1,7 +1,3 @@
-/**
- * Port of UsualUITests/WidgetTests.swift's sizes, loading and succession, and the page side of a
- * widget's messages (src/features/thread/widgetBridge.ts, shared/widgetFrame.ts).
- */
 import { describe, expect, it, vi } from 'vitest'
 import { widgetFrameHTML, widgetFramePolicy, widgetThemeCSS } from '@shared/widgetFrame'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'

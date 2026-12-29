@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Chat/TerminalBackend.swift: where a Bot's commands run, as `session.info`
- * reports it (`terminal_backend`): `local` on the gateway's own computer, or a sandbox such as
- * `docker`, `ssh` or `modal`. Older gateways don't say.
+ * Where a Bot's commands run, as `session.info` reports it (`terminal_backend`): `local` on the gateway's
+ * own computer, or a sandbox such as `docker`, `ssh` or `modal`. Older gateways don't say.
  */
 import { field, nonBlank, str } from '@/gateway/json'
 

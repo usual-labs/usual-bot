@@ -3,7 +3,7 @@
  * messages waiting (src/features/composer/QueuedMessages.tsx, ComposerButtons.tsx).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { sendButtonKind, type SendState } from '@/features/composer/ComposerButtons'
+import { cornerButtons, type SendState } from '@/features/composer/ComposerButtons'
 import { queuedLabel, queuedRowState } from '@/features/composer/QueuedMessages'
 import { makeDemoGateway } from '@/demo'
 
@@ -26,8 +26,8 @@ describe('the queue', () => {
   it('offers Send Now to steer with words, not with files a running reply can’t take', () => {
     const thread = ops()
     const [words, withFile] = thread.queue
-    expect(queuedRowState(thread, words)).toMatchObject({ ready: true, canEdit: true, canSendNow: true, canRemove: true, sendNowHint: 'Steers the reply that’s running' })
-    expect(queuedRowState(thread, withFile)).toMatchObject({ canEdit: true, canSendNow: false, sendNowHint: 'Unavailable: a running reply can’t take files' })
+    expect(queuedRowState(thread, words)).toMatchObject({ ready: true, canEdit: true, canSendNow: true, canRemove: true, sendNowHint: 'Steers the reply that’s running', sendNowOff: null })
+    expect(queuedRowState(thread, withFile)).toMatchObject({ canEdit: true, canSendNow: false, sendNowHint: 'A running reply can’t take files', sendNowOff: 'Sends when the reply ends. A running reply can’t take files.' })
     expect(queuedLabel(withFile)).toBe('Queued message: When both are done, write up what to delete and what to keep., with retention-policy.md')
   })
 
@@ -68,7 +68,7 @@ describe('the queue', () => {
   })
 })
 
-describe('sendButtonKind', () => {
+describe('cornerButtons', () => {
   const idle: SendState = {
     isUploading: false,
     isRunning: false,
@@ -77,27 +77,38 @@ describe('sendButtonKind', () => {
     dictating: false,
     inCall: false,
     canCall: true,
-    canQueue: false,
-    canSubmit: false
+    canQueue: false
   }
+  const kindOf = (state: SendState) => cornerButtons(state).kind
 
   it('offers a call in an empty box, and Send once there are words', () => {
-    expect(sendButtonKind(idle)).toBe('call')
-    expect(sendButtonKind({ ...idle, canCall: false })).toBe('none')
-    expect(sendButtonKind({ ...idle, hasNothingToSay: false, canSubmit: true })).toBe('send')
+    expect(kindOf(idle)).toBe('call')
+    expect(kindOf({ ...idle, canCall: false })).toBe('none')
+    expect(kindOf({ ...idle, hasNothingToSay: false })).toBe('send')
   })
 
   it('stops a reply from an empty box, and queues or steers with words', () => {
     const running = { ...idle, isRunning: true, canQueue: true }
-    expect(sendButtonKind(running)).toBe('stop')
-    expect(sendButtonKind({ ...running, hasNothingToSay: false })).toBe('queueAndSend')
+    expect(kindOf(running)).toBe('stop')
+    expect(kindOf({ ...running, hasNothingToSay: false })).toBe('queueAndSend')
     // Files can't steer: the queue is the way they go.
-    expect(sendButtonKind({ ...running, hasAttachments: true })).toBe('queue')
+    expect(kindOf({ ...running, hasAttachments: true })).toBe('queue')
     // A room has no queue: its words go straight in.
-    expect(sendButtonKind({ ...running, canQueue: false, hasNothingToSay: false })).toBe('send')
+    expect(kindOf({ ...running, canQueue: false, hasNothingToSay: false })).toBe('send')
+  })
+
+  it('keeps Stop in the corner of a wide page’s chat, with what you’d send left of it', () => {
+    const running = { ...idle, canCall: false, isRunning: true, canQueue: true, stopsInCorner: true }
+    expect(cornerButtons(running)).toEqual({ kind: 'none', stop: true })
+    expect(cornerButtons({ ...running, hasNothingToSay: false })).toEqual({ kind: 'queueAndSend', stop: true })
+    expect(cornerButtons({ ...running, hasAttachments: true })).toEqual({ kind: 'queue', stop: true })
+    expect(cornerButtons({ ...running, dictating: true })).toEqual({ kind: 'queueAndSend', stop: true })
+    // Between replies the mic holds the corner, and Send does in a call, which has the microphone.
+    expect(cornerButtons({ ...running, isRunning: false })).toEqual({ kind: 'none', stop: false })
+    expect(cornerButtons({ ...running, isRunning: false, canQueue: false, inCall: true })).toEqual({ kind: 'send', stop: false })
   })
 
   it('says files are going up while they do', () => {
-    expect(sendButtonKind({ ...idle, isUploading: true, hasAttachments: true })).toBe('uploading')
+    expect(kindOf({ ...idle, isUploading: true, hasAttachments: true })).toBe('uploading')
   })
 })

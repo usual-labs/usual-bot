@@ -1,8 +1,6 @@
 /**
- * Port of the shared parts of UsualUI/Profile/ProfilePanel.swift (`ProfileForm`,
- * `ProfileSectionHeader`, `ProfileLoading`, `ProfileFailure`): a profile page is a column of
- * grouped cards, each under a small grey title with the page's main action (New Routine, New App)
- * as a bare icon at its end.
+ * A profile page is a column of grouped cards, each under a small grey title with the page's main action
+ * (New Routine, New App) as a bare icon at its end.
  */
 import { LoaderCircle, type LucideIcon } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
@@ -54,7 +52,7 @@ export function ProfileSection({
 }
 
 /** A section's main action as a bare icon, named by its tooltip and for screen readers. */
-export function SectionAction({ label, icon: Icon, onClick, disabled }: { label: string; icon: LucideIcon; onClick: () => void; disabled?: boolean }) {
+export function SectionAction({ label, tip = label, icon: Icon, onClick, disabled }: { label: string; tip?: string; icon: LucideIcon; onClick: () => void; disabled?: boolean }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -62,7 +60,7 @@ export function SectionAction({ label, icon: Icon, onClick, disabled }: { label:
           <Icon aria-hidden="true" className="size-4" />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>{tip}</TooltipContent>
     </Tooltip>
   )
 }
@@ -139,7 +137,7 @@ export function UnencryptedConsent({ allowed, onChange }: { allowed: boolean; on
   const id = useId()
   return (
     <div className="flex flex-col gap-2 rounded-[10px] bg-needs-you-fill p-2.5 text-[12.5px] text-needs-you-ink">
-      <p>This gateway uses plain http, so this could be read on the network. It’s safe only inside a tunnel such as Tailscale.</p>
+      <p>Plain http, so others on the network could read this. Safe only inside a tunnel like Tailscale.</p>
       <label htmlFor={id} className="flex items-center justify-between gap-3 text-[13px] text-ink">
         Send it anyway
         <Switch id={id} checked={allowed} onCheckedChange={onChange} />

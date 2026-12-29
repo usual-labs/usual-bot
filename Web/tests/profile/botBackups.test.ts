@@ -1,4 +1,4 @@
-/** Port of BotBackupTests.swift: backing up a Bot to one file, and restoring one as a new Bot. */
+/** Backing up a Bot to one file, and restoring one as a new Bot. */
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { type GatewayHTTP, GatewayHTTPFailure } from '@/gateway/http'

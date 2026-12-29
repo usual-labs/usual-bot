@@ -21,7 +21,7 @@ These are art assets only; no application behavior or avatar-selection UI is cha
 
 ## In this repository
 
-The app uses 256×256 copies of these characters, in `Packages/UsualUI/Sources/UsualUI/Resources/Avatars/avatar-<slug>.png`. The full-size originals (`png/`), their zip, the reference sheets (`references/`) and the generation receipts (`receipts/`, which record local paths) are not committed, so `index.html` and the `png/` links above only work in the designer's own copy.
+The app uses 256×256 copies of these characters, in `Web/artwork/Avatars/avatar-<slug>.png`. The full-size originals (`png/`), their zip, the reference sheets (`references/`) and the generation receipts (`receipts/`, which record local paths) are not committed, so `index.html` and the `png/` links above only work in the designer's own copy.
 
 ## Lossless compressed versions
 

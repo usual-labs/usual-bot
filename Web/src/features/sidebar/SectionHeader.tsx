@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Contacts/SectionHeader.swift (`SectionHeader`, `SectionNameField`).
- *
  * A section's heading in the sidebar. Click it to fold the section; a folded heading shows what its
  * hidden rows would, so nothing waiting for you goes out of sight. A section's actions are its
  * right-click menu (touch and hold on a phone) and its ⋯ button.

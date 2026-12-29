@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Room/RoomMembersSheet.swift: changes which of this gateway's Bots are in a room.
- * The room keeps its name, messages and files; a Bot that joins reads the recent conversation on
- * its first turn. As when making one, a room seats two to six Bots, and members not listed here
- * (`others`) stay and count toward that.
+ * Changes which of this gateway's Bots are in a room. The room keeps its name, messages and files; a Bot
+ * that joins reads the recent conversation on its first turn. As when making one, a room seats two to six
+ * Bots, and members not listed here (`others`) stay and count toward that.
  */
 import { Check, Circle } from 'lucide-react'
 import { useId, useState } from 'react'
@@ -34,7 +33,7 @@ export function RoomMembersSheet({
   agents: Contact[]
   /** The room's Bots on this gateway now, by contact ID. */
   current: string[]
-  /** Members not listed, which this sheet keeps: on other gateways, or Bots gone from this browser's list. */
+  /** Members not listed, which this sheet keeps: on other gateways, or Bots gone from this app's list. */
   others: number
   /** The lead, which can't leave while it leads. */
   lead: string | null
@@ -73,8 +72,8 @@ export function RoomMembersSheet({
           <div className="flex flex-col gap-1">
             {note && <p className="text-ink">{note}</p>}
             {others > 0 && <p>{others === 1 ? '1 member not listed here stays in the room.' : `${others} members not listed here stay in the room.`}</p>}
-            {lead !== null && <p>The lead stays while it leads. To remove it, choose another lead in Room Settings first.</p>}
-            <p>Messages stay. A Bot that joins reads the recent conversation when it first answers.</p>
+            {lead !== null && <p>To remove the lead, choose another in Room Settings first.</p>}
+            <p>Messages stay. A Bot that joins reads recent ones before it answers.</p>
           </div>
         }
       >

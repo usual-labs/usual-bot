@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Settings/HiddenBotsSection.swift: Bots hidden from the sidebar, here or in the
- * official app, each with a way back. Shown even with none, so you can find where they go. For
- * Settings › General.
+ * Bots hidden from the sidebar, here or in the official app, each with a way back. Shown even with none, so
+ * you can find where they go. For Settings › General.
  */
 import { LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
@@ -46,7 +45,7 @@ export function HiddenBotsSettings() {
             </p>
           )}
           {bots.length > 0 && unavailable && <p>{unavailable}</p>}
-          <p>Hidden Bots keep working: their routines run and they reply in rooms, but they don’t notify you. To hide one, use its menu in the sidebar.</p>
+          <p>Hidden Bots keep working but don’t notify you. To hide one, use its menu in the sidebar.</p>
         </div>
       }
     >

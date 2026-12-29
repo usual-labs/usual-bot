@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/SideCards.swift and GoalBar.swift: what sits above the message box, over
- * the conversation's end. A side question (`/btw`) and its answer, the background tasks (`/bg`)
- * still running, and the chat's goal.
+ * What sits above the message box, over the conversation's end. A side question (`/btw`) and its answer,
+ * the background tasks (`/bg`) still running, and the chat's goal.
  */
 import { ChevronUp, CircleCheck, CirclePause, CircleStop, Hourglass, LoaderCircle, X } from 'lucide-react'
 import { useState } from 'react'
@@ -25,7 +24,7 @@ export function SideQuestionCard({ question, onDismiss }: { question: SideQuesti
       <div className="flex items-baseline gap-2">
         <span className="shrink-0 text-[12px] font-semibold text-secondary-ink">Side question</span>
         <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{question.question}</span>
-        <IconButton label="Dismiss the side question" icon={X} look="plain" size={22} className="self-center" onClick={onDismiss} />
+        <IconButton label="Dismiss" icon={X} look="plain" size={22} className="self-center" onClick={onDismiss} />
       </div>
       {question.answer.kind === 'waiting' && (
         <p role="status" className="flex items-center gap-2 text-[13px] text-secondary-ink">
@@ -46,7 +45,7 @@ export function SideQuestionCard({ question, onDismiss }: { question: SideQuesti
 /** The background tasks still running, as one bar: the task when there's one, a count and their names when there are more. Each answer joins the chat. */
 export function BackgroundTasksBar({ tasks }: { tasks: readonly BackgroundTask[] }) {
   const names = tasks.map((task) => task.task)
-  const summary = names.length > 1 ? `${names.length} tasks working in the background: ${names.join(' · ')}` : `Working in the background: ${names[0] ?? ''}`
+  const summary = names.length > 1 ? `${names.length} tasks running in background: ${names.join(' · ')}` : `Running in background: ${names[0] ?? ''}`
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -77,7 +76,7 @@ export function GoalBar({ thread, goal, phase, agentName }: { thread: ChatThread
           type="button"
           aria-expanded={open}
           aria-label={goalSpoken(goal, phase, offline)}
-          aria-description="Shows or hides the whole goal and how it’s going"
+          aria-description="Shows or hides the details"
           onClick={() => setOpen(!open)}
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
@@ -148,12 +147,12 @@ function GoalButton({ thread, action }: { thread: ChatThread; action: GoalAction
           {goalActionLabel[action]}
         </button>
       </TooltipTrigger>
-      <TooltipContent>{thread.isAttached ? goalActionHint[action] : 'Reconnect to your gateway to change the goal'}</TooltipContent>
+      <TooltipContent>{thread.isAttached ? goalActionHint[action] : 'Reconnect to change the goal'}</TooltipContent>
     </Tooltip>
   )
 }
 
-// Above the chat's message box, in Composer.swift's order: the goal, then background tasks, then side questions.
+// Above the chat's message box: the goal, then background tasks, then side questions.
 registerAboveComposer({
   id: 'goal',
   order: 20,

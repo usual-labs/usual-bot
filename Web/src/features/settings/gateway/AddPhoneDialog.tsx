@@ -1,9 +1,9 @@
 /**
- * Port of UsualUI/Settings/AddPhoneSheet.swift: Add iPhone, the gateway in use as a setup code for
- * the iPhone's Scan Code or Camera. The code holds the address and name, never the sign-in.
+ * Add iPhone, the gateway in use as a setup code for the iPhone's Scan Code or Camera. The code holds the
+ * address and name, never the sign-in.
  *
  * The Mac checks the iPhone can reach the address and that Hermes asks for a sign-in. The page
- * can't: our server reaches the gateway, not this browser, so it says so. An address only the
+ * can't: our server reaches the gateway, not this app, so it says so. An address only the
  * server's own machine answers on is called out, since no iPhone can use it.
  */
 import { QRCode } from '@/components/QRCode'
@@ -14,14 +14,14 @@ import { isTailnet } from '@/gateway/errors'
 import type { GatewaySummary } from '@shared/api'
 import { cleanSetupName, setupHost, setupLink } from '@/model/setup/gatewaySetup'
 
-/** What the page can say about the iPhone reaching the address, without trying it. */
+/** What Usual Bot can say about the iPhone reaching the address, without trying it. */
 function reachNote(address: string): string {
   const host = new URL(address).hostname.replace(/^\[|\]$/g, '').toLowerCase()
   if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) {
-    return 'This address answers only on the Usual Bot server’s own machine, so the iPhone can’t use it. Give Hermes an address the iPhone reaches, such as its Tailscale one.'
+    return 'This address answers only on this Mac, so the iPhone can’t use it. Give Hermes an address the iPhone reaches, such as its Tailscale one.'
   }
   const route = isTailnet(address) ? ' Over Tailscale, the iPhone needs Tailscale on.' : ''
-  return `This page can’t check that the iPhone reaches this address: the Usual Bot server reaches Hermes, not this browser.${route}`
+  return `Usual Bot can’t check that the iPhone reaches this address.${route}`
 }
 
 export function AddPhoneDialog({ gateway, open, onOpenChange }: { gateway: GatewaySummary; open: boolean; onOpenChange: (open: boolean) => void }) {

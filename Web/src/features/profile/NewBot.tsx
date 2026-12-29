@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/NewBotSheet.swift: makes a Bot. What Grok's Create New Bot asks for, a
- * name and a look, and what it's for if you like. Its model, skills and tools start from Hermes's
- * defaults and are changed in the Hermes app.
+ * Makes a Bot. What Grok's Create New Bot asks for, a name and a look, and what it's for if you like. Its
+ * model, skills and tools start from Hermes's defaults and are changed in the Hermes app.
  *
  * `NewBotForm` is the form with its buttons, for a dialog the shell draws; `NewBotSheet` is the
  * whole dialog.
@@ -23,7 +22,7 @@ import { RestoreBotForm, RestoreEntry } from '@/features/profile/RestoreBot'
 /** What to say before the new Bot opens, if anything. */
 export function newBotNote(bot: NewBot, name: string): string | null {
   const notes: string[] = []
-  if (!bot.canReply) notes.push(`${name} is ready, but it can’t reply yet: Hermes found no model it can use. Choose one for it in the Hermes app.`)
+  if (!bot.canReply) notes.push(`${name} is ready but has no model yet. Choose one in the Hermes app.`)
   if (bot.pictureFailed) notes.push(`${name} is ready, but its picture didn’t save. Try again from its profile.`)
   return notes.length ? notes.join('\n\n') : null
 }
@@ -118,7 +117,7 @@ export function NewBotForm({
         </div>
         <div className="flex gap-2">
           <Button type="button" variant="outline" size="sm" onClick={choose} disabled={locked}>
-            {picture ? 'Change Picture…' : 'Choose Picture…'}
+            {picture ? 'Change Picture' : 'Choose Picture'}
           </Button>
           {picture && (
             <Button type="button" variant="outline" size="sm" className="text-danger" onClick={() => setPicture(null)} disabled={locked}>
@@ -126,7 +125,7 @@ export function NewBotForm({
             </Button>
           )}
         </div>
-        <p className="text-center text-[12px] text-secondary-ink">Without a picture it gets one of the app’s faces.</p>
+        <p className="text-center text-[12px] text-secondary-ink">Without a picture, it gets a Usual Bot face.</p>
       </div>
       <fieldset disabled={locked} className="m-0 flex flex-col gap-2 border-0 p-0">
         <label htmlFor={ids.name} className="sr-only">
@@ -148,7 +147,7 @@ export function NewBotForm({
         <Textarea id={ids.about} value={about} rows={2} className="min-h-14" placeholder="What it’s for (optional)" onChange={(event) => setAbout(event.target.value)} />
         <div id={ids.nameNote} className="flex flex-col gap-1.5 text-[12px] text-secondary-ink">
           {name !== '' && nameProblem && <p className="text-danger">{nameProblem}</p>}
-          <p>It starts with Hermes’s own model, skills and tools. Change them in the Hermes app.</p>
+          <p>It starts with Hermes’s model, skills and tools. Change them in the Hermes app.</p>
         </div>
       </fieldset>
       {gateway && !made && <RestoreEntry gateway={gateway} pick={restoring} problem={setProblem} disabled={creating} />}

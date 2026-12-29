@@ -1,4 +1,4 @@
-/** Port of UsualUI/Room/RoomInfo.swift's `RoomPanel.modelLine`: which model a room member answers with. */
+/** Which model a room member answers with. */
 import { modelName } from '@/model/chat/modelName'
 import type { Contact } from '@/model/contact'
 import type { BotPlan } from '@/model/usage/PlanLimitOverview'

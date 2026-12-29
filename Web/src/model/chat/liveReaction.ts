@@ -1,7 +1,4 @@
-/**
- * Port of `receiveReaction`, `newestIndex(of:)`, `reactionRole` and `isUserRow` in
- * HermesKit/Chat/Transcript.swift: the Bot reacting live (`message.reaction`).
- */
+/** The Bot reacting live (`message.reaction`). */
 import { field, int, str } from '@/gateway/json'
 import { goalStep } from '@/model/chat/gatewayTurn'
 import { reactionList, type TranscriptItem } from '@/model/chat/transcriptItem'
@@ -42,6 +39,14 @@ function newestIndex(items: readonly TranscriptItem[], role: 'user' | 'assistant
   return index >= 0 && reactionRole(items[index]) === role ? index : null
 }
 
+/** `items` with the reaction on the message whose row it names; `null` when none of them is it. */
+export function withRowReaction(items: readonly TranscriptItem[], payload: unknown): TranscriptItem[] | null {
+  const rowId = int(field(payload, 'row_id'))
+  if (rowId === undefined || !items.some((item) => item.rowId === rowId)) return null
+  const reactions = reactionList(field(payload, 'reactions'))
+  return items.map((item) => (item.rowId === rowId ? { ...item, reactions } : item))
+}
+
 /**
  * `items` after the Bot reacted, or took its reaction back: the event carries the message's whole
  * list. A message that arrived live has no row yet, so one without a row takes the event's only when
@@ -53,9 +58,9 @@ export function withLiveReaction(items: readonly TranscriptItem[], payload: unkn
   const rowId = int(field(payload, 'row_id'))
   if (rowId === undefined) return null
   const reactions = reactionList(field(payload, 'reactions'))
-  const known = items.findIndex((item) => item.rowId === rowId)
+  const known = withRowReaction(items, payload)
+  if (known) return known
   const replace = (index: number, item: TranscriptItem) => items.map((existing, at) => (at === index ? item : existing))
-  if (known >= 0) return replace(known, { ...items[known], reactions })
   const role = str(field(payload, 'role')) === 'assistant' ? 'assistant' : 'user'
   const index = newestIndex(items, role)
   if (index === null || items[index].rowId !== null) return null

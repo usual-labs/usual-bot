@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Rooms/RoomThread+Files.swift: files in rooms (Hermes 0.22.7 and later). Each
- * goes up on its own (`groups.attachment.upload`), then the message names them (`groups.send`'s
- * `attachments`). They come back from the gateway, not from a path: a room's members are other
- * profiles, perhaps on other machines.
+ * Files in rooms (Hermes 0.22.7 and later). Each goes up on its own (`groups.attachment.upload`), then the
+ * message names them (`groups.send`'s `attachments`). They come back from the gateway, not from a path: a
+ * room's members are other profiles, perhaps on other machines.
  */
 import { describeError } from '@/gateway/errors'
 import { InvalidResponse } from '@/gateway/channel'
@@ -51,11 +50,11 @@ export function opensFiles(room: RoomThread): boolean {
 
 /** Why `files` can't go with a message, in the room's words; `null` when they can. */
 export function filesProblem(files: Attachment[]): string | null {
-  if (files.length > maxRoomFiles) return `A room message takes up to ${maxRoomFiles} files. Remove some and send again.`
+  if (files.length > maxRoomFiles) return `A message takes up to ${maxRoomFiles} files. Remove some.`
   const large = files.find((file) => file.data.size > maxRoomFileBytes)
-  if (large) return `“${large.name}” is over the room’s 15 MB limit for a file.`
+  if (large) return `“${large.name}” is over the 15 MB limit.`
   if (files.reduce((total, file) => total + file.data.size, 0) > maxRoomMessageBytes) {
-    return 'These files come to more than the room’s 25 MB for one message. Send them in parts.'
+    return 'Together these are over 25 MB. Send them in parts.'
   }
   return null
 }
@@ -83,6 +82,7 @@ export async function sendWithFiles(room: RoomThread, text: string, files: Attac
   if (!room.canSend || !takesFiles(room) || !link) return false
   const cache = cacheOf(room)
   const clientId = uuid().toLowerCase()
+  room.noteSent()
   room.pending = [...room.pending, { id: clientId, text: words, eventId: userEventId(clientId), files: files.map((file) => file.name) }]
   room.update()
   try {
@@ -93,7 +93,7 @@ export async function sendWithFiles(room: RoomThread, text: string, files: Attac
       event_id: clientId,
       payload: { text: words, thread_id: clientId, attachments: sent.map(fileManifest) }
     })
-    // What you sent is in this browser already: it shows without being read back.
+    // What you sent is in this app already: it shows without being read back.
     files.forEach((file, index) => {
       cache.downloaded.set(sent[index].attachmentId, file.data)
       cache.uploadIds.delete(file.id)
@@ -102,7 +102,7 @@ export async function sendWithFiles(room: RoomThread, text: string, files: Attac
     return true
   } catch (error) {
     room.pending = room.pending.filter((message) => message.id !== clientId)
-    room.addNotice(`Your message and its files didn’t send, so they’re still in the message box: ${describeError(error)}`)
+    room.addNotice(`Didn’t send. It’s back in the message box: ${describeError(error)}`)
     return false
   }
 }
@@ -136,20 +136,11 @@ async function upload(room: RoomThread, file: Attachment, link: Link, cache: Fil
   }
 }
 
-/** A file's bytes: from this browser when it has them, else from the gateway. Files of 4 MB or less are kept while the page is open. */
+/** A file's bytes: from this app when it has them, else from the gateway. Files of 4 MB or less are kept while the page is open. */
 export async function roomFileData(room: RoomThread, file: RoomFile): Promise<Blob> {
-  const cache = cacheOf(room)
-  const known = cache.downloaded.get(file.attachmentId)
-  if (known) return await known
-  const link = room.context.link()
-  if (!link) throw new Disconnected()
-  const result = await link.request(
-    'groups.attachment.download',
-    { room_id: room.roomId, event_id: file.eventId, attachment_id: file.attachmentId },
-    transferTimeout(file.size)
-  )
-  const encoded = str(field(result, 'data_base64'))
-  if (encoded === undefined) throw new InvalidResponse()
+  const known = await keptRoomFile(room, file)
+  if (known) return known
+  const encoded = await readRoomFile(room, file)
   let binary: string
   try {
     binary = atob(encoded)
@@ -159,16 +150,53 @@ export async function roomFileData(room: RoomThread, file: RoomFile): Promise<Bl
   const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0))
   const data = new Blob([bytes], { type: file.mime })
   // Images are what's shown again; the cache holds the small ones a scroll comes back to.
-  if (bytes.length <= 4_000_000) cache.downloaded.set(file.attachmentId, data)
+  if (bytes.length <= 4_000_000) keepRoomFile(room, file.attachmentId, data)
   return data
 }
 
-/** The demo: a file the room already has, by attachment ID. */
+/** What you sent from here, or read before. */
+export async function keptRoomFile(room: RoomThread, file: RoomFile): Promise<Blob | undefined> {
+  return cacheOf(room).downloaded.get(file.attachmentId)
+}
+
+/** A file from the gateway, in base64. */
+export async function readRoomFile(room: RoomThread, file: RoomFile): Promise<string> {
+  const link = room.context.link()
+  if (!link) throw new Disconnected()
+  const result = await link.request(
+    'groups.attachment.download',
+    { room_id: room.roomId, event_id: file.eventId, attachment_id: file.attachmentId },
+    transferTimeout(file.size)
+  )
+  const encoded = str(field(result, 'data_base64'))
+  if (encoded === undefined) throw new InvalidResponse()
+  return encoded
+}
+
+const addressScheme = 'room-file:'
+
+/** What stands in for a path where pictures are opened by theirs: a file sent with a room's message has none. */
+export function roomFileAddress(file: RoomFile): string {
+  return addressScheme + file.attachmentId
+}
+
+/** The bytes at a `roomFileAddress` of `room`'s; `null` for a path. */
+export function roomFileAt(room: RoomThread, address: string): Promise<Blob> | null {
+  if (!address.startsWith(addressScheme)) return null
+  const id = address.slice(addressScheme.length)
+  for (const files of room.state.files.values()) {
+    const file = files.find((file) => file.attachmentId === id)
+    if (file) return roomFileData(room, file)
+  }
+  return Promise.reject(new InvalidResponse())
+}
+
+/** A file the room has here already, by attachment ID: the demo's, or one that was read. */
 export function keepRoomFile(room: RoomThread, attachmentId: string, data: Blob | Promise<Blob>) {
   cacheOf(room).downloaded.set(attachmentId, data)
 }
 
-/** The demo has no gateway: your message shows at once, files and all, and nobody answers. */
+/** The demo has no gateway: your message shows at once, files and all, and the lead answers. */
 export async function postSample(room: RoomThread, text: string, files: Attachment[]) {
   const eventId = `demo-${uuid().toLowerCase()}`
   const cache = cacheOf(room)
@@ -189,5 +217,21 @@ export async function postSample(room: RoomThread, text: string, files: Attachme
     created_at: Date.now() / 1000
   })
   if (event) room.state.apply([event])
+  room.noteSent()
+  const member = room.settings?.leadId ?? room.state.members[0]?.id ?? 'forge'
+  const reply = parseRoomEvent({
+    seq: room.cursor + 1,
+    event_id: `demo-reply-${eventId}`,
+    kind: 'message.member',
+    actor: { kind: 'member', id: member },
+    payload: {
+      text: 'Got it. Staging is still waiting on your OK for the migration, and nothing else has moved.',
+      thread_id: eventId,
+      member_id: member,
+      discussion_event_id: eventId
+    },
+    created_at: Date.now() / 1000
+  })
+  if (reply) room.state.apply([reply])
   room.update()
 }

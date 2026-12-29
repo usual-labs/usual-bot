@@ -1,4 +1,3 @@
-/** Port of the microphone tap (`installTap`) in UsualUI/Call/CallAudio.swift and Thread/GatewayRecording.swift. */
 // The microphone's samples for Microphone (microphone.ts), posted in batches of about 40 ms so the
 // page isn't woken 375 times a second. A file of its own, not a Blob: the page's script-src is
 // 'self' (server/security.ts), and an AudioWorklet module loads under it.

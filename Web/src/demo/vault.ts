@@ -1,8 +1,7 @@
 /**
- * Port of Demo.swift's `vaultItems` and `vaultSources`: made-up logins, a card and an address for
- * each Work Bot, with Bitwarden on and 1Password not installed. There is no secret behind any of
- * them. Unlike the Mac's sample lists, the demo's take changes in memory, so adding, editing,
- * removing, locking and switching a manager all show; nothing reaches a gateway.
+ * Made-up logins, a card and an address for each Work Bot, with Bitwarden on and 1Password not installed.
+ * There is no secret behind any of them. Unlike the Mac's sample lists, the demo's take changes in memory,
+ * so adding, editing, removing, locking and switching a manager all show; nothing reaches a gateway.
  */
 import { registerDemo } from '@/demo/registry'
 import type { RPC } from '@/gateway/rpc'

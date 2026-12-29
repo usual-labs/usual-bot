@@ -1,16 +1,15 @@
 /**
- * Port of HermesKit/Stores/AppModel.swift's "Profile panel" (`routines(for:)`, `skills(for:)`,
- * `apps(for:)`, `connectors(for:)`), its `usage`, `planLimits` and `runningRoutines`, and the parts of
- * `route`, `moveAgent` and `forgetAgent` that keep them: the lists a Bot's profile shows, made once per
- * Bot and kept while the gateway is in use.
+ * The lists a Bot's profile shows, made once per Bot and kept while the gateway is in use.
  *
  * Each gateway model gets one (`profileFeatures(model)`), made when first asked for. A Bot renamed on
  * the gateway or gone drops its lists, which reload when next opened; `cron.changed` reloads the
  * routine lists that are loaded.
  */
+import { page } from '@/lib/page'
 import { type Contact, profileOf } from '@/model/contact'
 import { attachToGateways } from '@/model/gateway/attachments'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { typedUnencrypted } from '@/model/gateway/unencrypted'
 import { ConnectorList } from '@/model/apps/ConnectorList'
 import { MCPServerList } from '@/model/apps/MCPServerList'
 import { profilePath } from '@/model/profile/http'
@@ -132,7 +131,7 @@ export class ProfileFeatures {
           http: () => (this.model.onlineLink ? this.model.http : null),
           rpc: () => this.model.onlineLink,
           sessionId: () => this.model.existingThread(this.model.currentId(contact.id))?.sessionId ?? null,
-          isUnencrypted: () => isUnencrypted(this.model.summary.address)
+          isUnencrypted: () => typedUnencrypted(page.reached, this.model.summary.address)
         })
       this.appLists.set(contact.id, list)
     }
@@ -169,18 +168,6 @@ export function profileFeatures(model: GatewayModel): ProfileFeatures {
     features.set(model, found)
   }
   return found
-}
-
-/**
- * A key or token would cross a network unencrypted on the way to the gateway: plain http from this
- * browser to our server (other than on this machine), or from our server to the gateway. Either
- * hop could be read; it's safe only inside a tunnel such as Tailscale.
- */
-export function isUnencrypted(gatewayAddress: string): boolean {
-  if (gatewayAddress.toLowerCase().startsWith('http:')) return true
-  if (typeof window === 'undefined') return false
-  const { protocol, hostname } = window.location
-  return protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]', '::1'].includes(hostname) && !hostname.endsWith('.localhost')
 }
 
 // Routines running anywhere on the gateway show their Bots working: read with every roster read

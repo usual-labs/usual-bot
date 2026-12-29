@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    // `..`: the page's contract (Web/shared/desktop.ts) is checked with the app's code.
+    "rootDir": "..",
+    "outDir": "out",
+    "sourceMap": true
+  },
+  "include": ["src", "test", "../Web/shared/desktop.ts"]
+}

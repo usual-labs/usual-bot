@@ -1,12 +1,13 @@
 /**
- * Port of UsualUI/Thread/ReadAloud.swift.
- *
- * Reads a message aloud with the browser's voice from Settings › Voice (`speechSynthesis`). One
+ * Reads a message aloud with the voice from Settings › Voice: the browser's (`speechSynthesis`), or
+ * in the Mac app the Mac's own, the one its on-device calls speak with (`ownVoice.ts`). One
  * message at a time, never together with the chat's player (`claimSound`), and not during a call,
  * whose microphone would hear the reading.
  */
 import { Observable } from '@/model/observable'
 import { chosenVoice, voicePreferences, type VoicePreferences } from '@/model/voice/callSettings'
+import { macSpeech } from '@/model/voice/macSpeech'
+import { OwnVoice } from '@/model/voice/ownVoice'
 import { claimSound, onSoundClaimed } from '@/model/voice/sounds'
 import { SpokenReply } from '@/model/voice/spokenReply'
 
@@ -123,4 +124,10 @@ export class BrowserVoice implements ReadingVoice {
   }
 }
 
-export const readAloudModel = new ReadAloud(new BrowserVoice())
+/** A voice of this device's; `null` in a browser without any. */
+export function deviceVoice(): ReadingVoice | null {
+  if (macSpeech) return new OwnVoice(macSpeech)
+  return BrowserVoice.isAvailable ? new BrowserVoice() : null
+}
+
+export const readAloudModel = new ReadAloud(deviceVoice() ?? new BrowserVoice())

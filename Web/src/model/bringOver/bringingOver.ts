@@ -1,11 +1,10 @@
 /**
- * Port of HermesKit/Stores/AppModel+BringOver.swift: bringing Bots over from another bot. Hermes's
- * importer (`hermes migrate`) has no Webapp route and no preview a program can read (`--dry-run`
- * prints text, `--yes` applies), so the main Bot, the `default` profile, runs it in its chat, where
- * you see each command and approve it. For Grok Bot the app reads the export files itself for the
- * preview, and sends them with the message.
+ * Bringing Bots over from another bot. Hermes's importer (`hermes migrate`) has no Webapp route and no
+ * preview a program can read (`--dry-run` prints text, `--yes` applies), so the main Bot, the `default`
+ * profile, runs it in its chat, where you see each command and approve it. For Grok Bot the app reads the
+ * export files itself for the preview, and sends them with the message.
  *
- * A Grok Bot import is kept, in this browser, until its Bots are here and you've seen them.
+ * A Grok Bot import is kept, in this app, until its Bots are here and you've seen them.
  */
 import { local } from '@/lib/storage'
 import { GatewayStore } from '@/model/gateway/store'
@@ -13,8 +12,8 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { grokBotImportMessage, isImportedAs, listed } from '@/model/bringOver/bringOverSource'
 import type { GrokBotPreview } from '@/model/bringOver/grokBotExport'
 import type { Attachment } from '@/model/chat/attachment'
+import { installUsualPluginInto } from '@/model/checkup/usualPluginInstall'
 import { type Contact, isMainBot } from '@/model/contact'
-import { installPlugin } from '@/model/plugin'
 import { mainBotState, sendToMainBot } from '@/model/mainBot'
 import { Observable } from '@/model/observable'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
@@ -49,7 +48,7 @@ export function arrivalNames(arrival: BringOverArrival): string {
 
 const key = 'bringOver.pending'
 
-/** The import in progress, in this browser. The demo's lasts as long as the page. */
+/** The import in progress, in this app. The demo's lasts as long as the page. */
 class BringOverStore extends Observable {
   private demo: BringingOver | null = null
 
@@ -135,10 +134,11 @@ export function finishBringOver(gateway: GatewayModel) {
  */
 export async function welcomeArrivals(gateway: GatewayModel, bots: Contact[]) {
   const link = gateway.onlineLink
-  if (!gateway.isDemo && link && gateway.plugin.phase === 'ready' && !gateway.plugin.needsUpdate) {
+  if (!gateway.isDemo && link && gateway.http && gateway.plugin.phase === 'ready' && !gateway.plugin.needsUpdate) {
     // In the background: Hermes clones the plugin for each, which can take a while.
-    void installPlugin(
+    void installUsualPluginInto(
       link,
+      gateway.http,
       bots.map((bot) => bot.details?.profile ?? bot.id)
     ).catch(() => undefined)
   }

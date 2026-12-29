@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/Demo+Inbox.swift: the demo's Inbox, three results across Atlas and Ops,
- * one unread. The Home gateway's Bots have an empty one. Nothing leaves the page; a reply gets a
- * made-up answer.
+ * The demo's Inbox, three results across Atlas and Ops, one unread. The Home gateway's Bots have an empty
+ * one. Nothing leaves the page; a reply gets a made-up answer.
  */
 import type { Opened } from '@/model/chat/botChat'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'

@@ -95,7 +95,8 @@ def deliver(
     prompt: str | None = None, ask: dict | None = None,
 ) -> None:
     """To the device you're using, or else the one you used last, and `LATER` seconds after to
-    every other device that wants it, unless you've read that chat by then. Nothing goes when the
+    every other device that wants it, unless you've read that chat by then. While you use the Mac app,
+    which tells you by itself, every device waits. Nothing goes when the
     chat's level or mute leaves this kind out, for every device (`store.allows`). Nothing goes while
     you're reading that chat on any device. A browser you aren't using hears only when no Mac or
     iPhone is signed up, or when it asked to hear always (`webpush.heard`). `interim` is what a Bot
@@ -128,7 +129,7 @@ def deliver(
         if device.get(kind, True) and chat not in device.get("muted", [])
     ]
     wanting = webpush.heard(wanting, devices, store.in_use_now(wanting))
-    first = store.first_to_hear(wanting)
+    first = store.first_to_hear(wanting, devices)
     rest = [device_id for device_id in wanting if device_id not in first]
     if interim:
         rest = []

@@ -1,17 +1,16 @@
 /**
- * Port of HermesKit/Stores/Demo.swift's `threads` and `room`, Demo+Home.swift's `threads` and
- * DemoChats: the demo's transcripts. Forge waits on an approval, Scribe on a question and two apps,
- * Ledger on a sudo password, a key and three vault prompts; Ops is in the middle of a reply, with a
- * queue, a goal and two background tasks; Atlas has a side question answered. Every chat answers
- * what you send with a scripted reply (`threadDemo.ts`).
+ * The demo's transcripts. Forge waits on an approval, Scribe on a question and two apps, Ledger on a sudo
+ * password, a key and three vault prompts; Ops is in the middle of a reply, with a queue, a goal and two
+ * background tasks; Atlas has a side question answered. Every chat answers what you send with a scripted
+ * reply (`threadDemo.ts`).
  *
  * The long chats (Forge's, Ops's, Scribe's and Tutor's earlier history) are real ones, anonymized,
- * copied from HermesKit's DemoChats by `scripts/demo-chats.mjs`. They're large, so they load after
+ * written by `scripts/demo-chats.py`. They're large, so they load after
  * the first paint and go in front of what the chat already shows.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { atlasChat, dated, diskTurn, forgeChat, heldQueueChat, heldQueueMessages, ledgerEarlier, opsChat, pricingReply, voiceMemoTurn, homeChats } from '@/demo/chatScenes'
-import { addDemoSources, richRepliesTurn, tappableTextTurn } from '@/demo/richReplies'
+import { richRepliesTurn, tappableTextTurn } from '@/demo/richReplies'
 import { demoDocuments, demoMedia } from '@/demo/media'
 import { picturesTurn } from '@/demo/pictures'
 import { demoProviders } from '@/demo/profileUsage'
@@ -53,11 +52,19 @@ const usage = (used: number, percent: number, input: number, output: number, cal
   compressions
 })
 
-type LongChat = 'forge' | 'ops' | 'scribe' | 'tutor'
+/** Each named in full: the phone's bundler (Mobile/) can't work an import's path out as it runs. */
+const longChats = {
+  forge: () => import('./chats/forge.json'),
+  ops: () => import('./chats/ops.json'),
+  scribe: () => import('./chats/scribe.json'),
+  tutor: () => import('./chats/tutor.json')
+}
+
+type LongChat = keyof typeof longChats
 
 /** A long chat's rows, moved in time so the last one lands at `end` (ms) and the gaps between them stay (`DemoChats.history`). */
 async function longHistory(name: LongChat, end: number): Promise<HistoryMessage[]> {
-  const loaded = await import(`./chats/${name}.json`)
+  const loaded = (await longChats[name]()) as { default?: unknown }
   const rows = (loaded.default ?? loaded) as Array<Record<string, unknown>>
   const last = [...rows].reverse().find((row) => typeof row.timestamp === 'number')?.timestamp as number | undefined
   if (last === undefined) return []
@@ -112,12 +119,10 @@ function showWork(model: GatewayModel, context: DemoContext) {
   const thread = (id: string) => model.thread(id)
 
   // Atlas's question was yesterday and its answer today, so both date labels show.
-  // Before it, a reply with a diagram, maths, JSON and links, and the pages its searches found (richReplies.ts).
+  // Before it, a reply with a diagram, maths, JSON and links (richReplies.ts).
   showChat(
     thread('atlas'),
-    [...dated(richRepliesTurn, ago(1440 + 60), ago(1440 + 52)), ...dated(atlasChat.slice(0, 5), ago(1440 + 20), ago(1440 + 14)), ...dated(atlasChat.slice(5), ago(16), ago(14))],
-    // History keeps what a search was for, not what it found.
-    addDemoSources
+    [...dated(richRepliesTurn, ago(1440 + 60), ago(1440 + 52)), ...dated(atlasChat.slice(0, 5), ago(1440 + 20), ago(1440 + 14)), ...dated(atlasChat.slice(5), ago(16), ago(14))]
   )
   thread('atlas').sideQuestions = [
     {
@@ -272,13 +277,9 @@ function showWork(model: GatewayModel, context: DemoContext) {
 
   // Ledger holds the rest of what can need you, so only three Bots do.
   const ledger = thread('ledger')
+  // Only its last message, as in a chat Hermes has summed up: Load earlier messages brings the rest, and so does searching "Hetzner".
+  ledger.demoEarlier = ledgerEarlier.map((message, index) => ({ ...message, timestamp: (now - 40 * 86_400_000) / 1000 + index * 90 }))
   showChat(ledger, dated([{ role: 'assistant', text: demoDocuments.ledgerReply, reactions: [] }], ago(26 * 60), ago(26 * 60)))
-  // Only its last message, like a chat not loaded yet: searching "Hetzner" opens an older one (Demo+Search.swift).
-  ledger.hasFullHistory = false
-  ledger.demoFullHistory = [
-    ...ledgerEarlier.map((message, index) => ({ ...message, timestamp: (now - 40 * 86_400_000) / 1000 + index * 90 })),
-    { role: 'assistant', text: demoDocuments.ledgerReply, timestamp: ago(26 * 60) / 1000, reactions: [] }
-  ]
   ledger.secrets = [
     { id: 'demo-sudo', sessionId: 'sample', prompt: { kind: 'sudo', command: 'sudo systemctl restart invoice-worker' } },
     {

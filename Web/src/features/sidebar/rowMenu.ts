@@ -1,12 +1,11 @@
 /**
- * Port of `ContactList.rowMenu` (UsualUI/Contacts/ContactList.swift) and ReadMarking.swift: a chat's
- * menu in the sidebar, on right-click, touch and hold, and its ⋯ button.
+ * A chat's menu in the sidebar, on right-click, touch and hold, and its ⋯ button.
  *
- * Mark as Read or Unread (a room only Mark as Read, and only in this browser: rooms have no read
- * time in Hermes), its Notifications, then Snooze, pin and where to file it, then Pause and Hide
+ * Mark as Read or Unread (a room only Mark as Read, and only in this app: rooms have no read
+ * time in Hermes), its Notifications, then Snooze, pin and where to file it, then Hide
  * Bot. A snoozed chat offers Bring Back Now in place of pinning and filing: it comes back first.
- * Features add their own items with `registerRowMenu`: Bot editing its Rename…, Change Picture…
- * and Delete Bot…; rooms their Rename Room… and Delete Room….
+ * Features add their own items with `registerRowMenu`: Bot editing its Rename, Change Picture
+ * and Delete Bot; rooms their Rename Room and Delete Room.
  */
 import { ArrowLeft, ArrowRight, EyeOff, Folder, FolderMinus, FolderPlus, Mail, MailOpen, Moon, Pin, PinOff, Sunrise } from 'lucide-react'
 import { announce } from '@/components/announce'
@@ -16,10 +15,10 @@ import { type Contact, hasUnread } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { hideBot } from '@/features/sidebar/botActions'
 import { alertMenuEntries } from '@/features/notifications/ChatAlertsControls'
-import { pauseMenuEntries } from '@/features/pause/Pausing'
 import { snoozeLengths, snoozeEnd, snoozesOf } from '@/model/sidebar/snoozes'
 import { snoozeChoice, snoozedUntilWords } from '@/model/sidebar/snoozeWording'
 import { markRoomRead } from '@/model/sidebar/unread'
+import { thisDevice } from '@/lib/desktop'
 
 export interface RowMenuContext {
   gateway: GatewayModel
@@ -77,7 +76,7 @@ export function rowMenuEntries(context: RowMenuContext): MenuEntry[] {
   }
   if (contact.kind === 'agent') {
     const unavailable = gateway.botEditingUnavailable
-    entries.push(separator, ...pauseMenuEntries(gateway, contact), separator, {
+    entries.push(separator, {
       kind: 'item',
       label: 'Hide Bot',
       icon: EyeOff,
@@ -102,14 +101,14 @@ export function rowMenuEntries(context: RowMenuContext): MenuEntry[] {
   return entries
 }
 
-/** Snooze's choices, or Bring Back Now for a snoozed chat. A pinned chat is kept in view on purpose, so it has neither. Snoozes stay in this browser. */
+/** Snooze's choices, or Bring Back Now for a snoozed chat. A pinned chat is kept in view on purpose, so it has neither. Snoozes stay in this app. */
 function snoozeEntries({ gateway, contact }: RowMenuContext): MenuEntry[] {
   const snoozes = snoozesOf(gateway)
   if (contact.snoozedUntil !== undefined) {
     return [
       {
         kind: 'item',
-        label: 'Bring Back Now',
+        label: 'Bring Back',
         icon: Sunrise,
         onSelect: () => {
           snoozes.wake(contact.id)
@@ -135,7 +134,7 @@ function snoozeEntries({ gateway, contact }: RowMenuContext): MenuEntry[] {
           })
         ),
         separator,
-        { kind: 'note', label: 'Snoozes stay in this browser' }
+        { kind: 'note', label: `Snoozes stay on ${thisDevice}` }
       ]
     }
   ]

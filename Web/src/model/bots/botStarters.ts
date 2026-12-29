@@ -1,8 +1,8 @@
 /**
- * Port of UsualUI/Profile/BotStarters.swift: what a new Bot can be for, the chips of "What should
- * it help with?". Each fills in a name from the drawn characters, that character as its picture,
- * and a one-line role, which becomes the Bot's description as New Bot's "What it's for" does. An
- * empty chat offers the role's three things to try: fixed text, not a model call.
+ * What a new Bot can be for, the chips of "What should it help with?". Each fills in a name from the drawn
+ * characters, that character as its picture, and a one-line role, which becomes the Bot's description as
+ * New Bot's "What it's for" does. An empty chat offers the role's three things to try: fixed text, not a
+ * model call.
  */
 import { agentColors, avatarStyle } from '@/components/avatar/avatarStyle'
 import { botName, botNameProblem } from '@/model/roster/botName'
@@ -87,6 +87,13 @@ export function starterSuggestions(description: string | null | undefined): stri
   return (starterMatching(description) ?? botStarters[botStarters.length - 1]).suggestions
 }
 
+/** A character's colour at 28% over white. */
+export function starterFill(character: string): string {
+  const tint = agentColors[avatarStyle(character).paletteIndex]
+  const mix = (shift: number) => Math.round(255 * (1 - 0.28 * (1 - ((tint >> shift) & 0xff) / 255)))
+  return `rgb(${mix(16)} ${mix(8)} ${mix(0)})`
+}
+
 /**
  * The character drawn as the app draws a face (`AgentAvatar`): on its colour at 28% over white, a
  * little larger than the circle so it fills it. A square PNG data URL, for Create to upload, so the
@@ -107,9 +114,7 @@ export async function starterPicture(character: string, artURL: string | undefin
   canvas.height = edge
   const context = canvas.getContext('2d')
   if (!context) return null
-  const tint = agentColors[avatarStyle(character).paletteIndex]
-  const mix = (shift: number) => Math.round(255 * (1 - 0.28 * (1 - ((tint >> shift) & 0xff) / 255)))
-  context.fillStyle = `rgb(${mix(16)} ${mix(8)} ${mix(0)})`
+  context.fillStyle = starterFill(character)
   context.fillRect(0, 0, edge, edge)
   context.imageSmoothingQuality = 'high'
   const side = edge * 1.15

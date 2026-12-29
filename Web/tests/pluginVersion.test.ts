@@ -1,22 +1,35 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { UsualPlugin } from '@/model/plugin'
+
+const root = new URL('../../', import.meta.url)
+const read = (path: string) => readFileSync(new URL(path, root), 'utf8')
+const said = (path: string, line: RegExp) => line.exec(read(path))?.[1]
 
 /**
- * The web client, the Apple apps and the plugin must agree on the plugin's version: each offers an
- * older plugin as an update, so a version bumped in one place only would nag or miss an update.
+ * One release number for every app and the plugin, which nobody types (decisions.md › One number for
+ * every app and the plugin).
  */
-const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
+describe('versions', () => {
+  it('has the plugin’s files agree on its number', () => {
+    const plugin = said('Integrations/usual-bot/plugin.yaml', /^version:\s*"?([\d.]+)"?/m)
+    expect(plugin).toMatch(/^\d+\.\d+\.\d+$/)
+    expect((JSON.parse(read('Integrations/usual-bot/dashboard/manifest.json')) as { version: string }).version).toBe(plugin)
+    expect(said('Integrations/usual-bot/__init__.py', /^VERSION = "([\d.]+)"/m)).toBe(plugin)
+  })
 
-describe('the usual-bot plugin version', () => {
-  it('is the same in the web client, the Apple apps and the plugin', () => {
-    const swift = /static let version = "([\d.]+)"/.exec(read('Packages/HermesKit/Sources/HermesKit/Push/UsualPlugin.swift'))?.[1]
-    const yaml = /^version:\s*"?([\d.]+)"?/m.exec(read('Integrations/usual-bot/plugin.yaml'))?.[1]
-    const manifest = (JSON.parse(read('Integrations/usual-bot/dashboard/manifest.json')) as { version: string }).version
-    const python = /^VERSION = "([\d.]+)"/m.exec(read('Integrations/usual-bot/__init__.py'))?.[1]
-    expect(swift).toBe(UsualPlugin.version)
-    expect(yaml).toBe(UsualPlugin.version)
-    expect(manifest).toBe(UsualPlugin.version)
-    expect(python).toBe(UsualPlugin.version)
+  it('has nobody type an app’s version', () => {
+    for (const app of ['Web', 'Desktop', 'Mobile']) expect([app, (JSON.parse(read(`${app}/package.json`)) as { version: string }).version]).toEqual([app, '0.0.0'])
+  })
+
+  it('has nobody type the plugin’s version or commit into the web client, the Mac app or the iPhone app', () => {
+    const typed = ['Web/src', 'Web/shared', 'Desktop/src', 'Mobile/src'].flatMap((folder) =>
+      readdirSync(new URL(folder, root), { recursive: true, encoding: 'utf8' })
+        .filter((name) => /\.tsx?$/.test(name) && !name.includes('pages/made/'))
+        .filter((name) => /usual-bot#Integrations|__PLUGIN_(VERSION|REF)__/.test(read(`${folder}/${name}`)))
+        .map((name) => `${folder}/${name}`)
+    )
+    // Where it's read, and where each build puts it.
+    expect(typed.sort()).toEqual(['Mobile/src/globals.d.ts', 'Mobile/src/phone/globals.ts', 'Web/src/model/plugin.ts', 'Web/src/vite-env.d.ts'])
+    expect(read('Web/src/model/plugin.ts')).not.toMatch(/version: '\d/)
   })
 })

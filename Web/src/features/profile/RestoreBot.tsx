@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/RestoreBotForm.swift and NewBotSheet.swift's Restore section: a backup
- * becomes a new Bot, under a name no Bot has. Nothing that's there changes, so one sentence says so
- * in place of a separate confirmation.
+ * A backup becomes a new Bot, under a name no Bot has. Nothing that's there changes, so one sentence says
+ * so in place of a separate confirmation.
  */
 import { useEffect, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -29,7 +28,7 @@ export function RestoreEntry({ gateway, pick, problem, disabled = false }: { gat
     input.addEventListener('change', () => {
       const file = input.files?.[0]
       if (!file) return
-      if (file.size > largestBackup) return problem('That backup is over 100 MB, more than Hermes takes at once.')
+      if (file.size > largestBackup) return problem('That backup is over 100 MB, Hermes’s limit.')
       problem(null)
       pick(file)
     })
@@ -38,7 +37,7 @@ export function RestoreEntry({ gateway, pick, problem, disabled = false }: { gat
   return (
     <div className="flex flex-col items-start gap-1">
       <Button type="button" variant="outline" size="sm" onClick={choose} disabled={disabled}>
-        Restore from a Backup…
+        Restore from a Backup
       </Button>
       <p className="text-[12px] text-secondary-ink">Makes a new Bot from a file saved with Back Up.</p>
     </div>

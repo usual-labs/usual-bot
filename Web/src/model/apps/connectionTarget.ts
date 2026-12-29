@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/ConnectionRequest.swift's `Target` and its words, and ConnectorErrors.
- *
  * One app in a connect request or a `connectors.*` operation snapshot (Hermes's `manage_connections`):
  * a hosted connector such as Gmail, which signs in through the Nous Portal, or an MCP server on the
  * gateway. The chat's Connect card (the thread's) reads the same targets.
@@ -80,7 +78,7 @@ export function describeConnectorError(error: unknown): string {
   if (!(error instanceof JsonRpcGatewayError)) return describeError(error)
   switch (error.code) {
     case 4031:
-      return 'This gateway doesn’t offer connected apps. They come with a Nous Portal account in Hermes.'
+      return 'Connected apps need a Nous Portal account in Hermes.'
     case 4032:
       return 'Sign in to the Nous Portal in the Hermes app first, then try again.'
     case 4030:

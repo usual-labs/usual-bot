@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/ComposerBars.swift and ComposerFloor.swift.
- *
  * What sits above a chat's message box. On a phone they fold into one strip (`BarStrip`): the first
  * by rank shows in full, and "+N" shows the rest. Five stacked bars left a phone a few lines of
  * chat. A wide window keeps them stacked in the order they always had.
@@ -14,8 +12,8 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * A bar's place, by kind. Phone: something waiting on you, then the connection, paused, running
- * work, and last the notices. Wide: the order the stack has always had, Stop's failure beside the
+ * A bar's place, by kind. Phone: something waiting on you, then the connection, running work,
+ * and last the notices. Wide: the order the stack has always had, Stop's failure beside the
  * Stop button it's about. A side question waits near the top once it has an answer to read.
  */
 const phoneRank: Record<string, number> = {
@@ -23,31 +21,29 @@ const phoneRank: Record<string, number> = {
   stopFailed: 1,
   sideQuestionAnswered: 2,
   connection: 3,
-  paused: 4,
-  queue: 5,
-  backgroundTasks: 6,
-  goal: 7,
-  processes: 8,
-  branches: 9,
-  sideQuestions: 10,
-  planLimit: 11,
-  allowed: 12
+  queue: 4,
+  backgroundTasks: 5,
+  goal: 6,
+  processes: 7,
+  branches: 8,
+  sideQuestions: 9,
+  planLimit: 10,
+  allowed: 11
 }
 
 const wideRank: Record<string, number> = {
   computerAsk: 0,
   connection: 1,
-  paused: 2,
-  planLimit: 3,
-  goal: 4,
-  backgroundTasks: 5,
-  processes: 6,
-  branches: 7,
-  sideQuestions: 8,
-  sideQuestionAnswered: 8,
-  queue: 9,
-  stopFailed: 10,
-  allowed: 11
+  planLimit: 2,
+  goal: 3,
+  backgroundTasks: 4,
+  processes: 5,
+  branches: 6,
+  sideQuestions: 7,
+  sideQuestionAnswered: 7,
+  queue: 8,
+  stopFailed: 9,
+  allowed: 10
 }
 
 export interface ComposerBar {
@@ -121,8 +117,8 @@ function BarStrip({ bars }: { bars: readonly ComposerBar[] }) {
           <button
             type="button"
             onClick={() => setOpen(!open)}
-            aria-label={open ? 'Show fewer' : `${rest.length} more`}
-            aria-description={open ? 'Hides the other bars above the message box' : 'Shows the other bars above the message box'}
+            aria-label={open ? 'Show fewer' : `Show ${rest.length} more`}
+            aria-description="Bars above the message box"
             aria-expanded={open}
             className="flex h-[34px] min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-floating px-2.5 text-[13px] font-semibold text-ink tabular-nums shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
@@ -135,9 +131,9 @@ function BarStrip({ bars }: { bars: readonly ComposerBar[] }) {
 }
 
 /**
- * The room above the box (UsualUI/Thread/ThreadPane.swift, PR #178): in a wide window 28 px with no
- * bar over the box and 8 px under bars, so the conversation stays as close to them as before and
- * only an empty space over the box grows; 8 px on a phone.
+ * The room above the box: in a wide window 28 px with no bar over the box and 8 px under bars, so the
+ * conversation stays as close to them as before and only an empty space over the box grows; 8 px on a
+ * phone.
  */
 export function composerFrameRoom(phone: boolean): string {
   return phone ? 'pt-2' : 'pt-7 has-[[data-composer-bar]:not(:empty)]:pt-2'

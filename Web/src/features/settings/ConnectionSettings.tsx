@@ -1,23 +1,20 @@
 /**
- * Port of UsualUI/Settings/GatewaySettings.swift, Settings › Gateway: the checkup (the gateway's
- * name and one line about it, what works, what's worth doing), its Hermes Cloud machines, then, as
- * SettingsView.swift's `connection` had it: the gateways to switch between and
- * Add Gateway (the Mac's; on a phone they head the Settings list, as on iPhone), then the gateway
- * in use: its name, whether it notifies this browser, its address, status, Hermes version and who
- * you're signed in as, and Sign Out.
+ * The checkup (the gateway's name and one line about it, what works, what's worth doing), its Hermes Cloud
+ * machines, then the gateways to switch between and Add
+ * Gateway (the Mac's; on a phone they head the Settings list, as on iPhone), then the gateway in use: its
+ * name, whether it notifies this app, its address, status, Hermes version and who you're signed in as,
+ * and Sign Out.
  *
- * On the web the name is the deployment's, kept on our server for every browser; notifications
- * stay this browser's (Storage in docs/agents/web.md).
+ * The name is kept with the sign-in, on our server; notifications are this app's own choice.
  */
 import type { GatewaySummary } from '@shared/api'
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { displayAddress } from '@/gateway/errors'
-import { linkStatusText } from '@/gateway/linkStatus'
 import { gatewayName, NewsDot, SignOutDialog, signOutNote } from '@/features/sidebar/GatewayStatusButton'
 import { SettingsActions, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, SettingsValue } from '@/features/settings/parts'
+import { connectionStatus } from '@/features/settings/connectionStatus'
 import { AddPhoneDialog } from '@/features/settings/gateway/AddPhoneDialog'
 import { CheckupSections } from '@/features/settings/gateway/CheckupSections'
 import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesSection'
@@ -25,18 +22,11 @@ import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
 import { connectionCode } from '@/model/report/errorCode'
 import { GatewaySetupSections, GatewaySubpageView, useGatewaySubpage } from '@/features/setup/GatewaySetup'
 import type { AppModel } from '@/model/AppModel'
+import { HermesAppButton, useHermesApp } from '@/features/settings/HermesAppButton'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { notificationCenter } from '@/model/notifications/center'
 import { useModel } from '@/model/observable'
 import { useActiveGateway, useApp } from '@/model/react'
-
-/** What the gateway's status row says, as `connectionStatus` words it. */
-export function connectionStatus(gateway: GatewayModel): string {
-  const state = gateway.linkState
-  if (state.kind === 'online') return gateway.details?.isHealthy === false ? 'Connected, some parts need attention' : 'Connected'
-  if (state.kind === 'connecting') return 'Connecting…'
-  return `Offline, retrying… ${linkStatusText(state)}`
-}
 
 export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }) {
   const app = useApp()
@@ -61,25 +51,10 @@ export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }
   )
 }
 
-/**
- * Switching or adding a gateway from Settings stays in Settings, as the Mac's does. Settings then
- * forgets the page it was opened from, which was on the other gateway: closing it goes to the
- * gateway in use's chats instead of switching back.
- */
-export function useGatewayChange(): (change: () => void) => void {
-  const navigate = useNavigate()
-  const location = useLocation()
-  return (change) => {
-    change()
-    navigate(location.pathname + location.search, { replace: true, state: null })
-  }
-}
-
-/** Each gateway, Switch on the one not in use, then Add Gateway. */
+/** Each gateway, Switch on the one not in use, then Add Gateway. Settings stays open, as the Mac's does; `closeSettings` minds where it was opened from. */
 function GatewayList({ app }: { app: AppModel }) {
-  const changeGateway = useGatewayChange()
   return (
-    <SettingsSection title="Gateways" footer={!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 ? 'Usual Bot connects to two gateways at most.' : undefined}>
+    <SettingsSection title="Gateways" footer={!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 ? 'Two gateways at most. Sign out of one first.' : undefined}>
       {app.gateways.map((saved) => (
         <SettingsRow
           key={saved.id}
@@ -98,19 +73,19 @@ function GatewayList({ app }: { app: AppModel }) {
           {saved.id === app.active?.id ? (
             <span className="text-secondary-ink">In use</span>
           ) : saved.signedIn ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => changeGateway(() => app.switchTo(saved.id))}>
+            <Button type="button" variant="outline" size="sm" onClick={() => app.switchTo(saved.id)}>
               Switch
             </Button>
           ) : (
-            <Button type="button" variant="outline" size="sm" disabled={!app.canAddGateway} onClick={() => changeGateway(() => app.addGateway())}>
-              Sign In…
+            <Button type="button" variant="outline" size="sm" disabled={!app.canAddGateway} onClick={() => app.addGateway()}>
+              Sign In
             </Button>
           )}
         </SettingsRow>
       ))}
       <SettingsActions>
-        <Button type="button" variant="outline" size="sm" disabled={!app.canAddGateway} onClick={() => changeGateway(() => app.addGateway())}>
-          Add Gateway…
+        <Button type="button" variant="outline" size="sm" disabled={!app.canAddGateway} onClick={() => app.addGateway()}>
+          Add Gateway
         </Button>
         {app.isDemo && <span className="text-[13px] text-secondary-ink">The demo’s gateways are made up.</span>}
       </SettingsActions>
@@ -120,10 +95,10 @@ function GatewayList({ app }: { app: AppModel }) {
 
 function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   const center = useModel(notificationCenter(app))
-  const device = useModel(center.device)
   const choices = useModel(center.choices)
   const [signingOut, setSigningOut] = useState(false)
   const [addsPhone, setAddsPhone] = useState(false)
+  const hermesApp = useHermesApp()
   const summary: GatewaySummary = app.activeGateway ?? gateway.summary
   const link = gateway.link
   // A Hermes Cloud machine: its passes come from that gateway's Nous sign-in.
@@ -140,21 +115,21 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
     <>
       <SettingsSection
         title="Connection"
-        footer={app.gateways.length > 1 ? 'Its name is the same in every browser that uses this Usual Bot server. Its notifications are for this browser only.' : undefined}
+        footer={app.gateways.length > 1 ? 'Its notifications are for this Mac only.' : undefined}
       >
         <NameRow app={app} summary={summary} />
         <SettingsToggle
           label="Notifications"
           checked={notifies}
-          onChange={(on) => void (device ? (on ? device.turnOn() : device.turnOff()) : choices.setNotifies(gateway.id, on))}
-          note={notifies ? undefined : 'This gateway doesn’t notify this browser, here or with it closed.'}
+          onChange={(on) => choices.setNotifies(gateway.id, on)}
+          note={notifies ? undefined : 'This gateway doesn’t notify this Mac.'}
         />
-        {needsUpdate && notifies && <SettingsNote>Update the Usual Bot plugin on this gateway so its notifications open the right chat.</SettingsNote>}
+        {needsUpdate && notifies && <SettingsNote>Update the Usual Bot plugin so notifications open the right chat.</SettingsNote>}
         <SettingsValue label="Address">{summary.address}</SettingsValue>
         {/* The address (and name) as a code, so the iPhone needn't type it. */}
         <SettingsActions>
           <Button type="button" variant="outline" size="sm" onClick={() => setAddsPhone(true)}>
-            Add iPhone…
+            Add iPhone
           </Button>
         </SettingsActions>
         <AddPhoneDialog gateway={summary} open={addsPhone} onOpenChange={setAddsPhone} />
@@ -163,11 +138,16 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
         {gateway.details?.version && <SettingsValue label="Hermes version">{gateway.details.version}</SettingsValue>}
         {gateway.details?.account && <SettingsValue label="Signed in as">{gateway.details.account}</SettingsValue>}
         {home && <SettingsValue label="Signed in through">{gatewayName(home)}</SettingsValue>}
+        {hermesApp && (
+          <SettingsActions>
+            <HermesAppButton />
+          </SettingsActions>
+        )}
       </SettingsSection>
       <SettingsSection title="Sign Out" footer={signOutNote}>
         <SettingsActions>
           <Button type="button" variant="destructive" size="sm" onClick={() => setSigningOut(true)}>
-            Sign Out…
+            Sign Out
           </Button>
         </SettingsActions>
         <SignOutDialog app={app} gatewayId={gateway.id} name={gatewayName(summary)} open={signingOut} onOpenChange={setSigningOut} />

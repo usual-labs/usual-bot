@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Stores/AppModel+Bots.swift's reading side and AppModel+Rooms.swift's
- * `roomEditingUnavailable`: what can be changed now, and which names are taken.
- */
+/** What can be changed now, and which names are taken. */
 import { type Contact, isMainBot, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 
@@ -11,7 +8,7 @@ export function editingUnavailable(model: GatewayModel, what: 'bots' | 'rooms'):
   const kind = model.linkState.kind
   if (kind === 'online') return null
   if (kind === 'connecting') return 'Connecting to the gateway. Try again in a moment.'
-  return what === 'bots' ? 'You’re offline. Bots can be made and changed once the gateway is back.' : 'You’re offline. Rooms can be changed once the gateway is back.'
+  return what === 'bots' ? 'Offline. Make or change Bots when the gateway is back.' : 'Offline. Change rooms when the gateway is back.'
 }
 
 /** The profile names on the gateway, hidden Bots' included, which a new Bot can't take. */

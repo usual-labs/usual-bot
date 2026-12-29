@@ -1,14 +1,16 @@
 /**
- * Port of UsualUI/Thread/Media.swift (`MediaView`, `ReplyImage`, `MediaFile`), AudioMessage.swift,
- * VideoMessage.swift and PlayableMedia.swift: a file a message delivers, shown as what it is. An
- * image in the message, audio as a player (a voice memo with its transcript), video behind a play
- * button, and anything else as a tile that opens in the file viewer.
+ * A file a message delivers, shown as what it is. An image in the message, audio as a player (a voice memo
+ * with its transcript), video behind a play button, and anything else as a tile that opens in the file
+ * viewer.
  */
 import { Download, FileText, LoaderCircle, Pause, Play, RotateCw, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { fileKind } from '@/features/files/fileKind'
+import { pictureSize } from '@/model/chat/picturePile'
 import { isSpeechFile } from '@/model/chat/spokenAudio'
+import { playTime, spokenPlayTime } from '@/lib/playTime'
 import { cn } from '@/lib/utils'
+import { useChatPicture } from '@/features/thread/chatPicture'
 import { fileName, openMedia, startedPlaying, useGatewayFile, useMediaSource } from '@/features/thread/mediaSource'
 
 /** A file on the gateway a message delivered. `voice`: the reply asked for its audio as a voice message; `transcript`: what it says. */
@@ -20,28 +22,30 @@ export function MediaView({ path, voice = false, transcript }: { path: string; v
   return <MediaFile path={path} />
 }
 
-/** At most this big in a message; smaller ones show at their own size. */
-const maxWidth = 420
-const maxHeight = 360
-
 function ReplyImage({ path }: { path: string }) {
   const source = useMediaSource()
-  const { phase, retry } = useGatewayFile(path)
+  const { phase, retry, pixels, loaded } = useChatPicture(path)
+  const [broken, setBroken] = useState(false)
   const name = fileName(path)
   if (phase.kind === 'failed') return <MediaProblem name={name} message={phase.message} retry={retry} />
+  // Its place keeps one size until the picture's own is known, so what's around it moves once at most.
+  const size = pictureSize(pixels)
+  const isShown = phase.kind === 'ready' && (pixels !== null || broken)
   return (
     <button
       type="button"
       aria-label={`Image ${name}`}
       title={`Open ${name}`}
       onClick={() => openMedia(source, { name, path })}
-      className="block max-w-full cursor-zoom-in overflow-hidden rounded-[14px] border border-border bg-bubble outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      style={{ maxWidth }}
+      className="relative block max-w-full cursor-zoom-in overflow-hidden rounded-[14px] border border-border bg-bubble outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      // Its border is around the picture, not over it.
+      style={{ width: size.width + 2, aspectRatio: `${size.width + 2} / ${size.height + 2}` }}
     >
-      {phase.kind === 'ready' ? (
-        <img src={phase.url} alt={name} className="block h-auto max-w-full object-contain" style={{ maxHeight }} />
-      ) : (
-        <span className="flex h-40 w-60 items-center justify-center" role="status" aria-label={`Getting ${name}`}>
+      {phase.kind === 'ready' && (
+        <img src={phase.url} alt={name} onLoad={(event) => loaded(event.currentTarget)} onError={() => setBroken(true)} className={cn('absolute inset-0 size-full object-cover', !isShown && 'invisible')} />
+      )}
+      {!isShown && (
+        <span className="absolute inset-0 flex items-center justify-center" role="status" aria-label={`Getting ${name}`}>
           <LoaderCircle className="size-4 animate-spin text-secondary-ink" aria-hidden="true" />
         </span>
       )}
@@ -65,19 +69,6 @@ function MediaProblem({ name, message, retry }: { name: string; message: string;
 }
 
 const speeds = [1, 1.5, 2]
-
-function clock(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
-  const whole = Math.floor(seconds)
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
-}
-
-function spokenTime(seconds: number): string {
-  const whole = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0))
-  const minutes = Math.floor(whole / 60)
-  const rest = whole % 60
-  return minutes > 0 ? `${minutes} minute${minutes === 1 ? '' : 's'} ${rest} second${rest === 1 ? '' : 's'}` : `${rest} second${rest === 1 ? '' : 's'}`
-}
 
 /** A player in the message: play, where it's at, how fast, and for a voice memo what it says. Fetched when you first press play. */
 function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: boolean; transcript?: string }) {
@@ -138,13 +129,13 @@ function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: bo
           value={time}
           disabled={phase.kind !== 'ready'}
           aria-label={isVoice ? 'Voice memo position' : `Position in ${name}`}
-          aria-valuetext={`${spokenTime(time)} of ${spokenTime(duration)}`}
+          aria-valuetext={`${spokenPlayTime(time)} of ${spokenPlayTime(duration)}`}
           onChange={(event) => {
             if (audio.current) audio.current.currentTime = Number(event.target.value)
           }}
           className="h-1 min-w-0 flex-1 cursor-pointer accent-(--ink)"
         />
-        <span className="shrink-0 text-[12px] text-secondary-ink tabular-nums">{clock(playing || time > 0 ? time : duration)}</span>
+        <span className="shrink-0 text-[12px] text-secondary-ink tabular-nums">{playTime(playing || time > 0 ? time : duration)}</span>
         <button
           type="button"
           aria-label={`Playback speed ${speed}×`}
@@ -163,7 +154,7 @@ function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: bo
       {transcript && (
         <div className="flex flex-col gap-1">
           <button type="button" aria-expanded={showsTranscript} onClick={() => setShowsTranscript(!showsTranscript)} className="w-fit cursor-pointer text-[12.5px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            {showsTranscript ? 'Hide transcript' : 'Show transcript'}
+            {showsTranscript ? 'Hide Transcript' : 'Show Transcript'}
           </button>
           {showsTranscript && <p className="text-[13px] text-ink select-text">{transcript}</p>}
         </div>

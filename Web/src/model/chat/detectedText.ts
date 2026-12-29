@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Library/TextDetectors.swift and UsualUI/Thread/DetectedText.swift's
- * `DetectedItem` and DetectedCalendar.swift's `DetectedEvent`: the dates, street addresses, phone
- * numbers and file paths a message's words hold, which a click acts on (DetectedWords.tsx).
+ * The dates, street addresses, phone numbers and file paths a message's words hold, which a click acts on
+ * (DetectedWords.tsx).
  *
  * The Mac asks NSDataDetector, which a browser doesn't have. Here dates and times are English
  * ("next Thursday at 10:00 AM", "Dec 14", "2026-12-14", "tomorrow at 3pm", "14:30"), addresses
@@ -373,13 +372,8 @@ const stamp = (date: Date) => `${date.getUTCFullYear()}${two(date.getUTCMonth() 
 const dayStamp = (date: Date) => `${date.getFullYear()}${two(date.getMonth() + 1)}${two(date.getDate())}`
 const escaped = (text: string) => text.replaceAll('\\', '\\\\').replaceAll(';', '\\;').replaceAll(',', '\\,').replaceAll('\n', '\\n')
 
-/** A page served over plain http, on a home network, has no `crypto.randomUUID`. */
-function eventID(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}@usualbot`
-}
-
 /** An iCalendar file of the event, which a calendar app opens to add it. */
-export function calendarFile(event: DetectedEvent, now: Date, uid: string = eventID()): string {
+export function calendarFile(event: DetectedEvent, now: Date, uid: string = crypto.randomUUID()): string {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Usual Bot//EN', 'BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${stamp(now)}`]
   if (event.allDay) lines.push(`DTSTART;VALUE=DATE:${dayStamp(event.start)}`, `DTEND;VALUE=DATE:${dayStamp(event.end)}`)
   else lines.push(`DTSTART:${stamp(event.start)}`, `DTEND:${stamp(event.end)}`)

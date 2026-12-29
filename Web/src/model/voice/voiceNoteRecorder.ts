@@ -1,6 +1,4 @@
 /**
- * Port of `VoiceNoteRecorder` in UsualUI/Thread/VoiceNotes.swift.
- *
  * Records a voice note for the message box, separate from dictation: the recording itself goes to
  * the Bot, as a file, and the Bot's own speech-to-text writes down what it says (`voiceNote.ts`).
  * Recorded with gateway dictation's microphone (`microphone.ts`), in MP4 where the browser can.
@@ -139,7 +137,7 @@ export class VoiceNoteRecorder extends Observable {
     this.changed()
     const audio = await recording.stop()
     if (length < 0.5 || !audio || audio.size === 0) {
-      this.problem = 'That was too short to keep. Record again and say a little more.'
+      this.problem = 'Too short to keep. Record a little more.'
       this.changed()
       return
     }
@@ -147,7 +145,7 @@ export class VoiceNoteRecorder extends Observable {
     this.durations.set(note.id, length)
     this.transcribe(note)
     add?.([note])
-    this.announcement = 'Voice note added. Send it when you’re ready.'
+    this.announcement = 'Voice note added'
     this.changed()
   }
 
@@ -172,7 +170,7 @@ export class VoiceNoteRecorder extends Observable {
   private transcribe(note: Attachment) {
     const transcriber = this.transcriber
     if (!transcriber) {
-      this.transcripts.set(note.id, { kind: 'failed', why: 'There’s no gateway to transcribe it.' })
+      this.transcripts.set(note.id, { kind: 'failed', why: 'No gateway to transcribe it.' })
       return
     }
     this.transcripts.set(note.id, { kind: 'pending' })
@@ -231,9 +229,9 @@ export function transcriptLine(transcript: VoiceNoteTranscript | undefined): str
     case 'heard':
       return `“${transcript.words}”`
     case 'silent':
-      return 'No words were heard, so it goes as audio only.'
+      return 'No words heard. It goes as audio only.'
     case 'failed':
-      return `Not transcribed yet: ${transcript.why} Sending tries again.`
+      return `Not transcribed: ${transcript.why} Send tries again.`
     default:
       return null
   }

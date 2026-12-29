@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/Bubbles.swift's `cardSurface` and `cardButton`: a card in a conversation,
- * on the Bot's side and as wide as a message can be, with the system's fill so its buttons keep
- * their own look; no shadow, as it doesn't float.
+ * A card in a conversation, as wide as a message is, so its buttons keep their own look; no shadow, as it
+ * doesn't float.
  */
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
@@ -10,8 +9,11 @@ import { cn } from '@/lib/utils'
 
 export function CardSurface({ label, className, children }: { label?: string; className?: string; children: ReactNode }) {
   return (
-    // Leading, or a card with short lines floats towards its middle. On a phone it stops short of the right edge, as the Bot's messages do.
-    <section aria-label={label} className={cn('card-settle bot-side flex w-full max-w-(--bubble-max) flex-col gap-2.5 rounded-card bg-bubble p-4', className)}>
+    // On a wide page an outline the column's width, as the Bot's words have no bubble there. On a phone the bubbles' grey, short of the right edge as the Bot's messages are.
+    <section
+      aria-label={label}
+      className={cn('card-settle bot-side flex w-full flex-col gap-2.5 rounded-card p-4 phone:max-w-(--bubble-max) phone:bg-bubble wide:border wide:border-border', className)}
+    >
       {children}
     </section>
   )

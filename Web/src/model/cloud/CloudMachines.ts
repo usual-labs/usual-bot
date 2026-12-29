@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Gateway/CloudMachines.swift and HermesKit/Stores/AppModel+Cloud.swift, for the
- * page: the Hermes Cloud machines a Hermes lists, for Settings › Gateway and Add Gateway.
+ * The Hermes Cloud machines a Hermes lists, for Settings › Gateway and Add Gateway.
  *
  * Read through that Hermes's own routes (`hermes_cli/web_routers/cloud.py`), which run under its
  * main Bot's Nous sign-in. Reading the list never wakes a machine: only Start does, and only when
@@ -145,7 +144,7 @@ export class CloudMachines extends Observable {
       return this.changed()
     }
     if (!this.canAdd) {
-      this.problem = 'Usual Bot connects to two gateways at most. Sign out of one to add a machine.'
+      this.problem = 'Two gateways at most. Sign out of one to add a machine.'
       return this.changed()
     }
     try {

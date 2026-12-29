@@ -1,8 +1,4 @@
-/**
- * Port of HermesKit/Chat/SpokenAudio.swift (data only: no playback here).
- *
- * Voice replies: audio a speech tool made, and the text it was asked to say.
- */
+/** Voice replies: audio a speech tool made, and the text it was asked to say. */
 import { field, nonBlank, rows, str } from '@/gateway/json'
 import type { ToolStep, TranscriptItem } from '@/model/chat/transcriptItem'
 

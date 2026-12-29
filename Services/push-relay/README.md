@@ -31,9 +31,8 @@ Sign-ups are limited by address, and changes and pushes by device. The limits ar
 | `POST /v1/clear` `{pushes: [{device, key, sealed}]}` | a gateway | The same, as silent background pushes that take down a chat's notifications |
 
 `wake: true` asks for `message` and `needs_you` notifications to carry `content-available`, so iOS
-also wakes the app in the background to load the chat before you tap. The iPhone app asks; the Mac
-app and older versions don't, and get plain alerts. Both calls answer `wake` as stored, which tells
-the app this relay knows it; the app asks again until one does.
+also wakes the app in the background to load the chat before you tap. The iPhone app asks; a device
+that doesn't gets plain alerts. Both calls answer `wake` as stored. The Mac app doesn't use the relay.
 
 `kind` is `message`, `needs_you` or `test`. `sealed` is base64 AES-GCM (nonce, ciphertext, tag) of
 JSON with `title`, `body`, `chat`, `kind` and `sound`, and optionally `gateway`, `interim` and
@@ -60,8 +59,7 @@ A fork with its own bundle ID needs its own relay, as an APNs key reaches only i
    npx wrangler deploy
    ```
 
-4. Build the app with `USUAL_PUSH = YES` and `USUAL_PUSH_RELAY_URL_YES` set to your relay
-   (`Config/Local.xcconfig.example`).
+4. Build the iPhone app with your relay's address in `Mobile/src/push/push.ts`.
 
 A relay set up before `wake` needs the column added before the Worker that reads it is deployed,
 or sign-ups fail:

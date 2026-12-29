@@ -1,4 +1,4 @@
-/** Port of HermesKitTests/BringOverTests.swift: reading Grok Bot exports for the preview, the messages to the main Bot, and the demo's import. */
+/** Reading Grok Bot exports for the preview, the messages to the main Bot, and the demo's import. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { demoGateways, makeDemoGateway } from '@/demo'
 import { pennyExport, scoutExport } from '@/demo/bringOver'
@@ -125,17 +125,6 @@ describe('the demo’s Bring Over', () => {
     expect(mainBotState(home)).toEqual({ kind: 'hidden', bot: main })
     await expect(sendToMainBot(home, 'Hello')).rejects.toThrow('Hermes, your main Bot, is hidden. Show it to bring Bots over.')
     await showBot(home, main)
-    expect(mainBotState(home).kind).toBe('ready')
-  })
-
-  it('waits for a paused main Bot to resume, while Ask Hermes still reaches it', async () => {
-    const home = makeDemoGateway(demoGateways[1], Date.now(), new URLSearchParams())
-    const main = home.contacts.find((contact) => contact.id === 'default')!
-    main.pausedSince = Date.now()
-    expect(mainBotState(home)).toEqual({ kind: 'paused', bot: main })
-    await expect(sendToMainBot(home, 'Hello')).rejects.toThrow('Hermes, your main Bot, is paused. Resume it to bring Bots over.')
-    expect((await sendToMainBot(home, 'Hello', [], { evenPaused: true })).id).toBe('default')
-    main.pausedSince = undefined
     expect(mainBotState(home).kind).toBe('ready')
   })
 })

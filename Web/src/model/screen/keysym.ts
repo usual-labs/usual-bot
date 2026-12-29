@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Screen/Keysym.swift: an X keysym, the key a VNC key event names. noVNC maps the
- * browser's keys itself; these are for what the page sends on its own, as ⌘ shortcuts sent as
- * Control and the phone's keyboard bar.
+ * An X keysym, the key a VNC key event names. noVNC maps the browser's keys itself; these are for what the
+ * page sends on its own, as ⌘ shortcuts sent as Control and the phone's keyboard bar.
  */
 export const Keysym = {
   returnKey: 0xff0d,

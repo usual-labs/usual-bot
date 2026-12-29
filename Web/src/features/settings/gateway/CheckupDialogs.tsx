@@ -1,15 +1,15 @@
 /**
- * Port of UsualUI/Settings/CheckupSheets.swift: behind Settings › Gateway's "plugin updates" and
- * "config problems" rows. Each plugin with an update, in its Bot, with Update, and Update All when
- * there's more than one; a plugin Hermes won't update says why and offers Ask Hermes. Config
- * problems are grouped by Bot, each with Ask Hermes to Fix. Ask Hermes opens once the list closes.
+ * Behind Settings › Gateway's "plugin updates" and "config problems" rows. Each plugin with an update, in
+ * its Bot, with Update, and Update All when there's more than one; a plugin Hermes won't update says why
+ * and offers Ask Hermes. Config problems are grouped by Bot, each with Ask Hermes to Fix. Ask Hermes opens
+ * once the list closes.
  */
 import { CircleX, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { describeError } from '@/gateway/errors'
 import { Confirm } from '@/features/settings/gateway/Confirm'
+import { RestartButton } from '@/features/settings/gateway/RestartHermes'
 import { DoneMark, Spinner } from '@/features/settings/gateway/WorthDoingRow'
 import { PlainSection } from '@/features/settings/gateway/PlainSection'
 import { SettingsNote, SettingsSection } from '@/features/settings/parts'
@@ -48,28 +48,10 @@ export function PluginUpdatesDialog({ gateway, open, onOpenChange }: { gateway: 
   const checkup = useModel(gatewayCheckup(gateway))
   const plugins = useModel(checkup.plugins)
   const [confirmsAll, setConfirmsAll] = useState(false)
-  const [confirmsRestart, setConfirmsRestart] = useState(false)
-  const [isRestarting, setIsRestarting] = useState(false)
-  // This Hermes has no restart route, so the line says to restart it where it runs.
-  const [canRestart, setCanRestart] = useState(true)
-  const [restartProblem, setRestartProblem] = useState<string | null>(null)
   const online = checkup.isOnline
   const waiting = plugins.waiting.length
 
-  const restart = () => {
-    setIsRestarting(true)
-    setRestartProblem(null)
-    checkup.restartHermes().then(
-      (restarted) => {
-        if (!restarted) setCanRestart(false)
-        setIsRestarting(false)
-      },
-      (error: unknown) => {
-        setRestartProblem(`Hermes didn’t restart. ${describeError(error)}`)
-        setIsRestarting(false)
-      }
-    )
-  }
+  const { isRestarting, canRestart, restartProblem } = checkup
 
   return (
     <ListDialog open={open} onOpenChange={onOpenChange} title="Plugin Updates" description="Each plugin with an update, in its Bot.">
@@ -80,7 +62,7 @@ export function PluginUpdatesDialog({ gateway, open, onOpenChange }: { gateway: 
         {waiting > 1 && (
           <div className="px-3.5 py-2.5">
             <Button type="button" variant="outline" size="sm" disabled={!online || plugins.isUpdatingAll} onClick={() => setConfirmsAll(true)}>
-              Update All…
+              Update All
             </Button>
             <Confirm
               open={confirmsAll}
@@ -105,14 +87,9 @@ export function PluginUpdatesDialog({ gateway, open, onOpenChange }: { gateway: 
             {isRestarting ? (
               <Spinner label="Restarting" />
             ) : (
-              canRestart && (
-                <Button type="button" variant="outline" size="sm" disabled={!online} onClick={() => setConfirmsRestart(true)}>
-                  Restart
-                </Button>
-              )
+              canRestart && <RestartButton checkup={checkup} />
             )}
           </div>
-          <Confirm open={confirmsRestart} onOpenChange={setConfirmsRestart} title="Restart Hermes?" message="Bots stop answering for a moment while it restarts." verb="Restart" onConfirm={restart} />
         </PlainSection>
       )}
     </ListDialog>

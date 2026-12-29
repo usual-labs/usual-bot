@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Profile/ConnectorsSection.swift: the apps the Bot reaches through your Nous
- * Portal account (Hermes's hosted connectors), on the Apps page under its MCP servers. Shown only
- * when the gateway offers them. The Apps page loads it: a section can be empty, with nothing to
- * hang a load on.
+ * The apps the Bot reaches through your Nous Portal account (Hermes's hosted connectors), on the Apps page
+ * under its MCP servers. Shown only when the gateway offers them. The Apps page loads it: a section can be
+ * empty, with nothing to hang a load on.
  */
 import { LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
@@ -35,7 +34,7 @@ export function ConnectorsSection({ list: shared, agentName }: { list: Connector
   return (
     <ProfileSection
       title="Connected accounts"
-      footer={`These sign in through your Nous Portal account, which Hermes uses for ${agentName}. ${agentName} can also ask to connect one from the chat.`}
+      footer={`Signed in through your Nous Portal. ${agentName} can also ask to connect one in chat.`}
     >
       {list.connectors.length === 0 && <ProfileNote>No apps to connect yet.</ProfileNote>}
       {list.connectors.map((connector) => (
@@ -55,7 +54,7 @@ function ConnectorRow({ connector, list }: { connector: Connector; list: Connect
     connecting?.kind === 'starting'
       ? 'Getting the sign-in page…'
       : connecting?.kind === 'waiting'
-        ? 'Waiting for you to finish signing in…'
+        ? 'Waiting for you to sign in…'
         : connecting?.kind === 'failed'
           ? connecting.message
           : connector.isConnected
@@ -103,7 +102,7 @@ function ConnectorRow({ connector, list }: { connector: Connector; list: Connect
         <AlertDialogContent className="bg-floating">
           <AlertDialogHeader>
             <AlertDialogTitle>Disconnect {connector.name}?</AlertDialogTitle>
-            <AlertDialogDescription>The account is removed from your Nous Portal, so every Bot that uses it loses it.</AlertDialogDescription>
+            <AlertDialogDescription>It’s removed from your Nous Portal, so every Bot loses it.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

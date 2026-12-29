@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Stores/DemoApprovals.swift, Demo+Failures.swift, Demo+Helpers.swift,
- * Demo+ReplyTimes.swift and Demo+Home.swift's Errands: the chat cards in the demo.
+ * The chat cards in the demo.
  *
  * Work: Forge asked three times this turn (one allowed for the chat, one denied), which fold into one
  * line, waits on a command and a folder behind it, and has Always-allow rules; Ops shows what you
@@ -281,6 +280,7 @@ function showHome(model: GatewayModel, context: DemoContext) {
   for (const [id, failing] of chats) {
     const thread = homeChat(model, id, context)
     failing(thread.state)
+    if (id === 'default') thread.lostTurns = [{ id: 'demo-lost', text: 'Turn the porch light on at sunset every day this week.', generation: null }]
     thread.update()
   }
   // Errands filled the basket on its computer and stopped at the shop's sign-in, so its chat asks you to the computer.

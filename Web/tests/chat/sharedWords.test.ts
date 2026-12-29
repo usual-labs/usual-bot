@@ -1,4 +1,4 @@
-/** ModelNameTests.swift and ApprovalWordsTests.swift's cases, for the shared ports. */
+/** How a model's name and an approval's words read. */
 import { describe, expect, it } from 'vitest'
 import { plainDescription, plainWords, waitingAsk, waitingDetail } from '@/model/chat/approvalWords'
 import { modelName } from '@/model/chat/modelName'

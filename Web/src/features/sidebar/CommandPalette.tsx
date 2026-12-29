@@ -1,10 +1,9 @@
 /**
- * Port of UsualUI/Contacts/CommandPalette.swift: find a chat or a message, or run an action, from
- * the keyboard (⌘K, or the sidebar's Search). Chats by their newest message, then the few actions,
- * then the messages that match (`SearchResults`), so a long list of messages doesn't push the
- * actions out of sight. The web's own actions: Keyboard Shortcuts, the other gateway, Add Gateway,
- * the sidebar, a voice call with the open chat's Bot, and Routines (the Mac's ⇧⌘R, which a browser
- * keeps for reloading).
+ * Find a chat or a message, or run an action, from the keyboard (⌘K, or the sidebar's Search). Chats by
+ * their newest message, then the few actions, then the messages that match (`SearchResults`), so a long
+ * list of messages doesn't push the actions out of sight. The web's own actions: Keyboard Shortcuts, the
+ * other gateway, Add Gateway, the sidebar, a voice call with the open chat's Bot, and Routines (the Mac's
+ * ⇧⌘R, which a browser keeps for reloading).
  */
 import { Command as CommandPrimitive } from 'cmdk'
 import {
@@ -29,7 +28,7 @@ import { useState } from 'react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { Command, CommandGroup, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { formatCombo, isAppleKeyboard, type ShortcutId, shortcutLabels, shortcuts } from '@/features/shell/keyboard'
+import { isAppleKeyboard, numberKeyLabel, type ShortcutId, shortcutLabels, shortcuts } from '@/features/shell/keyboard'
 import { openLibrary } from '@/features/library/LibraryView'
 import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { routeContactId } from '@/features/shell/routes'
@@ -128,7 +127,7 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
         icon: Server,
         run: () => navigation.openGateway(summary.id)
       })),
-    ...(app.canAddGateway ? [{ id: 'add-gateway', title: 'Add Gateway…', icon: Plus, run: () => app.addGateway() }] : []),
+    ...(app.canAddGateway ? [{ id: 'add-gateway', title: 'Add Gateway', icon: Plus, run: () => app.addGateway() }] : []),
     ...(shell.isPhone ? [] : [{ id: 'sidebar', title: shell.isRail ? 'Expand Sidebar' : 'Collapse Sidebar', icon: PanelLeft, keys: keys('toggleSidebar'), run: shell.toggleSidebar }]),
     ...(open?.kind === 'agent' && thread?.phase === 'ready' && shell.calling !== open.id
       ? [{ id: 'call', title: `Voice Call with ${open.name}`, icon: AudioLines, run: () => shell.startCall(open.id) }]
@@ -163,7 +162,7 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
               <CommandItem key={contact.id} value={`chat:${contact.id}`} onSelect={() => run(() => navigation.openContact(contact.id))} className="h-[50px] gap-3 rounded-[12px] px-2.5">
                 <ContactAvatar contact={contact} members={membersOf(contact)} size={32} showsStatus={false} />
                 <Row title={contact.name} detail={contact.preview} />
-                {numbers.has(contact.id) && <CommandShortcut>{formatCombo({ key: String(numbers.get(contact.id)), alt: true }, apple)}</CommandShortcut>}
+                {numbers.has(contact.id) && <CommandShortcut>{`${numberKeyLabel(apple)}${numbers.get(contact.id)}`}</CommandShortcut>}
               </CommandItem>
             ))}
           </CommandGroup>

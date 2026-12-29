@@ -1,6 +1,5 @@
 /**
- * Port of HermesKit/Screen/ComputerAsk.swift: a reply that asks you to do a step on the Bot's
- * computer: sign in, a code, a CAPTCHA, a payment.
+ * A reply that asks you to do a step on the Bot's computer: sign in, a code, a CAPTCHA, a payment.
  *
  * Hermes has no event for this. Its Bot Screen guide says a Bot that reaches such a step "says so in
  * its reply and ends its turn", and nothing on the gateway waits. So this is read from the chat: the
@@ -10,6 +9,7 @@
  */
 import { plainMarkdown } from '@/model/chat/agentAlert'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
+import { splitSentences } from '@/model/voice/spokenReply'
 
 export interface ComputerAsk {
   /** Stable for one reply while the page is open, so a skipped card stays skipped. Made from the words alone: a reply's date and row change when the chat attaches again. */
@@ -36,13 +36,11 @@ export function asks(sentence: string): boolean {
 
 /** The first sentence of `text` that asks for one of those steps, shortened to fit a card. */
 export function askingSentence(text: string): string | null {
-  const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' })
-  for (const { segment } of segmenter.segment(text)) {
-    const trimmed = segment.trim()
-    if (trimmed !== '' && asks(trimmed)) {
-      const scalars = [...trimmed]
-      return scalars.length > 240 ? scalars.slice(0, 239).join('') + '…' : trimmed
-    }
+  // Not `Intl.Segmenter` itself: the iPhone's engine has none (`splitSentences` copes).
+  for (const sentence of splitSentences(text)) {
+    if (!asks(sentence)) continue
+    const scalars = [...sentence]
+    return scalars.length > 240 ? scalars.slice(0, 239).join('') + '…' : sentence
   }
   return null
 }

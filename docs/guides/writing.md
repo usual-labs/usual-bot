@@ -24,7 +24,7 @@ Every word in the app should help someone act. When in doubt, cut.
 10. **British spelling:** summarise, cancelled, colour, behaviour.
 11. **An ellipsis means something is still going on, or text was cut short.** Nothing you press
     and no field hint ends in one: "Add iPhone" and "Search", not "Add iPhone…" and "Search…";
-    "Connecting…" keeps it. `scripts/check-ellipsis.sh` checks.
+    "Connecting…" keeps it.
 
 Tooltips, VoiceOver labels and hints use the same words as what's shown. When two lines on one card
 say the same thing, keep one.
@@ -32,7 +32,7 @@ say the same thing, keep one.
 On the Mac, a tooltip is for what isn't on screen. An icon-only button has one: its name in one to
 three words, and its shortcut; no file or Bot name. A button with its own words has none, unless
 it's disabled (the tooltip says why) or what it does can't be seen, as with an approval's choices.
-Text, rows and tiles have none, except text that's cut short (`tipWhenCut`) and a time (the whole
+Text, rows and tiles have none, except text that's cut short and a time (the whole
 date). An explanation that goes keeps its words as the VoiceOver hint.
 
 ## Before and after

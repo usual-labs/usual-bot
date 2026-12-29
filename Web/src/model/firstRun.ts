@@ -1,11 +1,7 @@
 /**
- * Port of the first-run state of HermesKit/Stores/AppModel.swift (`firstRunPath`, `youreIn`,
- * `requestedFirstBot`, `requestedBringOver`) and AppModel+Checkup.swift's `offerYoureIn` and
- * `startAfterSignIn`.
- *
  * How you said you're starting, on the Welcome screen, decides what follows the sign-in it leads
  * to: moving opens Bring Over, new shows "What should it help with?", and otherwise You're In, once
- * per gateway address in this browser. One sheet after sign-in, not two (decisions.md › First run).
+ * per gateway address in this app. One sheet after sign-in, not two (decisions.md › First run).
  */
 import type { GatewaySummary } from '@shared/api'
 import { local } from '@/lib/storage'
@@ -15,7 +11,7 @@ import { Observable } from '@/model/observable'
 /** I use Hermes, I'm moving from another bot, I'm new to this. */
 export type FirstRunPath = 'hermes' | 'moving' | 'new'
 
-/** The addresses You're In has shown for in this browser. */
+/** The addresses You're In has shown for in this app. */
 const shownKey = 'youreInShown'
 
 export class FirstRun extends Observable {
@@ -39,7 +35,7 @@ export class FirstRun extends Observable {
     this.changed()
   }
 
-  /** After a gateway is added here: what the Welcome's choice leads to, with You're In only on the gateway's first sign-in in this browser. */
+  /** After a gateway is added here: what the Welcome's choice leads to, with You're In only on the gateway's first sign-in in this app. */
   afterSignIn(gateway: GatewaySummary) {
     const shown = local.getJSON<unknown>(shownKey, [])
     const addresses = Array.isArray(shown) ? shown.filter((item): item is string => typeof item === 'string') : []

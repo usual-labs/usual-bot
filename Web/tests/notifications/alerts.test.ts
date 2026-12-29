@@ -1,9 +1,9 @@
-/** Port of UsualTests/AgentNotificationsTests.swift and AppBadgeTests.swift: what the page says itself, and the count. */
+/** What the page says itself, and the count. */
 import { describe, expect, it } from 'vitest'
 import type { AgentAlert } from '@/model/chat/cachedThread'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { type AlertSituation, alertWay, alertWords, badgeCount, badgedTitle, chatTag, previewLimit } from '@/model/notifications/alerts'
+import { type AlertSituation, alertWay, alertWords, badgeCount, bodyLine, badgedTitle, chatTag, previewLimit } from '@/model/notifications/alerts'
 import { composeTitle } from '@/model/notifications/pageTitle'
 import { aboutChat, gatewaysShown, type ShownNotification } from '@/model/notifications/shelf'
 
@@ -27,6 +27,9 @@ describe('alertWay', () => {
     expect(alertWay({ ...situation, kind: 'needsYou', pushActive: true, pageVisible: true })).toBe('none')
     expect(alertWay({ ...situation, kind: 'taskFinished', pushActive: true })).toBe('system')
     expect(alertWay({ ...situation, kind: 'goalEnded', pushActive: true, pageVisible: true })).toBe('inTab')
+    expect(alertWay({ ...situation, kind: 'routineResult', pushActive: true })).toBe('system')
+    // Push sends an ask for the Bot's computer as a message, which “Only When It Needs Me” holds back.
+    expect(alertWay({ ...situation, kind: 'needsYou', pushActive: true, heldBack: true })).toBe('system')
   })
 })
 
@@ -39,6 +42,8 @@ describe('alertWords', () => {
     expect(alertWords(alert('needsYou'), forge, true).title).toBe('Forge needs you')
     expect(alertWords(alert('taskFinished'), forge, true).title).toBe('Forge finished a background task')
     expect(alertWords(alert('goalEnded'), forge, true).title).toBe('Forge’s goal ended')
+    expect(alertWords(alert('routineResult', { subtitle: 'New papers' }), forge, true)).toEqual({ title: 'Forge filed a result', subtitle: 'New papers', body: 'The build passed.' })
+    expect(alertWords(alert('routineResult'), forge, false).body).toBe('Open the Inbox to read it.')
   })
 
   it('keeps what was said out with previews off', () => {
@@ -47,8 +52,12 @@ describe('alertWords', () => {
     expect(words.body).not.toContain('backups')
   })
 
-  it('puts who spoke in a room first, and cuts a long preview', () => {
-    expect(alertWords(alert('message', { subtitle: 'Scribe' }), { name: 'Launch' }, true).body).toBe('Scribe: The build passed.')
+  it('titles a room’s message with who spoke, over the room’s name, and cuts a long preview', () => {
+    const inRoom = alert('message', { subtitle: 'Scribe', sender: 'scribe' })
+    expect(alertWords(inRoom, { name: 'Launch' }, true)).toEqual({ title: 'Scribe', subtitle: 'Launch', body: 'The build passed.' })
+    expect(bodyLine(alertWords(inRoom, { name: 'Launch' }, true))).toBe('Launch · The build passed.')
+    // Previews off say only that the room has one.
+    expect(alertWords(inRoom, { name: 'Launch' }, false)).toEqual({ title: 'Launch', body: 'New message. Open Usual Bot to read it.' })
     const long = alertWords(alert('message', { preview: 'x'.repeat(500) }), forge, true).body
     expect(long).toHaveLength(previewLimit)
     expect(long.endsWith('…')).toBe(true)

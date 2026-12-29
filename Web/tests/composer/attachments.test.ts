@@ -1,6 +1,6 @@
-/** Port of UsualUITests/PastedAttachmentsTests.swift for a browser's paste and drop (src/features/composer/attachments.ts). */
 import { describe, expect, it } from 'vitest'
-import { attachmentName, attachmentsFrom, carriesFiles, droppedFiles, pastedFiles, scannedName, tooLargeNote, type Transfer } from '@/features/composer/attachments'
+import { attachmentName, attachmentsFrom, carriesFiles, droppedFiles, pastedFiles, scannedName, takeIn, tooLargeNote, type Transfer } from '@/features/composer/attachments'
+import { attachmentNotice } from '@/model/chat/attachmentNotice'
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
@@ -43,7 +43,39 @@ describe('dropping', () => {
     const notes = new File(['hello'], 'notes.txt', { type: 'text/plain' })
     const folder = new File([], 'Reports', { type: '' })
     const empty = new File([], 'empty.md', { type: '' })
-    expect(droppedFiles(transfer([notes, folder, empty]))).toEqual([notes, empty])
+    expect(droppedFiles(transfer([notes, folder, empty]))).toEqual({ files: [notes, empty], folders: ['Reports'] })
+  })
+
+  it('goes by what the browser says is a folder, whatever its name', () => {
+    const app = new File([], 'Usual Bot.app', { type: '' })
+    const plain = new File([], 'LICENSE', { type: '' })
+    const entry = (isDirectory: boolean) => ({ kind: 'file', webkitGetAsEntry: () => ({ isDirectory }) }) as unknown as DataTransferItem
+    expect(droppedFiles({ ...transfer([app, plain]), items: [entry(true), entry(false)] })).toEqual({ files: [plain], folders: ['Usual Bot.app'] })
+  })
+})
+
+describe('what a drop leaves out', () => {
+  it('says which file, and why', async () => {
+    const gone = new File(['x'], 'Screenshot.png', { type: 'image/png' })
+    gone.arrayBuffer = () => Promise.reject(new DOMException('gone', 'NotFoundError'))
+    const kept = new File(['hello'], 'notes.txt', { type: 'text/plain' })
+    const one = await takeIn([gone, kept])
+    expect(one.attachments.map((file) => file.name)).toEqual(['notes.txt'])
+    expect(await one.attachments[0].data.text()).toBe('hello')
+    expect(one.notice).toBe('“Screenshot.png” couldn’t be read, so it isn’t attached.')
+    expect((await takeIn([], { folders: ['Reports'] })).notice).toBe('“Reports” is a folder, so it isn’t attached. Drop the files in it.')
+    expect((await takeIn([gone], { folders: ['Reports'] })).notice).toBe('2 files aren’t attached: they couldn’t be read or are too big.')
+    expect((await takeIn([kept])).notice).toBeNull()
+  })
+
+  it('doesn’t read a file over the limit, which a room sets lower', async () => {
+    const large = new File(['x'], 'Screen Recording 2026-12-27 at 14.02.11.mov', { type: 'video/quicktime' })
+    Object.defineProperty(large, 'size', { value: 60 * 1024 * 1024 })
+    large.arrayBuffer = () => Promise.reject(new Error('read'))
+    expect((await takeIn([large])).notice).toBe('“Screen Recording 202…-27 at 14.02.11.mov” is over the 50 MB limit, so it isn’t attached.')
+    const picture = new File([new Uint8Array(20)], 'wall.png', { type: 'image/png' })
+    expect((await takeIn([picture], { limit: 10 })).attachments).toEqual([])
+    expect(attachmentNotice([{ name: 'wall.png', reason: { kind: 'tooLarge', limit: 15_000_000 } }])).toBe('“wall.png” is over the 15 MB limit, so it isn’t attached.')
   })
 })
 

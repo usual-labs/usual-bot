@@ -1,6 +1,9 @@
-/** Ports of HermesKit's ChatLinkTests for the page's own links, and of PR #167's count of new messages below. */
+/**
+ * Copy Link's links, and the count of new messages below.
+ */
 import { describe, expect, it } from 'vitest'
-import { chatLink, linkedMessage, messageRefItemId, messageRefOf } from '@/features/shell/chatLinks'
+import { linkToCopy } from '@/features/shell/chatLinks'
+import { linkedMessage, messageRefItemId, messageRefOf } from '@/model/links/messageRef'
 import { NewBelowCounter, newMessagesText, receivedCount } from '@/features/thread/NewMessagesPill'
 import type { Content, TranscriptItem } from '@/model/chat/transcriptItem'
 
@@ -8,19 +11,20 @@ let next = 0
 function item(content: Content, extra: Partial<TranscriptItem> = {}): TranscriptItem {
   return { id: next++, content, rowId: null, reactions: [], date: null, ...extra }
 }
-const origin = 'https://hermes.example.com'
+const gateway = { id: 'home', summary: { address: 'http://100.101.102.103:9119' } }
 
 describe('Chat links', () => {
   it('links to a chat, and to a message by its row', () => {
     const said = item({ kind: 'assistant', text: 'Done' }, { rowId: 42, date: 1_700_000_000_000 })
-    expect(chatLink('home', 'agent:atlas', null, origin)).toBe(`${origin}/g/home/c/agent%3Aatlas`)
-    expect(chatLink('home', 'agent:atlas', said, origin)).toBe(`${origin}/g/home/c/agent%3Aatlas?row=42`)
+    const chat = linkToCopy(gateway, 'atlas')!
+    expect(chat).toMatch(/^usualbot:\/\/chat\/atlas\?gateway=/)
+    expect(linkToCopy(gateway, 'atlas', said)).toBe(`${chat}&row=42`)
   })
 
   it('links to a live message by when it was said, and finds it again near that time', () => {
     const live = item({ kind: 'user', text: 'Ship it' }, { date: 1_700_000_000_250 })
-    const link = chatLink('home', 'atlas', live, origin)!
-    expect(link).toBe(`${origin}/g/home/c/atlas?at=1700000000.250`)
+    const link = linkToCopy(gateway, 'atlas', live)!
+    expect(link).toContain('&at=1700000000.250')
     const ref = linkedMessage(new URL(link).search)!
     expect(ref).toEqual({ kind: 'time', at: 1_700_000_000_250 })
     // After a reload the gateway's time for it is a little different.
@@ -32,7 +36,7 @@ describe('Chat links', () => {
   it('names only messages, not tool lines or notices', () => {
     const notice = item({ kind: 'notice', text: 'Model changed' }, { rowId: 3 })
     expect(messageRefOf(notice)).toBeNull()
-    expect(chatLink('home', 'atlas', notice, origin)).toBeNull()
+    expect(linkToCopy(gateway, 'atlas', notice)).toBeNull()
   })
 
   it('reads only a row or a time from the address', () => {

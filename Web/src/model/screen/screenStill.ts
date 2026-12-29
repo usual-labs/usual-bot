@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Screen/BotScreen+Still.swift: a still of the Bot's screen
- * (`display.thumbnail`), one JPEG at a time over the page's socket, for the Bot's Machine page. The
- * live picture stays in the screen's own view.
+ * A still of the Bot's screen (`display.thumbnail`), one JPEG at a time over the page's socket, for the
+ * Bot's Machine page. The live picture stays in the screen's own view.
  *
  * The Mac keeps the still on `BotScreen`; here it sits beside it, one per screen (`screenStill`),
  * so the screen's model stays as it is. The Mac also takes the live picture's newest frame as the
@@ -60,7 +59,7 @@ export class ScreenStill extends Observable {
     if (this.screen.status?.running === false) return 'Computer off'
     if (this.screen.lease?.holder === 'human') {
       // Hermes sends no still while a person is in control: it could show what they type.
-      return this.screen.control === 'you' ? 'You’re in control' : 'Someone else is in control'
+      return this.screen.isYours ? 'You’re in control' : 'Someone else is in control'
     }
     if (this.still === null) return 'No picture yet'
     return null

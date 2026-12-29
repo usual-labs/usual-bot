@@ -1,13 +1,14 @@
 /**
- * Port of HermesKit/Stores/AppModel+Terminal.swift, AppModel+Screen.swift and AppModel+Browser.swift:
- * each Bot's shell, computer and browser, made when first asked for and kept while its gateway is
- * the one in use, so hiding the terminal or switching Bots leaves them running. Leaving the gateway
- * closes them all, as the Mac's sign-out does. `display.*` events and the link coming back reach
- * the screens here, as `AppModel.apply(event)` hands them on.
+ * Each Bot's shell, computer and browser, made when first asked for and kept while its gateway is the one
+ * in use, so hiding the terminal or switching Bots leaves them running. Leaving the gateway closes them
+ * all, as the Mac's sign-out does. `display.*` events and the link coming back reach the screens here, as
+ * `AppModel.apply(event)` hands them on.
  */
+import { page } from '@/lib/page'
 import type { AppModel } from '@/model/AppModel'
 import { profileOf, type Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { typedUnencrypted } from '@/model/gateway/unencrypted'
 import { BotBrowser } from '@/model/screen/botBrowser'
 import { BotScreen } from '@/model/screen/botScreen'
 import { openBrowserSocket, type SocketFactory } from '@/model/screen/socket'
@@ -15,6 +16,8 @@ import { BotTerminal } from '@/model/terminal/botTerminal'
 
 export interface MediaHubOptions {
   makeSocket?: SocketFactory
+  /** A browser picture's address from its bytes, where the page's own way isn't there. */
+  makeImage?: (bytes: Uint8Array) => string
 }
 
 export class MediaHub {
@@ -25,7 +28,10 @@ export class MediaHub {
   private unsubscribe: Array<() => void> = []
   private readonly makeSocket: SocketFactory
 
-  constructor(app: AppModel, options: MediaHubOptions = {}) {
+  constructor(
+    app: AppModel,
+    private readonly options: MediaHubOptions = {}
+  ) {
     this.makeSocket = options.makeSocket ?? openBrowserSocket
     app.events.on('activeChanged', (model) => this.follow(model))
     this.follow(app.active)
@@ -45,8 +51,7 @@ export class MediaHub {
         gatewayId: gateway.id,
         link: () => gateway.onlineLink,
         makeSocket: this.makeSocket,
-        // Two hops on the web: this browser to our server, and our server to the gateway.
-        isUnencrypted: () => isUnencrypted(gateway.summary.address) || (typeof window !== 'undefined' && isUnencrypted(window.location.origin)),
+        isUnencrypted: () => typedUnencrypted(page.reached, gateway.summary.address),
         isDemo: gateway.isDemo
       })
     )
@@ -55,7 +60,7 @@ export class MediaHub {
   /** `contact`'s browser. Call `refresh()` to learn whether it has one to watch. */
   browser(gateway: GatewayModel, contact: Contact): BotBrowser {
     this.follow(gateway)
-    return this.made(this.browsers, contact, () => new BotBrowser(profileOf(contact), { gatewayId: gateway.id, http: () => (gateway.onlineLink ? gateway.http : null), makeSocket: this.makeSocket, isDemo: gateway.isDemo }))
+    return this.made(this.browsers, contact, () => new BotBrowser(profileOf(contact), { gatewayId: gateway.id, http: () => (gateway.onlineLink ? gateway.http : null), makeSocket: this.makeSocket, makeImage: this.options.makeImage, isDemo: gateway.isDemo }))
   }
 
   private made<T>(map: Map<string, T>, contact: Contact, make: () => T): T {
@@ -116,24 +121,4 @@ export function mediaHub(app: AppModel): MediaHub {
     hubs.set(app, hub)
   }
   return hub
-}
-
-/**
- * Port of HermesKit/Gateway/GatewayAddress.swift's `isUnencrypted`: plain `http` that leaves the
- * machine outside a tunnel, so others on the network can read it. Loopback stays on the machine
- * (`*.localhost` too, which resolves there) and Tailscale encrypts its traffic itself.
- */
-export function isUnencrypted(address: string): boolean {
-  try {
-    const url = new URL(address)
-    if (url.protocol !== 'http:') return false
-    const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase()
-    if (host === 'localhost' || host.endsWith('.localhost') || /^127\./.test(host) || host === '::1') return false
-    if (host.endsWith('.ts.net') || host.startsWith('fd7a:115c:a1e0:')) return false
-    const octets = /^(\d+)\.(\d+)\./.exec(host)
-    if (octets && Number(octets[1]) === 100 && Number(octets[2]) >= 64 && Number(octets[2]) <= 127) return false
-    return true
-  } catch {
-    return false
-  }
 }

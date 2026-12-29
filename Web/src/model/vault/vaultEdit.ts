@@ -1,8 +1,8 @@
 /**
- * Port of HermesKit/Vault/VaultEdit.swift: changes to a saved item on their way to `vault.update`
- * (Hermes 1.0), holding only what differs from the item. The page never has a stored secret to
- * compare, so a secret field left empty is left out and Hermes keeps the saved value. Its
- * `toString` names only the item, so its values can't end up in a log by accident.
+ * Changes to a saved item on their way to `vault.update` (Hermes 1.0), holding only what differs from the
+ * item. The page never has a stored secret to compare, so a secret field left empty is left out and Hermes
+ * keeps the saved value. Its `toString` names only the item, so its values can't end up in a log by
+ * accident.
  */
 import { isRemovable, type VaultDraft, type VaultItem } from '@/model/vault/vaultItem'
 

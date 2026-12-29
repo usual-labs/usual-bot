@@ -1,8 +1,6 @@
-import { isIP } from 'node:net'
-
 /**
- * A gateway address as the server dials it: scheme, host and port, no path. Plain http is fine on a
- * tailnet or a home network and refused for public hosts, as on the Mac (GatewayAddress.swift).
+ * A gateway address as the server dials it: scheme, host and port, no path. Plain http is fine on a tailnet
+ * or a home network and refused for public hosts, as on the Mac.
  */
 export function normalizeAddress(input: string): string {
   const raw = input.trim().replace(/\/+$/, '')
@@ -36,28 +34,12 @@ export function isPrivateHost(hostname: string): boolean {
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.ts.net') || host.endsWith('.lan') || host.endsWith('.home.arpa')) {
     return true
   }
-  const kind = isIP(host)
-  if (kind === 4) {
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
     const [a = 0, b = 0] = host.split('.').map(Number)
     return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254)
   }
-  if (kind === 6) return host === '::1' || host.startsWith('fd') || host.startsWith('fc') || host.startsWith('fe80') || host.startsWith('fd7a:115c:a1e0')
+  // Only an IPv6 address has a colon: `hostname` leaves the port out.
+  if (host.includes(':')) return host === '::1' || host.startsWith('fd') || host.startsWith('fc') || host.startsWith('fe80') || host.startsWith('fd7a:115c:a1e0')
   // A bare machine name (MagicDNS or a home router's) has no dot.
   return !host.includes('.')
-}
-
-/**
- * Whether the deployer's `USUALBOT_ALLOWED_GATEWAYS` lets this server connect to `address` (already
- * normalized). An empty list allows any. An entry is an address as the page takes one, or a host.
- */
-export function isAllowedGateway(allowed: readonly string[], address: string): boolean {
-  return !allowed.length || allowed.some((entry) => sameGateway(entry, address))
-}
-
-function sameGateway(allowed: string, address: string) {
-  try {
-    return normalizeAddress(allowed) === address
-  } catch {
-    return allowed.toLowerCase() === new URL(address).host.toLowerCase()
-  }
 }

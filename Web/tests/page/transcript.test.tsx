@@ -1,0 +1,148 @@
+// @vitest-environment jsdom
+/** How much of a conversation is built, and what brings the rest (src/features/thread/Transcript.tsx). */
+import { watchFor } from './browser'
+import { act, type ReactElement, useRef, useState } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ShellProvider, type ShellUI } from '@/features/shell/ShellContext'
+import { type EarlierMessages, Transcript } from '@/features/thread/Transcript'
+import { transcriptRows } from '@/features/thread/transcriptRows'
+import type { TranscriptItem } from '@/model/chat/transcriptItem'
+
+const messages = (count: number): TranscriptItem[] => Array.from({ length: count }, (_, id) => ({ id, content: { kind: 'assistant', text: `Message ${id}.` }, rowId: null, reactions: [], date: null }))
+
+function page(items: TranscriptItem[], over: { newLine?: number | null; target?: number | null; sent?: number; onJumped?: () => void; earlier?: EarlierMessages } = {}) {
+  return (
+    <Transcript
+      items={items}
+      load={1}
+      rows={(start, until) => transcriptRows(items, items.length, start, [], true, new Set(), until)}
+      renderRow={(row) => (row.kind === 'item' ? <p data-testid="message">{row.id}</p> : <p>{row.kind}</p>)}
+      datedItems={items}
+      newLine={over.newLine ?? null}
+      target={over.target ?? null}
+      onJumped={over.onJumped ?? (() => undefined)}
+      arrival={String(items.length)}
+      sent={over.sent ?? 0}
+      earlier={over.earlier}
+      header={<p>The beginning</p>}
+      label="Chat"
+    />
+  )
+}
+
+// Rows 50 px tall on a 600 px page: jsdom lays nothing out.
+Object.defineProperties(HTMLElement.prototype, {
+  scrollHeight: { configurable: true, get() { return this.querySelectorAll('[data-row]').length * 50 } },
+  clientHeight: { configurable: true, get: () => 600 }
+})
+
+let root: Root | null = null
+async function show(element: ReactElement) {
+  if (!root) {
+    document.body.innerHTML = '<div id="root"></div>'
+    root = createRoot(document.getElementById('root') as HTMLElement)
+  }
+  const shown = root
+  await act(async () => shown.render(<ShellProvider value={{ isPhone: false } as ShellUI}>{element}</ShellProvider>))
+}
+afterEach(async () => {
+  await act(async () => root?.unmount())
+  root = null
+})
+
+const text = () => document.body.textContent
+const earlier = () => document.querySelector<HTMLButtonElement>('button[aria-label$="earlier messages"]')
+async function press() {
+  // Its labels as they change: on a busy machine it can be done loading before anyone looks.
+  const labels: Array<string | null> = []
+  const watcher = new MutationObserver((changes) => labels.push(...changes.map((change) => change.oldValue)))
+  watcher.observe(document.body, { subtree: true, attributeFilter: ['aria-label'], attributeOldValue: true })
+  await act(async () => earlier()?.click())
+  for (let tries = 0; earlier()?.getAttribute('aria-label') === 'Loading earlier messages' && tries < 100; tries++) await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  watcher.disconnect()
+  expect(labels[0]).toBe('Load earlier messages')
+}
+const built = () => [...document.querySelectorAll('[data-testid=message]')].map((row) => Number(row.textContent))
+const ends = () => [built()[0], built().at(-1)]
+
+describe('what’s built of a conversation', () => {
+  it('is its newest page, and earlier messages come a press at a time', async () => {
+    await show(page(messages(200)))
+    expect(ends()).toEqual([176, 199])
+    expect(text()).not.toContain('The beginning')
+    await press()
+    expect(ends()).toEqual([104, 199])
+    await press()
+    expect(ends()).toEqual([32, 199])
+    await press()
+    expect(ends()).toEqual([0, 199])
+    expect(text()).toContain('The beginning')
+    expect(earlier()).toBeNull()
+  })
+
+  it('goes on past what’s loaded, for a chat with older messages', async () => {
+    const older = (count: number, before: number) => Array.from({ length: count }, (_, index) => ({ ...messages(1)[0], id: before - count + index }))
+    const pages = [older(100, -1000), older(100, -1100)]
+    const load = vi.fn()
+    /** A chat whose pages take a moment to come, and whose last try fails. */
+    function Paged({ fails }: { fails: boolean }) {
+      const [{ items, came, failed }, set] = useState({ items: messages(30), came: 0, failed: false })
+      // How many came, known before it's drawn, as in the chat: a press just then would get the same page again.
+      const got = useRef(0)
+      // Whoever asks while one is on its way gets that one, as from the chat.
+      const pending = useRef<Promise<TranscriptItem[]> | null>(null)
+      const next = () => (pending.current ??= read().finally(() => (pending.current = null)))
+      const read = async () => {
+        if (!fails && got.current === pages.length) return []
+        load()
+        await new Promise((resolve) => setTimeout(resolve, 30))
+        const added = fails ? [] : pages[got.current++]
+        set((now) => ({ items: [...added, ...now.items], came: got.current, failed: fails }))
+        return added
+      }
+      return page(items, { earlier: came < pages.length || fails ? { failed, load: next } : undefined })
+    }
+    await show(<Paged fails={false} />)
+    expect(ends()).toEqual([6, 29])
+    await press()
+    // All that's loaded shows, and the next page is on its way for the next press.
+    expect(ends()).toEqual([0, 29])
+    expect(text()).not.toContain('The beginning')
+    expect(load).toHaveBeenCalledOnce()
+    await press()
+    expect(ends()).toEqual([-1072, 29])
+    for (let presses = 0; earlier() && presses < 5; presses++) await press()
+    expect(ends()).toEqual([-1200, 29])
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(text()).toContain('The beginning')
+
+    // One that doesn't come leaves what's there, and says so.
+    await show(<Paged fails />)
+    await press()
+    expect(ends()).toEqual([-1200, 29])
+    expect(text()).toContain('Couldn’t load them. Try again')
+  })
+
+  it('reaches back to the first new message', async () => {
+    await show(page(messages(200), { newLine: 150 }))
+    expect(built()[0]).toBeLessThanOrEqual(150)
+    expect(document.querySelector('[data-new-line]')?.closest('[data-row-id]')?.getAttribute('data-row-id')).toBe('150')
+  })
+
+  it('is the messages around a jump far up, and the newest again once you send', async () => {
+    const onJumped = vi.fn()
+    const outlined = watchFor(() => document.querySelector('[data-row-id="40"]')?.classList.contains('found-row') === true)
+    await show(page(messages(500), { target: 40, onJumped }))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 40)))
+    expect(onJumped).toHaveBeenCalledOnce()
+    expect(built()).toContain(40)
+    expect(built()).not.toContain(499)
+    // Neither the reply being written nor its cards belong here.
+    expect(text()).not.toContain('live')
+    expect(outlined()).toBe(true)
+    await show(page(messages(501), { sent: 1 }))
+    expect(ends()).toEqual([477, 500])
+    expect(text()).toContain('live')
+  })
+})

@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/SecretCard.swift and VaultCard.swift.
- *
  * The gateway asking for a secret or a sudo password, or the Bot needing a master password, a
  * login or a one-time code for the Hermes vault, typed into a masked field in the chat. Everything
  * the gateway sends shows as plain text, and what you type stays only until you answer: it goes
@@ -12,11 +10,7 @@ import { Input } from '@/components/ui/input'
 import { UnencryptedConsent } from '@/features/profile/ProfileParts'
 import type { SecretPrompt, VaultPrompt } from '@/model/chat/prompts'
 import { CardActions, CardButton, CardCode, CardNote, CardSurface, CardTitle } from '@/features/thread/cards/Card'
-
-/** The card's heading. */
-export function secretTitle(prompt: SecretPrompt, agentName: string): string {
-  return prompt.prompt.kind === 'secret' ? `${agentName} needs a secret` : `${agentName} needs your sudo password`
-}
+import { secretTitle, vaultNote, vaultSite, vaultTitle } from '@/features/thread/cards/cardWords'
 
 export function SecretCard({ prompt, agentName, isUnencrypted, onAnswer, onSkip }: { prompt: SecretPrompt; agentName: string; isUnencrypted: boolean; onAnswer: (value: string) => void; onSkip: () => void }) {
   const [value, setValue] = useState('')
@@ -73,35 +67,6 @@ export function SecretCard({ prompt, agentName, isUnencrypted, onAnswer, onSkip 
       </form>
     </CardSurface>
   )
-}
-
-function vaultTitle(prompt: VaultPrompt, agentName: string): string {
-  switch (prompt.prompt.kind) {
-    case 'unlock':
-      return `${agentName} needs ${prompt.prompt.displayName} unlocked`
-    case 'saveLogin':
-      return `${agentName} needs a login to save`
-    case 'code':
-      return `${agentName} needs a one-time code`
-  }
-}
-
-function vaultNote(prompt: VaultPrompt, agentName: string): string {
-  switch (prompt.prompt.kind) {
-    case 'unlock':
-      return `It stays unlocked for this session. ${agentName} never sees the master password.`
-    case 'saveLogin':
-      return `It’s saved in the vault and filled in here. ${agentName} never sees the password.`
-    case 'code':
-      return prompt.prompt.hint ?? 'The code you got by phone, email or app goes straight into the page.'
-  }
-}
-
-/** Shown in full, so you can check the address before you type anything for it. */
-function vaultSite(prompt: VaultPrompt): string | null {
-  if (prompt.prompt.kind === 'saveLogin') return prompt.prompt.origin
-  if (prompt.prompt.kind === 'code') return prompt.prompt.site ?? null
-  return null
 }
 
 /** What you type goes to the vault or the page, not to the Bot's model. Withdrawing the prompt takes this card, and with it what you typed, away. */

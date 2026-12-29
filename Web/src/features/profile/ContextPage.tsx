@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Thread/ContextGauge.swift's Simple view (`plain`) and `ContextPage` in
- * UsualUI/Profile/ProfilePhone.swift: how full a chat's context is, in each view.
+ * How full a chat's context is, in each view.
  *
  * The Simple view calls it the chat's memory, says how full it is without tokens, and offers Make
  * Room only once it's filling. On the phone layout the profile's Context row opens it as a page of
@@ -37,13 +36,13 @@ export function contextRowValue(context: Context, advanced: boolean): string {
 
 /** Under Compress, or Make Room: what it does, and why it can't now. */
 export function compressFooter({ advanced, filling, canCompress, isCompressing, canSend }: { advanced: boolean; filling: boolean; canCompress: boolean; isCompressing: boolean; canSend: boolean }): string {
-  if (!canCompress && !isCompressing && canSend) return 'Compress works between replies. Try again when the Bot has finished.'
+  if (!canCompress && !isCompressing && canSend) return 'Try again once the Bot has finished.'
   if (!advanced) {
-    const what = 'Sums up older messages so the Bot has room again. You still see them here.'
+    const what = 'Sums up older messages. You still see them here.'
     return filling ? `Nearly full. ${what}` : what
   }
-  const what = 'Hermes summarizes older messages so the Bot has room again. You still see them here.'
-  return filling ? `The context is filling up. ${what}` : what
+  const what = 'Hermes summarises older messages. You still see them here.'
+  return filling ? `Filling up. ${what}` : what
 }
 
 /** A bar filled to the context's share, amber once it's filling. Plain shapes, so it takes the colour. */
@@ -152,7 +151,7 @@ export function ContextPage({ thread }: { thread: ChatThread | null }) {
         {thread.isCompressing ? (
           <p className="flex min-h-11 items-center gap-2.5 px-3.5 text-[14px] text-secondary-ink" role="status">
             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-            {advanced ? 'Compressing… summarizing older messages.' : 'Making room…'}
+            {advanced ? 'Summarising older messages…' : 'Making room…'}
           </p>
         ) : (
           <Button

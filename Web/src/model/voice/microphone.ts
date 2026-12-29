@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/GatewayRecording.swift and the microphone half of UsualUI/Call/CallAudio.swift.
- *
  * The microphone for gateway dictation and calls: 16 kHz mono 16-bit PCM for the live streams, its
  * loudness, and (for dictation) a compressed recording to upload. The Mac records 16 kHz AAC; a
  * browser records what MediaRecorder makes (Opus in WebM, or AAC in MP4 on Safari), which Hermes's
@@ -8,8 +6,8 @@
  * an AudioWorklet (`micTap.worklet.js`), which a browser runs only on a secure page, as it does the
  * microphone.
  */
-import { floatToPCM16, micLevel, Resampler, speechRate } from '@/model/voice/pcm16'
-import { MicWatch } from '@/model/voice/turnDetector'
+import { floatToPCM16, levelOf, micDecibels, Resampler, speechRate } from '@/model/voice/pcm16'
+import { MicWatch, NoiseFloor } from '@/model/voice/turnDetector'
 // A file of its own, never inlined: the page's CSP doesn't let a worklet load from a data: URL.
 import workletURL from '@/model/voice/micTap.worklet.js?url&no-inline'
 
@@ -18,10 +16,10 @@ export class MicrophoneProblem extends Error {}
 /** Why the page can't have the microphone, in words; `null` when it can ask. */
 export function microphoneUnavailable(): string | null {
   if (typeof window !== 'undefined' && window.isSecureContext === false) {
-    return 'Browsers let a page use the microphone only over https or on this computer (localhost). Open Usual Bot over https to talk to your Bots.'
+    return 'Usual Bot can’t use a microphone here.'
   }
-  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return 'This browser can’t record from a microphone.'
-  if (typeof AudioWorkletNode === 'undefined') return 'This browser can’t process the microphone’s sound. Update it, or use another browser.'
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return 'Usual Bot can’t record from a microphone here.'
+  if (typeof AudioWorkletNode === 'undefined') return 'Usual Bot can’t process the microphone’s sound here.'
   return null
 }
 
@@ -29,11 +27,11 @@ export function microphoneUnavailable(): string | null {
 export function microphoneProblem(error: unknown): string {
   const name = (error as { name?: string } | null)?.name
   if (name === 'NotAllowedError' || name === 'SecurityError') {
-    return 'The microphone is off for Usual Bot in this browser. Allow it in the site’s settings (beside the address), then try again.'
+    return 'The microphone is off for Usual Bot. Allow it in System Settings › Privacy & Security › Microphone, then try again.'
   }
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No microphone is connected.'
   if (name === 'NotReadableError' || name === 'AbortError') {
-    return 'Another app is using the microphone, or the system won’t let the browser use it. Close that app or check the system’s privacy settings, then try again.'
+    return 'Another app is using the microphone, or macOS won’t let Usual Bot use it. Close that app or check System Settings › Privacy & Security › Microphone, then try again.'
   }
   if (error instanceof MicrophoneProblem) return error.message
   return `The microphone couldn’t start: ${(error as Error)?.message ?? String(error)}`
@@ -59,6 +57,8 @@ export class Microphone {
   onLevel: ((level: number) => void) | null = null
   /** The latest loudness, 0…1 (0 while muted). */
   level = 0
+  /** The same in dB, for telling a voice from the room. */
+  decibels = NoiseFloor.silence
   muted = false
   /** Seconds of sound heard. */
   seconds = 0
@@ -126,7 +126,8 @@ export class Microphone {
   private heard(samples: Float32Array) {
     if (this.closed) return
     this.watch.heardBuffer(performance.now() / 1000)
-    const level = this.muted ? 0 : micLevel(samples)
+    this.decibels = this.muted ? NoiseFloor.silence : micDecibels(samples)
+    const level = levelOf(this.decibels)
     this.level = level
     this.onLevel?.(level)
     if (this.muted) return

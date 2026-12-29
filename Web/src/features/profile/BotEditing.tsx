@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Profile/BotEditing.swift, DeleteBotSheet.swift and BotPicturePicker.swift: what
- * can be done to a Bot as a whole (Rename…, Change Picture…, Remove Picture, Hide Bot, Delete Bot…),
+ * What can be done to a Bot as a whole (Rename, Change Picture, Remove Picture, Hide Bot, Delete Bot),
  * for the profile's ⋯ menu and the sidebar's.
  *
  * A menu asks for an edit with `askBotEdit`; one `BotEditorHost` on the page asks for what the edit
@@ -23,7 +22,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { describeError } from '@/gateway/errors'
 import { preparePicture } from '@/model/bots/botPictureFile'
-import { deleteBot, hideBot, longestBotName, removeBotPicture, renameBot, setBotPicture } from '@/model/bots/editing'
+import { activityNote, deleteBot, hideBot, longestBotName, removeBotPicture, renameBot, sameName, setBotPicture } from '@/model/bots/editing'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { registerRowMenu } from '@/features/sidebar/rowMenu'
@@ -112,8 +111,8 @@ export function botMenuEntries(
   const unavailable = gateway.botEditingUnavailable
   const off = unavailable !== null
   const entries: MenuEntry[] = [
-    { kind: 'item', label: 'Rename…', icon: Pencil, disabled: off, onSelect: () => askBotEdit({ kind: 'rename', gateway, contact }) },
-    { kind: 'item', label: 'Change Picture…', icon: Camera, disabled: off, onSelect: () => chooseBotPicture(gateway, contact) }
+    { kind: 'item', label: 'Rename', icon: Pencil, disabled: off, onSelect: () => askBotEdit({ kind: 'rename', gateway, contact }) },
+    { kind: 'item', label: 'Change Picture', icon: Camera, disabled: off, onSelect: () => chooseBotPicture(gateway, contact) }
   ]
   if (contact.picture) {
     entries.push({ kind: 'item', label: 'Remove Picture', icon: CircleUserRound, disabled: off, onSelect: () => removePicture(gateway, contact) })
@@ -124,7 +123,7 @@ export function botMenuEntries(
   if (gateway.canDeleteBot(contact)) {
     entries.push(separator, {
       kind: 'item',
-      label: 'Delete Bot…',
+      label: 'Delete Bot',
       icon: Trash2,
       destructive: true,
       disabled: off,
@@ -200,7 +199,7 @@ function RenameDialog({ edit, close }: { edit: BotEdit; close: () => void }) {
   }
   return (
     <SheetForm title="Rename Bot" description="Only the name changes." cancel={close} action={{ title: 'Rename', enabled: canRename, perform: rename }}>
-      <SheetSection footer="Only the name changes. Its chats, routines and settings stay as they are.">
+      <SheetSection footer="Only the name changes.">
         <label htmlFor={id} className="sr-only">
           Bot name
         </label>
@@ -208,24 +207,6 @@ function RenameDialog({ edit, close }: { edit: BotEdit; close: () => void }) {
       </SheetSection>
     </SheetForm>
   )
-}
-
-/** Comparing what was typed with the Bot's name, ignoring case and accents, as Foundation's compare does. */
-export function sameName(typed: string, name: string): boolean {
-  const fold = (text: string) =>
-    text
-      .trim()
-      .normalize('NFD')
-      .replace(/\p{M}/gu, '')
-      .toLocaleLowerCase()
-  return fold(typed) === fold(name)
-}
-
-/** What deleting it now would cut short, if anything. */
-export function activityNote(contact: Contact): string | null {
-  if (contact.activity === 'working') return `${contact.name} is working on something. Deleting it stops that.`
-  if (contact.activity === 'needsYou') return `${contact.name} is waiting on you. Deleting it drops that request.`
-  return null
 }
 
 /**
@@ -271,7 +252,7 @@ function DeleteBotSheet({ edit, close }: { edit: BotEdit; close: () => void }) {
           </p>
           {note && <p>{note}</p>}
           {rooms.length > 0 && (
-            <p>It stays listed in {list.format(rooms.map((room) => room.name))}, but can’t answer there any more. Delete a room to be rid of it.</p>
+            <p>It stays listed in {list.format(rooms.map((room) => room.name))} but can’t answer there.</p>
           )}
         </div>
       </SheetSection>

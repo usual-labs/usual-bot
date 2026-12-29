@@ -1,59 +1,17 @@
 /**
- * Port of UsualUI/Profile/VaultAddSheet.swift and `VaultUnlockSheet` in VaultView.swift: adding a
- * login, card or address to the Bot's vault, or changing a saved one, and unlocking a password
- * manager. What's typed lives only in the sheet, and goes when it's saved or closed. Editing starts
- * from what the list shows, never a stored secret: a secret field left empty keeps the saved value.
+ * Adding a login, card or address to the Bot's vault, or changing a saved one, and unlocking a password
+ * manager. What's typed lives only in the sheet, and goes when it's saved or closed. Editing starts from
+ * what the list shows, never a stored secret: a secret field left empty keeps the saved value.
  */
 import { useState } from 'react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
 import { UnencryptedConsent, VaultSecureField, VaultTextField } from '@/features/vault/VaultFields'
+import { blankForm, startingForm, type VaultForm, vaultDraftOf } from '@/features/vault/vaultForm'
 import { useModel } from '@/model/observable'
 import { VaultEdit } from '@/model/vault/vaultEdit'
-import { type IdentifierType, VaultDraft, type VaultItem, type VaultKind, type VaultSource } from '@/model/vault/vaultItem'
+import type { IdentifierType, VaultItem, VaultKind, VaultSource } from '@/model/vault/vaultItem'
 import type { VaultList } from '@/model/vault/VaultList'
-
-/** Everything the form holds, cleared in one go. */
-const blank = {
-  label: '',
-  origin: '',
-  identifierType: 'email' as IdentifierType,
-  identifier: '',
-  password: '',
-  authenticatorKey: '',
-  cardNumber: '',
-  cardholder: '',
-  expMonth: '',
-  expYear: '',
-  cvc: '',
-  line1: '',
-  line2: '',
-  city: '',
-  state: '',
-  postalCode: '',
-  country: ''
-}
-
-type Typed = typeof blank
-
-function draftOf(kind: VaultKind, form: Typed): VaultDraft {
-  if (kind === 'login') return VaultDraft.login(form)
-  if (kind === 'payment') return VaultDraft.payment(form)
-  return VaultDraft.address(form)
-}
-
-/** What the form starts with for a saved item: what the list shows of it, and no secret. */
-function startingForm(item: VaultItem | undefined): Typed {
-  if (!item) return blank
-  const type = item.identifierType
-  return {
-    ...blank,
-    label: item.label,
-    origin: item.origin ?? '',
-    identifierType: type === 'phone' || type === 'username' ? type : 'email',
-    identifier: item.identifier ?? ''
-  }
-}
 
 /** `editing` is the saved item being changed, which `isEditable` allows; without it, a new item of `kind`. */
 export function VaultAddSheet({ list: shared, kind: initial, editing: item, close }: { list: VaultList; kind: VaultKind; editing?: VaultItem; close: () => void }) {
@@ -62,8 +20,8 @@ export function VaultAddSheet({ list: shared, kind: initial, editing: item, clos
   const [form, setForm] = useState(() => startingForm(item))
   const [allowsUnencrypted, setAllowsUnencrypted] = useState(false)
   const [saving, setSaving] = useState(false)
-  const set = (fields: Partial<Typed>) => setForm({ ...form, ...fields })
-  const draft = draftOf(kind, form)
+  const set = (fields: Partial<VaultForm>) => setForm({ ...form, ...fields })
+  const draft = vaultDraftOf(kind, form)
   /** What Save sends to `vault.update`: only what changed. */
   const edit = item ? new VaultEdit(item, draft) : null
   /** A new item always carries a secret; an edit only once one is typed. */
@@ -71,7 +29,7 @@ export function VaultAddSheet({ list: shared, kind: initial, editing: item, clos
   const canSave = (edit?.isComplete ?? draft.isComplete) && !saving && (!list.isUnencrypted || !sendsSecret || allowsUnencrypted)
 
   const cancel = () => {
-    setForm(blank)
+    setForm(blankForm)
     list.clearProblem()
     close()
   }
@@ -82,7 +40,7 @@ export function VaultAddSheet({ list: shared, kind: initial, editing: item, clos
     const saved = edit ? await list.update(edit, allowsUnencrypted) : await list.add(draft, allowsUnencrypted)
     setSaving(false)
     if (saved) {
-      setForm(blank)
+      setForm(blankForm)
       close()
     }
   }

@@ -1,5 +1,5 @@
 /**
- * Port of HermesKit/Roster/BotBackup.swift and BotBackups.swift: a Bot saved to one file, and a file
+ * A Bot saved to one file, and a file
  * restored as a new Bot. The routes, read from Hermes 1.0's and 0.23.6's source
  * (`hermes_cli/web_routers/profiles.py`, `files.py`), not run against a gateway:
  * - `POST /api/profiles/{name}/export/download` (1.0 only) streams the profile as a `.tar.gz`. Hermes

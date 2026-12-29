@@ -1,7 +1,7 @@
 /**
- * Port of HermesKit/BringOver/BringOverSource.swift: the bots Hermes's importer (`hermes migrate
- * <agent>`, from the `agent-importers` plugin) brings over, what the app asks the main Bot and the
- * old bot to do, and names as the importer and the roster spell them.
+ * The bots Hermes's importer (`hermes migrate <agent>`, from the `agent-importers` plugin) brings over,
+ * what the app asks the main Bot and the old bot to do, and names as the importer and the roster spell
+ * them.
  */
 import type { GrokBot } from '@/model/bringOver/grokBotExport'
 import { type Contact, profileOf } from '@/model/contact'

@@ -1,7 +1,7 @@
 /**
- * Port of HermesKit/Stores/Demo+Apps.swift: the demo's apps for one Bot, answered in memory the way
- * Hermes shapes its MCP routes, so the real list code runs and nothing reaches a network. Sign-in
- * finishes on its own without a page. And the apps it connects through the Nous Portal.
+ * The demo's apps for one Bot, answered in memory the way Hermes shapes its MCP routes, so the real list
+ * code runs and nothing reaches a network. Sign-in finishes on its own without a page. And the apps it
+ * connects through the Nous Portal.
  */
 import { type GatewayHTTP, GatewayHTTPFailure } from '@/gateway/http'
 import type { Connector } from '@/model/apps/ConnectorList'

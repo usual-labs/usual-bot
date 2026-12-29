@@ -1,5 +1,5 @@
 /**
- * Port of UsualUI/Thread/MathText.swift: which parts of a reply are maths.
+ * Which parts of a reply are maths.
  *
  * The web typesets with Streamdown's KaTeX plugin (bundled, as in Hermes's desktop app), which reads
  * only `$$…$$`. So a reply's formulas are rewritten into that form first, by the Mac's rules: `$…$`

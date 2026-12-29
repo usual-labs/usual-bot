@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Connect/SetupScanner.swift and SetupPictureReader.swift: Scan Code on the
- * Welcome and connect screens reads the setup code another device shows, then asks before adding
- * its gateway (`SetupConfirmationHost`). The camera is asked for only here, when it's used.
+ * Scan Code on the Welcome and connect screens reads the setup code another device shows, then asks before
+ * adding its gateway (`SetupConfirmationHost`). The camera is asked for only here, when it's used.
  *
  * Reading codes needs the browser's `BarcodeDetector` (Chrome and Edge on Android and the Mac, not
  * Safari or Firefox today) and a secure page. Without it there's no button: the address is typed.
@@ -27,7 +26,7 @@ function detectorType(): CodeDetectorType | null {
   return typeof type === 'function' ? type : null
 }
 
-/** This browser reads codes from the camera or a picture. */
+/** This app reads codes from the camera or a picture. */
 export function canReadCodes(): boolean {
   return detectorType() !== null
 }
@@ -135,8 +134,8 @@ function ScannerDialog({ open, onOpenChange, found, picture }: { open: boolean; 
         const denied = error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'SecurityError')
         setProblem(
           denied
-            ? { title: 'Usual Bot Can’t Use the Camera', text: 'Allow the camera in your browser’s settings for this site to scan a code, or type the address instead.' }
-            : { title: 'The Camera Isn’t Available', text: 'This browser doesn’t let Usual Bot use a camera right now. Type the address instead, or read the code from a picture.' }
+            ? { title: 'Usual Bot Can’t Use the Camera', text: 'Allow the camera for Usual Bot in System Settings › Privacy & Security › Camera, or type the address instead.' }
+            : { title: 'The Camera Isn’t Available', text: 'Usual Bot can’t use a camera right now. Type the address instead, or read the code from a picture.' }
         )
       })
     return () => {
@@ -151,7 +150,7 @@ function ScannerDialog({ open, onOpenChange, found, picture }: { open: boolean; 
       <DialogContent className="bg-floating shadow-float sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{problem?.title ?? 'Scan a Setup Code'}</DialogTitle>
-          <DialogDescription>{problem?.text ?? 'Point the camera at the code from Usual Bot › Add iPhone on your Mac.'}</DialogDescription>
+          <DialogDescription>{problem?.text ?? 'Point at the code in Usual Bot › Add iPhone on your Mac.'}</DialogDescription>
         </DialogHeader>
         {!problem && (
           <div className="relative overflow-hidden rounded-xl bg-black">
@@ -166,7 +165,7 @@ function ScannerDialog({ open, onOpenChange, found, picture }: { open: boolean; 
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => choosePicture(picture)}>
-            Read Code from Picture…
+            Read Code from Picture
           </Button>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel

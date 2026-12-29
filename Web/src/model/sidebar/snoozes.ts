@@ -1,9 +1,7 @@
 /**
- * Port of HermesKit/Stores/ChatSnoozes.swift and AppModel+Snoozes.swift.
- *
  * Chats put away until later. A snoozed chat leaves the sidebar's sections for a Snoozed list at
  * the end, and comes back, at the top, when its time is up or when it needs you. Snoozes stay in
- * this browser, as the Mac keeps them on the device: Hermes has nowhere to keep one, and the
+ * this app, as the Mac keeps them on the device: Hermes has nowhere to keep one, and the
  * official app wouldn't read it. Signing out of the gateway forgets them (`GatewayStore.wipe`).
  */
 import { local } from '@/lib/storage'
@@ -151,9 +149,9 @@ export class ChatSnoozes extends Observable {
     this.update()
   }
 
-  // MARK: - This browser
+  // MARK: - This app
 
-  /** Loads what this browser keeps for `gatewayId`, bringing back what came due meanwhile. */
+  /** Loads what this app keeps for `gatewayId`, bringing back what came due meanwhile. */
   load(gatewayId: string) {
     this.gatewayId = gatewayId
     const stored = this.store.load(gatewayId)

@@ -1,4 +1,4 @@
-/** The profile's rows in the Simple and Advanced views (UsualUI/Profile/ProfileRows.swift). */
+/** The profile's rows in the Simple and Advanced views. */
 import { describe, expect, it } from 'vitest'
 import { arrangeRows, countWords } from '@/features/profile/ProfileRows'
 import { skillsOn } from '@/features/profile/MachinePage'

@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Thread/ChatFindBars.swift and ChatFinder.swift's `FindMark`: what sits under the
- * chat's name, over the conversation: the find bar, the way back from a quote, a note that a jump
- * couldn't happen, and the pinned messages. Chats and rooms alike.
+ * What sits under the chat's name, over the conversation: the find bar, the way back from a quote, a note
+ * that a jump couldn't happen, and the pinned messages. Chats and rooms alike.
  */
 import { ChevronDown, ChevronUp, CornerLeftDown, Pin, PinOff, Search, X } from 'lucide-react'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
@@ -11,6 +10,7 @@ import { type ChatFinder, useChatFinder } from '@/features/thread/chatFinder'
 import { chatKeeps } from '@/model/chat/chatKeeps'
 import type { PinnedMessage } from '@/model/chat/pinnedMessage'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useShortcut } from '@/features/shell/useShortcuts'
 import { useModel } from '@/model/observable'
 
 /** A bar in the margin beside a message Find matched: solid for the one shown, paler for the rest. Its own component, so a new query redraws these and not the messages. */
@@ -21,7 +21,7 @@ export function FindMarkBar({ item }: { item: number }) {
   return (
     <span
       aria-hidden="true"
-      className={mark === 'current' ? 'pointer-events-none absolute top-1 bottom-1 -left-2.5 w-1 rounded-full bg-found-border max-[699.98px]:-left-2' : 'pointer-events-none absolute top-1 bottom-1 -left-2.5 w-[3px] rounded-full bg-found-border/45 max-[699.98px]:-left-2'}
+      className={mark === 'current' ? 'pointer-events-none absolute top-1 bottom-1 -left-2.5 w-1 rounded-full bg-found-border phone:-left-2' : 'pointer-events-none absolute top-1 bottom-1 -left-2.5 w-[3px] rounded-full bg-found-border/45 phone:-left-2'}
     />
   )
 }
@@ -40,7 +40,7 @@ export function ChatFindingBars({ gateway, contactId, isRoom }: { gateway: Gatew
   const shown = finder.isFinding || finder.back !== null || finder.notice !== null || pins.length > 0
   if (!shown) return null
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-1.5 z-10 flex justify-center px-5 max-[699.98px]:px-3">
+    <div className="pointer-events-none absolute inset-x-0 top-1.5 z-10 flex justify-center px-5 phone:px-3">
       <div className="flex w-full max-w-[560px] flex-col items-center gap-1.5">
         {finder.isFinding && <FindBar finder={finder} isRoom={isRoom} partial={!finder.hasAll()} />}
         {finder.back !== null && <BackFromQuote finder={finder} />}
@@ -69,6 +69,9 @@ export function ChatFindingBars({ gateway, contactId, isRoom }: { gateway: Gatew
 
 /** Find in the open chat: the words, how many messages hold them, and the way through them. Return goes further back, ⇧Return forward; Escape or Done closes it. */
 function FindBar({ finder, isRoom, partial }: { finder: ChatFinder; isRoom: boolean; partial: boolean }) {
+  // Only while finding: otherwise ⌘G is the browser's own.
+  useShortcut('findNext', () => finder.step(1))
+  useShortcut('findPrevious', () => finder.step(-1))
   const field = useRef<HTMLInputElement>(null)
   const title = isRoom ? 'Find in this room' : 'Find in this chat'
   const requests = finder.focusRequests
@@ -122,7 +125,7 @@ function FindBar({ finder, isRoom, partial }: { finder: ChatFinder; isRoom: bool
           Done
         </button>
       </div>
-      {partial && <p className="rounded-full bg-floating/90 px-2.5 py-0.5 text-[11.5px] text-secondary-ink">Finds only the messages loaded in this browser.</p>}
+      {partial && <p className="rounded-full bg-floating/90 px-2.5 py-0.5 text-[11.5px] text-secondary-ink">Finds only the messages loaded on this Mac.</p>}
     </div>
   )
 }
@@ -152,7 +155,7 @@ function PinnedBar({ finder, pins, unpin }: { finder: ChatFinder; pins: PinnedMe
     <div role="group" aria-label={heading} className="overlay-in pointer-events-auto flex w-full items-center gap-1.5 rounded-[14px] bg-floating py-[5px] pr-1.5 pl-3 shadow-float">
       <button
         type="button"
-        aria-description={order.length > 1 ? 'Shows it, then the next pin' : 'Shows it in the conversation'}
+        aria-description={order.length > 1 ? 'Shows it, then the next pin' : 'Shows it in the chat'}
         onClick={() => {
           finder.goToPin(pin)
           finder.showNextPin(order.length)

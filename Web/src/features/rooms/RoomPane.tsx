@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Room/RoomPane.swift: a room, you and several Bots in one conversation. Messages
- * without an @mention go to every Bot; with mentions, only to those named. The shell draws the
- * header (the room's name, which opens `RoomInfoPanel`) above it; the message box is the
- * composer's `RoomComposer`.
+ * A room, you and several Bots in one conversation. Messages without an @mention go to every Bot; with
+ * mentions, only to those named. The shell draws the header (the room's name, which opens `RoomInfoPanel`)
+ * above it; the message box is the composer's `RoomComposer`.
  *
  * The room reads new events while it's on screen: every 2 s, or every 30 s as a backstop where
  * the gateway says when it moves (`RoomThread.pollInterval`). Messages you sent show faded until
@@ -16,15 +15,19 @@ import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { announce } from '@/components/announce'
 import { RoomAvatar } from '@/components/avatar/AgentAvatar'
 import { composerState } from '@/features/composer/composerState'
+import { selectedRange } from '@/features/composer/selectionReply'
 import { quoteOfMessage, quoteOfSelection } from '@/features/composer/quotes'
 import type { ViewedFile } from '@/features/files/fileSource'
 import { memberColor } from '@/features/rooms/memberColor'
-import { RoomFilesRow, RoomReplyQuote, sendingFilesWords } from '@/features/rooms/RoomMessageParts'
+import { sendingFilesWords } from '@/features/rooms/roomFileWords'
+import { RoomFilesRow, RoomReplyQuote } from '@/features/rooms/RoomMessageParts'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
+import type { WindowRows } from '@/model/chat/transcriptWindow'
 import { newLineItem, type ReadableItem } from '@/model/chat/readState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, makeContact, profileOf } from '@/model/contact'
+import { opensFiles, roomFileAt } from '@/model/rooms/roomFiles'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useGateway, useRoom } from '@/model/react'
 import { roomContactId } from '@/model/rooms/room'
@@ -147,14 +150,16 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     opener.current = openFile
   }, [openFile])
   // A member's picture is read from its own profile, as MemberMedia reads it.
-  const pictures = usePictureViewer(items, contact.name, contact.id, (memberId) => {
+  const memberOf = (memberId: string) => {
     const member = author(memberId)
     return { name: member?.name ?? memberId, profile: member?.contact ? profileOf(member.contact) : null }
-  })
+  }
+  // A picture sent with a message can't be shown where the gateway doesn't send files back.
+  const pictures = usePictureViewer(items, contact.name, contact.id, memberOf, opensFiles(room) ? room.state.files : undefined)
   // Files a room's replies name are on the gateway, not in one Bot's chat.
   const media = useMemo<MediaSource>(
-    () => ({ gatewayId: gateway.id, profile: null, sessionId: null, isDemo: gateway.isDemo, openFile: (file) => opener.current(file), openPicture: pictures.open, isOnline }),
-    [gateway.id, gateway.isDemo, pictures.open, isOnline]
+    () => ({ gatewayId: gateway.id, profile: null, sessionId: null, isDemo: gateway.isDemo, openFile: (file) => opener.current(file), openPicture: pictures.open, openPile: pictures.openPile, roomFile: (address) => roomFileAt(room, address), isOnline }),
+    [gateway.id, gateway.isDemo, room, pictures.open, pictures.openPile, isOnline]
   )
   // A room's widgets can't send: there's no one Bot's chat for a message to go to.
   const widgets = useMemo<WidgetChat>(() => ({ send: null, turnsEnded: 0, succession: widgetSuccession(items) }), [items])
@@ -224,12 +229,14 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
     </>
   )
 
-  const rows = (start: number): Row[] => {
+  const counts = useMemo<WindowRows>(() => ({ shown: (index) => showsTools || !isToolActivity(items[index]) }), [items, showsTools])
+  const rows = (start: number, until: number | null): Row[] => {
     const shown: Row[] = []
     items.forEach((item, index) => {
-      if (index >= start && (showsTools || !isToolActivity(item))) shown.push({ kind: 'item', index, id: item.id })
+      if (index >= start && index < (until ?? items.length) && (showsTools || !isToolActivity(item))) shown.push({ kind: 'item', index, id: item.id })
     })
-    return [...shown, { kind: 'live', id: -1 }, { kind: 'cards', id: -2 }]
+    // Short of the newest, what goes with them isn't shown.
+    return until === null ? [...shown, { kind: 'live', id: -1 }, { kind: 'cards', id: -2 }] : shown
   }
 
   const renderRow = (row: Row, dates: ReadonlyMap<number, string>): ReactNode => {
@@ -258,7 +265,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
       {!room.driverRunning && <NoticeLine text="The gateway’s room service isn’t running, so Bots won’t answer." />}
       {items.length === 0 && room.pending.length === 0 && (
         <div className="pt-10">
-          <NoticeLine text="Say hello to everyone, or use @ to talk to one Bot." />
+          <NoticeLine text="Say hello to everyone." />
         </div>
       )}
     </>
@@ -276,6 +283,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
             items={items}
             load={0}
             rows={rows}
+            counts={counts}
             renderRow={renderRow}
             datedItems={datedItems}
             newLine={newLine}
@@ -287,6 +295,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
             }}
             arrival={arrival}
             sent={sent}
+            onShowDetails={navigation.toggleDetails}
             received={receivedCount(items)}
             header={header}
             label={`Conversation in ${contact.name}`}
@@ -322,7 +331,7 @@ function useRoomActions(gateway: GatewayModel, contact: Contact, room: RoomThrea
       // As a reply: words from a member's message address that member.
       quote: (item, words) => {
         const { author, mention } = sender(item)
-        composer().reply(gateway.drafts, quoteOfSelection(author, words, mention))
+        composer().replyToWords({ quote: quoteOfSelection(author, words, mention), range: selectedRange() })
       },
       canEdit: never,
       canRetry: never,
@@ -333,7 +342,7 @@ function useRoomActions(gateway: GatewayModel, contact: Contact, room: RoomThrea
       undo: () => {},
       markUnread: null,
       pins: messagePins(gateway, contact.id, (item) => (item.content.kind === 'member' ? sender(item).author : item.content.kind === 'user' ? 'You' : contact.name)),
-      copyLink: (item) => copyChatLink(gateway.id, contact.id, item)
+      copyLink: (item) => copyChatLink(gateway, contact.id, item)
     }
   }, [gateway, contact, room, agents])
 }

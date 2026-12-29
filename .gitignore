@@ -1,19 +1,14 @@
 # macOS
 .DS_Store
 
-# Xcode
+# Xcode and Swift
 xcuserdata/
 *.xcuserstate
 DerivedData/
 build/
-
-# Swift Package Manager
 .build/
 .swiftpm/
 Package.resolved
-
-# Per-developer signing (copy Config/Local.xcconfig.example)
-Config/Local.xcconfig
 
 # Avatar design sources that stay on the designer's machine: the full-size originals and
 # their zip (the app ships 256 px copies), third-party reference sheets, and generation

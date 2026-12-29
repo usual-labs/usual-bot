@@ -1,6 +1,4 @@
 /**
- * Port of the Form rows UsualUI/Settings/VoiceSettings.swift and BrowserSettings.swift share.
- *
  * The grouped-form parts of SwiftUI's `Form` › `Section` with a header and footer and a `Picker`
  * row, as Settings › Voice and Settings › Browser use them. A picker row is a label and a menu; the
  * menu's empty choice ("Automatic") has a value of its own, as Radix's select can't hold `""`.
@@ -36,6 +34,8 @@ const none = '__automatic__'
 export interface PickerChoice {
   value: string
   label: string
+  /** Shown, and can't be chosen now. */
+  disabled?: boolean
 }
 
 /** A row with a menu. `value` `""` is the first choice when that one's value is `""`. */
@@ -44,25 +44,39 @@ export function SettingsPicker({
   value,
   choices,
   onChange,
-  disabled
+  disabled,
+  note
 }: {
   label: string
   value: string
   choices: PickerChoice[]
   onChange: (value: string) => void
   disabled?: boolean
+  /** A line under the label, for what the choice changes. */
+  note?: ReactNode
 }) {
   const id = useId()
   const shown = choices.some((choice) => choice.value === value) ? value : (choices[0]?.value ?? '')
   return (
-    <SettingsRow label={<label id={id}>{label}</label>}>
+    <SettingsRow
+      label={
+        <span className="flex flex-col gap-0.5">
+          <label id={id}>{label}</label>
+          {note && (
+            <span id={`${id}-note`} className="text-[12px] leading-snug text-secondary-ink">
+              {note}
+            </span>
+          )}
+        </span>
+      }
+    >
       <Select value={shown || none} onValueChange={(next) => onChange(next === none ? '' : next)} disabled={disabled}>
-        <SelectTrigger size="sm" aria-labelledby={id} className="max-w-[60%] border-none bg-transparent shadow-none hover:bg-selection">
+        <SelectTrigger size="sm" aria-labelledby={id} aria-describedby={note ? `${id}-note` : undefined} className="max-w-[60%] border-none bg-transparent shadow-none hover:bg-selection">
           <SelectValue />
         </SelectTrigger>
         <SelectContent align="end">
           {choices.map((choice) => (
-            <SelectItem key={choice.value || none} value={choice.value || none}>
+            <SelectItem key={choice.value || none} value={choice.value || none} disabled={choice.disabled}>
               {choice.label}
             </SelectItem>
           ))}

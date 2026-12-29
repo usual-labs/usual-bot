@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Roster/BotPictureFile.swift.
- *
  * A picture you chose for a Bot, made ready for `profiles.set_asset`: the middle square, 256 px, as
  * PNG, as the official app uploads it. That size also keeps it apart from the 160 px still the
  * official app saves of its drawn face (`isDrawnFace`). The browser turns a sideways phone photo

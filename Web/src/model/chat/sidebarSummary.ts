@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Chat/SidebarSummary.swift: the value. Working it out from a chat's transcript
- * (`SidebarSummary(state, forABot:)`) is the chat port's, in `ChatThread`.
+ * The value. Working it out from a chat's transcript (`SidebarSummary(state, forABot:)`) is the chat
+ * port's, in `ChatThread`.
  *
  * What the sidebar shows of a chat, worked out when the chat changes and kept apart from its state.
  * The sidebar reads every chat: reading their states redrew it, and worked out each chat's preview
@@ -25,6 +25,8 @@ export interface SidebarSummary {
   isRunning: boolean
   /** A helper can outlive its turn (`delegate_task` in the background). */
   helperRunning: boolean
+  /** How many, for the row's words. Absent in copies kept before it was. */
+  helpersRunning?: number
   /** Hidden prompts as the roster would preview them (`ThreadState.isHiddenPreview`). */
   hiddenPreviews: string[]
   /** The newest reply asks you to do a step on the Bot's computer (`computerAsk.ts`). Absent in copies kept before it was. */
@@ -44,6 +46,7 @@ export function sameSummary(a: SidebarSummary, b: SidebarSummary): boolean {
     a.isExchange === b.isExchange &&
     a.isRunning === b.isRunning &&
     a.helperRunning === b.helperRunning &&
+    (a.helpersRunning ?? 0) === (b.helpersRunning ?? 0) &&
     a.line?.text === b.line?.text &&
     a.line?.date === b.line?.date &&
     (a.computerAsk?.id ?? null) === (b.computerAsk?.id ?? null) &&

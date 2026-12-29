@@ -1,9 +1,4 @@
-/**
- * Port of HermesKit/Stores/AppModel.swift's `stayConnected` roster loop and `refreshRoster`,
- * AppModel+Link.swift's `waitForRosterRead`, AppModel+Bots.swift's "Following the gateway"
- * (`followProfileChanges`, `heir`, `moveAgent`, `forgetAgent`) and AppModel+Rooms.swift's
- * `refreshRooms`: reading the roster and the room list into a `GatewayModel`.
- */
+/** Reading the roster and the room list into a `GatewayModel`. */
 import { errorWords, isTimeout } from '@/gateway/errors'
 import type { RPC } from '@/gateway/rpc'
 import type { Contact } from '@/model/contact'
@@ -61,6 +56,8 @@ export class RosterClock {
 /** Reads the roster now and then while the link `connection` is up, as the Mac's `stayConnected` does. */
 export async function readRosterWhileOnline(model: GatewayModel, connection: number) {
   let first = true
+  // An answer goes first, unless it's to a Bot only this can tell us of.
+  if (model.answering && model.contact(model.answering.id)) await model.answering.done
   while (model.connection === connection) {
     const link = model.onlineLink
     if (!link) return
@@ -104,7 +101,6 @@ export async function refreshRosterKeepingLink(model: GatewayModel, rpc: RPC & {
 }
 
 export async function refreshRoster(model: GatewayModel, rpc: RPC) {
-  const sentAt = Date.now()
   const result = await rpc.request<unknown>('profiles.list', { include_sessions: true }, rosterTimeoutMs)
   const rows = parseProfileList(result)
   if (!rows) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
@@ -113,11 +109,10 @@ export async function refreshRoster(model: GatewayModel, rpc: RPC) {
   const hidden = model.rosterHolds.hidden(all, new Set(rows.filter(isHiddenRow).map((row) => row.name)))
   // Each picture is a request on the gateway's one-at-a-time lane: they wait for the chat you're
   // waiting on, and the next roster read sends them. The offline copy shows the old ones.
-  if (!model.visibleChatIsOpening) model.pictures.refresh(all, rpc, model.connection)
+  if (!model.awaitedChatIsBusy) model.pictures.refresh(all, rpc, model.connection)
   const agents = all.filter((contact) => !hidden.has(contact.id))
   const rooms = (await refreshRooms(model, rpc)) ?? model.contacts.filter((contact) => contact.kind !== 'agent')
   model.adoptRoster(agents, all.filter((contact) => hidden.has(contact.id)), rooms)
-  model.events.emit('profileRows', { rows, sentAt })
 }
 
 /**

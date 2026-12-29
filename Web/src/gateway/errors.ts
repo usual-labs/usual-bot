@@ -1,9 +1,9 @@
 /**
- * Port of HermesKit/Stores/AppModel+Errors.swift and Gateway/GatewayError.swift: what went wrong,
- * in words for the page. On the web our server, not this browser, reaches the gateway, so "can't
- * reach" says what to check there.
+ * What went wrong, in words for the page. On the web our server, not this app, reaches the gateway, so
+ * "can't reach" says what to check there.
  */
 import { ApiFailure } from '@/api'
+import { serverGone, thisDevice } from '@/lib/desktop'
 
 /** The words for the errors the link and the model raise themselves. */
 export const errorWords = {
@@ -12,7 +12,7 @@ export const errorWords = {
   timedOut: 'The gateway took too long to answer.',
   disconnected: 'The connection to the gateway closed.',
   notConnected: 'Not connected to the gateway. Try again once it’s back.',
-  serverUnreachable: 'Can’t reach the Usual Bot server. Check your connection.',
+  serverUnreachable: serverGone,
   noNetwork: 'This device is offline. Usual Bot reconnects when the network is back.'
 } as const
 
@@ -58,9 +58,9 @@ export function isTimeout(error: unknown): boolean {
 export function unreachableWords(gateway: NamedGateway): string {
   const name = gateway.name || displayAddress(gateway.address)
   if (isTailnet(gateway.address)) {
-    return `Can’t reach ${name}. It’s a Tailscale address, so check that Tailscale is on and signed in where the Usual Bot server runs.`
+    return `Can’t reach ${name}. It’s a Tailscale address, so check that Tailscale is on and signed in on ${thisDevice}.`
   }
-  return `Can’t reach ${name}. Check that it’s running and that the Usual Bot server can reach it.`
+  return `Can’t reach ${name}. Check that it’s running and that ${thisDevice} can reach it.`
 }
 
 /** An error in words for the page. `gateway`, when known, makes "can't reach" specific. */
@@ -78,7 +78,7 @@ export function describeError(error: unknown, gateway?: NamedGateway): string {
 
 /**
  * What a closed socket says, from the relay's close code: 4401 is a sign-in that ended, 4502 a
- * gateway our server couldn't reach or that refused, 1006 a server this browser couldn't reach.
+ * gateway our server couldn't reach or that refused, 1006 a server this app couldn't reach.
  * `null` for a close that needs no words (a normal one).
  */
 export function describeClose(code: number, reason: string, gateway: NamedGateway, online = true): string | null {

@@ -1,21 +1,20 @@
 /**
- * Port of HermesKit/Stores/AppModel.swift and its extensions (+Link, +Bots' reading side,
- * +ReadState, +Rooms' list), for one gateway.
- *
  * Everything the page knows about the gateway in use: its link, the roster, the chats and rooms,
  * read state, the sidebar's arrangement, drafts and the offline copy. The Mac keeps all of this on
  * its one `AppModel` and empties it when you switch; here `AppModel` makes one `GatewayModel` for
  * the gateway in use and lets it go when you leave, which disconnects it fully (decisions.md ›
- * Gateways). What this browser keeps (offline copy, drafts, folding, last chat) stays for coming back.
+ * Gateways). What this app keeps (offline copy, drafts, folding, last chat) stays for coming back.
  * The roster loop, event routing and the offline copy live beside this file.
  */
 import type { GatewaySummary } from '@shared/api'
 import { api } from '@/api'
+import { chatPreferences } from '@/features/settings/chatPreferences'
 import { errorWords } from '@/gateway/errors'
 import { type GatewayHTTP, gatewayHTTP } from '@/gateway/http'
 import { GatewayLink, type Link } from '@/gateway/link'
 import { type LinkState, linkStateOf, quietLink } from '@/gateway/linkStatus'
 import { watchIdle } from '@/lib/idle'
+import { page } from '@/lib/page'
 import { local } from '@/lib/storage'
 import { ChatThread } from '@/model/chat/ChatThread'
 import type { AgentAlert, CachedRoom, CachedThread } from '@/model/chat/cachedThread'
@@ -73,12 +72,16 @@ export class GatewayModel extends Observable {
   runningRoutineProfiles = new Set<string>()
   /** The chat or room on screen (`setVisibleContact`). Its replies don't count as unread. */
   visibleContactId: string | null = null
+  /** @internal The answer under way (`answerFirst`). */
+  answering: { id: string; done: Promise<void> } | null = null
   /** A chat to open, from a notification or a Bot renamed while on screen. The view takes it (`takeRequest`). */
   requestedContactId: string | null = null
+  /** You've stepped away from this page, though it may still be in front (away.ts). */
+  isUserAway = false
   /** The tab is showing: the chat on screen counts as read. */
-  isPageVisible = typeof document === 'undefined' ? true : document.visibilityState === 'visible'
+  isPageVisible = page.isVisible
   /** You're at the page (shown and focused): `client.activity` names the chat on screen. */
-  isFocused = typeof document === 'undefined' ? true : document.visibilityState === 'visible' && document.hasFocus()
+  isFocused = page.isFocused
 
   readonly sections = new SidebarSections()
   readonly drafts: Drafts
@@ -146,9 +149,12 @@ export class GatewayModel extends Observable {
   async start() {
     if (this.started) return
     this.started = true
+    // The Simple view leaves commands' notices out of the rows.
+    this.cleanups.push(chatPreferences.subscribe(() => this.sidebarChanged()))
     if (this.isDemo || !this.link) return
     watchIdle()
     this.cleanups.push(watchPage(this, (visible, focused) => this.pageChanged(visible, focused)))
+    this.cleanups.push(this.drafts.follow())
     this.store.start()
     await this.store.restore()
     if (!this.started) return
@@ -163,7 +169,7 @@ export class GatewayModel extends Observable {
     link.start()
   }
 
-  /** Leaves the gateway: disconnects, and saves what this browser keeps for coming back. */
+  /** Leaves the gateway: disconnects, and saves what this app keeps for coming back. */
   stop() {
     if (!this.started) return
     this.started = false
@@ -178,7 +184,7 @@ export class GatewayModel extends Observable {
     this.store.stop()
   }
 
-  /** Leaves the gateway and deletes what this browser kept for it: signing out, or its sign-in ended. */
+  /** Leaves the gateway and deletes what this app kept for it: signing out, or its sign-in ended. */
   async forget() {
     this.forgetting = true
     this.store.discard()
@@ -331,25 +337,47 @@ export class GatewayModel extends Observable {
     this.thread(contact).open(contact.chatId)
   }
 
-  /** The chat on screen is still loading: other requests wait, as the gateway answers in order. */
-  get visibleChatIsOpening(): boolean {
-    return this.visibleContactId !== null && this.threads.get(this.visibleContactId)?.isOpening === true
+  /** The chat you're waiting on: one you're answering from its notification (`answerFirst`), else the one on screen. */
+  get awaitedChatId(): string | null {
+    return this.answering?.id ?? this.visibleContactId
   }
 
-  /** Opens the chat on screen from what the last roster said, before this link reads it again. */
-  attachVisibleChat() {
-    const visible = this.contacts.find((contact) => contact.id === this.visibleContactId)
-    if (visible?.kind === 'agent' && visible.chatId) this.openThread(visible)
+  /** That chat is still loading, or its answer hasn't gone: other requests wait, as the gateway answers in order. */
+  get awaitedChatIsBusy(): boolean {
+    return this.answering !== null || (this.visibleContactId !== null && this.threads.get(this.visibleContactId)?.isOpening === true)
   }
 
-  /** Keeps every Bot's existing Bot Chat attached, the chat on screen first (`attachChats` beside this file). */
-  attachChats() {
-    attachChats(this)
+  /**
+   * Answers in the chat `id` with nothing on screen, before the roster and the other chats: iOS gives
+   * an answer from a notification half a minute, and with many Bots those take most of it.
+   */
+  async answerFirst<T>(id: string, answer: () => Promise<T>): Promise<T> {
+    let finished = () => {}
+    const mine = { id, done: new Promise<void>((resolve) => (finished = resolve)) }
+    this.answering = mine
+    try {
+      return await answer()
+    } finally {
+      if (this.answering === mine) this.answering = null
+      finished()
+      this.attachChats()
+    }
+  }
+
+  /** Opens the chat you're waiting on from what the last roster said, before this link reads it again. */
+  attachAwaitedChat() {
+    const awaited = this.contacts.find((contact) => contact.id === this.awaitedChatId)
+    if (awaited?.kind === 'agent' && awaited.chatId) this.openThread(awaited)
+  }
+
+  /** Keeps every Bot's existing Bot Chat attached, the one you're waiting on first (`attachChats` in `chats.ts`). */
+  attachChats(afterOpening = false) {
+    attachChats(this, afterOpening)
   }
 
   /**
    * The chat or room on screen, or `null`; the view sets it as a chat appears and goes. A Bot's chat
-   * is made and opened here, even one with no Bot Chat yet, and this browser keeps it for next time.
+   * is made and opened here, even one with no Bot Chat yet, and this app keeps it for next time.
    */
   setVisibleContact(id: string | null) {
     if (id === this.visibleContactId) return
@@ -370,7 +398,7 @@ export class GatewayModel extends Observable {
     this.changed()
   }
 
-  /** The chat this browser had open last time, if it's still listed. */
+  /** The chat this app had open last time, if it's still listed. */
   get lastChat(): string | null {
     const id = this.isDemo ? null : local.get(GatewayStore.lastChatKey(this.id))
     return id !== null && this.contact(id) ? id : null
@@ -389,14 +417,37 @@ export class GatewayModel extends Observable {
     return id
   }
 
-  /** Whether a chat is on screen: not while the tab is hidden, so it isn't read just because it was open when you left. */
+  /**
+   * Whether a chat is on screen and you're reading it: not while the tab is hidden or you've stepped
+   * away from it, so it isn't read just because it was open when you left.
+   */
   isShown(id: string): boolean {
-    return this.isPageVisible && id === this.visibleContactId
+    return this.isPageVisible && !this.isUserAway && id === this.visibleContactId
   }
 
+  /** @internal You left the page in front and went, or came back (away.ts). */
+  setUserAway(away: boolean) {
+    if (away === this.isUserAway) return
+    this.isUserAway = away
+    this.showVisibleChat()
+    this.reportActivity()
+    this.changed()
+  }
+
+  /**
+   * Shows the chat on screen as read again, and every other as not on screen. Another chat or room
+   * taking this one's place is leaving it: its NEW line goes while it's hidden. Looking away (the
+   * page hidden, or no chat on screen) leaves the line.
+   */
   private showVisibleChat() {
-    for (const [id, thread] of this.threads) thread.isVisible = this.isShown(id)
-    for (const [id, room] of this.rooms) room.isVisible = this.isShown(id)
+    const chats: Array<[string, { isVisible: boolean; left(): void }]> = [...this.threads, ...this.rooms]
+    for (const [id, chat] of chats) {
+      const shown = this.isShown(id)
+      if (!shown && !chat.isVisible) continue
+      const leaving = chat.isVisible && !shown && this.visibleContactId !== null && this.visibleContactId !== id
+      chat.isVisible = shown
+      if (leaving) chat.left()
+    }
   }
 
   /** Tells Hermes whether you're at this page, for the chat on screen (`client.activity`). */
@@ -410,7 +461,7 @@ export class GatewayModel extends Observable {
     if (contact) this.events.emit('alert', { contact, alert })
   }
 
-  // MARK: - Read state (AppModel+ReadState.swift)
+  // MARK: - Read state
 
   /** The Bot Chats whose read state can be shared: Bots with a stored chat and a thread here. */
   get readableChats(): ReadableChat[] {
@@ -439,7 +490,7 @@ export class GatewayModel extends Observable {
     this.events.emit('alertsCleared', contact.id)
   }
 
-  // MARK: - Bots (AppModel+Bots.swift, the reading side; the words and rules are in bots.ts)
+  // MARK: - Bots
 
   /** Why Bots can't be made or changed right now, in words; `null` when they can. */
   get botEditingUnavailable(): string | null {

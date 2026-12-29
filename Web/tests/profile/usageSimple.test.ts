@@ -1,4 +1,4 @@
-/** Settings › Usage in the Simple view (UsualUI/Settings/UsageSettings.swift's `BotUsageRow`). */
+/** Settings › Usage in the Simple view. */
 import { describe, expect, it } from 'vitest'
 import { emptyReport, type UsageReport } from '@/model/usage/usageReport'
 import { usageAmount } from '@/features/usage/UsageParts'

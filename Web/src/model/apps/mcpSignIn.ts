@@ -1,11 +1,9 @@
 /**
- * Port of HermesKit/Apps/MCPServerList+SignIn.swift.
- *
  * Sign-in for servers that use the provider's own web page (OAuth). The gateway runs the flow: it
  * hands back the provider's page, the provider sends the browser back to the gateway's own
  * callback, and the gateway keeps the token. The page opens the provider's page and asks how it's
  * going. On the web the browser, not our server, follows the provider back to the gateway, so the
- * gateway's address has to open in this browser.
+ * gateway's address has to open in this app.
  */
 import { describeError } from '@/gateway/errors'
 import type { GatewayHTTP } from '@/gateway/http'

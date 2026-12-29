@@ -1,7 +1,5 @@
 /**
- * Port of UsualUI/QuickMessage/PushToTalk.swift, for a page.
- *
- * Push to talk: while the key is held the microphone listens, as gateway dictation does, and
+ * Push to talk: while the key is held the microphone listens, as dictation does, and
  * letting go sends what it heard to one Bot or room. The reply comes as any other, in the chat, and
  * read aloud if Settings asks. The Mac hears the key in any app; a page hears it only while it has
  * the keyboard (`usePushToTalkKey`). The shell owns the key and the pill; this owns the listening
@@ -12,6 +10,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { Observable } from '@/model/observable'
 import { roomIdOf } from '@/model/rooms/room'
 import { Dictation } from '@/model/voice/dictation'
+import { dictationEars } from '@/model/voice/macSpeech'
 import { readAloudModel } from '@/model/voice/readAloud'
 import { voiceServices } from '@/model/voice/services'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
@@ -31,6 +30,8 @@ export type PushToTalkPhase =
 export interface PushToTalkSettings {
   /** The Bot or room Settings picked; empty follows the chat on screen. */
   recipient: (gatewayId: string) => string
+  /** Where it goes with nothing picked, before the chat on screen: Quick Message's last Bot, where there's one. */
+  lastRecipient?: (gatewayId: string) => string | null
   /** Read the reply aloud when it's done (chats only). */
   readsReply: () => boolean
 }
@@ -62,10 +63,14 @@ export class PushToTalk extends Observable {
     super()
     this.dictation =
       dictation ??
-      new Dictation(() => {
-        const model = this.gateway()
-        return model ? voiceServices(model).transcriber : null
-      })
+      new Dictation(
+        () => {
+          const model = this.gateway()
+          return model ? voiceServices(model).transcriber : null
+        },
+        undefined,
+        dictationEars
+      )
     this.dictation.subscribe(() => this.changed())
   }
 
@@ -97,12 +102,18 @@ export class PushToTalk extends Observable {
     this.clearFade()
     this.words = ''
     // A call, or the message box's dictation, has the microphone; it would hear you twice.
-    if (this.inCall()) return this.show({ kind: 'problem', message: 'You’re in a call, so push to talk waits until it ends.' })
-    if ([...Dictation.active].some((other) => other !== this.dictation)) return this.show({ kind: 'problem', message: 'You’re dictating in a message box. Finish that first.' })
+    if (this.inCall()) return this.show({ kind: 'problem', message: 'You’re in a call. Try again after it.' })
+    if ([...Dictation.active].some((other) => other !== this.dictation)) return this.show({ kind: 'problem', message: 'Finish dictating in the message box first.' })
     const model = this.gateway()
     const chosen = model ? this.chosenRecipient(model) : ({ kind: 'noBots' } as const)
-    if (chosen.kind === 'missing') return this.show({ kind: 'problem', message: 'The Bot chosen for Push to Talk isn’t here any more. Choose another in Settings › General.' })
-    if (chosen.kind === 'noBots' || !model) return this.show({ kind: 'problem', message: 'There’s no Bot to talk to yet. Add one in Usual Bot first.' })
+    if (chosen.kind === 'missing') return this.show({ kind: 'problem', message: 'The Bot for Push to Talk is gone. Choose another in Settings › General.' })
+    if (chosen.kind === 'noBots' || !model) return this.show({ kind: 'problem', message: 'No Bot to talk to yet. Add one first.' })
+    const ears = this.dictation.ears
+    if (ears?.isUndecided) {
+      // The Mac's questions come up while the key is held; this hold sends nothing.
+      void ears.allow()
+      return this.show({ kind: 'problem', message: 'Allow the microphone, then hold the key again.' })
+    }
     const contact = chosen.contact
     this.recipient = contact
     this.recipientName = contact.name
@@ -140,7 +151,7 @@ export class PushToTalk extends Observable {
     this.phase = { kind: 'sending' }
     this.changed()
     const press = this.press
-    this.dictation.stop()
+    this.dictation.stop(true)
     void this.wordsIn(press).then(() => {
       if (this.press === press && this.phase.kind === 'sending') this.finish()
     })
@@ -168,7 +179,10 @@ export class PushToTalk extends Observable {
       const contact = contacts.find((candidate) => candidate.id === model.currentId(picked))
       return contact ? { kind: 'found', contact } : { kind: 'missing' }
     }
-    // The page's nearest thing to the Mac's Quick Message's last Bot: the chat you're looking at.
+    const last = this.settings.lastRecipient?.(model.id)
+    const quick = last ? contacts.find((candidate) => candidate.id === model.currentId(last)) : undefined
+    if (quick) return { kind: 'found', contact: quick }
+    // A page's nearest thing to Quick Message's last Bot: the chat you're looking at.
     const visible = model.visibleContactId ? contacts.find((candidate) => candidate.id === model.visibleContactId) : undefined
     const fallback = visible ?? contacts.find((candidate) => candidate.kind === 'agent') ?? contacts[0]
     return fallback ? { kind: 'found', contact: fallback } : { kind: 'noBots' }
@@ -183,7 +197,7 @@ export class PushToTalk extends Observable {
     const message = this.words.trim()
     const contact = this.recipient
     const model = this.gateway()
-    if (message === '' || !contact || !model) return this.show({ kind: 'problem', message: 'Nothing was heard, so nothing was sent.' })
+    if (message === '' || !contact || !model) return this.show({ kind: 'problem', message: 'Nothing heard, so nothing sent.' })
     const roomId = roomIdOf(contact.id)
     if (roomId === null) model.openThread(contact)
     const press = this.press
@@ -200,7 +214,7 @@ export class PushToTalk extends Observable {
 
   private ready(model: GatewayModel, contact: Contact): 'ready' | 'holds' | 'opening' {
     const roomId = roomIdOf(contact.id)
-    if (roomId !== null) return model.room(roomId)?.canSend ? 'ready' : 'opening'
+    if (roomId !== null) return model.room(contact.id)?.canSend ? 'ready' : 'opening'
     const thread = model.thread(contact)
     if (thread.canSend) return 'ready'
     // Offline, speech waits in the chat as a typed message does (`threadOutbox.ts`).
@@ -212,7 +226,7 @@ export class PushToTalk extends Observable {
     switch (this.ready(model, contact)) {
       case 'ready':
         if (roomId !== null) {
-          model.room(roomId)?.send(message)
+          model.room(contact.id)?.send(message)
         } else {
           const thread = model.thread(contact)
           const start = thread.state.items.length
@@ -222,9 +236,9 @@ export class PushToTalk extends Observable {
         return this.show({ kind: 'sent', note: `Sent to ${contact.name}` })
       case 'holds':
         model.thread(contact).send(message)
-        return this.show({ kind: 'sent', note: `You’re offline, so it waits in ${contact.name}’s chat and sends once Usual Bot reconnects.` })
+        return this.show({ kind: 'sent', note: `You’re offline. Queued in ${contact.name}’s chat.` })
       case 'opening':
-        return this.show({ kind: 'problem', message: `${contact.name}’s chat didn’t open in time, so this didn’t send.` })
+        return this.show({ kind: 'problem', message: `Not sent: ${contact.name}’s chat didn’t open in time.` })
     }
   }
 

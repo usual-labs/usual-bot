@@ -1,6 +1,6 @@
 /**
- * Port of UsualUI/Settings/ViewChoice.swift: Simple or Advanced, as two rows with a tick, in
- * Settings › General and in "You're in". One choice someone can make without knowing the parts.
+ * Simple or Advanced, as two rows with a tick, in Settings › General and in "You're in". One choice someone
+ * can make without knowing the parts.
  */
 import { Check } from 'lucide-react'
 import { useChatPreferences } from '@/features/settings/chatPreferences'

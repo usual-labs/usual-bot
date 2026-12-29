@@ -1,10 +1,8 @@
 /**
- * Port of HermesKit/Screen/RFBClient.swift's `ScreenSocket`: a gateway socket other than the
- * JSON-RPC one (a Bot's terminal, its screen, its browser feed, the speech streams). Browsers
- * can't open them on the gateway, so each goes through our server's relay,
- * `/api/gateways/:id/socket?path=<gateway path>&auth=ticket|none` (server/node.ts): `ticket` has
- * the server add a fresh single-use ws-ticket, `none` passes the query's own (a screen's
- * `display_ticket`).
+ * A gateway socket other than the JSON-RPC one (a Bot's terminal, its screen, its browser feed, the speech
+ * streams). Browsers can't open them on the gateway, so each goes through our server's relay,
+ * `/api/gateways/:id/socket?path=<gateway path>&auth=ticket|none` (server/node.ts): `ticket` has the server
+ * add a fresh single-use ws-ticket, `none` passes the query's own (a screen's `display_ticket`).
  */
 import { socketURL } from '@/api'
 

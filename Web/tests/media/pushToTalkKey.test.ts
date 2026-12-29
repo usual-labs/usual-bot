@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Port of UsualTests/PushToTalkKeyTests.swift: holding the key, a tap of it, and what cancels it. */
+/** Holding the key, a tap of it, and what cancels it. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HoldKey, holdKeyChoices, PushToTalkChoices } from '@/model/voice/pushToTalkKey'
 

@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Search/MessageSearch.swift: what a search looks for, a message that matches it
- * (`MessageHit`), and each chat's messages ready to search (`MessageIndex`).
+ * What a search looks for, a message that matches it (`MessageHit`), and each chat's messages ready to
+ * search (`MessageIndex`).
  */
 import { plainMessage } from '@/model/chat/attachment'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
@@ -38,7 +38,7 @@ export interface MessageHit {
   needle: string[]
 }
 
-/** Found by the gateway in history this browser hasn't loaded. */
+/** Found by the gateway in history this app hasn't loaded. */
 export function isEarlier(hit: MessageHit): boolean {
   return hit.itemId === null
 }
@@ -74,7 +74,7 @@ function foldCharacter(character: string): string {
   return folded
 }
 
-function foldMapped(text: string): Folded {
+export function foldMapped(text: string): Folded {
   let folded = ''
   const starts: number[] = []
   const ends: number[] = []

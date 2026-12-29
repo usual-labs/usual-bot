@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/AlwaysAllowList.swift and HermesKit/Stores/AppModel+Allowed.swift.
- *
  * One Bot's Always-allow rules: `command_allowlist` in its profile's `config.yaml`, where Hermes saves
  * an “Always allow” answer. Read and changed through the gateway's `/api/config` route, the one the
  * official app's settings use. Removing a rule takes it out of the file, and Hermes stops honouring it

@@ -1,0 +1,17 @@
+{
+  "defaults": {
+    "chatSnoozes-http://100.101.102.103:9119": "{\"returned\":{},\"until\":{\"default\":1135426807.2292929}}",
+    "gatewayAddress": "http://100.101.102.103:9119",
+    "gateways": "[{\"name\":\"Home\",\"notifies\":true,\"id\":\"made-up-home\",\"remembered\":{},\"address\":{\"baseURL\":\"http:\\/\\/100.101.102.103:9119\"}},{\"notifies\":false,\"address\":{\"baseURL\":\"https:\\/\\/hermes.example.com\"},\"cloud\":{\"home\":\"made-up-home\",\"account\":\"account-1\",\"machine\":\"machine-1\"},\"remembered\":{\"selectedContact\":\"scout\"},\"id\":\"made-up-cloud\"}]",
+    "appearance": "dark",
+    "advancedView": true,
+    "selectedContact": "default"
+  },
+  "drafts": {
+    "2df0220b855ac409484c1cf2.json": "{\"outbox\":{\"default\":[{\"isHeld\":false,\"id\":\"out-1\",\"outbox\":\"waiting\",\"text\":\"Written on the train\"},{\"isHeld\":false,\"id\":\"out-2\",\"failure\":\"The gateway didn’t take it.\",\"outbox\":\"failed\",\"text\":\"With a picture\",\"uploaded\":[{\"kind\":\"image\",\"path\":\"\\/home\\/h\\/.hermes\\/images\\/plan.png\"}]},{\"isHeld\":false,\"id\":\"out-3\",\"outbox\":\"sending\",\"text\":\"On its way\"}]},\"pins\":{\"default\":[{\"rowID\":40,\"author\":\"Juno\",\"excerpt\":\"The launch is on 3 March.\",\"date\":802949400,\"key\":\"thelaunchison3march\"}]},\"quotes\":{\"default\":[{\"excerpt\":\"Which day suits you?\",\"mention\":\"@Juno\",\"lines\":[\"Which day suits you?\"],\"author\":\"Juno\",\"note\":\"Thursday\"}]},\"texts\":{\"default\":\"Not finished yet\",\"room:planning\":\"Two lines\\nof a draft\"}}"
+  },
+  "signIns": {
+    "http://100.101.102.103:9119": "{\"userID\":\"made-up-user\",\"refreshToken\":\"made-up-refresh\",\"expiresAt\":802949400,\"provider\":\"basic\",\"accessToken\":\"made-up-access\"}",
+    "https://hermes.example.com": "{\"userID\":\"made-up-user\",\"refreshToken\":\"made-up-refresh-2\",\"expiresAt\":802949400,\"provider\":\"basic\",\"accessToken\":\"made-up-access\"}"
+  }
+}

@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Terminal/TerminalDrawer.swift and TerminalShellView.swift.
- *
  * The terminal drawer along the bottom of a chat: the Bot's shell, and the commands it ran. Its
  * height and tab are kept for every Bot. xterm.js draws the shell (the Mac draws its own
  * `TerminalScreen`); the shell is told the drawer's size in characters, so it wraps where the
@@ -86,7 +84,7 @@ export function BotTerminal(props: { gatewayId: string; contactId: string; onClo
             onClick={() => {
               void navigator.clipboard.writeText(stripEscapes(terminal.text)).then(
                 () => toast('Copied the shell’s output'),
-                () => toast.error('The browser didn’t allow copying. Select the text and copy it instead.')
+                () => toast.error('Couldn’t copy it. Select the text and copy it instead.')
               )
             }}
           >
@@ -108,14 +106,14 @@ export function BotTerminal(props: { gatewayId: string; contactId: string; onClo
 
 function Shell({ terminal, botName, isOnline }: { terminal: TerminalModel; botName: string; isOnline: boolean }) {
   const { availability, connection } = terminal
-  if (!isOnline && connection.kind !== 'live') return <Note text="You’re offline. The shell opens when the gateway is back." />
+  if (!isOnline && connection.kind !== 'live') return <Note text="Offline. The shell opens when the gateway is back." />
   switch (availability.kind) {
     case 'unknown':
       return <Spinner />
     case 'noPlugin':
-      return <Note text="Your gateway’s usual-bot plugin has no shell yet." detail="Update it from Plugins, the puzzle piece in the sidebar, then restart the gateway." />
+      return <Note text="The usual-bot plugin needs an update for a shell." detail="Update it in Plugins, the puzzle piece in the sidebar, then restart the gateway." />
     case 'sandboxed':
-      return <Note text={`${botName} runs its commands in ${availability.backend}, not on the gateway’s computer, so there’s no shell to open here.`} detail={`${botName}’s Commands shows what it ran.`} />
+      return <Note text={`${botName} runs commands in ${availability.backend}, so there’s no shell here.`} detail={`${botName}’s Commands shows what it ran.`} />
   }
   switch (connection.kind) {
     case 'idle':

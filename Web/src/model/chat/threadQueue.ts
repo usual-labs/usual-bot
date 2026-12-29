@@ -1,5 +1,5 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Queue.swift. A mixin of `ChatThread`.
+ * A mixin of `ChatThread`.
  *
  * The queue is the gateway's own (Hermes keeps one per chat and the official app shows the same
  * one), so a queued message goes out even with this page closed. Everything you can do to a queued
@@ -10,6 +10,7 @@ import { field, rows, str, uuid } from '@/gateway/json'
 import type { Attachment, AttachmentRef } from '@/model/chat/attachment'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { hiddenKind } from '@/model/chat/gatewayTurn'
+import { type LostTurn, parseLostTurn } from '@/model/chat/lostTurn'
 import {
   canEditQueued,
   isSendingQueued,
@@ -27,7 +28,7 @@ export class ThreadQueue {
     return thread.canSend && thread.state.isRunning
   }
 
-  /** Whether any queued message is held in this browser. */
+  /** Whether any queued message is held in this app. */
   get holdsQueue(): boolean {
     return (this as unknown as ChatThread).queue.some((item) => item.isHeld)
   }
@@ -38,6 +39,7 @@ export class ThreadQueue {
   enqueue(this: ChatThread, raw: string) {
     const text = raw.trim()
     if (!this.canQueue || text === '' || text.startsWith('/')) return this.send(text)
+    this.noteSent()
     this.enqueueItem(queuedMessage(uuid(), text))
   }
 
@@ -67,6 +69,7 @@ export class ThreadQueue {
       const sessionId = this.sessionId
       const link = this.context.link()
       if (sessionId === null || !link) return
+      this.noteSent()
       this.state.sendLocally(queuedShown(item))
       this.update()
       await this.submit(item.text, sessionId, link, queuedSubmitParams(item))
@@ -149,13 +152,13 @@ export class ThreadQueue {
         return error
       }
       this.queue = this.queue.map((queued) => (queued.id === item.id ? { ...queued, isHeld: true, admissionId: undefined } : queued))
-      this.notice(`Couldn’t queue your message, so it’s held here: ${describeError(error)}`)
+      this.notice(`The gateway couldn’t queue it, so it’s queued here: ${describeError(error)}`)
       return error
     }
   }
 
   /**
-   * Takes a message out of the queue: off the gateway with `prompt.cancel`, or out of this browser
+   * Takes a message out of the queue: off the gateway with `prompt.cancel`, or out of this app
    * when it's held. `false` when it's still there or had already started. The gateway stops a
    * started one in the same call, so the message then shows as sent, with a notice unless `quiet`.
    */
@@ -217,7 +220,14 @@ export class ThreadQueue {
     const runningField = field(info, 'running')
     const running = typeof runningField === 'boolean' ? runningField : this.state.isRunning
     const waiting: QueuedMessage[] = []
+    const lost: LostTurn[] = []
     for (const row of pending) {
+      // Lost in a restart, whoever sent it: it holds up everything behind it.
+      if (field(row, 'status') === 'unknown') {
+        const turn = parseLostTurn(row)
+        if (turn) lost.push(turn)
+        continue
+      }
       // A message being steered into the reply is listed as started; it isn't a turn.
       const id = str(field(row, 'input_id'))
       const text = str(field(row, 'text'))
@@ -229,13 +239,14 @@ export class ThreadQueue {
         // routine's result), and only behind a reply. Anything sent to an idle chat is listed as
         // queued for a moment before it starts.
         if (!mine && !(running && rows(field(row, 'controls')).length > 0)) continue
-        // Yours keeps what only this browser knows: the text without file lines, the files.
+        // Yours keeps what only this app knows: the text without file lines, the files.
         waiting.push({ ...(mine ?? queuedMessage(id, text)), isHeld: false, outbox: undefined, failure: undefined, admissionId: str(field(row, 'admission_id')) })
       } else if (status === 'started' && mine) {
         if (attaching) this.queue = this.queue.filter((item) => item.id !== id)
         else this.began(id)
       }
     }
+    this.lostTurns = lost.filter((turn) => !this.discarding.has(turn.id))
     // Held ones first: they're older. One not listed any more has gone out or been taken back,
     // unless the gateway hasn't answered for it yet.
     const listed = new Set(waiting.map((item) => item.id))

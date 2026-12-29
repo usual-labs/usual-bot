@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Setup/ModelSetup+Changes.swift: signing in to providers and saving keys. Hermes
- * runs each sign-in: it hands back the provider's page (and a code to enter there, for most), keeps
- * the token when you're done, and answers a long poll as soon as the sign-in settles
- * (`/api/providers/oauth/{id}/poll/{session}?wait=`).
+ * Signing in to providers and saving keys. Hermes runs each sign-in: it hands back the provider's page (and
+ * a code to enter there, for most), keeps the token when you're done, and answers a long poll as soon as
+ * the sign-in settles (`/api/providers/oauth/{id}/poll/{session}?wait=`).
  *
  * On the web the provider's page opens in a new tab while this page waits. A `pkce` sign-in
  * returns to a loopback listener on the Hermes machine, so from another device you paste the code

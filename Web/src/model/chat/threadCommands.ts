@@ -1,8 +1,4 @@
-/**
- * Port of HermesKit/Chat/ChatThread+Commands.swift (running), ChatModel.swift's actions,
- * ChatThread+Usage.swift, BotDeliveries.swift's loading and ChatThread+Widgets.swift. A mixin of
- * `ChatThread`.
- */
+/** A mixin of `ChatThread`. */
 import { GatewayRPCError } from '@/gateway/channel'
 import { describeError } from '@/gateway/errors'
 import { at, field, int, nonBlank, str, uuid } from '@/gateway/json'
@@ -132,7 +128,7 @@ export class ThreadCommands {
     }
   }
 
-  // MARK: - Model and thinking (ChatModel.swift)
+  // MARK: - Model and thinking
 
   /** Loads the models this chat can switch to. Keeps the old list if the gateway can't answer. */
   async loadModels(this: ChatThread) {
@@ -272,7 +268,7 @@ export class ThreadCommands {
     }
   }
 
-  // MARK: - Usage (ChatThread+Usage.swift)
+  // MARK: - Usage
 
   /** Asks the gateway how full this chat's context is. Keeps what's known if it can't answer. */
   async loadUsage(this: ChatThread) {
@@ -309,28 +305,28 @@ export class ThreadCommands {
       const summary = field(result, 'summary')
       if (summary !== undefined) {
         // The canonical protocol's receipt: a summary in words rather than token counts.
-        if (field(summary, 'noop') === true) this.state.addNotice('There was nothing to compress yet.')
-        else if (field(summary, 'aborted') === true) this.state.addNotice('Couldn’t compress: no summary could be written, so nothing changed.')
-        else this.state.addNotice(nonBlank(str(field(summary, 'headline'))) ?? 'Compressed the conversation.')
+        if (field(summary, 'noop') === true) this.state.addNotice('There was nothing to summarise yet.')
+        else if (field(summary, 'aborted') === true) this.state.addNotice('Couldn’t summarise the chat. Nothing changed.')
+        else this.state.addNotice(nonBlank(str(field(summary, 'headline'))) ?? 'Summarised the chat.')
         await this.loadUsage()
         return
       }
       if (str(field(result, 'status')) !== 'compressed' || (int(field(result, 'removed')) ?? 0) <= 0) {
-        this.state.addNotice('There was nothing to compress yet.')
+        this.state.addNotice('There was nothing to summarise yet.')
         return
       }
       const before = int(field(result, 'before_tokens')) ?? 0
       const after = int(field(result, 'after_tokens')) ?? 0
-      this.state.addNotice(`Compressed the conversation from about ${tokens(before)} to ${tokens(after)} tokens.`)
+      this.state.addNotice(`Summarised the chat from about ${tokens(before)} to ${tokens(after)} tokens.`)
     } catch (error) {
-      this.state.addNotice(`Couldn’t compress: ${describeError(error)}`)
+      this.state.addNotice(`Couldn’t summarise: ${describeError(error)}`)
     } finally {
       this.isCompressing = false
       this.update()
     }
   }
 
-  // MARK: - Bots talking (BotDeliveries.swift)
+  // MARK: - Bots talking
 
   /**
    * Asks Hermes which of this Bot's messages to other Bots are still unanswered. A gateway without
@@ -348,7 +344,7 @@ export class ThreadCommands {
     this.update()
   }
 
-  // MARK: - Widgets (ChatThread+Widgets.swift)
+  // MARK: - Widgets
 
   /**
    * Sends a widget's prompt (`window.hermes.send`) as a hidden turn, as Hermes's desktop app does.

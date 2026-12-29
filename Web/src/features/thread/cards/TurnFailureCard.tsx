@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Thread/TurnFailureCard.swift: a turn that ended without a whole reply
- * (`TurnFailure`). What happened in plain words, Hermes's own words under it, one button, and the
- * error code to copy. It stands where the turn's notice is, until something follows it; ✕ leaves the
- * notice. A reply you stopped keeps its "Stopped" line, with Carry On.
+ * A turn that ended without a whole reply (`TurnFailure`). What happened in plain words, Hermes's own words
+ * under it, one button, and the error code to copy. It stands where the turn's notice is, until something
+ * follows it; ✕ leaves the notice. A reply you stopped keeps its "Stopped" line, with Carry On.
  *
  * Set Up Model and Sign In Again open the Model page over the chat where Hermes has its routes, as
  * Update Key does for the main Bot; otherwise Sign In Again and Update Key open Hermes's own settings
@@ -10,9 +9,8 @@
  */
 import { Clock, CreditCard, Cpu, TextQuote, TriangleAlert, UserX, X, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { ModelList, useModelPicking } from '@/features/composer/ModelPicker'
+import { ModelListPopover } from '@/features/composer/ModelListPopover'
 import { ModelSetupSheet } from '@/features/setup/ModelSettings'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Contact } from '@/model/contact'
@@ -23,6 +21,7 @@ import { type FailureAction, failureAction, failureErrorCode, failureHint, failu
 import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
 import { CardButton, CardSurface } from '@/features/thread/cards/Card'
 import { NoticeLine } from '@/features/thread/FoldedLines'
+import { newTab } from '@/lib/desktop'
 
 const symbols: Record<TurnFailure['reason']['kind'], LucideIcon> = {
   signIn: UserX,
@@ -41,7 +40,7 @@ export function TurnFailureCard({ gateway, thread, failure, contact }: { gateway
   useModel(setup)
   const agentName = contact.name
   const carryOn = (prominent: boolean) => (
-    <CardButton prominent={prominent} disabled={!thread.canSend || thread.state.isRunning} onClick={() => thread.carryOn()} aria-description={`Asks ${agentName} to go on from where the reply stopped`}>
+    <CardButton prominent={prominent} disabled={!thread.canSend || thread.state.isRunning} onClick={() => thread.carryOn()} aria-description={`${agentName} picks up where it stopped`}>
       Carry On
     </CardButton>
   )
@@ -165,13 +164,13 @@ function ActionButton({ thread, action, contact, page, models, online, carryOn, 
     case 'updateKey':
       if (page === null) return tryAgain
       return (
-        <CardButton prominent disabled={disabled} onClick={() => window.open(page, '_blank', 'noopener,noreferrer')} aria-description="Opens Hermes’s settings on your gateway in a new tab">
+        <CardButton prominent disabled={disabled} onClick={() => window.open(page, '_blank', 'noopener,noreferrer')} aria-description={`Opens Hermes’s settings on your gateway ${newTab}`}>
           {action.kind === 'signInAgain' ? 'Sign In Again' : 'Update Key'}
         </CardButton>
       )
     case 'openBilling':
       return (
-        <CardButton prominent onClick={() => window.open(action.url, '_blank', 'noopener,noreferrer')} aria-description="Opens the provider’s billing page in a new tab">
+        <CardButton prominent onClick={() => window.open(action.url, '_blank', 'noopener,noreferrer')} aria-description={`Opens the provider’s billing page ${newTab}`}>
           Add Credit
         </CardButton>
       )
@@ -193,26 +192,11 @@ function ActionButton({ thread, action, contact, page, models, online, carryOn, 
 
 function SwitchModel({ thread, contact, disabled }: { thread: ChatThread; contact: Contact; disabled: boolean }) {
   const [open, setOpen] = useState(false)
-  const picking = useModelPicking(thread)
   return (
-    <>
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next)
-          if (next) void thread.loadModels()
-        }}
-      >
-        <PopoverTrigger asChild>
-          <CardButton prominent disabled={disabled || thread.model === null}>
-            Switch Model
-          </CardButton>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-[300px] overflow-hidden bg-floating p-0 shadow-float">
-          <ModelList thread={thread} agentName={contact.name} agentDefault={contact.details} picking={picking} dismiss={() => setOpen(false)} phone={false} />
-        </PopoverContent>
-      </Popover>
-      {picking.alerts}
-    </>
+    <ModelListPopover thread={thread} contact={contact} open={open} onOpenChange={setOpen}>
+      <CardButton prominent disabled={disabled || thread.model === null} onClick={() => setOpen(true)}>
+        Switch Model
+      </CardButton>
+    </ModelListPopover>
   )
 }

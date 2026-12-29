@@ -1,7 +1,6 @@
 /**
- * Port of the voice half of UsualUI's environment (`\.transcriber`, `\.speaker`, `\.voiceLive`,
- * set from the gateway in use): a gateway's speech-to-text, text-to-speech and GPT-Live, made once
- * per gateway model and asked for by dictation, calls and Settings › Voice.
+ * A gateway's speech-to-text, text-to-speech and GPT-Live, made once per gateway model and asked for by
+ * dictation, calls and Settings › Voice.
  */
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { openBrowserSocket, type SocketFactory } from '@/model/screen/socket'

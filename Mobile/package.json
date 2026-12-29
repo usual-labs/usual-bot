@@ -1,0 +1,76 @@
+{
+  "name": "usual-bot-mobile",
+  "description": "Usual Bot for iPhone, in React Native.",
+  "private": true,
+  "version": "0.0.0",
+  "main": "index.ts",
+  "packageManager": "pnpm@8.14.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "expo start --dev-client",
+    "ios": "expo run:ios",
+    "licences": "node scripts/licences.mjs",
+    "publish-update": "node scripts/pages.mjs --publishing && node scripts/publish.mjs",
+    "postinstall": "node scripts/pages.mjs && node scripts/tailscale.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "jest --forceExit",
+    "check": "pnpm typecheck && pnpm test"
+  },
+  "dependencies": {
+    "@legendapp/list": "3.10.0",
+    "@novnc/novnc": "1.7.0",
+    "@react-native-community/slider": "5.2.3",
+    "@react-navigation/native": "7.5.1",
+    "@react-navigation/native-stack": "7.21.0",
+    "expo": "~58.1.5",
+    "expo-audio": "~58.0.12",
+    "expo-clipboard": "~58.0.4",
+    "expo-crypto": "~58.0.9",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.18",
+    "expo-font": "~58.0.12",
+    "expo-glass-effect": "~58.0.6",
+    "expo-haptics": "~58.0.8",
+    "expo-image": "~58.0.19",
+    "expo-image-manipulator": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
+    "expo-network": "~58.0.6",
+    "expo-secure-store": "~58.0.4",
+    "expo-speech": "~58.0.4",
+    "expo-updates": "~58.0.25",
+    "expo-video": "~58.0.14",
+    "expo-web-browser": "~58.1.0",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-enriched-markdown": "1.2.0",
+    "react-native-gesture-handler": "~3.3.0",
+    "react-native-keyboard-controller": "1.22.7",
+    "react-native-reanimated": "4.7.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-webview": "14.0.1",
+    "react-native-worklets": "0.13.3"
+  },
+  "devDependencies": {
+    "@babel/plugin-transform-dynamic-import": "7",
+    "@babel/plugin-transform-typescript": "7.29.20",
+    "@testing-library/react-native": "14.1.1",
+    "@types/jest": "30.0.0",
+    "@types/react": "~19.3.0",
+    "esbuild": "^0.28.2",
+    "jest": "30",
+    "jest-expo": "58.0.18",
+    "test-renderer": "1",
+    "typescript": "~6.0.3"
+  },
+  "pnpm": {
+    "overrides": {
+      "glob@>=9 <14.0.6": "^14.0.6",
+      "minimatch@>=7 <11.0.8": "^11.0.8",
+      "node-forge@<1.5.0": "^1.5.0",
+      "parse5@>=7 <8.1.1": "^8.1.1"
+    }
+  }
+}

@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Roster/BotName.swift.
- *
  * The name you give a new Bot, and the Hermes profile name made from it. Hermes takes only
  * `^[a-z0-9][a-z0-9_-]{0,63}$` (`hermes_constants.PROFILE_ID_RE`), so, as in the official app,
  * "Throwaway Test" becomes `throwaway-test` and the name you typed is kept as the Bot's title.

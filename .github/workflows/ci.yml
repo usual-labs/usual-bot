@@ -1,36 +1,28 @@
 name: CI
 
-# Lints, tests and builds the app for macOS and the iOS Simulator in one macOS job, runs the checks
-# that need no Xcode in one Linux job, and the web client and its Docker image in another. The macOS job runs only on pushes to main, after the
-# merge, never on a pull request: macOS runners are scarce and sometimes never start, and the owner
-# chose merging fast over testing first (docs/guides/releasing.md, "Merging"). A red main is fixed
-# or reverted after the fact. The checks and web jobs run on pull requests and on main. A change to
-# documentation alone skips both; a change to documentation and Web/ alone skips the macOS job, and
-# one that touches nothing the web job reads skips the web job. On main "the change" is everything
-# since the last commit whose CI run finished, so a run that waited behind another covers the
-# commits whose runs were replaced. The `build` job at the end is the
-# required status check on main: it passes when every job passed, or was skipped for the event or
-# what changed. Add a job to its `needs` rather than to the ruleset.
+# Every check that needs no Mac, on Linux, each a job of its own so they run at once. A pull request runs only
+# the ones its files could break (scripts/ci-jobs.mjs); a commit on main runs them all. What each runs is a part
+# of scripts/check.sh, so it's the same on your Mac. The apps' Swift is checked after the merge
+# (native.yml): GitHub's Macs are scarce and sometimes never start.
 #
-# The macOS job builds with the Xcode in .xcode-version, which scripts/check.sh selects. Change the
-# runner image here when that Xcode moves to another one.
+# `build`, at the end, is the required status check on main: it passes when every job this change needs
+# passed. A new job goes in scripts/ci-jobs.mjs and in `needs` there, not in the ruleset.
 
 on:
   push:
     branches: [main]
   pull_request:
 
-# Reading the code, and the list of earlier CI runs, is all CI needs.
 permissions:
   contents: read # check out the source
-  actions: read # find the last finished run on main (the changes job)
 
-# A new push to a pull request cancels its older run still going. A run on main is never cancelled:
-# it finishes, the next push waits behind it, and a newer push replaces the one waiting, so main is
-# at most one run behind and every run on main ends green or red.
+# A new push to a pull request stops its older run. Every commit on main has its own.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: 0 # pnpm, at the version each package.json names
 
 jobs:
   changes:
@@ -38,192 +30,203 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      app: ${{ steps.diff.outputs.app }}
-      mac: ${{ steps.diff.outputs.mac }}
-      web: ${{ steps.diff.outputs.web }}
+      jobs: ${{ steps.jobs.outputs.jobs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: 2 # a pull request's merge commit, and the main it goes into
 
-      - name: Documentation only?
-        id: diff
+      - id: jobs
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.sha }}
           EVENT: ${{ github.event_name }}
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
         run: |
-          # On main, diff from the last commit whose CI run finished (passed or failed), not only
-          # from the push before: runs replaced while waiting never ran, so their changes count
-          # here. Cancelled runs don't count. If none is found, both jobs run.
-          if [ "$EVENT" = push ]; then
-            last=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=50" \
-              --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].head_sha // empty' \
-              2>/dev/null || true)
-            if [ -n "$last" ] && git cat-file -e "$last^{commit}" 2>/dev/null; then
-              echo "Last finished run on main: $last."
-              BASE=$last
-            else
-              echo "No finished run on main found; running both jobs."
-              BASE=none
-            fi
+          set -o pipefail
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only --no-renames HEAD^1 HEAD | tee /dev/stderr | node scripts/ci-jobs.mjs > "$RUNNER_TEMP/jobs"
+          else
+            node scripts/ci-jobs.mjs --all > "$RUNNER_TEMP/jobs"
           fi
+          echo "jobs=$(cat "$RUNNER_TEMP/jobs")" | tee -a "$GITHUB_OUTPUT"
 
-          # The macOS job runs unless every changed file is documentation or the web client's, and
-          # the web job only when a changed file is one it reads: Web/, the image's .dockerignore,
-          # this workflow, scripts/check.sh and the release scripts' tests it runs (scripts/*.mjs),
-          # the app's version (Config/Shared.xcconfig: vite.config.ts, server/config.ts), the
-          # artwork the page and image use (UsualUI's Resources), the recorded gateway frames its
-          # tests replay (HermesKit's Fixtures), and the plugin whose tests it runs. Add a path here
-          # when Web/ starts reading another file outside it. When the diff can't be worked out (a
-          # new branch, a rewritten base), both run.
-          app=true
-          web=true
-          if files=$(git diff --name-only "$BASE...$HEAD" 2>/dev/null) && [ -n "$files" ]; then
-            printf '%s\n' "$files"
-            code=$(printf '%s\n' "$files" \
-              | grep -Ev '^docs/|\.md$|^\.github/(ISSUE_TEMPLATE|triage)/|^\.github/CODEOWNERS$|^LICENSE' \
-              || true)
-            read_by_web=$(printf '%s\n' "$code" \
-              | grep -E '^Web/|^\.dockerignore$|^\.github/workflows/ci\.yml$|^scripts/(check|low-priority)\.sh$|^scripts/[^/]*\.mjs$|^Config/Shared\.xcconfig$|^Packages/UsualUI/Sources/UsualUI/Resources/|^Packages/HermesKit/Tests/HermesKitTests/Fixtures/|^Integrations/usual-bot/' \
-              || true)
-            [ -n "$read_by_web" ] || web=false
-            apple=$(printf '%s\n' "$code" | grep -Ev '^Web/|^\.dockerignore$' || true)
-            [ -n "$apple" ] || app=false
-          fi
-          # The macOS job runs on pushes to main only, when the app changed.
-          mac=$app
-          [ "$EVENT" = push ] || mac=false
-          echo "The app changed: $app. Run the macOS job: $mac. Run the web job: $web."
-          echo "app=$app" >> "$GITHUB_OUTPUT"
-          echo "mac=$mac" >> "$GITHUB_OUTPUT"
-          echo "web=$web" >> "$GITHUB_OUTPUT"
-
-  # The checks that need no Xcode (`scripts/check.sh plain`), on Linux, on pull requests as well as
-  # main, so a lint line no longer waits for the macOS job after the merge. The macOS job runs them
-  # again with formatting and the shortcut check, which need Swift.
-  checks:
-    name: Checks without Xcode
+  types:
+    name: Types and lint
     needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'types')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Tests' waits, tint, ellipses, release and script tests
-        run: scripts/check.sh plain
-
-  app:
-    name: Lint, test and build
-    needs: changes
-    if: needs.changes.outputs.mac == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Lint, checks and both test suites
-        run: scripts/check.sh apple
-
-      - name: Trackpad event tests, one process each
-        run: scripts/check.sh events
-
-      - name: Build macOS
-        run: scripts/check.sh macos
-
-      - name: Build iOS Simulator
-        run: scripts/check.sh ios
-
-  web:
-    name: Web client and image
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      # Only GitHub's own actions are allowed here, so pnpm comes from Node's corepack, at the
-      # version Web/package.json names.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - run: corepack enable && scripts/check.sh types
 
-      - name: pnpm, packages and the browser for the browser tests
-        working-directory: Web
+  tests:
+    name: Tests, part ${{ matrix.part }}
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'tests')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/2, 2/2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: corepack enable && scripts/check.sh tests "--shard=$PART"
         env:
-          COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
-        run: |
-          corepack enable
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
+          PART: ${{ matrix.part }}
 
-      - name: Types, lint, tests, build and browser tests
-        run: scripts/check.sh web
+  phone:
+    name: iPhone tests, part ${{ matrix.part }}
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'phone')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/2, 2/2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: corepack enable && scripts/check.sh phone "--shard=$PART"
+        env:
+          PART: ${{ matrix.part }}
 
-      # A failed browser test keeps its trace (Web/playwright.config.ts): download it and open it
-      # with `pnpm exec playwright show-trace`. The tests run in demo mode, so it holds no real chats.
-      - name: Keep failed browser tests' traces
+  screens:
+    name: Screen tests, part ${{ matrix.part }}
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'screens')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/3, 2/3, 3/3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Its libraries are on the runner already, for the Chrome that's there.
+      - name: The browser
+        working-directory: Web
+        run: corepack enable && pnpm install --frozen-lockfile && pnpm exec playwright install --only-shell chromium
+      - run: scripts/check.sh screens "--shard=$PART"
+        env:
+          PART: ${{ matrix.part }}
+      # Open one with `pnpm exec playwright show-trace`. The tests use the demo, so it holds no real chats.
+      - name: Keep failed tests' traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-test-traces
+          name: screen-test-traces-${{ strategy.job-index }}
           path: Web/test-results/
           retention-days: 14
           if-no-files-found: ignore
 
-      - name: Docker image
-        run: scripts/check.sh image
-
-      # The plugin's Web Push tests need cryptography, which Hermes has and the macOS job's Python
-      # doesn't, so the plugin's tests run here as well, with it.
-      - name: Plugin tests with cryptography
+  rest:
+    name: Mac app, plugin and services
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'rest')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # Hermes has cryptography, which the plugin seals notifications with. Without it those tests skip.
+      - name: What the plugin's tests need
         run: |
           python3 -m venv "$RUNNER_TEMP/plugin"
-          "$RUNNER_TEMP/plugin/bin/pip" install --require-hashes --only-binary :all: \
+          "$RUNNER_TEMP/plugin/bin/pip" install --quiet --require-hashes --only-binary :all: \
             -r Integrations/usual-bot/tests/requirements.txt
-          "$RUNNER_TEMP/plugin/bin/python" -m unittest discover -s Integrations/usual-bot/tests
+          echo "$RUNNER_TEMP/plugin/bin" >> "$GITHUB_PATH"
+      - run: corepack enable && scripts/check.sh rest
+
+  # Whether iPhones need a new TestFlight build before they get this. It fails nothing: it labels.
+  install:
+    name: Needs a new iPhone install?
+    needs: changes
+    if: github.event_name == 'pull_request' && contains(fromJSON(needs.changes.outputs.jobs), 'install')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      needed: ${{ steps.compare.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - id: compare
+        run: |
+          set -o pipefail
+          corepack enable
+          (cd Mobile && pnpm install --frozen-lockfile)
+          node Mobile/scripts/new-install.mjs HEAD^1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Apart from the job above, which runs the pull request's code: this one may change the pull request. A fork's
+  # can't be labelled; its answer is in the run's summary.
+  label:
+    name: Label
+    needs: [changes, install]
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' && needs.changes.result == 'success' && needs.install.result != 'failure' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (needs.install.outputs.needed == 'true') != contains(github.event.pull_request.labels.*.name, 'new iPhone install')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write # add or remove the label
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels
+          NEEDED: ${{ needs.install.outputs.needed }}
+        run: |
+          if [ "$NEEDED" = true ]; then
+            gh api --silent "$LABELS" -f 'labels[]=new iPhone install'
+          else
+            gh api --silent --method DELETE "$LABELS/new%20iPhone%20install"
+          fi
 
   build:
     # The name is the required status check on main.
     name: build
-    needs: [changes, checks, app, web]
+    needs: [changes, types, tests, phone, screens, rest, install]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Every job passed
+      - name: Every job this change needs passed
         env:
-          MAC: ${{ needs.changes.outputs.mac }}
-          WEB: ${{ needs.changes.outputs.web }}
-          APP: ${{ needs.changes.outputs.app }}
-          CHANGES: ${{ needs.changes.result }}
-          CHECKS_JOB: ${{ needs.checks.result }}
-          APP_JOB: ${{ needs.app.result }}
-          WEB_JOB: ${{ needs.web.result }}
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
         run: |
-          echo "What changed: $CHANGES. Checks without Xcode: $CHECKS_JOB. Lint, test and build: $APP_JOB." \
-            "Web client and image: $WEB_JOB."
-          [ "$CHANGES" = success ] || exit 1
-          # The checks without Xcode run on every event when the app changed.
-          expected=success
-          [ "$APP" = true ] || expected=skipped
-          [ "$CHECKS_JOB" = "$expected" ] || exit 1
-          expected=success
-          # The macOS job runs on main when the app changed, and is skipped otherwise.
-          [ "$MAC" = true ] || expected=skipped
-          [ "$APP_JOB" = "$expected" ] || exit 1
-          # The web job runs on every event when what it reads changed, and is skipped otherwise.
-          expected=success
-          [ "$WEB" = true ] || expected=skipped
-          [ "$WEB_JOB" = "$expected" ]
+          jq --null-input --exit-status --argjson needs "$NEEDS" --arg event "$EVENT" '
+            ($needs.changes.outputs.jobs | fromjson) as $wanted
+            | [$needs | del(.changes) | to_entries[]
+                | (if (.key | IN($wanted[])) and (.key != "install" or $event == "pull_request") then "success" else "skipped" end) as $should
+                | select(.value.result != $should) | "\(.key): \(.value.result), not \($should)"]
+            | if . == [] then true else (join("\n") | halt_error(1)) end'

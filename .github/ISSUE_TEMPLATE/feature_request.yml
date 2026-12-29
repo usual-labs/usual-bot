@@ -5,15 +5,15 @@ body:
   - type: markdown
     attributes:
       value: |
-        Usual Bot aims to stay a small, focused messenger for Hermes agents. Settings, skill setup
-        and gateway administration stay in the official Hermes app. Ideas that make talking to your
-        agents better are very welcome.
+        Usual Bot is a messenger for your Hermes Bots that also gets Hermes working. It has screens for the setup
+        most people need, and asks your main Bot to do the rest in its chat, so a screen for another Hermes
+        setting is unlikely. Ideas that make talking to your Bots better are very welcome.
   - type: textarea
     id: problem
     attributes:
       label: What are you trying to do?
       description: The situation and what gets in your way today.
-      placeholder: When an agent finishes a long task while I'm in another chat, I don't notice until I look.
+      placeholder: When a Bot finishes a long task while I'm in another chat, I don't notice until I look.
     validations:
       required: true
   - type: textarea

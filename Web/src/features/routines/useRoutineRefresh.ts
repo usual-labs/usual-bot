@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/RoutinesView.swift's `RoutineRefresh`: keeps routine lists fresh while a
- * page shows them. Next-run times move on, and jobs change from chat or another device: every 30
- * seconds, and every 5 while a run is going, to see it end.
+ * Keeps routine lists fresh while a page shows them. Next-run times move on, and jobs change from chat or
+ * another device: every 30 seconds, and every 5 while a run is going, to see it end.
  */
 import { useEffect } from 'react'
 import type { RoutineList } from '@/model/routines/RoutineList'

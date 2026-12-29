@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Profile/RoutineEditor.swift: New Routine, or Edit for an existing one: a name,
- * what to do, when, and where results go. The gateway checks the schedule; when it can't read one,
- * its own explanation shows here.
+ * New Routine, or Edit for an existing one: a name, what to do, when, and where results go. The gateway
+ * checks the schedule; when it can't read one, its own explanation shows here.
  */
 import { useEffect, useId, useState } from 'react'
 import { Input } from '@/components/ui/input'
@@ -87,7 +86,7 @@ export function RoutineEditor({
       </SheetSection>
       <SheetSection title={<label htmlFor={ids.prompt}>What to do</label>}>
         {scriptOnly ? (
-          <p className="text-[13.5px] text-secondary-ink">This routine runs a script or skills set up in Hermes. Change those in Hermes.</p>
+          <p className="text-[13.5px] text-secondary-ink">Runs a script or skills set up in Hermes. Change them there.</p>
         ) : (
           // Return starts a new line here; the form's Create or Save is a click or ⌘Return away.
           <Textarea
@@ -95,7 +94,7 @@ export function RoutineEditor({
             value={draft.prompt}
             rows={5}
             className="min-h-28 text-[14px]"
-            placeholder={`Say it as you would to ${agentName}, like “Check our dependencies for updates”.`}
+            placeholder={`Like “Check our dependencies for updates”`}
             onChange={(event) => setDraft({ ...draft, prompt: event.target.value })}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -181,7 +180,7 @@ export function RoutineEditor({
             </p>
           </>
         ) : (
-          // An existing routine keeps its clock; a new one keeps this browser's.
+          // An existing routine keeps its clock; a new one keeps this app's.
           <p className="text-[12.5px] text-secondary-ink">{plainWords(schedule, undefined, routine ? otherClock(routine) : null)}</p>
         )}
       </SheetSection>

@@ -1,4 +1,4 @@
-// Port of DetectedTextTests.swift's `marksEveryPlaceButCodeAndLinks`, on the hast a reply's Markdown becomes.
+// Marks every place but code and links, on the hast a reply's Markdown becomes.
 import { describe, expect, it } from 'vitest'
 import { rehypeDetected } from '@/features/thread/detectedMarks'
 import type { DetectedItem } from '@/model/chat/detectedText'

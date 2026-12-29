@@ -1,9 +1,9 @@
 /**
- * Port of HermesKit/Chat/ApprovalWords.swift: why an approval asks, in plain words, for the Simple
- * view's card, its notification and Waiting on you. A command's `description` is Hermes's label for
- * the pattern it matched (`approval/detection/patterns.py`, such as "recursive delete" or "git force
- * push (rewrites remote history)"): a label this knows reads as what the command does, any other as
- * Hermes wrote it, so a card never hides why it asks. A folder or site request's line is already plain.
+ * Why an approval asks, in plain words, for the Simple view's card, its notification and Waiting on you. A
+ * command's `description` is Hermes's label for the pattern it matched (`approval/detection/patterns.py`,
+ * such as "recursive delete" or "git force push (rewrites remote history)"): a label this knows reads as
+ * what the command does, any other as Hermes wrote it, so a card never hides why it asks. A folder or site
+ * request's line is already plain.
  */
 import { shortCommand } from '@/model/chat/prompts'
 
@@ -16,7 +16,7 @@ export interface ApprovalForWords {
   description: string
 }
 
-/** What `approval` asks for, as its card and the "Waiting on you" rows say it (ApprovalCard.swift's `heading`). */
+/** What `approval` asks for, as its card and the "Waiting on you" rows say it. */
 export function approvalHeading(approval: { kind?: ApprovalKind; readWrite?: boolean }, agentName: string): string {
   switch (approval.kind ?? 'command') {
     case 'folder':

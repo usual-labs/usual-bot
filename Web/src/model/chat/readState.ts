@@ -1,7 +1,4 @@
 /**
- * Port of the read-state values in HermesKit/Chat/ChatThread+ReadState.swift (`ReturnPoint`) and
- * HermesKit/Chat/NewLine.swift (`NewLine`, `NewLineKeeper`).
- *
  * They work on `ReadableItem`, the little of a transcript item read state needs, so the chat and
  * room ports can hand theirs over without this file knowing their shapes.
  */
@@ -72,29 +69,79 @@ export function newLineItem(line: NewLine, items: ReadableItem[]): ReadableItem[
   return (news.length >= line.count ? news[news.length - line.count] : news[0])?.id ?? null
 }
 
+/** Mark as Unread's message, which opening the chat jumps back to. The other lines are where a chat opens at its first new message. */
+export function isReturnPointLine(line: NewLine | null): boolean {
+  return line?.kind === 'at'
+}
+
+/** The unread replies of a chat or room becoming visible; `null` with none. */
+function unreadLine(count: number, lastViewed: number | null): NewLine | null {
+  return count > 0 ? { kind: 'since', date: lastViewed, count } : null
+}
+
 /**
- * The NEW line of one chat or room. It's placed as the chat comes on screen with replies unread,
- * and stays while you're in it: a window coming back to the front comes on screen again, but only
- * replies that arrived meanwhile move the line. Opening the chat again with none clears it.
+ * The NEW line of one chat or room. It marks what was new when you arrived: placed as the chat comes
+ * on screen with replies unread, or as it's opened, whichever is first, and stays while you're in it.
+ * The window going to the back and coming to the front, the page hiding, or a sheet or panel over the
+ * chat comes on screen again without leaving: the line stays, and only replies that arrived meanwhile
+ * move it. Leaving (another chat or room taking this one's place, or this window closing) clears it
+ * while the chat is hidden, unless it's Mark as Unread's. Coming back places a line only if replies
+ * arrived meanwhile, above the first of them. Opening the chat again with none also clears it. A
+ * window of its own (`again`) keeps the line.
  */
 export class NewLineKeeper {
   line: NewLine | null = null
-  /** Placed since the chat was last opened. */
-  private placed = false
+  /** Placed since the chat last came on screen. */
+  placed = false
+  /** Opened since it last came on screen. */
+  private isOpen = false
 
   cameOnScreen(count: number, lastViewed: number | null) {
-    const unread: NewLine | null = count > 0 ? { kind: 'since', date: lastViewed, count } : null
-    this.placed = unread !== null
-    if (unread) this.line = unread
+    const unread = unreadLine(count, lastViewed)
+    if (!unread) return
+    this.line = unread
+    this.placed = true
+  }
+
+  wentOffScreen() {
+    this.placed = false
+    this.isOpen = false
+  }
+
+  /** Another chat or room took this one's place, or its window closed. Mark as Unread's line stays until the chat is opened again. */
+  left() {
+    if (isReturnPointLine(this.line)) return
+    this.line = null
+    this.placed = false
   }
 
   /**
-   * The chat was opened, before or after it came on screen: an older line goes, and Mark as
-   * Unread's message, if it's still there, takes the line.
+   * Where opening the chat now goes: the line placed since it came on screen, else its unread replies.
+   * The same before and after the chat comes on screen, which marks them read. `null` for Mark as
+   * Unread's message, which the opening jumps to instead.
    */
-  opened(point: ReturnPoint | null = null) {
-    if (point) this.line = { kind: 'at', point }
-    else if (!this.placed) this.line = null
-    this.placed = false
+  opening(count: number, lastViewed: number | null): NewLine | null {
+    const line = this.placed ? this.line : unreadLine(count, lastViewed)
+    return isReturnPointLine(line) ? null : line
+  }
+
+  /**
+   * The chat was opened, before or after it came on screen: an older line goes, and Mark as Unread's
+   * message, if it's still there, takes the line. Opened first, unread replies place the line here;
+   * coming on screen then places the same one.
+   */
+  opened(point: ReturnPoint | null = null, count = 0, lastViewed: number | null = null, again = false) {
+    const wasOpen = this.isOpen
+    this.isOpen = true
+    if (point) {
+      this.line = { kind: 'at', point }
+      this.placed = true
+      return
+    }
+    if (this.placed && !wasOpen) return
+    const unread = unreadLine(count, lastViewed)
+    if (!unread && again) return
+    this.line = unread
+    this.placed = unread !== null
   }
 }

@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Commands.swift's catalog: `SlashCommand`, what's left out of the
- * menu, and reading `commands.catalog`. Running one is `ChatThread`'s (`threadCommands.ts`).
+ * `SlashCommand`, what's left out of the menu, and reading `commands.catalog`. Running one is
+ * `ChatThread`'s (`threadCommands.ts`).
  */
 import { field, isObject, str } from '@/gateway/json'
 
@@ -46,7 +46,7 @@ export function leftOutNotice(text: string): string | null {
   if (!text.startsWith('/')) return null
   const name = text.split(/\s/)[0].toLowerCase()
   if (!typedNotInMessenger.has(name)) return null
-  return `Usual Bot keeps one chat with each Bot, so ${name} doesn’t work here. Nothing was sent.`
+  return `${name} doesn’t work here: it’s one chat per Bot. Nothing was sent.`
 }
 
 /** The menu: the Bot's skills, its quick and plugin commands, and Hermes's built-ins that make sense here. */
@@ -60,7 +60,7 @@ export function parseCommands(catalog: unknown): SlashCommand[] {
   const registryTable = field(catalog, 'commands')
   const registry = isObject(registryTable) ? registryTable : {}
   const seen = new Set<string>()
-  return pairs.flatMap((pair): SlashCommand[] => {
+  const listed = pairs.flatMap((pair): SlashCommand[] => {
     if (!Array.isArray(pair)) return []
     const name = str(pair[0])
     if (name === undefined || !name.startsWith('/') || seen.has(name)) return []
@@ -70,6 +70,9 @@ export function parseCommands(catalog: unknown): SlashCommand[] {
     if (name in registry && (str(field(registry[name], 'desktop')) !== undefined || notInMessenger.has(name))) return []
     return [{ name, description, kind: 'command' }]
   })
+  // Hermes lists `/restart` only for messaging apps' chats; Usual Bot runs it itself (`threadRestart.ts`).
+  if (!('/restart' in registry) || listed.some((command) => command.name === '/restart')) return listed
+  return [...listed, { name: '/restart', description: 'Restart Hermes', kind: 'command' }]
 }
 
 /** The menu command a message starts with, if any. */

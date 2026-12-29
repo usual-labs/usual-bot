@@ -1,27 +1,16 @@
-import { randomUUID } from 'node:crypto'
 import { Hono, type Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
-import {
-  type AccountInfo,
-  type AddGatewayRequest,
-  type AppInfo,
-  type BrowserSignInFinish,
-  type GatewaySummary,
-  MAX_GATEWAYS,
-  type PasswordSignInRequest,
-  type SharedSettings
-} from '../shared/api.js'
-import { linkPreviewPath } from '../shared/linkPreview.js'
+import type { AddGatewayRequest, AppInfo, BrowserSignInFinish, PasswordSignInRequest, SharedSettings } from '../shared/api.js'
 import { renderedFrameHTML, renderedFramePath, renderedFramePolicy } from '../shared/renderedFrame.js'
 import { widgetFrameHTML, widgetFramePath, widgetFramePolicy } from '../shared/widgetFrame.js'
-import { isAllowedGateway, normalizeAddress } from './address.js'
-import { type AddCloudMachine, addCloudMachine, newGatewayName } from './cloud.js'
+import { type AddCloudMachine, addCloudMachine } from './cloud.js'
 import { config } from './config.js'
+import { carriesSecret, isDesktop } from './desktop.js'
 import { GatewayError, GatewaySession } from './gateway.js'
-import { PreviewRefused, sharedLinkPreview } from './linkPreview.js'
+import { accountOf, addGateway, removeGateway, renameGateway, saveShared, summaryOf } from './gateways.js'
 import { contentSecurityPolicy, gatewayPathAllowed, refusal } from './security.js'
-import type { SavedGateway, StateStore } from './state.js'
-import { update } from './updates.js'
+import { CodecError, StateLocked, type StateStore } from './state.js'
+import { xPicture, xPost } from './xPosts.js'
 
 /** Headers that never pass between the page and a gateway in either direction. */
 // Hop-by-hop headers too: Node's fetch refuses `transfer-encoding`, `keep-alive`, `upgrade` and `expect`.
@@ -62,31 +51,26 @@ export function createApp(store: StateStore) {
     if (!c.res.headers.has('Content-Security-Policy')) c.header('Content-Security-Policy', contentSecurityPolicy)
   })
 
+  // In the Mac app, only the app's own window, which carries this launch's secret (server/desktop.ts).
+  if (isDesktop) app.use('*', async (c, next) => (carriesSecret(c.req.header('cookie')) ? next() : c.text('Usual Bot answers only its own window.', 403)))
+
   app.use('/api/*', async (c, next) => {
-    const reason = refusal(
-      { host: c.req.header('host'), origin: c.req.header('origin'), secFetchSite: c.req.header('sec-fetch-site') },
-      config.hosts
-    )
+    const reason = refusal({ host: c.req.header('host'), origin: c.req.header('origin'), secFetchSite: c.req.header('sec-fetch-site') })
     if (reason) return c.json({ error: 'refused', message: reason }, 403)
     await next()
     // After: the proxy's own Response would drop a header set before it.
-    c.res.headers.set('Cache-Control', 'no-store')
+    // A post's picture never changes, so the browser may keep it.
+    if (c.req.path !== '/api/x/pictures' || !c.res.ok) c.res.headers.set('Cache-Control', 'no-store')
   })
 
   app.onError((error, c) => {
     if (error instanceof GatewayError) return c.json({ error: error.code, message: error.message }, error.status as ContentfulStatusCode)
+    // The Mac app's Keychain (server/state.ts): the page shows what to do (SavedSignInLocked).
+    if (error instanceof StateLocked) return c.json({ error: 'locked', message: error.message }, 423)
+    if (error instanceof CodecError)
+      return c.json({ error: 'keychain', message: error.reason === 'denied' ? 'macOS didn’t let Usual Bot use its key in your Keychain, so this can’t be saved. Quit Usual Bot and open it again to be asked again.' : error.message }, 503)
     console.error('[usual-bot-web]', error instanceof Error ? error.message : error)
-    return c.json({ error: 'internal', message: 'Something went wrong on the server. Try again; if it keeps happening, check its log.' }, 500)
-  })
-
-  const summary = (gateway: SavedGateway): GatewaySummary => ({
-    id: gateway.id,
-    name: gateway.name,
-    address: gateway.address,
-    signedIn: Boolean(gateway.tokens),
-    provider: gateway.tokens?.provider,
-    userId: gateway.tokens?.userId,
-    cloudHome: gateway.cloud?.home
+    return c.json({ error: 'internal', message: 'Something went wrong in Usual Bot. Try again; if it keeps happening, quit it and open it again.' }, 500)
   })
 
   // The document an inline widget runs in, sandboxed by the page (shared/widgetFrame.ts).
@@ -101,71 +85,34 @@ export function createApp(store: StateStore) {
     return c.html(renderedFrameHTML)
   })
 
-  // A reply's link preview: the page's title and icon, fetched here because the page can't read
-  // other sites (server/linkPreview.ts says how it's guarded). Checked like every /api route above.
-  app.get(linkPreviewPath, async (c) => {
-    const url = c.req.query('url') ?? ''
-    if (url === '' || url.length > 2048) return c.json({ error: 'refused', message: 'That isn’t a web address.' }, 400)
-    try {
-      return c.json(await sharedLinkPreview(url))
-    } catch (error) {
-      if (error instanceof PreviewRefused) return c.json({ error: 'refused', message: error.message }, 400)
-      return c.json({ error: 'unreachable', message: 'Couldn’t read that page.' }, 502)
-    }
-  })
-
   app.get('/api/app', async (c) => {
-    const state = await store.read()
+    const locked = await store.locked()
     const info: AppInfo = {
       build: config.build,
       demo: config.demo,
-      gateways: state.gateways.map(summary),
-      update: update(),
-      allowedGateways: config.allowedGateways
+      gateways: locked ? [] : (await store.read()).gateways.map(summaryOf)
     }
+    if (locked) info.locked = locked
     return c.json(info)
   })
 
-  app.post('/api/gateways', async (c) => {
-    const body = await c.req.json<AddGatewayRequest>()
-    let address: string
-    try {
-      address = normalizeAddress(body.address)
-    } catch (error) {
-      return c.json({ error: 'bad_address', message: (error as Error).message }, 400)
-    }
-    if (!isAllowedGateway(config.allowedGateways, address)) {
-      return c.json({ error: 'not_allowed', message: 'This server only connects to the gateways its deployer allowed (USUALBOT_ALLOWED_GATEWAYS).' }, 403)
-    }
-    const result = await store.update((state) => {
-      const existing = state.gateways.find((gateway) => gateway.address === address)
-      if (existing) return existing
-      if (state.gateways.length >= MAX_GATEWAYS) return null
-      const gateway: SavedGateway = { id: randomUUID(), name: body.name?.trim() || newGatewayName(state.gateways), address }
-      state.gateways.push(gateway)
-      return gateway
-    })
-    if (!result) return c.json({ error: 'too_many', message: `Usual Bot keeps ${MAX_GATEWAYS} gateways at most. Remove one first.` }, 409)
-    return c.json(summary(result))
+  // The Mac app, after saved sign-ins that couldn't be opened: sign in again, keeping the old file.
+  app.post('/api/saved-sign-ins/start-over', async (c) => {
+    if (!(await store.locked())) return c.json({ error: 'not_locked', message: 'The saved sign-ins are open already.' }, 409)
+    await store.startOver()
+    return c.json({ ok: true })
   })
+
+  app.post('/api/gateways', async (c) => c.json(await addGateway(store, await c.req.json<AddGatewayRequest>())))
 
   app.patch('/api/gateways/:id', async (c) => {
     const { name } = await c.req.json<{ name?: string }>()
-    const id = c.req.param('id')
-    const result = await store.update((state) => {
-      const gateway = state.gateways.find((item) => item.id === id)
-      if (gateway && name?.trim()) gateway.name = name.trim()
-      return gateway
-    })
-    return result ? c.json(summary(result)) : c.json({ error: 'unknown_gateway', message: 'That gateway isn’t on this server any more.' }, 404)
+    return c.json(await renameGateway(store, c.req.param('id'), name))
   })
 
   app.delete('/api/gateways/:id', async (c) => {
-    const id = c.req.param('id')
-    await store.update((state) => {
-      state.gateways = state.gateways.filter((gateway) => gateway.id !== id)
-    })
-    sessions.delete(id)
+    await removeGateway(store, c.req.param('id'))
+    sessions.delete(c.req.param('id'))
     return c.body(null, 204)
   })
 
@@ -177,8 +124,8 @@ export function createApp(store: StateStore) {
     }
     const home = session(c.req.param('id'))
     await home.saved()
-    const added = await addCloudMachine(store, home, { machine: body.machine, account: body.account, name: typeof body.name === 'string' ? body.name : '' }, config.allowedGateways)
-    return c.json(summary(added))
+    const added = await addCloudMachine(store, home, { machine: body.machine, account: body.account, name: typeof body.name === 'string' ? body.name : '' })
+    return c.json(summaryOf(added))
   })
 
   app.get('/api/gateways/:id/providers', async (c) => c.json(await session(c.req.param('id')).providers()))
@@ -187,7 +134,7 @@ export function createApp(store: StateStore) {
     const body = await c.req.json<PasswordSignInRequest>()
     const id = c.req.param('id')
     await session(id).signInWithPassword(body.provider || 'basic', body.username, body.password)
-    return c.json(summary(await session(id).saved()))
+    return c.json(summaryOf(await session(id).saved()))
   })
 
   app.post('/api/gateways/:id/sign-in/browser', async (c) => {
@@ -199,7 +146,7 @@ export function createApp(store: StateStore) {
     const { url } = await c.req.json<BrowserSignInFinish>()
     const id = c.req.param('id')
     await session(id).finishBrowserSignIn(url)
-    return c.json(summary(await session(id).saved()))
+    return c.json(summaryOf(await session(id).saved()))
   })
 
   app.post('/api/gateways/:id/sign-out', async (c) => {
@@ -212,25 +159,19 @@ export function createApp(store: StateStore) {
   app.put('/api/gateways/:id/shared', async (c) => {
     const body = await c.req.json<SharedSettings>().catch(() => null)
     if (!body || typeof body !== 'object' || Array.isArray(body) || JSON.stringify(body).length > 256_000) {
-      return c.json({ error: 'bad_settings', message: 'Those settings aren’t in a form this server keeps. Reload the page and try again.' }, 400)
+      return c.json({ error: 'bad_settings', message: 'Those settings aren’t in a form Usual Bot keeps. Try again.' }, 400)
     }
-    const id = c.req.param('id')
-    await store.update((state) => {
-      const gateway = state.gateways.find((item) => item.id === id)
-      if (gateway) gateway.shared = { ...gateway.shared, ...body }
-    })
+    await saveShared(store, c.req.param('id'), body)
     return c.body(null, 204)
   })
 
   // Who the gateway says you're signed in as, for Settings › Connection. Its /api/auth/ routes
   // never pass through the relay, so this one answer is read here. Empty when it doesn't say.
-  app.get('/api/gateways/:id/account', async (c) => {
-    const response = await session(c.req.param('id')).fetch('/api/auth/me')
-    const body = response.ok ? ((await response.json().catch(() => ({}))) as Record<string, unknown>) : {}
-    const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
-    const account: AccountInfo = { displayName: text(body.display_name ?? body.displayName), email: text(body.email) }
-    return c.json(account)
-  })
+  app.get('/api/gateways/:id/account', async (c) => c.json(await accountOf(session(c.req.param('id')))))
+
+  // A post on X a reply links to, and its pictures (server/xPosts.ts).
+  app.get('/api/x/posts/:id', (c) => xPost(c))
+  app.get('/api/x/pictures', (c) => xPicture(c))
 
   // The gateway's own HTTP API, with the sign-in attached. Only /api/ paths, never its sign-in.
   app.all('/api/gateways/:id/http/*', async (c) => proxy(c, session(c.req.param('id'))))

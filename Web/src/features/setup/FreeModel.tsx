@@ -1,7 +1,6 @@
 /**
- * Port of UsualUI/Settings/FreeModelSection.swift and Connect/PowerHermesView.swift: Nous's free
- * model when Hermes offers it, whether it's in use, and Use Free Model, which asks first; and "How
- * should Hermes reply?", the step "I'm new" shows first when Hermes has no model that works.
+ * Nous's free model when Hermes offers it, whether it's in use, and Use Free Model, which asks first; and
+ * "How should Hermes reply?", the step "I'm new" shows first when Hermes has no model that works.
  *
  * Usual Bot never claims the free model: Hermes does that only from its own Desktop app or
  * `hermes setup` (decisions.md › What powers Hermes). A browser check Nous asks for opens in a new
@@ -62,7 +61,7 @@ function FreeModelRow({ setup, free, online }: { setup: ModelSetup; free: FreeMo
           <span className="flex items-center gap-1.5">
             {saving && <LoaderCircle role="status" aria-label="Switching" className="size-4 animate-spin text-secondary-ink" />}
             <Button type="button" variant="outline" size="sm" disabled={!online || saving} onClick={() => setConfirming(true)}>
-              Use Free Model…
+              Use Free Model
             </Button>
           </span>
         )}
@@ -105,7 +104,7 @@ export function PowerHermes({ setup, online }: { setup: ModelSetup; online: bool
         </div>
       )}
       {problem && <p className="pt-3.5 text-[14px] text-danger">{problem}</p>}
-      {!online && <p className="pt-3.5 text-[14px] text-secondary-ink">You’re offline. You can do this when Hermes is back.</p>}
+      {!online && <p className="pt-3.5 text-[14px] text-secondary-ink">You’re offline. Try again when Hermes is back.</p>}
       <div className="flex flex-col items-stretch gap-2.5 py-4">
         {free ? (
           <>

@@ -14,7 +14,6 @@ import type { SharedStore } from '@/model/gateway/store'
 import type { OfflineCache } from '@/model/offline/OfflineCache'
 import type { RoomContext, RoomThread } from '@/model/rooms/RoomThread'
 import type { RoomSummary } from '@/model/rooms/room'
-import type { ProfileRow } from '@/model/roster/profileRow'
 
 export type ThreadFactory = (context: ThreadContext, contactId: string, cached?: CachedThread) => ChatThread
 export type RoomFactory = (context: RoomContext, summary: RoomSummary, cached?: CachedRoom) => RoomThread
@@ -46,11 +45,11 @@ export interface GatewayModelEvents {
   agentMoved: { from: string; to: string }
   /** A Bot that's gone: whatever a feature keeps for it can go. */
   agentForgotten: string
+  /** You sent a message to a chat or room (its ID), however it went. */
+  sent: string
   /** The link came up (again). */
   online: undefined
   rosterRead: undefined
-  /** A roster read's rows, and when it was asked for: for features keeping their own copy in `ui_meta`, such as a Bot's pause. */
-  profileRows: { rows: ProfileRow[]; sentAt: number }
   /** The gateway's sign-in ended (the relay closed with 4401), in words. `AppModel` handles it. */
   signInEnded: string
 }

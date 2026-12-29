@@ -1,4 +1,4 @@
-/** Port of BotBackupTests.swift's restore through the app: a backup becomes a new Bot, listed at once. */
+/** A backup becomes a new Bot, listed at once. */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { restoreBot } from '@/model/bots/backups'

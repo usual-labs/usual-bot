@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Chat/SidebarSummary.swift's `init(_:forABot:)`, and `RoomThread.readable` from
- * Rooms/RoomThread.swift: what the sidebar shows of a chat, worked out from its transcript.
- */
+/** What the sidebar shows of a chat, worked out from its transcript. */
 import { plainMessage } from '@/model/chat/attachment'
 import { exchangeSummary, lastExchange } from '@/model/chat/botTalk'
 import type { SidebarSummary } from '@/model/chat/sidebarSummary'
@@ -20,11 +17,13 @@ export function readable(text: string): string {
 /** `forABot`: the newest turn answers another Bot, so the line is about that exchange. */
 export function summarizeState(state: ThreadState, forABot: boolean): SidebarSummary {
   const items = state.items
+  const helpersRunning = state.live.helpers.filter((helper) => helper.status === 'running').length
   const summary: SidebarSummary = {
     line: null,
     isExchange: false,
     isRunning: state.isRunning,
-    helperRunning: state.live.helpers.some((helper) => helper.status === 'running'),
+    helperRunning: helpersRunning > 0,
+    helpersRunning,
     hiddenPreviews: state.hiddenPreviews,
     computerAsk: computerAskIn(items, state.isRunning)
   }

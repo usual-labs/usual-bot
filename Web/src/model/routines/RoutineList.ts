@@ -1,4 +1,3 @@
-/** Port of HermesKit/Routines/RoutineList.swift. */
 import { ApiFailure } from '@/api'
 import { describeError, isTimeout } from '@/gateway/errors'
 import { Observable } from '@/model/observable'
@@ -157,7 +156,7 @@ export class RoutineList extends Observable {
     let created = parseRoutine(job)
     if (!created) throw new Error('The gateway sent a response Usual Bot doesn’t understand.')
     // Instantiate takes only the template's fields, so the time asked is the gateway's clock until
-    // the job is pinned to this browser's. A gateway that refuses keeps its own, and the routine
+    // the job is pinned to this app's. A gateway that refuses keeps its own, and the routine
     // says which.
     const zone = pin(this.deviceTimeZone)
     const current = created.timeZone
@@ -250,7 +249,7 @@ export class RoutineList extends Observable {
     const cantStop = () => {
       this.stopping.delete(id)
       this.features = { ...this.features, stop: false }
-      this.outcomes.set(id, { succeeded: false, message: 'This gateway can’t stop a run. Hermes 0.22.6 and later can.' })
+      this.outcomes.set(id, { succeeded: false, message: 'Stopping a run needs Hermes 0.22.6 or later.' })
     }
     let hadRun: boolean
     try {
@@ -315,41 +314,6 @@ export class RoutineList extends Observable {
     return this.backend.messages(run.id)
   }
 
-  /** Reads the list again, and throws when it can't: pausing a Bot mustn't save routines as on from an old list. */
-  async reload() {
-    const loaded = await this.backend.list()
-    this.routines = loaded
-    this.phase = 'ready'
-    this.failure = null
-    this.changed()
-  }
-
-  /**
-   * Turns `ids` on or off, one at a time, for pausing and resuming a Bot. One already so, finished
-   * or gone is left alone. Answers why each that didn't change didn't.
-   */
-  async switchRoutines(ids: string[], on: boolean, goOn: () => boolean = () => true): Promise<Map<string, string>> {
-    const failed = new Map<string, string>()
-    for (const id of ids) {
-      if (!goOn()) {
-        failed.set(id, 'You left this gateway.')
-        continue
-      }
-      const routine = this.routine(id)
-      if (!routine || routine.isOn === on || routine.isFinished) continue
-      try {
-        const updated = await this.backend.setOn(on, id)
-        if (this.routine(id)) this.replace(updated ?? { ...routine, isOn: on, nextRun: on ? routine.nextRun : undefined })
-      } catch (error) {
-        if (isStatus(error, 404)) {
-          this.routines = this.routines.filter((item) => item.id !== id)
-          this.changed()
-        } else failed.set(id, gatewayReason(error))
-      }
-    }
-    return failed
-  }
-
   /** The demo, and tests: a list already showing `routines`, with everything a gateway can take. */
   showDemo(routines: Routine[], features: RoutineFeatures = allFeatures) {
     this.routines = routines
@@ -387,11 +351,11 @@ function outcomeOf(routine: Routine): RunOutcome {
   }
   if (routine.lastRunFailed) return { succeeded: false, message: routine.lastError ? `It failed: ${routine.lastError}` : 'It failed.' }
   if (routine.lastRunCancelled) return { succeeded: true, message: 'It was stopped before it finished.' }
-  return { succeeded: true, message: 'Finished. The result is in Past Runs.' }
+  return { succeeded: true, message: 'Finished. The result is in Runs.' }
 }
 
 function failedRun(error: unknown): RunOutcome {
-  if (isStatus(error, 409)) return { succeeded: false, message: 'It’s already running. Check Past Runs soon.' }
+  if (isStatus(error, 409)) return { succeeded: false, message: 'It’s already running. Check Runs soon.' }
   const lostTouch =
     isTimeout(error) || isStatus(error, 502, 504) || (error instanceof ApiFailure && (error.status === 0 || error.code === 'unreachable'))
   if (lostTouch) return { succeeded: false, message: 'Lost touch with the gateway while it ran. It may still be going: check Past Runs.' }

@@ -1,7 +1,4 @@
-/**
- * Port of HermesKit/Rooms/Room.swift: `RoomMember`, `RoomSummary`, the room's contact and
- * `RoomEvent`, one event of a room's log.
- */
+/** `RoomMember`, `RoomSummary`, the room's contact and `RoomEvent`, one event of a room's log. */
 import { type Contact, makeContact } from '@/model/contact'
 
 /** A Bot seated in a room. */

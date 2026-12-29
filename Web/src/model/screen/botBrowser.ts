@@ -1,4 +1,3 @@
-/** Port of HermesKit/Screen/BotBrowser.swift. */
 import type { GatewayHTTP } from '@/gateway/http'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { local } from '@/lib/storage'
@@ -8,7 +7,7 @@ import { demoPage, paintDemo } from '@/model/screen/demoDesktop'
 import { messageBytes, relayPath, RelayClose, type SocketFactory, type SocketLike } from '@/model/screen/socket'
 
 /**
- * How a Bot's browser is sent to this browser: chosen in Settings, the same for every Bot, kept
+ * How a Bot's browser is sent to this app: chosen in Settings, the same for every Bot, kept
  * per browser.
  */
 export interface BrowserPicture {
@@ -115,6 +114,11 @@ export class BotBrowser extends Observable {
 
   get isDemo() {
     return this.options.isDemo === true
+  }
+
+  /** The gateway answers under the plugin's old name, `usual-browser`: there's one to update, not none. */
+  get usesOldPlugin() {
+    return this.hasPlugin === true && this.path === UsualPlugin.oldBrowserPath
   }
 
   // MARK: - Status

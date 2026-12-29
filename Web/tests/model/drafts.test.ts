@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Port of HermesKitTests/DraftsTests.swift: drafts kept in this browser, per gateway. */
+/** Drafts kept in this browser, per gateway. */
 import { beforeEach, describe, expect, it } from 'vitest'
 import { Drafts, draftsKey } from '@/model/drafts'
 
@@ -70,6 +70,53 @@ describe('drafts', () => {
     drafts.setText('atlas', 'Hello')
     drafts.save()
     expect(window.localStorage.length).toBe(0)
+  })
+})
+
+describe('a chat open in two windows', () => {
+  /** What the browser tells every other window after a write. */
+  const told = () => window.dispatchEvent(new StorageEvent('storage', { key: `usualbot.${draftsKey('gw')}` }))
+  const waiting = { id: 'a', text: 'Hello', isHeld: false, outbox: 'waiting' as const }
+
+  it('keeps what each window wrote, and what waits to send', () => {
+    const main = new Drafts('gw')
+    const own = new Drafts('gw')
+    main.setText('atlas', 'Compare it with pgvector')
+    main.setOutbox('scout', [waiting])
+    main.save()
+    own.setText('forge', 'Ship it')
+    own.save()
+    const again = new Drafts('gw')
+    expect([again.text('atlas'), again.text('forge'), again.outbox('scout').length]).toEqual(['Compare it with pgvector', 'Ship it', 1])
+  })
+
+  it('shows in one what you type in the other, and that it was sent', () => {
+    const main = new Drafts('gw')
+    const own = new Drafts('gw')
+    const stop = main.follow()
+    own.setText('atlas', 'Hello')
+    own.setQuotes('atlas', [quote])
+    own.save()
+    told()
+    expect([main.text('atlas'), main.quotes('atlas').length]).toEqual(['Hello', 1])
+    own.setText('atlas', '')
+    own.setQuotes('atlas', [])
+    own.save()
+    told()
+    expect([main.text('atlas'), main.quotes('atlas').length]).toEqual(['', 0])
+    stop()
+  })
+
+  it('leaves alone what you’re writing here', () => {
+    const main = new Drafts('gw')
+    const own = new Drafts('gw')
+    const stop = main.follow()
+    main.setText('atlas', 'Half a w')
+    own.setText('atlas', 'Hello')
+    own.save()
+    told()
+    expect(main.text('atlas')).toBe('Half a w')
+    stop()
   })
 })
 

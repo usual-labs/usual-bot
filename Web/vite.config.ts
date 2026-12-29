@@ -1,23 +1,37 @@
-import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { folderOf, hermesClient, licencesOf, packagesIn, partsAt } from '../scripts/licences.mjs'
+import { releaseNumbers } from '../scripts/release-numbers.mjs'
 
 const api = `http://127.0.0.1:${process.env.USUALBOT_API_PORT ?? 8788}`
 
-const version = /MARKETING_VERSION\s*=\s*([\d.]+)/.exec(readFileSync(new URL('../Config/Shared.xcconfig', import.meta.url), 'utf8'))?.[1] ?? '0.0.0'
+const { version, plugin } = releaseNumbers()
+
+/**
+ * `licences.json`, for Settings › About: every package in the page as it was just built. The styles name
+ * no files, and the server's packages aren't in the page, so those are said here.
+ */
+const licences = {
+  name: 'licences',
+  generateBundle(this: { emitFile: (file: { type: 'asset'; fileName: string; source: string }) => void }, _: unknown, bundle: Record<string, { type: string; moduleIds?: string[] }>) {
+    const web = fileURLToPath(new URL('.', import.meta.url))
+    const files = Object.values(bundle).flatMap(({ moduleIds }) => moduleIds ?? [])
+    const others = ['tailwindcss', 'tw-animate-css', '@hono/node-server', 'hono', 'ws'].map((name) => folderOf(name, web))
+    this.emitFile({ type: 'asset', fileName: 'licences.json', source: JSON.stringify(licencesOf([...partsAt([...packagesIn(files), ...others]), hermesClient()])) })
+  }
+}
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  define: { __APP_VERSION__: JSON.stringify(process.env.USUALBOT_VERSION ?? version) },
+  plugins: [react(), tailwindcss(), licences],
+  define: { __APP_VERSION__: JSON.stringify(version), __PLUGIN_VERSION__: JSON.stringify(plugin.version), __PLUGIN_REF__: JSON.stringify(plugin.ref ?? '') },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
       '@vendor/hermes': fileURLToPath(new URL('./vendor/hermes', import.meta.url)),
       '@shared': fileURLToPath(new URL('./shared', import.meta.url)),
-      // Bot pictures and the Hermes mark come from the Apple apps' resources, so there's one set.
-      '@artwork': fileURLToPath(new URL('../Packages/UsualUI/Sources/UsualUI/Resources', import.meta.url))
+      '@artwork': fileURLToPath(new URL('./artwork', import.meta.url))
     }
   },
   server: {

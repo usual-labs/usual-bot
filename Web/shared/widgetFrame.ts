@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Thread/WidgetPage.swift's scripts and WidgetFrame.swift's rules, for a browser:
- * the document an inline widget runs in, served by our server at `widgetFramePath`.
+ * The document an inline widget runs in, served by our server at `widgetFramePath`.
  *
  * The page shows it in an `<iframe sandbox="allow-scripts allow-forms">`, never with
  * `allow-same-origin`: the widget's origin is opaque, so it can't reach the page, its storage or

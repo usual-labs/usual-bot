@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Stores/AppModel+Rooms.swift's `RoomCalls`, `readRoomCalls`, `roomsChanged`
- * and `nameRoomMembers`: which room calls the gateway takes, reading rooms again when it says they
- * moved, and naming their members as the sidebar does.
+ * Which room calls the gateway takes, reading rooms again when it says they moved, and naming their members
+ * as the sidebar does.
  */
 import { field } from '@/gateway/json'
 import type { RPC } from '@/gateway/rpc'

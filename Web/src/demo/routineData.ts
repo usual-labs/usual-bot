@@ -1,8 +1,4 @@
-/**
- * Port of the data half of HermesKit/Stores/Demo+Routines.swift (`DemoRoutines.list(for:)`): the
- * routines each demo Bot has, with their past runs. Tutor's paused routines belong to Pause a Bot,
- * which the web doesn't have, so Tutor has none here.
- */
+/** The routines each demo Bot has, with their past runs. Swift's Tutor has some too; the web's has none. */
 import type { DemoRun } from '@/demo/profileRoutines'
 import { makeRoutine, type Routine } from '@/model/routines/routine'
 

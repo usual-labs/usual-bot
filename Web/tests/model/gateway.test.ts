@@ -1,11 +1,12 @@
 /**
- * The gateway's model on a fake link: roster reads, chats kept attached, events and requests,
- * renames on the gateway, the sidebar's previews (SidebarPreviewTests.swift) and activity reports.
+ * The gateway's model on a fake link: roster reads, chats kept attached, events and requests, renames on
+ * the gateway, the sidebar's previews and activity reports.
  */
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { chatPreferences } from '@/features/settings/chatPreferences'
 import { steerPreview } from '@/model/chat/gatewayTurn'
-import { makeContact } from '@/model/contact'
+import { type Contact, makeContact } from '@/model/contact'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { refreshRoster } from '@/model/gateway/roster'
 import { OfflineCache } from '@/model/offline/OfflineCache'
@@ -73,6 +74,45 @@ describe('the gateway model', () => {
     expect(opened()).toEqual([1, 1, 1, 1])
   })
 
+  it('sends an answer given away from the app before the roster and the other chats', async () => {
+    const { model, link } = setUp([profile('a'), profile('b')])
+    await online(model, link)
+    const opens = () => ['a', 'b'].map((id) => thread(model, id).opens)
+    expect(opens()).toEqual([1, 1])
+    for (const id of ['a', 'b']) thread(model, id).attach(`s${id}`)
+    link.set('reconnecting', null)
+    link.sent.length = 0
+
+    let sent = () => {}
+    const answered = model.answerFirst('b', () => new Promise<void>((resolve) => (sent = resolve)))
+    link.set('online', null)
+    await settle()
+    thread(model, 'b').attach('sb2')
+    await settle()
+    expect(opens()).toEqual([1, 2])
+    expect(link.sent.filter((call) => call.method === 'profiles.list')).toEqual([])
+
+    sent()
+    await answered
+    await vi.waitFor(() => expect(link.sent.some((call) => call.method === 'profiles.list')).toBe(true))
+    expect(opens()).toEqual([2, 2])
+  })
+
+  it('asks for a chat the gateway refused again only once it has read the roster', async () => {
+    const { model, link } = setUp([profile('a'), profile('b'), profile('c')])
+    await online(model, link)
+    const opens = () => ['a', 'b', 'c'].map((id) => model.existingThread(id) && thread(model, id).opens)
+    expect(opens()).toEqual([1, 1, null])
+    thread(model, 'a').refuse()
+    // The one behind it gets its turn, and the refused one isn't asked for at once.
+    expect(opens()).toEqual([1, 1, 1])
+    thread(model, 'c').attach('sc')
+    expect(opens()).toEqual([1, 1, 1])
+    // What a roster read ends with.
+    model.attachChats()
+    expect(opens()).toEqual([2, 1, 1])
+  })
+
   it('hands events to the chat whose session they belong to, and keeps early ones while a chat opens', async () => {
     const { model, link } = setUp()
     await online(model, link)
@@ -85,6 +125,15 @@ describe('the gateway model', () => {
     link.emit({ type: 'message.delta', session_id: 's2' })
     expect(model.earlyEvents.take('s2').map((event) => event.seq)).toEqual([4])
     expect(model.earlyEvents.take('s2')).toEqual([])
+  })
+
+  it('tells a chat Hermes took back, which is named only inside', async () => {
+    const { model, link } = setUp()
+    await online(model, link)
+    thread(model, 'scout').attach('s1')
+    link.emit({ type: 'session.reclaimed', payload: { session_id: 's1', stored_session_id: 'chat', reason: 'idle_timeout' } })
+    link.emit({ type: 'session.reclaimed', payload: { session_id: 'elsewhere', stored_session_id: 'other', reason: 'idle_timeout' } })
+    expect(thread(model, 'scout').applied).toHaveLength(1)
   })
 
   it('looks at read times and reads the roster soon when a conversation changed', async () => {
@@ -148,7 +197,7 @@ describe('the gateway model', () => {
     link.set('signedOut', 'Your sign-in expired. Sign in again.')
     expect(ended).toHaveBeenCalledWith('Your sign-in expired. Sign in again.')
     expect(model.linkState.kind).toBe('offline')
-    expect(model.botEditingUnavailable).toMatch(/offline/)
+    expect(model.botEditingUnavailable).toMatch(/^Offline/)
   })
 
   it('opens a new Bot’s chat when the link comes back, if you went to it while offline', async () => {
@@ -202,6 +251,24 @@ describe('the sidebar’s previews', () => {
     expect(model.contacts[0].preview).toBe(steerPreview)
     atlas.summarize({ line: { text: 'pr looks good', date: Date.now() } })
     expect(model.sidebarContacts[0].preview).toBe('pr looks good')
+  })
+
+  it('leaves a background command’s notice out in the Simple view, and keeps the row’s place', async () => {
+    const { model, atlas } = withChat()
+    await model.start()
+    const notice = plainPreview('[IMPORTANT: Background process proc_1 completed normally (exit code 0).\nCommand: ...')
+    const listed = model.contacts[0]
+    model.contacts = [{ ...listed, preview: notice, details: { description: 'Keeps the backups' } as Contact['details'] }]
+    // The view, as a browser's storage holds it.
+    const advanced = vi.spyOn(chatPreferences, 'advancedView', 'get').mockReturnValue(true)
+    chatPreferences.set('advancedView', true)
+    expect(model.sidebarContacts[0].preview).toBe('Background command finished')
+    advanced.mockRestore()
+    chatPreferences.set('advancedView', false)
+    // No message read yet: the Bot's description, as for a silent reply.
+    expect(model.sidebarContacts[0]).toMatchObject({ preview: 'Keeps the backups', lastActive: rosterTime })
+    atlas.summarize({ line: { text: 'Backups verified.', date: rosterTime - 120_000 } })
+    expect(model.sidebarContacts[0]).toMatchObject({ preview: 'Backups verified.', lastActive: rosterTime })
   })
 
   it('shows a chat’s live state and a routine running as working', () => {

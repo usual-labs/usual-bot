@@ -1,13 +1,14 @@
 /**
- * Port of the message box's state in UsualUI/Thread/ThreadPane.swift (`attachments`, `editing`,
- * `rewindRequest`) and its `MessageActions` (reply, quote, edit, try again, undo), as one object per
- * chat that the conversation and the message box share. The conversation's message actions call it;
- * the box shows what it holds.
+ * The conversation's message actions call it; the box shows what it holds.
  *
  * Quotes live in the chat's draft (`DraftEntry.quotes`), as on the Mac, so they wait with its text.
  * Files don't: they go when you leave the chat, as the Mac's do.
  */
+import { announce } from '@/components/announce'
+import type { AttachmentIntake } from '@/features/composer/attachments'
+import type { SelectedWords } from '@/features/composer/selectionReply'
 import type { Attachment } from '@/model/chat/attachment'
+import { attachmentNotice } from '@/model/chat/attachmentNotice'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { editableText, needsConfirmation } from '@/model/chat/threadEdit'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
@@ -23,6 +24,10 @@ export class ComposerState extends Observable {
   editText = ''
   /** Files waiting to go with the next message. */
   attachments: Attachment[] = []
+  /** Under the attachments: what was dropped or pasted that isn't attached, and why. */
+  notice: string | null = null
+  /** Words of a message you're replying to, with where they are: the field for what you say to them is open there. */
+  replying: SelectedWords | null = null
   /** An edit or Try Again that removes enough to ask first. */
   rewind: RewindRequest | null = null
   /** Goes up when something wants the box focused: a quote added, Edit. */
@@ -44,6 +49,34 @@ export class ComposerState extends Observable {
   addAttachments(files: Attachment[]) {
     if (files.length === 0) return
     this.attachments = [...this.attachments, ...files]
+    this.changed()
+  }
+
+  /**
+   * What a drop or a paste gave. A drop read after you left its chat isn't attached, as a closed
+   * chat keeps no files: the chat you're in now says so.
+   */
+  take(intake: AttachmentIntake) {
+    const open = shown.get(this.gatewayId)
+    if (open !== undefined && open !== this.contactId && intake.attachments.length > 0) {
+      const left = attachmentNotice(intake.attachments.map((file) => ({ name: file.name, reason: { kind: 'chatLeft' } })))
+      composerState(this.gatewayId, open).setNotice([left, intake.notice].filter(Boolean).join(' '))
+      return
+    }
+    this.attachments = [...this.attachments, ...intake.attachments]
+    this.setNotice(intake.notice)
+  }
+
+  setNotice(notice: string | null) {
+    this.notice = notice
+    if (notice) announce(notice)
+    this.changed()
+  }
+
+  /** Reply on selected words: a field opens at them for what you say to them; `null` closes it. */
+  replyToWords(words: SelectedWords | null) {
+    if (this.replying === words) return
+    this.replying = words
     this.changed()
   }
 
@@ -145,10 +178,12 @@ export class ComposerState extends Observable {
 
   /** Leaving the chat: its files and any edit go, as the Mac's box lets them go when the chat changes. */
   reset() {
-    if (this.editing === null && this.attachments.length === 0 && this.rewind === null && this.editText === '') return
+    if (this.editing === null && this.attachments.length === 0 && this.rewind === null && this.editText === '' && this.notice === null && this.replying === null) return
     this.editing = null
     this.editText = ''
     this.attachments = []
+    this.notice = null
+    this.replying = null
     this.rewind = null
     this.changed()
   }

@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Avatar/AgentAvatar.swift and AvatarArt.swift.
- *
  * A Bot's avatar: the picture it was given in the official app, or else its character on a soft
  * circle in its colour. The main Bot, Hermes, wears the app icon in place of a character. A working
  * Bot wears a green dot with a ring growing out of it, one that needs you an amber dot. Sizes are in
@@ -15,7 +13,7 @@ import { cn } from '@/lib/utils'
 import hermesMark from '@artwork/hermes-mark.png'
 import './avatar.css'
 
-// The characters are plain PNGs in UsualUI's resources, shared with the Apple apps. Only their
+// The characters are plain PNGs in Web/artwork, which the iPhone app uses too. Only their
 // addresses are bundled; each loads when an avatar shows it.
 const art: Record<string, string> = Object.fromEntries(
   Object.entries(import.meta.glob<string>('@artwork/Avatars/avatar-*.png', { eager: true, query: '?url', import: 'default' })).flatMap(
@@ -67,7 +65,7 @@ export function AgentAvatar({
         {shown ? (
           <img src={shown} alt="" draggable={false} className="size-full object-cover" />
         ) : main ? (
-          // The icon's framing (`scripts/make-app-icon.swift`): the drawing 104% wide on white, 3%
+          // The icon's framing: the drawing 104% wide on white, 3%
           // right of centre, its bust running 6% off the bottom. The rim keeps the white disc round
           // on a white list in light mode.
           <span className="absolute inset-0 rounded-full border border-border bg-artwork-fill">
@@ -112,22 +110,22 @@ export function StatusDot({ activity, avatar }: { activity: Activity; avatar: nu
  * A room's avatar: two member avatars overlapping on a diagonal, with the room's dot on the front
  * one. The members never show a working ring: none of them is the one at work.
  */
-export function RoomAvatar({ members, size = 44, activity = 'idle' }: { members: Contact[]; size?: number; activity?: Activity }) {
+export function RoomAvatar({ members, size = 44, activity = 'idle', pictureOf }: { members: Contact[]; size?: number; activity?: Activity; /** As `AgentAvatar`'s `picture`, for each. */ pictureOf?: (id: string) => string | null }) {
   const memberSize = size * 0.68
   const offset = size - memberSize
   const [first, second] = members
   return (
     <span className="relative inline-block shrink-0" style={{ width: size, height: size }} aria-hidden="true">
       {first && (
-        <span className="absolute top-0 left-0">
-          <AgentAvatar contact={{ ...first, activity: 'idle' }} size={memberSize} />
+        <span className="absolute top-0 left-0 flex">
+          <AgentAvatar contact={{ ...first, activity: 'idle' }} size={memberSize} picture={pictureOf?.(first.id)} />
           {!second && <StatusDot activity={activity} avatar={memberSize} />}
         </span>
       )}
       {second && (
-        <span className="absolute" style={{ left: offset, top: offset }}>
+        <span className="absolute flex" style={{ left: offset, top: offset }}>
           <span className="absolute -inset-[2px] rounded-full bg-window" />
-          <AgentAvatar contact={{ ...second, activity: 'idle' }} size={memberSize} />
+          <AgentAvatar contact={{ ...second, activity: 'idle' }} size={memberSize} picture={pictureOf?.(second.id)} />
           <StatusDot activity={activity} avatar={memberSize} />
         </span>
       )}

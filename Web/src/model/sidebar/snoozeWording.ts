@@ -1,6 +1,4 @@
-/**
- * Port of UsualUI/Contacts/ChatSnoozing.swift's `SnoozeWording`: how a snooze is put in words.
- */
+/** How a snooze is put in words. */
 import type { SnoozeLength } from '@/model/sidebar/snoozes'
 
 const dayMs = 86_400_000
@@ -16,7 +14,7 @@ export const timeOf = (time: number, locale?: string) => new Date(time).toLocale
 export function snoozeChoice(length: SnoozeLength): string {
   switch (length) {
     case 'hour':
-      return 'For an Hour'
+      return 'For 1 Hour'
     case 'tomorrow':
       return 'Until Tomorrow'
     case 'nextWeek':

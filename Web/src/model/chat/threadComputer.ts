@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Computer.swift: the card for a reply that asks you to do a step
- * on the Bot's computer (`computerAsk.ts`). A mixin of `ChatThread`.
+ * The card for a reply that asks you to do a step on the Bot's computer (`computerAsk.ts`). A mixin of
+ * `ChatThread`.
  */
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { ComputerAsk } from '@/model/screen/computerAsk'

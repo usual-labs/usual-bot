@@ -1,40 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { TurnDetector, MicWatch } from '@/model/voice/turnDetector'
+import { MicWatch } from '@/model/voice/turnDetector'
 import { SpokenReply, splitSentences } from '@/model/voice/spokenReply'
 import { appendChunks, delegationText } from '@/model/voice/liveCall'
-import { resolveCallEngine } from '@/model/voice/callSettings'
+import { appleSpeed, resolveCallEngine, snappedSpeed, speedLabel, spokenSpeed, steppedSpeed } from '@/model/voice/callSettings'
 import { liveHistory } from '@/model/voice/voiceLive'
-
-describe('TurnDetector', () => {
-  it('starts a turn once a voice lasts, and ends it after a quiet second', () => {
-    const detector = new TurnDetector()
-    expect(detector.heard(0.6, 0)).toBeNull()
-    expect(detector.heard(0.6, 0.1)).toBeNull()
-    expect(detector.heard(0.6, 0.2)).toBe('started')
-    expect(detector.heard(0.1, 0.5)).toBeNull()
-    expect(detector.heard(0.1, 1.2)).toBeNull()
-    expect(detector.heard(0.1, 1.35)).toBe('ended')
-  })
-
-  it('ignores a click too short to be a voice', () => {
-    const detector = new TurnDetector()
-    expect(detector.heard(0.9, 0)).toBeNull()
-    expect(detector.heard(0.1, 0.05)).toBeNull()
-    expect(detector.heard(0.9, 0.1)).toBeNull()
-    expect(detector.heard(0.1, 0.2)).toBeNull()
-  })
-
-  it('needs longer to cut the Bot off, and words heard keep a turn going', () => {
-    const detector = new TurnDetector()
-    detector.startAfter = TurnDetector.bargeInAfter
-    expect(detector.heard(0.6, 0)).toBeNull()
-    expect(detector.heard(0.6, 0.3)).toBeNull()
-    expect(detector.heard(0.6, 0.45)).toBe('started')
-    detector.heardWords(1.4)
-    expect(detector.heard(0.1, 2.0)).toBeNull()
-    expect(detector.heard(0.1, 2.6)).toBe('ended')
-  })
-})
 
 describe('MicWatch', () => {
   it('restarts a microphone that went quiet, then gives up after three tries', () => {
@@ -110,11 +79,33 @@ describe('call engine', () => {
     expect(resolveCallEngine('', { ...live, available: false })).toEqual({ kind: 'gateway' })
     expect(resolveCallEngine('', null)).toEqual({ kind: 'gateway' })
     expect(resolveCallEngine('gateway', live)).toEqual({ kind: 'gateway' })
+    // On a phone, never the gateway's speech unasked: your voice would leave it.
+    expect(resolveCallEngine('', live, true)).toEqual({ kind: 'gptLive' })
+    expect(resolveCallEngine('', null, true)).toEqual({ kind: 'onDevice' })
+    expect(resolveCallEngine('apple', live, true)).toEqual({ kind: 'onDevice' })
   })
 
   it('says why GPT-Live can’t run rather than use another engine', () => {
     const engine = resolveCallEngine('gpt-live', { ...live, available: false, reason: 'no OpenAI key' })
     expect(engine.kind).toBe('unavailable')
     expect(engine.kind === 'unavailable' && engine.problem).toContain('no OpenAI key')
+  })
+
+  it('asks Apple’s voices for less than twice the speed to hear twice the speed', () => {
+    expect(appleSpeed(1)).toBe(1)
+    // The voice's own setting is half of this: 0.67 was heard as 1.96×, 0.25 as 0.77×.
+    expect(appleSpeed(2)).toBeCloseTo(1.33)
+    expect(appleSpeed(0.75)).toBe(0.5)
+  })
+
+  it('snaps and steps the speed', () => {
+    expect(snappedSpeed(0)).toBe(0.75)
+    expect(snappedSpeed(1.3)).toBe(1.25)
+    expect(snappedSpeed(9)).toBe(2)
+    expect(steppedSpeed(1, 1)).toBe(1.25)
+    expect(steppedSpeed(2, 1)).toBe(2)
+    expect(steppedSpeed(0.75, -1)).toBe(0.75)
+    expect(speedLabel(1.25)).toBe('1.25×')
+    expect(spokenSpeed(1)).toBe('1 times')
   })
 })

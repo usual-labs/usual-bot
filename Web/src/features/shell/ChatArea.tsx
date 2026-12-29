@@ -1,8 +1,5 @@
 /**
- * Port of the chat side of UsualUI/RootView.swift (`detailPane`, the profile's `sidePanel`) and the
- * room's in UsualUI/Room/RoomPane.swift (its details panel).
- *
- * The open chat or room: the shell's bar on top, the call under it, the conversation (ThreadPane or
+ * The open chat or room: the shell's bar on top, the conversation (ThreadPane or
  * RoomPane, one per chat), the terminal drawer under a Bot's chat, and the profile or the room's
  * details beside it on a wide page, over it on a phone.
  */
@@ -20,7 +17,6 @@ import { RoomPane } from '@/features/rooms/RoomPane'
 import { FindingNotice } from '@/features/search/FindingNotice'
 import { TerminalDrawer, useTerminalButton } from '@/features/terminal/TerminalDrawer'
 import { ThreadPane } from '@/features/thread/ThreadPane'
-import { CallView } from '@/features/voice/CallView'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { roomIdOf } from '@/model/rooms/room'
@@ -49,11 +45,6 @@ export function ChatArea({ gateway, contactId, panelWidth, setPanelWidth }: { ga
     <div className="relative flex h-full min-w-0 flex-1 bg-pane">
       <main aria-label={contact.name} className="flex h-full min-w-0 flex-1 flex-col">
         <ChatHeader gateway={gateway} contact={contact} members={members} panelShown={panelShown} />
-        {shell.calling === contact.id && (
-          <div className="shrink-0 px-4 pt-1 pb-2">
-            <CallView gatewayId={gateway.id} contactId={contact.id} onEnd={shell.endCall} />
-          </div>
-        )}
         <div className="relative min-h-0 flex-1">
           {roomId ? <RoomPane key={contact.id} gatewayId={gateway.id} roomId={roomId} /> : <ThreadPane key={contact.id} gatewayId={gateway.id} contactId={contact.id} />}
           {/* While search loads this chat to find a message the gateway found. */}
@@ -119,7 +110,7 @@ export function NoChat({ gateway }: { gateway: GatewayModel }) {
     <main className="flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-2 bg-pane text-center text-secondary-ink">
       <MessageCircle className="size-8 opacity-50" strokeWidth={1.5} aria-hidden="true" />
       <p className="text-[15px] font-medium text-ink">No chat selected</p>
-      <p className="text-[13px]">{empty ? 'Your Bots show in the list once the gateway lists them.' : 'Pick a Bot or a room from the list.'}</p>
+      <p className="text-[13px]">{empty ? 'Your Bots show in the list once the gateway lists them.' : 'Pick one from the list.'}</p>
     </main>
   )
 }

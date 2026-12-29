@@ -1,11 +1,9 @@
 /**
- * Port of HermesKit/Stores/SidebarSections.swift.
- *
  * How the sidebar is arranged. As in the official app, a Bot's section and whether it's pinned are
  * saved on the Bot (`ui_meta['hermes-bots']`), so they follow you between devices and clients. The
  * list of sections, their order, the order of the pinned chats and a room's section and pin are
  * the deployment's: on our server, shared by every browser (`SharedSettings`). Which sections are
- * folded is this browser's own. A section made elsewhere is rebuilt here from the Bots filed under it.
+ * folded is this app's own. A section made elsewhere is rebuilt here from the Bots filed under it.
  */
 import type { SharedSidebar } from '@shared/api'
 import { describeError } from '@/gateway/errors'
@@ -41,7 +39,7 @@ const sameValue = <Value>(a: Value, b: Value) => a === b
 
 export class SidebarSections extends Observable {
   sections: ContactSection[] = []
-  /** The IDs of folded blocks, which can include `unassignedBlockId`. This browser's own. */
+  /** The IDs of folded blocks, which can include `unassignedBlockId`. This app's own. */
   folded = new Set<string>()
   /** What went wrong saving a change, which has been undone. Clear it once shown (`clearProblem`). */
   problem: string | null = null
@@ -66,7 +64,7 @@ export class SidebarSections extends Observable {
   savePin: SavePin = () => Promise.reject(new Error('Not connected to the gateway. Try again once it’s back.'))
   /** Hears the deployment's part changed, to send it to our server. */
   onSharedChange: ((shared: SharedSidebar) => void) | null = null
-  /** Hears this browser's folding changed, to keep it. */
+  /** Hears this app's folding changed, to keep it. */
   onFoldedChange: ((folded: string[]) => void) | null = null
 
   // MARK: - Reading
@@ -312,7 +310,7 @@ export class SidebarSections extends Observable {
 
   // MARK: - Storage
 
-  /** What the deployment keeps for this gateway, and this browser's folding. */
+  /** What the deployment keeps for this gateway, and this app's folding. */
   load(shared: SharedSidebar, folded: string[]) {
     this.adoptShared(shared)
     this.folded = new Set(folded)

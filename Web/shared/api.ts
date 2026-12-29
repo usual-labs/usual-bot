@@ -1,6 +1,6 @@
 /**
- * The page ↔ server contract. The page talks only to our server; the server talks to gateways the
- * way the Mac app does (decisions in docs/agents/web.md). Gateway calls pass through
+ * The page ↔ server contract. The page talks only to our server, inside the Mac app, and the server talks to
+ * gateways, which refuse pages (docs/agents/mac.md). Gateway calls pass through
  * `/api/gateways/:id/http/<gateway path>` and `/api/gateways/:id/ws` unchanged.
  */
 
@@ -26,20 +26,16 @@ export interface GatewaySummary {
   cloudHome?: string
 }
 
-export interface UpdateInfo {
-  version: string
-  build: number
-}
-
 export interface AppInfo {
   build: BuildInfo
   demo: boolean
   gateways: GatewaySummary[]
-  /** Only set when this image checks for updates and a newer build exists. */
-  update?: UpdateInfo
-  /** The addresses a deployer allows (`USUALBOT_ALLOWED_GATEWAYS`); empty means any. */
-  allowedGateways: string[]
+  /** The Mac app only: the saved sign-ins are there but couldn't be opened (`gateways` is then empty). */
+  locked?: SavedSignInLock
 }
+
+/** `denied`: the Keychain gave no key (Deny, or it couldn't ask). `unreadable`: the key works, the saved value doesn't. */
+export type SavedSignInLock = 'denied' | 'unreadable'
 
 export interface SignInProvider {
   name: string

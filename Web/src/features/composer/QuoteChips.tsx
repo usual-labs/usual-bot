@@ -1,9 +1,7 @@
 /**
- * Port of `ReplyChip` and `QuoteChips` (UsualUI/Thread/QuotedMessage.swift) and
- * UsualUI/Thread/ReplyField.swift.
- *
  * What your message will be, above the message box: messages you're replying to, words you quoted
- * from one and what you said to them, or that you're editing. The ✕ drops it; Escape in the box
+ * from one and what you said to them, or that you're editing. Each is a card with an edge, which a
+ * see-through fill alone lost in dark mode. The ✕ drops it; Escape in the box
  * drops the newest. Clicking a quote opens a field for what you say to it alone, which goes under it.
  */
 import { CornerDownLeft, X } from 'lucide-react'
@@ -14,9 +12,10 @@ import { isAppleKeyboard } from '@/features/shell/keyboard'
 import { replyFieldSubmits, usesTouch } from '@/features/composer/keys'
 import { quoteReply } from '@/features/composer/quotes'
 import { useCommandReturn } from '@/features/composer/sendKey'
+import { useShell } from '@/features/shell/ShellContext'
 import type { DraftQuote } from '@/model/drafts'
 
-function ChipButton({ label, onClick }: { label: string; onClick: () => void }) {
+function ChipButton({ label, tip, onClick }: { label: string; tip: string; onClick: () => void }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -29,13 +28,13 @@ function ChipButton({ label, onClick }: { label: string; onClick: () => void }) 
           <X className="size-3" strokeWidth={2.5} aria-hidden="true" />
         </button>
       </TooltipTrigger>
-      <TooltipContent side="top">{label}</TooltipContent>
+      <TooltipContent side="top">{tip}</TooltipContent>
     </Tooltip>
   )
 }
 
-/** One line of what your message will be, with a way to drop it. */
-export function ReplyChip({ text, note = '', cancelLabel, edit, editTip, onCancel }: { text: string; note?: string; cancelLabel: string; edit?: () => void; editTip?: string; onCancel: () => void }) {
+/** One line of what your message will be, with a way to drop it. `escapes`: Escape in the box drops this one. */
+export function ReplyChip({ text, note = '', cancelLabel, escapes = true, edit, editTip, onCancel }: { text: string; note?: string; cancelLabel: string; escapes?: boolean; edit?: () => void; editTip?: string; onCancel: () => void }) {
   const words = (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
       <span className="truncate text-[13px] text-secondary-ink">{text}</span>
@@ -43,7 +42,7 @@ export function ReplyChip({ text, note = '', cancelLabel, edit, editTip, onCance
     </span>
   )
   return (
-    <div className={`flex min-h-[34px] items-center gap-2 rounded-[12px] bg-ink/8 pr-1 pl-3 ${note === '' ? '' : 'py-1.5'}`}>
+    <div className={`flex min-h-[34px] items-center gap-2 rounded-[12px] border border-border bg-surface pr-1 pl-3 phone:border-ink/12 phone:bg-ink/8 ${note === '' ? '' : 'py-1.5'}`}>
       {edit ? (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -61,7 +60,7 @@ export function ReplyChip({ text, note = '', cancelLabel, edit, editTip, onCance
       ) : (
         words
       )}
-      <ChipButton label={cancelLabel} onClick={onCancel} />
+      <ChipButton label={cancelLabel} tip={escapes ? 'Cancel (Esc)' : 'Cancel'} onClick={onCancel} />
     </div>
   )
 }
@@ -98,6 +97,7 @@ export function QuoteChips({ quotes, onChange, focusBox }: { quotes: DraftQuote[
                 text={`${quote.author}: ${quote.excerpt}`}
                 note={quoteReply(quote)}
                 cancelLabel={`Don’t reply to ${quote.author}`}
+                escapes={index === quotes.length - 1}
                 editTip={quoteReply(quote) === '' ? 'Reply to this quote' : 'Change your reply'}
                 edit={() => setEditing(index)}
                 onCancel={() => {
@@ -132,13 +132,16 @@ export function QuoteChips({ quotes, onChange, focusBox }: { quotes: DraftQuote[
  */
 export function ReplyField({ excerpt, note, onNote, onSubmit }: { excerpt: string; note: string; onNote: (note: string) => void; onSubmit: () => void }) {
   const commandReturn = useCommandReturn()
+  const { isPhone } = useShell()
+  // As the box types: 15 px lines 21 px apart, up to ten of them; a phone's up to six.
+  const line = isPhone ? 20 : 21
   const field = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     const element = field.current
     if (!element) return
     element.style.height = 'auto'
-    element.style.height = `${Math.min(element.scrollHeight, 6 * 20 + 6)}px`
-  }, [note])
+    element.style.height = `${Math.min(element.scrollHeight, (isPhone ? 6 : 10) * line + 6)}px`
+  }, [note, isPhone, line])
   return (
     <div className="flex flex-col gap-2">
       <p className="line-clamp-2 border-l-2 border-secondary-ink/50 pl-2 text-[13px] text-secondary-ink" aria-label={`Replying to ${excerpt}`}>
@@ -159,7 +162,8 @@ export function ReplyField({ excerpt, note, onNote, onSubmit }: { excerpt: strin
               onSubmit()
             }
           }}
-          className="thin-scroll min-h-6 flex-1 resize-none bg-transparent py-0.5 text-[14px] leading-5 text-ink outline-none placeholder:text-secondary-ink"
+          className={`thin-scroll min-h-6 flex-1 resize-none bg-transparent py-[3px] text-ink outline-none placeholder:text-secondary-ink ${isPhone ? 'text-[14px]' : 'text-[15px]'}`}
+          style={{ lineHeight: `${line}px` }}
         />
         <Tooltip>
           <TooltipTrigger asChild>
@@ -172,7 +176,7 @@ export function ReplyField({ excerpt, note, onNote, onSubmit }: { excerpt: strin
               <CornerDownLeft className="size-3.5" aria-hidden="true" />
             </button>
           </TooltipTrigger>
-          <TooltipContent side="top">Keep this quote and your reply</TooltipContent>
+          <TooltipContent side="top">Add Reply</TooltipContent>
         </Tooltip>
       </div>
     </div>

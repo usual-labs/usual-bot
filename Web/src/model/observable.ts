@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react'
 
 /**
- * The web counterpart of Swift's `@Observable`: domain classes (ported from HermesKit) extend this
- * and call `changed()` after they mutate, and views read them through `useModel`. Keeping the
- * domain as plain classes keeps the port close to the Swift it comes from.
+ * The web counterpart of Swift's `@Observable`: domain classes extend this and call `changed()` after they
+ * mutate, and views read them through `useModel`. Keeping the domain as plain classes keeps the port close
+ * to the Swift it comes from.
  */
 export class Observable {
   private listeners = new Set<() => void>()

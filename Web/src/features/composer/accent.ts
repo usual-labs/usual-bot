@@ -1,7 +1,6 @@
 /**
- * Port of `Contact.accent` (UsualUI/Avatar/AgentAvatar.swift) and `RGB.readableUnderWhite`
- * (UsualUI/Theme/Theme.swift): the Bot's colour on the message box's main button, darkened until
- * white reads on it. A Bot's colour is its own data, not a theme token; rooms have none and use ink.
+ * The Bot's colour on the message box's main button, darkened until white reads on it. A Bot's colour is
+ * its own data, not a theme token; rooms have none and use ink.
  */
 import { agentColors, avatarStyle, cssRGB, parseCSSColor, type RGB } from '@/components/avatar/avatarStyle'
 

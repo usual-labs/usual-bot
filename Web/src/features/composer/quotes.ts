@@ -1,12 +1,11 @@
 /**
- * Port of UsualUI/Thread/QuotedMessage.swift's `QuotedMessage` (the value, not its chips), on the
- * draft's own `DraftQuote` so a quote waits in the draft as its text does.
- *
  * A message you're replying to, or words you picked from one: shown above the message box, then
  * sent as `>` quote lines, each with your answer to it under it, before the rest of your text. In a
  * room the reply also @mentions the author, so only it answers.
  */
 import { splitAttachments } from '@/model/chat/attachment'
+import { fromRoutine } from '@/model/chat/gatewayTurn'
+import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { parseWidgetDirective } from '@/model/chat/widgetDirective'
 import type { DraftQuote } from '@/model/drafts'
 
@@ -17,7 +16,7 @@ function shortened(flat: string): string {
   return characters.length > excerptLimit ? characters.slice(0, excerptLimit).join('') + '…' : flat
 }
 
-/** `[[audio_as_voice]]` and `[[as_document]]`: how Hermes asks for a file to be delivered, never shown (Markdown.swift). */
+/** `[[audio_as_voice]]` and `[[as_document]]`: how Hermes asks for a file to be delivered, never shown. */
 function isDeliveryMarker(line: string): boolean {
   const trimmed = line.trim()
   return trimmed === '[[audio_as_voice]]' || trimmed === '[[as_document]]'
@@ -31,13 +30,69 @@ function inlinePlain(text: string): string {
     .replace(/(^|\W)[*_]([^*_\s][^*_]*?)[*_](?=\W|$)/g, '$1$2')
 }
 
+/** A table's line under its header: cells of dashes, each maybe with a colon at either end. */
+function isTableSeparator(line: string): boolean {
+  return line.includes('|') && /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?$/.test(line)
+}
+
+/**
+ * `lines` without their tables' rows (a header, its `|---|` line and the rows under it), and the
+ * first table's header cells that have words. Pipes in a code block stay.
+ */
+function withoutTables(lines: readonly string[]): { lines: string[]; headers: string[] } {
+  const kept: string[] = []
+  let headers: string[] = []
+  let inFence = false
+  let inTable = false
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) inFence = !inFence
+    if (inTable && !inFence && trimmed.includes('|')) continue
+    inTable = false
+    const header = kept.at(-1)
+    if (!inFence && isTableSeparator(trimmed) && header?.includes('|')) {
+      kept.pop()
+      if (headers.length === 0) headers = header.split('|').map((cell) => cell.trim()).filter((cell) => cell !== '')
+      inTable = true
+      continue
+    }
+    kept.push(line)
+  }
+  return { lines: kept, headers }
+}
+
+/**
+ * Who a message is from and its words, for Reply's quote; `null` for lines that aren't anyone's
+ * words. A message of yours goes without the quotes it was sent with: replying to your own answer
+ * quoted the message you had answered, which read as a reply to that one.
+ */
+export function quoted(item: TranscriptItem, agentName: string): { author: string; text: string } | null {
+  const { content } = item
+  switch (content.kind) {
+    case 'user': {
+      const words = splitQuotes(content.text).text
+      return { author: 'You', text: words.trim() === '' ? content.text : words }
+    }
+    case 'assistant':
+      return { author: agentName, text: content.text }
+    case 'routine':
+      return { author: fromRoutine(content.name), text: content.output }
+    case 'background':
+      return { author: agentName, text: content.result }
+    default:
+      return null
+  }
+}
+
 /** A whole message you reply to: one line of its plain words. */
 export function quoteOfMessage(author: string, text: string, mention: string | null = null): DraftQuote {
-  // Plain words: no attachment, `MEDIA:` or widget lines, no Markdown marks.
-  const lines = splitAttachments(text)
+  // Plain words: no attachment, `MEDIA:`, widget or table lines, no Markdown marks.
+  const kept = splitAttachments(text)
     .text.split(/\r?\n/)
     .filter((line) => line.trim() !== '' && !line.trim().startsWith('MEDIA:') && !isDeliveryMarker(line) && parseWidgetDirective(line) === null)
-  const excerpt = shortened(inlinePlain(lines.join(' ')))
+  // A message that's only a table is quoted as its columns' names.
+  const { lines, headers } = withoutTables(kept)
+  const excerpt = shortened(inlinePlain(lines.length > 0 ? lines.join(' ') : headers.join(', ')))
   return { author, excerpt, mention, lines: [excerpt], note: '' }
 }
 

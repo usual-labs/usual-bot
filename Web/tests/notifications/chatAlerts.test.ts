@@ -1,4 +1,4 @@
-/** Port of ChatAlertsTests.swift and PushSettingsAlertsTests.swift: levels, mutes and where they're kept. */
+/** Levels, mutes and where they're kept. */
 import { describe, expect, it } from 'vitest'
 import { type AlertRuleStore, ChatAlertRules, pluginAlerts } from '@/model/notifications/alertRules'
 import { alertsSummary, allows, isQuiet, muteEnd, parseAlertEntries } from '@/model/notifications/chatAlerts'
@@ -76,7 +76,7 @@ describe('where the rules are kept', () => {
     expect(rules.silenced()).toEqual([])
   })
 
-  it('keeps them in this browser with an older plugin, and tells it the chats silenced outright', async () => {
+  it('keeps them on this Mac with an older plugin, and tells it the chats silenced outright', async () => {
     const store = memory()
     const rules = new ChatAlertRules(() => null, () => '', store)
     rules.load('gw')
@@ -84,7 +84,7 @@ describe('where the rules are kept', () => {
     await rules.setLevel('forge', 'none')
     await rules.setLevel('scribe', 'needs_you')
     expect(rules.silenced()).toEqual(['forge'])
-    expect(rules.hereOnly({ phase: 'ready' })).toMatch(/^This applies to this browser only/)
+    expect(rules.hereOnly({ phase: 'ready' })).toMatch(/^This applies to this Mac only/)
     const again = new ChatAlertRules(() => null, () => '', store)
     again.load('gw')
     expect(again.alerts('scribe').level).toBe('needs_you')

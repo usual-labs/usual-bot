@@ -1,6 +1,6 @@
 /**
- * Port of HermesKit/Rooms/RoomState.swift: everything a room shows, built from its event log in
- * sequence order. `items` is replaced, never changed in place, as in a chat's `ThreadState`.
+ * Everything a room shows, built from its event log in sequence order. `items` is replaced, never changed
+ * in place, as in a chat's `ThreadState`.
  */
 import { bool, field, nonBlank, rows, str } from '@/gateway/json'
 import { type AnsweredApproval, withAnswered } from '@/model/chat/answeredApproval'
@@ -194,7 +194,7 @@ export class RoomState {
           this.grants += 1
           this.pause = null
         }
-        return this.notice('The discussion carried on')
+        return this.notice('The Bots carried on')
       case 'room.context_set': {
         const changed = parseRoomSettings(payload)
         const notice = this.settingsNotice(changed)
@@ -206,7 +206,7 @@ export class RoomState {
         return this.applyAssignment(payload, aboutNewest())
       case 'room.routed': {
         const chosen = memberIds(field(payload, 'member_ids')).filter((id) => this.member(id) !== undefined)
-        if (bool(field(payload, 'fallback')) === true) return this.notice('The room couldn’t pick who answers, so everyone will')
+        if (bool(field(payload, 'fallback')) === true) return this.notice('The room couldn’t pick, so everyone answers')
         if (bool(field(payload, 'everyone')) === true) return this.notice('The room picked everyone to answer')
         // A Bot that has left the room is left out rather than shown as an ID.
         if (chosen.length > 0) this.notice(`The room picked ${chosen.map((id) => this.name(id)).join(', ')} to answer`)
@@ -267,9 +267,9 @@ export class RoomState {
     }
     const code = str(field(payload, 'reason_code'))
     const limit = code === 'max_rounds' ? 'rounds' : code === 'max_messages' ? 'messages' : null
-    if (limit === 'rounds') this.notice('The discussion reached its round limit')
-    else if (limit === 'messages') this.notice('The discussion reached its message limit')
-    else this.notice('The room reached its work limit')
+    if (limit === 'rounds') this.notice('The Bots paused at their round limit')
+    else if (limit === 'messages') this.notice('The Bots paused at their reply limit')
+    else this.notice('The Bots paused at the room’s work limit')
     if (discussion !== undefined && limit !== null && isNewest && !this.stopped) this.pause = pausedDiscussion(discussion, this.grants + 1, limit)
   }
 
@@ -307,11 +307,11 @@ export class RoomState {
     if (changed.routing !== this.settings.routing || changed.leadId !== this.settings.leadId) {
       switch (changed.routing) {
         case 'everyone':
-          return 'Everyone now answers a message without an @mention'
+          return 'Everyone answers now'
         case 'auto':
-          return 'The room now picks who answers a message without an @mention'
+          return 'The room picks who answers now'
         case 'lead':
-          return `${changed.leadId === null ? 'A Bot' : this.name(changed.leadId)} now leads, and picks who answers a message without an @mention`
+          return `${changed.leadId === null ? 'A Bot' : this.name(changed.leadId)} leads now, and picks who answers`
       }
     }
     if (changed.purpose !== this.settings.purpose) {

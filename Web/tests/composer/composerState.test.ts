@@ -1,6 +1,6 @@
 /**
- * The box's state shared with the conversation (src/features/composer/composerState.ts), the
- * rewind question's words (port of UsualUITests/RewindRequestTests.swift) and the model list.
+ * The box's state shared with the conversation (src/features/composer/composerState.ts), the rewind
+ * question's words and the model list.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { composerShown, composerState } from '@/features/composer/composerState'
@@ -101,6 +101,26 @@ describe('ComposerState', () => {
   })
 })
 
+describe('a drop read after you left its chat', () => {
+  it('isn’t attached, and the chat you’re in says so', () => {
+    const model = demo()
+    composerShown(model.id, 'atlas')
+    const atlas = composerState(model.id, 'atlas')
+    const forge = composerState(model.id, 'forge')
+    const file = { id: '1', name: 'chart.png', data: new Blob(['x']) }
+    atlas.take({ attachments: [file], notice: null })
+    expect(atlas.attachments).toEqual([file])
+    composerShown(model.id, 'forge')
+    atlas.take({ attachments: [file], notice: null })
+    expect(atlas.attachments).toEqual([])
+    expect(forge.notice).toBe('“chart.png” isn’t attached: you left the chat it was dropped on.')
+    forge.take({ attachments: [file], notice: null })
+    expect(forge.notice).toBeNull()
+    composerShown(model.id, 'atlas')
+    expect(forge.attachments).toEqual([])
+  })
+})
+
 describe('the rewind question', () => {
   const cost = (messages: number, reachesBack: boolean, fromHermes = 0, steps = 0): RewindCost => ({ messages, fromHermes, steps, reachesBack })
   const item: TranscriptItem = { id: 0, content: { kind: 'user', text: 'Plan my week' } } as TranscriptItem
@@ -109,9 +129,9 @@ describe('the rewind question', () => {
     const request: RewindRequest = { request: { kind: 'edit', item, text: 'Plan my month' }, cost: cost(6, true, 1) }
     expect(rewindTitle(request)).toBe('Replace this message and remove the 6 after it?')
     const message = rewindMessage(request, 'Scout')
-    expect(message).toContain('can’t be brought back')
-    expect(message).toContain('One of them came from Hermes itself')
-    expect(message).toContain('Anything Scout already did stays done')
+    expect(message).toContain('can’t be undone')
+    expect(message).toContain('One of them is from Hermes')
+    expect(message).toContain('what Scout already did stays done')
     expect(rewindConfirmLabel(request)).toBe('Replace and Remove')
     expect(editingLabel(request.cost)).toBe('Editing a message. The 6 after it go too.')
   })

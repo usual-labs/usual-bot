@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/** Port of HermesKitTests/GatewaySetupTests.swift, ProblemReportTests.swift and ErrorCodeTests.swift, for the web's codes. */
 import { describe, expect, it } from 'vitest'
 import type { GatewaySummary } from '@shared/api'
 import { ApiFailure } from '@/api'
@@ -60,7 +59,7 @@ describe('setup codes', () => {
     expect(setups.offer).toBeNull()
     expect(setups.problem).toBe('That doesn’t look like a gateway address.')
     setups.offerFirst([])
-    expect(setups.problem).toBe('There’s no code in that picture. Try one where the whole code shows.')
+    expect(setups.problem).toBe('No code in that picture. Try one showing the whole code.')
     setups.dismiss()
     expect(setups.problem).toBeNull()
   })
@@ -105,7 +104,7 @@ describe('problem reports', () => {
   it('says only what kind of address the gateway has', () => {
     expect(addressKind('http://100.101.102.103:9119')).toBe('a Tailscale address, over http')
     expect(addressKind('http://192.168.1.20:9119')).toBe('a local network address, over http')
-    expect(addressKind('http://127.0.0.1:9119')).toBe('the Usual Bot server’s own machine, over http')
+    expect(addressKind('http://127.0.0.1:9119')).toBe('this Mac, over http')
     expect(addressKind('https://hermes.example.com')).toBe('hermes.example.com (a public address, not the real one), over https')
   })
 

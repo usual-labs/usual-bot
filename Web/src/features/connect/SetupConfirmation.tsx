@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Connect/SetupCode.swift's `SetupConfirmation`: "Add hermes.example.com?" for a
- * scanned code, over the connect screen or the app. Nothing connects until you say yes. The title
- * names the host as the code spells it; the name a code gives is anyone's choice, so it shows only
- * below. A code that can't be used says why.
+ * "Add hermes.example.com?" for a scanned code, over the connect screen or the app. Nothing connects until
+ * you say yes. The title names the host as the code spells it; the name a code gives is anyone's choice, so
+ * it shows only below. A code that can't be used says why.
  */
 import {
   AlertDialog,
@@ -16,9 +15,10 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
-import { type GatewaySetup, gatewaySetups, isUnencrypted, type SetupChoice, setupChoice, setupHost } from '@/model/setup/gatewaySetup'
+import { isUnencrypted } from '@/model/gateway/unencrypted'
+import { type GatewaySetup, gatewaySetups, type SetupChoice, setupChoice, setupHost } from '@/model/setup/gatewaySetup'
 
-function title(choice: SetupChoice, host: string): string {
+export function setupTitle(choice: SetupChoice, host: string): string {
   switch (choice.kind) {
     case 'add':
       return `Add ${host}?`
@@ -31,18 +31,18 @@ function title(choice: SetupChoice, host: string): string {
   }
 }
 
-function message(choice: SetupChoice, setup: GatewaySetup): string[] {
+export function setupLines(choice: SetupChoice, setup: GatewaySetup): string[] {
   const address = setup.address
   switch (choice.kind) {
     case 'switchTo':
-      return [`${address} is already on this Usual Bot server.`]
+      return [`${address} is already in Usual Bot.`]
     case 'inUse':
-      return [`This page is already connected to ${address}.`]
+      return [`Usual Bot is already connected to ${address}.`]
     case 'full':
-      return ['Usual Bot connects to two gateways at most. Sign out of one in Settings first.']
+      return ['Two gateways at most. Sign out of one in Settings first.']
     case 'add': {
       const lines = [`${address}. You’ll sign in to it next.`]
-      if (isUnencrypted(setup)) lines.push('It uses plain http, so others on the same network could read what you send. Add it only if you trust this network.')
+      if (isUnencrypted(setup.address)) lines.push('It uses plain http: others on this network could read what you send. Add it only on a network you trust.')
       if (setup.name) lines.push(`The code calls it “${setup.name}”, the name it will have here.`)
       return lines
     }
@@ -63,10 +63,10 @@ export function SetupConfirmationHost() {
           {offer && choice && (
             <>
               <AlertDialogHeader>
-                <AlertDialogTitle className="[overflow-wrap:anywhere]">{title(choice, setupHost(offer))}</AlertDialogTitle>
+                <AlertDialogTitle className="[overflow-wrap:anywhere]">{setupTitle(choice, setupHost(offer))}</AlertDialogTitle>
                 <AlertDialogDescription asChild>
                   <div className="flex flex-col gap-2 [overflow-wrap:anywhere]">
-                    {message(choice, offer).map((line) => (
+                    {setupLines(choice, offer).map((line) => (
                       <p key={line}>{line}</p>
                     ))}
                   </div>

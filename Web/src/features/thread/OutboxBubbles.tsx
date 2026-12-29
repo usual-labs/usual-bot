@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/OutboxBubbles.swift.
- *
  * The messages you wrote while the chat couldn't reach the gateway, at the end of the chat in the
  * order they'll go. Each says whether it waits, is on its way, or wasn't sent. One that wasn't has
  * Retry, Edit and Delete under it; one still waiting has Edit and Delete in its menu (right-click,
@@ -10,26 +8,11 @@ import { ArrowUp, CircleAlert, CirclePause, Clock, LoaderCircle, Pencil, RotateC
 import type { MenuEntry } from '@/components/menu'
 import { ChatContextMenu } from '@/features/sidebar/ChatMenu'
 import { PlainText } from '@/features/thread/MessageText'
+import { outboxWords } from '@/features/thread/outboxWords'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
 import { canChangeUnsent, type OutboxStatus } from '@/model/chat/threadOutbox'
 import { cn } from '@/lib/utils'
-
-/** What a message's status line says, and a screen reader with it. */
-export function outboxWords(status: OutboxStatus | null): string {
-  switch (status?.kind) {
-    case 'waitingForGateway':
-      return 'Waiting to send. It goes once you’re connected.'
-    case 'waitingBehind':
-      return 'Waiting for the message above to send'
-    case 'heldByStop':
-      return 'Held because you stopped the reply. It goes with your next message.'
-    case 'notSent':
-      return `Not sent. ${status.reason}`
-    default:
-      return 'Sending…'
-  }
-}
 
 export function OutboxBubbles({ thread, messages }: { thread: ChatThread; messages: readonly QueuedMessage[] }) {
   return (
@@ -61,7 +44,7 @@ function OutboxBubble({ thread, message }: { thread: ChatThread; message: Queued
           aria-label={`Your message: ${message.text}`}
           aria-description={outboxWords(status)}
           // Not sent yet: paler than what has gone.
-          className={cn('message-text rounded-[18px] bg-user-bubble px-3 py-[9px] text-user-bubble-ink select-text max-[699.98px]:px-3.5', !notSent && 'opacity-60')}
+          className={cn('message-text rounded-[18px] bg-user-bubble px-3 py-[9px] text-user-bubble-ink select-text phone:px-3.5', !notSent && 'opacity-60')}
           style={{ overflowWrap: 'anywhere' }}
         >
           <PlainText text={message.text} />
@@ -82,8 +65,8 @@ function StatusLine({ thread, message, status }: { thread: ChatThread; message: 
           <span className="line-clamp-2 text-secondary-ink">{status.reason}</span>
         </p>
         <div className="flex gap-3.5">
-          <Action label="Retry" hint="Sends it again, before the messages after it" onClick={() => thread.retryUnsent(message)} />
-          <Action label="Edit" hint="Takes it out and puts it in the message box" onClick={() => thread.editUnsent(message)} />
+          <Action label="Retry" hint="Sends it again, first" onClick={() => thread.retryUnsent(message)} />
+          <Action label="Edit" hint="Moves it to the message box" onClick={() => thread.editUnsent(message)} />
           <Action label="Delete" hint="Deletes it without sending" onClick={() => thread.deleteUnsent(message)} />
         </div>
       </div>
@@ -96,7 +79,7 @@ function StatusLine({ thread, message, status }: { thread: ChatThread; message: 
           <CirclePause className="size-3 shrink-0" />
           {outboxWords(status)}
         </p>
-        {thread.canRetryUnsent(message) && <Action label="Send" hint="Sends the waiting messages now, in order" onClick={() => thread.retryUnsent(message)} />}
+        {thread.canRetryUnsent(message) && <Action label="Send" hint="Sends the queued messages now, in order" onClick={() => thread.retryUnsent(message)} />}
       </div>
     )
   }

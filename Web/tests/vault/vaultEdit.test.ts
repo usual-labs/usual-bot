@@ -1,4 +1,4 @@
-/** Port of VaultEditTests.swift: changing a saved item through `vault.update` (Hermes 1.0). Secret-looking values are made up. */
+/** Changing a saved item through `vault.update` (Hermes 1.0). Secret-looking values are made up. */
 import { describe, expect, it } from 'vitest'
 import { demoVault } from '@/demo/vault'
 import { GatewayRPCError } from '@/gateway/channel'

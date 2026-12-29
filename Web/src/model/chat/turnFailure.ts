@@ -1,7 +1,4 @@
 /**
- * Port of HermesKit/Chat/TurnFailure.swift and `ErrorCode.turnFailure` in
- * HermesKit/Diagnostics/ErrorCode.swift.
- *
  * Why the Bot's last turn ended without a whole reply, in plain words, and the one thing to do next.
  * Read from `message.complete`'s `error_surface`, `failure_reason`, `billing`, `partial` and
  * `persisted_turn` (Hermes 0.23.0 and later, `agent/error_surface.py`). An older gateway sends none
@@ -173,11 +170,11 @@ export function failureTitle(failure: TurnFailure, now = Date.now()): string | n
     case 'signIn':
       return reason.apiKey ? `${provider} turned down the Bot’s API key.` : `The Bot’s sign-in to ${provider} has ended.`
     case 'billing':
-      return failure.unverified ? `${provider} said no: it may be out of credit, or it refused this message.` : `${provider} is out of credit for this Bot.`
+      return failure.unverified ? `${provider} said no: it may be out of credit, or refused this message.` : `${provider} is out of credit for this Bot.`
     case 'limit':
       if (reason.resetsAt !== null && reason.resetsAt > now) return `${provider}’s limit is used up until ${limitTime(reason.resetsAt, now)}.`
       if (failure.code === 'usage_window') return `${provider}’s limit is used up for now.`
-      return `${provider} is getting too many requests right now.`
+      return `${provider} has too many requests right now.`
     case 'model': {
       const model = failure.model ?? 'the Bot’s model'
       switch (failure.code ?? '') {
@@ -227,14 +224,14 @@ export function failureHint(failure: TurnFailure, opensHermes: boolean): string 
   switch (reason.kind) {
     case 'signIn':
       if (opensHermes) return null
-      if (reason.apiKey && reason.keyName !== null) return `Replace ${reason.keyName} in Hermes on your gateway, then try again.`
-      return reason.apiKey ? 'Replace the key in Hermes on your gateway, then try again.' : 'Sign in again in Hermes on your gateway, then try again.'
+      if (reason.apiKey && reason.keyName !== null) return `Replace ${reason.keyName} in Hermes, then try again.`
+      return reason.apiKey ? 'Replace the key in Hermes, then try again.' : 'Sign in again in Hermes, then try again.'
     case 'billing':
       return reason.url === null ? 'Add credit with the provider, or switch to another model.' : null
     case 'noModel':
       return opensHermes ? null : 'Sign in or add a key in Hermes, then try again.'
     case 'model':
-      return failure.code === 'context_overflow' || failure.code === 'payload_too_large' ? 'Switch to a model that takes more, or compress the chat in its profile.' : null
+      return failure.code === 'context_overflow' || failure.code === 'payload_too_large' ? 'Switch to a bigger model, or summarise the chat in its profile.' : null
     default:
       return null
   }
@@ -295,7 +292,7 @@ export function hermesPage(failure: TurnFailure, gatewayAddress: string): string
 export function roomFailureReason(code: string | undefined): string | null {
   switch (code ?? '') {
     case 'provider_auth_or_access':
-      return 'its provider turned down its sign-in or key. Sign in again in Hermes on your gateway.'
+      return 'its provider turned down its sign-in or key. Sign in again in Hermes.'
     case 'provider_quota_limit':
       return 'its provider is out of credit or quota.'
     case 'provider_rate_limit':
@@ -303,7 +300,7 @@ export function roomFailureReason(code: string | undefined): string | null {
     case 'provider_server_error':
       return 'its provider couldn’t answer just now. Try again.'
     case 'context_overflow':
-      return 'the conversation has grown too long for its model.'
+      return 'the chat has grown too long for its model.'
     case 'missing_config':
       return 'it has no model set up yet.'
     case 'model_unavailable':

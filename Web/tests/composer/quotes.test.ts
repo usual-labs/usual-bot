@@ -1,6 +1,7 @@
 /** Quotes from a reply or a selection, as they wait in the draft and go in the message (src/features/composer/quotes.ts). */
 import { describe, expect, it } from 'vitest'
-import { addingQuote, hasReplies, messageParts, quotedMessage, quoteOfMessage, quoteOfSelection, splitQuotes } from '@/features/composer/quotes'
+import { addingQuote, hasReplies, messageParts, quoted, quotedMessage, quoteOfMessage, quoteOfSelection, splitQuotes } from '@/features/composer/quotes'
+import type { TranscriptItem } from '@/model/chat/transcriptItem'
 
 describe('quoteOfMessage', () => {
   it('keeps a message’s plain words, without its files, markers or Markdown', () => {
@@ -10,6 +11,29 @@ describe('quoteOfMessage', () => {
 
   it('shortens a long message to 200 characters', () => {
     expect([...quoteOfMessage('Scout', 'a'.repeat(300)).excerpt]).toHaveLength(201)
+  })
+
+  it('leaves tables out, and quotes one on its own by its columns', () => {
+    const table = '| Bot | Model |\n|:---|---:|\n| Forge | Large |\n| Scout | Small |'
+    expect(quoteOfMessage('Forge', `There are two setups:\n\n${table}\n\nBoth work.`).excerpt).toBe('There are two setups: Both work.')
+    expect(quoteOfMessage('Forge', table).excerpt).toBe('Bot, Model')
+    expect(quoteOfMessage('Forge', 'Run `a | b`, then ---').excerpt).toBe('Run a | b, then ---')
+  })
+})
+
+describe('quoted', () => {
+  const from = (content: TranscriptItem['content']) => quoted({ id: 1, content, date: null, reactions: [] } as unknown as TranscriptItem, 'Forge')
+
+  it('says whose words a message is, and is nothing for the rest', () => {
+    expect(from({ kind: 'assistant', text: 'Done' })).toEqual({ author: 'Forge', text: 'Done' })
+    expect(from({ kind: 'routine', name: 'Morning', output: 'All well' })).toEqual({ author: 'From the routine “Morning”', text: 'All well' })
+    expect(from({ kind: 'background', task: 'Tests', result: 'Passed' })).toEqual({ author: 'Forge', text: 'Passed' })
+    expect(from({ kind: 'notice', text: 'Stopped' })).toBeNull()
+  })
+
+  it('takes your answer, not the message it answered', () => {
+    expect(from({ kind: 'user', text: '> Forge: Disk is 91% full\n\nHow much can go?' })?.text).toBe('How much can go?')
+    expect(from({ kind: 'user', text: '> Forge: Disk is 91% full' })?.text).toBe('> Forge: Disk is 91% full')
   })
 })
 

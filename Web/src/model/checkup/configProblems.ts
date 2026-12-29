@@ -1,7 +1,6 @@
 /**
- * Port of HermesKit/Gateway/ConfigProblems.swift: the parts of each Bot's `config.yaml` Hermes
- * ignores, as it warns at launch (Hermes 1.0's `GET /api/config/issues`), for Settings › Gateway,
- * the main Bot's first. Hidden when Hermes has no such route.
+ * The parts of each Bot's `config.yaml` Hermes ignores, as it warns at launch (Hermes 1.0's `GET
+ * /api/config/issues`), for Settings › Gateway, the main Bot's first. Hidden when Hermes has no such route.
  */
 import type { GatewayHTTP } from '@/gateway/http'
 import { Observable } from '@/model/observable'

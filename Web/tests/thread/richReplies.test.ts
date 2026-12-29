@@ -1,12 +1,9 @@
-/**
- * Port of UsualUITests/RichReplyTests.swift (src/features/thread/mathText.ts, jsonTree.ts and
- * tableTools.ts): which `$` is maths, JSON keeping its order, and tables sorting and copying.
- */
+/** Which `$` is maths, JSON keeping its order, and tables sorting and copying. */
 import { describe, expect, it } from 'vitest'
 import { reportedHeight } from '@shared/renderedFrame'
 import { mathSpans, withMath } from '@/features/thread/mathText'
 import { initiallyOpen, jsonRows, parseJSONTree, summary } from '@/features/thread/jsonTree'
-import { numberIn, sortedOrder, tableCSV, tableMarkdown, tableModel, type TableModel, type TreeNode } from '@/features/thread/tableTools'
+import { nextSort, numberIn, sortedOrder, tableCSV, tableHTML, tableMarkdown, tableModel, type TableModel, type TreeNode } from '@/features/thread/tableTools'
 
 describe('maths', () => {
   it("doesn't take prices for maths", () => {
@@ -126,5 +123,24 @@ describe('tables', () => {
     expect(numberIn('−3.5%')).toBe(-3.5)
     expect(numberIn('$1,200.50')).toBe(1200.5)
     expect(numberIn('nothing extra')).toBeNull()
+  })
+})
+
+describe('a table’s card', () => {
+  it('sorts up, down, then back to the Bot’s order with clicks on one column', () => {
+    const up = nextSort(null, 1)
+    expect(up).toEqual({ column: 1, ascending: true })
+    const down = nextSort(up, 1)
+    expect(down).toEqual({ column: 1, ascending: false })
+    expect(nextSort(down, 1)).toBeNull()
+    expect(nextSort(down, 0)).toEqual({ column: 0, ascending: true })
+  })
+
+  it('copies as a table too, in the order shown', () => {
+    const cell = (text: string) => ({ text, markdown: text })
+    const table: TableModel = { header: [cell('Name'), cell('Price')], rows: [[cell('A & B'), cell('<5')], [cell('C'), cell('2')]], alignments: ['leading', 'trailing'] }
+    expect(tableHTML(table, [1, 0])).toBe(
+      '<table><thead><tr><th style="text-align:left">Name</th><th style="text-align:right">Price</th></tr></thead><tbody><tr><td style="text-align:left">C</td><td style="text-align:right">2</td></tr><tr><td style="text-align:left">A &amp; B</td><td style="text-align:right">&lt;5</td></tr></tbody></table>'
+    )
   })
 })

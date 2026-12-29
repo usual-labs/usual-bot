@@ -1,6 +1,4 @@
 /**
- * Port of HermesKit/Chat/BotTalk.swift and the value in BotDeliveries.swift.
- *
  * Bots talking to each other with Hermes's `message_agent` (`tools/bot_mode_dm.py`): the message a
  * chat's Bot sent (`BotAsk`), what came back (`BotAnswer`), the exchange another Bot's message
  * started here (`BotExchange`), and Hermes's record of messages still unanswered (`BotDelivery`).
@@ -175,38 +173,63 @@ export interface BotExchange {
   from: string
   /** A note wanting no reply. */
   isNote: boolean
-  /** The other Bot's message, then everything up to the next turn: `[start, end)`. */
+  /** The other Bot's message, then what this one did for it: `[start, end)`. */
   start: number
   end: number
 }
 
-/** The exchanges in a chat. Each runs from a Bot's message to the next thing that starts a turn. */
+/** Between two replies with no tool used in between: a turn's own come within seconds. */
+const repliesApartMs = 60_000
+/** Before anything else that follows. A tool can take ten minutes before the history dates it (Hermes's limit in a turn). */
+const quietMs = 30 * 60_000
+
+/**
+ * Hears an exchange's rows in order, and says when one belongs to a later turn. A turn Hermes starts by itself,
+ * such as a reminder's, has a prompt it leaves out of the history, so its words come right after the exchange's,
+ * days later: only the time between tells them apart.
+ */
+export class ExchangeEnd {
+  private replied = false
+
+  /** `last`: when the other Bot wrote, then when this one last had nothing left to do. `null` while it's at work, whose end has no time of its own. */
+  constructor(private last: number | null) {}
+
+  /** `other`: a line the app or Hermes put in. */
+  isPast(what: 'reply' | 'work' | 'other', date: number | null): boolean {
+    const apart = this.last === null || date === null ? 0 : date - this.last
+    if (apart > (what === 'reply' && this.replied ? repliesApartMs : quietMs)) return true
+    if (what === 'other') return false
+    this.replied = what === 'reply'
+    this.last = what === 'reply' ? date : null
+    return false
+  }
+}
+
+function whatItIs({ content }: TranscriptItem): 'reply' | 'work' | 'other' {
+  if (content.kind === 'assistant') return 'reply'
+  return content.kind === 'activity' || content.kind === 'botAsk' || content.kind === 'approvals' ? 'work' : 'other'
+}
+
+/** The exchange that `items[start]` begins, if it's another Bot's message: to the next thing that starts a turn, or to a turn nothing shown started (`ExchangeEnd`). */
+function exchangeAt(start: number, items: readonly TranscriptItem[]): BotExchange | null {
+  const { content, date } = items[start]
+  if (content.kind !== 'botMessage') return null
+  const ending = new ExchangeEnd(date)
+  let end = start + 1
+  while (end < items.length && !startsTurn(items[end]) && !ending.isPast(whatItIs(items[end]), items[end].date)) end++
+  return { from: content.from, isNote: content.isNote, start, end }
+}
+
+/** The exchanges in a chat. */
 export function allExchanges(items: readonly TranscriptItem[]): BotExchange[] {
-  const found: BotExchange[] = []
-  let open: { from: string; isNote: boolean; start: number } | null = null
-  items.forEach((item, index) => {
-    if (!startsTurn(item)) return
-    if (open) found.push({ ...open, end: index })
-    open = null
-    if (item.content.kind === 'botMessage') open = { from: item.content.from, isNote: item.content.isNote, start: index }
-  })
-  if (open) found.push({ ...(open as { from: string; isNote: boolean; start: number }), end: items.length })
-  return found
+  return items.flatMap((_, index) => exchangeAt(index, items) ?? [])
 }
 
 /** The exchange the chat's newest items belong to, if they're one. */
 export function lastExchange(items: readonly TranscriptItem[]): BotExchange | null {
-  let start = -1
-  for (let index = items.length - 1; index >= 0; index--) {
-    if (startsTurn(items[index])) {
-      start = index
-      break
-    }
-  }
-  if (start < 0) return null
-  const content = items[start].content
-  if (content.kind !== 'botMessage') return null
-  return { from: content.from, isNote: content.isNote, start, end: items.length }
+  const start = items.findLastIndex(startsTurn)
+  const exchange = start < 0 ? null : exchangeAt(start, items)
+  return exchange?.end === items.length ? exchange : null
 }
 
 /** The tool calls the Bot made for it. */
@@ -224,7 +247,7 @@ export function exchangeSummary(exchange: BotExchange, running: boolean): string
   return exchange.isNote ? `Note from ${exchange.from}` : `Talked with ${exchange.from}`
 }
 
-// MARK: - Deliveries (BotDeliveries.swift)
+// MARK: - Deliveries
 
 /**
  * A message this chat's Bot sent another Bot on the same gateway that hasn't been answered yet, as

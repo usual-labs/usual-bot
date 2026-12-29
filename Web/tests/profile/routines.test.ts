@@ -1,6 +1,6 @@
 /**
- * Port of RoutineTests.swift and RoutineEditingTests.swift: reading jobs, schedules in words and as
- * choices, drafts, and the list's calls to the gateway's cron routes.
+ * Reading jobs, schedules in words and as choices, drafts, and the list's calls to the gateway's cron
+ * routes.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { GatewayHTTPFailure } from '@/gateway/http'
@@ -236,7 +236,7 @@ describe('the routine list', () => {
     })
     await routines.refresh()
     routines.runNow(routines.routines[0]!)
-    await vi.waitFor(() => expect(routines.outcomes.get('a1b2c3d4e5f6')?.message).toBe('It’s already running. Check Past Runs soon.'))
+    await vi.waitFor(() => expect(routines.outcomes.get('a1b2c3d4e5f6')?.message).toBe('It’s already running. Check Runs soon.'))
   })
 
   it('reads past runs and what was said in them', async () => {

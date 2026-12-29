@@ -1,5 +1,5 @@
 /**
- * Port of HermesKit/Chat/ChatThread+Goal.swift. A mixin of `ChatThread`.
+ * A mixin of `ChatThread`.
  *
  * The goal is Hermes's own: it's kept with the chat on the gateway, judged there after every reply,
  * and carried on there with this page closed. This reads it (`session.control.read`, then

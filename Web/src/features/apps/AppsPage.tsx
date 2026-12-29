@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Profile/AppsView.swift: the Bot's apps, the MCP servers its profile uses, each
- * with a switch. Opening one shows its tools; New App brings one in from Hermes's catalog or by
- * address. The apps it reaches through the Nous Portal follow, when the gateway offers them.
+ * The Bot's apps, the MCP servers its profile uses, each with a switch. Opening one shows its tools; New
+ * App brings one in from Hermes's catalog or by address. The apps it reaches through the Nous Portal
+ * follow, when the gateway offers them.
  */
 import { Globe, LoaderCircle, Plus, Puzzle, SquareTerminal, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -36,14 +36,14 @@ export function AppsPage({ list: shared, connectors, agentName, online }: { list
       <ProfileSection
         title="Connected"
         action={<SectionAction label="New App" icon={Plus} onClick={() => setAdding(true)} disabled={list.phase !== 'ready'} />}
-        footer={`Apps connect ${agentName} to other services through MCP servers on your gateway. Hermes runs them, and ${agentName} uses their tools in chat.`}
+        footer={`Other services ${agentName} can use in chat. They run on your gateway.`}
       >
         {list.phase === 'loading' && <ProfileLoading label="Loading apps" />}
         {list.phase === 'failed' && <ProfileFailure message={list.failure ?? ''} retry={() => list.refresh()} />}
         {list.phase === 'ready' && (
           <>
             {list.needsApply && <ApplyNote list={list} agentName={agentName} />}
-            {list.servers.length === 0 && <ProfileNote>No apps yet. Add one to give {agentName} more tools.</ProfileNote>}
+            {list.servers.length === 0 && <ProfileNote>No apps yet.</ProfileNote>}
             {list.servers.map((server) => (
               <AppRow key={server.name} server={server} list={list} open={() => setSelected(server.name)} />
             ))}
@@ -74,7 +74,7 @@ function ApplyNote({ list, agentName }: { list: MCPServerList; agentName: string
   const [applying, setApplying] = useState(false)
   return (
     <div className="flex flex-col items-start gap-2 px-3.5 py-2.5 text-[13.5px] text-ink">
-      <p>Saved on the gateway. {agentName} gets the change in its next session.</p>
+      <p>Saved. {agentName} gets it in its next session.</p>
       {list.canApplyNow && (
         <>
           <p className="text-[12.5px] text-secondary-ink">
@@ -125,7 +125,7 @@ function AppRow({ server, list, open }: { server: MCPServer; list: MCPServerList
         </span>
       </button>
       {isFromPlugin(server) ? (
-        <span className="text-[12.5px] text-secondary-ink" title={`Comes with the ${server.plugin} plugin, so it can’t be changed here`}>
+        <span className="text-[12.5px] text-secondary-ink" title={`From the ${server.plugin} plugin, so it can’t be changed here`}>
           Plugin
         </span>
       ) : (

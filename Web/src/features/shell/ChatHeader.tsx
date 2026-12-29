@@ -1,92 +1,131 @@
 /**
- * Port of the chat's bar in UsualUI/Thread/ThreadPane.swift (`NamePill`, `namePill`, `moreMenu`,
- * the computer, browser and terminal buttons) and UsualUI/Thread/LiveButton.swift, for Bots and
- * rooms alike (RoomPane.swift uses the same bar).
- *
- * The name in the middle opens the profile or the room's details (⌃⌘I); under it, the link's state
- * once it has held a moment. On the right a Bot's browser, computer and terminal, each with a dot
- * while the Bot uses it. On a phone, Back to the list on the left and ⋯ on the right.
+ * On a wide page the bar holds only who the chat is with: the picture, the name and what's going on
+ * (`NameLine`), which opens the profile or the room's details (⌘I). A call, Find, the Bot's
+ * computer, browser and terminal are in its menu and at the top of the profile (`botActions`). On a
+ * phone the name is a pill between Back and the Bot's screens and ⋯.
  */
-import { ChevronLeft, Ellipsis, Globe, Monitor, SquareTerminal, UserRound, AudioLines } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { AudioLines, ChevronLeft, Ellipsis, Globe, type LucideIcon, Monitor, ShieldCheck, UserRound } from 'lucide-react'
+import { useState } from 'react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { IconButton } from '@/components/IconButton'
-import { ContextMenuEntries, DropdownMenuEntries } from '@/components/menu'
+import { ContextMenuEntries, DropdownMenuEntries, type MenuEntry, separator } from '@/components/menu'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { type LinkNote, linkNote } from '@/gateway/linkStatus'
-import { chatLinkEntries } from '@/features/shell/chatLinks'
+import { linkNote } from '@/gateway/linkStatus'
+import { alertMenuEntries } from '@/features/notifications/ChatAlertsControls'
+import { useChatPreferences } from '@/features/settings/chatPreferences'
+import { botActionEntries, useBotActions } from '@/features/shell/botActions'
 import { withShortcut } from '@/features/shell/keyboard'
-import { LinkNoteLine, useDelayedNote } from '@/features/shell/LinkNotes'
+import { useDelayedNote } from '@/features/shell/LinkNotes'
+import { nameLineFor, NameLineView } from '@/features/shell/NameLine'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
 import { useScreenButtons } from '@/features/screen/ScreenView'
-import { useTerminalButton } from '@/features/terminal/TerminalDrawer'
-import { useChatMoreEntries } from '@/features/thread/chatMore'
+import { allowedTitle, chatCopyEntries, useChatMoreEntries } from '@/features/thread/chatMore'
+import type { NameLine } from '@/model/chat/nameLine'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useThread } from '@/model/react'
+import { isOwnWindow } from '@/lib/ownWindow'
 import { cn } from '@/lib/utils'
-
-/** The bar's buttons and the name are this tall on a wide page, level with the sidebar's. */
-export const barItemHeight = 36
 
 export function ChatHeader({ gateway, contact, members, panelShown }: { gateway: GatewayModel; contact: Contact; members: Contact[]; panelShown: boolean }) {
   const shell = useShell()
   const navigation = useShellNavigation()
-  const thread = useThread(contact.kind === 'agent' ? contact.id : null)
-  const note = useDelayedNote(linkNote(gateway.linkState, thread?.isCatchingUp ?? false))
   const isBot = contact.kind === 'agent'
-  const detailsLabel = isBot ? (panelShown ? 'Hide Profile' : 'Show Profile') : panelShown ? 'Hide Room Details' : 'Show Room Details'
+  const thread = useThread(isBot ? contact.id : null)
+  const { advancedView } = useChatPreferences()
+  const note = useDelayedNote(linkNote(gateway.linkState, thread?.isCatchingUp ?? false))
+  const line = nameLineFor({ contact, members: members.length, thread, note, advanced: advancedView, phone: shell.isPhone })
+  const name = { contact, members, line, onClick: () => navigation.toggleDetails(), hint: isBot ? 'Shows routines and details' : 'Shows who’s in the room' }
 
   if (shell.isPhone) {
     return (
       // The name between Back and the buttons, centred in the room they leave.
-      <header className="flex h-[60px] shrink-0 items-center gap-2 bg-pane px-3">
+      <header className="desktop-drag flex h-[60px] shrink-0 items-center gap-2 bg-pane px-3">
         <IconButton label="Chats" tip="Back to Chats" icon={ChevronLeft} size={44} onClick={() => navigation.closeChat()} />
         <div className="flex min-w-0 flex-1 justify-center">
-          <NamePill contact={contact} members={members} note={note} phone onClick={() => navigation.toggleDetails()} hint={isBot ? 'Shows routines and details' : 'Shows who’s in the room'} />
+          <NamePill {...name} phone />
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {isBot && <ScreenButtons gateway={gateway} contact={contact} size={44} />}
-          <PhoneMore gateway={gateway} contact={contact} canCall={isBot && thread?.phase === 'ready' && shell.calling !== contact.id} />
+          <PhoneMore gateway={gateway} contact={contact} canCall={isBot && thread?.phase === 'ready' && shell.calling === null} />
         </div>
       </header>
     )
   }
 
+  // A chat's own window has no profile beside it: a click on the name is its menu.
+  if (isOwnWindow()) return <OwnWindowHeader gateway={gateway} contact={contact} members={members} line={line} />
+
+  const detailsLabel = isBot ? (panelShown ? 'Hide Profile' : 'Show Profile') : panelShown ? 'Hide Room Details' : 'Show Room Details'
   return (
-    <header className="relative flex h-[54px] shrink-0 items-center justify-center bg-pane px-[9px]">
-      {/* Right-click the name: Open in New Window and Copy Link, as on its sidebar row. */}
+    <header className="desktop-drag flex h-[60px] shrink-0 items-center bg-pane px-4">
       <ContextMenu>
         <Tooltip>
           <TooltipTrigger asChild>
             <ContextMenuTrigger asChild>
-              <NamePill contact={contact} members={members} note={note} onClick={() => navigation.toggleDetails()} pressed={panelShown} hint={isBot ? 'Shows routines and details' : 'Shows who’s in the room'} />
+              <NamePill {...name} pressed={panelShown} />
             </ContextMenuTrigger>
           </TooltipTrigger>
           <TooltipContent side="bottom">{withShortcut(detailsLabel, 'details')}</TooltipContent>
         </Tooltip>
         <ContextMenuContent className="min-w-52 bg-floating shadow-float">
-          <ContextMenuEntries entries={chatLinkEntries(gateway.id, contact.id)} />
+          <NameMenu gateway={gateway} contact={contact} />
         </ContextMenuContent>
       </ContextMenu>
-      {isBot && (
-        <div className="absolute top-0 right-[9px] flex h-full items-center gap-2">
-          <ScreenButtons gateway={gateway} contact={contact} size={barItemHeight} />
-          <TerminalButton gateway={gateway} contact={contact} />
-        </div>
-      )}
     </header>
   )
 }
 
-/** Avatar and name in a capsule; a button that opens the profile or the room's details. */
+function OwnWindowHeader({ gateway, contact, members, line }: { gateway: GatewayModel; contact: Contact; members: Contact[]; line: NameLine | null }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <header className="desktop-drag desktop-lights-row flex h-[60px] shrink-0 items-center bg-pane px-4">
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger asChild>
+          <NamePill
+            contact={contact}
+            members={members}
+            line={line}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              setOpen(true)
+            }}
+          />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="min-w-52 bg-floating shadow-float">
+          <OwnWindowMenu gateway={gateway} contact={contact} />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </header>
+  )
+}
+
+/** The name's menu: what you can do with the Bot, then the chat's notifications, rules, link and export. Built only while it's open. */
+function useNameMenu(gateway: GatewayModel, contact: Contact): MenuEntry[] {
+  const shell = useShell()
+  const navigation = useShellNavigation()
+  const thread = useThread(contact.kind === 'agent' ? contact.id : null)
+  const actions = useBotActions(gateway, contact)
+  const allowed: MenuEntry[] = thread ? [{ kind: 'item', label: allowedTitle, icon: ShieldCheck, onSelect: () => navigation.openProfile('allowed') }] : []
+  return [...botActionEntries(actions), separator, ...alertMenuEntries(gateway, contact), ...allowed, separator, ...chatCopyEntries(shell, gateway, contact, thread)]
+}
+
+function NameMenu({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
+  return <ContextMenuEntries entries={useNameMenu(gateway, contact)} />
+}
+
+function OwnWindowMenu({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
+  return <DropdownMenuEntries entries={useNameMenu(gateway, contact)} />
+}
+
+/** The picture, the name and its line; a button that opens the profile or the room's details. A capsule on a phone. */
 export function NamePill({
   contact,
   members,
-  note,
+  line,
   phone = false,
   pressed,
   hint,
@@ -95,47 +134,48 @@ export function NamePill({
 }: {
   contact: Contact
   members: Contact[]
-  note: LinkNote | null
+  line: NameLine | null
   phone?: boolean
   pressed?: boolean
   hint?: string
-  onClick: () => void
+  onClick?: () => void
 } & React.ComponentProps<'button'>) {
-  const avatar = phone ? 32 : 26
+  // The picture's badge, unless it only repeats the line beside it. A room's line never says a Bot
+  // is replying, so on a wide page its picture keeps every mark.
+  const quiet = contact.activity === 'working' && (contact.kind === 'agent' || phone)
   return (
     <button
       type="button"
       {...rest}
+      data-slot="chat-name"
       onClick={onClick}
       aria-expanded={pressed}
       aria-description={hint}
       className={cn(
-        'flex min-w-0 cursor-pointer items-center gap-2 rounded-full bg-floating text-left shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        phone ? 'h-11 max-w-full pr-[18px] pl-1.5' : 'h-9 max-w-[min(420px,60%)] pr-4 pl-[5px]'
+        'flex min-w-0 cursor-pointer items-center gap-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        phone ? 'h-11 max-w-full rounded-full bg-floating pr-[18px] pl-1.5 shadow-float hover:bg-selection' : 'h-11 rounded-lg'
       )}
     >
-      <ContactAvatar contact={contact} members={members} size={avatar} />
-      <span className="flex min-w-0 flex-col">
-        <span role="heading" aria-level={1} className={cn('truncate text-ink', phone ? 'text-[17px] font-semibold' : 'text-[14px] font-medium')}>
+      <ContactAvatar contact={quiet ? { ...contact, activity: 'idle' } : contact} members={members} size={32} />
+      <span className="flex min-w-0 flex-col items-stretch">
+        <span role="heading" aria-level={1} className={cn('truncate leading-5 font-semibold text-ink', phone ? 'text-[17px]' : 'text-[16px]')}>
           {contact.name}
         </span>
-        {note && <LinkNoteLine note={note} className={phone ? 'text-[12px]' : undefined} />}
+        {line && <NameLineView line={line} kind={contact.kind} phone={phone} />}
       </span>
     </button>
   )
 }
 
 /** A round button for something the Bot has, with the online dot while the Bot is using it. */
-function LiveButton({ label, tip, icon, working, isOn, size, onClick }: { label: string; tip: string; icon: LucideIcon; working: boolean; isOn?: boolean; size: number; onClick: () => void }) {
+function LiveButton({ label, tip, icon, working, size, onClick }: { label: string; tip: string; icon: LucideIcon; working: boolean; size: number; onClick: () => void }) {
   return (
     <IconButton
       label={label}
       tip={tip}
       icon={icon}
       size={size}
-      pressed={isOn}
       onClick={onClick}
-      className={cn(isOn && 'ring-[1.5px] ring-ink/35 ring-inset')}
       badge={working ? <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 size-[9px] rounded-full bg-online" /> : undefined}
       aria-description={working ? 'In use' : undefined}
     />
@@ -171,32 +211,13 @@ function ScreenButtons({ gateway, contact, size }: { gateway: GatewayModel; cont
   )
 }
 
-/** The terminal drawer's button (⌃`): open for every Bot's chat until you hide it. Not on a phone, as on iPhone. */
-function TerminalButton({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
-  const shell = useShell()
-  const terminal = useTerminalButton(gateway.id, contact.id)
-  if (!terminal) return null
-  const shown = shell.terminalShown
-  return (
-    <LiveButton
-      label={`${contact.name}’s Terminal`}
-      tip={withShortcut(terminal.working ? `${contact.name} is running a command` : shown ? 'Hide Terminal' : 'Show Terminal', 'terminal')}
-      icon={SquareTerminal}
-      working={terminal.working}
-      isOn={shown}
-      size={barItemHeight}
-      onClick={() => shell.setTerminalShown(!shown)}
-    />
-  )
-}
-
 /** The phone's ⋯: the chat's other ways in. The message box has the call too. */
 function PhoneMore({ gateway, contact, canCall }: { gateway: GatewayModel; contact: Contact; canCall: boolean }) {
   const shell = useShell()
   const navigation = useShellNavigation()
   const isBot = contact.kind === 'agent'
   const thread = useThread(isBot ? contact.id : null)
-  const more = useChatMoreEntries(shell, gateway, contact, thread)
+  const more = useChatMoreEntries(shell, gateway, contact, thread, () => navigation.openProfile('allowed'))
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

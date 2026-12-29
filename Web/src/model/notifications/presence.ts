@@ -1,8 +1,6 @@
 /**
- * Port of HermesKit/Push/PushSettings.swift's `report(visible:names:)` and `reportNoneOpen`, and
- * Push/UserIdle.swift: tells the gateway's plugin which chat you're reading in this browser, so no
- * device hears about it, and whether you're using this browser, so it hears first and your others
- * a little later (`PUT /presence`).
+ * Tells the gateway's plugin which chat you're reading in this app, so no device hears about it, and
+ * whether you're using this app, so it hears first and your others a little later (`PUT /presence`).
  *
  * The plugin forgets both after 15 seconds, so this repeats every few seconds while either holds,
  * and says "none" once when both stop, when you leave the gateway, and as the page goes away
@@ -14,8 +12,10 @@
  * (the chat on screen, the tab in front, input in the last minute).
  */
 
-/** You've left this browser alone this long, though its tab is in front (`UserIdle.after`). */
+/** You've left this app alone this long, though its tab is in front (`UserIdle.after`). */
 export const awayAfterSeconds = 60
+/** Longer still: you aren't reading the chat on screen either. You may send a message, sit back and watch the reply come in without touching anything. */
+export const awayFromReadingSeconds = 120
 /** How often presence repeats while it holds: well inside the plugin's 15 seconds. */
 export const presenceIntervalMs = 5_000
 
@@ -43,9 +43,14 @@ export interface PresenceSender {
   send(body: PresenceBody, keepalive: boolean): Promise<void>
 }
 
-/** What a report says for these inputs: the chat only while the tab's in front, active only while it's used. */
+/**
+ * What a report says for these inputs: the chat only while the tab's in front and you may be reading
+ * it, active only while it's used. A chat you're reading keeps this app in use, or the plugin
+ * would let its pushes through.
+ */
 export function presenceOf(inputs: Pick<PresenceInputs, 'visible' | 'focused' | 'idleSeconds'>): { chat: string | null; active: boolean } {
-  return { chat: inputs.focused ? inputs.visible : null, active: inputs.focused && inputs.idleSeconds < awayAfterSeconds }
+  const reading = inputs.focused && inputs.visible !== null && inputs.idleSeconds <= awayFromReadingSeconds
+  return { chat: reading ? inputs.visible : null, active: reading || (inputs.focused && inputs.idleSeconds < awayAfterSeconds) }
 }
 
 export class PresenceReporter {

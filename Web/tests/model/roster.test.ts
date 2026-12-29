@@ -1,4 +1,3 @@
-/** Port of HermesKitTests/RosterTests.swift, RecordedGatewayTests' roster read and ContactTests.swift. */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { makeContact, rosterOrder } from '@/model/contact'
@@ -79,7 +78,7 @@ describe('the roster', () => {
   })
 
   it('reads a recorded gateway’s roster', () => {
-    const path = new URL('../../../Packages/HermesKit/Tests/HermesKitTests/Fixtures/legacy-connect-roster.jsonl', import.meta.url)
+    const path = new URL('../fixtures/gateway/legacy-connect-roster.jsonl', import.meta.url)
     const frames = readFileSync(path, 'utf8')
       .split('\n')
       .filter(Boolean)

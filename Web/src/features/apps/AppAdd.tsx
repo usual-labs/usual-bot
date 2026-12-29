@@ -1,7 +1,7 @@
 /**
- * Port of UsualUI/Profile/AppAddSheet.swift: adds an app, one from Hermes's catalog with the keys
- * it asks for, or one you describe. Hermes 1.0 has no catalog, so there it's Custom alone. Keys and
- * tokens live only in this sheet and go to the gateway when you add; closing clears them.
+ * Adds an app, one from Hermes's catalog with the keys it asks for, or one you describe. Hermes 1.0 has no
+ * catalog, so there it's Custom alone. Keys and tokens live only in this sheet and go to the gateway when
+ * you add; closing clears them.
  */
 import { ChevronRight, LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
@@ -135,9 +135,9 @@ export function AppAdd({
           <SheetSection
             footer={
               <div className="flex flex-col gap-1">
-                {entryUsesSignIn(entry) && <p>After adding it, sign in with its provider in your browser.</p>}
-                {entry.needsInstall && <p>The gateway fetches and builds it first, which can take a few minutes.</p>}
-                {entry.installed && <p>It’s already added. Adding it again replaces its settings.</p>}
+                {entryUsesSignIn(entry) && <p>Sign in in your browser after adding it.</p>}
+                {entry.needsInstall && <p>Adding it can take a few minutes.</p>}
+                {entry.installed && <p>Already added. Adding it again replaces its settings.</p>}
               </div>
             }
           >
@@ -145,12 +145,12 @@ export function AppAdd({
             <p className="text-[13px] text-secondary-ink">{entry.description}</p>
             {(entry.url ?? entry.command) && (
               <p className="text-[12.5px] break-all text-secondary-ink select-text">
-                {entry.url ? `Connects to ${entry.url}` : `Runs ${entry.command} on the gateway’s machine`}
+                {entry.url ? `Connects to ${entry.url}` : `Runs ${entry.command} on the gateway`}
               </p>
             )}
           </SheetSection>
           {entry.requiredEnv.length > 0 && (
-            <SheetSection title="Keys" footer="Keys go to the gateway and are saved there. This device doesn’t keep them.">
+            <SheetSection title="Keys" footer="Saved on the gateway, not this device.">
               {entry.requiredEnv.map((key) => (
                 <KeyField key={key.name} label={key.required ? (key.prompt ?? key.name) : `${key.prompt ?? key.name} (optional)`} name={key.name} value={values[key.name] ?? ''} set={(value) => setValues({ ...values, [key.name]: value })} />
               ))}
@@ -160,7 +160,7 @@ export function AppAdd({
       )}
       {source === 'custom' && (
         <>
-          <SheetSection footer={draft.kind === 'program' && 'The gateway runs this program on its machine, with Hermes’s permissions. Add only one you trust.'}>
+          <SheetSection footer={draft.kind === 'program' && 'It runs on the gateway with Hermes’s permissions. Add only one you trust.'}>
             <Field id={ids.name} label="Name, like docs" value={draft.name} set={(name) => setDraft({ ...draft, name })} />
             <ToggleGroup type="single" variant="outline" size="sm" value={draft.kind} onValueChange={(kind) => kind && setDraft({ ...draft, kind: kind as MCPServerDraft['kind'] })} aria-label="Kind" className="w-full">
               <ToggleGroupItem value="web" className="flex-1">
@@ -184,8 +184,8 @@ export function AppAdd({
               title="Sign-in"
               footer={
                 draft.auth === 'token'
-                  ? 'The token goes to the gateway and is saved there. This device doesn’t keep it.'
-                  : draft.auth === 'signIn' && 'After adding it, sign in with its provider in your browser.'
+                  ? 'Saved on the gateway, not this device.'
+                  : draft.auth === 'signIn' && 'Sign in in your browser after adding it.'
               }
             >
               <ToggleGroup type="single" variant="outline" size="sm" value={draft.auth} onValueChange={(auth) => auth && setDraft({ ...draft, auth: auth as MCPServerDraft['auth'] })} aria-label="Sign-in" className="w-full">

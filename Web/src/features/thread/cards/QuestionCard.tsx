@@ -1,6 +1,5 @@
 /**
- * Port of UsualUI/Thread/QuestionCard.swift: the Bot's questions, answered in the chat. Pick a
- * suggestion or type your own answer.
+ * The Bot's questions, answered in the chat. Pick a suggestion or type your own answer.
  *
  * One question with one answer takes Grok's lighter card: a choice answers at once, ✕ skips, and
  * the message box below answers in your own words. Anything more keeps a form with Send.
@@ -12,24 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import type { ClarifyPrompt, ClarifyQuestion } from '@/model/chat/prompts'
 import { cn } from '@/lib/utils'
 import { CardActions, CardButton, CardSurface } from '@/features/thread/cards/Card'
-
-type Answers = Record<string, string[]>
-
-/** Typed text replaces a single choice and adds to multiple ones. */
-export function questionAnswers(prompt: ClarifyPrompt, picked: Answers, typed: Record<string, string>): Answers {
-  const result: Answers = {}
-  for (const question of prompt.questions) {
-    const own = (typed[question.id] ?? '').trim()
-    const chosen = picked[question.id] ?? []
-    result[question.id] = own === '' ? chosen : question.allowsMultiple ? [...chosen, own] : [own]
-  }
-  return result
-}
-
-/** Every question has an answer. */
-export function isComplete(prompt: ClarifyPrompt, answers: Answers): boolean {
-  return prompt.questions.every((question) => (answers[question.id] ?? []).length > 0)
-}
+import { type Answers, isComplete, questionAnswers } from '@/features/thread/cards/cardWords'
 
 /** A, B, C… for a choice. Past Z, the number. */
 function letter(index: number): string {

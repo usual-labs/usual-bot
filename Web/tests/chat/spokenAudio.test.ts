@@ -1,7 +1,3 @@
-/**
- * Port of HermesKitTests/SpokenAudioTests.swift's Fish Audio cases (src/model/chat/spokenAudio.ts)
- * and RosterTests.swift's preview of one.
- */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { describe, expect, it } from 'vitest'
 import { deliveredSpeech, isSpeechFile, speechTranscripts } from '@/model/chat/spokenAudio'

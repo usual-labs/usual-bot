@@ -1,11 +1,11 @@
 /**
- * Port of HermesKit/Diagnostics/ReportRedaction.swift: what a problem report may say about the
- * page's own records. It keeps what's known to be safe and leaves out everything else: a field it
- * doesn't know, or a value that doesn't look like a number, a flag or one of the app's own words,
- * goes, even when it might have been harmless. The lists are the Mac's, so a line kept there is
- * kept here.
+ * What a problem report may say about the page's own records. It keeps what's known to be safe and leaves
+ * out everything else: a field it doesn't know, or a value that doesn't look like a number, a flag or one
+ * of the app's own words, goes, even when it might have been harmless. The lists are the Mac's, so a line
+ * kept there is kept here.
  */
 import { isTailnet } from '@/gateway/errors'
+import { thisDevice } from '@/lib/desktop'
 
 /** Timings, sizes, counts, outcomes and the app's own words for states. `chat`, `device` and `id` stay out, as does any field not listed. */
 const keptFields = new Set([
@@ -96,7 +96,7 @@ export function addressKind(address: string): string {
   const scheme = url.protocol === 'https:' ? 'https' : 'http'
   const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase()
   if (isTailnet(address)) return `a Tailscale address, over ${scheme}`
-  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) return `the Usual Bot server’s own machine, over ${scheme}`
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1' || host.startsWith('127.')) return `${thisDevice}, over ${scheme}`
   if (isLocalHost(host)) return `a local network address, over ${scheme}`
   return `hermes.example.com (a public address, not the real one), over ${scheme}`
 }

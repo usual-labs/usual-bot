@@ -147,7 +147,7 @@ class SettledTests(unittest.TestCase):
             mock.patch.object(store, "_root", return_value=Path(folder.name)),
             mock.patch.object(relay, "seal", lambda key, payload: json.dumps(payload)),
             mock.patch.object(relay, "send", self.relay_send),
-            mock.patch.object(store, "first_to_hear", lambda ids: [i for i in ids if i == "mac"]),
+            mock.patch.object(store, "first_to_hear", lambda ids, _: [i for i in ids if i == "mac"]),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)

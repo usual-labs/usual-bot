@@ -1,10 +1,5 @@
-/**
- * Port of HermesKit/Stores/Demo.swift's scripted chats (`atlasChat`, `forgeChat`, `opsChat`), and
- * the turns in Demo+Widget.swift, Demo+Media.swift, Demo+Search.swift and Demo+Home.swift: the
- * demo's short conversations, as the gateway sends a chat's history. All made up.
- */
+/** The demo's short conversations, as the gateway sends a chat's history. All made up. */
 import { demoDocuments, demoMedia } from '@/demo/media'
-import { limitsSearch, pricingSearch } from '@/demo/richReplies'
 import { demoTrackedLinks } from '@/model/chat/trackedLink'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
 
@@ -55,9 +50,9 @@ The first 2,000 queries came back in **under 40 ms** at p95.`
 /** Atlas compares vector databases, asks Forge to start, and a routine posts in the chat. The first five are from yesterday. */
 export const atlasChat: HistoryMessage[] = [
   user('Compare the three vector databases we shortlisted for docs search and pick one.'),
-  tool('web_search', 'pgvector vs Qdrant vs Turbopuffer pricing', { toolCallId: pricingSearch }),
+  tool('web_search', 'pgvector vs Qdrant vs Turbopuffer pricing', { toolCallId: 'demo-search-pricing' }),
   tool('read_file', 'docs/search/requirements.md'),
-  tool('web_search', 'Turbopuffer namespace limits', { toolCallId: limitsSearch }),
+  tool('web_search', 'Turbopuffer namespace limits', { toolCallId: 'demo-search-limits' }),
   tool('delegate_task', '3 helpers'),
   // Helpers' results, as Hermes stores them: one notice for the batch, one block a task.
   user(atlasHelpers, { displayKind: 'async_delegation_complete', displayText: 'Subagent Tasks Completed: Price pgvector on our Postgres (3 tasks)' }),
@@ -121,7 +116,21 @@ export const forgeChat: HistoryMessage[] = [
   reply(
     `Started: the nightly job is in \`jobs/index-docs.ts\`, and the fallback has a test. The search index migration needs a database migration on staging, which I've asked for.
 
-The fallback went in with ${demoTrackedLinks.pullRequest}, and ranking exact titles first is ${demoTrackedLinks.issue}.`
+I merged ${demoTrackedLinks.pullRequest} into main, so the docs index now builds every night. The flaky search test is still open as ${demoTrackedLinks.githubIssue}, and the batch size comes from ${demoTrackedLinks.page}.
+
+Next:
+
+- Re-run the backfill on staging once ${demoTrackedLinks.openPullRequest} is reviewed.
+- Watch query times on [the search dashboard](${demoTrackedLinks.dashboard}) for a week, then switch the default.
+- Close ${demoTrackedLinks.githubIssue} if the test passes ten runs in a row.
+
+The index uses \`pages.body_tsv\`, so nothing changes for readers until then; Ivy asked for the numbers in [the search dashboard](${demoTrackedLinks.dashboard}) and ${demoTrackedLinks.longPage} before Friday.
+
+| Check | Result | Link |
+|---|---|---|
+| Index build | 4 min | ${demoTrackedLinks.pullRequest} |
+| Search test | Flaky | ${demoTrackedLinks.githubIssue} |
+| Batch size | 5,000 rows | ${demoTrackedLinks.page} |`
   ),
   user(`Add the search index migration and run it on staging.\n\n@file:${demoDocuments.specPath}`),
   tool('write_file', 'migrations/0042_search_index.sql'),
@@ -171,7 +180,7 @@ What did its bigger disk cost us in October?`),
 export const diskPath = '/home/hermes/.hermes/profiles/ops/work/disk.html'
 export const pricingPath = '/home/hermes/.hermes/profiles/atlas/work/pricing.html'
 
-/** Ops shows disk use per server as bars you can tap (Demo+Widget.swift). */
+/** Ops shows disk use per server as bars you can tap. */
 export const diskTurn: HistoryMessage[] = [
   user('Show me disk use on each server.'),
   tool('terminal', 'for h in web-1 web-2 db-1; do ssh $h df -h /; done'),
@@ -182,14 +191,14 @@ export const diskTurn: HistoryMessage[] = [
 /** Atlas's pricing comparison in the room, as a widget you can set the team size in. */
 export const pricingReply = `I checked the three competitors' pricing pages again; nobody changed theirs this week. Here's what each would cost us:\n::preview{file="${pricingPath}"}`
 
-/** Ops reads the morning summary aloud (Demo+Media.swift). */
+/** Ops reads the morning summary aloud. */
 export const voiceMemoTurn: HistoryMessage[] = [
   user("Read me the morning summary, I'm driving."),
   tool('text_to_speech', [...demoMedia.voiceMemoText].slice(0, 80).join(''), { toolCallId: 'demo-tts', args: { text: demoMedia.voiceMemoText } }),
   reply(`Here's the summary as a voice memo.\nMEDIA:${demoMedia.voiceMemoPath}`)
 ]
 
-/** Ledger's chat from weeks ago, which only the pretend gateway holds at first (Demo+Search.swift). */
+/** Ledger's chat from weeks ago, which only the pretend gateway holds at first. */
 export const ledgerEarlier: HistoryMessage[] = [
   user('Are all the September receipts in for the VAT return?'),
   reply(
@@ -198,7 +207,7 @@ export const ledgerEarlier: HistoryMessage[] = [
   user('Thanks. File the return once they arrive.')
 ]
 
-/** The Home gateway's two chats (Demo+Home.swift). `ago` gives ms since 1970. */
+/** The Home gateway's two chats. `ago` gives ms since 1970. */
 export function homeChats(ago: (minutes: number) => number): Record<'default' | 'pantry', HistoryMessage[]> {
   return {
     default: [
@@ -223,8 +232,8 @@ You'd only need to buy coriander and a lemon.`,
 }
 
 /**
- * Scout's chat (Demo+HeldQueue.swift): a reply you stopped on Hermes 1.0, which holds the two
- * messages queued behind it until you resume them or send another.
+ * Scout's chat: a reply you stopped on Hermes 1.0, which holds the two messages queued behind it until you
+ * resume them or send another.
  */
 export const heldQueueChat: HistoryMessage[] = [
   user('Find leads for next week: design studios in Lisbon that might need a CRM.'),

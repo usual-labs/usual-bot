@@ -1,6 +1,5 @@
 /**
- * Keeps the address and the app model in step, the web's part of RootView.swift's selection
- * handling (`onChange(of: selection)`, `restoreSelection`, the notification's `requestChat`).
+ * Keeps the address and the app model in step.
  *
  * The address leads: a gateway in it is switched to, and its chat is the one on screen. The model
  * leads when it moves on its own (a sign-in ended and the other gateway took over, a notification
@@ -8,7 +7,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { contactPath, gatewayPath, routeContactId, routeGatewayId, type ShellRoute } from '@/features/shell/routes'
+import { chatPath, contactPath, gatewayPath, routeContactId, routeGatewayId, type ShellRoute } from '@/features/shell/routes'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { setPageTitle } from '@/model/notifications/pageTitle'
@@ -41,7 +40,6 @@ export function visibleContactOf(route: ShellRoute, isPhone: boolean): string | 
 
 export function useRouteSync({ app, gateway, route, isPhone }: { app: AppModel; gateway: GatewayModel | null; route: ShellRoute; isPhone: boolean }) {
   const navigate = useNavigate()
-  const location = useLocation()
   const lastActive = useRef<string | null>(null)
   const restored = useRef(new Set<string>())
   const activeId = app.active?.id ?? null
@@ -68,22 +66,7 @@ export function useRouteSync({ app, gateway, route, isPhone }: { app: AppModel; 
     navigate(contactPath(gateway.id, lastChat), { replace: true })
   }, [isPhone, gateway, route, lastChat, navigate])
 
-  // The chat on screen, for read marking and the gateway's `client.activity`.
-  const visible = gateway && routeGatewayId(route) === gateway.id ? visibleContactOf(route, isPhone) : null
-  const known = visible !== null && gateway?.contact(visible) !== null
-  useEffect(() => {
-    if (!gateway) return
-    gateway.setVisibleContact(known ? visible : null)
-  }, [gateway, visible, known])
-  useEffect(() => () => gateway?.setVisibleContact(null), [gateway])
-
-  // A Bot renamed on the gateway since the address was made: its chat moved to the new name.
-  const contactId = routeContactId(route)
-  const current = contactId && gateway ? gateway.currentId(contactId) : contactId
-  useEffect(() => {
-    if (!gateway || !contactId || current === contactId || !current) return
-    navigate(contactPath(gateway.id, current) + location.search, { replace: true })
-  }, [gateway, contactId, current, navigate, location.search])
+  useChatOnScreen({ gateway, route, isPhone })
 
   // A notification (or another part of the app) asked for a chat.
   const requested = gateway?.requestedContactId ?? null
@@ -94,9 +77,34 @@ export function useRouteSync({ app, gateway, route, isPhone }: { app: AppModel; 
   }, [gateway, requested, navigate])
 
   // The tab's title: the chat on screen, for the history menu and the tab strip.
+  const contactId = routeContactId(route)
   const title = contactId ? gateway?.contact(contactId)?.name : null
   useEffect(() => {
     // Through the notifications, which put the unread count in front (model/notifications/pageTitle.ts).
     setPageTitle(route.kind === 'settings' ? 'Settings – Usual Bot' : route.kind === 'routines' ? 'Routines – Usual Bot' : title ? `${title} – Usual Bot` : 'Usual Bot')
   }, [title, route.kind])
+}
+
+/** The part a chat's own window has too: which chat is on screen, and its address when the Bot is renamed. */
+export function useChatOnScreen({ gateway, route, isPhone }: { gateway: GatewayModel | null; route: ShellRoute; isPhone: boolean }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  // The chat on screen, for read marking and the gateway's `client.activity`.
+  const visible = gateway && routeGatewayId(route) === gateway.id ? visibleContactOf(route, isPhone) : null
+  const known = visible !== null && gateway?.contact(visible) !== null
+  useEffect(() => {
+    if (!gateway) return
+    gateway.setVisibleContact(known ? visible : null)
+  }, [gateway, visible, known])
+  useEffect(() => () => gateway?.setVisibleContact(null), [gateway])
+
+  // A Bot renamed on the gateway since the address was made: its chat moved to the new name, and so did its computer.
+  const contactId = routeContactId(route)
+  const current = contactId && gateway ? gateway.currentId(contactId) : contactId
+  const screen = route.kind === 'chat' ? route.screen : null
+  useEffect(() => {
+    if (!gateway || !contactId || current === contactId || !current) return
+    navigate(screen ? chatPath(gateway.id, current, { screen }) : contactPath(gateway.id, current) + location.search, { replace: true })
+  }, [gateway, contactId, current, screen, navigate, location.search])
 }

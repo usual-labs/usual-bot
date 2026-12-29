@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { contrastOnDark, memberColor, readableOnDark } from '@/features/rooms/memberColor'
 import { modelLine } from '@/features/rooms/memberModel'
-import { fileSizeWords } from '@/features/rooms/RoomMessageParts'
+import { fileSizeWords } from '@/lib/fileSize'
 import { makeContact } from '@/model/contact'
 import type { BotPlan } from '@/model/usage/PlanLimitOverview'
 

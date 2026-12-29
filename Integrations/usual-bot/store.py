@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from collections.abc import Iterable
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -240,16 +241,17 @@ def in_use_now(device_ids: list[str]) -> set[str]:
     return {key for key, at in _used(device_ids).items() if now - at < PRESENCE_LIFETIME}
 
 
-def first_to_hear(device_ids: list[str]) -> list[str]:
+def first_to_hear(device_ids: list[str], signed_up: Iterable[str]) -> list[str]:
     """Of these devices, the ones a notification goes to straight away: those you're using, or else
-    the one you used last. The others hear later, if you haven't read it by then. With no device
-    ever seen in use, as with apps from before this, all of them hear at once."""
+    the one you used last. The others hear later, if you haven't read it by then. None of them, while
+    you're using one that isn't `signed_up`: the Mac app tells you by itself. With no device ever seen
+    in use, as with apps from before this, all of them hear at once."""
+    if using := in_use_now(device_ids):
+        return [key for key in device_ids if key in using]
+    if in_use_now([key for key in _read("seen.json").get("devices", {}) if key not in signed_up]):
+        return []
     known = _used(device_ids)
-    if not known:
-        return list(device_ids)
-    now = time.time()
-    using = [key for key, at in known.items() if now - at < PRESENCE_LIFETIME]
-    return using or [max(known, key=known.get)]
+    return [max(known, key=known.get)] if known else list(device_ids)
 
 
 def read_since(chat: str, since: float) -> bool:

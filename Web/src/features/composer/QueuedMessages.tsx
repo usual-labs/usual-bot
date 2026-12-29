@@ -1,6 +1,4 @@
 /**
- * Port of UsualUI/Thread/QueuedMessages.swift.
- *
  * The messages waiting above the message box, in the order they'll go: held ones first (Stop took
  * them back, or the gateway holds them for it, and they wait for Resume), then the ones the gateway
  * sends when the reply ends. Each can be edited (back into the box, files too), sent now or removed.
@@ -29,22 +27,30 @@ export function queuedRowState(
     canEdit: ready && canEditQueued(message),
     canSendNow: ready && thread.canSendNow(message),
     canRemove: ready,
-    editHint: canEditQueued(message) ? 'Takes it out of the queue and puts it in the message box' : 'Unavailable: its files were picked before this page last opened',
+    editHint: canEditQueued(message) ? 'Moves it to the message box' : `Can’t edit: its files are from before Usual Bot last opened`,
+    sendNowOff: ready ? sendNowOff(thread, message) : null,
     sendNowHint: thread.isHeldByStop(message)
-      ? 'Unavailable while held: Resume sends them in order'
+      ? 'Resume sends them in order'
       : !thread.state.isRunning
         ? 'Sends it as your next message'
         : files.length === 0
           ? 'Steers the reply that’s running'
-          : 'Unavailable: a running reply can’t take files'
+          : 'A running reply can’t take files'
   }
 }
 
+/** Why Send Now is off, for its tooltip: nothing on the screen says it. `null` when it works. */
+export function sendNowOff(thread: { state: { isRunning: boolean }; isHeldByStop(message: QueuedMessage): boolean }, message: QueuedMessage): string | null {
+  if (thread.isHeldByStop(message)) return 'Resume or your next message sends them, in order.'
+  if (queuedFiles(message).length > 0 && thread.state.isRunning) return 'Sends when the reply ends. A running reply can’t take files.'
+  return null
+}
+
 /** The queued message as a screen reader says it. */
-export function queuedLabel(message: QueuedMessage, heldByStop = false): string {
+export function queuedLabel(message: QueuedMessage): string {
   const files = andList.format(queuedFiles(message).map((ref) => shownFileName(refName(ref))))
   const text = message.text === '' ? files : files === '' ? message.text : `${message.text}, with ${files}`
-  return message.isHeld || heldByStop ? `Held message: ${text}` : `Queued message: ${text}`
+  return `Queued message: ${text}`
 }
 
 export function QueuedMessages({ thread }: { thread: ChatThread }) {
@@ -59,8 +65,8 @@ export function QueuedMessages({ thread }: { thread: ChatThread }) {
       type="button"
       disabled={!thread.canSend}
       onClick={() => thread.resumeQueue()}
-      aria-label="Resume the held messages"
-      aria-description="Sends them one after another, in this order"
+      aria-label="Resume the queued messages"
+      aria-description="Sends them in this order"
       className="mr-2 cursor-pointer rounded-md px-1 text-[12px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 disabled:no-underline"
     >
       Resume
@@ -71,7 +77,7 @@ export function QueuedMessages({ thread }: { thread: ChatThread }) {
       {heldByStop.length > 0 && (
         <>
           <div className="flex items-center gap-2">
-            <Heading>Held after Stop. Your next message sends these first.</Heading>
+            <Heading>Queued. These go with your next message.</Heading>
             {resume}
           </div>
           <Rows thread={thread} messages={heldByStop} />
@@ -80,7 +86,7 @@ export function QueuedMessages({ thread }: { thread: ChatThread }) {
       {held.length > 0 && (
         <>
           <div className="flex items-center gap-2">
-            <Heading>Held. These aren’t sent until you resume.</Heading>
+            <Heading>Queued until you resume.</Heading>
             {/* One Resume sends both lists. */}
             {heldByStop.length === 0 && resume}
           </div>
@@ -89,7 +95,7 @@ export function QueuedMessages({ thread }: { thread: ChatThread }) {
       )}
       {waiting.length > 0 && (
         <>
-          <Heading>{thread.isAttached ? 'Queued. Each is sent when the reply before it ends.' : 'Queued on your gateway, which sends each when the reply before it ends.'}</Heading>
+          <Heading>Queued. Each sends when the reply before it ends.</Heading>
           <Rows thread={thread} messages={waiting} />
         </>
       )}
@@ -129,7 +135,7 @@ function Row({ thread, message }: { thread: ChatThread; message: QueuedMessage }
         </span>
       ) : (
         <>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5" aria-label={queuedLabel(message, thread.isHeldByStop(message))}>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5" aria-label={queuedLabel(message)}>
             {message.text !== '' && <span className={`line-clamp-2 text-[13px] ${sending ? 'text-secondary-ink' : 'text-ink'}`}>{message.text}</span>}
             {files !== '' && (
               <span className="flex min-w-0 items-center gap-1 text-[12px] text-secondary-ink">
@@ -139,7 +145,7 @@ function Row({ thread, message }: { thread: ChatThread; message: QueuedMessage }
             )}
           </span>
           <RowButton icon={Pencil} label="Edit" hint={state.editHint} disabled={!state.canEdit} onClick={() => thread.editQueued(message)} />
-          <RowButton icon={ArrowUp} label="Send Now" hint={state.sendNowHint} disabled={!state.canSendNow} onClick={() => thread.sendNow(message)} />
+          <RowButton icon={ArrowUp} label="Send Now" hint={state.sendNowHint} disabled={!state.canSendNow} off={state.sendNowOff} onClick={() => thread.sendNow(message)} />
         </>
       )}
       <RowButton icon={X} label="Remove" hint="Takes it out of the queue" disabled={!state.canRemove} onClick={() => thread.removeQueued(message)} />
@@ -147,7 +153,9 @@ function Row({ thread, message }: { thread: ChatThread; message: QueuedMessage }
   )
 }
 
-function RowButton({ icon: Icon, label, hint, disabled, onClick }: { icon: LucideIcon; label: string; hint: string; disabled: boolean; onClick: () => void }) {
+/** `off`: why it can't be pressed, which its tooltip says; the button then stays reachable for it. */
+function RowButton({ icon: Icon, label, hint, disabled, off = null, onClick }: { icon: LucideIcon; label: string; hint: string; disabled: boolean; off?: string | null; onClick: () => void }) {
+  const says = disabled ? off : null
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -155,14 +163,15 @@ function RowButton({ icon: Icon, label, hint, disabled, onClick }: { icon: Lucid
           type="button"
           aria-label={label}
           aria-description={hint}
-          disabled={disabled}
-          onClick={onClick}
-          className="grid size-[26px] shrink-0 cursor-pointer place-items-center rounded-full text-secondary-ink outline-none hover:bg-ink/8 hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
+          disabled={disabled && !says}
+          aria-disabled={says ? true : undefined}
+          onClick={says ? undefined : onClick}
+          className="grid size-[26px] shrink-0 cursor-pointer place-items-center rounded-full text-secondary-ink outline-none hover:bg-ink/8 hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent"
         >
           <Icon className="size-3" strokeWidth={2.5} aria-hidden="true" />
         </button>
       </TooltipTrigger>
-      <TooltipContent side="top">{label}</TooltipContent>
+      <TooltipContent side="top">{says ?? label}</TooltipContent>
     </Tooltip>
   )
 }

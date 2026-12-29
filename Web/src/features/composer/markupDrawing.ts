@@ -1,7 +1,6 @@
 /**
- * Port of `MarkupLayer` and `MarkupRendering` in UsualUI/Pictures/Markup.swift: the marks drawn
- * over a picture, in the same proportions in the editor and in the picture that's sent, so what you
- * see is what the Bot gets.
+ * The marks drawn over a picture, in the same proportions in the editor and in the picture that's sent, so
+ * what you see is what the Bot gets.
  */
 import { markedName, type MarkPoint, type Markup } from '@/model/chat/markup'
 
@@ -57,7 +56,7 @@ export function drawMarkup(context: CanvasRenderingContext2D, width: number, hei
   context.restore()
 }
 
-/** The picture, at most `markupMaxPixels` on its longest side; `null` when this browser can't read it. */
+/** The picture, at most `markupMaxPixels` on its longest side; `null` when this app can't read it. */
 export async function decodePicture(data: Blob): Promise<ImageBitmap | null> {
   try {
     const full = await createImageBitmap(data)

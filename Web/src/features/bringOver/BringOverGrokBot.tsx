@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/BringOver/BringOverGrokBot.swift: Grok Bot keeps everything in its cloud account
- * and has no export button, so each Bot packs itself up when asked, in Hermes's own words. You add
- * the files it writes, picked or dropped; the page reads them, and shows what they bring over
- * before anything is sent or written.
+ * Grok Bot keeps everything in its cloud account and has no export button, so each Bot packs itself up when
+ * asked, in Hermes's own words. You add the files it writes, picked or dropped; the page reads them, and
+ * shows what they bring over before anything is sent or written.
  */
 import { AlertTriangle, Clock, Lock, Plus, Sparkles, Undo2, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -61,7 +60,7 @@ export function GrokBotSteps({ gateway, progress, connect, getHermes, close }: B
         }}
         className={cn('flex flex-col gap-2 rounded-xl', dropping && 'outline-2 outline-offset-4 outline-ink/40 outline-dashed')}
       >
-        <BringOverSteps title="Three steps. Nothing changes in Grok Bot.">
+        <BringOverSteps>
           <HermesStep gateway={gateway} connect={connect} getHermes={getHermes} />
           <BringOverStep
             number={2}
@@ -97,7 +96,7 @@ export function GrokBotSteps({ gateway, progress, connect, getHermes, close }: B
             </div>
           </BringOverStep>
         </BringOverSteps>
-        {!isPhone && <p className="px-1 text-[12px] text-secondary-ink">You can also drop the files here.</p>}
+        {!isPhone && <p className="px-1 text-[12px] text-secondary-ink">Or drop the files here.</p>}
       </div>
     </SheetForm>
   )

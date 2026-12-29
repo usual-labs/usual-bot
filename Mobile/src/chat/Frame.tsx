@@ -1,0 +1,271 @@
+/**
+ * What a chat and a room share: the list and how it scrolls, what floats over it, and the message
+ * box that moves with the keyboard. It opens at the end, or at the first message you hadn't read,
+ * and stays at the end while you're there.
+ */
+import { useHeaderHeight } from '@react-navigation/elements'
+import { KeyboardAwareLegendList, useKeyboardChatComposerInset } from '@legendapp/list/keyboard'
+import type { LegendListRef } from '@legendapp/list/react-native'
+import { type ComponentRef, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, StyleSheet, Text, View } from 'react-native'
+import { KeyboardStickyView } from 'react-native-keyboard-controller'
+import { useReducedMotion, useSharedValue } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { announce } from '@/components/announce'
+import { foundAnnouncement } from '@/features/thread/announcements'
+import { useNewBelow } from '@/features/thread/NewMessagesPill'
+import type { TranscriptItem } from '@/model/chat/transcriptItem'
+import { stopwatch, Tally, watch } from '@/model/watch/watch'
+import { ScrollEdges } from '../../modules/phone-parts'
+import { Boundary } from '../kit/Boundary'
+import { useTapAway } from '../kit/tapAway'
+import { Symbol } from '../Symbol'
+import { useTheme } from '../theme'
+import { noteShown } from '../watch/opening'
+import { useScrollWatch } from '../watch/useScrollWatch'
+import { AfterSend } from './afterSend'
+import type { Marks } from './place'
+import { type ChatRow, holds } from './rows'
+import { Details, TimesPull } from './Swipes'
+import { sentTap, useReplyTaps } from './taps'
+
+/** What a chat costs to draw while it changes: how often, and the longest. */
+const drawing = new Tally('chat.drawn')
+/** Scrolled this far up from the newest message, there's a way back down. */
+const farPoints = 500
+/** This near the end counts as at it. */
+const nearPoints = 60
+/** Older messages load once this few screens are left above. */
+const screensAbove = 2
+/** After rows came in, for the list to have put you back where you were. */
+const settleMs = 250
+/** This many at the end are always drawn: the way down to a new message is known from anywhere. */
+const keptRows = 4
+const ends = { bottom: keptRows }
+/** How far above the message box the floor behind it fades out. */
+const fade = 24
+
+export interface FrameProps {
+  chat: string
+  /** Another copy of the chat: it starts over. */
+  load: number
+  /** How often what came since the chat opened left a NEW line in it (`ChatThread.lineLoads`). */
+  lineLoads?: number
+  rows: ChatRow[]
+  renderRow: (row: ChatRow) => ReactNode
+  /** What the end grew by that others said, for the count on the way back down. */
+  received: number
+  /** How many messages the Bots wrote here, and whether one is at work: what you feel arriving. */
+  replies: number
+  isRunning: boolean
+  /** The Bot's page or the room's details. */
+  showDetails: () => void
+  /** A message to go to. */
+  target: number | null
+  onJumped: () => void
+  marks: Marks
+  /** Before the first message, or instead of any. */
+  header?: ReactNode
+  /** Near the first message: there are older ones to load. */
+  onStart?: () => void
+  /** Under the chat's name: find, pins. */
+  top?: ReactNode
+  /** The message box and what sits over it. `sent` is for when something of yours went: the end comes back. */
+  bottom: (sent: (closesKeyboard: boolean) => void) => ReactNode
+}
+
+export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, header, onStart, top, bottom }: FrameProps) {
+  const drawMs = stopwatch()
+  const theme = useTheme()
+  const insets = useSafeAreaInsets()
+  // Low, like other messengers', and clear of the keys while they're up.
+  const under = insets.bottom > 0 ? insets.bottom - 8 : 12
+  const lift = under - 10
+  const bar = useHeaderHeight()
+  const isCalm = useReducedMotion()
+  const list = useRef<LegendListRef>(null)
+  const box = useRef<ComponentRef<typeof View>>(null)
+  const { contentInsetEndAdjustment, onComposerLayout } = useKeyboardChatComposerInset(list, box, 64 + under)
+  const [afterSend] = useState(() => new AfterSend())
+  const isUp = useRef(false)
+  const { expectMove, handlers } = useScrollWatch('chat', chat)
+  const tapAway = useTapAway()
+  const [isFar, setFar] = useState(false)
+  const [atEnd, setAtEnd] = useState(true)
+  const news = useNewBelow(received, load, atEnd)
+  useReplyTaps(load, replies, isRunning)
+  const times = useSharedValue(0)
+  useLayoutEffect(() => {
+    drawing.add('times')
+    drawing.most('most_ms', drawMs())
+  })
+
+  // A chat still at its end opens again, at the first of what it was missing.
+  const lines = useRef({ seen: lineLoads, opens: 0 })
+  if (lines.current.seen !== lineLoads) lines.current = { seen: lineLoads, opens: lines.current.opens + (isUp.current ? 0 : 1) }
+  const { opens } = lines.current
+
+  // Where it opens is settled as the list is made: the first unread at the top, or the end.
+  const opening = useMemo(() => {
+    const at = target ?? null
+    const index = rows.findIndex((row) => (at === null ? 'isNew' in row && row.isNew : holds(row, at)))
+    return index < 0 ? null : { index, viewPosition: at === null ? 0 : 0.35, viewOffset: at === null ? -(bar + 8) : 0 }
+    // Only for a new list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chat, load, opens, rows.length > 0])
+
+  // A long chat's history comes a moment after the chat: a new list, at its end.
+  const made = `${chat}:${load}:${opens}:${rows.length > 0}`
+
+  const latest = useRef(rows)
+  latest.current = rows
+  const going = target !== null && rows.some((row) => holds(row, target))
+  useEffect(() => {
+    if (target === null || !going) return
+    const index = latest.current.findIndex((row) => holds(row, target))
+    const row = latest.current[index]!
+    watch('chat.jump', { chat, rows_up: latest.current.length - 1 - index })
+    expectMove()
+    void list.current?.scrollToIndex({ index, viewPosition: 0.35, animated: !isCalm })
+    marks.find(target)
+    if (row.kind === 'item') announce(foundAnnouncement(row.item as TranscriptItem))
+    onJumped()
+    // Once for each place it's sent to.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, going])
+
+  const scrolled = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    handlers.onScroll(event)
+    tapAway.moved()
+    const { contentOffset, contentSize, layoutMeasurement, contentInset } = event.nativeEvent
+    const left = contentSize.height + contentInset.bottom - layoutMeasurement.height - contentOffset.y
+    setFar(left > farPoints)
+    setAtEnd(left < nearPoints)
+    isUp.current = left >= nearPoints
+    if (contentOffset.y < screensAbove * layoutMeasurement.height) onStart?.()
+  }
+  // A chat that opens near its start, or is still near it after a page came, has no scroll to go by.
+  useEffect(() => {
+    if (!onStart) return
+    const timer = setTimeout(() => {
+      const at = list.current?.getState()
+      if (at && at.scroll < screensAbove * at.scrollLength) onStart()
+    }, settleMs)
+    return () => clearTimeout(timer)
+  }, [onStart, made, rows.length])
+  const toNewest = () => {
+    expectMove('end')
+    void list.current?.scrollToEnd({ animated: !isCalm })
+  }
+  // Shared from another app while this chat was open further up, or at the first message you hadn't read.
+  const last = rows.at(-1)
+  const shared = last?.kind === 'going' ? last.key : null
+  useEffect(() => {
+    if (shared === null) return
+    const timer = setTimeout(() => isUp.current && toNewest(), settleMs)
+    return () => clearTimeout(timer)
+    // Once for each.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared])
+  const sent = useCallback(
+    (closesKeyboard: boolean) => {
+      sentTap()
+      expectMove('end')
+      const before = latest.current.length
+      const isDrawn = () => {
+        const now = latest.current.length
+        const at = list.current?.getState()
+        return now > before && Array.from({ length: keptRows }, (_, up) => now - 1 - up).every((index) => index < 0 || at?.sizeAtIndex(index) !== undefined)
+      }
+      void afterSend.sent({ isDrawn, toEnd: isUp.current ? () => list.current?.scrollToEnd({ animated: !isCalm }) : null, closesKeyboard })
+    },
+    [expectMove, afterSend, isCalm]
+  )
+
+  return (
+    <TimesPull.Provider value={times}>
+      <Details.Provider value={showDetails}>
+        <View style={[styles.screen, { backgroundColor: theme.pane }]}>
+          <KeyboardAwareLegendList<ChatRow>
+            key={made}
+            ref={list}
+            style={styles.screen}
+            contentContainerStyle={{ paddingTop: bar + 8, paddingBottom: fade, paddingHorizontal: 16 }}
+            contentInsetAdjustmentBehavior="never"
+            scrollIndicatorInsets={{ top: bar - insets.top, bottom: 0 }}
+            contentInsetEndAdjustment={contentInsetEndAdjustment}
+            keyboardOffset={lift}
+            data={rows}
+            keyExtractor={(row) => row.key}
+            getItemType={(row) => (row.kind === 'item' ? row.item.content.kind : row.kind)}
+            renderItem={({ item }) => (
+              <Boundary key={item.key} what="message">
+                {renderRow(item)}
+              </Boundary>
+            )}
+            ListHeaderComponent={header ? <>{header}</> : undefined}
+            estimatedItemSize={160}
+            drawDistance={500}
+            alwaysRender={ends}
+            onLoad={({ elapsedTimeInMs }) => noteShown(chat, rows.length, elapsedTimeInMs)}
+            onScroll={scrolled}
+            onScrollBeginDrag={handlers.onScrollBeginDrag}
+            alignItemsAtEnd={rows.length > 0}
+            {...(opening ? { initialScrollIndex: opening } : { initialScrollAtEnd: true })}
+            maintainScrollAtEnd
+            maintainVisibleContentPosition
+            keyboardLiftBehavior="whenAtEnd"
+            keyboardDismissMode="interactive"
+            keyboardShouldPersistTaps="handled"
+            {...tapAway.touches}
+          />
+          {ScrollEdges && <ScrollEdges list={made} style={styles.edges} />}
+          {/* The pane's own colour: text under the clock and the name stayed sharp behind glass alone. */}
+          <View pointerEvents="none" style={[styles.scrim, { height: bar, backgroundImage: `linear-gradient(${theme.pane}, ${theme.pane}d9 40%, ${theme.pane}00)` }]} />
+          {top && (
+            <View style={[styles.top, { top: bar + 4 }]} pointerEvents="box-none">
+              {top}
+            </View>
+          )}
+          <KeyboardStickyView style={styles.box} offset={{ closed: 0, opened: lift }} pointerEvents="box-none">
+            {!atEnd && news.count > 0 ? (
+              <View style={[styles.pill, { backgroundColor: theme.newLine }]}>
+                <Pressable onPress={toNewest} accessibilityRole="button" hitSlop={8} style={styles.count}>
+                  <Symbol name="arrow.down" size={14} color="#ffffff" />
+                  <Text style={styles.news}>{news.count === 1 ? '1 new message' : `${news.count} new messages`}</Text>
+                </Pressable>
+                <Pressable onPress={news.dismiss} accessibilityRole="button" accessibilityLabel="Stay here" hitSlop={10}>
+                  <Symbol name="xmark" size={12} color="#ffffff" />
+                </Pressable>
+              </View>
+            ) : (
+              isFar && (
+                <Pressable onPress={toNewest} accessibilityRole="button" accessibilityLabel="Go to the newest message" hitSlop={8} style={[styles.newest, { backgroundColor: theme.floating, borderColor: theme.border }]}>
+                  <Symbol name="arrow.down" size={18} color={theme.ink} />
+                </Pressable>
+              )
+            )}
+            <View ref={box} onLayout={onComposerLayout} style={{ paddingTop: 8, paddingBottom: under }}>
+              <View pointerEvents="none" style={[styles.fade, { backgroundImage: `linear-gradient(${theme.pane}00, ${theme.pane})` }]} />
+              <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.pane }]} />
+              {bottom(sent)}
+            </View>
+          </KeyboardStickyView>
+        </View>
+      </Details.Provider>
+    </TimesPull.Provider>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  edges: { position: 'absolute', width: 0, height: 0 },
+  scrim: { position: 'absolute', top: 0, left: 0, right: 0 },
+  fade: { position: 'absolute', top: -fade, left: 0, right: 0, height: fade },
+  top: { position: 'absolute', left: 12, right: 12, gap: 6 },
+  box: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  newest: { alignSelf: 'center', width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 8, zIndex: 1 },
+  pill: { alignSelf: 'center', height: 36, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 12, marginBottom: 8, zIndex: 1 },
+  count: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  news: { color: '#ffffff', fontSize: 14, fontWeight: '600' }
+})

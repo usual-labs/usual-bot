@@ -1,7 +1,4 @@
-/**
- * Port of UsualUI/AskHermes/CopyButton.swift and BringOver/BringOverParts.swift's
- * `BringOverCopyButton`: copies a command or a message, and says Copied for a moment.
- */
+/** Copies a command or a message, and says Copied for a moment. */
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'

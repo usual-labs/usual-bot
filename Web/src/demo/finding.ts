@@ -1,8 +1,7 @@
 /**
- * Port of HermesKit/Stores/Demo+Finding.swift: three pins in Scribe's long chat, so the pinned bar
- * shows (your first message and two replies from further on), and one of your messages there
- * replying to a reply before it, quoted as a reply is sent, so clicking the quote has somewhere to
- * go. Pins are kept in memory, as the demo's drafts are.
+ * Three pins in Scribe's long chat, so the pinned bar shows (your first message and two replies from
+ * further on), and one of your messages there replying to a reply before it, quoted as a reply is sent, so
+ * clicking the quote has somewhere to go. Pins are kept in memory, as the demo's drafts are.
  */
 import { registerDemo, registerDemoHistory } from '@/demo/registry'
 import { plainMessage } from '@/model/chat/attachment'

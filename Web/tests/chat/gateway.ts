@@ -1,7 +1,6 @@
 /**
- * A gateway on the far side of a fake WebSocket, for the chat port's tests (HermesKitTests'
- * `ScriptedGateway`, `FakeSocket` and `Recording`): the real `GatewayLink` and canonical channel
- * talk to it, and each test answers the calls in turn, from a recording or by hand.
+ * A gateway on the far side of a fake WebSocket, for the chat port's tests: the real `GatewayLink` and
+ * canonical channel talk to it, and each test answers the calls in turn, from a recording or by hand.
  */
 import { readFileSync } from 'node:fs'
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
@@ -21,12 +20,12 @@ export async function until(condition: () => boolean, what = 'the condition', ti
   }
 }
 
-/** A recorded session (`Packages/HermesKit/Tests/HermesKitTests/Fixtures`): each line `{"dir", "frame"}`. */
+/** A recorded session: each line `{"dir", "frame"}`. */
 export class Recording {
   readonly entries: Array<{ dir: 'in' | 'out'; frame: Frame }>
 
   constructor(name: string) {
-    const url = new URL(`../../../Packages/HermesKit/Tests/HermesKitTests/Fixtures/${name}.jsonl`, import.meta.url)
+    const url = new URL(`../fixtures/gateway/${name}.jsonl`, import.meta.url)
     this.entries = readFileSync(url, 'utf8')
       .split('\n')
       .filter((line) => line.trim() !== '')
@@ -113,6 +112,10 @@ export class ScriptedGateway {
   processReads = 0
   /** The helpers a chat reads (`subagent.list`); `null` refuses the call, as a gateway without helper controls does. Stays out of `sent`. */
   helpers: unknown[] | null = null
+  /** Answers `session.transcript`, a stored chat's pages; `null` refuses the call, as Hermes before 0.23.1 does. Stays out of `sent`. */
+  transcript: ((params: Frame) => unknown) | null = null
+  /** Each `session.transcript` call's params, in order. */
+  readonly transcriptReads: Frame[] = []
   /** Each `subagent.list` call's params, in order. */
   readonly helperReads: Frame[] = []
   readonly link = new GatewayLink('gw', () => ({ name: 'Test', address: 'https://hermes.example.com' }), {
@@ -154,6 +157,10 @@ export class ScriptedGateway {
     if (method === 'subagent.list') {
       this.helperReads.push(frame.params ?? {})
       return this.helpers === null ? this.fail(frame.id, -32601, `unknown method: ${method}`) : this.reply(frame.id, { subagents: this.helpers })
+    }
+    if (method === 'session.transcript') {
+      this.transcriptReads.push(frame.params ?? {})
+      return this.transcript === null ? this.fail(frame.id, -32601, `unknown method: ${method}`) : this.reply(frame.id, this.transcript(frame.params ?? {}))
     }
     this.sent.push(frame)
   }

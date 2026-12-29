@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/AskHermes/AskHermesSheet.swift: a message to the main Bot for setup the app has no
- * screen of its own for. It opens on a short list of prepared messages, or on the message a caller
- * wrote (`askHermes(…)`), which you can change before Send puts it in the main Bot's chat and opens
- * that chat.
+ * A message to the main Bot for setup the app has no screen of its own for. It opens on a short list of
+ * prepared messages, or on the message a caller wrote (`askHermes(…)`), which you can change before Send
+ * puts it in the main Bot's chat and opens that chat.
  *
  * `AskHermesHost` is mounted once in the shell and shows each request in turn, over Settings too
  * (the Mac shows it in the window in front; a page has one). Send closes Settings by opening the
@@ -16,15 +15,15 @@ import { CopyButton } from '@/components/CopyButton'
 import { askHermesMessage, askHermesRequests, type AskHermesRequest, type AskHermesTopicId, askHermesTopics } from '@/features/askHermes/askHermes'
 import { hasSecretTool } from '@/features/askHermes/secretTool'
 import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
-import { PluginInstallRow } from '@/features/settings/PluginInstallControl'
+import { WorthDoingRow } from '@/features/settings/gateway/WorthDoingRow'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import { describeError } from '@/gateway/errors'
 import { showBot } from '@/model/bots/editing'
+import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { isLocalTerminal, terminalBackendName } from '@/model/chat/terminalBackend'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { mainBotState, mainBotTerminal, prepareMainBot, sendToMainBot } from '@/model/mainBot'
-import { resumeBot } from '@/model/bots/pausing'
 import { useModel } from '@/model/observable'
 import { useActiveGateway, useApp } from '@/model/react'
 
@@ -49,18 +48,20 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
   const app = useApp()
   useModel(gateway)
   useModel(gateway.plugin)
+  const checkup = useModel(gatewayCheckup(gateway))
+  const pluginRow = checkup.worthDoing.find((row) => row.kind === 'pluginMissing' || row.kind === 'pluginBroken' || row.kind === 'usualPluginUpdate' || row.kind === 'pluginRestart')
   const navigation = useShellNavigation()
   const secretTool = hasSecretTool(gateway.plugin)
   // Where it opened: the list, or straight on a caller's message.
   const [opensOnMessage] = useState(request.message !== undefined)
-  const [message, setMessage] = useState(() => (request.message === undefined ? '' : askHermesMessage(request.message, secretTool)))
+  const [message, setMessage] = useState(() => (request.message === undefined ? '' : request.isPrepared ? request.message : askHermesMessage(request.message, secretTool)))
   const [command, setCommand] = useState(request.command)
   const [isWriting, setWriting] = useState(request.message !== undefined)
   const [isSending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
 
   const state = mainBotState(gateway)
-  const thread = state.kind === 'ready' || state.kind === 'paused' ? gateway.existingThread(state.bot.id) : null
+  const thread = state.kind === 'ready' ? gateway.existingThread(state.bot.id) : null
   useModel(thread)
   const online = gateway.linkState.kind === 'online'
   useEffect(() => prepareMainBot(gateway), [gateway, state.kind])
@@ -68,14 +69,13 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
   const terminal = mainBotTerminal(gateway)
   const sandbox = terminal && !isLocalTerminal(terminal) ? terminalBackendName(terminal) : null
   const machine = gatewayName(app.activeGateway ?? gateway.summary) || 'your Hermes'
-  // Messages still reach a paused main Bot.
-  const canSend = online && message.trim() !== '' && (state.kind === 'ready' || state.kind === 'paused')
+  const canSend = online && message.trim() !== '' && state.kind === 'ready'
 
   const send = () => {
     if (!canSend || isSending) return
     setSending(true)
     setProblem(null)
-    sendToMainBot(gateway, message, [], { evenPaused: true }).then(
+    sendToMainBot(gateway, message).then(
       (bot) => {
         close()
         navigation.openContact(bot.id)
@@ -111,8 +111,12 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
               {secretTool ? 'Keys go in a private card, never in the chat.' : 'Install the Usual Bot plugin, so keys go in a private card, not the chat.'}
             </li>
           </ul>
-          {/* Settings › Plugins' own row, with its Install or Update. */}
-          {!secretTool && <PluginInstallRow gateway={gateway} />}
+          {/* Settings › Gateway's own row, whose message takes this one's place. */}
+          {!secretTool && pluginRow && (
+            <SheetSection>
+              <WorthDoingRow gateway={gateway} row={pluginRow} name={machine} onDraft={setMessage} />
+            </SheetSection>
+          )}
           {sandbox && (
             <SheetSection>
               <p className="text-[13px] text-ink">Your main Bot runs commands in {sandbox}, so it can’t change Hermes.</p>
@@ -162,10 +166,10 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
   )
 }
 
-/** The main Bot paused, hidden or missing, Hermes offline, or a reply running: what's wrong and one thing to do. */
+/** The main Bot hidden or missing, Hermes offline, or a reply running: what's wrong and one thing to do. */
 function MainBotStatus({ gateway, online, onProblem }: { gateway: GatewayModel; online: boolean; onProblem: (problem: string) => void }) {
   const state = mainBotState(gateway)
-  const thread = state.kind === 'ready' || state.kind === 'paused' ? gateway.existingThread(state.bot.id) : null
+  const thread = state.kind === 'ready' ? gateway.existingThread(state.bot.id) : null
   useModel(thread)
   const [showing, setShowing] = useState(false)
   let text: string | null
@@ -173,21 +177,8 @@ function MainBotStatus({ gateway, online, onProblem }: { gateway: GatewayModel; 
   switch (state.kind) {
     case 'ready':
       // A reply running: the message waits in the chat's queue.
-      text = !online ? 'Hermes is offline. Send once it’s back.' : thread?.canQueue ? `${state.bot.name} is replying. Your message goes next.` : null
+      text = !online ? 'The gateway is offline. Send once it’s back.' : thread?.canQueue ? `${state.bot.name} is replying. Your message goes next.` : null
       break
-    case 'paused': {
-      const bot = state.bot
-      text = `${bot.name} is paused. Messages still reach it.`
-      action = {
-        title: 'Resume',
-        label: `Resume ${bot.name}`,
-        perform: () => {
-          setShowing(true)
-          resumeBot(gateway, bot).finally(() => setShowing(false))
-        }
-      }
-      break
-    }
     case 'hidden': {
       const bot = state.bot
       text = `${bot.name}, your main Bot, is hidden.`
@@ -204,7 +195,7 @@ function MainBotStatus({ gateway, online, onProblem }: { gateway: GatewayModel; 
       break
     }
     case 'missing':
-      text = 'Your main Bot isn’t here yet. Try again once your Bots load.'
+      text = 'Your main Bot hasn’t loaded yet. Try again soon.'
       break
   }
   if (!text) return null

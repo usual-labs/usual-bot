@@ -1,4 +1,4 @@
-/** Port of HermesKit/Stores/Demo+RoutineTemplates.swift: the templates New Routine offers in the demo. */
+/** The templates New Routine offers in the demo. */
 import { makeField, type RoutineTemplate } from '@/model/routines/template'
 
 /** A template in the demo, with the prompt and skills Hermes would keep to itself. */

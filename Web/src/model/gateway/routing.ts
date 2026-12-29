@@ -1,10 +1,9 @@
-/**
- * Port of HermesKit/Stores/AppModel.swift's `route` and `handle`, and AppModel+Background.swift's
- * `reportActivity`: what the gateway sends on the link, and what this page tells it back.
- */
+/** What the gateway sends on the link, and what this page tells it back. */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { ServerRequest } from '@vendor/hermes/json-rpc-channel'
+import { field, str } from '@/gateway/json'
 import { idleSeconds } from '@/lib/idle'
+import { page } from '@/lib/page'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { sessionsChanged } from '@/model/gateway/sessionsChanged'
 
@@ -40,19 +39,27 @@ export function route(model: GatewayModel, event: GatewayEvent) {
   if (type === 'sessions.changed') {
     // Some conversation changed, perhaps a read elsewhere; from Hermes 1.0 it says which.
     sessionsChanged(model, event.payload)
-  } else if (type !== 'cron.changed' && !type.startsWith('display.') && event.session_id) {
-    const session = event.session_id
-    const threads = [...model.threads.values()]
-    const thread = threads.find((item) => item.sessionId === session)
-    if (thread) {
-      thread.apply(event)
-    } else if (event.seq !== undefined && threads.some((item) => item.isOpening)) {
-      // A chat attaching knows its session only once the reply so far is read; a turn can end
-      // meanwhile. Numbered events only, so the chat can tell which its snapshot already has.
-      model.earlyEvents.add(session, event)
-    }
+  } else if (type !== 'cron.changed' && !type.startsWith('display.')) {
+    // `session.reclaimed` is for everyone, and names its chat inside.
+    const session = event.session_id || (type === 'session.reclaimed' ? str(field(event.payload, 'session_id')) : null)
+    if (session) routeToChat(model, event, session)
   }
   model.events.emit('event', event)
+}
+
+function routeToChat(model: GatewayModel, event: GatewayEvent, session: string) {
+  const threads = [...model.threads.values()]
+  const thread = threads.find((item) => item.sessionId === session)
+  if (thread) {
+    thread.apply(event)
+  } else if (!threads.some((item) => item.isOpening)) {
+    // What came for chats that have since opened, or never will.
+    model.earlyEvents.clear()
+  } else if (event.seq !== undefined) {
+    // A chat attaching knows its session only once the reply so far is read; a turn can end
+    // meanwhile. Numbered events only, so the chat can tell which its snapshot already has.
+    model.earlyEvents.add(session, event)
+  }
 }
 
 /**
@@ -90,7 +97,7 @@ export class ActivityReport {
     const link = model.onlineLink
     if (!link?.reportsActivity) return
     const visible = model.visibleContactId
-    const session = model.isFocused && visible !== null ? model.threads.get(visible)?.sessionId : null
+    const session = model.isFocused && !model.isUserAway && visible !== null ? model.threads.get(visible)?.sessionId : null
     const sessions = session ? [session] : []
     if (!sessions.length && !this.hadSessions) return
     this.hadSessions = sessions.length > 0
@@ -100,21 +107,10 @@ export class ActivityReport {
 
 /** Follows the tab being shown and focused, and saves as the page goes away. Returns the way to stop. */
 export function watchPage(model: GatewayModel, changed: (visible: boolean, focused: boolean) => void): () => void {
-  if (typeof document === 'undefined') return () => undefined
   const update = () => {
-    const visible = document.visibilityState === 'visible'
-    if (!visible) model.saveNow()
-    changed(visible, visible && document.hasFocus())
+    if (!page.isVisible) model.saveNow()
+    changed(page.isVisible, page.isFocused)
   }
-  const leaving = () => model.saveNow()
-  document.addEventListener('visibilitychange', update)
-  window.addEventListener('focus', update)
-  window.addEventListener('blur', update)
-  window.addEventListener('pagehide', leaving)
-  return () => {
-    document.removeEventListener('visibilitychange', update)
-    window.removeEventListener('focus', update)
-    window.removeEventListener('blur', update)
-    window.removeEventListener('pagehide', leaving)
-  }
+  const stops = [page.onVisibility(update), page.onFocus(update), page.onLeaving(() => model.saveNow())]
+  return () => stops.forEach((stop) => stop())
 }

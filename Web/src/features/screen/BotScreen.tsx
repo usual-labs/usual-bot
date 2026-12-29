@@ -1,8 +1,7 @@
 /**
- * Port of UsualUI/Screen/ScreenView.swift's `BotScreenWindow` and BrowserView.swift's
- * `BotBrowserWindow`: a Bot's computer or browser, for the place the shell gives it (a panel beside
- * the chat on a wide window, the whole page on a phone). The models live in `mediaHub`, so closing
- * this and opening it again picks the same one up.
+ * A Bot's computer or browser, for the place the shell gives it: a window of its own in the Mac app
+ * (no `onClose`: the window has a close button), else over the whole page. The models live in `mediaHub`,
+ * so closing this and opening it again picks the same one up.
  */
 import { useMemo } from 'react'
 import { BrowserView } from '@/features/screen/BrowserView'
@@ -12,7 +11,7 @@ import { useApp, useGateway, useThread } from '@/model/react'
 import { mediaHub } from '@/model/screen/mediaHub'
 import { callThreadFor } from '@/model/voice/callThread'
 
-export function BotScreen(props: { gatewayId: string; contactId: string; kind: 'computer' | 'browser'; onClose: () => void }) {
+export function BotScreen(props: { gatewayId: string; contactId: string; kind: 'computer' | 'browser'; onClose?: () => void }) {
   const { gatewayId, contactId, kind, onClose } = props
   const app = useApp()
   const gateway = useGateway(gatewayId)

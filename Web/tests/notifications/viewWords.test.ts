@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * AgentAlert.swift's and RoomThread.swift's request alerts follow the view: the command in the
+ * A chat's and a room's request alerts follow the view: the command in the
  * Advanced view, only what kind of request in the Simple one, as Waiting on you does.
  */
 import { afterEach, describe, expect, it } from 'vitest'

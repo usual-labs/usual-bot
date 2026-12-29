@@ -1,8 +1,8 @@
 /**
- * Port of UsualUI/Settings/ModelSettings.swift: Settings › Gateway's Models and keys row and page,
- * what powers Hermes: whether it works, the free model, the default model, accounts, keys and your
- * own servers. Hidden on a Hermes without the model routes. The row opens the page in place of the
- * Gateway page, as the Mac's settings pane does (`?page=models`, `GatewaySubpage`).
+ * Settings › Gateway's Models and keys row and page, what powers Hermes: whether it works, the free model,
+ * the default model, accounts, keys and your own servers. Hidden on a Hermes without the model routes. The
+ * row opens the page in place of the Gateway page, as the Mac's settings pane does (`?page=models`,
+ * `GatewaySubpage`).
  *
  * `ModelSetupSheet` is the same page in a dialog, for "I'm new" and a failed reply's card.
  */
@@ -70,7 +70,7 @@ export function ModelSections({ setup, online }: { setup: ModelSetup; online: bo
   if (phase.kind === 'unsupported') {
     return (
       <SettingsSection title="Model">
-        <SettingsNote>This Hermes can’t change its model from here. Update Hermes to add it.</SettingsNote>
+        <SettingsNote>Update Hermes to change its model here.</SettingsNote>
       </SettingsSection>
     )
   }

@@ -1,12 +1,13 @@
 /**
- * What the Mac opens in windows of their own, over the page: Settings (UsualUI/Settings) and a Bot's
- * computer or browser (UsualUI/Screen). Each has an address, so Back closes it and a reload keeps it.
- * On a phone they take the whole page, as iPhone's sheets and full-screen covers do.
+ * What the Mac opens in windows of their own, over the page: Settings and a Bot's computer or browser. Each
+ * has an address, so Back closes it and a reload keeps it. On a phone they take the whole page, as iPhone's
+ * sheets and full-screen covers do.
  */
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { X } from 'lucide-react'
 import { type ReactNode, useRef } from 'react'
 import { IconButton } from '@/components/IconButton'
+import { useCountsAsSheet } from '@/components/sheets'
 import { useShellNavigation } from '@/features/shell/navigation'
 import type { ShellRoute } from '@/features/shell/routes'
 import { useShell } from '@/features/shell/ShellContext'
@@ -33,6 +34,7 @@ function Overlay({
   children: ReactNode
 }) {
   const content = useRef<HTMLDivElement>(null)
+  useCountsAsSheet()
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
@@ -49,7 +51,8 @@ function Overlay({
           onEscapeKeyDown={(event) => !escapeCloses && event.preventDefault()}
           className={cn(
             'overlay-in fixed z-40 flex flex-col overflow-hidden bg-window outline-none',
-            full ? 'inset-0' : 'top-1/2 left-1/2 h-[min(720px,calc(100%-48px))] w-[min(820px,calc(100%-48px))] -translate-x-1/2 -translate-y-1/2 rounded-card border border-border shadow-float'
+            // Full-window, it clears the Mac app's traffic lights as the page does (styles.css).
+            full ? 'desktop-lights-below inset-0' : 'top-1/2 left-1/2 h-[min(720px,calc(100%-48px))] w-[min(820px,calc(100%-48px))] -translate-x-1/2 -translate-y-1/2 rounded-card border border-border shadow-float'
           )}
         >
           <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
