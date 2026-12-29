@@ -58,7 +58,7 @@ export class NotificationChoices extends Observable {
     this.changed()
   }
 
-  /** Port of AgentNotifications.isWanted: background tasks and a goal ending share one switch. */
+  /** Background tasks and a goal ending share one switch. */
   isWanted(kind: AgentAlert['kind']): boolean {
     if (kind === 'message') return this.get('messages')
     if (kind === 'needsYou') return this.get('needsYou')

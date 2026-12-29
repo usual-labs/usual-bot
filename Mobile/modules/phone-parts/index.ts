@@ -63,7 +63,6 @@ declare class PhoneParts extends NativeModule<{ onCode: (code: { text: string })
   /** The photo library's picker. What you chose is said at once; `takePicked` fetches each, a photo as JPEG where it was HEIC. */
   pickMedia(limit: number): Promise<{ id: string; isVideo: boolean }[]>
   takePicked(id: string): Promise<MadeFile>
-  forgetPicked(id: string): Promise<void>
   /** Makes it an `.mp4`, saying how far along it is as `onVideo`. It fails with `code` `stopped`, `cant_convert`, `interrupted` (the app left the screen) or `failed`. */
   exportVideo(id: string, source: string, step: VideoStep): Promise<MadeFile>
   stopVideo(id: string): Promise<void>

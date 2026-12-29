@@ -70,6 +70,12 @@ class StagedTests(unittest.TestCase):
         # Apps from before this never say, so nothing changes for them.
         self.assertEqual(self.deliver(), [["ipad", "mac", "phone"]])
 
+    def test_a_browser_an_earlier_version_signed_up_is_left_out_and_forgotten(self):
+        store.put_device("browser", {"platform": "web", "subscription": {"endpoint": "https://push.example.com/abc"}})
+        self.assertEqual(self.deliver(), [["ipad", "mac", "phone"]])
+        store.put_device("phone", {"sound": False})
+        self.assertNotIn("browser", store._read("settings.json")["devices"])
+
     def test_the_device_youre_using_hears_first_and_the_others_later(self):
         store.set_open("phone", None, active=True)
         self.assertEqual(self.deliver(), [["phone"], [f"waited {push.LATER}"], ["ipad", "mac"]])

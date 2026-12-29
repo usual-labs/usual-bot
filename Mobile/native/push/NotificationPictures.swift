@@ -13,7 +13,7 @@ public enum NotificationPictures {
         /// The Bot's contact ID (its profile name).
         public var id: String
         public var name: String
-        /// `ShareTargets.conversationID` of the Bot, for `customIdentifier`.
+        /// The Bot's own chat, as the share sheet's suggestions name it (`Mobile/src/outside/suggestions.ts`).
         public var conversationID: String
 
         public init(id: String, name: String, conversationID: String) {
@@ -73,15 +73,13 @@ public enum NotificationPictureLookup {
 
     /// The PNG at `directory`/`fileName`, or `nil` on any miss.
     ///
-    /// All three must hold: a non-empty App Group, the signature carrying it (macOS), and the
-    /// saved pictures belonging to the push's gateway. A push with no gateway uses them only
-    /// when one gateway is saved.
+    /// Both must hold: an App Group, and the saved pictures belonging to the push's gateway. A push
+    /// with no gateway uses them only when one gateway is saved.
     public static func picture(
-        speaker: String, dark: Bool, group: String?, signatureHasGroup: Bool, pictures: URL,
+        speaker: String, dark: Bool, group: String?, pictures: URL,
         pushGateway: String?, savedGatewayIDs: [String]
     ) -> Data? {
-        guard let group, !group.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, signatureHasGroup
-        else { return nil }
+        guard let group, !group.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         let tag = (try? String(contentsOf: pictures.appending(path: "gateway"), encoding: .utf8))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard picturesBelong(tag: tag, pushGateway: pushGateway, savedGatewayIDs: savedGatewayIDs) else {
@@ -96,7 +94,7 @@ public enum NotificationPictureLookup {
         return savedGatewayIDs.count == 1 && savedGatewayIDs[0] == tag
     }
 
-    /// The word the app writes beside the pictures (`GlanceStore.appearanceFileName`): `dark` or
+    /// The word the app writes beside the pictures (`GlanceStore.describePictures`): `dark` or
     /// `light`. Missing, as on an install that hasn't run the app since the update: `fallback`.
     public static func isDark(pictures: URL, fallback: Bool) -> Bool {
         switch (try? String(contentsOf: pictures.appending(path: "appearance"), encoding: .utf8))?

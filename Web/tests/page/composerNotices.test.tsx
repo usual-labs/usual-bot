@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** What sits by the message box: the limit notice's Switch Model, a reply to selected words, and what a paste left out. */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { openPage, type Page } from './openPage'
 import { act } from 'react'
 
@@ -9,10 +9,13 @@ function setValue(field: HTMLTextAreaElement, words: string) {
   field.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
-const replyButton = () => document.querySelector('[data-slot=reply-to-words]')
-
-/** The first of `words` in a message of the chat. */
-function find(chat: Element, words: string): Range | null {
+/** Selects the first of `words` in the chat. */
+async function select(page: Page, words: string) {
+  // The demo's long history arrives a moment after the chat opens, and draws every message again: words selected before it are let go of.
+  await act(async () => vi.waitFor(() => expect(page.app.active!.thread('tutor').transcriptLoad).toBe(1), { timeout: 10_000 }))
+  const chat = document.querySelector('main')!
+  // jsdom lays nothing out: the chat is a window's size, and the words are inside it.
+  chat.getBoundingClientRect = () => new DOMRect(0, 0, 900, 700)
   const walker = document.createTreeWalker(chat, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const at = node.textContent!.indexOf(words)
@@ -20,36 +23,17 @@ function find(chat: Element, words: string): Range | null {
     const range = document.createRange()
     range.setStart(node, at)
     range.setEnd(node, at + words.length)
-    return range
+    await act(async () => {
+      // As a press on the words does.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      window.getSelection()!.removeAllRanges()
+      window.getSelection()!.addRange(range)
+      document.dispatchEvent(new Event('selectionchange'))
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    })
+    return
   }
-  return null
-}
-
-/**
- * Selects `words` in the chat and waits for Reply. Messages are drawn a moment after the chat opens, and
- * drawn again as it catches up, which takes a selection made before that with it: those are selected again.
- */
-async function select(page: Page, words: string) {
-  let selected: Range | null = null
-  for (let tries = 0; tries < 80 && !replyButton(); tries++) {
-    const chat = document.querySelector('main')
-    if (chat && !selected?.toString()) {
-      // jsdom lays nothing out: the chat is a window's size, and the words are inside it.
-      chat.getBoundingClientRect = () => new DOMRect(0, 0, 900, 700)
-      const range = (selected = find(chat, words))
-      if (range) {
-        await act(async () => {
-          // As a press on the words does.
-          if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-          window.getSelection()!.removeAllRanges()
-          window.getSelection()!.addRange(range)
-          document.dispatchEvent(new Event('selectionchange'))
-        })
-      }
-    }
-    await page.settle(25)
-  }
-  if (!replyButton()) throw new Error(`No Reply over “${words}” in the chat: ${document.querySelector('main')?.textContent?.slice(-1500)}`)
+  throw new Error(`“${words}” isn’t in the chat: ${document.querySelector('main')?.textContent?.slice(-1500)}`)
 }
 
 describe('the limit notice', () => {

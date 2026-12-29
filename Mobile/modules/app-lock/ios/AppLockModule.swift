@@ -1,8 +1,8 @@
 import ExpoModulesCore
 import UIKit
 
-/// The lock itself is the Usual Bot app's own (`AppLock.swift`, copied at install). This covers the
-/// screen for it, and tells the app's code.
+/// The lock is `AppLock`, and `LockCover` covers the screen for it. This tells the app's code, and turns
+/// it on and off.
 public final class AppLockModule: Module {
   public func definition() -> ModuleDefinition {
     Name("AppLock")

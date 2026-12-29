@@ -25,9 +25,8 @@ TOLD_LIMIT = 200
 
 # A device's choices. Everything is on until its owner turns it off on that device.
 CHOICES = {"message": True, "needs_you": True, "previews": True, "sound": True}
-# Kept here, never shown back: the relay's key to push to the device, and the key that seals for it;
-# for a browser, its push subscription, whose address and keys let anyone with them push to it.
-SECRETS = ("send_key", "seal_key", "subscription")
+# Kept here, never shown back: the relay's key to push to the device, and the key that seals for it.
+SECRETS = ("send_key", "seal_key")
 # The Bots this device answers phone tools for. Each Bot's request says only its own, as `phone`.
 PHONE_BOTS = "phone_bots"
 
@@ -61,7 +60,10 @@ def _write(name: str, value: dict) -> None:
 
 
 def settings() -> dict:
-    return {"devices": {}, "names": {}, "alerts": {}} | _read("settings.json")
+    """What's kept, less the browsers earlier versions signed up: no relay reaches them, and saving
+    anything drops them from the file."""
+    kept = {"devices": {}, "names": {}, "alerts": {}} | _read("settings.json")
+    return kept | {"devices": {key: device for key, device in kept["devices"].items() if "subscription" not in device}}
 
 
 def devices() -> dict[str, dict]:
@@ -94,18 +96,6 @@ def remove_device(device_id: str) -> None:
             entries = _read(name)
             if entries.pop(device_id, None) is not None:
                 _write(name, entries)
-
-
-def vapid_key(make) -> dict:
-    """The gateway's key pair for Web Push, made once by `make`. Browsers subscribe with its public
-    half, so a new one would silence every browser until it subscribed again: the lock keeps the
-    gateway and the dashboard from each making their own."""
-    with _shared("vapid"):
-        if known := _read("vapid.json"):
-            return known
-        made = make()
-        _write("vapid.json", made)
-        return made
 
 
 def set_names(names: dict[str, str]) -> None:

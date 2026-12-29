@@ -43,8 +43,6 @@ import UniformTypeIdentifiers
     done = nil
   }
 
-  func forget(_ id: String) { chosen[id] = nil }
-
   /// A copy of its file. HEIC and TIFF photos come as JPEG, which every model reads.
   func take(_ id: String) async throws -> [String: Any] {
     guard let provider = chosen.removeValue(forKey: id) else { throw PhonePartsFailure(words: "That isn’t there any more. Choose it again.") }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Notices a call's microphone stopping under it. iOS stops an audio engine on an interruption or a
-/// new route, and nothing tells the tap. The SwiftUI app's `MicWatch`, copied.
+/// new route, and nothing tells the tap.
 struct MicWatch {
   enum Action { case fine, restart, giveUp }
 

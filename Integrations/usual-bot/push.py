@@ -1,5 +1,4 @@
 """Push: tells your devices what agents do, through Usual's push relay, even when Usual Bot isn't running.
-Browsers are told through their own push services instead (`webpush`).
 
 Hooks only watch: anything going wrong here is logged and never touches an agent's turn.
 """
@@ -15,7 +14,7 @@ import time
 from collections import OrderedDict
 from pathlib import Path
 
-from . import prompts, relay, store, webpush
+from . import prompts, relay, store
 from .plain import banner, plain
 from .turns import asked_by_bot, asked_hidden, said
 
@@ -98,11 +97,10 @@ def deliver(
     every other device that wants it, unless you've read that chat by then. While you use the Mac app,
     which tells you by itself, every device waits. Nothing goes when the
     chat's level or mute leaves this kind out, for every device (`store.allows`). Nothing goes while
-    you're reading that chat on any device. A browser you aren't using hears only when no Mac or
-    iPhone is signed up, or when it asked to hear always (`webpush.heard`). `interim` is what a Bot
-    says before its reply, which the app doesn't count as unread on its own: it reaches only that
-    first device, and the others hear just the reply. `prompt` is the question or approval it asks
-    you to answer: once that's answered or gone, the devices still waiting don't hear about it.
+    you're reading that chat on any device. `interim` is what a Bot says before its reply, which the
+    app doesn't count as unread on its own: it reaches only that first device, and the others hear
+    just the reply. `prompt` is the question or approval it asks you to answer: once that's answered
+    or gone, the devices still waiting don't hear about it.
     `ask` is what the notification can answer about it without opening the app (`ask_for`).
 
     Blocks for `LATER` when some devices wait: call it on a thread of its own."""
@@ -128,7 +126,6 @@ def deliver(
         for device_id, device in devices.items()
         if device.get(kind, True) and chat not in device.get("muted", [])
     ]
-    wanting = webpush.heard(wanting, devices, store.in_use_now(wanting))
     first = store.first_to_hear(wanting, devices)
     rest = [device_id for device_id in wanting if device_id not in first]
     if interim:
@@ -157,7 +154,6 @@ def _send(
     # Read again: a device may have gone, or had clears owed, while the others waited.
     devices = store.devices()
     pushes = []
-    browsers = []
     carried: dict[str, list[str]] = {}
     for device_id in device_ids:
         if (device := devices.get(device_id)) is None:
@@ -183,19 +179,13 @@ def _send(
                 # takes: the typed answer still fits.
                 if len(json.dumps(payload)) > _READ_ROOM and payload["ask"].get("choices"):
                     payload["ask"] = {"kind": "question", "choices": []}
-        if webpush.is_web(device):
-            # A browser can't be sent the silent push that takes a notification down, so it's never
-            # owed a clear or told about one: its page closes a chat's notifications itself.
-            browsers.append((device_id, device, payload))
-            continue
         if read := _fitting(payload, chat, store.owed_clears(device_id)):
             payload["read"] = carried[device_id] = read
         pushes.append((device["relay"], relay.push(device_id, device, kind, payload, chat)))
-    if not (pushes or browsers):
+    if not pushes:
         return
     started = time.monotonic()
-    fates = relay.send(pushes) if pushes else {}
-    fates |= webpush.send(browsers, chat)
+    fates = relay.send(pushes)
     logger.info(
         "usual-bot: push sent chat=%s ms=%d %s",
         tag(chat),
@@ -203,8 +193,7 @@ def _send(
         " ".join(f"{tag(device_id)}={fate}" for device_id, fate in fates.items()),
     )
     _forget_gone(fates)
-    web = {device_id for device_id, _, _ in browsers}
-    sent = [device_id for device_id, fate in fates.items() if fate == "sent" and device_id not in web]
+    sent = [device_id for device_id, fate in fates.items() if fate == "sent"]
     for device_id in sent:
         if device_id in carried:
             store.paid_clears(device_id, carried[device_id])
@@ -284,14 +273,9 @@ def read_on(reader: str, chat: str) -> None:
         threading.Thread(target=_safely, args=(_clear, others, chat), daemon=True).start()
 
 
-def _apple(device_ids: list[str], devices: dict[str, dict]) -> list[str]:
-    """Those a silent push can reach: browsers forbid them."""
-    return [key for key in device_ids if key in devices and not webpush.is_web(devices[key])]
-
-
 def _clear(device_ids: list[str], chat: str) -> None:
     devices = store.devices()
-    pushes = [(devices[key]["relay"], relay.clear(key, devices[key], chat)) for key in _apple(device_ids, devices)]
+    pushes = [(devices[key]["relay"], relay.clear(key, devices[key], chat)) for key in device_ids if key in devices]
     if pushes:
         _forget_gone(relay.send(pushes, route="clear"))
 
@@ -299,7 +283,7 @@ def _clear(device_ids: list[str], chat: str) -> None:
 def _clear_prompt(device_ids: list[str], chat: str, prompt: str) -> None:
     devices = store.devices()
     pushes = [
-        (devices[key]["relay"], relay.settled(key, devices[key], chat, prompt)) for key in _apple(device_ids, devices)
+        (devices[key]["relay"], relay.settled(key, devices[key], chat, prompt)) for key in device_ids if key in devices
     ]
     if pushes:
         logger.info("usual-bot: push settled chat=%s devices=%s", tag(chat), _tags(device_ids))
@@ -312,10 +296,7 @@ def send_test(device_id: str) -> str:
     if device is None:
         return "gone"
     payload = TEST | {"kind": "test", "sound": device.get("sound", True)}
-    if webpush.is_web(device):
-        fates = webpush.send([(device_id, device, payload)], None)
-    else:
-        fates = relay.send([(device["relay"], relay.push(device_id, device, "test", payload, None))])
+    fates = relay.send([(device["relay"], relay.push(device_id, device, "test", payload, None))])
     _forget_gone(fates)
     return fates.get(device_id, "failed")
 
