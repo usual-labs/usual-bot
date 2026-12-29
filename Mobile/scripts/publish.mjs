@@ -2,52 +2,59 @@
  * Publishes the screens as they are now to every phone that has the app: `pnpm publish-update`.
  * Builds them, signs what tells the app about them, and puts both on our Cloudflare Worker
  * (Services/updates). `--dry-run` stops before anything leaves this Mac, and `--words="…"` says
- * what's new instead of the last commit's own words.
+ * what's new instead of the last commit's own words. `--installed=<commit>` says what the TestFlight build
+ * phones have was made from: the first update after it goes back to that when it's stopped.
+ * `scripts/release.mjs` runs this when a release changed nothing native. Any Mac with the key can: it starts from what's live (Services/updates/live.mjs).
  *
  * A phone takes them only when its native side is the one they were made for (its runtime, a
  * fingerprint of everything native). After a change there, the app needs an install first.
  */
 import { execFile, execFileSync } from 'node:child_process'
-import { createHash, createPublicKey, createSign, createVerify, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, createSign, createVerify, randomUUID } from 'node:crypto'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { bringLive, filesOf, whatTheAppTrusts } from '../../Services/updates/live.mjs'
 import { wayBack } from './back.mjs'
 
 const mobile = join(dirname(fileURLToPath(import.meta.url)), '..')
 const service = join(mobile, '../Services/updates')
+const { origin, certificate } = whatTheAppTrusts(mobile)
 const files = join(service, 'public/files')
 const manifests = join(service, 'public/manifests/ios')
 /** Never in the repository: whoever has it can put code on the phones. */
 const keyFile = process.env.USUALBOT_UPDATES_KEY ?? join(homedir(), '.config/usual-bot/app-updates-key.pem')
 
-const run = async (command, args) => (await promisify(execFile)(command, args, { cwd: mobile, maxBuffer: 1e8, env: { ...process.env, CI: '1' } })).stdout
+const run = async (command, args, cwd = mobile) => (await promisify(execFile)(command, args, { cwd, maxBuffer: 1e8, env: { ...process.env, CI: '1' } })).stdout
 const lastJSON = (text) => JSON.parse(text.trim().split('\n').at(-1))
 const hash = (bytes, kind, encoding) => createHash(kind).update(bytes).digest(encoding)
+const git = (...args) => execFileSync('git', args, { cwd: mobile, encoding: 'utf8' }).trim()
+const said = (name) => process.argv.find((argument) => argument.startsWith(`${name}=`))?.slice(name.length + 1)
 
-if (!existsSync(keyFile)) throw new Error(`The key that signs updates isn’t at ${keyFile}. Set USUALBOT_UPDATES_KEY to where it is.`)
+// Not the setting's own text: somebody may have put the key itself there.
+if (!existsSync(keyFile)) throw new Error('The key that signs updates isn’t at ~/.config/usual-bot/app-updates-key.pem, or where USUALBOT_UPDATES_KEY says. Set that to its file.')
 const key = readFileSync(keyFile, 'utf8')
 
 const started = Date.now()
 const built = mkdtempSync(join(tmpdir(), 'usual-bot-screens-'))
 process.on('exit', () => rmSync(built, { recursive: true, force: true }))
-const [config, runtime] = await Promise.all([
-  run('pnpm', ['exec', 'expo', 'config', '--json', '--type', 'public']).then(lastJSON),
+const configOf = (app) => run('pnpm', ['exec', 'expo', 'config', '--json', '--type', 'public'], app).then(lastJSON)
+const exportOf = (app, to) => run('pnpm', ['exec', 'expo', 'export', '--platform', 'ios', '--output-dir', to], app)
+const [config, runtime, live] = await Promise.all([
+  configOf(mobile),
   run('pnpm', ['exec', 'expo-updates', 'runtimeversion:resolve', '--platform', 'ios']).then((text) => lastJSON(text).runtimeVersion),
-  run('pnpm', ['exec', 'expo', 'export', '--platform', 'ios', '--output-dir', built])
+  bringLive({ origin, certificate, folder: join(service, 'public') }),
+  exportOf(mobile, join(built, 'new'))
 ])
 if (!runtime) throw new Error('Expo didn’t say which native build these screens are for.')
 
-mkdirSync(files, { recursive: true })
-mkdirSync(manifests, { recursive: true })
-const { origin } = new URL(config.updates.url)
 const contentTypes = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', ttf: 'font/ttf', otf: 'font/otf', json: 'application/json' }
 
 /** Puts a built file where the Worker serves it, named by what's in it, and says so to the app. */
 function publishFile(path, ext, isCode = false) {
-  const bytes = readFileSync(join(built, path))
+  const bytes = readFileSync(path)
   // `.js` makes Cloudflare compress the code: less than half of it travels.
   const name = `${hash(bytes, 'sha256', 'hex')}.${isCode ? 'js' : ext}`
   if (!existsSync(join(files, name))) writeFileSync(join(files, name), bytes)
@@ -59,6 +66,12 @@ function publishFile(path, ext, isCode = false) {
     ...(isCode ? {} : { fileExtension: `.${ext}` }),
     url: `${origin}/files/${name}`
   }
+}
+
+/** What Expo made in `from`, published. */
+function screensIn(from) {
+  const { bundle, assets } = JSON.parse(readFileSync(join(from, 'metadata.json'), 'utf8')).fileMetadata.ios
+  return { launchAsset: publishFile(join(from, bundle), 'hbc', true), assets: assets.map(({ path, ext }) => publishFile(join(from, path), ext)) }
 }
 
 /** One answer to what phones are offered, checked as the app would. `null` before the first version for this install. */
@@ -74,14 +87,11 @@ async function ask() {
 
 /** What's new, for the page that can stop it: the commit this is. */
 function made() {
-  const git = (...args) => execFileSync('git', args, { cwd: mobile, encoding: 'utf8' }).trim()
-  const words = process.argv.find((argument) => argument.startsWith('--words='))?.slice('--words='.length)
   const isChanged = git('status', '--porcelain', '--', '.', '../Web') !== ''
-  return { commit: git('rev-parse', '--short', 'HEAD') + (isChanged ? ' with changes' : ''), words: words ?? git('log', '-1', '--format=%s', '--', '.', '../Web').replace(/^iPhone in React Native: /, '') }
+  return { commit: git('rev-parse', '--short', 'HEAD') + (isChanged ? ' with changes' : ''), words: said('--words') ?? git('log', '-1', '--format=%s', '--', '.', '../Web').replace(/^iPhone in React Native: /, '') }
 }
 
 // A key that isn't the certificate's in the app: every phone would turn the update down.
-const certificate = createPublicKey(readFileSync(join(mobile, config.updates.codeSigningCertificate ?? 'certs/app-updates.pem')))
 function signed(content) {
   const manifest = JSON.stringify(content)
   const signature = createSign('RSA-SHA256').update(manifest).sign(key, 'base64')
@@ -93,33 +103,44 @@ async function offeredNow() {
   const answers = await Promise.all(Array.from({ length: 8 }, ask))
   return answers.filter((answer) => answer !== null).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
 }
-const filesOf = ({ launchAsset, assets }) => [launchAsset, ...assets].map(({ url }) => basename(url))
 
-const now = await offeredNow()
-const { bundle, assets } = JSON.parse(readFileSync(join(built, 'metadata.json'), 'utf8')).fileMetadata.ios
+/**
+ * The screens inside the TestFlight build phones have, made again from its commit. `installed` is what an app
+ * without an update calls its version (`src/versionCount.ts`), and one that went back to it does again.
+ */
+async function asInstalled(commit) {
+  const repository = join(built, 'usual-bot')
+  git('worktree', 'add', '--quiet', '--detach', repository, commit)
+  try {
+    const app = join(repository, 'Mobile')
+    for (const part of ['Web', 'Mobile']) await run('pnpm', ['install', '--frozen-lockfile'], join(repository, part))
+    await run(process.execPath, ['scripts/pages.mjs', '--publishing'], app)
+    const [expoClient] = await Promise.all([configOf(app), exportOf(app, join(built, 'installed'))])
+    const createdAt = new Date(git('log', '-1', '--format=%cI', commit)).toISOString()
+    return { id: 'installed', createdAt, runtimeVersion: runtime, ...screensIn(join(built, 'installed')), metadata: {}, extra: { expoClient, made: { commit: git('rev-parse', '--short', commit), words: 'As installed' } } }
+  } finally {
+    git('worktree', 'remove', '--force', repository)
+  }
+}
+
+const installed = said('--installed')
+const now = (await offeredNow()) ?? (installed ? await asInstalled(installed) : null)
 const newest = {
   id: randomUUID(),
   createdAt: new Date().toISOString(),
   runtimeVersion: runtime,
-  launchAsset: publishFile(bundle, 'hbc', true),
-  assets: assets.map(({ path, ext }) => publishFile(path, ext)),
+  ...screensIn(join(built, 'new')),
   metadata: {},
   extra: { expoClient: config, made: made() }
 }
-// Published from another Mac, its files aren't here to serve.
-const hasWayBack = now !== null && filesOf(now).every((name) => existsSync(join(files, name)))
+if (now && !filesOf(now).every((name) => existsSync(join(files, name)))) throw new Error('What phones are offered changed while this was being built. Try again.')
 
-const place = join(manifests, `${runtime}.json`)
-const isNewRuntime = !existsSync(place)
-const before = isNewRuntime ? null : JSON.parse(readFileSync(place, 'utf8'))
+const before = live.get(runtime) ?? null
 const last = before && JSON.parse(before.manifest)
-// One built with --dry-run was never on a phone.
-const wasOut = now !== null && last !== null && (now.id === last.id || (before.back && now.id === JSON.parse(before.back.manifest).id))
-const past = [...(wasOut ? [{ id: last.id, at: last.createdAt, ...(last.extra.made ?? { words: '' }) }] : []), ...(before?.past ?? [])].slice(0, 20)
-writeFileSync(place, JSON.stringify({ ...signed(newest), ...(hasWayBack && { back: signed(wayBack(now, newest)) }), past }))
+const past = [...(last ? [{ id: last.id, at: last.createdAt, ...(last.extra.made ?? { words: '' }) }] : []), ...(before?.past ?? [])].slice(0, 20)
+writeFileSync(join(manifests, `${runtime}.json`), JSON.stringify({ ...signed(newest), ...(now && { back: signed(wayBack(now, newest)) }), past }))
 const published = readdirSync(manifests).map((name) => ({ platform: 'ios', runtime: name.replace(/\.json$/, '') }))
 writeFileSync(join(service, 'public/manifests/list.json'), JSON.stringify(published))
-writeFileSync(join(service, 'public/_headers'), '/files/*\n  Cache-Control: public, max-age=31536000, immutable\n')
 
 // Files no version still on offer uses, nor the one it would go back to.
 const kept = readdirSync(manifests).flatMap((name) => {
@@ -134,5 +155,5 @@ else {
   execFileSync('npx', ['--yes', 'wrangler@4', 'deploy'], { cwd: service, stdio: 'inherit' })
   console.log(`Published in ${Math.round((Date.now() - started) / 1000)} s. A phone gets it when the app is next opened or brought to the front.`)
 }
-if (!hasWayBack) console.log('Stopping this version would only keep it from other phones: there’s none before it here to go back to.')
-if (isNewRuntime) console.log('Nothing was published for this native build before. If you changed native parts, install the app again first: phones with the older build won’t get this.')
+if (!now) console.log('Stopping this version would only keep it from other phones: there’s none before it to go back to.')
+if (!before && !installed) console.log('Nothing was published for this native build before. If you changed native parts, install the app again first: phones with the older build won’t get this.')

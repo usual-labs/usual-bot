@@ -78,7 +78,7 @@ React Native and Expo, in `Mobile/`, over the brain in `Web/src/model`. How to w
 ### Updates
 
 - **New screens come from our own Worker, signed**, not from Expo's service: no account, no price per
-  user, and only the key's owner can change the app. `pnpm publish-update` sends them.
+  user, and only somebody with the key can change the app. A release sends them when nothing native changed.
 - **Screens go only to the native build they were made for** (`runtimeVersion` is a fingerprint of what's
   native, `fingerprint.config.js`). The release's number doesn't count, or every release would need an install.
   `node scripts/new-install.mjs origin/main` says whether a branch needs one, and CI labels its pull request.

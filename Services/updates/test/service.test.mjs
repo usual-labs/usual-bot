@@ -19,8 +19,8 @@ function set({ published = { ...write(newer), back: write(back), past: [{ id: 'a
   const files = { '/manifests/ios/build-1.json': published, '/manifests/list.json': [{ platform: 'ios', runtime: 'build-1' }] }
   const DB = database()
   const env = { ASSETS: { fetch: async (url) => (files[url.pathname] ? Response.json(files[url.pathname]) : new Response(null, { status: 404 })) }, DB }
-  const phone = async (current) => {
-    const answer = await service.fetch(new Request(`${origin}/manifest`, { headers: { 'expo-platform': 'ios', 'expo-runtime-version': 'build-1', ...(current && { 'expo-current-update-id': current }) } }), env, { waitUntil() {} })
+  const phone = async (current, installed) => {
+    const answer = await service.fetch(new Request(`${origin}/manifest`, { headers: { 'expo-platform': 'ios', 'expo-runtime-version': 'build-1', ...(current && { 'expo-current-update-id': current }), ...(installed && { 'expo-embedded-update-id': installed }) } }), env, { waitUntil() {} })
     return answer.status === 204 ? null : { id: JSON.parse(await answer.text()).id, signature: answer.headers.get('expo-signature') }
   }
   const press = (id, from = origin) => versionsPage(new Request(`${origin}/versions/stop`, { method: 'POST', headers: { origin: from }, body: new URLSearchParams({ id }) }), env, async () => true)
@@ -41,6 +41,18 @@ describe('what a phone gets', () => {
     assert.deepEqual(await phone('bbbb'), { id: back.id, signature: `signed ${back.id}` })
     assert.equal(await phone('aaaa'), null)
     assert.equal(await phone(back.id), null)
+  })
+
+  it('is what the app came with when the first update after an install is stopped, but not on a phone that still has it', async () => {
+    const first = wayBack({ ...older, id: 'installed' }, newer)
+    const { phone, press } = set({ published: { ...write(newer), back: write(first) } })
+    assert.deepEqual(await phone('EEEE', 'eeee'), { id: 'bbbb', signature: 'signed bbbb' })
+    await press('bbbb')
+    assert.deepEqual(await phone('bbbb', 'eeee'), { id: first.id, signature: `signed ${first.id}` })
+    assert.equal(await phone('EEEE', 'eeee'), null)
+    assert.equal(await phone(first.id, 'eeee'), null)
+    // Counted as it was before the update (Mobile/src/versionCount.ts).
+    assert.equal(first.extra.returnsTo.ids[0], 'installed')
   })
 
   it('is nothing when there’s no version to go back to', async () => {

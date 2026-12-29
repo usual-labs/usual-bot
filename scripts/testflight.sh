@@ -59,6 +59,8 @@ xcodebuild archive -quiet -workspace Mobile/ios/UsualBot.xcworkspace -scheme Usu
     -allowProvisioningUpdates DEVELOPMENT_TEAM="$team" CODE_SIGN_STYLE=Automatic
 said() { plutil -extract "ApplicationProperties.$1" raw "$archive/Info.plist"; }
 name="Usual Bot $(said CFBundleShortVersionString) ($(said CFBundleVersion))"
+# What's native in it, as one fingerprint: a later release with the same one is a quick update (release.mjs).
+cp "$archive/Products/Applications/UsualBot.app/EXUpdates.bundle/fingerprint" "$out/native"
 
 # Exports, and with destination upload, uploads. Starts afresh each time, so it can be tried again.
 export_archive() {

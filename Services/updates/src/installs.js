@@ -1,15 +1,27 @@
 /** What's published for each native build of the iPhone app, as `Mobile/scripts/publish.mjs` left it. */
 
-/** The one published to last first. */
-export async function everyInstall(env, url) {
+/** Each one's answers, already signed. */
+async function everyAnswer(env, url) {
   const list = await env.ASSETS.fetch(new URL('/manifests/list.json', url))
   if (!list.ok) return []
-  const installs = await Promise.all(
-    (await list.json()).map(async ({ platform, runtime }) => {
-      const published = await (await env.ASSETS.fetch(new URL(`/manifests/${platform}/${runtime}.json`, url))).json()
-      return { runtime, newest: summary(published.manifest), back: published.back ? summary(published.back.manifest) : null, past: published.past ?? [] }
-    })
-  )
+  return Promise.all((await list.json()).map(async ({ platform, runtime }) => ({ runtime, published: await (await env.ASSETS.fetch(new URL(`/manifests/${platform}/${runtime}.json`, url))).json() })))
+}
+
+/** `/published`: all of it, for a Mac that's about to publish (`live.mjs`). Phones are told the same, one build at a time. */
+export async function everyPublished(request, env) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Use GET', { status: 405, headers: { allow: 'GET, HEAD' } })
+  const answers = await everyAnswer(env, new URL(request.url))
+  return Response.json(answers.map(({ published }) => published), { headers: { 'cache-control': 'no-store' } })
+}
+
+/** The one published to last first. */
+export async function everyInstall(env, url) {
+  const installs = (await everyAnswer(env, url)).map(({ runtime, published }) => ({
+    runtime,
+    newest: summary(published.manifest),
+    back: published.back ? summary(published.back.manifest) : null,
+    past: published.past ?? []
+  }))
   return installs.sort((a, b) => b.newest.at.localeCompare(a.newest.at))
 }
 

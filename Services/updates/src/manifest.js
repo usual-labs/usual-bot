@@ -31,7 +31,9 @@ export async function newScreens(request, env, context) {
 
   const current = request.headers.get('expo-current-update-id')?.toLowerCase()
   const { id, extra } = isStopped ? JSON.parse(offered.manifest) : newest
-  if (current && (current === id || extra?.returnsTo?.ids.includes(current))) return nothingNew()
+  // `installed`: the screens the app came with, which have an ID of their own on each phone.
+  const running = current && current === request.headers.get('expo-embedded-update-id')?.toLowerCase() ? 'installed' : current
+  if (running && (running === id || extra?.returnsTo?.ids.includes(running))) return nothingNew()
 
   // The very bytes that were signed.
   return new Response(offered.manifest, { headers: { ...protocol, 'content-type': 'application/expo+json; charset=utf-8', 'expo-signature': offered.signature } })

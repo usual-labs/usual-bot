@@ -6,7 +6,8 @@ description: Release Usual Bot to people - the Mac app, the iPhone app and the g
 # Release Usual Bot
 
 `scripts/release.mjs` does it all: it takes the newest commit on GitHub's `main`, gives it the next number, and
-puts the iPhone app on TestFlight and the Mac app on GitHub Releases, where every Mac with the app then finds it. It
+puts the Mac app on GitHub Releases, where every Mac with the app then finds it. The iPhone gets a quick update when nothing native
+changed, and a TestFlight build otherwise: the script decides and says why. It
 reaches everyone who uses Usual Bot and can't be taken back, only stopped. **Run it only when a developer with write access asked
 for this release,** on their own Mac. `--check` is always fine: it makes nothing.
 
@@ -22,7 +23,7 @@ for this release,** on their own Mac. `--check` is always fine: it makes nothing
 ## Steps
 
 1. From an up-to-date checkout of `main`, run `node scripts/release.mjs --check`. It ends with what it would release, or
-   lists what this Mac is missing ([releasing.md](../../../docs/guides/releasing.md#one-time-setup) has each). Something missing for one app only: ask
+   lists what this Mac is missing, and says whether the iPhone gets a quick update or a TestFlight build ([releasing.md](../../../docs/guides/releasing.md#one-time-setup) has each). Something missing for one app only: ask
    whether the other goes first.
 2. Check that the `build` check passed for that commit:
    `gh api repos/usual-labs/usual-bot/commits/<commit>/check-runs --jq '.check_runs[] | "\(.name) \(.conclusion)"'`.
@@ -35,16 +36,17 @@ for this release,** on their own Mac. `--check` is always fine: it makes nothing
 
 - The version and build, the short commit, and which apps are out.
 - What's new, as the script printed it.
-- Whether outside iPhone testers get it: the Beta Review workflow asks Apple, which can take a day. The internal group has it
-  already.
+- For the iPhone: a quick update is with everyone the next time they open the app. After a TestFlight build, outside testers wait for
+  the Beta Review workflow, which can take a day. The internal group has it already.
 - For an app that isn't out: the lines from the log that say why, and the command that finishes it.
 
-## New iPhone screens, without a release
+## A quick update without a release
 
 `pnpm publish-update --dry-run` in `Mobile/`, then `pnpm publish-update`, from a clean, up-to-date `main`. It reaches every
 iPhone whose build has the same native parts, within minutes, so the same rule holds: only when asked.
 
 ## A bad version
 
-The developer stops it at https://bot.usual.dev/versions, signed in. The apps on it go back by themselves. Then the fix is a new
+The developer stops it at https://bot.usual.dev/versions, with their Cloudflare login. The apps on it go back by themselves.
+An iPhone build from TestFlight can't be stopped there ([releasing.md](../../../docs/guides/releasing.md#when-a-version-is-bad)). Then the fix is a new
 release: a number that's out is never used again.

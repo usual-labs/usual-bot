@@ -20,6 +20,7 @@ It answers at `bot.usual.dev`, which is built into every app, so that address ha
 | `GET /mac/<version>` | The Mac app's updater | Where that version is |
 | `GET /manifest` | The iPhone app | Whether there are newer screens |
 | `GET /files/<name>` | The iPhone app | The code and pictures of those screens |
+| `GET /published` | A Mac that's about to publish | Everything iPhones are offered now |
 | `GET /versions` | A maintainer, signed in | What's published, and who's on what |
 | `POST /versions/stop` | That page | Stops a version |
 | `POST /versions/offer` | That page | Offers a stopped Mac version again |
@@ -116,6 +117,11 @@ characters of the error. The Worker doesn't read, keep or log them.
 The code and pictures, named by their contents (SHA-256), so a phone downloads only what changed. Kept
 for good by whoever downloads them. Cloudflare serves them without running the Worker.
 
+### `GET /published`
+
+What `/manifest` can answer, for every native build at once: each one's newest screens, the way back, and what came
+before. All of it is signed, and phones are given the same. `live.mjs` reads it.
+
 ### `GET /versions`
 
 A web page: what's published, how many apps are on what for the last 14 days (`?days=30` for 30), and Stop.
@@ -150,6 +156,8 @@ the database. It doesn't deploy the Worker.
 
 ## Publish new iPhone screens
 
+`node scripts/release.mjs` does it when a release changed nothing native ([Releasing](../../docs/guides/releasing.md#quick-update-or-testflight)). By hand:
+
 From `Mobile/`, with Wrangler signed in to the account that holds the Worker (set
 `CLOUDFLARE_ACCOUNT_ID` if your login sees several):
 
@@ -164,9 +172,9 @@ pnpm publish-update --words="Faster chat list"   # what's new, in place of the l
   `USUALBOT_UPDATES_KEY` says, and never in the repository. The app holds its certificate
   (`Mobile/certs/app-updates.pem`) and refuses anything else, so a break-in here can't put code on a
   phone. Without the key, only a new install can change the app.
-- **`public/` is what's live**, made by the script and not committed. Publish and deploy from the Mac that
-  has it. Without it, `wrangler deploy` refuses. If it's an older copy, native builds missing from it stop
-  being offered anything (they keep the screens they have).
+- **Any Mac with the key can publish.** A deploy replaces everything in `public/`, so the script first fills it with
+  what's live (`live.mjs`), and checks each part against the app's certificate. **Before a deploy by hand, run
+  `node live.mjs`**: with an older copy, native builds missing from it would stop being offered anything.
 - **To go back**, stop the version (below), or publish the older commit again. The app only ever moves
   to a newer publish.
 - **New screens that fail before anything shows** are dropped by Expo, which starts the older ones and
@@ -192,8 +200,9 @@ for a moment, or when it next starts. To offer a stopped version again, publish 
 - **The way back is signed when a version is published**, not when it's stopped: the version phones
   have at that moment, over again, dated a second after the new one (`Mobile/scripts/back.mjs`). The page
   has no key and only chooses between the two, so a break-in there can't put code on a phone either.
-- **The first version for an install has no way back.** Stopping it keeps it from other phones; those
-  that have it wait for a fix.
+- **The first version for an install goes back to what the app came with,** made again from the commit of its TestFlight build. A
+  release does that; `pnpm publish-update` needs `--installed=<commit>` for it. Without it, stopping the first one
+  only keeps it from other phones.
 - **Only the screens.** The app itself comes from Apple, and an installed one can't be pulled back.
 - **Who gets in** is Cloudflare Access's to say, and the Worker checks its signature again
   (`src/access.js`), so the page is shut when Access is missing. It's for the members of the Cloudflare
@@ -229,8 +238,8 @@ sent over a new one each.
 
 3. **The page:** in Zero Trust, make a self-hosted application for `<your address>/versions` with a policy
    for whoever may stop a version, and put its team domain and audience tag in `wrangler.toml`.
-4. **Deploy:** `pnpm publish-update` in `Mobile/`, as above, or `npx wrangler@4 deploy` here once `public/`
-   is there. A fork that has only the Mac app makes an empty `public/`.
+4. **Deploy:** make an empty `public/` here, then `npx wrangler@4 deploy`. After this first time, `node live.mjs`
+   comes before a deploy, or `pnpm publish-update` in `Mobile/` does both.
 5. **Check it:** `curl -s https://bot.usual.dev/v1/latest` shows the latest build numbers, which
    should match TestFlight.
 
