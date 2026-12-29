@@ -1,9 +1,10 @@
 // Puts a Usual Bot.app together: the web client's built files, the app, its Swift helper and
 // Apple's extensions. scripts/package.mjs uses it.
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { packager } from '@electron/packager'
+import { partsAt, withParts } from '../../scripts/licences.mjs'
 import { releaseNumbers } from '../../scripts/release-numbers.mjs'
 import { desktopDir, webDir } from './build.mjs'
 import { closeFuses } from './fuses.mjs'
@@ -40,6 +41,9 @@ export async function assemble({ name, id, version, out = release, helper, exten
   rmSync(bundled, { recursive: true, force: true })
   cpSync(join(webDir, 'dist'), join(bundled, 'dist'), { recursive: true })
   cpSync(join(webDir, 'dist-server'), join(bundled, 'dist-server'), { recursive: true })
+  // The page's build doesn't know what it's opened in.
+  const licences = join(bundled, 'dist', 'licences.json')
+  writeFileSync(licences, JSON.stringify(withParts(JSON.parse(readFileSync(licences, 'utf8')), partsAt([join(desktopDir, 'node_modules', 'electron')]))))
   writeFileSync(join(bundled, 'package.json'), JSON.stringify({ type: 'module' }) + '\n')
   const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repository, encoding: 'utf8' }).stdout.trim() || 'local'
   writeFileSync(join(bundled, 'version.json'), JSON.stringify({ version, build: Number(appBuild ?? 0), commit }) + '\n')
@@ -73,6 +77,8 @@ export async function assemble({ name, id, version, out = release, helper, exten
   })
   const app = join(outDir, `${name}.app`)
   await closeFuses(app)
+  // Chromium is made of hundreds of parts. Electron lists them in a page it leaves beside the app, which would stay behind.
+  renameSync(join(outDir, 'LICENSES.chromium.html'), join(app, 'Contents', 'Resources', 'LICENSES.chromium.html'))
   // Beside the app's own program, so macOS counts what it asks for as the app's.
   if (helper) cpSync(helper, join(app, 'Contents', 'MacOS', 'usual-bot-helper'))
   for (const [path, place] of extensions) {

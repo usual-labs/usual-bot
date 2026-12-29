@@ -222,6 +222,8 @@ export interface DesktopMac {
   setOpensAtLogin(on: boolean): Promise<DesktopExtras>
   /** System Settings › General › Login Items. */
   showLoginItems?(): void
+  /** The parts Chromium is made of, and their licenses, in the browser. */
+  showChromiumLicences?(): void
   update(): Promise<DesktopUpdate>
   installUpdate(): void
   onUpdate(handler: (update: DesktopUpdate) => void): Stop

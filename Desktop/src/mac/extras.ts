@@ -48,6 +48,8 @@ export class Extras {
       watch('login.set', { on: on === true, opens: state.opensAtLogin, needs_approval: state.loginNeedsApproval })
       return state
     })
+    // Put there by scripts/app.mjs: an app that isn't packaged has none.
+    ipc.on('desktop:chromium-licences', () => void shell.openPath(join(process.resourcesPath, 'LICENSES.chromium.html')))
     ipc.on('desktop:login-items', () => void shell.openExternal('x-apple.systempreferences:com.apple.LoginItems-Settings.extension'))
     ipc.on('desktop:incoming-ready', () => {
       const isFirst = !this.ready

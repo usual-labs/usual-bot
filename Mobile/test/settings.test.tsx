@@ -204,3 +204,10 @@ it('says how the plugin stands next to this app, and what it does about it by it
   })
   expect(screen.getByText('Newer than this app')).toBeTruthy()
 })
+
+it('credits what the app is made of, each with its license to read', async () => {
+  await open('Licenses and Credits')
+  expect(screen.getAllByText('react-native').length).toBeGreaterThan(0)
+  await pressText('@novnc/novnc')
+  await screen.findByText(/Mozilla Public License/)
+})

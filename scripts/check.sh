@@ -7,7 +7,7 @@
 #   plain      the release scripts' and the plugin's tests: shell, git and Python only
 #   web        the release scripts' and the update service's tests, and the brain's and the Mac app's
 #              types, lint, tests, build and browser tests (CI's web job)
-#   phone      the iPhone app's types and tests
+#   phone      the iPhone app's types and tests, and that its list of licenses is what's in it
 #   mac        the Mac app's Swift: the helper's tests, and the share, widget and Shortcuts parts built
 set -eu
 . "$(dirname "$0")/low-priority.sh"
@@ -31,7 +31,7 @@ web() {
 }
 
 phone() {
-    (cd Mobile && pnpm install --frozen-lockfile && pnpm check)
+    (cd Mobile && pnpm install --frozen-lockfile && pnpm check && pnpm licences --check)
 }
 
 mac() {

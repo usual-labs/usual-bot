@@ -15,6 +15,7 @@ import { useTheme } from '../theme'
 import { countedWords, openUpdate, useNewScreens } from '../updates'
 import { GatewayPage } from './GatewayPage'
 import { GeneralPage } from './GeneralPage'
+import { licencesPage } from './LicencesPage'
 import { NotificationsPage } from './NotificationsPage'
 import { privacyPage } from './PrivacyPage'
 import { UsagePage } from './UsagePage'
@@ -85,7 +86,7 @@ function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; clo
         {hasUpdate && <Row label="Update Usual Bot" detail="A new version is ready" symbol="arrow.down.circle" onPress={go(openUpdate)} />}
         <LinkRow label="User Guide" symbol="book" href={userGuideURL} />
         <LinkRow label="Source Code" symbol="chevron.left.forwardslash.chevron.right" href={repository} />
-        <LinkRow label="Licenses and Credits" symbol="doc.text" href={`${repository}#license`} />
+        <Row label="Licenses and Credits" symbol="doc.text" opens onPress={() => push(licencesPage)} />
         <Row label="Report a Problem" symbol="exclamationmark.bubble" onPress={() => reportProblem()} hint="Shows everything a report would include, for you to read before sending" />
       </Group>
     </PageScroll>

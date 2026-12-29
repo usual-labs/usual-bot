@@ -59,6 +59,7 @@ const mac: DesktopMac = {
   extras: () => ipcRenderer.invoke('desktop:extras'),
   setOpensAtLogin: (on) => ipcRenderer.invoke('desktop:login', on),
   showLoginItems: () => ipcRenderer.send('desktop:login-items'),
+  showChromiumLicences: () => ipcRenderer.send('desktop:chromium-licences'),
   update: () => ipcRenderer.invoke('desktop:update'),
   installUpdate: () => ipcRenderer.send('desktop:update-install'),
   onUpdate: (handler) => listen('desktop:update', handler)
