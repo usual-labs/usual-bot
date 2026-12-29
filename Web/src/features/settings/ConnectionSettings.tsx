@@ -1,10 +1,10 @@
 /**
  * The checkup (the gateway's name and one line about it, what works, what's worth doing), its Hermes Cloud
  * machines, then the gateways to switch between and Add Gateway (on a narrow page they head the Settings
- * list), then the gateway in use: its name, whether it notifies this app, its address, status, Hermes
- * version and who you're signed in as, and Sign Out.
+ * list), then the gateway in use: its name, its address, status, Hermes version and who you're signed in
+ * as, and Sign Out. Whether it notifies this app is in Notifications.
  *
- * The name is kept with the sign-in, on our server; notifications are this app's own choice.
+ * The name is kept with the sign-in, on our server.
  */
 import type { GatewaySummary } from '@shared/api'
 import { useEffect, useState } from 'react'
@@ -12,19 +12,16 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { displayAddress } from '@/gateway/errors'
 import { gatewayName, NewsDot, SignOutDialog, signOutNote } from '@/features/sidebar/GatewayStatusButton'
-import { SettingsActions, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, SettingsValue } from '@/features/settings/parts'
+import { SettingsActions, SettingsNote, SettingsRow, SettingsSection, SettingsValue } from '@/features/settings/parts'
 import { connectionStatus } from '@/features/settings/connectionStatus'
 import { AddPhoneDialog } from '@/features/settings/gateway/AddPhoneDialog'
 import { CheckupSections } from '@/features/settings/gateway/CheckupSections'
 import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesSection'
 import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
 import { connectionCode } from '@/model/report/errorCode'
-import { GatewaySetupSections } from '@/features/setup/GatewaySetup'
 import type { AppModel } from '@/model/AppModel'
 import { HermesAppButton, useHermesApp } from '@/features/settings/HermesAppButton'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { notificationCenter } from '@/model/notifications/center'
-import { useModel } from '@/model/observable'
 import { useActiveGateway, useApp } from '@/model/react'
 
 export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }) {
@@ -42,7 +39,6 @@ export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }
       <CheckupSections key={`checkup-${gateway.id}`} gateway={gateway} summary={app.activeGateway ?? gateway.summary} />
       <CloudMachinesSection app={app} />
       {showsGateways && <GatewayList app={app} />}
-      <GatewaySetupSections />
       <GatewayDetails key={gateway.id} app={app} gateway={gateway} />
     </div>
   )
@@ -91,8 +87,6 @@ function GatewayList({ app }: { app: AppModel }) {
 }
 
 function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
-  const center = useModel(notificationCenter(app))
-  const choices = useModel(center.choices)
   const [signingOut, setSigningOut] = useState(false)
   const [addsPhone, setAddsPhone] = useState(false)
   const hermesApp = useHermesApp()
@@ -104,24 +98,11 @@ function GatewayDetails({ app, gateway }: { app: AppModel; gateway: GatewayModel
   useEffect(() => {
     if (online) void gateway.loadDetails()
   }, [gateway, online])
-  const notifies = choices.notifies(gateway.id)
-  // More than one gateway, and this one’s plugin can’t say which sent a notification.
-  const needsUpdate = app.gateways.length > 1 && gateway.plugin.isInstalled && !gateway.plugin.tagsGateway
 
   return (
     <>
-      <SettingsSection
-        title="Connection"
-        footer={app.gateways.length > 1 ? 'Its notifications are for this Mac only.' : undefined}
-      >
+      <SettingsSection title="Connection">
         <NameRow app={app} summary={summary} />
-        <SettingsToggle
-          label="Notifications"
-          checked={notifies}
-          onChange={(on) => choices.setNotifies(gateway.id, on)}
-          note={notifies ? undefined : 'This gateway doesn’t notify this Mac.'}
-        />
-        {needsUpdate && notifies && <SettingsNote>Update the Usual Bot plugin so notifications open the right chat.</SettingsNote>}
         <SettingsValue label="Address">{summary.address}</SettingsValue>
         {/* The address (and name) as a code, so the iPhone needn't type it. */}
         <SettingsActions>

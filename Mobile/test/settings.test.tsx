@@ -44,13 +44,13 @@ const agree = () => jest.spyOn(Alert, 'alert').mockImplementation((_title, _mess
 async function open(...words: string[]) {
   await render(<App app={app} />)
   await act(async () => openSettings(() => {}))
-  await screen.findByText('About Usual Bot')
+  await screen.findByText('Help & About')
   for (const word of words) await pressText(word)
 }
 
 it('lists the gateways and its pages', async () => {
   await open()
-  for (const words of ['Leave the Demo', 'Add Gateway', 'Usage', 'General', 'Notifications', 'Voice', 'Privacy', 'Report a Problem']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
+  for (const words of ['Leave the Demo', 'Add Gateway', 'General', 'Notifications', 'Voice', 'Privacy & Security', 'Usage', 'Bots', 'Connect Apps', 'Help & About']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
   for (const gateway of app.gateways) expect(screen.getAllByText(gateway.name).length).toBeGreaterThan(0)
   const other = app.gateways.find((gateway) => gateway.id !== app.active!.id)!
   await pressText(other.name)
@@ -61,7 +61,7 @@ it('shows the gateway, updates its plugin and renames it', async () => {
   await open('Work')
   const checkup = gatewayCheckup(app.active!)
   await waitFor(() => expect(checkup.hasChecked).toBe(true))
-  for (const words of ['Worth doing', 'Models and Keys', 'Plugins', 'Ask Hermes', 'Address', 'Sign Out']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
+  for (const words of ['Worth doing', 'Address', 'Sign Out']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
   const rename = jest.spyOn(app, 'rename')
   await act(async () => fireEvent.changeText(screen.getByLabelText('Name'), 'Office '))
   await act(async () => fireEvent(screen.getByLabelText('Name'), 'blur'))
@@ -80,7 +80,7 @@ it('opens the gateway’s lists of plugin updates and config problems', async ()
 })
 
 it('has the plugin', async () => {
-  await open('Work', 'Plugins')
+  await open('Connect Apps')
   expect(await screen.findByText('Usual Bot Plugin')).toBeTruthy()
 })
 
@@ -94,6 +94,23 @@ it('changes the theme and what chats show', async () => {
   await flip('Show posts from X', false)
   expect(chatPreferences.showsXPosts).toBe(false)
   await flip('Show posts from X', true)
+})
+
+it('lists the Bots, opening each one’s profile, and ways to add one', async () => {
+  await open('Bots')
+  const bots = app.active!.contacts.filter((contact) => contact.kind === 'agent')
+  for (const bot of bots) expect(screen.getAllByText(bot.name).length).toBeGreaterThan(0)
+  for (const words of ['Hidden Bots', 'New Bot', 'Bring Over Another Bot', 'Ask Hermes']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
+})
+
+it('lets each gateway notify this iPhone, or not', async () => {
+  await open('Notifications')
+  const other = app.gateways.find((gateway) => gateway.id !== app.active!.id)!
+  expect(screen.getAllByText('Notify me from').length).toBeGreaterThan(0)
+  await flip(other.name, false)
+  expect(notificationChoices.notifies(other.id)).toBe(false)
+  await flip(other.name, true)
+  expect(notificationChoices.notifies(other.id)).toBe(true)
 })
 
 it('keeps the alerts and a chat’s level', async () => {
@@ -158,7 +175,7 @@ it('shows a report with nothing private in it, and copies it', async () => {
 })
 
 it('says how the plugin stands next to this app, and what it does about it by itself', async () => {
-  await open('Work', 'Plugins')
+  await open('Connect Apps')
   const { plugin } = app.active!
   const keep = (keeping: Parameters<typeof plugin.keep>[0]) => act(async () => plugin.keep(keeping))
   await act(async () => plugin.showDemo())
@@ -182,17 +199,17 @@ it('says how the plugin stands next to this app, and what it does about it by it
 it('leaves updating the plugin to the main Bot, with a message in its box for you to send', async () => {
   // The other demo gateway has no main Bot.
   app.switchTo(app.gateways.find((gateway) => gateway.name === 'Home')!.id)
-  await open('Home', 'Plugins')
+  await open('Connect Apps')
   await act(async () => app.active!.plugin.showDemo(true))
   await press('Update the Usual Bot plugin')
   const main = app.active!.contacts.find(isMainBot)!
   expect(app.active!.drafts.text(main.id)).toMatch(/^Update the Usual Bot plugin on the main Bot/)
   // Its chat takes the place of Settings.
-  await waitFor(() => expect(screen.queryByText('About Usual Bot')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('Help & About')).toBeNull())
 })
 
 it('credits what the app is made of, each with its license to read', async () => {
-  await open('Licenses and Credits')
+  await open('Help & About', 'Licenses and Credits')
   expect(screen.getAllByText('react-native').length).toBeGreaterThan(0)
   await pressText('@novnc/novnc')
   await screen.findByText(/Mozilla Public License/)

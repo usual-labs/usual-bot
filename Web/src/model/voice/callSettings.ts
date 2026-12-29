@@ -54,7 +54,7 @@ export const speedLabel = (value: number) => `${snappedSpeed(value)}×`
 /** `1.25 times`, for a screen reader. */
 export const spokenSpeed = (value: number) => `${snappedSpeed(value)} times`
 
-const keys = { engine: 'callEngine', voice: 'callVoice', speed: 'callSpeed', language: 'callLanguage', dictation: 'dictationEngine' } as const
+const keys = { engine: 'callEngine', voice: 'callVoice', speed: 'callSpeed', language: 'callLanguage', dictation: 'dictationEngine', microphone: 'microphone' } as const
 
 /** The engine for `choice`, given what the gateway said about GPT-Live (`null`: no answer). `hasOwn`: this device can hear and speak by itself. */
 export function resolveCallEngine(choice: CallEngineChoice, status: VoiceLiveStatus | null, hasOwn = false): CallEngine {
@@ -126,6 +126,19 @@ export class VoicePreferences extends Observable {
     this.changed()
   }
 
+  /**
+   * The microphone's `deviceId`; `''` is the system's. Only what the page records hears it: the Mac's own
+   * dictation and On-device calls use the system's.
+   */
+  get microphone(): string {
+    return local.get(keys.microphone) ?? ''
+  }
+
+  set microphone(value: string) {
+    local.set(keys.microphone, value || null)
+    this.changed()
+  }
+
   /** The language you're answered in: the one chosen, or the browser's. */
   get effectiveLanguage(): string {
     return this.language || (typeof navigator !== 'undefined' ? navigator.language : 'en-US')
@@ -161,4 +174,10 @@ function safeName(names: Intl.DisplayNames | null, tag: string): string {
   } catch {
     return tag
   }
+}
+
+/** What `getUserMedia` asks for besides its own: the chosen microphone, or the system's when it's gone. */
+export function chosenMicrophone(): { deviceId?: { ideal: string } } {
+  const id = voicePreferences.microphone
+  return id ? { deviceId: { ideal: id } } : {}
 }

@@ -1,36 +1,29 @@
 /**
- * Appearance, how chats show and send, push to talk, the Bots you've hidden and a Bot's browser.
- * Kept on this Mac.
+ * Appearance, how chats show and send, Quick Message, and the Mac's own: opening at login, the menu bar
+ * and updates. Kept on this device.
  */
 import { useEffect, useState } from 'react'
-import { HiddenBotsSettings } from '@/features/profile/HiddenBots'
-import { BrowserSettings } from '@/features/screen/BrowserSettings'
 import { isAppleKeyboard } from '@/features/shell/keyboard'
 import { useIsPhone } from '@/features/shell/navigation'
-import { AboutSection } from '@/features/settings/About'
-import { DiagnosticsSettings } from '@/features/settings/DiagnosticsSettings'
-import { MacSettings } from '@/features/settings/MacSettings'
-import { PushToTalkSettings } from '@/features/settings/PushToTalkSettings'
+import { QuickMessageSection, ThisMacSection, UpdatesSection, useDesktopChoices } from '@/features/settings/MacSettings'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { SettingsPicker, SettingsSection, SettingsToggle } from '@/features/settings/parts'
-import { useActiveGateway } from '@/model/react'
 import { type Appearance, appearance, setAppearance } from '@/theme/appearance'
 import { desktop } from '@/lib/desktop'
 
 export function GeneralSettings() {
   const isPhone = useIsPhone()
-  const gateway = useActiveGateway()
   return (
     <div className="flex flex-col gap-6">
       <AppearanceSection />
       <ChatSection showsSendKey={!isPhone} />
-      {gateway && <HiddenBotsSettings />}
-      <BrowserSettings />
-      {desktop && <MacSettings />}
-      {(desktop || !isPhone) && <PushToTalkSettings />}
-      <DiagnosticsSettings />
-      {/* In a narrow window About is at the end of the Settings list. */}
-      {!isPhone && <AboutSection />}
+      {desktop && (
+        <>
+          <QuickMessageSection />
+          <ThisMacSection />
+          <UpdatesSection />
+        </>
+      )}
     </div>
   )
 }
@@ -80,6 +73,7 @@ function ZoomPicker() {
 
 function ChatSection({ showsSendKey }: { showsSendKey: boolean }) {
   const preferences = useChatPreferences()
+  const [choices, choose] = useDesktopChoices()
   const command = isAppleKeyboard() ? '⌘Return' : 'Ctrl+Return'
   return (
     <SettingsSection title="Chat">
@@ -102,6 +96,7 @@ function ChatSection({ showsSendKey }: { showsSendKey: boolean }) {
         />
       )}
       {showsSendKey && <SettingsToggle label="Show the terminal" note={`A shell on the Hermes computer, under each Bot’s chat. ${isAppleKeyboard() ? '⌘J' : 'Ctrl+J'} opens it.`} checked={preferences.offersTerminal} onChange={(on) => preferences.set('offersTerminal', on)} />}
+      {choices && <SettingsToggle label="Check spelling while typing" checked={choices.spellCheck} onChange={(spellCheck) => choose({ spellCheck })} />}
     </SettingsSection>
   )
 }

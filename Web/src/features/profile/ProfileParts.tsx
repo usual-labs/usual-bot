@@ -32,7 +32,7 @@ export function ProfileSection({
 }) {
   const id = useId()
   return (
-    <section aria-labelledby={title ? id : undefined} className="flex flex-col gap-1.5">
+    <section aria-labelledby={title ? id : undefined} data-settings-section={title} className="settings-section flex scroll-mt-14 flex-col gap-1.5">
       {(title || action) && (
         <div className="flex min-h-7 items-center gap-2 px-1">
           {title && (

@@ -1,4 +1,4 @@
-/** Settings › General › Storage: what it counts, what Clear takes, and what it leaves. */
+/** Settings › Help & About › Storage: what it counts, what Clear takes, and what it leaves. */
 import '../src/phone/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { Image } from 'expo-image'
@@ -30,7 +30,7 @@ it('clears copies the gateway has, and nothing that’s only here', async () => 
 
   await render(<App app={app} />)
   await act(async () => openSettings(() => {}))
-  await press('General')
+  await press('Help & About')
   await press('Storage')
   expect(await screen.findByText('2.5 MB')).toBeTruthy()
 

@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { app, autoUpdater, BrowserWindow, dialog, net } from 'electron'
+import { app, autoUpdater, BrowserWindow, dialog, net, powerMonitor } from 'electron'
 import type { DesktopUpdate } from '../../Web/shared/desktopMac.js'
 import { safeWords, watch } from '../../Web/src/model/watch/watch.js'
 import type { Bundled } from './bundled.js'
@@ -12,6 +12,8 @@ import { Updates } from './updates.js'
 export class UpdateDesk {
   private readonly updates: Updates
   private heard: ((update: DesktopUpdate) => void) | null = null
+  /** The windows whose page has a call or dictation on. */
+  private readonly busy = new Set<number>()
 
   constructor(bundled: Bundled, settings: SettingsFile, quitting: () => void) {
     this.updates = new Updates({
@@ -28,11 +30,21 @@ export class UpdateDesk {
       }
     })
     this.updates.start()
+    // Once a minute is soon enough after 15 away.
+    setInterval(() => {
+      if (this.updates.state.state !== 'ready') return
+      this.updates.installWhileAway({ idleMs: powerMonitor.getSystemIdleTime() * 1000, inFront: BrowserWindow.getFocusedWindow() !== null, busy: this.busy.size > 0 })
+    }, 60_000)
   }
 
   serve(ipc: PageIPC) {
     ipc.handle<DesktopUpdate>('desktop:update', { state: 'idle' }, () => this.updates.state)
     ipc.on('desktop:update-install', () => this.updates.install())
+    ipc.on('desktop:busy', (busy, sender) => {
+      if (busy !== true) return void this.busy.delete(sender.id)
+      this.busy.add(sender.id)
+      sender.once('destroyed', () => this.busy.delete(sender.id))
+    })
   }
 
   /** At the start: offers to move the app when no update could go in where it is. `true` when it moved. */

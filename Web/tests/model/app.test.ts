@@ -122,10 +122,11 @@ describe('gateways', () => {
     expect(app.active?.id).toBe('work')
   })
 
-  it('takes two gateways at most', () => {
+  it('takes another gateway however many there are', () => {
     const { app } = setUp()
     app.start()
-    expect(app.canAddGateway).toBe(false)
+    expect(app.gateways.length).toBe(2)
+    expect(app.canAddGateway).toBe(true)
   })
 
   it('puts a gateway signed in on the connect screen in use', async () => {

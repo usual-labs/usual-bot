@@ -1,39 +1,27 @@
 /**
- * Hermes setup in demo mode: Settings › Gateway's Models and keys, Ask Hermes and Bring Over, on
- * the Home gateway, whose main Bot does what the app has no screen for. A reply that failed for a provider's sign-in opens Models and keys too.
+ * Hermes setup in demo mode: Ask Hermes (the Settings sidebar's button) and Bring Over (Settings › Bots),
+ * on the Home gateway, whose main Bot does what the app has no screen for.
  */
 import { expect, type Page, test } from '@playwright/test'
 
 const mod = process.platform === 'darwin' ? 'Meta' : 'Control'
 
-/** Settings › Gateway on Home, from Hermes's chat. */
-async function connectionSettings(page: Page) {
+/** Settings › Bots on Home, from Hermes's chat. */
+async function botsSettings(page: Page) {
   await page.goto('/g/demo-home/c/default')
   await expect(page.getByRole('heading', { level: 1, name: 'Hermes' })).toBeVisible()
   await page.keyboard.press(`${mod}+Comma`)
   const settings = page.getByRole('dialog', { name: 'Settings' })
-  await settings.getByRole('tab', { name: 'Gateway' }).click()
-  await expect(page).toHaveURL(/\/settings\/gateway$/)
+  await settings.getByRole('tab', { name: 'Bots' }).click()
+  await expect(page).toHaveURL(/\/settings\/bots$/)
   return settings
 }
 
 test.describe('wide page', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('opens Models and keys in place of the Gateway page, and shows the model in use', async ({ page }) => {
-    const settings = await connectionSettings(page)
-    await expect(settings.getByRole('button', { name: /^Messaging apps/ })).toHaveCount(0)
-    await settings.getByRole('button', { name: /^Model\b/ }).click()
-    await expect(page).toHaveURL(/\/settings\/gateway\?page=models$/)
-    await expect(settings.getByRole('heading', { name: 'Models and keys' })).toBeVisible()
-    await expect(settings.getByText('Free trial')).toBeVisible()
-    // Close goes back to the chat, not to the Gateway page.
-    await page.keyboard.press('Escape')
-    await expect(page).toHaveURL(/\/c\/default$/)
-  })
-
   test('asks the main Bot to connect email, and it looks first', async ({ page }) => {
-    const settings = await connectionSettings(page)
+    const settings = await botsSettings(page)
     await settings.getByRole('button', { name: 'Ask Hermes' }).click()
     const sheet = page.getByRole('dialog', { name: 'Ask Hermes' })
     await sheet.getByRole('button', { name: /Connect email or a calendar/ }).click()
@@ -47,8 +35,8 @@ test.describe('wide page', () => {
 
   test('brings Scout and Penny over from Grok Bot', async ({ page }) => {
     test.setTimeout(60_000)
-    const settings = await connectionSettings(page)
-    await settings.getByRole('button', { name: 'Bring over another bot' }).click()
+    const settings = await botsSettings(page)
+    await settings.getByRole('button', { name: 'Bring Over Another Bot' }).click()
     const sources = page.getByRole('dialog', { name: 'Where are you coming from?' })
     await sources.getByRole('button', { name: 'Grok Bot' }).click()
     const steps = page.getByRole('dialog', { name: 'Bring your Grok Bots' })
@@ -68,25 +56,18 @@ test.describe('wide page', () => {
     await arrival.getByRole('button', { name: 'Open Scout' }).click()
     await expect(page).toHaveURL(/\/c\/scout$/)
   })
-  test('opens Models and keys from a reply that failed for a provider’s sign-in', async ({ page }) => {
-    await page.goto('/g/demo-home/c/pantry')
-    await page.getByRole('button', { name: 'Sign In Again' }).click()
-    const sheet = page.getByRole('dialog', { name: 'Model' })
-    await expect(sheet.getByText('Nous Portal · Hermes-4-405B')).toBeVisible()
-    await expect(sheet.getByText('You’re offline', { exact: false })).toHaveCount(0)
-    await sheet.getByRole('button', { name: 'Done' }).click()
-    await expect(sheet).toHaveCount(0)
-  })
 })
 
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
-  test('opens Models and keys in place of the Gateway page, and comes back', async ({ page }) => {
-    await page.goto('/settings/gateway')
-    await page.getByRole('button', { name: /^Model\b/ }).click()
-    await expect(page.getByRole('heading', { name: 'Models and keys' })).toBeVisible()
-    await page.getByRole('button', { name: 'Gateway' }).click()
-    await expect(page).toHaveURL(/\/settings\/gateway$/)
+  test('lists the pages under the gateways, and comes back from one', async ({ page }) => {
+    await page.goto('/settings')
+    for (const name of ['General', 'Bots', 'Connect Apps', 'Help & About']) await expect(page.getByRole('button', { name })).toBeVisible()
+    await page.getByRole('button', { name: 'Bots' }).click()
+    await expect(page).toHaveURL(/\/settings\/bots$/)
+    await expect(page.getByRole('button', { name: 'Ask Hermes' })).toBeVisible()
+    await page.getByRole('button', { name: 'Settings' }).click()
+    await expect(page).toHaveURL(/\/settings$/)
   })
 })

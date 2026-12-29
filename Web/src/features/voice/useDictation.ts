@@ -3,6 +3,7 @@
  * it rather than be written over. ⌘D in the Mac app (⌃⌘M in a browser, which keeps ⌘D) starts and
  * stops it: press it, or hold it while you talk and let go to stop.
  */
+import { setMacBusy } from '@/lib/macBusy'
 import { useEffect, useMemo, useRef } from 'react'
 import { announce } from '@/components/announce'
 import { useShortcut } from '@/features/shell/useShortcuts'
@@ -42,6 +43,11 @@ export function useDictation(options: {
     if (announcement) announce(announcement)
   }, [announcement])
   const kind = dictation.state.kind
+  const isActive = dictation.isActive
+  useEffect(() => {
+    setMacBusy(dictation, isActive)
+    return () => setMacBusy(dictation, false)
+  }, [dictation, isActive])
   const sending = dictation.sending !== null
   useEffect(() => {
     if (sending) announce('Sending')

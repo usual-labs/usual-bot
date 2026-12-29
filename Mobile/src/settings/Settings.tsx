@@ -1,43 +1,60 @@
-/** Settings: the gateways, how the app looks and tells you things, and what it is. */
+/**
+ * Settings: the gateways first (the one in use opens Gateway, another switches to it), then the pages in
+ * the groups both apps share (`settingsMap.ts`).
+ */
 import { StyleSheet, View } from 'react-native'
-import { independenceLine, userGuideURL, versionText } from '@/features/settings/About'
 import { connectionStatus } from '@/features/settings/connectionStatus'
 import { useWorthDoingCount } from '@/features/settings/gateway/WorthDoingRow'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
-import { reportProblem } from '@/features/report/reportRequests'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useActiveGateway, useApp } from '@/model/react'
+import { type SettingsPage, settingsGroups, settingsTitles } from '@/model/settings/settingsMap'
 import '../help/requests'
 import { openSheet, type Page, usePages } from '../kit/pages'
-import { Group, LinkRow, PageScroll, Row } from '../kit/rows'
+import { Group, PageScroll, Row } from '../kit/rows'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { openUpdate, useNewScreens } from '../updates'
+import { appsPage } from './AppsPage'
+import { botsPage } from './BotsPage'
 import { GatewayPage } from './GatewayPage'
 import { GeneralPage } from './GeneralPage'
-import { licencesPage } from './LicencesPage'
+import { helpPage } from './HelpPage'
 import { NotificationsPage } from './NotificationsPage'
 import { privacyPage } from './PrivacyPage'
 import { UsagePage } from './UsagePage'
 import { VoicePage } from './VoicePage'
 
-const repository = 'https://github.com/usual-labs/usual-bot'
-
 export function openSettings(onDemo: (shows: boolean) => void) {
   openSheet({ title: 'Settings', name: 'settings', render: (close) => <SettingsPage onDemo={onDemo} close={close} /> })
 }
 
-export const settingsPages: Record<'gateway' | 'usage' | 'general' | 'notifications' | 'voice' | 'privacy', Page> = {
-  gateway: { title: 'Gateway', name: 'gateway', render: () => <GatewayPage /> },
-  usage: { title: 'Usage', name: 'usage', render: () => <UsagePage /> },
-  general: { title: 'General', name: 'general', render: () => <GeneralPage /> },
-  notifications: { title: 'Notifications', name: 'notifications', render: () => <NotificationsPage /> },
-  voice: { title: 'Voice', name: 'voice', render: () => <VoicePage /> },
-  privacy: privacyPage
+export const settingsPages: Record<SettingsPage, Page> = {
+  general: { title: settingsTitles.general, name: 'general', render: () => <GeneralPage /> },
+  notifications: { title: settingsTitles.notifications, name: 'notifications', render: () => <NotificationsPage /> },
+  voice: { title: settingsTitles.voice, name: 'voice', render: () => <VoicePage /> },
+  privacy: privacyPage,
+  gateway: { title: settingsTitles.gateway, name: 'gateway', render: () => <GatewayPage /> },
+  usage: { title: settingsTitles.usage, name: 'usage', render: () => <UsagePage /> },
+  bots: botsPage,
+  apps: appsPage,
+  help: helpPage
+}
+
+const symbols: Record<SettingsPage, string> = {
+  general: 'gearshape',
+  notifications: 'bell',
+  voice: 'waveform',
+  privacy: 'hand.raised',
+  gateway: 'server.rack',
+  usage: 'chart.bar',
+  bots: 'person.2',
+  apps: 'puzzlepiece',
+  help: 'questionmark.circle'
 }
 
 /** One of them alone. */
-export const openSettingsPage = (page: keyof typeof settingsPages) => openSheet(settingsPages[page])
+export const openSettingsPage = (page: SettingsPage) => openSheet(settingsPages[page])
 
 function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; close: () => void }) {
   const hasUpdate = useNewScreens() !== null
@@ -45,17 +62,23 @@ function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; clo
   const gateway = useActiveGateway()
   const { push } = usePages()
   const active = app.activeGateway
-  const open = (page: keyof typeof settingsPages) => () => push(settingsPages[page])
   const go = (run: () => void) => () => {
     close()
     run()
   }
   const detail = (id: string, signedIn: boolean) => (id === active?.id && gateway ? connectionStatus(gateway) : !signedIn ? 'Signed out. Tap to sign in again.' : app.gatewaysWithNews.has(id) ? 'New notifications' : 'Tap to switch')
+  // A page about the gateway in use needs one. Gateway itself heads the list, as the gateway's row.
+  const shown = (page: SettingsPage) => page !== 'gateway' && (gateway !== null || !['usage', 'bots'].includes(page))
   return (
     <PageScroll>
       {app.isDemo && (
         <Group title="The demo" footer="Nothing here is real, and nothing is kept.">
           <Row label="Leave the Demo" tone="accent" onPress={go(() => onDemo(false))} />
+        </Group>
+      )}
+      {hasUpdate && (
+        <Group>
+          <Row label="Update Usual Bot" detail="A new version is ready" symbol="arrow.down.circle" onPress={go(openUpdate)} />
         </Group>
       )}
       <Group>
@@ -69,27 +92,22 @@ function SettingsPage({ onDemo, close }: { onDemo: (shows: boolean) => void; clo
               leading={<GatewayMark gateway={isActive ? gateway : null} hasNews={app.gatewaysWithNews.has(saved.id)} />}
               isOn={isActive && app.gateways.length > 1}
               opens={isActive}
-              onPress={isActive ? open('gateway') : go(() => (saved.signedIn ? app.switchTo(saved.id) : app.addGateway()))}
+              onPress={isActive ? () => push(settingsPages.gateway) : go(() => (saved.signedIn ? app.switchTo(saved.id) : app.addGateway()))}
             />
           )
         })}
         <Row label="Add Gateway" symbol="plus" disabled={!app.canAddGateway} onPress={go(() => app.addGateway())} />
-        {gateway && <Row label="Usage" symbol="chart.bar" opens onPress={open('usage')} />}
       </Group>
-      <Group>
-        <Row label="General" symbol="gearshape" opens onPress={open('general')} />
-        <Row label="Notifications" symbol="bell" opens onPress={open('notifications')} />
-        <Row label="Voice" symbol="waveform" opens onPress={open('voice')} />
-        <Row label="Privacy" symbol="hand.raised" opens onPress={open('privacy')} />
-      </Group>
-      <Group title="About Usual Bot" footer={independenceLine}>
-        <Row label="Version" value={versionText(app.info.build)} />
-        {hasUpdate && <Row label="Update Usual Bot" detail="A new version is ready" symbol="arrow.down.circle" onPress={go(openUpdate)} />}
-        <LinkRow label="User Guide" symbol="book" href={userGuideURL} />
-        <LinkRow label="Source Code" symbol="chevron.left.forwardslash.chevron.right" href={repository} />
-        <Row label="Licenses and Credits" symbol="doc.text" opens onPress={() => push(licencesPage)} />
-        <Row label="Report a Problem" symbol="exclamationmark.bubble" onPress={() => reportProblem()} hint="Shows everything a report would include, for you to read before sending" />
-      </Group>
+      {settingsGroups.map(({ group, pages }) => {
+        const rows = pages.filter(shown)
+        return rows.length ? (
+          <Group key={group}>
+            {rows.map((page) => (
+              <Row key={page} label={settingsTitles[page]} symbol={symbols[page]} opens onPress={() => push(settingsPages[page])} />
+            ))}
+          </Group>
+        ) : null
+      })}
     </PageScroll>
   )
 }

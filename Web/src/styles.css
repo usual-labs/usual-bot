@@ -348,3 +348,11 @@
   transform: scale(1.7);
   opacity: 0.3;
 }
+
+/* Settings' search: the section a result opened, marked for a moment (SettingsSearch.tsx). */
+.settings-section > .rounded-xl {
+  transition: box-shadow 0.4s;
+}
+.settings-section[data-found] > .rounded-xl {
+  box-shadow: 0 0 0 2px var(--found-border);
+}

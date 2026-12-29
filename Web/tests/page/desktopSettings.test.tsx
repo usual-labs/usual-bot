@@ -28,14 +28,14 @@ beforeEach(() => {
 describe('Settings › General in Usual Bot', () => {
   it('has the Mac’s own sections, and zoom', async () => {
     await general()
-    expect(sections()).toEqual(expect.arrayContaining(['Mac', 'Quick Message', 'Push to Talk']))
+    expect(sections()).toEqual(['Appearance', 'Chat', 'Quick Message', 'This Mac', 'Updates'])
     expect(section('Appearance').textContent).toContain('⌘+ and ⌘− zoom too. ⌘0 goes back to 100%.')
     expect(section('Appearance').textContent).toContain('100%')
   })
 
   it('opens at login, and says when macOS wants it approved', async () => {
     const page = await general()
-    const toggle = section('Mac').querySelector<HTMLButtonElement>('[role=switch]')!
+    const toggle = section('This Mac').querySelector<HTMLButtonElement>('[role=switch]')!
     expect(toggle.getAttribute('aria-checked')).toBe('false')
     desk.extras = { ...desk.extras, loginNeedsApproval: true }
     await page.settle()
@@ -45,6 +45,23 @@ describe('Settings › General in Usual Bot', () => {
     await page.press('Approve in Login Items')
     expect(desk.did).toContainEqual(['showLoginItems', undefined])
     desk.extras = { ...desk.extras, loginNeedsApproval: false }
+  })
+
+  it('checks spelling, shows in the menu bar and updates by itself until each is turned off', async () => {
+    const page = await general()
+    const switchFor = (label: string) => [...document.querySelectorAll('[role=switch]')].find((element) => document.querySelector(`label[for="${element.id}"]`)?.textContent === label) as HTMLButtonElement
+    for (const label of ['Check spelling while typing', 'Show in menu bar']) expect(switchFor(label).getAttribute('aria-checked')).toBe('true')
+    // A build that isn't from GitHub Releases has no updates to take.
+    expect(switchFor('Update automatically').disabled).toBe(true)
+    expect(section('Updates').textContent).toContain('Only the app from GitHub Releases updates.')
+    switchFor('Show in menu bar').click()
+    await page.settle(10)
+    expect(desk.did).toContainEqual(['choose', { menuBar: false }])
+    expect(section('This Mac').textContent).toContain('opens again from the Dock')
+    switchFor('Check spelling while typing').click()
+    await page.settle(10)
+    expect(desk.did).toContainEqual(['choose', { spellCheck: false }])
+    desk.choices = { spellCheck: true, menuBar: true, autoUpdate: true }
   })
 
   it('records Quick Message’s key from what you press', async () => {

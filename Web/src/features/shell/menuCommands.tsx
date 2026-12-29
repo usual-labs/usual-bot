@@ -61,7 +61,7 @@ function useWindowCommands({ gateway, shell, openChat }: { gateway: GatewayModel
   const contact = openChat === null ? null : gateway.contact(openChat)
 
   useShortcut('checkHermes', () => navigation.openSettings('gateway'), desktop !== null)
-  useShortcut('plugins', () => navigation.openSettings('plugins'), desktop !== null)
+  useShortcut('plugins', () => navigation.openSettings('apps'), desktop !== null)
   useShortcut('askHermes', () => askHermes(), desktop !== null)
   useShortcut('reportProblem', () => reportProblem(), desktop !== null)
   const { state: diagnostics } = useModel(desktopDiagnostics)

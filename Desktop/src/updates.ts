@@ -25,6 +25,18 @@ interface Options {
 
 const firstMs = 5_000
 const everyMs = 60 * 60_000
+/** How long nobody has touched the Mac before an update goes in by itself (Settings › General › Updates). */
+export const awayMs = 15 * 60_000
+
+/** What the Mac says about you now, for an update that goes in while you're away. */
+export interface Away {
+  /** Since the keyboard or pointer was last used, in any app. */
+  idleMs: number
+  /** One of Usual Bot's windows is in front. */
+  inFront: boolean
+  /** A call or dictation is on (the page says). */
+  busy: boolean
+}
 
 /**
  * Keeps this Mac on the version it should have. It asks our service, soon after launch and then every
@@ -66,6 +78,19 @@ export class Updates {
     watch('update.installing')
     this.options.quitting()
     this.options.installer.quitAndInstall()
+  }
+
+  /**
+   * Puts a downloaded update in by itself once you've been away a while, unless that's turned off. Never
+   * while a call or dictation is on or a window is in front: a call can go on without a key being pressed.
+   * The app opens again on the new version, its drafts kept as they always are.
+   */
+  installWhileAway(away: Away): boolean {
+    if (this.state.state !== 'ready' || this.options.settings.get().autoUpdate === false) return false
+    if (away.busy || away.inFront || away.idleMs < awayMs) return false
+    watch('update.away', { version: this.state.version })
+    this.install()
+    return true
   }
 
   private async run(): Promise<DesktopUpdate> {

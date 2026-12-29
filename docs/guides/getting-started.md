@@ -146,8 +146,8 @@ Usual Bot opens on **Welcome**, which asks how you're starting:
   address from [Nous Portal](https://l.usual.dev/nous-portal?utm_source=getting-started), or follow Hermes's
   [installation guide](https://l.usual.dev/hermes-guide?utm_source=getting-started)
   for another computer. Once you're signed in, **What should it help with?** makes your first
-  Bot in one tap. If Hermes says it has no model that works, **How should Hermes reply?** comes
-  first: **Use Free Model** when Hermes offers Nous's free model, or **Add a Key**.
+  Bot in one tap. Usual Bot doesn't set up models or keys: if Hermes has none that works, the
+  first reply says so, and you set one up in Hermes (`hermes setup`, or its Webapp).
 
 On the Mac, Welcome first asks this Mac's Hermes (`127.0.0.1`, ports 9120 then 9119) for its public
 status. If it answers and offers sign-in, **Hermes is on this Mac** shows on top with **Connect**.
@@ -183,7 +183,7 @@ hermes.example.com?" and you sign in as above. A code with plain `http` to a pub
 refused, as when you type it; one with `http` on your home network says others there could read
 what you send.
 
-**A second gateway.** Usual Bot signs in to two gateways at most and uses one at a time. Add the
+**Another gateway.** Usual Bot signs in to as many gateways as you like and uses one at a time. Add the
 other from the connection status at the bottom of the sidebar (**Add Gateway**), or on iPhone from
 **Settings › Add Gateway**; Cancel goes back to the one you were using. Switch from the same places.
 The gateway you leave disconnects, but keeps its sign-in, its chats on this device and, with the

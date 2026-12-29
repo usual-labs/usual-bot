@@ -26,6 +26,10 @@ export interface DesktopSettings {
   keepsCrashes?: boolean
   /** The Electron whose graphics kept crashing: with it, the app starts without the graphics chip (graphics.ts). */
   graphicsOffFor?: string | null
+  /** Settings › General's switches, on unless `false` (choices.ts). */
+  spellCheck?: boolean
+  menuBar?: boolean
+  autoUpdate?: boolean
   /** The day this Mac last counted among those on its version, in UTC (updates.ts). */
   counted?: { day: string; version: string }
 }

@@ -14,7 +14,8 @@ import { Foot, Group, PageScroll, Row } from '../kit/rows'
 import { phoneHub } from '../screen/ways'
 import { askToRestart } from './restart'
 
-export function PluginsPage({ gateway }: { gateway: GatewayModel }) {
+/** `after`: what Connect Apps shows below the plugins. */
+export function PluginsPage({ gateway, after }: { gateway: GatewayModel; after?: ReactNode }) {
   const app = useApp()
   useModel(gateway)
   const hub = phoneHub(app)
@@ -36,12 +37,13 @@ export function PluginsPage({ gateway }: { gateway: GatewayModel }) {
   }, [refresh, online, ids])
   return (
     <PageScroll>
-      <Group footer={online ? undefined : <Foot>Checks again when you’re back online.</Foot>}>
+      <Group title="Plugins" footer={online ? undefined : <Foot>Checks again when you’re back online.</Foot>}>
         <PluginRow gateway={gateway} online={online} />
       </Group>
       <Group>
         <Row label="Check Again" tone="accent" disabled={!online} onPress={refresh} />
       </Group>
+      {after}
     </PageScroll>
   )
 }
