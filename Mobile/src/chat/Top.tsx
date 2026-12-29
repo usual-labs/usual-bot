@@ -18,6 +18,7 @@ import { ContactAvatar, WorkingDot } from '../kit/Avatar'
 import { openProfile } from '../profile/BotProfile'
 import { openRoomDetails } from '../rooms/RoomDetails'
 import { HeaderButton, headerButton, PillGlass } from '../kit/HeaderButton'
+import { useAskedAhead } from '../screen/ways'
 import { useTheme } from '../theme'
 
 /**
@@ -112,6 +113,7 @@ function CallButton({ gateway, contact }: { gateway: GatewayModel; contact: Cont
   const theme = useTheme()
   const thread = useThread(contact.id)
   const isOnCall = useModel(calls).isWith(gateway.id, contact.id)
+  useAskedAhead(gateway, contact, thread?.state.isRunning ?? false)
   if (isOnCall) return <HeaderButton symbol="phone.down.fill" label="End Call" tone={theme.danger} onPress={() => calls.hangUp()} />
   return <HeaderButton symbol="waveform" label="Voice Call" disabled={thread?.phase !== 'ready'} onPress={() => calls.start(gateway, contact.id)} />
 }

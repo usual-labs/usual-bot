@@ -29,12 +29,20 @@ function isSetUp(hub: MediaHub, gateway: GatewayModel, contact: Contact, machine
 }
 
 /**
- * What a press on the button does: `open` it, or `ask` the Bot about it. Anything but "it's there" is asked
- * again first, as the Bot may have set it up since. Unknown opens, where the view says what's wrong.
+ * What a press on the button does: `open` it, or `ask` the Bot about it. What's known decides at once, and only
+ * a gateway that hasn't said yet is waited for. Unknown opens, where the view says what's wrong.
  */
 export async function pressed(hub: MediaHub, gateway: GatewayModel, contact: Contact, machine: BotMachine): Promise<'open' | 'ask'> {
-  if (isSetUp(hub, gateway, contact, machine) !== true) await (machine === 'computer' ? hub.screen(gateway, contact) : hub.browser(gateway, contact)).refresh()
+  if (isSetUp(hub, gateway, contact, machine) === null) await (machine === 'computer' ? hub.screen(gateway, contact) : hub.browser(gateway, contact)).refresh()
   return isSetUp(hub, gateway, contact, machine) === false ? 'ask' : 'open'
+}
+
+/**
+ * Asks what's there ahead of a press: as a chat opens, as the gateway comes back and as each reply ends, as the
+ * Bot may have set one up in it. While a reply runs, only what isn't known yet.
+ */
+export function askAhead(isRunning: boolean, ...machines: Array<{ isSetUp: boolean | null; refresh: () => Promise<void> } | null>) {
+  for (const machine of machines) if (machine && (!isRunning || machine.isSetUp === null)) void machine.refresh()
 }
 
 /** Puts the message in the Bot's box, after anything typed there; once, however often you press. */

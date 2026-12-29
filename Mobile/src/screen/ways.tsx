@@ -8,7 +8,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { useApp, useThread } from '@/model/react'
 import { MediaHub } from '@/model/screen/mediaHub'
-import { type BotMachine, pressed } from '@/model/screen/setUpAsk'
+import { askAhead, type BotMachine, pressed } from '@/model/screen/setUpAsk'
 import { Tally } from '@/model/watch/watch'
 import { chatOnScreen, navigation, returnToChat } from '../navigation'
 import { base64Of } from '../phone/base64'
@@ -48,21 +48,32 @@ export interface BotScreenButton {
 }
 
 /**
- * A Bot's Computer and Browser, always both and looking the same set up or not (`setUpAsk.ts`); `null` for a
- * room. What's there is asked as its chat opens, and again when the gateway is back.
+ * Asks what `contact` has while its chat is open (`askAhead`): a press on Computer or Browser then knows
+ * already, and waits for nothing.
  */
+export function useAskedAhead(gateway: GatewayModel | null, contact: Contact | null | undefined, isRunning: boolean) {
+  const app = useApp()
+  const isBot = gateway !== null && contact?.kind === 'agent'
+  const screen = isBot ? phoneHub(app).screen(gateway, contact) : null
+  const browser = isBot ? phoneHub(app).browser(gateway, contact) : null
+  const isOnline = gateway?.onlineLink != null
+  useEffect(() => {
+    if (isOnline) askAhead(isRunning, screen, browser)
+  }, [screen, browser, isOnline, isRunning])
+  return { screen, browser }
+}
+
+/** The chat has slid in by then. A keyboard that loads on the way holds the slide up. */
+const slidMs = 450
+
+/** A Bot's Computer and Browser, always both and looking the same set up or not (`setUpAsk.ts`); `null` for a room. */
 export function useBotScreens(gateway: GatewayModel | null, contact: Contact | null | undefined): Record<BotMachine, BotScreenButton> | null {
   const app = useApp()
   const isBot = gateway !== null && contact?.kind === 'agent'
-  const screen = useModel(isBot ? phoneHub(app).screen(gateway, contact) : null)
-  const browser = useModel(isBot ? phoneHub(app).browser(gateway, contact) : null)
-  const isOnline = gateway?.onlineLink != null
-  useEffect(() => {
-    if (!isOnline) return
-    void screen?.refresh()
-    void browser?.refresh()
-  }, [screen, browser, isOnline])
   const thread = useThread(isBot ? contact.id : null)
+  const { screen, browser } = useAskedAhead(gateway, contact, thread?.state.isRunning ?? false)
+  useModel(screen)
+  useModel(browser)
   if (!isBot) return null
   const { id, name } = contact
   const press = (machine: BotMachine) => {
@@ -73,7 +84,7 @@ export function useBotScreens(gateway: GatewayModel | null, contact: Contact | n
       if (chatOnScreen() !== id) return
       if (does === 'open') return show()
       returnToChat(id, name)
-      askSetUp(gateway, contact, machine)
+      askSetUp(gateway, contact, machine, slidMs)
     })
   }
   return {

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import type { MediaHub } from '@/model/screen/mediaHub'
-import { guideURL, pressed, setUpMessage } from '@/model/screen/setUpAsk'
+import { askAhead, guideURL, pressed, setUpMessage } from '@/model/screen/setUpAsk'
 
 /** A Bot's computer that says `before`, and `after` once asked again. */
 function hub(before: boolean | null, after: boolean | null) {
@@ -20,8 +20,21 @@ describe('a press on Computer or Browser', () => {
     expect(it.machine.asks).toBe(0)
   })
 
-  it('opens one the Bot has set up since', async () => expect(await press(hub(false, true).hub)).toBe('open'))
-  it('asks the Bot when it isn’t set up', async () => expect(await press(hub(null, false).hub)).toBe('ask'))
+  it('asks the Bot at once when it’s known not to be there', async () => {
+    const it = hub(false, false)
+    expect(await press(it.hub)).toBe('ask')
+    expect(it.machine.asks).toBe(0)
+  })
+
+  it('opens one the Bot set up in its last reply', async () => {
+    const it = hub(false, true)
+    askAhead(true, it.machine, null)
+    expect(it.machine.asks).toBe(0)
+    askAhead(false, it.machine, null)
+    expect(await press(it.hub)).toBe('open')
+  })
+
+  it('waits for a gateway that hasn’t said', async () => expect(await press(hub(null, false).hub)).toBe('ask'))
   it('opens when the gateway doesn’t say, where the view says what’s wrong', async () => expect(await press(hub(null, null).hub)).toBe('open'))
 })
 

@@ -11,7 +11,7 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import { useModel } from '@/model/observable'
 import { useApp, useGateway, useThread } from '@/model/react'
 import { mediaHub } from '@/model/screen/mediaHub'
-import { type BotMachine, pressed } from '@/model/screen/setUpAsk'
+import { askAhead, type BotMachine, pressed } from '@/model/screen/setUpAsk'
 
 export type ScreenKind = BotMachine
 
@@ -31,8 +31,7 @@ export interface ScreenButton {
 
 /**
  * A Bot's Computer and Browser buttons. Both always show and look the same, set up or not: a press on one that
- * isn't asks the Bot about it (`setUpAsk.ts`). What's there is asked again as the chat opens and as the gateway
- * comes back.
+ * isn't asks the Bot about it (`setUpAsk.ts`). What's there is asked ahead (`askAhead`).
  */
 export function useScreenButtons(gatewayId: string, contactId: string): Record<BotMachine, ScreenButton> {
   const app = useApp()
@@ -45,11 +44,10 @@ export function useScreenButtons(gatewayId: string, contactId: string): Record<B
   const browser = useModel(useMemo(() => (gateway && contact && isBot ? hub.browser(gateway, contact) : null), [hub, gateway, contact, isBot]))
   const thread = useThread(isBot ? contactId : null)
   const isOnline = gateway?.linkState.isOnline ?? false
+  const isRunning = thread?.state.isRunning ?? false
   useEffect(() => {
-    if (!isOnline) return
-    void screen?.refresh()
-    void browser?.refresh()
-  }, [screen, browser, isOnline])
+    if (isOnline) askAhead(isRunning, screen, browser)
+  }, [screen, browser, isOnline, isRunning])
   const press = (machine: BotMachine) => {
     if (!gateway || !contact) return
     // At once when it's there: a window opened after a wait isn't always allowed.
