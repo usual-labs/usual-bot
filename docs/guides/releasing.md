@@ -8,7 +8,7 @@ node scripts/release.mjs
 ```
 
 - **The Mac app** becomes a download on GitHub Releases, signed and checked by Apple. Every Mac that has the app then offers
-  it, and [usual.dev/bot](https://usual.dev/bot) points at it.
+  it, and [usual.dev/bot](https://usual.dev/bot) goes to the newest one.
 - **The iPhone app** goes to TestFlight: the internal group at once, everyone else once Apple has looked at it.
 - **The plugin** is updated by the apps themselves.
 
@@ -80,6 +80,8 @@ On each Mac that releases:
      make one, at [developer.apple.com](https://developer.apple.com/account/resources/certificates/add), with **G2 Sub-CA** if it
      asks: the older authority ends on 1 February 2027. It lasts a year. An app signed with it keeps opening after that, but the next
      release needs a new one, of the same team, or Macs turn the update down. Keep a copy of it and its key somewhere safe.
+     Anybody else makes the request in Keychain Access, and the Account Holder uploads it and sends back the `.cer`, which isn't
+     secret. The first time it signs, macOS asks whether `codesign` may use the key: choose **Always Allow**.
    - Apple's sign-in for its check, saved once under a name:
      `xcrun notarytool store-credentials usual-bot`, with a team App Store Connect key or an app password.
    - Cloudflare: `npx wrangler@4 login`, with the account that has the update service.
