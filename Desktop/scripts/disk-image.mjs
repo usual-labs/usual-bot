@@ -51,7 +51,7 @@ try {
   run('ditto', [app, join(contents, basename(app))])
   symlinkSync('/Applications', join(contents, 'Applications'))
   mkdirSync(folder, { recursive: true })
-  // The same name every time: the download page links to the newest release's.
+  // The same name every time: the download page and Homebrew (usual-labs/homebrew-tap) take the newest release's.
   const image = join(resolve(folder), 'Usual-Bot.dmg')
   run('hdiutil', ['create', '-volname', 'Usual Bot', '-srcfolder', contents, '-format', 'ULFO', '-fs', 'APFS', '-ov', image])
   if (!isLocal) {
