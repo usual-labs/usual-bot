@@ -159,11 +159,11 @@ test('the numbers are settled once for a commit, and another machine finds the s
   const { root, origin, write, commit, git, run, runIn } = released()
   assert.match(run({}, '--dry-run'), /Usual Bot 1\.0\.0\nPlugin 1\.0\.0, changed/)
 
-  assert.match(run(), /Usual Bot 1\.0\.0 \(\d{12}\)/)
+  assert.match(run({}, '--settle'), /Usual Bot 1\.0\.0 \(\d{12}\)/)
   const first = releaseNumbers(root, {})
   assert.equal(first.version, '1.0.0')
   // Again for the same commit: a build that failed is made again with the same numbers.
-  assert.match(run({ NEXT: '9.9.9' }), /1\.0\.0.*settled before/)
+  assert.match(run({ NEXT: '9.9.9' }, '--settle'), /1\.0\.0.*settled before/)
 
   const laptop = mkdtempSync(join(tmpdir(), 'usual-bot-laptop-'))
   made.push(laptop)
@@ -173,19 +173,27 @@ test('the numbers are settled once for a commit, and another machine finds the s
   onLaptop('fetch', '-q', '--no-tags', 'origin', 'main')
   onLaptop('reset', '-q', '--hard', 'FETCH_HEAD')
   assert.equal(releaseNumbers(laptop, {}).version, '0.0.0')
-  assert.match(runIn(laptop)({ NEXT: '9.9.9' }), /1\.0\.0.*settled before/)
+  assert.match(runIn(laptop)({ NEXT: '9.9.9' }, '--settle'), /1\.0\.0.*settled before/)
   assert.deepEqual(releaseNumbers(laptop, {}), first)
 
   write(`${plugin}/push.py`, 'send = 2\n')
   commit('Changed')
-  run({ NEXT: '1.1.0' })
+  run({ NEXT: '1.1.0' }, '--settle')
   // An older release, built again, keeps its own plugin.
   assert.equal(releaseNumbers(root, {}).plugin.version, '1.1.0')
   git('checkout', '-q', 'v1.0.0')
   assert.deepEqual(releaseNumbers(root, {}), first)
 
   write('app.txt', 'unfinished\n')
-  assert.throws(() => run({ NEXT: '1.2.0' }), /committed/)
+  assert.throws(() => run({ NEXT: '1.2.0' }, '--settle'), /committed/)
+})
+
+test('run by hand without saying which, it makes and pushes nothing', () => {
+  const { git, run } = released()
+  assert.throws(() => run(), /Nothing was made\./)
+  run({}, '--dry-run')
+  assert.equal(git('tag', '--list'), '')
+  assert.equal(git('ls-remote', '--tags', 'origin'), '')
 })
 
 test('numbers GitHub didn’t take are nobody’s: nothing is left behind, and the next try starts over', () => {
@@ -193,8 +201,8 @@ test('numbers GitHub didn’t take are nobody’s: nothing is left behind, and t
   const refuse = join(origin, 'hooks', 'pre-receive')
   mkdirSync(join(origin, 'hooks'), { recursive: true })
   writeFileSync(refuse, '#!/bin/sh\necho "Not allowed" >&2\nexit 1\n', { mode: 0o755 })
-  assert.throws(() => run(), /Couldn’t settle 1\.0\.0[\s\S]*Not allowed/)
+  assert.throws(() => run({}, '--settle'), /Couldn’t settle 1\.0\.0[\s\S]*Not allowed/)
   assert.equal(git('tag', '--list'), '')
   rmSync(refuse)
-  assert.match(run({ NEXT: '1.0.1' }), /Usual Bot 1\.0\.1 /)
+  assert.match(run({ NEXT: '1.0.1' }, '--settle'), /Usual Bot 1\.0\.1 /)
 })

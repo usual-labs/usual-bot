@@ -3,8 +3,10 @@
  * plugin, and the exact commit of the plugin that goes with them. Nobody types any of them
  * (docs/agents/decisions.md › One number for every app). `scripts/release.mjs` runs this first.
  *
- *   node scripts/release-numbers.mjs              settles them for HEAD, before the builds
  *   node scripts/release-numbers.mjs --dry-run    says what they'd be; makes and pushes nothing
+ *   node scripts/release-numbers.mjs --settle     settles them for HEAD, on GitHub, before the builds
+ *
+ * It does neither until it's told which: a pushed number is taken for good.
  *
  * The version is `scripts/version.sh`'s, or the next minor above the plugin's when that's higher: the
  * plugin was at 0.23.0 while the apps were at 0.15, so they first meet at 0.24.0. The plugin takes it
@@ -186,11 +188,11 @@ function make(root, dryRun) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [flag] = process.argv.slice(2)
   try {
-    if (flag === undefined || flag === '--dry-run') {
+    if (flag === '--settle' || flag === '--dry-run') {
       const { version, build, plugin, isNew, again } = make(here, flag === '--dry-run')
       console.log(`Usual Bot ${version}${build ? ` (${build})` : ''}${again ? ', settled before for this commit' : ''}`)
       console.log(isNew === false || again ? `Plugin ${plugin.version}, ${again ? plugin.ref.slice(0, 8) : 'the same as in the last release: nobody’s Hermes restarts'}` : `Plugin ${plugin.version}, changed since the last release`)
-    } else throw new Error('Usage: node scripts/release-numbers.mjs [--dry-run]')
+    } else throw new Error('Nothing was made. --dry-run says the next numbers, and --settle takes them on GitHub for good, which node scripts/release.mjs does by itself.')
   } catch (error) {
     console.error(error.message)
     process.exitCode = 1

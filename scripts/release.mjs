@@ -135,7 +135,8 @@ function main(request, settings) {
       if (!request.isCheck) throw new Problem(`Nothing was released.${request.only ? '' : ' One app can go first: node scripts/release.mjs iphone, or mac.'}`)
     }
 
-    step(process.execPath, ['scripts/release-numbers.mjs', ...(request.isCheck ? ['--dry-run'] : [])])
+    // One that's finished has its number, and its own copy of this script may not know `--settle`.
+    step(process.execPath, ['scripts/release-numbers.mjs', request.isCheck || request.version ? '--dry-run' : '--settle'])
     const headlines = request.words ?? newSince(work, answer, ['--what-to-test'])
     console.log(headlines)
     if (request.isCheck) {
@@ -144,6 +145,7 @@ function main(request, settings) {
     }
 
     const { version, build } = numbersIn(work, answer)
+    if (!build) throw new Problem(`${commit.slice(0, 8)} has no number, so nothing was built.`)
     const failed = []
     for (const app of todo) {
       try {
