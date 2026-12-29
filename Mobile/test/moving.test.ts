@@ -164,7 +164,7 @@ describe('kept text', () => {
     const kept = new KeptText('kept.json')
     kept.setItem('draft', 'Not finished')
     await kept.saved()
-    expect(JSON.parse(files.get('documents/kept.json')!)).toEqual({ draft: 'Not finished' })
+    expect(JSON.parse(files.get('documents/Kept/kept.json')!)).toEqual({ draft: 'Not finished' })
     // As iOS leaves it: the old one gone, the new one not yet in its place.
     await new File(Paths.document, 'kept.json').move(new File(Paths.document, 'kept.json.new'))
     expect(new KeptText('kept.json').getItem('draft')).toBe('Not finished')
@@ -174,7 +174,7 @@ describe('kept text', () => {
     const kept = new KeptText('half.json')
     kept.setItem('draft', 'Whole')
     await kept.saved()
-    files.set('documents/half.json.new', '{"draft":"Ha')
+    files.set('documents/Kept/half.json.new', '{"draft":"Ha')
     expect(new KeptText('half.json').getItem('draft')).toBe('Whole')
   })
 
@@ -190,6 +190,6 @@ describe('kept text', () => {
     await early.saved()
     locked.mockRestore()
     expect(early.getItem('draft')).toBe('Not finished')
-    expect(JSON.parse(files.get('documents/locked.json')!)).toEqual({ draft: 'Not finished' })
+    expect(JSON.parse(files.get('documents/Kept/locked.json')!)).toEqual({ draft: 'Not finished' })
   })
 })

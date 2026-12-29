@@ -23,7 +23,7 @@ it('clears copies the gateway has, and nothing that’s only here', async () => 
   ;(Image as unknown as { clearDiskCache: () => Promise<boolean> }).clearDiskCache = emptied
   files.set('caches/opened/report/Report.pdf', 'x'.repeat(2_000_000))
   files.set('caches/pictures/one', 'x'.repeat(500_000))
-  const own = ['caches/pasted-1.png', 'caches/usualbot/gateway.json', 'caches/shared/2/Photo.jpg', 'documents/local.json']
+  const own = ['caches/pasted-1.png', 'caches/usualbot/gateway.json', 'caches/shared/2/Photo.jpg', 'documents/Kept/local.json']
   for (const path of own) files.set(path, 'mine')
   const got = new Map([['a file', 1]])
   copies.follow(got)

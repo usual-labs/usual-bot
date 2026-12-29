@@ -1,9 +1,10 @@
-import { File, Paths } from 'expo-file-system'
+import { Directory, File, Paths } from 'expo-file-system'
 
 /**
  * Named strings in one small file, as `localStorage`: read at once, written behind. It holds the only
  * copy of a draft or a message waiting to send, so a new version is written beside it and then takes
  * its place: `File.write` alone empties the file first, and stopped there, everything would be gone.
+ * Its folder is one of those Swift keeps out of the phone's backups (`Backups.swift`).
  */
 export class KeptText {
   private readonly file: File
@@ -14,8 +15,10 @@ export class KeptText {
   private failure: unknown = null
 
   constructor(name: string) {
-    this.file = new File(Paths.document, name)
-    this.next = new File(Paths.document, `${name}.new`)
+    const folder = new Directory(Paths.document, 'Kept')
+    folder.create({ idempotent: true, intermediates: true })
+    this.file = new File(folder, name)
+    this.next = new File(folder, `${name}.new`)
   }
 
   getItem(key: string): string | null {

@@ -58,6 +58,7 @@ public final class PhonePartsModule: Module {
     Events("onCode", "onQuickAction", "onVideo", "onPutBack")
 
     OnCreate { [weak self] in
+      Backups.leaveOut()
       let quick = { () -> Void in self?.sendEvent("onQuickAction") }
       let code = { (text: String) -> Void in self?.sendEvent("onCode", ["text": text]) }
       let video = { (id: String, share: Double) -> Void in self?.sendEvent("onVideo", ["id": id, "share": share]) }
