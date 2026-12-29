@@ -5,7 +5,7 @@
     enum MovedWords {
         static var title: LocalizedStringKey { "Usual Bot has moved" }
         static var download: LocalizedStringKey {
-            "New versions of Usual Bot for Mac won't be on TestFlight any more. You can download the newer version by clicking the link below."
+            "New versions of Usual Bot for Mac won't be on TestFlight any more. You can download the newer version below."
         }
         static func stops(on day: String) -> LocalizedStringKey {
             "This version stops opening on \(day). Your chats are on your gateway, so they'll be in the new app. You just have to sign in again."
