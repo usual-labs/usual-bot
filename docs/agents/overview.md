@@ -33,7 +33,7 @@ nothing in it is opened in a browser outside development and its tests.
 | [Integrations/usual-bot](../../Integrations/usual-bot/README.md) | The Hermes plugin: push, a Bot's browser and terminal, chat context. Python, installed on the gateway | What has to run on the gateway |
 | [Services/push-relay](../../Services/push-relay/README.md) | `push.usual.dev`: passes sealed notifications to Apple. A Cloudflare Worker, deployed by hand | How a push reaches Apple |
 | [Services/updates](../../Services/updates/README.md) | `bot.usual.dev`: which version an app should be on, the iPhone's new screens, and the page that stops a version. A Cloudflare Worker, deployed by hand | How updates reach the apps |
-| `scripts/` | Checks, release numbers, the release, licenses, the changelog | |
+| `scripts/` | Checks, release numbers, the release and its notes, licenses | |
 | `design/` | Artwork and where it came from | |
 
 ## Rules between the folders
@@ -50,9 +50,9 @@ nothing in it is opened in a browser outside development and its tests.
 ## Conventions
 
 - **Files under 500 lines**, comments that say why, exact package versions.
-- **Changelog entries live in pull requests**, under `## Changelog`. When every pull request added to one
-  list in `CHANGELOG.md`, each merge left the others in conflict. Don't bring that back, and don't reach
-  for `merge=union`: GitHub ignores it when it merges.
+- **There's no changelog file.** What's new is in each pull request, under `## Changelog`, and a release
+  gathers it into its notes on GitHub. Don't bring a file back: when every pull request added to one, each
+  merge left the others in conflict.
 - **The app's icon is our own drawing** of the Hermes character (`design/avatars/2026-10-24-hermes/`, with its
   prompt and source). Copies of Nous Research's official icon were never committed and must stay out.
 - **The Swift apps that came before** are in every release before 0.24.0 (`git show v0.15.9:App/…`), for

@@ -133,8 +133,8 @@ For UI changes, add before and after screenshots of the Mac and the iPhone (the 
 light and dark mode if colours changed. Attach them to the pull request rather than committing them.
 
 If people using the app would notice the change, write its changelog entry in the pull request's
-**Changelog** section, and update the matching guide. Don't edit `CHANGELOG.md`: a maintainer
-gathers the entries into it with `scripts/changelog.sh --file`, so open pull requests never conflict over it.
+**Changelog** section, and update the matching guide. The next release puts the entry in its notes on
+[GitHub](https://github.com/usual-labs/usual-bot/releases).
 
 Changes to workflows, signing, scripts, sign-in and tokens get a maintainer's review
 (`.github/CODEOWNERS`). CI runs on a pull request from a fork once a maintainer approves the run. A pull request is

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tests scripts/version.sh, and changelog.sh's --file, in throwaway repositories. A fake `gh` answers
+# Tests scripts/version.sh and scripts/changelog.sh in throwaway repositories. A fake `gh` answers
 # `gh pr view <n>` with the description written for pull request n, so nothing reaches GitHub. An
 # issue's number is in $PULLS/issues; GH_FAIL=1 makes every call fail, as when signed out.
 set -eu
@@ -46,7 +46,6 @@ fresh() {
     mkdir -p "$repo/scripts" "$PULLS"
     cp "$here/version.sh" "$here/changelog.sh" "$repo/scripts/"
     git -C "$repo" init -q -b main
-    printf '# Changelog\n\nIntro.\n\n## 0.7.0 - 2026-12-12\n\n- Old.\n' > "$repo/CHANGELOG.md"
     git -C "$repo" commit -q --allow-empty -m "Start"
 }
 
@@ -173,20 +172,19 @@ fresh empty
 merge fixed
 expect "no version tag at all" "exit 1 No vX.Y.Z tag is reachable from HEAD, so there's no version to start from." next
 
-fresh file
+fresh notes
 release 0.7.0
 merge added
-merge added
 merge fixed
-release 0.8.1
 merge added
-release 0.9.0
-(cd "$repo" && scripts/changelog.sh --file 2> /dev/null)
-expect "--file adds the new versions, newest first, each since the tag before it" \
-    "## 0.9.0|### Added|- **Thing 4.** It works.|## 0.8.1|### Added|- **Thing 1.** It works.|- **Thing 2.** It works.|### Fixed|- **Thing 3.** It works.|## 0.7.0" \
-    sh -c "grep -E '^(## |### |- )' '$repo/CHANGELOG.md' | grep -v '^- Old' | paste -sd '|' - | sed -E 's/ - [0-9]{4}-[0-9]{2}-[0-9]{2}//g'"
-expect "--file a second time changes nothing" "CHANGELOG.md already has every version." \
-    sh -c "cd '$repo' && scripts/changelog.sh --file 2>&1"
+pr=4
+printf '## Changelog\n\n### Fixed\n\n- **A long one.** %s\n  - Its detail.\n' "$(printf 'word %.0s' $(seq 40))" > "$PULLS/4"
+git -C "$repo" commit -q --allow-empty -m "Change 4 (#4)"
+release 0.8.0
+merge changed
+expect "a release's notes: its own entries, grouped, each on one line" \
+    "### Added||- **Thing 1.** It works.|- **Thing 3.** It works.||### Fixed||- **Thing 2.** It works.|- **A long one.** $(printf 'word %.0s' $(seq 40) | sed 's/ $//')|  - Its detail." \
+    sh -c "cd '$repo' && printf '%s\n' \"\$(scripts/changelog.sh --since v0.7.0 --until v0.8.0)\" | paste -sd '|' -"
 
 if [ "$failures" -gt 0 ]; then
     echo "$failures version test(s) failed." >&2
