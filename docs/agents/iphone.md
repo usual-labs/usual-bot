@@ -81,6 +81,7 @@ React Native and Expo, in `Mobile/`, over the brain in `Web/src/model`. How to w
   user, and only the key's owner can change the app. `pnpm publish-update` sends them.
 - **Screens go only to the native build they were made for** (`runtimeVersion` is a fingerprint of what's
   native, `fingerprint.config.js`). The release's number doesn't count, or every release would need an install.
+  `node scripts/new-install.mjs origin/main` says whether a branch needs one, and CI labels its pull request.
 - **A stopped version goes away by itself**, without asking, in the first quiet moment on the list of chats:
   someone found it broken. What comes back was signed when the stopped one was published, so the page that
   stops it needs no key ([Services/updates](../../Services/updates/README.md)).

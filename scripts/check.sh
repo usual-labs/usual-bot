@@ -1,40 +1,62 @@
 #!/bin/sh
-# The checks CI runs, each part as its own step, and the ones that need a Mac.
+# The checks. CI runs each part as a job of its own (.github/workflows/ci.yml), all at once; here they run
+# one after another.
 #
-# Usage: scripts/check.sh [--fast | plain | web | phone | mac]
-#   (nothing)  everything
-#   --fast     everything but the browser tests and the Mac app's Swift
-#   plain      the release scripts' and the plugin's tests: shell, git and Python only
-#   web        the release scripts' and the update service's tests, and the brain's and the Mac app's
-#              types, lint, tests, build and browser tests (CI's web job)
-#   phone      the iPhone app's types and tests, and that its list of licenses is what's in it
+# Usage: scripts/check.sh [--fast | <part> [more]]
+#   (nothing)  every part but `apps`
+#   --fast     without the browser tests and the Swift
+#   types      the brain's and both apps' types and lint
+#   tests      the brain's and the Mac's screens' tests. What follows goes to Vitest: --shard=1/2
+#   phone      the iPhone app's tests, and that its list of licenses is what's in it
+#   screens    the Mac's screens clicked through in a browser, in the demo. What follows goes to Playwright
+#   rest       the page built, and the Mac app's own tests, the plugin's, the services' and the scripts'
 #   mac        the Mac app's Swift: the helper's tests, and the share, widget and Shortcuts parts built
+#   apps       both apps built, unsigned: after a change to anything native. Makes Mobile/ios afresh
 set -eu
 . "$(dirname "$0")/low-priority.sh"
 cd "$(dirname "$0")/.."
 
-plain() {
+packages() {
+    for folder in "$@"; do (cd "$folder" && pnpm install --frozen-lockfile); done
+}
+
+types() {
+    packages Web Desktop Mobile
+    # At once, each with its own words together: they only read.
+    Web/node_modules/.bin/concurrently --group --names brain,lint,mac,iphone \
+        "cd Web && pnpm typecheck" "cd Web && pnpm lint" \
+        "cd Desktop && pnpm typecheck && pnpm lint" "cd Mobile && pnpm typecheck"
+}
+
+tests() {
+    packages Web
+    (cd Web && pnpm exec vitest run "$@")
+}
+
+phone() {
+    packages Web Mobile
+    (cd Mobile && pnpm test && pnpm licences --check)
+}
+
+screens() {
+    packages Web
+    (cd Web && pnpm exec playwright test "$@")
+}
+
+rest() {
+    packages Web Desktop
+    # Electron's own program downloads on first use, not here: nothing here opens it.
+    (cd Web && pnpm build)
+    (cd Desktop && pnpm test)
+    node --test scripts/*.test.mjs Services/updates/test/*.test.mjs
     scripts/test-version.sh
     scripts/test-upload-retry.sh
     python3 -m unittest discover -s Integrations/usual-bot/tests
     python3 -m unittest discover -s scripts/tests -p 'test_*.py'
 }
 
-# The release scripts' and the update service's tests need Node, which CI's web job has.
-web() {
-    node --test scripts/*.test.mjs Services/updates/test/*.test.mjs
-    (cd Web && pnpm install --frozen-lockfile && pnpm check && pnpm build)
-    [ "${1:-}" = quick ] || (cd Web && pnpm e2e)
-    # Electron's binary downloads on first use, not here: the check needs only its types. `pnpm smoke`
-    # opens the app, so it stays out of CI.
-    (cd Desktop && pnpm install --frozen-lockfile && pnpm check)
-}
-
-phone() {
-    (cd Mobile && pnpm install --frozen-lockfile && pnpm check && pnpm licences --check)
-}
-
 mac() {
+    . scripts/xcode.sh
     swift test --package-path Desktop/helper
     node --input-type=module -e "
         import { buildExtensions } from './Desktop/scripts/native.mjs'
@@ -43,14 +65,24 @@ mac() {
     "
 }
 
-case "${1:-}" in
-    '') plain; web; phone; mac ;;
-    --fast) plain; web quick; phone ;;
-    plain) plain ;;
-    web) web ;;
-    phone) phone ;;
-    mac) mac ;;
-    # There's no web image any more; CI still asks for this until its workflow changes.
-    image) ;;
-    *) echo "Pick --fast, plain, web, phone or mac, not $1." >&2; exit 64 ;;
+apps() {
+    . scripts/xcode.sh
+    packages Web Desktop Mobile
+    built=$(mktemp -d)
+    trap 'rm -rf "$built"' EXIT
+    node Desktop/scripts/package.mjs --out="$built"
+    # CocoaPods stops without a UTF-8 locale; CI keeps Expo from asking anything.
+    export LANG=en_US.UTF-8 CI=1 EXPO_NO_TELEMETRY=1
+    (cd Mobile && pnpm exec expo prebuild --platform ios --clean)
+    xcodebuild build -quiet -workspace Mobile/ios/UsualBot.xcworkspace -scheme UsualBot -configuration Release \
+        -destination 'generic/platform=iOS' -derivedDataPath "$built/iphone" CODE_SIGNING_ALLOWED=NO
+}
+
+part=${1:-}
+[ $# -eq 0 ] || shift
+case "$part" in
+    '') types; tests; phone; screens; rest; mac ;;
+    --fast) types; tests; phone; rest ;;
+    types | tests | phone | screens | rest | mac | apps) "$part" "$@" ;;
+    *) echo "Pick --fast, types, tests, phone, screens, rest, mac or apps, not $part." >&2; exit 64 ;;
 esac

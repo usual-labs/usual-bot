@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
-import { numbersToPublish, pluginFor, releaseNumbers, releaseOf } from './release-numbers.mjs'
+import { numbersToPublish, releaseNumbers, releaseOf } from './release-numbers.mjs'
 
 const made = []
 after(() => made.forEach((path) => rmSync(path, { recursive: true, force: true })))
@@ -137,9 +137,7 @@ test('a build takes the release’s numbers only at the commit they were made fo
   assert.deepEqual(releaseNumbers(root, {}), local)
   // New screens for an iPhone go on top of the release before them.
   assert.deepEqual(numbersToPublish(root, {}), { version: '1.0.0', build: '202701010000', plugin: theirs })
-  // The web image's build has no git and is told.
-  assert.deepEqual(releaseNumbers(root, { USUALBOT_VERSION: '1.0.0', USUALBOT_PLUGIN_VERSION: '1.0.0', USUALBOT_PLUGIN_REF: 'b'.repeat(40) }).plugin, { version: '1.0.0', ref: 'b'.repeat(40) })
-  assert.deepEqual(releaseNumbers(root, { USUALBOT_VERSION: '0.15.9', USUALBOT_PLUGIN_VERSION: '', USUALBOT_PLUGIN_REF: '' }), { ...local, version: '0.15.9' })
+  assert.deepEqual(releaseNumbers(root, { USUALBOT_VERSION: '0.0.2' }), { ...local, version: '0.0.2' })
 })
 
 /** A repository with somewhere to push to, and `run` for the script itself in a checkout of it. */
@@ -160,12 +158,10 @@ function released() {
 test('the numbers are settled once for a commit, and another machine finds the same ones', () => {
   const { root, origin, write, commit, git, run, runIn } = released()
   assert.match(run({}, '--dry-run'), /Usual Bot 1\.0\.0\nPlugin 1\.0\.0, changed/)
-  assert.equal(pluginFor('1.0.0', root), null)
 
   assert.match(run(), /Usual Bot 1\.0\.0 \(\d{12}\)/)
   const first = releaseNumbers(root, {})
   assert.equal(first.version, '1.0.0')
-  assert.deepEqual(pluginFor('1.0.0', root), first.plugin)
   // Again for the same commit: a build that failed is made again with the same numbers.
   assert.match(run({ NEXT: '9.9.9' }), /1\.0\.0.*settled before/)
 
@@ -184,8 +180,7 @@ test('the numbers are settled once for a commit, and another machine finds the s
   commit('Changed')
   run({ NEXT: '1.1.0' })
   // An older release, built again, keeps its own plugin.
-  assert.deepEqual(pluginFor('1.0.5', root), first.plugin)
-  assert.equal(pluginFor('1.1.0', root).version, '1.1.0')
+  assert.equal(releaseNumbers(root, {}).plugin.version, '1.1.0')
   git('checkout', '-q', 'v1.0.0')
   assert.deepEqual(releaseNumbers(root, {}), first)
 

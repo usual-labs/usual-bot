@@ -121,8 +121,9 @@ Run the checks:
 scripts/check.sh
 ```
 
-`scripts/check.sh --fast` is for while you work: it leaves out the browser tests and the Mac's Swift. `web`, `phone`,
-`plain` and `mac` run one part. On your Mac it runs at a low priority, so a Hermes gateway on the same Mac keeps
+`scripts/check.sh --fast` is for while you work: it leaves out the browser tests and the Mac's Swift. `types`, `tests`,
+`phone`, `screens`, `rest` and `mac` run one part, one at a time, and `apps` builds both apps, for after a change to anything
+native. On your Mac it runs at a low priority, so a Hermes gateway on the same Mac keeps
 up. `USUALBOT_FULL_SPEED=1 scripts/check.sh` doesn't hold back.
 
 In the pull request, explain the problem, the change, and what you ran and saw. "Tests pass" alone
@@ -136,7 +137,8 @@ gathered into it at each release, so that open pull requests never conflict over
 
 Changes to workflows, signing, scripts, sign-in and tokens get a maintainer's review
 (`.github/CODEOWNERS`). CI runs on a pull request from a fork once a maintainer approves the run. A pull request is
-checked on Linux only, so anything in Swift is checked by you, with `scripts/check.sh mac`, until it's on `main`. If we close
+checked on Linux only, and only by the checks its files could break, so anything in Swift is checked by you, with
+`scripts/check.sh mac`, until it's on `main`. A change to the iPhone app's native parts gets the label **new iPhone install**. If we close
 a pull request, we'll name the reason, point to what supports it, and say how to address it. Meeting this guide makes a pull
 request ready for review; it doesn't guarantee a merge.
 

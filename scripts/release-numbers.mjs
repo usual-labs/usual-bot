@@ -5,8 +5,6 @@
  *
  *   node scripts/release-numbers.mjs              settles them for HEAD, before the builds
  *   node scripts/release-numbers.mjs --dry-run    says what they'd be; makes and pushes nothing
- *   node scripts/release-numbers.mjs --plugin-for 1.2.3
- *                                                 the plugin that goes with a release already out
  *
  * The version is `scripts/version.sh`'s, or the next minor above the plugin's when that's higher: the
  * plugin was at 0.23.0 while the apps were at 0.15, so they first meet at 0.24.0. The plugin takes it
@@ -52,9 +50,8 @@ function git(root, args, options = {}) {
 const pluginYaml = (root) => /^version:\s*"?([\d.]+)"?/m.exec(readFileSync(join(root, folder, 'plugin.yaml'), 'utf8'))?.[1]
 
 /**
- * What a build made now carries. `USUALBOT_VERSION`, `USUALBOT_PLUGIN_VERSION` and `USUALBOT_PLUGIN_REF`
- * win, for the web image, whose build has no git. `ref` is `null` in a build that isn't a release: it
- * installs the newest plugin on GitHub, as before, and never updates it by itself.
+ * What a build made now carries. `USUALBOT_VERSION` wins, to try an update with a made-up number. `ref` is
+ * `null` in a build that isn't a release: it installs the newest plugin on GitHub, and never updates it by itself.
  */
 export function releaseNumbers(root = here, env = process.env, commit = 'HEAD') {
   const said = (name) => env[name]?.trim() || null
@@ -63,8 +60,8 @@ export function releaseNumbers(root = here, env = process.env, commit = 'HEAD') 
     version: said('USUALBOT_VERSION') ?? made?.version ?? '0.0.0',
     build: made?.build ?? null,
     plugin: {
-      version: said('USUALBOT_PLUGIN_VERSION') ?? made?.plugin.version ?? pluginYaml(root) ?? '0.0.0',
-      ref: said('USUALBOT_PLUGIN_REF') ?? made?.plugin.ref ?? null
+      version: made?.plugin.version ?? pluginYaml(root) ?? '0.0.0',
+      ref: made?.plugin.ref ?? null
     }
   }
 }
@@ -106,15 +103,6 @@ const tagsHere = (root) =>
     .split('\n')
     .filter(Boolean)
     .map((line) => ({ name: line.split(' ')[0], commit: line.split(' ')[1] }))
-
-/** The plugin that went out with a release, asked of GitHub: what the web image's workflow builds in. `null` before the first. */
-export function pluginFor(version, root = here) {
-  const tags = git(root, ['ls-remote', '--tags', 'origin', `refs/tags/${tagPrefix}*`])
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => ({ name: line.split('\t')[1].replace('refs/tags/', ''), commit: line.split('\t')[0] }))
-  return newestPlugin(tags, version)
-}
 
 /** The plugin's files at a commit that run on a gateway, with `version` written in: the same text means the same plugin. */
 function pluginAt(root, commit, version) {
@@ -196,17 +184,13 @@ function make(root, dryRun) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [flag, value] = process.argv.slice(2)
+  const [flag] = process.argv.slice(2)
   try {
-    if (flag === '--plugin-for') {
-      if (!versionShape.test(value ?? '')) throw new Error('Say which release: --plugin-for 1.2.3')
-      const plugin = pluginFor(value)
-      console.log(`version=${plugin?.version ?? ''}\nref=${plugin?.ref ?? ''}`)
-    } else if (flag === undefined || flag === '--dry-run') {
+    if (flag === undefined || flag === '--dry-run') {
       const { version, build, plugin, isNew, again } = make(here, flag === '--dry-run')
       console.log(`Usual Bot ${version}${build ? ` (${build})` : ''}${again ? ', settled before for this commit' : ''}`)
       console.log(isNew === false || again ? `Plugin ${plugin.version}, ${again ? plugin.ref.slice(0, 8) : 'the same as in the last release: nobody’s Hermes restarts'}` : `Plugin ${plugin.version}, changed since the last release`)
-    } else throw new Error('Usage: node scripts/release-numbers.mjs [--dry-run | --plugin-for <version>]')
+    } else throw new Error('Usage: node scripts/release-numbers.mjs [--dry-run]')
   } catch (error) {
     console.error(error.message)
     process.exitCode = 1

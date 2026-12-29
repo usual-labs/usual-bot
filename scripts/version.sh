@@ -18,7 +18,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-# The one place that names upload tags. The workflows that match on them (web-image.yml) say so.
+# The one place that names upload tags.
 prefix=v
 
 usage() {

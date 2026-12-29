@@ -114,7 +114,8 @@ feature, add it to the demo so others can see it without a gateway.
 - **The iPhone's screens** (`Mobile/test`) are drawn and pressed without a phone, over the same scripted gateway.
 - **The Mac app's own process** (`Desktop/test`), the Swift helper, the plugin, the services and the release scripts have
   their own.
-- `scripts/check.sh` runs all of it.
+- `scripts/check.sh` runs all of it. On GitHub each part is a job of its own, and a pull request runs those its files could
+  break (`scripts/ci-jobs.mjs`).
 
 ## Where to make a change
 

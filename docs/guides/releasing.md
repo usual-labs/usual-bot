@@ -13,11 +13,13 @@ node scripts/release.mjs
 - **The plugin** is updated by the apps themselves.
 
 It takes what's on `main` on GitHub, not your checkout, so nothing unfinished goes out. It runs on any
-Mac that has the [one-time setup](#one-time-setup).
+Mac that has the [one-time setup](#one-time-setup), and on GitHub's with the [Release button](#from-github).
 
 ## Make a release
 
-1. **Check that `main` is green** on GitHub.
+1. **Check that `main` is green** on GitHub. After a change to Swift or another native part, that includes the **Native**
+   workflow, which waits for one of GitHub's Macs. When none came, run `scripts/check.sh mac` and
+   `scripts/check.sh apps` here instead.
 2. **See what it would do.** This makes and sends nothing, and lists what's missing on this Mac:
 
    ```sh
@@ -34,6 +36,12 @@ your way.
 **When it stops halfway,** or one app fails, run the line it ends with, such as
 `node scripts/release.mjs 0.24.0 mac`. It does only what's missing, under the same number, on this Mac or another: what's done is
 kept on GitHub.
+
+### From GitHub
+
+On GitHub, **Actions › Release › Run workflow**, on `main`. It asks a maintainer to approve it, and then runs the same script on one of
+GitHub's Macs. **check** only says what it would do. GitHub's Macs are scarce: when none comes, cancel it and release from a
+laptop. What one finished, the other leaves alone, and the number is the same.
 
 ## Between releases: new screens for the iPhone
 
@@ -71,8 +79,9 @@ On each Mac that releases:
    Xcode makes the certificates and profiles it needs.
 3. **For the Mac:**
    - A **Developer ID Application** certificate, with its private key, in the login keychain. Only the Account Holder can
-     make one, at [developer.apple.com](https://developer.apple.com/account/resources/certificates/list). It lasts five
-     years. Every update has to be signed by the same team, so keep a copy of it and its key somewhere safe.
+     make one, at [developer.apple.com](https://developer.apple.com/account/resources/certificates/add), with **G2 Sub-CA** if it
+     asks: the older authority ends on 1 February 2027. It lasts a year. An app signed with it keeps opening after that, but the next
+     release needs a new one, of the same team, or Macs turn the update down. Keep a copy of it and its key somewhere safe.
    - Apple's sign-in for its check, saved once under a name:
      `xcrun notarytool store-credentials usual-bot`, with a team App Store Connect key or an app password.
    - Cloudflare: `npx wrangler@4 login`, with the account that has the update service.
@@ -87,6 +96,16 @@ On each Mac that releases:
    # Only when there's more than one Developer ID certificate in the keychain:
    # USUALBOT_DESKTOP_SIGN=<part of its name>
    ```
+
+For the Release button, secrets in GitHub's `release` environment:
+
+| Secret | What |
+|---|---|
+| `DEVELOPER_ID_P12`, `DEVELOPER_ID_P12_PASSWORD` | The Developer ID certificate with its key, and nothing else in the file, as base64 |
+| `APPSTORE_API_KEY_P8`, `APPSTORE_API_KEY_ID`, `APPSTORE_API_ISSUER_ID` | A *team* App Store Connect key with the Admin role: Xcode makes the iPhone's certificates with it, and Apple checks the Mac app |
+| `APPLE_TEAM_ID` | The team's ID |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | A token that may edit D1 in the account with the update service, and that account |
+| `RELEASE_DEPLOY_KEY` | The private half of a deploy key with write access, which the "Release tags" ruleset lets past: it pushes the tags |
 
 Once for the project, and done:
 
@@ -107,3 +126,4 @@ Once for the project, and done:
 - **Apple refuses the Mac app:** the release prints Apple's reasons. Nothing was offered to anyone.
 - **"Outside testers don't have it yet":** the iPhone app is up, but its review wasn't asked for. Run the Beta Review workflow
   for the build it names, with **Submit** on.
+- **The Release button stays "Queued":** no Mac is free. Cancel it and release from a laptop.

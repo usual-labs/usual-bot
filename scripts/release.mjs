@@ -143,7 +143,10 @@ function numbersIn(work, answer) {
 
 /** What each app needs from this machine and doesn't have. Asked before a number is taken. */
 const needs = {
-  iphone: (env) => (env.DEVELOPMENT_TEAM ? [] : ['DEVELOPMENT_TEAM: the Apple team’s ID.']),
+  iphone: (env) => [
+    ...(env.DEVELOPMENT_TEAM ? [] : ['DEVELOPMENT_TEAM: the Apple team’s ID.']),
+    ...(!env.APP_STORE_CONNECT_KEY_PATH || existsSync(env.APP_STORE_CONNECT_KEY_PATH) ? [] : ['APP_STORE_CONNECT_KEY_PATH: there’s no App Store Connect key there.'])
+  ],
   mac(env, ask) {
     const missing = []
     const found = developerIDs(ask('security', ['find-identity', '-v', '-p', 'codesigning']).stdout ?? '')

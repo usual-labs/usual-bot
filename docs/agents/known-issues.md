@@ -16,16 +16,18 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
 - **GitHub's macOS runners sometimes never start.** A job waits about 15 minutes and ends cancelled
   with "The job was not acquired by Runner of type hosted", though nothing is wrong with the change.
   Re-run it; it isn't a failure to investigate. On 24 and 25 December 2026 it hit about every other
-  run. So nothing a merge waits for should need a Mac (docs/guides/releasing.md, "Merging"), and
-  `scripts/check.sh` run locally is the only check of the Swift before a merge.
-- The required status check `build` is CI's last job, which passes only when every other job passed
-  or was skipped for what changed. Add a new CI job to its `needs`, not to the ruleset, and keep its
-  name: renaming it also needs the repository's branch rule updated. Filtering the workflow itself by
+  run. So nothing a merge waits for should need a Mac: the Swift has its own workflow, Native, after the
+  merge, and `scripts/check.sh mac` run locally is the only check of it before.
+- The required status check `build` is CI's last job, which passes only when every job the change needs
+  passed. Add a new CI job to its `needs` and to `scripts/ci-jobs.mjs`, not to the ruleset, and keep its
+  name: renaming it also needs the repository's branch rule updated. Filtering that workflow itself by
   path (`paths:`) would leave the required check pending forever on a skipped pull request; skip jobs
-  instead. A check that reads a new folder needs that folder in the paths that start it.
+  instead. A check that reads a new folder needs that folder in `scripts/ci-jobs.mjs`.
 - **GitHub runs at most five macOS jobs at once for the repository**, and pull requests queued behind
   each other and main when CI took three of them a run. A run on main is never cancelled either: when
   main cancelled its older run, merges every 10 to 30 minutes meant no run on main ever finished.
+- **A browser test that finds things by a key's name has to say it for a Mac and for the rest.** The tests run
+  as Chrome on Linux, where ⌘ is Ctrl.
 - **Signing on GitHub needs a team's App Store Connect key with the Admin role**
   (`APP_STORE_CONNECT_KEY_PATH`, `_KEY_ID` and `_ISSUER_ID` in `scripts/testflight.sh`). Xcode makes the
   certificates and profiles with it. An App Manager key failed with "Cloud signing permission error" and
