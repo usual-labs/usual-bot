@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 import * as Clipboard from 'expo-clipboard'
 import { askHermesMessage, type AskHermesRequest, type AskHermesTopicId, askHermesTopics } from '@/features/askHermes/askHermes'
 import { hasSecretTool } from '@/features/askHermes/secretTool'
-import { pluginInstaller } from '@/features/settings/pluginInstall'
 import { usePluginInstall } from '@/features/settings/PluginInstallControl'
 import { gatewayName } from '@/features/sidebar/GatewayStatusButton'
 import { describeError } from '@/gateway/errors'
@@ -14,13 +13,11 @@ import { mainBotState, mainBotTerminal, prepareMainBot, sendToMainBot } from '@/
 import { useModel } from '@/model/observable'
 import { useActiveGateway, useApp } from '@/model/react'
 import { stopwatch, watch } from '@/model/watch/watch'
-import { confirm } from '../kit/dialogs'
 import { Form } from '../kit/Form'
 import { Fact, RowButton } from '../kit/more'
 import { type Page, usePages } from '../kit/pages'
 import { Group, Note, PageScroll, Row, TextRow } from '../kit/rows'
 import { openChat } from '../navigation'
-import { pluginQuestion } from '../settings/WorthDoing'
 
 const symbols: Record<AskHermesTopicId, string> = { email: 'envelope', skill: 'puzzlepiece', voice: 'waveform', backup: 'externaldrive', messaging: 'bubble.left.and.bubble.right', trouble: 'stethoscope' }
 
@@ -49,7 +46,7 @@ function Written({ gateway, request }: { gateway: GatewayModel; request: AskHerm
   const app = useApp()
   useModel(gateway.plugin)
   const secretTool = hasSecretTool(gateway.plugin)
-  const [message, setMessage] = useState(() => askHermesMessage(request.message ?? '', secretTool))
+  const [message, setMessage] = useState(() => (request.isPrepared ? (request.message ?? '') : askHermesMessage(request.message ?? '', secretTool)))
   const [isSending, setSending] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const state = mainBotState(gateway)
@@ -91,7 +88,7 @@ function Written({ gateway, request }: { gateway: GatewayModel; request: AskHerm
       <Group>
         <Row label={`It may run commands on ${machine}. You approve each one.`} symbol="terminal" />
         <Row label={secretTool ? 'Keys go in a private card, never in the chat.' : 'Install the Usual Bot plugin, so keys go in a private card, not the chat.'} symbol="key" />
-        {!secretTool && <PluginRow gateway={gateway} online={online || gateway.isDemo} />}
+        {!secretTool && <PluginRow gateway={gateway} online={online || gateway.isDemo} write={setMessage} />}
       </Group>
       {sandbox && (
         <Group>
@@ -129,11 +126,9 @@ export function MainBotNotice({ gateway, canQueue = false, show }: { gateway: Ga
   )
 }
 
-function PluginRow({ gateway, online }: { gateway: GatewayModel; online: boolean }) {
-  const { status, line, button } = usePluginInstall(gateway, false)
-  const install = async () => {
-    if (await confirm(pluginQuestion(button === 'update'))) await pluginInstaller(gateway).install()
-  }
+/** Its message takes this one's place. */
+function PluginRow({ gateway, online, write }: { gateway: GatewayModel; online: boolean; write: (message: string) => void }) {
+  const { status, line, button, request } = usePluginInstall(gateway, false)
   const isOffered = button === 'install' || button === 'update'
-  return <Row label="Usual Bot Plugin" detail={status?.text ?? line.text} isBusy={status === null} trailing={isOffered ? <RowButton title={button === 'update' ? 'Update' : 'Install'} label={`${button === 'update' ? 'Update' : 'Install'} the Usual Bot plugin`} disabled={!online} onPress={() => void install()} /> : <></>} />
+  return <Row label="Usual Bot Plugin" detail={status?.text ?? line.text} isBusy={status === null} trailing={isOffered ? <RowButton title={button === 'update' ? 'Update' : 'Install'} label={`${button === 'update' ? 'Update' : 'Install'} the Usual Bot plugin`} disabled={!online} onPress={() => write(request)} /> : <></>} />
 }

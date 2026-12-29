@@ -19,8 +19,8 @@ It does nothing for chats you have in a terminal, the Hermes app or anywhere els
 ## Install
 
 In Usual Bot, open **Settings › Plugins** on a Mac, or your gateway's page in Settings and then
-**Plugins** on an iPhone, and choose **Install**. Hermes
-installs one copy, in the main Bot (the default profile's `plugins/usual-bot`), and every other Bot's
+**Plugins** on an iPhone, and choose **Install**. Your
+main Bot gets a message asking for it, which you see first. It installs one copy, in the main Bot (the default profile's `plugins/usual-bot`), and every other Bot's
 `plugins/usual-bot` becomes a link to it, turned on there. Update changes that one copy, and a Bot
 you make in the app afterwards gets a link. Hermes 1.0.3 and later load an update into the running
 gateway, but the app still asks you to restart Hermes afterwards, and the plugin's row says so until
@@ -28,7 +28,7 @@ it has restarted: a live reload once left the plugin's routes calling code the g
 alone.
 
 Each release of the apps installs the exact plugin it was made with. Where the plugin was installed or
-updated from the app, a newer app also updates it by itself, with that restart, when no Bot is working.
+updated that way, a newer app also updates it by itself, with that restart, when no Bot is working.
 Nobody types the plugin's number: a release writes it into `plugin.yaml`, `__init__.py` and
 `dashboard/manifest.json` (`scripts/release-numbers.mjs`).
 

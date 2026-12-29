@@ -62,17 +62,6 @@ describe('the Plugins card', () => {
     expect(turnOff).toContain('off for Ops (Hermes profile `ops`)')
   })
 
-  it('names the repository and Hermes’s error when the plugin didn’t install', () => {
-    const message = PluginRequests.installPlugin('plugins.manage: blocked by policy')
-    expect(message).toContain('usual-labs/usual-bot')
-    expect(message).toContain('Integrations/usual-bot')
-    expect(message).toContain('every Bot')
-    expect(message).toContain('check that it loaded')
-    expect(message).toContain('Hermes’s installer said: plugins.manage: blocked by policy')
-    expect(PluginRequests.installPlugin(null)).not.toContain('installer said')
-    expect(message).not.toContain('git clone')
-  })
-
   it('asks to install Bot’s Computer and check it', () => {
     expect(PluginRequests.computer).toContain('Linux desktop')
     expect(PluginRequests.computer).toContain('check')

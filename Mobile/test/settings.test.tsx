@@ -205,6 +205,15 @@ it('says how the plugin stands next to this app, and what it does about it by it
   expect(screen.getByText('Newer than this app')).toBeTruthy()
 })
 
+it('leaves updating the plugin to the main Bot, with a message you see first', async () => {
+  await open('Work', 'Plugins')
+  await act(async () => app.active!.plugin.showDemo(true))
+  await press('Update the Usual Bot plugin')
+  const asked = (await screen.findByLabelText('Message to your main Bot')).props.value
+  expect(asked).toMatch(/^Update the Usual Bot plugin on the main Bot/)
+  expect(asked).not.toMatch(/Explain your plan first/)
+})
+
 it('credits what the app is made of, each with its license to read', async () => {
   await open('Licenses and Credits')
   expect(screen.getAllByText('react-native').length).toBeGreaterThan(0)

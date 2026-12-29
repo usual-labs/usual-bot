@@ -80,11 +80,8 @@ export const PluginSummary = {
 
 export const pluginRepository = 'usual-labs/usual-bot'
 export const pluginFolder = 'Integrations/usual-bot'
-/** What installing or updating it means, before you say yes. A build that isn't a release doesn't update it by itself. */
-export const installPluginWords = `Hermes adds it to every Bot from GitHub and may restart.${UsualPlugin.ref ? ' From then on Usual Bot keeps it up to date by itself, restarting Hermes when no Bot is working.' : ''}`
-
-/** Which plugin, for a Bot that installs it: the one this app goes with. */
-export const whichPlugin = `It’s the ${pluginFolder} folder of ${pluginRepository} on GitHub${UsualPlugin.ref ? `, at commit ${UsualPlugin.ref}, which goes with this version of Usual Bot: install exactly that one` : ''}.`
+/** Which plugin, for a Bot that installs it: the one this app goes with. Naming the commit pins it, which `keepPlugin.ts` takes as a yes to later updates, so it says that too. */
+export const whichPlugin = `It’s the ${pluginFolder} folder of ${pluginRepository} on GitHub${UsualPlugin.ref ? `, at commit ${UsualPlugin.ref}, which goes with this version of Usual Bot: install exactly that one. From then on Usual Bot keeps it up to date by itself, and restarts Hermes when no Bot is working` : ''}.`
 
 const sandbox = 'If your terminal runs in a sandbox that can’t reach this Hermes, stop and tell me so.'
 
@@ -97,17 +94,6 @@ export function botList(bots: BotProfile[]): string {
 }
 
 export const PluginRequests = {
-  /** After Hermes's own installer failed with `error`. */
-  installPlugin(error: string | null): string {
-    const parts = [
-      `Install the Usual Bot plugin into every Bot on this Hermes, then check that it loaded in each one. ${whichPlugin}`
-    ]
-    const said = error?.trim()
-    if (said) parts.push(`Hermes’s installer said: ${said}`)
-    parts.push(sandbox, askForRestart)
-    return parts.join('\n\n')
-  },
-
   /** Turns browsing with my real profile on for `on` and off for `off`. */
   browser(on: BotProfile[], off: BotProfile[]): string {
     const goal: string[] = []

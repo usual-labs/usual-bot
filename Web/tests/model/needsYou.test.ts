@@ -8,7 +8,7 @@ import type { AppInfo } from '@shared/api'
 import { createDemoApp } from '@/demo'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { GatewayCheckup, gatewayCheckup } from '@/model/checkup/GatewayCheckup'
-import { andList, browserIsOff, isSetUp, needsYouItems, needsYouMessage, needsYouSpeech, needsYouTitle } from '@/model/checkup/needsYou'
+import { andList, browserIsOff, isSetUp, needsYouItems, needsYouMessage, needsYouSpeech, needsYouTitle, pluginRequest } from '@/model/checkup/needsYou'
 import { restartConfirmWords, restartOwedWords } from '@/model/checkup/restartWords'
 import { pluginPresence, readPluginHealth } from '@/model/checkup/usualPluginList'
 import { pluginRestartOwed } from '@/model/checkup/worthDoing'
@@ -19,6 +19,7 @@ import { FakeLink, fakeHTTP, fakeSharedStore, profile, TestThread } from './fake
 
 const restart = 'You can’t restart Hermes yourself: when you’ve finished, ask me to send /restart here.'
 const folder = 'It’s the Integrations/usual-bot folder of usual-labs/usual-bot on GitHub.'
+const links = 'Every other Bot gets a link to the main Bot’s copy in its own plugins folder, not a copy of its own. Turn it on in each, and check that it loaded.'
 const info: AppInfo = { build: { version: '1.0', build: 0, commit: 'test' }, demo: true, gateways: [] }
 function demo(flags = '') {
   const app = createDemoApp(info, new URLSearchParams(flags))
@@ -93,12 +94,22 @@ describe('Needs You’s words', () => {
       'Update Hermes to the newest version, 0.23.7. Before you restart it, tell me what will stop and for how long, and wait for my OK. After the restart, check which version is running and tell me.'
     )
     expect(needsYouMessage({ kind: 'pluginMissing', profiles: ['atlas', 'ops'] }, checkup, true)).toBe(
-      `Install the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share, and on Atlas (Hermes profile \`atlas\`) and Ops (Hermes profile \`ops\`), which don’t have it. ${folder} ${restart}`
+      `Install the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share, and on Atlas (Hermes profile \`atlas\`) and Ops (Hermes profile \`ops\`), which don’t have it. ${links} ${folder} ${restart}`
     )
     expect(needsYouMessage({ kind: 'usualPluginUpdate', version: UsualPlugin.version }, checkup, true)).toBe(
       `Update the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share. ${folder} ${restart}`
     )
     expect(needsYouMessage({ kind: 'pluginRestart', notificationsAway: true }, checkup, true)).toBeNull()
+  })
+
+  it('asks the same from Settings › Plugins, with what stopped an update and the plugins it replaces', () => {
+    const checkup = demo()
+    const { plugin } = checkup.model
+    expect(pluginRequest(checkup, false)).toBe(`Install the Usual Bot plugin on the main Bot (Hermes profile \`default\`), which the other Bots share. ${links} ${folder} ${restart}`)
+    expect(pluginRequest(checkup, false, true)).toContain('replaces the older plugins `usual-push` and `usual-browser`')
+    expect(pluginRequest(checkup, true)).toBe(needsYouMessage({ kind: 'usualPluginUpdate', version: UsualPlugin.version }, checkup, true))
+    plugin.keep({ kind: 'failed', message: 'GitHub didn’t answer.' })
+    expect(pluginRequest(checkup, true)).toContain('Usual Bot tried it by itself, and Hermes said: GitHub didn’t answer. It’s the')
   })
 
   it('says how many replies a restart stops', () => {

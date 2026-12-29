@@ -2,7 +2,6 @@
 import { type ReactNode, useCallback, useEffect, useReducer, useState } from 'react'
 import { ActivityIndicator } from 'react-native'
 import { askHermes } from '@/features/askHermes/askHermes'
-import { pluginInstaller } from '@/features/settings/pluginInstall'
 import { usePluginInstall } from '@/features/settings/PluginInstallControl'
 import { PluginRequests, PluginSummary } from '@/features/settings/pluginsWords'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
@@ -11,14 +10,12 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 import { watch } from '@/model/watch/watch'
-import { confirm } from '../kit/dialogs'
 import { Form } from '../kit/Form'
 import { RowButton, Said, type Tone } from '../kit/more'
 import { openSheet } from '../kit/pages'
 import { Foot, Group, PageScroll, Row } from '../kit/rows'
 import { phoneHub } from '../screen/ways'
 import { askToRestart } from './restart'
-import { pluginQuestion } from './WorthDoing'
 
 export function PluginsPage({ gateway }: { gateway: GatewayModel }) {
   const app = useApp()
@@ -77,20 +74,16 @@ export function useOldPlugin(gateway: GatewayModel): boolean {
 }
 
 function PluginRow({ gateway, online }: { gateway: GatewayModel; online: boolean }) {
-  const { status, line, button, problem } = usePluginInstall(gateway, useOldPlugin(gateway))
-  const install = async () => {
-    if (!(await confirm(pluginQuestion(button === 'update')))) return
-    watch('plugin.install', { update: button === 'update' })
-    await pluginInstaller(gateway).install()
-    watch('plugin.install_end', { how: pluginInstaller(gateway).phase })
+  const { status, line, button, request } = usePluginInstall(gateway, useOldPlugin(gateway))
+  const ask = () => {
+    watch('plugin.asked', { update: button === 'update' })
+    askHermes({ message: request, isPrepared: true })
   }
   const action =
     button === 'restart' ? (
       <RowButton title="Restart" label="Restart Hermes" disabled={!online} onPress={() => void askToRestart(gatewayCheckup(gateway))} />
-    ) : button === 'askHermes' ? (
-      <RowButton title="Ask Hermes" onPress={() => askHermes({ message: PluginRequests.installPlugin(problem) })} />
     ) : button ? (
-      <RowButton title={button === 'update' ? 'Update' : 'Install'} label={`${button === 'update' ? 'Update' : 'Install'} the Usual Bot plugin`} disabled={!online} onPress={() => void install()} />
+      <RowButton title={button === 'update' ? 'Update' : 'Install'} label={`${button === 'update' ? 'Update' : 'Install'} the Usual Bot plugin`} disabled={!online} onPress={ask} />
     ) : undefined
   return <PluginLine symbol="puzzlepiece" title="Usual Bot Plugin" line={line} status={status} action={action} />
 }

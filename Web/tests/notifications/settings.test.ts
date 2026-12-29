@@ -2,22 +2,12 @@
  * Settings' models: installing the plugin in every Bot, and a gateway's things going on sign-out.
  */
 import 'fake-indexeddb/auto'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { pluginInstaller } from '@/features/settings/pluginInstall'
-import { GatewayModel } from '@/model/gateway/GatewayModel'
+import { describe, expect, it } from 'vitest'
 import { GatewayStore } from '@/model/gateway/store'
 import { OfflineCache } from '@/model/offline/OfflineCache'
 import { installLinked } from '@/model/checkup/usualPluginInstall'
 import { type ProfileInstall, UsualPlugin } from '@/model/plugin'
-import { FakeLink, fakeHTTP, fakeSharedStore, profile, TestThread } from '../model/fakes'
-
-const made: GatewayModel[] = []
-let databases = 0
-
-afterEach(() => {
-  for (const model of made.splice(0)) model.stop()
-  vi.unstubAllGlobals()
-})
+import { FakeLink } from '../model/fakes'
 
 /** `plugins.manage` installs everywhere but `failing`; `restart` profiles say the gateway must restart. */
 function manage(link: FakeLink, { failing = [] as string[], restart = [] as string[] } = {}) {
@@ -25,28 +15,6 @@ function manage(link: FakeLink, { failing = [] as string[], restart = [] as stri
     if (params.action === 'install' && failing.includes(String(params.profile))) throw new Error('The install scan found a problem.')
     return { ok: true, restart_required: params.action === 'install' && restart.includes(String(params.profile)) }
   }
-}
-
-async function onlineModel(profiles = ['default', 'scout']) {
-  const link = new FakeLink()
-  link.answers['profiles.list'] = () => ({ profiles: profiles.map((name) => profile(name)) })
-  link.answers['groups.list'] = () => ({ rooms: [] })
-  link.answers['client.activity'] = () => ({})
-  let version = '0.16.0'
-  const http = fakeHTTP({ [`GET ${UsualPlugin.path}/settings`]: () => ({ devices: [], version }) })
-  const model = new GatewayModel({
-    summary: { id: 'gw', name: 'Work', address: 'https://hermes.example.com', signedIn: true },
-    makeLink: () => link,
-    http,
-    cache: new OfflineCache(`settings-test-${databases++}`),
-    sharedStore: fakeSharedStore(),
-    makeThread: (context, id, cached) => new TestThread(context, id, cached)
-  })
-  made.push(model)
-  await model.start()
-  link.set('online', null)
-  await vi.waitFor(() => expect(model.rosterReads).toBeGreaterThan(0))
-  return { model, link, http, update: (next: string) => (version = next) }
 }
 
 describe('installLinked', () => {
@@ -80,37 +48,6 @@ describe('installLinked', () => {
   })
 })
 
-describe('PluginInstaller', () => {
-  it('installs in every Bot, hidden ones too, then reads the plugin again', async () => {
-    const { model, link, update } = await onlineModel(['default', 'scout'])
-    manage(link, { restart: ['default'] })
-    await model.plugin.refresh(model.http!)
-    expect(model.plugin.needsUpdate).toBe(true)
-    update(UsualPlugin.version)
-    const installer = pluginInstaller(model)
-    expect(pluginInstaller(model)).toBe(installer)
-    await installer.install()
-    expect(installer.phase).toBe('finished')
-    expect(installer.profiles).toEqual(['default', 'scout'])
-    expect(installer.resultFor('default')).toEqual({ profile: 'default', ok: true, restart: true })
-    // Whatever Hermes said, the row then asks for a restart.
-    expect(model.plugin.restartOwed).toBe(true)
-    expect(model.plugin.needsUpdate).toBe(false)
-    expect(link.sent.find((call) => call.method === 'profiles.list' && call.params.include_sessions === false)).toBeTruthy()
-  })
-
-  it('says what went wrong, and which Bots weren’t tried', async () => {
-    const { model, link } = await onlineModel(['default', 'scout', 'writer'])
-    manage(link, { failing: ['scout'] })
-    const installer = pluginInstaller(model)
-    await installer.install()
-    expect(installer.phase).toBe('failed')
-    expect(installer.problem).toBeTruthy()
-    expect(installer.resultFor('scout')?.ok).toBe(false)
-    expect(installer.resultFor('writer')).toBeNull()
-  })
-})
-
 describe('GatewayStore.wipe', () => {
   it('runs every feature’s cleanup for the gateway, even when one fails', async () => {
     const seen: string[] = []
@@ -121,7 +58,7 @@ describe('GatewayStore.wipe', () => {
     GatewayStore.onWipe(failing)
     GatewayStore.onWipe(hook)
     GatewayStore.onWipe(hook)
-    await GatewayStore.wipe('gw', new OfflineCache(`settings-wipe-${databases++}`))
+    await GatewayStore.wipe('gw', new OfflineCache('settings-wipe'))
     expect(seen).toEqual(['gw'])
   })
 })

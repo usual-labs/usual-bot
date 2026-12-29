@@ -1778,7 +1778,7 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   - Checked offline only (Opus 5.5, a made-up SOUL with the `tui` hint and a report-style earlier reply, 3
     prompts twice each): the median reply fell from 220 to 145 words, headings and report sections went from
     most replies to none, and bullets nearly so; a cost breakdown can still come as a table.
-- **The app installs our plugin, and only ours, with Hermes's installer** (`plugins.manage install` of
+- **What the app installs itself is our plugin, and only ours, with Hermes's installer** (`plugins.manage install` of
   `usual-labs/usual-bot#Integrations/usual-bot`). A release's build passes its own plugin's full commit as
   `ref`; any other build passes none and gets the newest ([below](#one-number-for-every-app-and-the-plugin)).
   Hermes scans what it installs: `install.sh` inside the plugin's folder made the verdict "dangerous" (its
@@ -1896,12 +1896,15 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **The Browser button shows only for a Bot whose status says `available`**: real profile on and headless. A
   gateway without the plugin answers 404, so the button stays hidden.
 - **Settings › Plugins: three rows** (the plugin, Bot's Browser, Bot's Computer), each with its status and at
-  most one button. Per-Bot rows, menus and copied commands read as too much. It installs and updates our
-  plugin through Hermes's installer and restarts Hermes on request (hidden once a Hermes answers that it has
-  no restart route). Everything else goes to the main Bot through Ask Hermes: a failed install, a Bot's
-  computer, and the browser picker's choice.
-- **Needs You and Worth Doing never run the installer:** Fix and Update draft a message for the main Bot. The
-  developer: "I don't want to run any command from the app, but I want the agent to run those commands".
+  most one button. Per-Bot rows, menus and copied commands read as too much. It restarts
+  Hermes on request (hidden once a Hermes answers that it has no restart route). Everything else goes to the
+  main Bot through Ask Hermes: installing and updating our plugin, a Bot's computer, and the browser picker's
+  choice.
+- **No button runs the installer:** Install, Fix and Update write a message for the main Bot, in Settings ›
+  Plugins, Needs You and Worth Doing. The developer: "I don't want to run any command from the app, but I want
+  the agent to run those commands", and "have it through bots as much as we can". When a Bot gets stuck, fix
+  the message or the cause. What the app still installs itself: later updates once someone said yes
+  (`keepPlugin.ts`, no click and no Bot's turn), and the link for a Bot made or brought over in the app.
 - **What counts as missing or broken.** Per Bot, the checkup reads `plugins.manage` `list` (no network). No
   row, or a status other than `"enabled"`, is missing. The plugin's own status route can't say it per Bot: it
   answers for any profile. Broken is the main Bot's row `"enabled"` while `/settings` answers HTTP 5xx or
@@ -2378,8 +2381,8 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   this device isn't in a call. It looks again after the install, as a restart stops whatever began meanwhile. Each
   device waits a different while, and reads the plugin again first, so two don't both start. A try that fails isn't
   repeated for a day.
-- **The yes is given once and lives on the gateway:** Install and Update say what follows, and pin the plugin to the
-  app's commit. Hermes lists that pin (`pinned_sha`), so every device knows. A plugin put in by hand or by an older
+- **The yes is given once and lives on the gateway:** the message Install and Update write says what follows, and
+  names the app's commit, so the Bot's install pins it. Hermes lists that pin (`pinned_sha`), so every device knows. A plugin put in by hand or by an older
   app has none, and keeps its Update button. Whoever pins it by hand (`--ref`) gets updates too.
 - **Never backwards.** The number is compared, not the commit: a device that lags behind leaves a newer plugin alone
   and says "Newer than this app".
