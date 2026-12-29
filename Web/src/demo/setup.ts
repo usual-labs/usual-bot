@@ -1,17 +1,12 @@
 /**
- * The demo's Models and keys (`showModelSetupDemo`) and the Home main Bot's answer to Ask Hermes's "Connect
- * email".
+ * The demo's voices, plugin states, and the Home main Bot's answer to Ask Hermes's "Connect email".
  *
- * Query switches: `?demo-no-model` (Hermes can't reply: Models and keys says why), and
- * `?demo-sandbox` (the main Bot runs commands in Docker, so Ask Hermes shows the command to run).
+ * Query switch: `?demo-sandbox` (the main Bot runs commands in Docker, so Ask Hermes shows the command to run).
  */
-import { demoProviders } from '@/demo/profileUsage'
 import { registerDemo } from '@/demo/registry'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { type DemoPluginState, gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { demoMainBotSends } from '@/model/mainBot'
-import { modelSetup } from '@/model/setup/modelSetup'
-import { showModelSetupDemo } from '@/model/setup/modelSetupDemo'
 import { allBotsVoice, voiceBots } from '@/model/voice/allBotsVoice'
 
 type Step = [pause: number, type: string, payload: Record<string, unknown>]
@@ -26,7 +21,6 @@ registerDemo((model) => {
 })
 
 registerDemo((model, context) => {
-  showModelSetupDemo(modelSetup(model), demoProviders(context.now), context.flags.has('demo-no-model'))
   const plugin = context.flags.get('demo-plugin')
   if (plugin !== null) gatewayCheckup(model).showDemoPlugin(plugin as DemoPluginState)
   else if (context.flags.has('demo-plugin-update')) gatewayCheckup(model).showDemoPlugin('update')

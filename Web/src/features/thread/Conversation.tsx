@@ -222,7 +222,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
             {date && <DateLabel text={date} />}
             {failure?.noticeId === item.id ? (
               // The last turn's failure, with what to do about it, where its notice would be.
-              <TurnFailureCard gateway={gateway} thread={thread} failure={failure} contact={contact} />
+              <TurnFailureCard thread={thread} failure={failure} contact={contact} />
             ) : (
               <div className={cn('transition-opacity duration-150', editing !== null && item.id > editing && 'opacity-40')}>
                 <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} writing={running && isLast} />

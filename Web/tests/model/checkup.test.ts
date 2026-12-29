@@ -6,7 +6,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { configFixRequest, parseConfigIssues } from '@/model/checkup/configProblems'
-import { isOffered, mainModelLabel, parseUpdateCheck, readProgress } from '@/model/checkup/hermesUpdate'
+import { isOffered, parseUpdateCheck, readProgress } from '@/model/checkup/hermesUpdate'
 import { offeredUpdates, pluginChecks, pluginFixRequest, shortVersion, updateOutcome } from '@/model/checkup/pluginUpdates'
 import { installLinked } from '@/model/checkup/usualPluginInstall'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -25,12 +25,6 @@ describe('the Hermes update check', () => {
     expect(readProgress({ outcome: 'success', action_id: 'mine', post_version: '0.23.7' }, 'mine', null)).toEqual({ kind: 'done', version: '0.23.7' })
     expect(readProgress({ outcome: 'interrupted', action_id: 'mine' }, 'mine', null).kind).toBe('failed')
     expect(readProgress(null, 'mine', 0)).toEqual({ kind: 'updating' })
-  })
-
-  it('names the main Bot’s provider as people know it', () => {
-    expect(mainModelLabel({ model: 'Hermes 4', provider: 'nous' })).toBe('Nous Portal · Hermes 4')
-    expect(mainModelLabel({ model: 'x', provider: 'someone' })).toBe('someone · x')
-    expect(mainModelLabel({ model: null, provider: 'nous' })).toBeNull()
   })
 })
 
@@ -158,7 +152,6 @@ describe('the checkup on a gateway', () => {
     )
     await vi.waitFor(() => expect(http.calls).toContain('GET /api/config/issues?profile=default'))
     await settle()
-    expect(checkup.mainModel).toBeNull()
     expect(checkup.config.bots).toEqual([])
     expect(checkup.plugins.rows).toEqual([])
     expect(http.calls).not.toContain('GET /api/config/issues?profile=forge')

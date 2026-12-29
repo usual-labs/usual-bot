@@ -9,7 +9,6 @@ import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { isMainBot } from '@/model/contact'
 import { alertsOf } from '@/model/notifications/alertRules'
 import { notificationChoices } from '@/model/notifications/choices'
-import { modelSetup } from '@/model/setup/modelSetup'
 import { allBotsVoice } from '@/model/voice/allBotsVoice'
 import { voicePreferences } from '@/model/voice/callSettings'
 import { watch } from '@/model/watch/watch'
@@ -78,22 +77,6 @@ it('opens the gateway’s lists of plugin updates and config problems', async ()
   await pressText(/plugin updates?$|plugins? can update$|^\d+ plugin/)
   const { rows } = checkup.plugins
   expect(await screen.findByText(rows[0]!.check.name)).toBeTruthy()
-})
-
-it('makes another model the default, and adds a key', async () => {
-  await open('Work', 'Models and Keys')
-  const setup = modelSetup(app.active!)
-  await screen.findByText('In use')
-  agree()
-  const provider = setup.providers.find((row) => row.slug !== setup.current?.provider)!
-  await pick(/^Provider, /, provider.name)
-  await pressText('Make Default')
-  await waitFor(() => expect(setup.current?.provider).toBe(provider.slug))
-  const key = setup.keys!.find((row) => !row.isSet)!
-  await pick(/^Add a key for, /, key.providerName)
-  await act(async () => fireEvent.changeText(screen.getByLabelText(`${key.providerName} API key`), 'sk-made-up'))
-  await pressText('Check and Save')
-  await waitFor(() => expect(setup.keys!.find((row) => row.name === key.name)!.isSet).toBe(true), { timeout: 4_000 })
 })
 
 it('has the plugin', async () => {

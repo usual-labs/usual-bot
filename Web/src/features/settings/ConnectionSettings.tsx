@@ -19,7 +19,7 @@ import { CheckupSections } from '@/features/settings/gateway/CheckupSections'
 import { CloudMachinesSection } from '@/features/settings/gateway/CloudMachinesSection'
 import { ErrorCodeLine } from '@/features/report/ErrorCodeLine'
 import { connectionCode } from '@/model/report/errorCode'
-import { GatewaySetupSections, GatewaySubpageView, useGatewaySubpage } from '@/features/setup/GatewaySetup'
+import { GatewaySetupSections } from '@/features/setup/GatewaySetup'
 import type { AppModel } from '@/model/AppModel'
 import { HermesAppButton, useHermesApp } from '@/features/settings/HermesAppButton'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -30,8 +30,6 @@ import { useActiveGateway, useApp } from '@/model/react'
 export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }) {
   const app = useApp()
   const gateway = useActiveGateway()
-  const subpage = useGatewaySubpage()
-  if (gateway && subpage.page) return <GatewaySubpageView page={subpage.page} gateway={gateway} backLabel="Gateway" close={() => subpage.open(null)} />
   if (!gateway) {
     return (
       <SettingsSection title="Gateway">
@@ -44,7 +42,7 @@ export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }
       <CheckupSections key={`checkup-${gateway.id}`} gateway={gateway} summary={app.activeGateway ?? gateway.summary} />
       <CloudMachinesSection app={app} />
       {showsGateways && <GatewayList app={app} />}
-      <GatewaySetupSections gateway={gateway} open={subpage.open} />
+      <GatewaySetupSections />
       <GatewayDetails key={gateway.id} app={app} gateway={gateway} />
     </div>
   )

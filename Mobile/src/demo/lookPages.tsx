@@ -17,7 +17,6 @@ import { SkillsPage } from '../profile/SkillsPage'
 import { VaultPage } from '../profile/VaultPage'
 import { openNewRoom } from '../rooms/NewRoom'
 import { diagnosticsPage } from '../settings/DiagnosticsPage'
-import { modelsPage } from '../settings/ModelsPage'
 import { PluginsPage } from '../settings/PluginsPage'
 
 export function lookAtPage(gateway: GatewayModel, id: string, at: string) {
@@ -29,7 +28,6 @@ export function lookAtPage(gateway: GatewayModel, id: string, at: string) {
   if (at === 'bringover') return openSheet(bringOverPage())
   if (at === 'report') return openSheet(reportPage({ code: null }))
   if (at === 'diagnostics') return openSheet(diagnosticsPage)
-  if (at === 'models') return openSheet(modelsPage(gateway))
   if (at === 'plugins') return show('Plugins', () => <PluginsPage gateway={gateway} />)
   const thread = gateway.existingThread(id)
   if (!contact) return

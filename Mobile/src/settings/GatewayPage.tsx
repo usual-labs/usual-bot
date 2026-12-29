@@ -11,13 +11,11 @@ import { usePluginInstall } from '@/features/settings/PluginInstallControl'
 import { gatewayName, signOutNote } from '@/features/sidebar/GatewayStatusButton'
 import { displayAddress } from '@/gateway/errors'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
-import { mainModelLabel } from '@/model/checkup/hermesUpdate'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { notificationChoices } from '@/model/notifications/choices'
 import { useModel } from '@/model/observable'
 import { useActiveGateway, useApp } from '@/model/react'
 import { connectionCode } from '@/model/report/errorCode'
-import { modelSetup } from '@/model/setup/modelSetup'
 import { stopwatch, watch } from '@/model/watch/watch'
 import { confirm } from '../kit/dialogs'
 import { Fact } from '../kit/more'
@@ -25,7 +23,6 @@ import { usePages } from '../kit/pages'
 import { Busy, Group, Note, PageScroll, Row, TextRow, Toggle } from '../kit/rows'
 import { useTheme } from '../theme'
 import { CloudMachines } from './CloudMachines'
-import { modelsPage } from './ModelsPage'
 import { PluginsPage, useOldPlugin } from './PluginsPage'
 import { WorthDoingRow } from './WorthDoing'
 
@@ -48,13 +45,10 @@ export function GatewayPage() {
 function Checkup({ gateway, summary }: { gateway: GatewayModel; summary: GatewaySummary }) {
   const theme = useTheme()
   const checkup = useModel(gatewayCheckup(gateway))
-  const setup = useModel(modelSetup(gateway))
   const online = checkup.isOnline
   useEffect(() => {
     if (online && !checkup.hasChecked) void checkup.refresh()
   }, [checkup, online])
-  // The Models and keys row says it, where Hermes has that page.
-  const model = setup.phase.kind === 'unsupported' ? mainModelLabel(checkup.mainModel) : null
   const name = gatewayName(summary)
   const line = summaryLine(gateway, summary)
   const isChecked = online && checkup.hasChecked
@@ -74,11 +68,6 @@ function Checkup({ gateway, summary }: { gateway: GatewayModel; summary: Gateway
           <Busy label="Checking Hermes…" />
         </Group>
       )}
-      {isChecked && model && (
-        <Group title="Working">
-          <Row label="Model" value={model} />
-        </Group>
-      )}
       {isChecked && checkup.worthDoing.length > 0 && (
         <Group title="Worth doing">
           {checkup.worthDoing.map((row) => (
@@ -92,16 +81,10 @@ function Checkup({ gateway, summary }: { gateway: GatewayModel; summary: Gateway
 
 function SetUp({ gateway }: { gateway: GatewayModel }) {
   const { push } = usePages()
-  const setup = useModel(modelSetup(gateway))
   const plugin = usePluginInstall(gateway, useOldPlugin(gateway))
-  const online = gateway.linkState.kind === 'online'
-  useEffect(() => {
-    if (online) void setup.refresh()
-  }, [setup, online])
   return (
     <>
       <Group title="Set up">
-        {setup.phase.kind !== 'unsupported' && <Row label="Models and Keys" detail={setup.notWorking !== null ? 'Not working' : (setup.summary ?? undefined)} symbol="cpu" opens onPress={() => push(modelsPage(gateway))} hint="Choose what powers Hermes, sign in and add keys" />}
         <Row label="Plugins" detail={plugin.status?.text} symbol="puzzlepiece" opens onPress={() => push({ title: 'Plugins', name: 'plugins', render: () => <PluginsPage gateway={gateway} /> })} />
       </Group>
       <Group footer="Your main Bot sets up what Usual Bot has no screen for.">
