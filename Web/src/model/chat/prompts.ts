@@ -162,9 +162,9 @@ export function parseSecret(request: RequestLike): SecretPrompt | null {
   return null
 }
 
-/** What a waiting secret's alert says. */
+/** What a waiting secret's alert says, in the plugin's words (`_ASKS` in `push.py`). */
 export function secretAsk(prompt: SecretPrompt): string {
-  return prompt.prompt.kind === 'secret' ? `Asks for ${prompt.prompt.name}` : 'Asks for the sudo password'
+  return prompt.prompt.kind === 'secret' ? `Asks for ${prompt.prompt.name}` : 'Asks for the administrator password'
 }
 
 // MARK: - Vault

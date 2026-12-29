@@ -1018,9 +1018,8 @@ stands and has at most one button. **Check Again** looks again.
   gives the error Hermes gave. **Install** or **Update** asks once, then has Hermes install one copy,
   in your main Bot, from Usual Bot's GitHub, and links each other Bot, hidden ones included, to it, so
   an update changes that one copy. A Bot with a different plugin of the same name keeps it. An older
-  Hermes can't link yet, so there each Bot gets its own copy, and the row says so. Hermes checks
-  plugins first and marks this one "caution", because it reads your browser's version and its
-  notifications mention sudo; agreeing accepts that. A Bot you make in Usual Bot is linked to it too.
+  Hermes can't link yet, so there each Bot gets its own copy, and the row says so. Hermes scans
+  plugins first, and this one passes. A Bot you make in Usual Bot is linked to it too.
 - **It stays up to date by itself.** Once it's installed, Usual Bot updates it when a newer one comes
   with the app. It waits until no Bot is working, installs it and restarts Hermes: "Updating the
   plugin… Bots answer again in a moment." If that fails, the row says **Couldn't update by itself**,

@@ -92,7 +92,7 @@ def _human_wait_window():
 
 @contextlib.contextmanager
 def _waiting_for_person(prompt: str):
-    """As Hermes's sudo prompt: hooks hear a person is needed (so push reaches a closed app) and how
+    """As Hermes's own password prompt: hooks hear a person is needed (so push reaches a closed app) and how
     it ended, and the time spent typing doesn't count against the tool's deadline. Yields a setter
     for the outcome. Either part missing from this Hermes is left out."""
     with contextlib.ExitStack() as stack:

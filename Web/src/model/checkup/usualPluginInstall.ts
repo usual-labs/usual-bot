@@ -92,9 +92,9 @@ async function give(rpc: RPC, profile: string, linked: string | undefined, waits
 /**
  * Installs the plugin into the main Bot, or replaces its copy there, links every other Bot to it,
  * and turns it on in each. Stops at the first Bot that fails; the ones before it keep theirs.
- * `force` is the user's yes to Hermes's install scan ("caution"). `restart`: the gateway has to
- * restart before the plugin runs. `copies`: the link route didn't answer, so the other Bots each got
- * a copy of their own.
+ * `force` replaces the copy that's there. Hermes also takes it as a yes to a scan's "caution", which our
+ * plugin doesn't get. `restart`: the gateway has to restart before the plugin runs. `copies`: the link
+ * route didn't answer, so the other Bots each got a copy of their own.
  */
 export async function installLinked(rpc: RPC, profiles: string[], link: Linker, onProfile?: (result: ProfileInstall) => void, waits: readonly number[] = toggleWaitsMs): Promise<{ restart: boolean; copies: boolean }> {
   const step = async (profile: string, work: () => Promise<boolean>) => {
