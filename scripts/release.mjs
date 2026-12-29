@@ -207,12 +207,14 @@ const cloudflare = (env, ask) => {
   return isThere ? [] : ['Cloudflare: Wrangler can’t reach the update service’s database. Sign in with `npx wrangler@4 login`, or set CLOUDFLARE_API_TOKEN.']
 }
 
-/** What each app needs from this machine and doesn't have. Asked before a number is taken. */
+/**
+ * What each app needs from this machine and doesn't have. Asked before a number is taken. It names a setting and
+ * never repeats what it holds: somebody may have put the key or the password itself there.
+ */
 const needs = {
   iphone(env, ask, isQuick) {
     if (!isQuick) return env.DEVELOPMENT_TEAM ? [] : ['DEVELOPMENT_TEAM: the Apple team’s ID.']
     const key = env.USUALBOT_UPDATES_KEY ?? join(homedir(), '.config', 'usual-bot', 'app-updates-key.pem')
-    // Not the setting's own text: somebody may have put the key itself there.
     const place = env.USUALBOT_UPDATES_KEY !== undefined ? 'in the file USUALBOT_UPDATES_KEY names' : 'at ~/.config/usual-bot/app-updates-key.pem'
     return [...(existsSync(key) ? [] : [`The key that signs quick updates, ${place}. With --testflight it isn’t needed.`]), ...cloudflare(env, ask)]
   },
@@ -223,7 +225,7 @@ const needs = {
     if (chosen.length === 1) env.USUALBOT_DESKTOP_SIGN = chosen[0].sha1
     else missing.push(chosen.length === 0 ? 'A Developer ID Application certificate in the keychain: macOS opens a download only with one.' : 'USUALBOT_DESKTOP_SIGN: there’s more than one Developer ID certificate, so say which.')
     if (!env.USUALBOT_DESKTOP_NOTARY) missing.push('USUALBOT_DESKTOP_NOTARY: the name `xcrun notarytool store-credentials` saved Apple’s sign-in under.')
-    else if (ask('xcrun', ['notarytool', 'history', '--keychain-profile', env.USUALBOT_DESKTOP_NOTARY]).status !== 0) missing.push(`Apple’s sign-in “${env.USUALBOT_DESKTOP_NOTARY}” for notarytool: it isn’t in the keychain, or Apple refuses it.`)
+    else if (ask('xcrun', ['notarytool', 'history', '--keychain-profile', env.USUALBOT_DESKTOP_NOTARY]).status !== 0) missing.push('Apple’s sign-in for notarytool: the one USUALBOT_DESKTOP_NOTARY names isn’t in the keychain, or Apple refuses it.')
     return [...missing, ...cloudflare(env, ask)]
   }
 }

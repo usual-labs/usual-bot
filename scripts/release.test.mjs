@@ -210,6 +210,11 @@ test('what’s missing here is said before a number is taken, and the other app 
   const { status, said } = run([], { DEVELOPMENT_TEAM: 'ABCDE12345' })
   assert.equal(status, 1)
   assert.match(said, /- A Developer ID Application certificate[\s\S]*- USUALBOT_DESKTOP_NOTARY[\s\S]*- CLOUDFLARE_ACCOUNT_ID[\s\S]*Nothing was released/)
+  // The password where its saved name goes: that isn't repeated on screen.
+  fake('xcrun', 'exit 1')
+  const mistaken = run(['mac'], { ...settings, USUALBOT_DESKTOP_NOTARY: 'the password itself' })
+  assert.match(mistaken.said, /- Apple’s sign-in for notarytool: the one USUALBOT_DESKTOP_NOTARY names isn’t in the keychain/)
+  assert.doesNotMatch(mistaken.said, /the password itself/)
   assert.equal(git('ls-remote', '--tags', 'origin', 'v0.24.0'), '')
   assert.deepEqual(programsRun(asks()), [])
   assert.equal(run(['iphone'], { DEVELOPMENT_TEAM: 'ABCDE12345' }).status, 0)
