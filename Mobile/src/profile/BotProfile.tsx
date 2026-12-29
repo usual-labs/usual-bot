@@ -65,7 +65,7 @@ function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact
   const online = isOnline(gateway)
   const pages = usePages()
   const entries = botEntries(gateway, contact)
-  const last = entries.filter((entry) => entry.kind === 'item' && (entry.label === 'Hide Bot' || entry.label === 'Delete Bot…'))
+  const last = entries.filter((entry) => entry.kind === 'item' && (entry.label === 'Hide Bot' || entry.label === 'Delete Bot'))
   const locked = gateway.botEditingUnavailable
   const bar = useHeaderHeight()
   const [isAway, setAway] = useState(false)

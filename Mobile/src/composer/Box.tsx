@@ -385,7 +385,7 @@ export function Box(props: BoxProps) {
             onFocus={() => setTyping(true)}
             onBlur={() => setTyping(false)}
             onContentSizeChange={sized}
-            placeholder={quotes.length > 0 ? 'Reply…' : props.placeholder}
+            placeholder={quotes.length > 0 ? 'Reply' : props.placeholder}
             placeholderTextColor={theme.secondary}
             multiline
           />

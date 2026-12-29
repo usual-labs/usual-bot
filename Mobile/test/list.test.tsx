@@ -44,11 +44,11 @@ it('answers what waits on you from its sheet', async () => {
 
 it('has the web’s menu for a chat, with the phone’s own words and choices', () => {
   const words = labels(menuOf('forge'))
-  expect(words).toEqual(expect.arrayContaining(['Notifications', 'Hide Bot', 'Rename…', 'Change Picture', 'Delete Bot…']))
+  expect(words).toEqual(expect.arrayContaining(['Notifications', 'Hide Bot', 'Rename', 'Change Picture', 'Delete Bot']))
   // The web's own page links aren't here.
   expect(words).not.toContain('Open in New Window')
   const room = app.active!.sidebarContacts.find((contact) => contact.kind === 'room')!
-  expect(labels(menuOf(room.id))).toEqual(expect.arrayContaining(['Rename Room…', 'Delete Room…']))
+  expect(labels(menuOf(room.id))).toEqual(expect.arrayContaining(['Rename Room', 'Delete Room']))
   expect(JSON.stringify(menuOf('forge'))).not.toContain('this browser')
 })
 

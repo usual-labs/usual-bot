@@ -1,4 +1,4 @@
-/** Back Up… on a Bot's profile: Hermes packs the Bot into one file, and iOS's share sheet says where it goes. Shown only where the gateway can (Hermes 1.0). */
+/** Back Up on a Bot's profile: Hermes packs the Bot into one file, and iOS's share sheet says where it goes. Shown only where the gateway can (Hermes 1.0). */
 import { Directory, File, Paths } from 'expo-file-system'
 import { useEffect, useRef, useState } from 'react'
 import { Share } from 'react-native'
@@ -83,7 +83,7 @@ export function BackUp({ gateway, contact }: { gateway: GatewayModel; contact: C
       {isPacking ? (
         <Row label="Making a backup…" isBusy trailing={<RowButton title="Cancel" onPress={stop} />} />
       ) : (
-        <Row label="Back Up…" onPress={() => void start()} disabled={unavailable !== null || !online} hint={`Saves ${contact.name} to one file`} />
+        <Row label="Back Up" onPress={() => void start()} disabled={unavailable !== null || !online} hint={`Saves ${contact.name} to one file`} />
       )}
     </Group>
   )

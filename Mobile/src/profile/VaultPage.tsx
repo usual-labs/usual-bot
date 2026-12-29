@@ -89,8 +89,8 @@ function Item({ item, sources, edit, remove }: { item: VaultItem; sources: Vault
   const symbol = item.kind === 'payment' ? 'creditcard' : item.kind === 'address' ? 'mappin.and.ellipse' : 'key'
   const canRemove = isRemovable(item)
   const entries: MenuEntry[] = []
-  if (edit) entries.push({ kind: 'item', label: 'Edit…', icon: icon('pencil'), onSelect: edit })
-  if (canRemove) entries.push({ kind: 'item', label: 'Remove…', icon: icon('trash'), destructive: true, disabled: !remove, onSelect: () => remove?.() })
+  if (edit) entries.push({ kind: 'item', label: 'Edit', icon: icon('pencil'), onSelect: edit })
+  if (canRemove) entries.push({ kind: 'item', label: 'Remove', icon: icon('trash'), destructive: true, disabled: !remove, onSelect: () => remove?.() })
   const manager = sources.find((source) => source.name === item.backend)?.displayName ?? item.backend
   return (
     <Row
@@ -117,6 +117,6 @@ function managerRows(source: VaultSource, list: VaultList, online: boolean) {
   const unlock = () => openSheet({ title: `Unlock ${source.displayName}`, name: 'vault_unlock', render: (close) => <UnlockSheet list={list} source={source} close={close} /> })
   return [
     <SwitchRow key={source.name} label={source.displayName} detail={status} isOn={source.enabled} disabled={!source.installed || !online} onChange={(isOn) => void list.setEnabled(isOn, source)} />,
-    source.installed && source.enabled && <Row key={`${source.name} lock`} label={source.unlocked ? `Lock ${source.displayName}` : `Unlock ${source.displayName}…`} tone="accent" disabled={!online} onPress={() => (source.unlocked ? void list.lock(source) : unlock())} />
+    source.installed && source.enabled && <Row key={`${source.name} lock`} label={source.unlocked ? `Lock ${source.displayName}` : `Unlock ${source.displayName}`} tone="accent" disabled={!online} onPress={() => (source.unlocked ? void list.lock(source) : unlock())} />
   ]
 }

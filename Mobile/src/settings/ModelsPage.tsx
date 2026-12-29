@@ -119,7 +119,7 @@ function DefaultModel({ setup, online }: { setup: ModelSetup; online: boolean })
         />
       )}
       {providers.length > 0 && <Picker label="Model" value={shown.model} options={modelsOf(shown.provider).map((id) => ({ value: id, label: id }))} onChange={(model) => setPicked({ provider: shown.provider, model })} />}
-      {choice && isChanged && <Row label="Make Default…" tone="accent" isBusy={isSaving} disabled={!online || isSaving} onPress={() => void save(choice)} />}
+      {choice && isChanged && <Row label="Make Default" tone="accent" isBusy={isSaving} disabled={!online || isSaving} onPress={() => void save(choice)} />}
     </Group>
   )
 }

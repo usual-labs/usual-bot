@@ -51,5 +51,5 @@ it('offers another model where this one can’t go on, and its code with a repor
   await fireEvent.press(screen.getByText('Switch Model'))
   expect(opened.mock.calls[0]![0].title).toBe('Model')
   expect(screen.getByLabelText('Error code UB-REPLY-MODEL')).toBeTruthy()
-  expect(screen.getByText('Report a Problem…')).toBeTruthy()
+  expect(screen.getByText('Report a Problem')).toBeTruthy()
 })

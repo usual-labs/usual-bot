@@ -120,7 +120,7 @@ function Code({ code }: { code: string }) {
         <Text style={{ fontSize: 14, color: theme.ink }}>Copy</Text>
       </Pressable>
       <Pressable onPress={() => reportProblem()} accessibilityRole="button" hitSlop={8}>
-        <Text style={{ fontSize: 14, color: theme.ink }}>Report a Problem…</Text>
+        <Text style={{ fontSize: 14, color: theme.ink }}>Report a Problem</Text>
       </Pressable>
     </View>
   )

@@ -56,7 +56,7 @@ const agree = () => jest.spyOn(Alert, 'alert').mockImplementation((_title, _mess
 
 it('shows the Bot, its chat’s settings and what each page has', async () => {
   await open()
-  for (const words of ['Model', 'Notify Me', 'Routines', 'Apps', 'Vault', 'Back Up…', 'Hide Bot', 'Delete Bot…']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
+  for (const words of ['Model', 'Notify Me', 'Routines', 'Apps', 'Vault', 'Back Up', 'Hide Bot', 'Delete Bot']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
   // The Simple view folds the rest.
   expect(screen.queryByText('Machine')).toBeNull()
   await press(/^Advanced/)
@@ -94,7 +94,7 @@ it('makes a routine, runs it and deletes it', async () => {
   await pressText(/^Check our dependencies/)
   expect(await screen.findByText('What to do')).toBeTruthy()
   agree()
-  await pressText('Delete…')
+  await pressText('Delete')
   await waitFor(() => expect(list.routines).toHaveLength(before))
 })
 
@@ -128,7 +128,7 @@ it('saves a login in the vault', async () => {
 it('makes a backup and hands it to the share sheet', async () => {
   const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined })
   await open()
-  await pressText('Back Up…')
+  await pressText('Back Up')
   await waitFor(() => expect(share).toHaveBeenCalled())
   const { url } = share.mock.calls[0]![0] as { url: string }
   expect(url).toMatch(/Forge backup \d{4}-\d{2}-\d{2}\.tar\.gz$/)
@@ -137,7 +137,7 @@ it('makes a backup and hands it to the share sheet', async () => {
 
 it('asks for the name before it deletes, over the profile, and both go', async () => {
   await open()
-  await pressText('Delete Bot…')
+  await pressText('Delete Bot')
   await act(async () => fireEvent.changeText(await screen.findByLabelText(/Type the Bot’s name/), bot().name))
   await pressText('Delete')
   await waitFor(() => expect(app.active!.contact('forge')).toBeNull())

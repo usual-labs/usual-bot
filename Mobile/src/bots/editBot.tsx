@@ -28,7 +28,7 @@ export function botEntries(gateway: GatewayModel, contact: Contact, { hides = tr
   const reason = gateway.botEditingUnavailable
   const disabled = reason !== null
   const entries: MenuEntry[] = [
-    { kind: 'item', label: 'Rename…', icon: icon('pencil'), disabled, onSelect: () => void rename(gateway, contact) },
+    { kind: 'item', label: 'Rename', icon: icon('pencil'), disabled, onSelect: () => void rename(gateway, contact) },
     {
       kind: 'sub',
       label: 'Change Picture',
@@ -47,7 +47,7 @@ export function botEntries(gateway: GatewayModel, contact: Contact, { hides = tr
     entries.push({ kind: 'item', label: 'Hide Bot', icon: icon('eye.slash'), disabled, onSelect: () => void hide() })
   }
   if (gateway.canDeleteBot(contact)) {
-    entries.push(separator, { kind: 'item', label: 'Delete Bot…', icon: icon('trash'), destructive: true, disabled, onSelect: () => openSheet({ title: `Delete “${contact.name}”?`, name: 'delete_bot', render: (close) => <DeleteBot gateway={gateway} contact={contact} close={close} /> }) })
+    entries.push(separator, { kind: 'item', label: 'Delete Bot', icon: icon('trash'), destructive: true, disabled, onSelect: () => openSheet({ title: `Delete “${contact.name}”?`, name: 'delete_bot', render: (close) => <DeleteBot gateway={gateway} contact={contact} close={close} /> }) })
   }
   if (reason) entries.push({ kind: 'note', label: reason })
   return entries

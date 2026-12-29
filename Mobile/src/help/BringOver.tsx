@@ -139,7 +139,7 @@ function GrokBotSteps({ gateway }: StepProps) {
         {exports.map((file) => (
           <FileRow key={file.id} name={file.attachment.name} problem={file.result.ok ? null : problemText(file.result.problem)} remove={() => progress.removeExport(file.id)} />
         ))}
-        <Row label="Add Files…" symbol="plus" tone="accent" onPress={() => void add()} />
+        <Row label="Add Files" symbol="plus" tone="accent" onPress={() => void add()} />
       </Group>
     </Form>
   )
@@ -190,7 +190,7 @@ function WrittenDown({ gateway }: StepProps) {
         {writtenFiles.map((file) => (
           <FileRow key={file.id} name={file.name} remove={() => progress.removeWrittenFile(file.id)} />
         ))}
-        <Row label="Add File…" symbol="plus" tone="accent" onPress={() => void pickFiles().then((files) => progress.addWrittenFiles(files))} />
+        <Row label="Add File" symbol="plus" tone="accent" onPress={() => void pickFiles().then((files) => progress.addWrittenFiles(files))} />
       </Group>
       <MainBotNotice gateway={gateway} />
     </Form>

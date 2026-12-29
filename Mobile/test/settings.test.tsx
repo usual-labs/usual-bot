@@ -61,7 +61,7 @@ it('shows the gateway, updates its plugin and renames it', async () => {
   await open('Work')
   const checkup = gatewayCheckup(app.active!)
   await waitFor(() => expect(checkup.hasChecked).toBe(true))
-  for (const words of ['Worth doing', 'Models and Keys', 'Plugins', 'Ask Hermes…', 'Address', 'Sign Out']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
+  for (const words of ['Worth doing', 'Models and Keys', 'Plugins', 'Ask Hermes', 'Address', 'Sign Out']) expect(screen.getAllByText(words).length).toBeGreaterThan(0)
   const rename = jest.spyOn(app, 'rename')
   await act(async () => fireEvent.changeText(screen.getByLabelText('Name'), 'Office '))
   await act(async () => fireEvent(screen.getByLabelText('Name'), 'blur'))
@@ -86,7 +86,7 @@ it('makes another model the default, and adds a key', async () => {
   agree()
   const provider = setup.providers.find((row) => row.slug !== setup.current?.provider)!
   await pick(/^Provider, /, provider.name)
-  await pressText('Make Default…')
+  await pressText('Make Default')
   await waitFor(() => expect(setup.current?.provider).toBe(provider.slug))
   const key = setup.keys!.find((row) => !row.isSet)!
   await pick(/^Add a key for, /, key.providerName)

@@ -33,7 +33,7 @@ function AccountRow({ setup, account, state, online }: { setup: ModelSetup; acco
   const button = isWaiting ? (
     <RowButton title="Cancel" label={`Cancel signing in to ${account.name}`} onPress={() => void cancelSignIn(setup, account)} />
   ) : account.isSignedIn && !state ? (
-    account.canSignOut && <RowButton title="Sign Out…" label={`Sign out of ${account.name}`} tone="danger" disabled={!online} onPress={() => void leave()} />
+    account.canSignOut && <RowButton title="Sign Out" label={`Sign out of ${account.name}`} tone="danger" disabled={!online} onPress={() => void leave()} />
   ) : (
     account.flow !== 'elsewhere' && <RowButton title={state ? 'Try Again' : 'Sign In'} label={`${state ? 'Try again' : 'Sign in'}: ${account.name}`} disabled={!online} onPress={() => void start()} />
   )

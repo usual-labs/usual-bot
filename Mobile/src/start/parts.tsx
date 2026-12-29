@@ -66,7 +66,7 @@ export function ProblemGroup({ problem, children }: { problem: Problem | null; c
       <Note tone="danger">{words}</Note>
       {children}
       {code && <Row label={code} speech={`Error code ${code}`} trailing={<RowButton title={copied === code ? 'Copied' : 'Copy'} label={copied === code ? 'Copied' : 'Copy error code'} onPress={() => void copy()} />} />}
-      {code && <Row label="Report a Problem…" onPress={() => reportProblem(code)} hint="Opens a report with this code, for you to read before sending" />}
+      {code && <Row label="Report a Problem" onPress={() => reportProblem(code)} hint="Opens a report with this code, for you to read before sending" />}
     </Group>
   )
 }

@@ -69,7 +69,7 @@ export function AppPage({ list: shared, name, agentName, close }: { list: MCPSer
       {(list.problem || !isPlugin) && (
         <Group>
           {list.problem && <Note tone="danger">{list.problem}</Note>}
-          {!isPlugin && <Row label="Remove…" tone="danger" onPress={() => void remove()} />}
+          {!isPlugin && <Row label="Remove" tone="danger" onPress={() => void remove()} />}
         </Group>
       )}
     </PageScroll>

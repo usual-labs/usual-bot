@@ -108,7 +108,7 @@ function useBotMedia(gateway: GatewayModel, bots: Contact[], kind: 'browser' | '
   return hub
 }
 
-/** Who browses signed in as you. Set Up… picks the Bots, and the main Bot gets the goal. */
+/** Who browses signed in as you. Set Up picks the Bots, and the main Bot gets the goal. */
 function BrowserRow({ gateway, bots }: { gateway: GatewayModel; bots: Contact[] }) {
   const hub = useBotMedia(gateway, bots, 'browser')
   const browsers = bots.map((bot) => hub.browser(gateway, bot))
@@ -119,7 +119,7 @@ function BrowserRow({ gateway, bots }: { gateway: GatewayModel; bots: Contact[] 
   const summary = PluginSummary.browser(plugin, on.map((bot) => bot.name), bots.length)
   const status = summary.kind === 'checking' ? null : { text: summary.kind === 'needsPlugin' ? 'Needs the plugin' : summary.kind === 'off' ? 'Off' : summary.names, tone: 'secondary' as const }
   const setUp = () => openSheet({ title: 'Who can browse signed in as you?', name: 'browser_bots', render: (close) => <BrowserBots bots={bots} on={new Set(on.map((bot) => bot.id))} close={close} /> })
-  return <PluginLine symbol="globe" title="Bot’s Browser" line={{ text: 'Watch a Bot browse, signed in as you.', tone: 'secondary' }} status={status} action={summary.kind === 'off' || summary.kind === 'on' ? <RowButton title="Set Up…" label="Set up Bot’s Browser" onPress={setUp} /> : undefined} />
+  return <PluginLine symbol="globe" title="Bot’s Browser" line={{ text: 'Watch a Bot browse, signed in as you.', tone: 'secondary' }} status={status} action={summary.kind === 'off' || summary.kind === 'on' ? <RowButton title="Set Up" label="Set up Bot’s Browser" onPress={setUp} /> : undefined} />
 }
 
 function BrowserBots({ bots, on, close }: { bots: Contact[]; on: Set<string>; close: () => void }) {
@@ -142,7 +142,7 @@ function BrowserBots({ bots, on, close }: { bots: Contact[]; on: Set<string>; cl
   )
 }
 
-/** Hermes provides it; Set Up… asks the main Bot to install what it needs. */
+/** Hermes provides it; Set Up asks the main Bot to install what it needs. */
 function ComputerRow({ gateway, bots, online }: { gateway: GatewayModel; bots: Contact[]; online: boolean }) {
   const hub = useBotMedia(gateway, bots, 'screen')
   const summary = PluginSummary.computer(bots.map((bot) => ({ name: bot.name, status: hub.screen(gateway, bot).status })))
@@ -158,7 +158,7 @@ function ComputerRow({ gateway, bots, online }: { gateway: GatewayModel; bots: C
       title="Bot’s Computer"
       line={{ text: summary.kind === 'unsupported' ? 'Needs a Linux gateway or a Docker sandbox.' : 'A Linux desktop a Bot can use.', tone: 'secondary' }}
       status={summary.kind === 'checking' ? null : { text: words[summary.kind], tone: summary.kind === 'notInstalled' ? 'needsYou' : 'secondary' }}
-      action={summary.kind === 'notInstalled' ? <RowButton title="Set Up…" label="Set up Bot’s Computer" disabled={!online} onPress={() => askHermes({ message: PluginRequests.computer })} /> : undefined}
+      action={summary.kind === 'notInstalled' ? <RowButton title="Set Up" label="Set up Bot’s Computer" disabled={!online} onPress={() => askHermes({ message: PluginRequests.computer })} /> : undefined}
     />
   )
 }

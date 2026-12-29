@@ -28,7 +28,7 @@ export function CloudMachines({ app, offersSignIn = true }: { app: AppModel; off
     return (
       <Group title="Hermes Cloud">
         <Note>Sign in to Nous to see your Cloud machines.</Note>
-        <Row label="Ask Hermes…" tone="accent" disabled={!isOnline} onPress={() => askHermes({ message: 'Sign in to Nous Portal so you can list my Hermes Cloud machines.' })} />
+        <Row label="Ask Hermes" tone="accent" disabled={!isOnline} onPress={() => askHermes({ message: 'Sign in to Nous Portal so you can list my Hermes Cloud machines.' })} />
       </Group>
     )
   }
@@ -66,7 +66,7 @@ export function CloudMachines({ app, offersSignIn = true }: { app: AppModel; off
               ) : cloud.adding?.id === machine.id ? (
                 <ActivityIndicator accessibilityLabel={machineState(cloud, machine)} />
               ) : (
-                <RowButton title={machine.state === 'asleep' ? 'Add…' : 'Add'} label={`Add ${machine.name}`} disabled={cloud.adding !== null || !cloud.canAdd || !isOnline} onPress={() => void add(machine)} />
+                <RowButton title="Add" label={`Add ${machine.name}`} disabled={cloud.adding !== null || !cloud.canAdd || !isOnline} onPress={() => void add(machine)} />
               )
             }
           />

@@ -33,7 +33,7 @@ describe('the phone’s chats', () => {
     if (name === 'Tutor') await fireEvent.press(await screen.findByLabelText('Snoozed, Folded'))
     await fireEvent.press(await screen.findByText(name))
     // The demo's Atlas has a quote waiting.
-    return screen.findByPlaceholderText(name === 'Atlas' ? 'Reply…' : `Ask ${name}`)
+    return screen.findByPlaceholderText(name === 'Atlas' ? 'Reply' : `Ask ${name}`)
   }
   type Box = Awaited<ReturnType<typeof openChat>>
   const send = async (box: Box, text: string) => {
@@ -122,7 +122,7 @@ describe('the phone’s chats', () => {
     // The same one again is still one, and the box says it's a reply.
     await swipe(90)
     expect(draft.quotes).toHaveLength(1)
-    const reply = screen.getByPlaceholderText('Reply…')
+    const reply = screen.getByPlaceholderText('Reply')
     await send(reply, 'Good')
     expect(draft.quotes).toEqual([])
     const sent = app.active!.thread('tutor').state.items.findLast((item) => item.content.kind === 'user')

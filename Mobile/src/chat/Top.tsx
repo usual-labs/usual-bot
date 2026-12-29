@@ -123,9 +123,9 @@ export function ChatButtons({ gateway, contact, place }: { gateway: GatewayModel
       ...(canCall ? [choice(isOnCall ? 'End Call' : 'Voice Call', isOnCall ? 'phone.down' : 'waveform', () => (isOnCall ? calls.hangUp() : calls.start(gateway, id)))] : []),
       ...alerts,
       ...(gateway.isDemo ? [] : [choice('Copy Link', 'link', () => void copyLink(gateway, id))]),
-      ...(isBot && offersExport(gateway, thread) ? [choice('Export Chat…', 'square.and.arrow.up', () => openExport(gateway, contact, thread))] : []),
+      ...(isBot && offersExport(gateway, thread) ? [choice('Export Chat', 'square.and.arrow.up', () => openExport(gateway, contact, thread))] : []),
       ...(thread ? [choice('What You’ve Allowed', 'checkmark.shield', () => openAllowed(gateway, id))] : []),
-      ...(finder ? [separator, choice(isBot ? 'Find in Chat' : 'Find in Room', 'magnifyingglass', () => finder.open()), choice('Go To…', 'list.bullet.indent', () => openGoTo(finder))] : [])
+      ...(finder ? [separator, choice(isBot ? 'Find in Chat' : 'Find in Room', 'magnifyingglass', () => finder.open()), choice('Go To', 'list.bullet.indent', () => openGoTo(finder))] : [])
     ]
     // Made again with what it reads: the menu itself is iOS's, and is told when it changes.
   }, [canCall, isOnCall, navigation, id, name, alerts, gateway, isBot, thread, contact, finder])

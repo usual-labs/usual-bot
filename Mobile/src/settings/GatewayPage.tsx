@@ -105,8 +105,8 @@ function SetUp({ gateway }: { gateway: GatewayModel }) {
         <Row label="Plugins" detail={plugin.status?.text} symbol="puzzlepiece" opens onPress={() => push({ title: 'Plugins', name: 'plugins', render: () => <PluginsPage gateway={gateway} /> })} />
       </Group>
       <Group footer="Your main Bot sets up what Usual Bot has no screen for.">
-        <Row label="Ask Hermes…" symbol="text.bubble" onPress={() => askHermes()} />
-        <Row label="Bring Over Another Bot…" symbol="square.and.arrow.down" onPress={() => bringOverRequests.open()} hint="Brings Bots over from Grok Bot, OpenClaw and others" />
+        <Row label="Ask Hermes" symbol="text.bubble" onPress={() => askHermes()} />
+        <Row label="Bring Over Another Bot" symbol="square.and.arrow.down" onPress={() => bringOverRequests.open()} hint="Brings Bots over from Grok Bot, OpenClaw and others" />
       </Group>
     </>
   )
@@ -131,7 +131,7 @@ function Connection({ gateway, summary }: { gateway: GatewayModel; summary: Gate
       {notifies && app.gateways.length > 1 && gateway.plugin.isInstalled && !gateway.plugin.tagsGateway && <Note>Update the Usual Bot plugin on this gateway so its notifications open the right chat.</Note>}
       <Fact label="Address">{summary.address}</Fact>
       <Fact label="Status">{connectionStatus(gateway)}</Fact>
-      {code && <Row label={code} detail="Report a Problem…" onPress={() => reportProblem(code)} speech={`Error code ${code}. Report a problem`} hint="Opens a report with this code, for you to read before sending" />}
+      {code && <Row label={code} detail="Report a Problem" onPress={() => reportProblem(code)} speech={`Error code ${code}. Report a problem`} hint="Opens a report with this code, for you to read before sending" />}
       {details?.version && <Row label="Hermes" value={details.version} />}
       {details?.account && <Fact label="Signed in as">{details.account}</Fact>}
       {home && <Fact label="Signed in through">{gatewayName(home)}</Fact>}

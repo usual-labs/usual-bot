@@ -118,7 +118,7 @@ function Restore({ gateway, pick, setProblem }: { gateway: GatewayModel; pick: (
   }
   return (
     <Group footer="Makes a new Bot from a file saved with Back Up.">
-      <Row label="Restore from a Backup…" symbol="arrow.counterclockwise" onPress={() => void choose()} />
+      <Row label="Restore from a Backup" symbol="arrow.counterclockwise" onPress={() => void choose()} />
     </Group>
   )
 }

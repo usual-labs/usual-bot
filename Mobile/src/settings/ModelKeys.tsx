@@ -34,9 +34,9 @@ export function Keys({ setup, keys, online }: { setup: ModelSetup; keys: ModelKe
       {keys
         .filter((row) => row.isSet)
         .map((row) => (
-          <Row key={row.name} label={row.providerName} detail="Key saved" trailing={<RowButton title="Remove…" label={`Remove the ${row.providerName} key`} tone="danger" disabled={!online} onPress={() => void remove(row)} />} />
+          <Row key={row.name} label={row.providerName} detail="Key saved" trailing={<RowButton title="Remove" label={`Remove the ${row.providerName} key`} tone="danger" disabled={!online} onPress={() => void remove(row)} />} />
         ))}
-      {setup.checksKeys && unset.length > 0 && <Picker label="Add a key for" value={adding} placeholder="Choose…" options={unset.map((row) => ({ value: row.name, label: row.providerName }))} onChange={choose} />}
+      {setup.checksKeys && unset.length > 0 && <Picker label="Add a key for" value={adding} placeholder="Choose" options={unset.map((row) => ({ value: row.name, label: row.providerName }))} onChange={choose} />}
       {key && <SecretRow label={`${key.providerName} API key`} placeholder={`Paste the ${key.providerName} key`} value={value} onChangeText={setValue} editable={!isChecking} returnKeyType="done" onSubmitEditing={() => void save()} />}
       {key && <Row label={isChecking ? 'Checking…' : 'Check and Save'} tone="accent" isBusy={isChecking} disabled={!value.trim() || isChecking || !online} onPress={() => void save()} />}
       {key?.page && !setup.isDemo && <LinkRow label="Get a Key" href={key.page} />}

@@ -30,8 +30,8 @@ export function roomEntries(gateway: GatewayModel, contact: Contact): MenuEntry[
   const reason = roomEditingUnavailable(gateway)
   const disabled = reason !== null
   return [
-    { kind: 'item', label: 'Rename Room…', icon: icon('pencil'), disabled, onSelect: () => void rename(gateway, contact) },
-    { kind: 'item', label: 'Delete Room…', icon: icon('trash'), destructive: true, disabled, onSelect: () => void remove(gateway, contact) },
+    { kind: 'item', label: 'Rename Room', icon: icon('pencil'), disabled, onSelect: () => void rename(gateway, contact) },
+    { kind: 'item', label: 'Delete Room', icon: icon('trash'), destructive: true, disabled, onSelect: () => void remove(gateway, contact) },
     ...(reason ? [{ kind: 'note', label: reason } as const] : [])
   ]
 }

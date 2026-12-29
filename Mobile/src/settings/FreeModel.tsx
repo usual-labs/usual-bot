@@ -36,7 +36,7 @@ export function FreeModelGroup({ setup, online }: { setup: ModelSetup; online: b
   return (
     <Group title="Free Model" footer={freeModelLimits}>
       <Row label={free.label} detail={free.model} value={setup.usesFreeModel ? 'In use' : undefined} />
-      {!setup.usesFreeModel && <Row label="Use Free Model…" tone="accent" isBusy={isSaving} disabled={!online || isSaving} onPress={use} />}
+      {!setup.usesFreeModel && <Row label="Use Free Model" tone="accent" isBusy={isSaving} disabled={!online || isSaving} onPress={use} />}
       {free.check && !setup.isDemo && <Row label="Nous wants a quick check in your browser." trailing={<RowButton title="Open Check" disabled={!online} onPress={() => openSignInPage(false)(free.check)} />} />}
       {problem && <Note tone="danger">{problem}</Note>}
     </Group>

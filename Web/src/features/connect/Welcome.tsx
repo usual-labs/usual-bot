@@ -11,7 +11,7 @@
  * Get Hermes keeps looking for one (`ThisMac.tsx`). Not here: the tailnet picker.
  */
 import type { AppInfo } from '@shared/api'
-import { ChevronLeft, ChevronRight, ExternalLink, Loader2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
 import { Button } from '@/components/ui/button'
@@ -31,7 +31,7 @@ export const firstRunLinks = {
   hermesDownload: 'https://hermes-agent.nousresearch.com/desktop',
   hermesGuide: 'https://hermes-agent.nousresearch.com/docs/getting-started/installation',
   nousPortal: 'https://portal.nousresearch.com/',
-  macApp: 'https://testflight.apple.com/join/y1wPqfUH',
+  macApp: 'https://usual.dev/bot',
   installCommand: 'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash'
 }
 
@@ -157,16 +157,6 @@ function RowButton({ title, line, onClick }: { title: string; line: string; onCl
   )
 }
 
-function RowLink({ title, line, href, onClick }: { title: string; line: string; href: string; onClick?: () => void }) {
-  return (
-    <a className={rowClass} href={href} target="_blank" rel="noreferrer" onClick={onClick}>
-      <RowText title={title} line={line} />
-      <ExternalLink aria-hidden="true" className="size-4 shrink-0 text-secondary-ink" />
-      <span className="sr-only">({`opens ${newTab}`})</span>
-    </a>
-  )
-}
-
 function Independent() {
   return <p className="text-center text-[12px] text-secondary-ink">{independenceLine}</p>
 }
@@ -242,7 +232,6 @@ function GetHermesView({ back, connectHere, enterAddress }: { back: () => void; 
         Connect to It
       </Button>
       <Group title="Or">
-        <RowLink title="I have a Mac" line="Usual Bot for Mac sets Hermes up for you" href={firstRunLinks.macApp} />
         <RowButton title="Hermes Cloud" line="Paste its address from Nous Portal" onClick={() => enterAddress('cloud')} />
         <RowButton
           title="My own server"

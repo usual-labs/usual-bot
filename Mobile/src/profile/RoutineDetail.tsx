@@ -127,7 +127,7 @@ export function RoutineDetail({ list: shared, id, agentName, created, close }: {
           />
         )}
         <Row label="Edit" symbol="pencil" onPress={edit} />
-        <Row label="Delete…" symbol="trash" tone="danger" onPress={() => void remove()} />
+        <Row label="Delete" symbol="trash" tone="danger" onPress={() => void remove()} />
         {(problem ?? list.problem) && <Note tone="danger">{problem ?? list.problem}</Note>}
       </Group>
       <Group title="Runs" footer={next}>

@@ -102,12 +102,12 @@ function PluginUpdates({ gateway }: { gateway: GatewayModel }) {
           <PluginUpdate key={row.id} gateway={gateway} row={row} />
         ))}
         {plugins.rows.length === 0 && <Note>Every plugin is up to date.</Note>}
-        {waiting > 1 && <Row label="Update All…" tone="accent" disabled={!checkup.isOnline || plugins.isUpdatingAll} onPress={() => void updateAll()} />}
+        {waiting > 1 && <Row label="Update All" tone="accent" disabled={!checkup.isOnline || plugins.isUpdatingAll} onPress={() => void updateAll()} />}
       </Group>
       {plugins.needsRestart && (
         <Group>
           <Note tone={checkup.isRestarting ? 'secondary' : checkup.restartProblem ? 'danger' : 'needsYou'}>{checkup.isRestarting ? 'Restarting Hermes…' : (checkup.restartProblem ?? (checkup.canRestart ? 'Restart Hermes to finish.' : 'Restart Hermes where it runs to finish.'))}</Note>
-          {checkup.canRestart && <Row label="Restart Hermes…" tone="accent" isBusy={checkup.isRestarting} disabled={checkup.isRestarting || !checkup.isOnline} onPress={() => void askToRestart(checkup)} />}
+          {checkup.canRestart && <Row label="Restart Hermes" tone="accent" isBusy={checkup.isRestarting} disabled={checkup.isRestarting || !checkup.isOnline} onPress={() => void askToRestart(checkup)} />}
         </Group>
       )}
     </PageScroll>

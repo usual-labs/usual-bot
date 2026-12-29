@@ -4,8 +4,8 @@
  * Mark as Read or Unread (a room only Mark as Read, and only in this app: rooms have no read
  * time in Hermes), its Notifications, then Snooze, pin and where to file it, then Hide
  * Bot. A snoozed chat offers Bring Back Now in place of pinning and filing: it comes back first.
- * Features add their own items with `registerRowMenu`: Bot editing its Rename…, Change Picture…
- * and Delete Bot…; rooms their Rename Room… and Delete Room….
+ * Features add their own items with `registerRowMenu`: Bot editing its Rename, Change Picture
+ * and Delete Bot; rooms their Rename Room and Delete Room.
  */
 import { ArrowLeft, ArrowRight, EyeOff, Folder, FolderMinus, FolderPlus, Mail, MailOpen, Moon, Pin, PinOff, Sunrise } from 'lucide-react'
 import { announce } from '@/components/announce'

@@ -101,9 +101,9 @@ function ReportProblem({ code }: { code: ErrorCode | null }) {
           </>
         }
       >
-        <Row label="Share Report…" symbol="square.and.arrow.up" onPress={() => void share()} />
+        <Row label="Share Report" symbol="square.and.arrow.up" onPress={() => void share()} />
         <Row label={isCopied ? 'Copied' : 'Copy Report'} symbol={isCopied ? 'checkmark' : 'doc.on.doc'} onPress={() => void copy()} />
-        <Row label="Open a GitHub Issue…" symbol="arrow.up.right.square" onPress={() => void openIssue()} hint="Opens a new issue in your browser, filled in, for you to read and submit" />
+        <Row label="Open a GitHub Issue" symbol="arrow.up.right.square" onPress={() => void openIssue()} hint="Opens a new issue in your browser, filled in, for you to read and submit" />
       </Group>
     </PageScroll>
   )
