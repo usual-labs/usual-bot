@@ -5,6 +5,7 @@ import { act, type ReactElement, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellProvider, type ShellUI } from '@/features/shell/ShellContext'
+import { ChatFinder, ChatFinderContext } from '@/features/thread/chatFinder'
 import { type EarlierMessages, Transcript } from '@/features/thread/Transcript'
 import { transcriptRows } from '@/features/thread/transcriptRows'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
@@ -144,5 +145,21 @@ describe('what’s built of a conversation', () => {
     await show(page(messages(501), { sent: 1 }))
     expect(ends()).toEqual([477, 500])
     expect(text()).toContain('live')
+  })
+
+  it('isn’t outlined where Find goes, which marks it itself', async () => {
+    const items = messages(30)
+    const finder = new ChatFinder()
+    finder.items = () => items
+    finder.open()
+    finder.setQuery('Message 12.')
+    finder.step(1)
+    const onJumped = vi.fn()
+    const outlined = watchFor(() => document.querySelector('.found-row') !== null)
+    await show(<ChatFinderContext.Provider value={finder}>{page(items, { target: finder.jump, onJumped })}</ChatFinderContext.Provider>)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 40)))
+    expect(onJumped).toHaveBeenCalledOnce()
+    expect(outlined()).toBe(false)
+    finder.dispose()
   })
 })

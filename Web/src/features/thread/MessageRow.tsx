@@ -14,6 +14,7 @@ import { openOwnLink } from '@/features/shell/appLinks'
 import { useShell } from '@/features/shell/ShellContext'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { cn } from '@/lib/utils'
+import { FindMarkBar } from '@/features/thread/ChatFindBars'
 import { timeOf } from '@/features/thread/dateLabels'
 import { barMenu, MessageActionsContext, MessageMenuContext, type MenuState, messageMenu } from '@/features/thread/messageActions'
 import { swipesToReply } from '@/features/thread/sidewaysSwipe'
@@ -116,6 +117,8 @@ export function MessageRow({
           data-quote-mention={mention ?? undefined}
           className={cn('group/message relative flex w-full min-w-0 flex-col', isMine ? 'items-end' : 'items-start', isMine && (isPhone ? 'pl-12' : 'pl-[70px]'))}
         >
+          {/* Here rather than in the conversation's row, which has the date and the NEW line too. */}
+          <FindMarkBar item={item.id} />
           {/* For a swipe to the left (messageSwipes.ts): at the column's edge, level with the first line, and on a phone just past the screen's. The menu and the bar say it otherwise. */}
           {time && (
             <span data-message-time="" aria-hidden="true" className={cn('pointer-events-none absolute text-[11.5px] whitespace-nowrap text-secondary-ink tabular-nums opacity-0 select-none', isPhone ? 'top-1/2 left-full ml-3 -translate-y-1/2' : isMine ? 'top-2.5 -right-16 w-16 text-right' : 'top-0.5 right-0 bg-pane pl-2')}>

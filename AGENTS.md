@@ -32,7 +32,7 @@ The likely defect is a change that works where you tested and is missing elsewhe
 - **States:** light and dark, VoiceOver, offline and reconnecting, a reply running.
 - **Demo:** new behaviour shows in `Web/src/demo` where it makes sense.
 - **Reverse states:** a way in needs a way out and a way to see it.
-- **Docs:** the matching guide and a changelog entry in the pull request's description, when users would notice. Leave `CHANGELOG.md` alone: `scripts/changelog.sh --file` writes it from the `v` tags.
+- **Docs:** the matching guide and a changelog entry in the pull request's description, when users would notice. There's no changelog file: a release puts the entries in its notes on GitHub.
 
 ## How a change reaches people
 

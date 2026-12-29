@@ -76,7 +76,7 @@ step 2.
 ## 7. Check upstream
 
 Search the issues in usual-labs/usual-bot. Check whether a newer release already fixes this, using
-the changelog and recent commits. If it does, say so plainly and give the update step: **Usual Bot › Check for Updates** on
+its [releases](https://github.com/usual-labs/usual-bot/releases) and recent commits. If it does, say so plainly and give the update step: **Usual Bot › Check for Updates** on
 the Mac, TestFlight on the iPhone. A Mac app from TestFlight, Homebrew or a download before 0.24.0 no longer
 updates: the new one is at https://usual.dev/bot.
 

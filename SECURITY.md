@@ -13,7 +13,7 @@ attacker could do with it. Please leave real tokens, gateway addresses and conve
 the report; made-up ones are fine.
 
 We aim to acknowledge a report within a week and to keep you updated while we fix it. Once a fix
-is released, we're glad to credit you in the advisory and the changelog, unless you'd rather stay
+is released, we're glad to credit you in the advisory and the release notes, unless you'd rather stay
 anonymous.
 
 ## What's in scope

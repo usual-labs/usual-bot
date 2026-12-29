@@ -21,7 +21,7 @@ For a small fix of an obvious bug: say why it needs no prior discussion. -->
 
 <!-- What people using the app would notice, written for them: one "- " entry each under
 "### Added", "### Changed" or "### Fixed". Write "None" if they wouldn't notice. Entries are
-gathered into What to Test and CHANGELOG.md by scripts, so leave that file alone. An "### Added"
+gathered into the release's notes and What to Test by scripts. An "### Added"
 entry makes the next release a new minor version. For example:
 
 ### Fixed

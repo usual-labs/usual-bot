@@ -35,9 +35,10 @@ export class Marks extends Observable {
   last: number | null = null
   private ends: ReturnType<typeof setTimeout> | null = null
 
-  find(item: number) {
+  /** `isLit`: not for the match Find shows (`ChatFinder.outlines`). */
+  find(item: number, isLit: boolean) {
     if (this.ends) clearTimeout(this.ends)
-    this.found = item
+    this.found = isLit ? item : null
     this.last = item
     this.ends = setTimeout(() => {
       this.found = null

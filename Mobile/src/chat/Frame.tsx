@@ -24,7 +24,7 @@ import { useTheme } from '../theme'
 import { noteShown } from '../watch/opening'
 import { useScrollWatch } from '../watch/useScrollWatch'
 import { AfterSend } from './afterSend'
-import type { Marks } from './place'
+import { type Marks, usePlace } from './place'
 import { type ChatRow, holds } from './rows'
 import { Details, TimesPull } from './Swipes'
 import { sentTap, useReplyTaps } from './taps'
@@ -77,6 +77,7 @@ export interface FrameProps {
 export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, header, onStart, top, bottom }: FrameProps) {
   const drawMs = stopwatch()
   const theme = useTheme()
+  const { finder } = usePlace()
   const insets = useSafeAreaInsets()
   // Low, like other messengers', and clear of the keys while they're up.
   const under = insets.bottom > 0 ? insets.bottom - 8 : 12
@@ -127,7 +128,7 @@ export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, re
     watch('chat.jump', { chat, rows_up: latest.current.length - 1 - index })
     expectMove()
     void list.current?.scrollToIndex({ index, viewPosition: 0.35, animated: !isCalm })
-    marks.find(target)
+    marks.find(target, finder.outlines(target))
     if (row.kind === 'item') announce(foundAnnouncement(row.item as TranscriptItem))
     onJumped()
     // Once for each place it's sent to.

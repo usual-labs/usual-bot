@@ -1,10 +1,9 @@
 #!/bin/sh
 # Prints the changelog entries of the pull requests merged since the last release, grouped under
-# Added, Changed and Fixed and wrapped for CHANGELOG.md. Entries live in each pull request's
-# "## Changelog" section, not in the file: when every pull request added to the same list, each
-# merge left the other open ones in conflict.
+# Added, Changed and Fixed: the notes of a GitHub release. Entries live in each pull request's
+# "## Changelog" section. Each stays on one line, as GitHub shows a line break in a release as one.
 #
-# Usage: scripts/changelog.sh [--since <commit>] [--until <commit>] [--what-to-test | --added | --file]
+# Usage: scripts/changelog.sh [--since <commit>] [--until <commit>] [--what-to-test | --added]
 #   It needs `gh`, signed in. Pull requests without an entry or "None", text it didn't use, and
 #   commits without a pull request are listed on stderr to check by hand.
 #   --since         start after this commit instead of the last release's (scripts/version.sh --last)
@@ -12,21 +11,17 @@
 #   --what-to-test  print TestFlight's What to Test instead: each entry's bold headline, in the
 #                   order the pull requests merged
 #   --added         print only the pull requests with an Added entry, one "#<number>" a line
-#   --file          add a section to CHANGELOG.md for each vX.Y.Z tag newer than its top one, with
-#                   the entries merged since the tag before it. A release never runs this; run it in
-#                   a pull request when you want the file current.
 set -eu
 cd "$(dirname "$0")/.."
 
 usage() {
-    echo "Usage: scripts/changelog.sh [--since <commit>] [--until <commit>] [--what-to-test | --added | --file]" >&2
+    echo "Usage: scripts/changelog.sh [--since <commit>] [--until <commit>] [--what-to-test | --added]" >&2
     exit 2
 }
 since=""
 until=HEAD
 what_to_test=""
 added=""
-file=""
 while [ $# -gt 0 ]; do
     case "$1" in
     --since)
@@ -47,53 +42,9 @@ while [ $# -gt 0 ]; do
         added=1
         shift
         ;;
-    --file)
-        file=1
-        shift
-        ;;
     *) usage ;;
     esac
 done
-
-if [ -n "$file" ]; then
-    # Versions in order, oldest first: "X Y Z tag". Tags that aren't X.Y.Z are left out.
-    prefix=$(scripts/version.sh --prefix)
-    # Listed on their own first, so a git failure stops this instead of reading as no tags.
-    tags=$(git tag --list "$prefix*")
-    tags=$(printf '%s\n' "$tags" | while IFS= read -r tag; do
-        printf '%s\n' "${tag#"$prefix"}" |
-            sed -nE "s/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/\1 \2 \3 $prefix&/p"
-    done | sort -k1,1n -k2,2n -k3,3n)
-    top=$(sed -nE 's/^## ([0-9]+)\.([0-9]+)\.([0-9]+).*/\1 \2 \3/p' CHANGELOG.md | head -n 1)
-    [ -n "$top" ] || { echo "CHANGELOG.md has no version heading to add above." >&2; exit 1; }
-    key() { echo $(($1 * 1000000 + $2 * 1000 + $3)); }
-    # shellcheck disable=SC2086 # three numbers
-    top=$(key $top)
-    sections=$(mktemp)
-    trap 'rm -f "$sections"' EXIT
-    previous=""
-    # Each version's section goes above the one before it.
-    printf '%s\n' "$tags" | while read -r major minor patch tag; do
-        if [ -n "$previous" ] && [ "$(key "$major" "$minor" "$patch")" -gt "$top" ]; then
-            body=$(scripts/changelog.sh --since "$previous" --until "$tag")
-            date=$(git for-each-ref --format='%(creatordate:short)' "refs/tags/$tag")
-            { printf '## %s - %s\n\n%s\n\n' "${tag#"$prefix"}" "$date" "${body:-Nothing users would notice.}"; cat "$sections"; } > "$sections.new"
-            mv "$sections.new" "$sections"
-        fi
-        previous=$tag
-    done
-    if [ ! -s "$sections" ]; then
-        echo "CHANGELOG.md already has every version." >&2
-        exit 0
-    fi
-    # Above the first version heading, below the introduction.
-    awk -v sections="$sections" '
-        !done && /^## / { while ((getline line < sections) > 0) print line; done = 1 }
-        { print }
-    ' CHANGELOG.md > CHANGELOG.md.new
-    mv CHANGELOG.md.new CHANGELOG.md
-    exit 0
-fi
 
 [ -n "$since" ] || since=$(scripts/version.sh --last)
 work=$(mktemp -d)
@@ -141,21 +92,6 @@ git log --first-parent --reverse --format=%s "$since..$until" | while IFS= read 
             sub(/[ \t]+$/, "", s)
             return s
         }
-        # GitHub shows a line break in a description as one, so entries arrive as long lines.
-        function wrapped(text, indent,    pad, count, words, i, line, out) {
-            pad = substr("                    ", 1, indent)
-            count = split(text, words, / +/)
-            line = pad "- " words[1]
-            for (i = 2; i <= count; i++) {
-                if (length(line) + 1 + length(words[i]) > 100) {
-                    out = out line "\n"
-                    line = pad "  " words[i]
-                } else {
-                    line = line " " words[i]
-                }
-            }
-            return out line "\n"
-        }
         # The bold first words of "**Replies keep their line breaks.** A reply …", as plain text.
         function headline(s) {
             if (s ~ /^\*\*/ && index(substr(s, 3), "**")) s = substr(s, 3, index(substr(s, 3), "**") - 1)
@@ -165,7 +101,7 @@ git log --first-parent --reverse --format=%s "$since..$until" | while IFS= read 
         }
         function finish_entry() {
             if (entry != "") {
-                entries[section] = entries[section] wrapped(entry, indent)
+                entries[section] = entries[section] substr("                    ", 1, indent) "- " entry "\n"
                 # Sub-entries are details of the one above.
                 if (indent == 0) print "• " headline(entry) >> (dir "/headlines")
                 kept = 1

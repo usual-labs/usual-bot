@@ -1,7 +1,7 @@
 # Usual Bot: product and gateway decisions
 
-Why the apps work the way they do, where the code can't say so. `git log` and the changelog
-hold the history.
+Why the apps work the way they do, where the code can't say so. `git log` and
+GitHub's releases hold the history.
 
 Gateway facts come from a Hermes source checkout (`81a55437f3f`, 26 September 2026) and its contract
 (`apps/shared/src/gateway-contract.openrpc.json`), or from the version a line names. Both apps speak
@@ -1179,9 +1179,10 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
     (accepted). Apple wants builds to rise on every upload, and the UTC time does.
   - No patch releases off a branch: a later build of an older line would be offered as an update and
     take features away.
-  - The notes are the pull requests' changelog headlines, not someone's summary, so they're the same
-    whoever releases. `CHANGELOG.md` is regenerated from the tags by `scripts/changelog.sh --file` in
-    an ordinary pull request; releases never write it.
+  - The notes are the pull requests' changelog entries, not someone's summary, so they're the same
+    whoever releases. GitHub's releases are the only changelog. A version sent only to the iPhone has
+    none, nor do most before 0.24.0: `scripts/changelog.sh --since <the tag before> --until <its tag>`
+    prints what's in one, and `git show v0.24.2:CHANGELOG.md` has those up to 0.7.0.
 - **`/v1/latest` is for TestFlight builds that still ask it.** It asks App Store Connect with an API key
   held as Worker secrets (a team key with `ASC_ISSUER_ID`, or an individual key without it) and caches
   the answer for an hour. With `BETA_GROUP` naming the external group, it reports the newest build in
@@ -1469,7 +1470,8 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **The count follows each keystroke; the chat moves to the newest match once typing pauses** (300 ms).
   Return straight after typing shows that one rather than going past it.
 - **Matches are marked in the words and in the margin:** a bar beside the message shows which ones match
-  while scrolling past. On iPhone a code block gets only the bar.
+  while scrolling past. On iPhone a code block gets only the bar. The match Find shows isn't outlined as
+  other jumps' messages are (`ChatFinder.outlines`): the outline ran into the bar and said the same twice.
 - **The Mac's rail is in Labs, off by default** (Settings › General › Labs): in a long chat its marks run
   together into a dark smudge. Labs is where features being tried out go. The iPhone had a Go To sheet
   instead, taken out as one row too many: Find reaches the same places.

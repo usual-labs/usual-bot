@@ -16,7 +16,6 @@ import { TranscriptWindow, windowPage, windowPress, type WindowRows } from '@/mo
 import { watch } from '@/model/watch/watch'
 import { cn } from '@/lib/utils'
 import { foundAnnouncement } from '@/features/thread/announcements'
-import { FindMarkBar } from '@/features/thread/ChatFindBars'
 import { ChatRail } from '@/features/thread/ChatRail'
 import { useChatFinder } from '@/features/thread/chatFinder'
 import { useConversationScroll } from '@/features/thread/conversationScroll'
@@ -93,7 +92,8 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
     showDetails: isPhone ? onShowDetails : undefined
   })
   const scroller = useMemo(() => ({ get current() { return scroll.element } }), [scroll])
-  useFindMarks(useChatFinder(), scroller)
+  const finder = useChatFinder()
+  useFindMarks(finder, scroller)
   const [built] = useState(() => {
     const window = new TranscriptWindow()
     window.reset(items)
@@ -220,7 +220,7 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
 
   // MARK: Jumps
 
-  // The jump: its message in the middle, highlighted, said to screen readers, then let go.
+  // The jump: its message in the middle, outlined unless Find marks it, said to screen readers, then let go.
   const found = target !== null && items.some((item) => item.id === target)
   if (found && target !== null) built.go(target, items, counts)
   useEffect(() => {
@@ -229,7 +229,7 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
     opening.current = false
     scroll.follower.moved = true
     scroll.leaveEnd()
-    setHighlighted(target)
+    setHighlighted(finder?.outlines(target) === false ? null : target)
     rebuild()
     if (item) announce(foundAnnouncement(item))
     // After the row is built: letting go of the jump re-renders the conversation without it.
@@ -272,7 +272,6 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
             const lineAbove = newLine !== null && (row.kind === 'exchange' ? items.slice(row.exchange.start, row.exchange.end).some((item) => item.id === newLine) : id === newLine)
             return (
               <div key={row.id} data-row="" data-row-id={id ?? undefined} className={cn('relative flex flex-col gap-2 empty:hidden', id !== null && highlighted === id && 'found-row')}>
-                {row.kind === 'item' && <FindMarkBar item={row.id} />}
                 {lineAbove && <NewMessagesLine />}
                 <RowBoundary>{renderRow(row, dates)}</RowBoundary>
               </div>

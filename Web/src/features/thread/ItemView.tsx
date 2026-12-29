@@ -166,7 +166,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
     case 'background':
       return (
         <MessageRow item={item} text={content.result} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
-          <div className="flex w-full min-w-0 flex-col gap-1.5">
+          <div data-found-bubble="" className="flex w-full min-w-0 flex-col gap-1.5 rounded-lg">
             <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-secondary-ink">
               <GitBranch className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="line-clamp-2">Background task: {content.task}</span>
@@ -305,7 +305,7 @@ function RoutineLine({ item, name, output, readingKey }: { item: TranscriptItem;
     )
   return (
     <MessageRow item={item} text={output} author={label} isMine={false} readsAloud readingKey={readingKey}>
-      <div className="flex w-full min-w-0 flex-col gap-1.5">
+      <div data-found-bubble="" className="flex w-full min-w-0 flex-col gap-1.5 rounded-lg">
         <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-secondary-ink">
           <Clock className="size-3.5 shrink-0" aria-hidden="true" />
           <span className="line-clamp-2">{label}</span>

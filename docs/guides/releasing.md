@@ -34,7 +34,7 @@ takes six builds a day for the review that people outside the team wait for.
    keychain otherwise.
 
 What people read before they update comes from the pull requests' changelog entries. `--words="Faster chat list"` says it
-your way.
+your way. The Mac app's release on GitHub has every entry in full, and is where people look up what changed.
 
 **Only one app:** `node scripts/release.mjs iphone`, or `mac`.
 
@@ -90,8 +90,7 @@ Turn on two-factor sign-in for all three accounts: whoever gets into one can do 
 - **The plugin takes the same number, only when it changed,** tagged `plugin-v0.24.0`: each new plugin restarts
   everybody's Hermes. Each release's apps install exactly the plugin that was made with them.
 - **The first shared one is 0.24.0**, above the plugin's own 0.23.0.
-- **`main` never changes for a release.** In the code every version is `0.0.0`. To bring `CHANGELOG.md` up to date, run
-  `scripts/changelog.sh --file` in an ordinary pull request.
+- **`main` never changes for a release.** In the code every version is `0.0.0`.
 - **No releases off a branch.** Every version comes from `main`.
 
 ## One-time setup
