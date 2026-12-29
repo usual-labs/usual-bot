@@ -11,7 +11,7 @@ import { FakeGateway } from './fakeGateway'
 import { installGateway } from './network'
 
 /** The page that draws the computer: what the app told it, and a way to speak for it. */
-const mockPage = { told: [] as string[], says: (_message: object) => {} }
+const mockPage = { told: [] as string[], says: null as ((message: object) => void) | null }
 jest.mock('react-native-webview', () => ({
   WebView: function Page({ ref, onMessage }: ComponentProps<typeof PageView> & { ref?: Ref<unknown> }) {
     const { useImperativeHandle } = require('react')
@@ -28,6 +28,7 @@ beforeEach(async () => {
   await stopApp()
   for (const { id } of (await api.app()).gateways) await api.removeGateway(id)
   mockPage.told = []
+  mockPage.says = null
   gateway = new FakeGateway()
   gateway.hasScreens = true
   network = installGateway(gateway)
@@ -45,14 +46,15 @@ async function openScout() {
   await fireEvent.press(screen.getByText('Sign In'))
   await fireEvent.press(await screen.findByText('Scout'))
 }
-const says = (message: object) => act(async () => mockPage.says(message))
+const says = (message: object) => act(async () => mockPage.says!(message))
 
 it('takes over a Bot’s computer, and hands it back', async () => {
   await openScout()
   await fireEvent.press(await screen.findByLabelText('Scout’s Computer'))
   expect(await screen.findByText('Scout is in control')).toBeTruthy()
   await waitFor(() => expect(gateway.called('display.observe')).toHaveLength(1))
-  await act(async () => {})
+  // The page is on screen once the app knows where to reach the computer.
+  await waitFor(() => expect(mockPage.says).not.toBeNull())
   await says({ type: 'ready' })
   expect(mockPage.told).toEqual([expect.stringMatching(/^usual\.open\("ws:\/\/100\.101\.102\.103:9119\/api\/display\/ws\?display_ticket=watch", false\)/)])
   await says({ type: 'opened', ms: 1 })
