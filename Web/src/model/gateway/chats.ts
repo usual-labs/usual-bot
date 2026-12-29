@@ -1,6 +1,7 @@
 /** What each chat and room gets from its gateway's model, and keeping chats attached. */
 import { page } from '@/lib/page'
 import { gatewayCheckup } from '@/model/checkup/GatewayCheckup'
+import { waitingAsks } from '@/model/chat/botTalk'
 import type { ThreadContext } from '@/model/chat/ChatThread'
 import { profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -21,7 +22,10 @@ export function chatContext(model: GatewayModel, id: string): ThreadContext {
       return contact ? profileOf(contact) : id
     },
     wasRead: () => model.readSync.markRead(id),
-    openEnded: () => model.attachChats(true),
+    openEnded: () => {
+      model.attachChats(true)
+      if (id === model.visibleContactId) readBotDeliveries(model)
+    },
     earlyEvents: (session) => model.earlyEvents.take(session),
     sidebarChanged: () => model.sidebarChanged(),
     alert: (alert) => model.heard(alert, id),
@@ -47,6 +51,16 @@ export function roomContext(model: GatewayModel, id: string): RoomContext {
     alertWithdrawn: (alertId) => model.events.emit('alertWithdrawn', alertId),
     sent: () => model.events.emit('sent', id)
   }
+}
+
+/**
+ * Asks Hermes which messages to other Bots still wait for an answer, for the chat on screen while it shows
+ * one: when it comes on screen or has opened, and after each roster read (`ChatThread.loadBotDeliveries`).
+ */
+export function readBotDeliveries(model: GatewayModel) {
+  const thread = model.visibleContactId === null ? undefined : model.threads.get(model.visibleContactId)
+  if (!model.onlineLink || !thread) return
+  if (waitingAsks(thread.state.items).size > 0 || thread.botDeliveries?.length) void thread.loadBotDeliveries()
 }
 
 /**
