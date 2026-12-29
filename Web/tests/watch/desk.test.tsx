@@ -99,9 +99,8 @@ describe('the main window’s side', () => {
     expect(panel.bots.find(({ isRoom }) => isRoom)?.members).toEqual(app.active!.orderedContacts.find(({ kind }) => kind === 'room')!.memberIds)
     const glance = last('setGlance') as DesktopGlance
     expect(glance.online).toBe(true)
-    // The Simple view has words about a command, never set as code.
+    // What the command does, not the command.
     expect(glance.waiting.some(({ detail }) => detail === 'Runs a database migration on staging')).toBe(true)
-    expect(glance.waiting.some(({ isCommand }) => isCommand)).toBe(false)
     expect(glance.waiting.every((row) => row.path.startsWith('/g/'))).toBe(true)
   })
 
@@ -281,11 +280,11 @@ describe('the ⌥Space panel', () => {
 
   it('answers what waits on you there', async () => {
     const { app, host, click } = await openPanel()
-    const { length } = sidebarWaitingRows(app.active!, false)
+    const { length } = sidebarWaitingRows(app.active!)
     expect(host.querySelectorAll('section[aria-label="Waiting on you"] li')).toHaveLength(length)
     await click('Allow Once')
     await drawn(() => host.querySelectorAll('section[aria-label="Waiting on you"] li').length === length - 1, 'the row to go')
-    expect(sidebarWaitingRows(app.active!, false)).toHaveLength(length - 1)
+    expect(sidebarWaitingRows(app.active!)).toHaveLength(length - 1)
   })
 
   it('adds an area of the screen, shows it, and says why macOS is about to ask', async () => {
@@ -333,12 +332,12 @@ describe('what waits, answered from the menu bar', () => {
     const waiting = () => (last('setGlance') as DesktopGlance).waiting
     const approval = waiting().find((row) => row.action === 'approve')!
     expect(approval.detail).toBeTruthy()
-    const { length } = sidebarWaitingRows(app.active!, false)
+    const { length } = sidebarWaitingRows(app.active!)
     fire('answer', { id: approval.id, choice: 'deny' })
     await until(() => waiting().every((row) => row.id !== approval.id), 'the row to go')
-    expect(sidebarWaitingRows(app.active!, false)).toHaveLength(length - 1)
+    expect(sidebarWaitingRows(app.active!)).toHaveLength(length - 1)
     // Pressed again in a menu that was already open.
     fire('answer', { id: approval.id, choice: 'once' })
-    expect(sidebarWaitingRows(app.active!, false)).toHaveLength(length - 1)
+    expect(sidebarWaitingRows(app.active!)).toHaveLength(length - 1)
   })
 })

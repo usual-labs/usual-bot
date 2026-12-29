@@ -1,6 +1,9 @@
-/** Background commands as the bar above the message box and the sidebar read them, and Stop. */
+/** What a Bot left running, as the line under its name, the chat list and its profile say it, and Stop. */
 import { afterEach, describe, expect, it } from 'vitest'
-import { parseProcesses, processesSummary, processRunTime, processTail, sameProcesses } from '@/model/chat/backgroundProcess'
+import { parseProcesses, processRunTime, processTail, sameProcesses } from '@/model/chat/backgroundProcess'
+import { ThreadState } from '@/model/chat/threadState'
+import type { ChatThread } from '@/model/chat/ChatThread'
+import { backgroundWork, lastLine, processName, runningWork } from '@/model/chat/runningWork'
 import { previewText } from '@/features/sidebar/speech'
 import type { Contact } from '@/model/contact'
 import { workingLine } from '@/model/gateway/sidebar'
@@ -32,12 +35,27 @@ describe('background commands', () => {
     expect(sameProcesses(parseProcesses(rows, [], now), processes)).toBe(true)
   })
 
-  it('names one command, counts more, and says plainly that something runs', () => {
-    const one = { id: 'p', command: 'gh pr checks 214 --watch\n--interval 30', startedAt: 0, output: '' }
-    expect(processesSummary([])).toBeNull()
-    expect(processesSummary([one])).toBe('Running gh pr checks 214 --watch')
-    expect(processesSummary([{ ...one, command: '  ' }])).toBe('A command running in background')
-    expect(processesSummary([one, { ...one, id: 'q' }])).toBe('2 commands running in background')
+  it('calls a command by the script it runs, or by its first line', () => {
+    const named = (command: string) => processName({ command })
+    expect(named('cd ~/code/site && nohup bash scripts/deploy-check.sh --wait > /tmp/check.log 2>&1')).toBe('deploy-check.sh')
+    expect(named('./watch-boiler.sh --until-temp 21')).toBe('watch-boiler.sh')
+    expect(named('for i in 1 2; do\n  sh "/tmp/job a/job-a.sh"\ndone')).toBe('job-a.sh')
+    expect(named('cd "/my folder" && gh pr checks 214 --watch\n--interval 30')).toBe('gh pr checks 214 --watch')
+    expect(named('  ')).toBe('A command')
+    expect(lastLine({ output: 'one\ntwo\n\n' })).toBe('two')
+    expect(lastLine({ output: '' })).toBeNull()
+  })
+
+  it('counts helpers a reply left behind, but not those of a reply still running', () => {
+    const state = new ThreadState()
+    state.live.adoptHelpers([{ subagent_id: 'a', goal: 'Read', status: 'running', started_at: 60 }], 0)
+    const thread = { state, runningProcesses: [{ id: 'p', command: 'make', startedAt: 90_000, output: '' }] } as unknown as ChatThread
+    expect(backgroundWork(thread)).toMatchObject({ since: 60_000, helpers: [{ id: 'a' }], processes: [{ id: 'p' }] })
+    state.isRunning = true
+    expect(backgroundWork(thread)).toMatchObject({ since: 90_000, helpers: [] })
+    // The profile lists them all.
+    expect(runningWork(thread)).toMatchObject({ since: 60_000, helpers: [{ id: 'a' }] })
+    expect(runningWork({ state: new ThreadState(), runningProcesses: [] } as unknown as ChatThread)).toBeNull()
   })
 
   it('shows the last lines printed, and how long it has run', () => {
@@ -65,20 +83,21 @@ describe('background commands', () => {
     expect(params).toEqual({ session_id: 'local-chat', process_id: 'p1', profile: 'scout' })
     await until(() => thread.stoppingProcesses.size === 0, 'Stop to finish')
     expect(gateway.sent.filter((frame) => frame.method === 'process.kill')).toHaveLength(1)
-    const notices = thread.state.items.flatMap((item) => (item.content.kind === 'viewNotice' ? [item.content] : []))
-    expect(notices.some((notice) => notice.advanced.startsWith('Couldn’t stop sleep 600'))).toBe(true)
-    // The Simple view never shows a command.
-    expect(notices.some((notice) => notice.simple.startsWith('Couldn’t stop the background task: '))).toBe(true)
+    const notices = thread.state.items.flatMap((item) => (item.content.kind === 'notice' ? [item.content.text] : []))
+    // Never the command.
+    expect(notices.some((notice) => notice.startsWith('Couldn’t stop the background task: '))).toBe(true)
   })
 })
 
 describe('a Bot’s row while commands run', () => {
   const bot = (backgroundWork?: string): Contact => ({ id: 'forge', name: 'Forge', kind: 'agent', memberIds: [], unreadCount: 0, activity: 'working', isPinned: false, preview: 'Done.', backgroundWork })
 
-  it('names the command in the Advanced view and only says it works in the Simple one', () => {
+  it('only says that something runs, once the reply is over', () => {
     const running = parseProcesses([{ session_id: 'p1', command: 'gh pr checks 214', status: 'running' }], [])
-    expect(workingLine(0, running, false, true)).toBe('Running gh pr checks 214')
-    expect(workingLine(0, running, false, false)).toBe('Running in background')
+    expect(workingLine(0, running, false)).toBe('Running in background')
+    expect(workingLine(1, [], false)).toBe('Running in background')
+    expect(workingLine(1, running, true)).toBeNull()
+    expect(workingLine(0, [], false)).toBeNull()
     expect(previewText(bot('Running in background'))).toBe('Running in background')
     expect(previewText(bot())).toBe('Done.')
   })

@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { composerShown, composerState } from '@/features/composer/composerState'
-import { isBotDefault, modelGroups, promptCacheWords, shortModel, takesReasoning } from '@/features/composer/modelChoices'
+import { isBotDefault, modelGroups, shortModel, takesReasoning } from '@/features/composer/modelChoices'
 import { quoteOfMessage } from '@/features/composer/quotes'
 import { editingLabel, type RewindRequest, rewindConfirmLabel, rewindMessage, rewindTitle } from '@/features/composer/rewind'
 import { makeDemoGateway } from '@/demo'
@@ -164,7 +164,7 @@ describe('the model list', () => {
     expect(groups.map((group) => group.models)).toEqual([['x-ai/grok-5']])
   })
 
-  it('reads names, defaults, thinking and the prompt cache', () => {
+  it('reads names, defaults and thinking', () => {
     expect(shortModel('x-ai/grok-5')).toBe('Grok 5')
     expect(shortModel('nousresearch/Hermes-4-405B')).toBe('Hermes-4-405B')
     expect(isBotDefault({ model: 'claude-opus', provider: 'anthropic' }, 'claude-opus', 'anthropic')).toBe(true)
@@ -172,8 +172,5 @@ describe('the model list', () => {
     expect(isBotDefault(undefined, 'claude-opus', 'anthropic')).toBe(false)
     expect(takesReasoning(providers, { name: 'openai/gpt-6', provider: 'openrouter' })).toBe(false)
     expect(takesReasoning(providers, { name: 'unknown', provider: 'elsewhere' })).toBe(true)
-    expect(promptCacheWords(0, 1)).toBe('Prompt cache cold: the next message costs full price')
-    expect(promptCacheWords(30_000, 0)).toBe('Prompt cached for under a minute more')
-    expect(promptCacheWords(5 * 60_000, 0)).toBe('Prompt cached for 5 more min')
   })
 })

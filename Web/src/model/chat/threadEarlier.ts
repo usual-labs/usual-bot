@@ -16,7 +16,7 @@ import { watch } from '@/model/watch/watch'
 const pageRows = 300
 /** Rows asked for while getting to a place further back, the most Hermes sends in one go. */
 const seekRows = 500
-/** A page can be all tool calls, which the Simple view hides: enough said for a press to show something. */
+/** A page can be all tool calls, which the chat hides: enough said for a press to show something. */
 const enoughSaid = 12
 /** How far a message's time can be from the one looked for. */
 const slackMs = 5 * 60_000

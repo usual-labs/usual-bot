@@ -42,19 +42,18 @@ describe('The answer to a shortcut', () => {
       item(4, { kind: 'assistant', text: 'All green.' }),
       item(5, { kind: 'assistant', text: 'Nothing to do.' })
     ]
-    expect(answerTo('Status?', since, items, true, false)).toEqual({ kind: 'waiting' })
-    expect(answerTo('Status?', since, items, false, false)).toEqual({ kind: 'answered', text: 'All green.\n\nNothing to do.' })
+    expect(answerTo('Status?', since, items, true)).toEqual({ kind: 'waiting' })
+    expect(answerTo('Status?', since, items, false)).toEqual({ kind: 'answered', text: 'All green.\n\nNothing to do.' })
   })
 
   it('isn’t the one an earlier message with the same words got', () => {
     const items = [item(0, { kind: 'user', text: 'Status?' }, now - 3_600_000), item(1, { kind: 'assistant', text: 'Yesterday’s answer' }, now - 3_600_000)]
-    expect(answerTo('Status?', { lastId: 1, at: now }, items, false, false)).toEqual({ kind: 'waiting' })
+    expect(answerTo('Status?', { lastId: 1, at: now }, items, false)).toEqual({ kind: 'waiting' })
   })
 
   it('says why when there are no words', () => {
-    const items = [item(0, { kind: 'user', text: 'Deploy' }), item(1, { kind: 'viewNotice', simple: 'Stopped', advanced: 'Interrupted' })]
-    expect(answerTo('Deploy', { lastId: null, at: now }, items, false, false)).toEqual({ kind: 'none', notice: 'Stopped' })
-    expect(answerTo('Deploy', { lastId: null, at: now }, items, false, true)).toEqual({ kind: 'none', notice: 'Interrupted' })
+    const items = [item(0, { kind: 'user', text: 'Deploy' }), item(1, { kind: 'viewNotice', simple: 'Stopped' })]
+    expect(answerTo('Deploy', { lastId: null, at: now }, items, false)).toEqual({ kind: 'none', notice: 'Stopped' })
   })
 })
 
@@ -70,13 +69,13 @@ describe('A shortcut', () => {
 
   it('hands back the demo’s answer', async () => {
     const app = demo()
-    expect(await soon(askFromShortcut(app, { text: 'How’s it going?', chat: idle(app).id, gateway: null, advanced: false }, 25_000))).not.toBe('')
+    expect(await soon(askFromShortcut(app, { text: 'How’s it going?', chat: idle(app).id, gateway: null }, 25_000))).not.toBe('')
     app.stop()
   })
 
   it('says a slow answer will be in the chat', async () => {
     const app = demo()
-    await expect(soon(askFromShortcut(app, { text: 'How’s it going?', chat: idle(app).id, gateway: null, advanced: false }, 100))).rejects.toThrow('is still replying')
+    await expect(soon(askFromShortcut(app, { text: 'How’s it going?', chat: idle(app).id, gateway: null }, 100))).rejects.toThrow('is still replying')
     app.stop()
   })
 
@@ -87,7 +86,7 @@ describe('A shortcut', () => {
     await expect(send('Hi', 'gone', null)).rejects.toThrow(shortcutWords.noSuchChat)
     await expect(send('Hi', 'scout', 'demo-home')).rejects.toThrow('That’s on your other gateway, Home.')
     await expect(send('Hi', 'scout', 'gone')).rejects.toThrow(shortcutWords.otherGateway(null))
-    await expect(soon(askFromShortcut(app, { text: 'Hi', chat: 'room:launch', gateway: null, advanced: false }, 1_000))).rejects.toThrow('is a room')
+    await expect(soon(askFromShortcut(app, { text: 'Hi', chat: 'room:launch', gateway: null }, 1_000))).rejects.toThrow('is a room')
     expect(() => shortcutGateway({ active: null, signedIn: [] }, null)).toThrow(shortcutWords.signedOut)
     app.stop()
   })

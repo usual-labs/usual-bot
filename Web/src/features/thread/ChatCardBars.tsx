@@ -1,12 +1,10 @@
 /**
- * Two things that sit above a chat's message box. Registered with the composer when this module loads:
- * the computer card first of all (-10), the allowed line last (60).
+ * The computer card, first of what sits above a chat's message box. Registered with the composer when
+ * this module loads.
  */
-import { Monitor, ShieldCheck, X } from 'lucide-react'
+import { Monitor } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { type ComposerAccessoryProps, registerAboveComposer } from '@/features/composer/accessories'
-import { chatPreferences, useChatPreferences } from '@/features/settings/chatPreferences'
 import { useShell } from '@/features/shell/ShellContext'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useModel } from '@/model/observable'
@@ -115,49 +113,6 @@ function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
   )
 }
 
-/**
- * A line above the message box after “Allow in this chat”: what you allowed, so a wider allow isn't
- * forgotten once its card has gone. Clicking it opens What You've Allowed. There's no Turn off: Hermes
- * has no call to take a session approval back, so ✕ only hides the line, and that page can bring it back.
- */
-export function AllowedInChat({ commands, hide, open }: { commands: readonly string[]; hide: () => void; open: () => void }) {
-  const listed = new Intl.ListFormat(undefined, { type: 'conjunction' }).format(commands.map((command) => `“${command}”`))
-  return (
-    <div className="flex items-center gap-2 rounded-[18px] bg-floating py-1.5 pr-2 pl-3.5 shadow-float">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button type="button" onClick={open} className="flex min-w-0 flex-1 cursor-pointer items-baseline gap-2 rounded-md py-0.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <ShieldCheck className="size-3.5 shrink-0 translate-y-0.5 text-secondary-ink" aria-hidden="true" />
-            <span className="line-clamp-2 min-w-0 text-[12.5px] [overflow-wrap:anywhere] text-ink">Allowed in this chat: {listed} and commands like it</span>
-          </button>
-        </TooltipTrigger>
-        <TooltipContent>Shows what you’ve allowed. It lasts until the gateway restarts or the chat is summarised.</TooltipContent>
-      </Tooltip>
-      <button
-        type="button"
-        onClick={hide}
-        aria-label="Hide"
-        aria-description="Hides this. What you allowed stays allowed."
-        className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-ink outline-none hover:bg-ink/8 hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      >
-        <X className="size-3.5" aria-hidden="true" />
-      </button>
-    </div>
-  )
-}
-
-/** Simple shows no commands, so neither does this. */
-const showsAllowedLine = ({ thread }: ComposerAccessoryProps) => chatPreferences.advancedView && thread.allowedInChat.length > 0 && !thread.hidesAllowedLine
-
-function AllowedInChatBar(props: ComposerAccessoryProps) {
-  // Follows a change of view at once.
-  useChatPreferences()
-  const navigation = useShellNavigation()
-  const { thread } = props
-  if (!showsAllowedLine(props)) return null
-  return <AllowedInChat commands={thread.allowedInChat} hide={() => thread.hideAllowedInChat()} open={() => navigation.openProfile('allowed')} />
-}
-
 registerAboveComposer({
   id: 'computerAsk',
   order: -10,
@@ -165,4 +120,3 @@ registerAboveComposer({
   watch: (props) => <ComputerReadiness {...props} />,
   render: (props) => <ComputerAskCard {...props} />
 })
-registerAboveComposer({ id: 'allowed', order: 60, shows: showsAllowedLine, render: (props) => <AllowedInChatBar {...props} /> })

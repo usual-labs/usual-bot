@@ -2,7 +2,6 @@
 import * as Haptics from 'expo-haptics'
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { useDelayedNote } from '@/features/shell/LinkNotes'
 import { nameLineFor, useSecondsSince } from '@/features/shell/NameLine'
 import { useLoadedFinder } from '@/features/thread/chatFinder'
@@ -43,13 +42,12 @@ export function ChatTop({ gateway, contact, thread }: { gateway: GatewayModel; c
 /** Who it's with and what's going on; it opens the profile, or the room's details, and held down opens Find. */
 function ChatName({ gateway, contact, thread, room }: { gateway: GatewayModel; contact: Contact; thread: ChatThread | null; room: number }) {
   const theme = useTheme()
-  const { advancedView } = useChatPreferences()
   useModel(gateway)
   useModel(thread)
   const now = gateway.contact(contact.id) ?? contact
   const note = useDelayedNote(linkNote(gateway.linkState, thread?.isCatchingUp ?? false))
   const members = now.memberIds.flatMap((id) => gateway.contact(id) ?? [])
-  const line = nameLineFor({ contact: now, members: members.length, thread, note, advanced: advancedView, phone: true })
+  const line = nameLineFor({ contact: now, members: members.length, thread, note, phone: true })
   const isBot = now.kind === 'agent'
   const seconds = useSecondsSince(line?.kind === 'reply' || line?.kind === 'background' ? line.since : null)
   const finder = useLoadedFinder(now.id)

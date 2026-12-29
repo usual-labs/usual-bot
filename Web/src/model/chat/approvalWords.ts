@@ -1,12 +1,10 @@
 /**
- * Why an approval asks, in plain words, for the Simple view's card, its notification and Waiting on you. A
+ * Why an approval asks, in plain words, for its card, its notification and Waiting on you. A
  * command's `description` is Hermes's label for the pattern it matched (`approval/detection/patterns.py`,
  * such as "recursive delete" or "git force push (rewrites remote history)"): a label this knows reads as
  * what the command does, any other as Hermes wrote it, so a card never hides why it asks. A folder or site
  * request's line is already plain.
  */
-import { shortCommand } from '@/model/chat/prompts'
-
 export type ApprovalKind = 'command' | 'folder' | 'site'
 
 export interface ApprovalForWords {
@@ -33,8 +31,8 @@ export function plainDescription(approval: ApprovalForWords): string {
   return plainWords(approval.description) ?? approval.description.slice(0, 1).toUpperCase() + approval.description.slice(1)
 }
 
-/** What it asks, in the Simple view's notification: no command or path. */
-export function plainAsk(approval: ApprovalForWords): string {
+/** What it asks, in a notification: no command or path. */
+function plainAsk(approval: ApprovalForWords): string {
   switch (approval.kind ?? 'command') {
     case 'folder':
       return 'Wants to open a folder'
@@ -45,9 +43,8 @@ export function plainAsk(approval: ApprovalForWords): string {
   }
 }
 
-/** A chat's notification for it: the command in the Advanced view, only what kind of request in the Simple one. */
-export function waitingAsk(approval: ApprovalForWords, advanced: boolean, by?: string): string {
-  if (advanced) return by ? `${by} wants to run “${shortCommand(approval)}”` : `Wants to run “${shortCommand(approval)}”`
+/** A chat's notification for it. `by`: the Bot asking, in a room. */
+export function waitingAsk(approval: ApprovalForWords, by?: string): string {
   if (!by) return plainAsk(approval)
   switch (approval.kind ?? 'command') {
     case 'folder':
@@ -57,11 +54,6 @@ export function waitingAsk(approval: ApprovalForWords, advanced: boolean, by?: s
     default:
       return `${by} wants to run a command`
   }
-}
-
-/** Under the request in Waiting on you: the command in the Advanced view, what it does in the Simple one. */
-export function waitingDetail(approval: ApprovalForWords, advanced: boolean): string {
-  return advanced ? shortCommand(approval) : plainDescription(approval)
 }
 
 /** The first rule whose words are in `label`, so the narrower ones come first: "SQL DELETE" is a database's, not files'. */

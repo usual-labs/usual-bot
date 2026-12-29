@@ -5,7 +5,7 @@ import { at, field, int, nonBlank, str, uuid } from '@/gateway/json'
 import type { Link } from '@/gateway/link'
 import { parseBotDeliveries, waitingAsks } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
-import { modelLevels, type ModelSwitch, nearestLevel, parseChatModelProvider, parseChatUsage, parseReasoning, type ReasoningLevel, reportedPromptCache, shownReasoning, tokens } from '@/model/chat/chatModel'
+import { modelLevels, type ModelSwitch, nearestLevel, parseChatModelProvider, parseChatUsage, parseReasoning, type ReasoningLevel, shownReasoning, tokens } from '@/model/chat/chatModel'
 import { goalCommands, controlsGoal, goalWhileReplying, sameGoal } from '@/model/chat/goal'
 import { hiddenKind } from '@/model/chat/gatewayTurn'
 import { queuedMessage, widgetPrefix, wordsAfter } from '@/model/chat/queuedMessage'
@@ -281,14 +281,7 @@ export class ThreadCommands {
     // Hermes knows the context only once it has built the chat's agent again, after a restart or a
     // while away, which waits for the next message: until then, the figure known stays.
     if (usage.context || !this.usage?.context) this.usage = usage
-    this.notePromptCache({ usage: result })
     this.update()
-  }
-
-  /** A report that leaves the field out keeps what's known. */
-  notePromptCache(this: ChatThread, payload: unknown) {
-    const cache = reportedPromptCache(payload)
-    if (cache) this.promptCache = cache
   }
 
   /** Summarises the older part of the conversation so the Bot has room again. The transcript here stays as it is; a notice says what changed. */

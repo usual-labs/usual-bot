@@ -1,16 +1,9 @@
-// @vitest-environment jsdom
-/**
- * A chat's and a room's request alerts follow the view: the command in the
- * Advanced view, only what kind of request in the Simple one, as Waiting on you does.
- */
-import { afterEach, describe, expect, it } from 'vitest'
-import { chatPreferences } from '@/features/settings/chatPreferences'
+/** A chat's and a room's request alerts say what kind of request it is, never the command. */
+import { describe, expect, it } from 'vitest'
 import type { AgentAlert } from '@/model/chat/cachedThread'
 import { ChatThread } from '@/model/chat/ChatThread'
 import type { ApprovalPrompt } from '@/model/chat/prompts'
 import { waitingRequests } from '@/model/rooms/roomStatus'
-
-afterEach(() => window.localStorage.clear())
 
 const command: ApprovalPrompt = { id: 'p1', sessionId: 's1', command: 'rm -rf build', description: 'recursive delete', choices: ['once', 'deny'], kind: 'command' }
 const folder: ApprovalPrompt = { id: 'p2', sessionId: 's1', command: '/Users/me/Projects', description: 'Reads your projects', choices: ['once', 'deny'], kind: 'folder' }
@@ -48,13 +41,7 @@ const roomAsks = (approvals: ApprovalPrompt[]) =>
   ).map((request) => request.text)
 
 describe('an approval’s alert', () => {
-  it('names the command in the Advanced view', () => {
-    chatPreferences.set('advancedView', true)
-    expect(asked([command])).toEqual(['Wants to run “rm -rf build”'])
-    expect(roomAsks([command])).toEqual(['Forge wants to run “rm -rf build”'])
-  })
-
-  it('says only what kind of request in the Simple view', () => {
+  it('says only what kind of request it is', () => {
     expect(asked([command, folder])).toEqual(['Wants to run a command', 'Wants to open a folder'])
     expect(roomAsks([command, folder])).toEqual(['Forge wants to run a command', 'Forge wants to open a folder'])
   })

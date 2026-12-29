@@ -47,7 +47,7 @@ export function useBotActions(gateway: GatewayModel, contact: Contact): BotActio
     { ...still, id: 'computer', title: 'Computer', name: `${contact.name}’s Computer`, icon: Monitor, tip: 'Computer', working: computer.working ? `${contact.name} is using its computer` : null, run: computer.press },
     { ...still, id: 'browser', title: 'Browser', name: `${contact.name}’s Browser`, icon: Globe, tip: 'Browser', working: browser.working ? `${contact.name} is browsing` : null, run: browser.press }
   ]
-  // The drawer along the bottom of the chat, which the Advanced view has.
+  // The drawer along the bottom of the chat, for those who turned it on.
   if (terminal && !shell.isPhone) {
     const shown = shell.terminalShown
     actions.push({

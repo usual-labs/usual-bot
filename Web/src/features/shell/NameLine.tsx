@@ -5,16 +5,15 @@ import { FirstThatFits } from '@/components/FirstThatFits'
 import { type LinkNote, linkNoteText } from '@/gateway/linkStatus'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { chooseNameLine, idleWords, markOf, type NameLine, nameLineOptions, replyWords, spokenNameLine, type StatusMark, untilNextMinute } from '@/model/chat/nameLine'
+import { backgroundWork } from '@/model/chat/runningWork'
 import type { Contact } from '@/model/contact'
 
 /** The line for a chat or room now. `thread` is a Bot's; a room's line never says a Bot is replying. */
-export function nameLineFor({ contact, members, thread, note, advanced, phone }: { contact: Contact; members: number; thread: ChatThread | null; note: LinkNote | null; advanced: boolean; phone: boolean }): NameLine | null {
-  const processes = thread?.runningProcesses ?? []
+export function nameLineFor({ contact, members, thread, note, phone }: { contact: Contact; members: number; thread: ChatThread | null; note: LinkNote | null; phone: boolean }): NameLine | null {
   return chooseNameLine({
     link: note,
     reply: thread?.state.isRunning ? replyWords(thread.state) : null,
-    workingSince: processes.length === 0 ? null : Math.min(...processes.map((process) => process.startedAt)),
-    advanced,
+    work: thread && backgroundWork(thread),
     idle: idleWords(contact.kind, members, phone)
   })
 }

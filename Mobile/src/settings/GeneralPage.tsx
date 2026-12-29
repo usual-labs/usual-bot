@@ -19,7 +19,6 @@ import { Foot, Group, Note, PageScroll, Picker, Row, Toggle } from '../kit/rows'
 import { appearance, type Look, setAppearance } from '../phone/appearance'
 import { diagnosticsPage } from './DiagnosticsPage'
 import { storagePage } from './StoragePage'
-import { viewRows } from './viewChoice'
 
 export function GeneralPage() {
   const gateway = useActiveGateway()
@@ -33,7 +32,6 @@ export function GeneralPage() {
   }
   return (
     <PageScroll>
-      <Group title="View">{viewRows()}</Group>
       <Group title="Appearance">
         <Picker
           label="Theme"

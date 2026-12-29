@@ -3,7 +3,6 @@
 A tour of what Usual Bot does, in the order you'll meet it. Everything works the same on Mac and
 iPhone unless a section says otherwise.
 
-- [Simple and Advanced](#simple-and-advanced)
 - [Contacts and the sidebar](#contacts-and-the-sidebar)
 - [Making and changing Bots](#making-and-changing-bots)
 - [Chatting with a Bot](#chatting-with-a-bot)
@@ -28,29 +27,6 @@ iPhone unless a section says otherwise.
 - [Settings](#settings)
 - [Reporting a problem](#reporting-a-problem)
 - [Keyboard shortcuts](#keyboard-shortcuts)
-
-## Simple and Advanced
-
-Usual Bot has two views. **Simple**, the one it starts with, shows what your Bots say and what they
-need from you. **Advanced** also shows how they work: each tool step and how long a reply took, the
-commands a Bot runs or asks to run, branches, the terminal on the Mac, token counts, and the kinds of
-tokens in Usage. You pick one when you first sign in, and can change it in **Settings › General ›
-View**. Bots work the same either way.
-
-In the Simple view:
-
-- A Bot asking to run a command says what the command does, such as "Deletes files", with **Show
-  Command** for the command itself. It offers **Don't Allow** and **Allow Once**; **More** has
-  **Allow in This Chat** and **Always Allow**, each saying what it covers.
-- Something a Bot left running says "Running in background" under the chat's name, and after a
-  minute for how long, such as "Running in background · 4m".
-  Tap the name: the Bot's profile starts with **Running**, how long, and **Stop**, which stops all
-  of it. The Bot's row in the chat list says "Running in background" between replies. If one fails
-  and the Bot says nothing about it, the chat says "A background task failed".
-- A Bot's profile keeps **Skills**, **Allowed** and **Machine** under **Advanced**, and calls the
-  context **Chat memory**: how full the chat is, with **Make Room** once it's nearly full.
-- Waiting on you says what a command does instead of showing it.
-- Usage leads with what you spent, with one bar a day.
 
 ## Contacts and the sidebar
 
@@ -329,23 +305,21 @@ box if you close the editor. Send in the editor sends as the box does, and queue
 runs. Past eight lines the box scrolls, with a thin indicator so you can see where you are.
 
 A reply shows whole once the Bot has written it, with "Typing" under the Bot's name meanwhile, and has
-Markdown, code blocks you can copy, tables, diagrams and maths (below). In the Advanced view, while
-the Bot uses tools, one line such as "Forge edited a file and ran a command" sums them up; click it
-to see each step. The Simple view leaves out those lines, to-do lists, helpers and the approvals you
-answered: messages, Bots talking to each other and routines' results stay. While a Bot works, the line under its name at the top of
-the chat says **Working**, and **Typing** once its reply is coming in; at rest it says **Online**.
-The Advanced view's lines say what each step was.
+Markdown, code blocks you can copy, tables, diagrams and maths (below). The chat
+holds messages, Bots talking to each other and routines' results; the steps a Bot takes on the way
+stay out of it. While a Bot works, the line under its name at the top of the chat says **Working**,
+and **Typing** once its reply is coming in; at rest it says **Online**.
 
 Once a reply has run a minute, that line also says for how long, in whole minutes, such as
 "Working · 2m" or "Working · 1h 5m". In a room, each
-Bot's "is replying…" line says the same, where the gateway says when its turn began. When the reply
-is done, a quiet line under it says how many steps (tool calls) it took and how long, such as
-"6 steps · 46s". Click it to see each step with its own time, and each stretch of thinking. Replies
-that took under 5 seconds don't get one. Finished times come from what this device saw the reply do,
-so a reply that was already running when you opened the chat, or that ran while Usual Bot was away
-from the gateway, has none; its working line still says how long it has been going. The times are
-kept with the chat on this device; your other devices only have the ones they saw. Only the Advanced
-view shows these lines.
+Bot's "is replying…" line says the same, where the gateway says when its turn began. When a reply
+that did some work took half a minute or more, a quiet line under it says how long, such as
+"Worked for 2m 10s". Click it to see what the Bot did, by kind, such as "Read 3 files" or
+"Ran 6 commands · 1 failed", and click one of those for each step. A reply nobody asked for just then, because
+something the Bot left running had finished, says "After a background task". The times come from what
+this device saw the reply do, so a reply that was already running when you opened the chat, or that
+ran while Usual Bot was away from the gateway, has none; its working line still says how long it has
+been going. They're kept with the chat on this device; your other devices only have the ones they saw.
 
 A date such as "Yesterday 12:27 PM" sits above the first message and again after a new day starts
 or an hour passes; older messages show their date, such as "Fri, Dec 18, 6:51 PM". Hover a message
@@ -359,8 +333,8 @@ The goal, the queue, background work and notices sit in bars above the message b
 share one strip: the most important bar shows, and **+N** beside it shows the rest. Each keeps its
 own buttons and ✕. First comes something waiting on you (the Bot asking you to its computer, an
 answered side question), then the connection note, running work (the queue, `/bg`
-tasks, the goal, and in the Advanced view background commands) and last the notices (a plan limit, what you allowed in this
-chat). The Mac shows them stacked. Opening a fold near the bottom of a chat scrolls it into sight.
+tasks, the goal, and on iPhone what the Bot left running) and last the notices, such as a plan
+limit. The Mac shows them stacked. Opening a fold near the bottom of a chat scrolls it into sight.
 
 A plan limit's notice says when the subscription a chat runs on is at 90% of a limit or past it.
 In a chat it has **Switch Model**, and a click or tap on its words does the same: both open the
@@ -491,23 +465,16 @@ sending also puts the keyboard away, and so does a tap anywhere in the chat; tap
   WebM) can still be shared.
 - **While the Bot works.** It says **Working**, or **Typing** once its reply is coming in, and after a
   minute for how long, such as "Working · 2m". That's the line under the Bot's name at the top of the
-  chat, on the Mac and iPhone. Where iPhone's bar is short of room, the time goes first. In the
-  Advanced view, if it keeps a to-do list or hands work to helpers, a line such as "2 of 5 done" or "2
-  helpers working" shows that; click it to see each one. A helper left working in the background stays
-  listed after the reply until it finishes, and the Bot's row in the list says how many helpers are
-  working.
-- **Watch, steer or stop a helper.** Each working helper shows what it was asked, how long it has
-  run, the model it runs on and its latest step. Click it to see what it has written lately, tell
-  it something ("only look at the last hour"), or **Stop** it: the other helpers and the reply go
-  on. It reads your message once its current step is done. Helpers a reply left finished stay in
-  its line, each with how it ended and how long it took. A gateway on an older Hermes shows the
-  helpers without these controls, and rooms don't show members' helpers.
-- **See the branches a chat works in.** In the Advanced view, when a Bot and its helpers work in
-  separate git checkouts, "2 branches" shows above the message box (Hermes 1.0 and later). Click it for each
-  branch, its repo and who works there: the chat itself or a helper, by what it was asked.
-  **Copy Branch Name** (**Copy Name** on iPhone) copies it, to check it out elsewhere. The folders are
-  on the Hermes machine, so they can't be opened here. A detached checkout says "Detached". Rooms
-  don't show branches.
+  chat, on the Mac and iPhone. Where iPhone's bar is short of room, the time goes first.
+- **What still runs.** A command or a helper a Bot left running says "Running in background" under the
+  chat's name, and after a minute for how long, such as "Running in background · 4m". The Bot's row in
+  the chat list says so too, between replies. Tap the name: the Bot's profile starts with **Running**,
+  with **Stop** or **Stop All**. Click it to see each command and helper, with its own **Stop**, and
+  click one of those for what it wrote last. You can tell a helper something there ("only look at the
+  last hour"): it reads your message once its current step is done. While a reply runs, the helpers it
+  uses are listed there as well. On iPhone a bar above the message box has **Stop** too. A gateway on
+  an older Hermes shows helpers without these controls, and rooms don't show members' helpers. If a
+  command fails and the Bot says nothing about it, the chat says "A background task failed".
 - **Stop and steer.** While a reply runs, the send button becomes Stop, and ⌘. stops it even once
   you've started typing (on the Mac it's also View › Stop Reply). On the Mac, Stop stays in the
   box's corner while you type, with the mic, Queue and Send beside it. Or just send another
@@ -747,7 +714,7 @@ back to that Bot, so it writes to it rather than to you.
 ## Approvals and questions
 
 When a Bot wants to do something that needs your OK, such as running a command, a card appears
-in the chat with what it wants to run and why:
+in the chat that says what it would do, such as "Deletes files":
 
 | Button | What it does |
 | --- | --- |
@@ -756,11 +723,8 @@ in the chat with what it wants to run and why:
 | **Always Allow** | Adds it to the Bot's permanent allow list. |
 | **Don't Allow** | Skips it; the Bot is told and carries on. |
 
-Allow Once is filled in, as the choice to make when in doubt. Don't Allow sits beside it. In the
-Advanced view the card shows the command, and the wider allows sit apart, with what they cover under
-the buttons; on the Mac pointing at Allow Once or Don't Allow says what it does. The Simple view says
-what the command does instead, keeps the command behind **Show Command**, and puts the wider allows in
-**More** (see [Simple and Advanced](#simple-and-advanced)).
+**Show Command** on the card shows the command itself. Allow Once is filled in, as the choice to make
+when in doubt, with Don't Allow beside it. **More** has the two wider allows, each saying what it covers.
 
 On the Mac, while a card waits and the message box is empty, **Return** or **1** allows once and
 **2** denies. The wider allows have no key, so a slip never allows more than this once. The buttons
@@ -768,22 +732,18 @@ show their keys, and the message box says **Answer the card above** while a card
 too). With anything typed in the box, or while you're composing text with an input method, Return
 and the numbers go to your message as usual. When several cards wait, the keys answer the oldest.
 
-After **Allow in This Chat**, a line above the message box says what you allowed (Advanced view), such as
-**Allowed in this chat: “docker system df” and commands like it**. Click or tap it for **What
-You've Allowed**, which is also in the chat's **…** menu on iPhone, under **View › What You've
+**What You've Allowed** is in the chat's **…** menu on iPhone, under **View › What You've
 Allowed** on the Mac, and on the Bot's profile as **Allowed**. It lists:
 
 - **In This Chat:** what you allowed for this chat. Hermes keeps these until the chat is summarised
-  or the gateway restarts, and can't take one back sooner, so there's no **Remove**. **✕** on the line
-  only hides it; **Show Above the Message Box** brings it back. The list is gone after Usual Bot
-  quits, though Hermes may still allow those commands until then.
+  or the gateway restarts, and can't take one back sooner, so there's no **Remove**. The
+  list is gone after Usual Bot quits, though Hermes may still allow those commands until then.
 - **Always Allowed:** the Bot's Always Allow rules, which hold in every chat, room and routine, each
   with what it covers. **Remove** asks first, then takes the rule out of the Bot's settings on the
   gateway, so the Bot asks again. Removing never allows anything new. If the gateway can't show
   them, they're in `command_allowlist` in the Bot's `config.yaml`.
 
-Answered cards don't stay in the chat. In the Advanced view each turn's answers fold into one quiet line, such as
-**Allowed 2 commands · Denied 1**, which opens to show each command and what you chose.
+Answered cards don't stay in the chat.
 
 In a sandbox, a Bot can also ask to read or change a folder, or to reach a site. There **Allow
 Once** lasts until the sandbox is switched off. To tell the Bot why you denied something, write to
@@ -889,13 +849,11 @@ Bot's name above the chat):
   menu, with **Make Default for <Bot>** under the levels. On Hermes 1.0 a model can list the
   levels it takes, and only those are offered. A level saved earlier that the model doesn't take
   shows as the one Hermes sends instead: the nearest lower level, or the lowest if none is lower.
-- **Context** shows how full the conversation's context window is, with the chat's totals. After
+- **Chat memory** shows how full the chat is: a Bot can take in only so much of it at once. After
   the gateway restarts, Hermes doesn't know it again until the Bot's next reply, so it shows the
-  last figure this device saw. The Simple view calls it **Chat memory** and says only how full it
-  is, with **Make Room** (Compress) once it's nearly full.
-  **Compress** summarises older messages to free space; it stands out once the context is 70%
-  full, and waits while the Bot is replying. A note in the chat says what it did. On iPhone, tap
-  **Context** to see the numbers and **Compress Chat**.
+  last figure this device saw. **Make Room** sums up older messages to free space, and waits while the
+  Bot is replying; you still see the messages, and a note in the chat says what it did. On the Mac it
+  shows once the chat is 70% full. On iPhone, tap **Chat memory** for it.
 
 ## Dictation and voice calls
 
@@ -1143,8 +1101,8 @@ browser's sign-ins, so say yes only to a Bot you trust with them. To turn it off
 
 ## A Bot's terminal (Mac)
 
-In the Advanced view, every Bot's profile on the Mac has a **Terminal** button (a terminal window)
-beside **Browser** and **Computer**, with a green dot while the Bot is running a command. It and ⌘J
+Turn on **Show the terminal** in Settings › General, and every Bot's profile on the Mac has a
+**Terminal** button (a terminal window) beside **Browser** and **Computer**, with a green dot while the Bot is running a command. It and ⌘J
 (**View › Show Terminal**) open a drawer along the bottom of the chat, under the message box, so
 you can keep chatting. ⌘J, the button or **Hide** puts it away. Drag its top edge to make it
 taller. It stays open as you move between Bots, and remembers its height and tab.
@@ -1418,7 +1376,7 @@ Usual Bot keeps running in the menu bar after you close its window. Quick Messag
 there even if you disable its shortcut. Quit Usual Bot from the menu bar item.
 
 While anything waits on you, the menu bar item shows how many, and its menu lists them at the top. An
-approval opens to its command (in the Simple view, what it does), **Allow Once** and **Don't Allow**;
+approval opens to what it would do, **Allow Once** and **Don't Allow**;
 a room's reply that stopped, to **Try Again**; each can open its chat, and the rest open it when you
 choose them. Offline, only opening works.
 
@@ -1575,14 +1533,15 @@ Privacy, Gateway, Usage and Plugins. On iPhone the gear sits at the top of the l
 the connection, and Settings opens with your gateways at the top, then Usage, General, Notifications,
 Voice and Privacy, and About Usual Bot at the end. Preferences stay on this device.
 
-- **General:** choose the **Simple** or **Advanced** view, and a light or dark **Theme**, or follow the
+- **General:** choose a light or dark **Theme**, or follow the
   system. On iPhone, change chat text size; Usual Bot also follows the text size in the system's
   Display & Brightness or Accessibility settings, with chat text size on top of it. On the Mac,
   **Zoom** makes everything in the window bigger or smaller, from 67% to 200%; **View › Zoom In**
   (⌘+), **Zoom Out** (⌘−) and **Actual Size** (⌘0) do the same. **Show routine results in full** and
   **Show posts from X** change what chats show. **Hidden Bots** lists the Bots you've hidden, with
   **Show** to put each back in the sidebar. On the Mac, choose Return or ⌘Return to send messages, and
-  whether to launch at login. **Labs** (Mac) holds features being tried out, each off until you turn
+  whether to launch at login, and turn on **Show the terminal** for a shell under each Bot's chat (see
+  [A Bot's terminal](#a-bots-terminal-mac)). **Labs** (Mac) holds features being tried out, each off until you turn
   it on. For now it's **Show an outline beside long chats**.
 - **Storage (iPhone):** in General, **Files and Pictures** shows how much space the files kept on this
   iPhone take, with **Clear**, and what diagnostics take.
@@ -1667,12 +1626,10 @@ Voice and Privacy, and About Usual Bot at the end. Preferences stay on this devi
   reaches Hermes on your tailnet with the Tailscale app off, **Connect Again** and **Sign Out of
   Tailscale**.
 - **Gateway:** see [Settings › Gateway](#settings--gateway) below.
-- **Usage:** see where your Bots' tokens went over the last 7, 30 or 90 days: a chart per day,
-  the total, the cost when Hermes knows it, and the share each Bot used. In the Advanced view, **Where
-  the tokens went** splits them into what the model wrote, what was
-  sent to it new, and what was sent again (the chat so far and the Bot's instructions, resent with
-  every step, which providers charge less for), then the background work Hermes does beside your
-  chats, such as shortening long chats or naming them. Choose a Bot for its own numbers. A Bot's
+- **Usage:** see what your Bots spent over the last 7, 30 or 90 days, or how many tokens they used when
+  Hermes doesn't know the cost: a bar a day, for which days were busy, and the share each Bot used. The
+  total includes the background work Hermes does beside your chats, such as shortening long chats or
+  naming them; the days don't. Choose a Bot for its own numbers. A Bot's
   usage includes its routines and any other apps it talks in; room replies count toward the Bot that
   wrote them. Hermes files a conversation under the day it began, so a long chat's tokens show on
   its first day, and one that began before the period isn't counted. Costs are Hermes's estimate

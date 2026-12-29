@@ -15,7 +15,7 @@ const settleMs = 800
 /** It says what a Bot waits for, as a notification would, and holds no words of a chat. */
 export function glanceOf(gateway: GatewayModel): Glance {
   const contacts = gateway.orderedContacts
-  const rows = waitingRows(gateway, contacts, false)
+  const rows = waitingRows(gateway, contacts)
   const chat = (contact: Contact, status: string, count: number): GlanceChat => ({ id: contact.id, name: contact.name, tint: tintHex(contact), isRoom: contact.kind === 'room', status, count })
   return {
     isSignedIn: true,

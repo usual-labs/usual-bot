@@ -21,7 +21,7 @@ import type { Attachment } from '@/model/chat/attachment'
 import type { BackgroundProcess } from '@/model/chat/backgroundProcess'
 import type { BotDelivery } from '@/model/chat/botTalk'
 import { type CachedThread, cachedItemLimit } from '@/model/chat/cachedThread'
-import type { ChatModel, ChatModelProvider, ChatUsage, PromptCache } from '@/model/chat/chatModel'
+import type { ChatModel, ChatModelProvider, ChatUsage } from '@/model/chat/chatModel'
 import type { ConnectionCard } from '@/model/chat/connectionRequest'
 import type { Goal } from '@/model/chat/goal'
 import type { ApprovalPrompt, ClarifyPrompt, SecretPrompt, VaultPrompt } from '@/model/chat/prompts'
@@ -30,7 +30,6 @@ import { type NewLine, NewLineKeeper, type ReadableItem, type ReturnPoint } from
 import { emptySummary, sameSummary, type SidebarSummary } from '@/model/chat/sidebarSummary'
 import type { SlashCommand } from '@/model/chat/slashCommand'
 import { summarizeState } from '@/model/chat/summary'
-import { type ChatBranch, ThreadBranches } from '@/model/chat/threadBranches'
 import { ThreadCommands } from '@/model/chat/threadCommands'
 import { ThreadComputer } from '@/model/chat/threadComputer'
 import { ThreadConnections } from '@/model/chat/threadConnections'
@@ -73,7 +72,6 @@ export interface ChatThread
     ThreadEdit,
     ThreadGoal,
     ThreadSideWork,
-    ThreadBranches,
     ThreadCommands,
     ThreadPrompts,
     ThreadConnections,
@@ -123,8 +121,6 @@ export class ChatThread extends Observable {
    * can't see, so this is what you chose, not what's in force. Not cached.
    */
   allowedInChat: string[] = []
-  /** ✕ on the line above the message box hid it. The list stays in What You've Allowed. */
-  hidesAllowedLine = false
   /** When the failed turn tries again by itself (ms), while it waits for a limit to lift (`threadFailures.ts`). */
   retryAt: number | null = null
   /** Hermes answers `subagent.list`, so helpers can be stopped and told things (`threadHelpers.ts`). */
@@ -168,8 +164,6 @@ export class ChatThread extends Observable {
   backgroundTasks: BackgroundTask[] = []
   /** How full the context is and the tokens used; from `loadUsage()` and every reply. */
   usage: ChatUsage | null = null
-  /** How long the provider keeps this chat's prompt cached, as Hermes last said. */
-  promptCache: PromptCache | null = null
   /** This Bot's messages to other Bots that Hermes says are still unanswered; `null` until it has said (`loadBotDeliveries()`). */
   botDeliveries: BotDelivery[] | null = null
   /** The messages to other Bots this chat had sent when `botDeliveries` was asked for. */
@@ -197,8 +191,6 @@ export class ChatThread extends Observable {
   runningProcesses: BackgroundProcess[] = []
   /** Background processes Stop was asked for and `process.kill` hasn't answered yet, by ID. */
   stoppingProcesses = new Set<string>()
-  /** The git checkouts this chat and its helpers work in (Hermes 1.0's `session.worktrees`). */
-  branches: ChatBranch[] = []
   /** Goes up each time a turn ends, when an inline widget reads its page again: its Bot may have rewritten it. */
   turnsEnded = 0
   /** When this chat started loading with nothing to show, while it still is (ms). */
@@ -222,9 +214,6 @@ export class ChatThread extends Observable {
   /** @internal The outbox is on its way out, one message after another. */ isSendingOutbox = false
   /** @internal The demo: this chat is reconnecting, and comes back a few seconds after you look at it or write to it. */ demoComesBack = false
   /** @internal The outbox as `context.outboxChanged` last heard it. */ toldOutbox = '[]'
-  /** @internal */ branchTimer: ReturnType<typeof setTimeout> | null = null
-  /** @internal */ branchGeneration = 0
-  /** @internal The gateway refused `session.worktrees` since this chat last attached. */ branchesUnsupported = false
   /** @internal */ announcedRequests = new Set<string>()
   /** @internal Background tasks' answers, kept apart: the gateway's copy of the chat lacks them. Newest last. */ backgroundResults: BackgroundResult[] = []
   /** @internal The newest event seen from the live session, and the numbering it belongs to. */ lastSeq = 0
@@ -458,12 +447,6 @@ export class ChatThread extends Observable {
     this.update()
   }
 
-  /** A notice whose words name a command or a helper's task in the Advanced view only. */
-  viewNotice(simple: string, advanced: string) {
-    this.state.addViewNotice(simple, advanced)
-    this.update()
-  }
-
   /** A notice in the transcript, and the views told. */
   notice(text: string) {
     this.state.addNotice(text)
@@ -500,7 +483,6 @@ applyMixins(ChatThread, [
   ThreadEdit,
   ThreadGoal,
   ThreadSideWork,
-  ThreadBranches,
   ThreadCommands,
   ThreadPrompts,
   ThreadConnections,

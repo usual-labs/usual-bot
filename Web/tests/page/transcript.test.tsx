@@ -17,7 +17,7 @@ function page(items: TranscriptItem[], over: { newLine?: number | null; target?:
     <Transcript
       items={items}
       load={1}
-      rows={(start, until) => transcriptRows(items, items.length, start, [], true, new Set(), until)}
+      rows={(start, until) => transcriptRows(items, items.length, start, [], new Set(), until)}
       renderRow={(row) => (row.kind === 'item' ? <p data-testid="message">{row.id}</p> : <p>{row.kind}</p>)}
       datedItems={items}
       newLine={over.newLine ?? null}

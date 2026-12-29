@@ -1,15 +1,13 @@
-/** The context in each view. */
+/** How full a chat is, in words. */
 import { describe, expect, it } from 'vitest'
-import { compressFooter, contextRowValue, contextTitle, isFilling } from '@/features/profile/ContextPage'
+import { compressFooter, contextRowValue, isFilling } from '@/features/profile/ContextPage'
 
 const context = (percent: number, estimated = false) => ({ used: percent * 2000, max: 200_000, percent, estimated })
 
 describe('the chat’s memory', () => {
-  it('is Chat memory in Simple, as how full it is, and Context with what it uses in Advanced', () => {
-    expect(contextTitle(false)).toBe('Chat memory')
-    expect(contextTitle(true)).toBe('Context')
-    expect(contextRowValue(context(38), false)).toBe('38% full')
-    expect(contextRowValue(context(38, true), true)).toBe('~38% used')
+  it('says how full it is', () => {
+    expect(contextRowValue(context(38))).toBe('38% full')
+    expect(contextRowValue(context(38, true))).toBe('~38% full')
   })
 
   it('is nearly full from 70%', () => {
@@ -17,11 +15,10 @@ describe('the chat’s memory', () => {
     expect(isFilling(context(70))).toBe(true)
   })
 
-  it('says what Make Room and Compress do, and why they wait for a reply', () => {
+  it('says what Make Room does, and why it waits for a reply', () => {
     const ready = { filling: false, canCompress: true, isCompressing: false, canSend: true }
-    expect(compressFooter({ ...ready, advanced: false })).toBe('Sums up older messages. You still see them here.')
-    expect(compressFooter({ ...ready, advanced: false, filling: true })).toMatch(/^Nearly full\. /u)
-    expect(compressFooter({ ...ready, advanced: true, filling: true })).toMatch(/^Filling up\. Hermes summarises/u)
-    expect(compressFooter({ ...ready, advanced: true, canCompress: false })).toBe('Try again once the Bot has finished.')
+    expect(compressFooter(ready)).toBe('Sums up older messages. You still see them here.')
+    expect(compressFooter({ ...ready, filling: true })).toMatch(/^Nearly full\. /u)
+    expect(compressFooter({ ...ready, canCompress: false })).toBe('Try again once the Bot has finished.')
   })
 })

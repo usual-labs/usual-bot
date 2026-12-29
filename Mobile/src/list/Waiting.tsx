@@ -1,7 +1,6 @@
 /** "Waiting on you" over the chats, and its sheet: approvals answered in place, a room reply that stopped tried again, the rest opened in their chat. */
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { sidebarWaitingRows, type WaitingRow } from '@/model/sidebar/waiting'
@@ -17,9 +16,8 @@ import { useTheme } from '../theme'
 /** Kept up to date by the gateway, and by each chat listed as its requests are answered. */
 function useWaiting(gateway: GatewayModel): WaitingRow[] {
   useModel(gateway)
-  const { advancedView } = useChatPreferences()
   const [, again] = useState(0)
-  const rows = sidebarWaitingRows(gateway, advancedView)
+  const rows = sidebarWaitingRows(gateway)
   const chats = [...new Set(rows.map((row) => row.contact.id))].join('\n')
   useEffect(() => {
     const stops = chats.split('\n').flatMap((id) => (gateway.existingThread(id) ?? gateway.rooms.get(id))?.subscribe(() => again((count) => count + 1)) ?? [])
@@ -84,7 +82,7 @@ function WaitingCard({ row, isOnline, open }: { row: WaitingRow; isOnline: boole
         <ContactAvatar contact={row.avatar ?? row.contact} members={[]} size={36} showsStatus={false} />
         <View style={styles.asking}>
           <Text style={{ color: theme.ink, fontSize: 16, lineHeight: 21 }}>{row.title}</Text>
-          {row.detail && <Text style={[styles.detail, { color: theme.secondary }, row.isCommand && { fontFamily: 'Menlo', fontSize: 13 }]}>{row.detail}</Text>}
+          {row.detail && <Text style={[styles.detail, { color: theme.secondary }]}>{row.detail}</Text>}
         </View>
       </View>
       <View style={styles.buttons}>

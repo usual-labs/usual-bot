@@ -56,10 +56,8 @@ export interface DesktopWaitingRow {
   path: string
   name: string
   title: string
-  /** The command an approval is for, or what to know before acting. Only in the menu, never in the widget's file. */
+  /** What an approval's command does, or what to know before acting. Only in the menu, never in the widget's file. */
   detail?: string
-  /** `detail` is the command itself, not words about it. */
-  isCommand?: boolean
   action: 'approve' | 'retry' | 'open'
 }
 

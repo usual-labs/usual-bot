@@ -3,7 +3,6 @@
  * talk hand it, and tells the menu bar item what the Bots are doing. The main window is
  * hidden rather than closed, so this goes on while no window shows.
  */
-import { chatPreferences } from '@/features/settings/chatPreferences'
 import { openOwnLink } from '@/features/shell/appLinks'
 import { answerAsk } from '@/features/desk/asks'
 import { openDesk } from '@/features/desk/desk'
@@ -83,7 +82,6 @@ export function runMainDesk({ bridge, app, navigate, choose }: MainDeskParts): (
       if (app.active !== active) follow()
       tellSoon()
     }),
-    chatPreferences.subscribe(tellSoon),
     () => followed.forEach((stop) => stop()),
     () => asking.forEach((stop) => stop())
   )

@@ -11,7 +11,7 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 
 type Items = readonly Pick<TranscriptItem, 'id'>[]
 
-/** What counts as a row: tool lines the Simple view hides make none, and a folded exchange is one. */
+/** What counts as a row: hidden tool lines make none, and a folded exchange is one. */
 export interface WindowRows {
   shown?: (index: number) => boolean
   exchanges?: readonly BotExchange[]

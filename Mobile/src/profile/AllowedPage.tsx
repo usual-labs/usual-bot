@@ -41,7 +41,6 @@ export function AllowedPage({ gateway, id }: { gateway: GatewayModel; id: string
           {thread.allowedInChat.map((command) => (
             <Row key={command} label={command} detail="And commands like it" />
           ))}
-          {thread.allowedInChat.length > 0 && thread.hidesAllowedLine && <Row label="Show Above the Message Box" tone="accent" onPress={() => thread.showAllowedLine()} />}
         </Group>
       )}
       <Group title="Always Allowed" footer={`${name} runs these without asking, in every chat, room and routine. Hermes saves one when you choose Always allow on a card. Removing one makes ${name} ask again; it never allows anything new.`}>

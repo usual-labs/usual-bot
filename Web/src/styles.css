@@ -64,7 +64,6 @@
   --find-match: rgb(255 194 26 / 0.35);
   /* An open pull request's icon beside a link, where `--online` is too light for its size. */
   --open-link: #1a7f37;
-  /* Settings › Usage: the chart's three kinds of tokens, a palette checked for colour blindness. */
   --usage-reused: #2a78d6;
   --usage-fresh: #eb6834;
   --usage-written: #1baf7a;

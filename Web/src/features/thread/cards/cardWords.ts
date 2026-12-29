@@ -24,21 +24,6 @@ export function approvalExplanation(choice: ApprovalChoice, kind: ApprovalKind, 
   }
 }
 
-/** The line under the buttons for a choice that covers more than this once. */
-export function approvalScope(choice: ApprovalChoice, kind: ApprovalKind, agentName: string): string | null {
-  const command = kind === 'command'
-  switch (choice) {
-    case 'session':
-      return 'Allow in This Chat: commands like this one.'
-    case 'always':
-      return command ? `Always Allow: every chat with ${agentName}, from now on.` : `Always Allow: saved as a rule for ${agentName}.`
-    case 'once':
-      return command ? null : 'Allow Once: until the sandbox is switched off.'
-    default:
-      return null
-  }
-}
-
 /** Allows more than this one command. */
 export const isWider = (choice: ApprovalChoice) => choice === 'always' || choice === 'session'
 
