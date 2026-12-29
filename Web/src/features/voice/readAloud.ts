@@ -1,5 +1,5 @@
 /**
- * A message's Read Aloud reads it in the browser's voice (Settings › Voice), one at a time, and not during
+ * A message's Read Aloud reads it in the voice chosen in Settings › Voice, one at a time, and not during
  * a call. `id` says which message, so its button can show Stop while it's the one being read.
  */
 import { useModel } from '@/model/observable'

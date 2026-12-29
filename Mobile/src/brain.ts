@@ -1,6 +1,6 @@
 /**
- * The web client's own logic, running on the phone, from the same files: with your gateways, which
- * the phone reaches by itself (`phone/`), or as the page's demo, where nothing connects and nothing
+ * The brain, running on the phone from the same files as the Mac's: with your gateways, which
+ * the phone reaches by itself (`phone/`), or as the demo, where nothing connects and nothing
  * is kept.
  */
 import type { AppInfo } from '@shared/api'

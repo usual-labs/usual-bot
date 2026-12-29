@@ -1,10 +1,10 @@
 /**
  * The document a ```mermaid block is drawn in, served by our server at `renderedFramePath`.
  *
- * As on the Mac, the renderer isn't a package: the frame loads pinned Mermaid from jsDelivr only
+ * The renderer isn't a package: the frame loads pinned Mermaid from jsDelivr only
  * when a reply has a diagram (decisions.md › Rich replies), with a subresource integrity hash so a
  * swapped CDN file can't run beside the Bot's words. Hermes's desktop app has no Mermaid package
- * either (v1.0.2), so the web follows the Mac. Maths needs no frame: the page has KaTeX already.
+ * either (v1.0.2). Maths needs no frame: the page has KaTeX already.
  *
  * The page shows it in an `<iframe sandbox="allow-scripts">`, never with `allow-same-origin`, and
  * hands it the diagram's source through a private `MessagePort`. It reports back the drawn height,

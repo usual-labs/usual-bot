@@ -4,9 +4,8 @@
  * meaning.
  *
  * A code carries no words from the gateway, no address and no name: only which kind of thing went
- * wrong, and an HTTP status where there is one. On the web the page's link goes through our
- * server's relay, so the codes come from the relay's close codes (`server/relay.ts`, `node.ts`) and
- * the server's answers, not from a URLSession error.
+ * wrong, and an HTTP status where there is one. The codes come from the relay's close codes
+ * (`server/relay.ts`, `node.ts`; the iPhone's own socket closes with the same ones) and the server's answers.
  */
 import { ApiFailure } from '@/api'
 import { GatewayHTTPFailure } from '@/gateway/http'

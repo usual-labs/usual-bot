@@ -1,14 +1,14 @@
 /**
- * The first screen when this Usual Bot server keeps no gateway. How are you starting?
+ * The first screen while no gateway is saved. How are you starting?
  *
  * - I use Hermes: its address (the connect screen).
  * - I'm moving from another bot: the address with "Connect to Hermes first", then Bring Over once
  *   signed in (`FirstRun.requestedBringOver`).
- * - I'm new to this: a browser can't install Hermes, so Get Hermes says where it runs and how to
- *   get it, with Hermes Cloud and a server of your own leading back to the address.
+ * - I'm new to this: Usual Bot doesn't install Hermes, so Get Hermes says where it runs and how to get
+ *   it, with Hermes Cloud and a server of your own leading back to the address.
  *
  * In the Mac app a Hermes running on this Mac shows on top, to connect to in one click, and
- * Get Hermes keeps looking for one (`ThisMac.tsx`). Not here: the tailnet picker.
+ * Get Hermes keeps looking for one (`ThisMac.tsx`).
  */
 import type { AppInfo } from '@shared/api'
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
@@ -180,8 +180,8 @@ function WelcomeView({ app, choose, connectHere }: { app: AppModel; choose: (pat
 }
 
 /**
- * "I'm new to this" in a browser: Hermes can't run in one, so the Mac's Get Hermes steps for a
- * computer, and Hermes Cloud or a server of your own, which lead back to the address.
+ * "I'm new to this": the steps to get Hermes on a computer, and Hermes Cloud or a server of your own,
+ * which lead back to the address.
  */
 function GetHermesView({ back, connectHere, enterAddress }: { back: () => void; connectHere: (address: string) => void; enterAddress: (reason: AddressReason) => void }) {
   const [copied, setCopied] = useState(false)

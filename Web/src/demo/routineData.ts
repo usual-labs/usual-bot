@@ -1,4 +1,4 @@
-/** The routines each demo Bot has, with their past runs. Swift's Tutor has some too; the web's has none. */
+/** The routines each demo Bot has, with their past runs. Tutor has none. */
 import type { DemoRun } from '@/demo/profileRoutines'
 import { makeRoutine, type Routine } from '@/model/routines/routine'
 

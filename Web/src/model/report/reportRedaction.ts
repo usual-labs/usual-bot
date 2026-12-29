@@ -1,8 +1,7 @@
 /**
  * What a problem report may say about the page's own records. It keeps what's known to be safe and leaves
  * out everything else: a field it doesn't know, or a value that doesn't look like a number, a flag or one
- * of the app's own words, goes, even when it might have been harmless. The lists are the Mac's, so a line
- * kept there is kept here.
+ * of the app's own words, goes, even when it might have been harmless.
  */
 import { isTailnet } from '@/gateway/errors'
 import { thisDevice } from '@/lib/desktop'
@@ -82,9 +81,8 @@ function isLocalHost(host: string): boolean {
 }
 
 /**
- * Where the gateway is, without saying where: what kind of address, and how our server reaches it.
- * A public address shows as `hermes.example.com`. "This device" on the web is the machine our
- * server runs on, which is what dials it.
+ * Where the gateway is, without saying where: what kind of address, and how it's reached. A public
+ * address shows as `hermes.example.com`.
  */
 export function addressKind(address: string): string {
   let url: URL

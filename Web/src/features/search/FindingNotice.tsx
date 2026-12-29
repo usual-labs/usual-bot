@@ -1,6 +1,6 @@
 /**
  * Over the chat while search opens a message the gateway found, finding it or why it can't. The shell
- * mounts it over each open chat; opening another chat stops the search, as the Mac's does.
+ * mounts it over each open chat; opening another chat stops the search.
  */
 import { LoaderCircle, X } from 'lucide-react'
 import { useEffect } from 'react'

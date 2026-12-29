@@ -80,7 +80,7 @@ export interface DesktopMenuState {
   zoomsPage: boolean
 }
 
-/** How long the Mac app keeps what Settings › General › Diagnostics saves, as the Mac app does. */
+/** How long the Mac app keeps what Settings › General › Diagnostics saves. */
 export const diagnosticsKept = { days: 7, bytes: 200_000_000, crashDays: 30, crashes: 5 } as const
 
 export interface DesktopCrash {

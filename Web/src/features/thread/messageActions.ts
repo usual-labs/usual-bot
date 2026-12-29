@@ -40,7 +40,7 @@ export interface MessageActions {
   copyLink?: ((item: TranscriptItem) => void) | null
 }
 
-/** Pin and Unpin in a message's menu. Kept in this app with the chat's draft: Hermes has no pins, so another browser or device doesn't see them. */
+/** Pin and Unpin in a message's menu. Kept in this app with the chat's draft: Hermes has no pins, so another device doesn't see them. */
 export interface MessagePins {
   canPin: (item: TranscriptItem) => boolean
   isPinned: (item: TranscriptItem) => boolean

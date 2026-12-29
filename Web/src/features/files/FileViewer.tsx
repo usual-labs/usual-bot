@@ -1,9 +1,8 @@
 /**
  * A file from a chat beside the conversation (the whole page on a phone): an image, a PDF, a
- * Markdown document, plain text or code, audio or video, with Share and Save As (Download in a browser). The file comes down whole
- * first, as the Mac's does, and is shown from this app's copy: the gateway's download is
- * typed `application/octet-stream`, which a browser would only offer to save. Anything else is a
- * file to download.
+ * Markdown document, plain text or code, audio or video, with Share and Save As (Download in a browser).
+ * The file comes down whole first, and is shown from this app's copy: the gateway's download is typed
+ * `application/octet-stream`, which a page would only offer to save. Anything else is a file to download.
  */
 import { Download, FileText, FileImage, FileAudio, FileVideo, File as FileIcon, LoaderCircle, RotateCw, Share, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'

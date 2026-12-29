@@ -1,8 +1,7 @@
 /**
  * Chats put away until later. A snoozed chat leaves the sidebar's sections for a Snoozed list at
  * the end, and comes back, at the top, when its time is up or when it needs you. Snoozes stay in
- * this app, as the Mac keeps them on the device: Hermes has nowhere to keep one, and the
- * official app wouldn't read it. Signing out of the gateway forgets them (`GatewayStore.wipe`).
+ * this app: Hermes has nowhere to keep one, and the official app wouldn't read it. Signing out of the gateway forgets them (`GatewayStore.wipe`).
  */
 import { local } from '@/lib/storage'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -230,5 +229,5 @@ export function snoozedNeedingYou(model: Pick<GatewayModel, 'threads' | 'rooms'>
   return [...snoozed.until.keys()].filter((id) => (model.threads.get(id)?.activity ?? model.rooms.get(id)?.activity) === 'needsYou')
 }
 
-// Signing out forgets them, as the Mac's `clear()` does.
+// Signing out forgets them.
 GatewayStore.onWipe((gatewayId) => browserSnoozeStore.save(gatewayId, null))

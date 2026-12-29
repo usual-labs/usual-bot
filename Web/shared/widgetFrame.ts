@@ -20,7 +20,7 @@ export const widgetFramePath = '/api/widget-frame'
 export const widgetSandbox = 'allow-scripts allow-forms'
 
 /**
- * What a widget may load: as in Hermes's desktop app and the Mac's web view, scripts, styles and
+ * What a widget may load: as in Hermes's desktop app, scripts, styles and
  * pictures from the web and inline. It can't be framed by anyone but our page, and can't submit
  * forms anywhere.
  */
@@ -101,7 +101,7 @@ function end(a){if(done)return;done=true;clearT(k);delete waiting[id];res(a)}
 k=setT(function(){end({ok:false,error:"undelivered"})},${widgetSendTimeoutMs});
 waiting[id]=end;say(port,{type:"send",id:id,body:p})})}
 try{define(window,"hermes",{value:Object.freeze({send:send,maxLength:init.maxLength,canSend:!!init.canSend}),enumerable:true})}catch(e){}
-// Storage ends with the widget, as the Mac's does; an opaque origin has none of its own.
+// Storage ends with the widget; an opaque origin has none of its own.
 try{var mem={},store={getItem:function(k){k=String(k);return k in mem?mem[k]:null},setItem:function(k,v){mem[String(k)]=String(v)},
 removeItem:function(k){delete mem[String(k)]},clear:function(){mem={}},key:function(i){return Object.keys(mem)[i]||null},
 get length(){return Object.keys(mem).length}};

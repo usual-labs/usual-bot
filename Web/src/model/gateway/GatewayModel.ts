@@ -101,7 +101,7 @@ export class GatewayModel extends Observable {
   /** The demo's link state (`?demo-link-down`). */
   demoLink: LinkState | null = null
 
-  /** @internal The offline copy and the deployment's settings. */
+  /** @internal The offline copy and the settings every window shares. */
   readonly store: GatewayStore
   /** @internal */
   readonly rosterClock = new RosterClock()
@@ -385,7 +385,7 @@ export class GatewayModel extends Observable {
     const contact = id === null ? null : this.contact(id)
     if (contact?.kind === 'agent') {
       // Made even while offline: a Bot with no Bot Chat yet is then kept, and opened when the link
-      // comes back (`attachChats`), as the Mac's view makes it on screen.
+      // comes back (`attachChats`).
       this.thread(contact)
       this.openThread(contact)
     }

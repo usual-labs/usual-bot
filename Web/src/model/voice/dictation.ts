@@ -45,7 +45,7 @@ export class Dictation extends Observable {
   levels: number[] = []
   /** Seconds before dictation stops by itself, in its last 15. */
   secondsLeft: number | null = null
-  /** Words for screen readers, as the Mac's announcements. */
+  /** Words for screen readers. */
   announcement = ''
   /** The gateway couldn't transcribe the recording, which is kept to try again (`transcribeAgain`), where a second try can work. */
   retriable = false

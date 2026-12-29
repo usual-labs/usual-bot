@@ -268,5 +268,5 @@ export function alertsOf(model: GatewayModel): ChatAlertRules {
   return made
 }
 
-// Signing out forgets them, as the Mac's `forgetAlerts` does; the gateway keeps its own.
+// Signing out forgets them; the gateway keeps its own.
 GatewayStore.onWipe((gatewayId) => browserAlertRuleStore.save(gatewayId, null))

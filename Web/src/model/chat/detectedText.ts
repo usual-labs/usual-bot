@@ -2,11 +2,11 @@
  * The dates, street addresses, phone numbers and file paths a message's words hold, which a click acts on
  * (DetectedWords.tsx).
  *
- * The Mac asks NSDataDetector, which a browser doesn't have. Here dates and times are English
+ * Found by rules of our own, as JavaScript has nothing like Apple's NSDataDetector. Dates and times are English
  * ("next Thursday at 10:00 AM", "Dec 14", "2026-12-14", "tomorrow at 3pm", "14:30"), addresses
  * are a street with a number written the American or British way ("1200 Harbor Road, Oakland, CA
  * 94607"), the Dutch or German way ("Keizersgracht 123, 1015 CJ Amsterdam") or the French way,
- * and phone numbers need a "+", brackets or grouping that reads as one. Paths follow the Mac's rule.
+ * and phone numbers need a "+", brackets or grouping that reads as one.
  */
 
 export type DetectedKind =
@@ -381,7 +381,7 @@ export function calendarFile(event: DetectedEvent, now: Date, uid: string = cryp
   return lines.join('\r\n') + '\r\n'
 }
 
-/** Where Open in Maps goes: Apple Maps, as on the Mac, which opens the Maps app on Apple devices and its web map elsewhere. */
+/** Where Open in Maps goes: Apple Maps, which opens the Maps app on Apple devices and its web map elsewhere. */
 export function mapsURL(address: string): string {
   return `https://maps.apple.com/?q=${encodeURIComponent(address.replaceAll('\n', ', '))}`
 }

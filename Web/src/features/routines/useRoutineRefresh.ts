@@ -14,7 +14,7 @@ export function useRoutineRefresh(lists: RoutineList[], online: boolean, templat
     let stopped = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const load = async () => {
-      // One after another, as on the Mac: a page of every Bot's routines asks each in turn.
+      // One after another: a page of every Bot's routines asks each in turn.
       for (const list of lists) {
         if (stopped) return
         await list.refresh()

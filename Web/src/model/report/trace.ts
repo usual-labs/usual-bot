@@ -2,9 +2,9 @@
  * The page's own record of what its link did, kept in memory for a problem report and nowhere else. It goes
  * with the page.
  *
- * Lines are the Mac's shape (`link.dropped attempt=1 reason=UB-CONN-502`), so a report keeps them
- * by the same rules (`reportRedaction.ts`). The web logs only what the link and the page do; the
- * Mac's turn and chat timings aren't here.
+ * Lines look like `link.dropped attempt=1 reason=UB-CONN-502`, and a report keeps them by
+ * `reportRedaction.ts`'s rules. Only what the link and the page do: turns and chats are timed in the log on
+ * the device (`model/watch`).
  */
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'

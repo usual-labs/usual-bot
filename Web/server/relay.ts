@@ -4,7 +4,7 @@ import { closeReason } from './security.js'
 /**
  * Passes one browser socket through to one gateway socket, frame for frame. The page speaks the
  * gateway's protocol itself; the server only adds the sign-in, as the ticket in the
- * upstream address. No Origin header goes upstream: to the gateway this is an app, like the Mac.
+ * upstream address. No Origin header goes upstream: to the gateway this is an app, not a page.
  */
 export function relay(browser: WebSocket, upstreamURL: string, onClose?: () => void) {
   const queued: Array<{ data: RawData; binary: boolean }> = []

@@ -3,8 +3,7 @@
  * leads with the cost, and its chart has one bar a day, for which days were busy, without kinds or a scale
  * of tokens.
  *
- * The chart is drawn here in SVG (the Mac uses Swift Charts). Its three colours are the Mac's,
- * checked for colour blindness in light and dark; the light green is under 3:1 against the page,
+ * The chart is drawn here in SVG. Its three colours are checked for colour blindness in light and dark; the light green is under 3:1 against the page,
  * so every number is also in Where the tokens went below it and in a table for screen readers.
  */
 import { useLayoutEffect, useRef, useState } from 'react'

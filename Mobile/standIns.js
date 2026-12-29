@@ -1,4 +1,4 @@
-// Files of the web client that the phone has its own for, for Metro (metro.config.js) and the tests
+// Files in Web/ that the phone has its own for, for Metro (metro.config.js) and the tests
 // (jest.config.js, test/resolver.js). tsconfig.json lists the `@/` ones again for the types.
 const path = require('node:path')
 

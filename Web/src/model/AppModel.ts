@@ -1,8 +1,8 @@
 /**
- * The gateways this deployment is signed in to, at most two, and the one in use. As on the Mac, one
- * is in use at a time and the one you leave disconnects fully; this app keeps its offline copy,
- * drafts and folding for coming back (decisions.md › Gateways). The sign-ins live on our server, so
- * every browser of the deployment sees the same gateways; which one is in use is this app's.
+ * The gateways you're signed in to, at most two, and the one in use. One is in use at a time and the
+ * one you leave disconnects fully; this app keeps its offline copy, drafts and folding for coming back
+ * (decisions.md › Gateways). The sign-ins aren't here: our server keeps them on the Mac, so every window
+ * sees the same gateways, and the Keychain on the iPhone.
  */
 import { type AppInfo, type GatewaySummary, MAX_GATEWAYS } from '@shared/api'
 import { api } from '@/api'
@@ -66,7 +66,7 @@ export class AppModel extends Observable {
   active: GatewayModel | null = null
   /** Where Cancel on the connect screen goes back to: the gateway in use before Add Gateway, or the other one after a sign-in ended. */
   returnGatewayId: string | null = null
-  /** Set while the connect screen shows over a signed-in deployment. */
+  /** Set while the connect screen shows over gateways already signed in. */
   connect: ConnectState | null = null
   /** Gateways not in use that have notifications waiting (`showNews`). */
   gatewaysWithNews = new Set<string>()
@@ -94,7 +94,7 @@ export class AppModel extends Observable {
     this.makeGateway = options.makeGateway ?? ((summary) => new GatewayModel({ summary, cache: this.cache }))
   }
 
-  /** Reads what the server knows, for a real deployment. The demo is made by `createDemoApp`. */
+  /** Reads the saved gateways. The demo is made by `createDemoApp`. */
   static async load(options: AppModelOptions = {}): Promise<AppModel> {
     return new AppModel(await (options.api ?? api).app(), options)
   }
@@ -195,7 +195,7 @@ export class AppModel extends Observable {
     this.changed()
   }
 
-  /** The name this deployment shows for a gateway; empty goes back to its address. */
+  /** The name shown for a gateway; empty goes back to its address. */
   async rename(id: string, name: string) {
     const trimmed = name.trim()
     const gateway = this.gateways.find((item) => item.id === id)
@@ -211,9 +211,8 @@ export class AppModel extends Observable {
   }
 
   /**
-   * Signs out of a gateway (the one in use by default) for every browser of this deployment, and
-   * deletes what this app kept for it; then goes on to the other one, if there is one. As on
-   * the Mac, signing out takes the gateway off the list.
+   * Signs out of a gateway (the one in use by default), which takes it off the list, and deletes what
+   * this app kept for it; then goes on to the other one, if there is one.
    */
   async signOut(id = this.active?.id) {
     if (!id) return
@@ -317,7 +316,7 @@ export class AppModel extends Observable {
     this.changed()
   }
 
-  /** Deletes what this app kept for gateways no longer signed in, here or in another browser. */
+  /** Deletes what this app kept for gateways no longer signed in, such as one signed out in another window. */
   private async forgetSignedOut() {
     if (this.isDemo) return
     const signedIn = this.signedIn.map((gateway) => gateway.id)

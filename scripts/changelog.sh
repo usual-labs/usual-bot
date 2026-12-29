@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prints the changelog entries of the pull requests merged since the last upload, grouped under
+# Prints the changelog entries of the pull requests merged since the last release, grouped under
 # Added, Changed and Fixed and wrapped for CHANGELOG.md. Entries live in each pull request's
 # "## Changelog" section, not in the file: when every pull request added to the same list, each
 # merge left the other open ones in conflict.
@@ -7,14 +7,14 @@
 # Usage: scripts/changelog.sh [--since <commit>] [--until <commit>] [--what-to-test | --added | --file]
 #   It needs `gh`, signed in. Pull requests without an entry or "None", text it didn't use, and
 #   commits without a pull request are listed on stderr to check by hand.
-#   --since         start after this commit instead of the last upload's (scripts/version.sh --last)
+#   --since         start after this commit instead of the last release's (scripts/version.sh --last)
 #   --until         end at this commit instead of HEAD
 #   --what-to-test  print TestFlight's What to Test instead: each entry's bold headline, in the
 #                   order the pull requests merged
 #   --added         print only the pull requests with an Added entry, one "#<number>" a line
 #   --file          add a section to CHANGELOG.md for each vX.Y.Z tag newer than its top one, with
-#                   the entries merged since the tag before it. Uploads never run this; run it in a
-#                   pull request when you want the file current.
+#                   the entries merged since the tag before it. A release never runs this; run it in
+#                   a pull request when you want the file current.
 set -eu
 cd "$(dirname "$0")/.."
 

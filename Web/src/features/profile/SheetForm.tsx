@@ -72,7 +72,7 @@ export function SheetForm({
           wide ? 'sm:max-w-lg' : 'sm:max-w-[460px]'
         )}
         onEscapeKeyDown={(event) => {
-          // Esc goes back a page before it closes the sheet, as on the Mac.
+          // Esc goes back a page before it closes the sheet.
           if (back) {
             event.preventDefault()
             back.perform()

@@ -23,7 +23,7 @@ export function IconButton({
   /** The tooltip, when it says more than the label, such as the key that does the same. */
   tip?: string
   icon: LucideIcon
-  /** `round`: on its own disc that floats, as the Mac's glass buttons; `plain`: just the icon. */
+  /** `round`: on its own disc that floats; `plain`: just the icon. */
   look?: IconButtonLook
   size?: number
   /** A dot or count over the icon's corner. */

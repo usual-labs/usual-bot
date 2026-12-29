@@ -22,7 +22,7 @@ export interface ShellUI {
   /** New Bot and New Room: their sheets, which open the new chat when made. */
   newBot(): void
   newRoom(): void
-  /** The terminal drawer under a Bot's chat (⌃`): open for every Bot's chat until you hide it, as on the Mac. */
+  /** The terminal drawer under a Bot's chat (⌃`): open for every Bot's chat until you hide it. */
   terminalShown: boolean
   setTerminalShown(shown: boolean): void
   /** The Bot a voice call is with, while one runs. */

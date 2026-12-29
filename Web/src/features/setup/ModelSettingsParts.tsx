@@ -14,7 +14,7 @@ import type { ModelAccount, ModelChoice, ModelKey, ModelSetup, SignIn } from '@/
 import { cancelSignIn, finishSignIn, removeKey, saveKey, signIn, signOut } from '@/model/setup/modelSetupChanges'
 import { newTab } from '@/lib/desktop'
 
-/** Opens a provider's page in a new tab, as the Mac opens it in the browser. */
+/** Opens a provider's page in a new tab. */
 export function openPage(page: string) {
   window.open(page, '_blank', 'noopener,noreferrer')
 }

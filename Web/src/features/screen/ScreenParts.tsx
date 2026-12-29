@@ -51,7 +51,7 @@ export function ScreenBar({ title, onClose, closeLabel, children, lines, problem
   )
 }
 
-/** A dark label over the picture, as the Mac's tinted glass. The picture is always on black, in light mode too. */
+/** A dark label over the picture. The picture is always on black, in light mode too. */
 export function Overlay({ children, round = false }: { children: ReactNode; round?: boolean }) {
   return (
     <div

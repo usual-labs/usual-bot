@@ -1,6 +1,6 @@
 import type { SharedSettings } from '../shared/api.js'
 
-/** A gateway's sign-in as the Mac keeps it. */
+/** A gateway's sign-in. */
 export interface Tokens {
   accessToken: string
   refreshToken: string

@@ -4,9 +4,8 @@
  * the demo asks for them. All made up. The Bots' computer and browser pictures are drawn by their models
  * (`demoDesktop.ts`), and their shells by `BotTerminal`.
  *
- * The Mac speaks its voice memo with the system voice into a file; a browser's voice can't be
- * recorded, so the web's memo is a short chime standing in for it, and Read Aloud and calls speak
- * with the browser's voice instead.
+ * A page's voice can't be recorded, so the memo is a short chime standing in for it, and Read Aloud and
+ * calls speak with the device's voice instead.
  */
 import { registerDemoFile } from '@/features/files/fileSource'
 import { registerDemo } from '@/demo/registry'
@@ -24,7 +23,7 @@ export const demoDocuments = {
 
 export const demoMedia = {
   voiceMemoPath: '/home/hermes/.hermes/profiles/ops/cache/audio/tts_20261102_071502_118204.wav',
-  /** WebM, which a browser can record; the Mac's is MP4. */
+  /** WebM, which a page can record. */
   clipPath: '/home/hermes/.hermes/profiles/scribe/cache/video/search-teaser.webm',
   voiceMemoText: 'Good morning. All three servers are healthy and last night’s backups restored cleanly. The only thing to watch is disk space on db-1, which is at 78 percent.',
   get clipReply() {

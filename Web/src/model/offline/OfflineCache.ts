@@ -1,9 +1,9 @@
 /**
  * The roster and recent messages from the last connection, so the page shows your chats straight
- * away and while offline. In IndexedDB, one record per gateway, kept across visits and deleted when
- * the gateway signs out or is removed (also when another browser signed it out: `keepOnly`). The
+ * away and while offline. In IndexedDB, one record per gateway, deleted when the gateway signs out or is
+ * removed (also when another window signed it out: `keepOnly`). The
  * pictures in it are data URLs, and everything else is plain data, so it survives structured clone.
- * A browser that refuses storage (some private windows) just starts empty each time.
+ * Where storage fails, the app just starts empty.
  */
 import { type IDBPDatabase, openDB } from 'idb'
 import type { CachedRoom, CachedThread } from '@/model/chat/cachedThread'
@@ -67,7 +67,7 @@ export class OfflineCache {
     })
   }
 
-  /** Deletes every gateway's copy but these: the rest were signed out or removed, maybe in another browser. */
+  /** Deletes every gateway's copy but these: the rest were signed out or removed, maybe in another window. */
   keepOnly(gatewayIds: string[]): Promise<void> {
     const kept = new Set(gatewayIds)
     return this.queue(async (database) => {

@@ -1,8 +1,7 @@
 /**
  * What you've typed and not sent, and the quotes you're replying to, for each chat and room, and
  * the messages each chat holds to send once it's back (`threadOutbox.ts`). It never goes to the
- * gateway or our server, so other browsers don't have it: it's this app's, in localStorage, one
- * entry per gateway, and deleted when the gateway signs out. A chat open in two windows has one
+ * gateway, so your other devices don't have it: it's this app's, in localStorage, one entry per gateway, and deleted when the gateway signs out. A chat open in two windows has one
  * draft: each page writes only the chats it changed, and takes in what the other one wrote.
  */
 import { local } from '@/lib/storage'

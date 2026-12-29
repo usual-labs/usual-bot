@@ -394,8 +394,8 @@ function showHome(model: GatewayModel, context: DemoContext) {
   ]
   hermes.update()
   // Pantry's chat is reconnecting with a message waiting to send: it comes back a few seconds after
-  // you open it or write to it, and what waits goes, in order. (The Mac's demo has this in Tutor's
-  // chat, which the web's end-to-end tests send in.)
+  // you open it or write to it, and what waits goes, in order. Not in Tutor's chat,
+  // which the end-to-end tests send in.
   const pantry = model.thread('pantry')
   showChat(pantry, chats.pantry)
   pantry.queue = [{ id: 'demo-waiting', text: 'Can you make a shopping list for those three dinners?', isHeld: false, outbox: 'waiting' }]

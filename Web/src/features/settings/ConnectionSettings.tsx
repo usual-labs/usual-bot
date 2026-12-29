@@ -1,9 +1,8 @@
 /**
  * The checkup (the gateway's name and one line about it, what works, what's worth doing), its Hermes Cloud
- * machines, then the gateways to switch between and Add
- * Gateway (the Mac's; on a phone they head the Settings list, as on iPhone), then the gateway in use: its
- * name, whether it notifies this app, its address, status, Hermes version and who you're signed in as,
- * and Sign Out.
+ * machines, then the gateways to switch between and Add Gateway (on a narrow page they head the Settings
+ * list), then the gateway in use: its name, whether it notifies this app, its address, status, Hermes
+ * version and who you're signed in as, and Sign Out.
  *
  * The name is kept with the sign-in, on our server; notifications are this app's own choice.
  */
@@ -51,7 +50,7 @@ export function ConnectionSettings({ showsGateways }: { showsGateways: boolean }
   )
 }
 
-/** Each gateway, Switch on the one not in use, then Add Gateway. Settings stays open, as the Mac's does; `closeSettings` minds where it was opened from. */
+/** Each gateway, Switch on the one not in use, then Add Gateway. Settings stays open; `closeSettings` minds where it was opened from. */
 function GatewayList({ app }: { app: AppModel }) {
   return (
     <SettingsSection title="Gateways" footer={!app.canAddGateway && !app.isDemo && app.signedIn.length >= 2 ? 'Two gateways at most. Sign out of one first.' : undefined}>

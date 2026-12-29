@@ -19,7 +19,7 @@ export interface ChoiceStore {
   set(key: string, value: string | null): void
 }
 
-/** The keys the Mac uses (`AppPreferences`), so the words match across the code. */
+/** The names they're kept under, which must stay. */
 export const choiceKeys = {
   messages: 'messageNotifications',
   needsYou: 'needsYouNotifications',
@@ -65,7 +65,7 @@ export class NotificationChoices extends Observable {
     return this.get('tasks')
   }
 
-  /** Any alert at all, for greying out Sound and Previews as the Mac does. */
+  /** Any alert at all, for greying out Sound and Previews. */
   get anyEnabled(): boolean {
     return this.get('messages') || this.get('needsYou') || this.get('tasks')
   }

@@ -2,8 +2,7 @@
  * The call's engine, who hears dictation, and Read Aloud's voice, speed and language, kept on this
  * device between calls.
  *
- * A page alone, as in development, has no speech recognizer, so there it
- * has no On-device engine: Automatic is GPT-Live when the Bot's gateway is set to it and can run it,
+ * A page alone, as in development, has no speech recognizer, so there it has no On-device engine: Automatic is GPT-Live when the Bot's gateway is set to it and can run it,
  * and Gateway otherwise. On the phone and in the Mac app Automatic never picks Gateway,
  * because Gateway sends your voice off the device and may cost money; in a browser that's the only
  * way a call can hear you, and the settings say so.

@@ -8,7 +8,7 @@ import { watch } from '../../Web/src/model/watch/watch.js'
 import { printed } from './watch/logFile.js'
 
 /**
- * The web client's own server (Web/server, as built into `dist-server`), run unchanged in an
+ * The page's server (Web/server, as built into `dist-server`), run unchanged in an
  * Electron utility process on a loopback port the system picks. It's told this launch's secret over
  * `parentPort`, and refuses every request without it (Web/server/desktop.ts).
  */
@@ -34,7 +34,7 @@ export function webBuilt(webDir: string): boolean {
 
 export function startServer(options: ServerOptions): Promise<RunningServer> {
   const secret = randomBytes(32).toString('hex')
-  // Only what the server needs, so nothing from the shell that started the app (USUALBOT_HOSTS…) leaks in.
+  // Only what the server needs, so nothing from the shell that started the app leaks in.
   const env: Record<string, string> = {
     PATH: process.env.PATH ?? '/usr/bin:/bin',
     HOME: process.env.HOME ?? '',
@@ -42,7 +42,6 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
     LANG: process.env.LANG ?? 'en_US.UTF-8',
     NODE_ENV: 'production',
     PORT: '0',
-    HOST: '127.0.0.1',
     USUALBOT_DATA: options.dataDir,
     USUALBOT_STATIC: join(options.webDir, 'dist'),
     USUALBOT_DESKTOP: '1'

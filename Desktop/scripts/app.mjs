@@ -1,4 +1,4 @@
-// Puts a Usual Bot.app together: the web client's built files, the app, its Swift helper and
+// Puts a Usual Bot.app together: Web/'s built files, the app, its Swift helper and
 // Apple's extensions. scripts/package.mjs uses it.
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -12,7 +12,7 @@ import { signApp } from './sign.mjs'
 
 const repository = join(desktopDir, '..')
 export const release = join(desktopDir, 'release')
-/** As the web client's build takes them: updates tell versions apart by the first. */
+/** As Web/'s build takes them: updates tell versions apart by the first. */
 export const { version: appVersion, build: appBuild } = releaseNumbers()
 
 function must(command, args) {
@@ -36,7 +36,7 @@ function makeIcon() {
 
 /** Everything but the signature, in `out`. Answers with the app's path. */
 export async function assemble({ name, id, version, out = release, helper, extensions }) {
-  // The web client as the app runs it: the page, the server, and which module system they use.
+  // Web/ as the app runs it: the page, the server, and which module system they use.
   const bundled = join(desktopDir, 'web')
   rmSync(bundled, { recursive: true, force: true })
   cpSync(join(webDir, 'dist'), join(bundled, 'dist'), { recursive: true })

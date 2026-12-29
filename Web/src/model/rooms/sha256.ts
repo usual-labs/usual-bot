@@ -1,7 +1,6 @@
 /**
- * SHA-256 as lowercase hex, for a room message's log ID (`RoomThread.userEventID`, CryptoKit on the
- * Mac). Written out because `crypto.subtle` is missing on a page served without HTTPS, which a
- * self-hosted web client often is, and because the ID is needed straight away.
+ * SHA-256 as lowercase hex, for a room message's log ID (`userEventId`). Written out because
+ * `crypto.subtle` answers later, and the ID is needed straight away.
  */
 const k = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,

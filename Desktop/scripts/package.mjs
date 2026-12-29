@@ -1,4 +1,4 @@
-// `pnpm package`: an arm64 Usual Bot.app in release/, with the web client's built files,
+// `pnpm package`: an arm64 Usual Bot.app in release/, with Web/'s built files,
 // the Swift helper and Apple's extensions inside. Signed with `USUALBOT_DESKTOP_SIGN` when it names a
 // certificate, else ad hoc. It opens on this Mac; scripts/disk-image.mjs makes the one for other Macs.
 // `--out=<folder>` puts it there instead: replacing an app that's open breaks it.

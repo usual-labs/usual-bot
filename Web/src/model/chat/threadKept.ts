@@ -12,8 +12,6 @@ type Anchor = { kind: 'call'; id: string } | { kind: 'message'; point: ReturnPoi
  * arguments only), and a Stopped line where the turn closed on a row it hides. `earlier` is the
  * transcript it replaces, on screen or from the offline cache. Only what matches goes across: the
  * same call, or a Stopped line after the same message or call.
- *
- * The Mac also keeps each reply's time (`ReplyTime`); the web shows the gateway's.
  */
 export function keepLiveDetails(loaded: ThreadState, earlier: ThreadState) {
   const seen = new Map<string, ToolStep>()

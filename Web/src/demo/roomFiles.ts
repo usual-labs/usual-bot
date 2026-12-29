@@ -48,7 +48,7 @@ async function hero(): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Usual Bot couldn’t make the demo’s file.'))), 'image/png'))
 }
 
-/** The room has the files' bytes, as the Mac's demo room has them downloaded. */
+/** The room has the files' bytes. */
 export function keepDemoRoomFiles(room: RoomThread) {
   const made = hero()
   // A browser without a canvas shows the picture by name; nothing to report.

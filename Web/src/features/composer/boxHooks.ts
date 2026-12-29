@@ -42,7 +42,7 @@ export function useGrowingField(field: Field, text: string, sizes: { lineHeight:
 /**
  * Opening a chat is for typing in it; on a phone that would raise the keyboard. A chat opened from
  * the sidebar's rows leaves focus there, so ↑/↓ goes on moving through the chats; typing still
- * lands here (the shell's useTypingFocus), as on the Mac. Replying, adding words you selected, or
+ * lands here (the shell's useTypingFocus). Replying, adding words you selected, or
  * Edit is for typing on.
  */
 export function useBoxFocus(field: Field, options: { phone: boolean; conversation: string; quoteCount: number; focusRequests: number; cursorToEnd: () => void }) {

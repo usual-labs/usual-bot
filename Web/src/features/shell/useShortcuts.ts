@@ -49,7 +49,7 @@ export function isEditable(target: EventTarget | null): boolean {
   return !['button', 'checkbox', 'radio', 'range', 'submit', 'reset', 'color', 'file'].includes(type)
 }
 
-/** A dialog, sheet or alert is up: one thing at a time, as the Mac's sheets are. */
+/** A dialog, sheet or alert is up: one thing at a time. */
 export function isModalOpen(): boolean {
   return document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]') !== null
 }

@@ -91,9 +91,9 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
     else void updates.cannotStart(message)
   }
 
-  // The packaged app carries the web client's built files in `web/`; a checkout uses Web/ beside it.
+  // The packaged app carries Web/'s built files in `web/`; a checkout uses Web/ beside it.
   const webDir = app.isPackaged ? join(app.getAppPath(), 'web') : join(app.getAppPath(), '..', 'Web')
-  if (!webBuilt(webDir)) return fail(`The web client isn’t built in ${webDir}. Run \`pnpm dev\` in Desktop/, which builds it.`)
+  if (!webBuilt(webDir)) return fail(`The app’s page isn’t built in ${webDir}. Run \`pnpm dev\` in Desktop/, which builds it.`)
 
   // The demo keeps no sign-ins, and the smoke test must never meet a Keychain prompt.
   const keychain =

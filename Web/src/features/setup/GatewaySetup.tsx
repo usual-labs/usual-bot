@@ -1,7 +1,6 @@
 /**
  * What powers Hermes, Ask Hermes and Bring Over, each in a section of its own on the Gateway page. Models
- * and keys opens a page in place of the Gateway page, as on the Mac (its settings pane has no navigation
- * stack). The page is the address's `?page=`, replaced rather than pushed: Settings' close goes back one
+ * and keys opens a page in place of the Gateway page. The page is the address's `?page=`, replaced rather than pushed: Settings' close goes back one
  * entry, to where it opened from.
  */
 import { ChevronLeft } from 'lucide-react'

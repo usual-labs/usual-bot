@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { desktop } from '@/lib/desktop'
 import { local } from '@/lib/storage'
 
-/** Appearance is a per-browser choice (Settings › Appearance), like the Mac's. */
+/** Settings › Appearance, kept on this device. */
 export type Appearance = 'system' | 'light' | 'dark'
 
 const KEY = 'appearance'

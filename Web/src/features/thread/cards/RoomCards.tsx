@@ -4,7 +4,7 @@ import type { PausedDiscussion } from '@/model/rooms/roomSettings'
 import type { ReactNode } from 'react'
 import { CardButton, CardNote, CardSurface, CardTitle } from '@/features/thread/cards/Card'
 
-/** As on the Mac, a room card's buttons sit at its leading edge, under its words. */
+/** A room card's buttons sit at its leading edge, under its words. */
 function LeadingActions({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center gap-2 pt-1">{children}</div>
 }

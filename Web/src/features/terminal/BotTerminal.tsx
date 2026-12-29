@@ -1,7 +1,6 @@
 /**
  * The terminal drawer along the bottom of a chat: the Bot's shell, and the commands it ran. Its
- * height and tab are kept for every Bot. xterm.js draws the shell (the Mac draws its own
- * `TerminalScreen`); the shell is told the drawer's size in characters, so it wraps where the
+ * height and tab are kept for every Bot. xterm.js draws the shell; the shell is told the drawer's size in characters, so it wraps where the
  * drawer does. Click it and type: keys go to the shell as a terminal sends them, and pasting
  * goes in as the shell asked.
  */

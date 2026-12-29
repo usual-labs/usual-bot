@@ -1,7 +1,4 @@
-/**
- * What went wrong, in words for the page. On the web our server, not this app, reaches the gateway, so
- * "can't reach" says what to check there.
- */
+/** What went wrong, in words for the screen. */
 import { ApiFailure } from '@/api'
 import { serverGone, thisDevice } from '@/lib/desktop'
 
@@ -22,7 +19,7 @@ export interface NamedGateway {
   address: string
 }
 
-/** `host:port`, as the Mac's `GatewayAddress.displayName`. */
+/** `host:port`. */
 export function displayAddress(address: string): string {
   try {
     return new URL(address).host

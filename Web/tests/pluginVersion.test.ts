@@ -21,7 +21,7 @@ describe('versions', () => {
     for (const app of ['Web', 'Desktop', 'Mobile']) expect([app, (JSON.parse(read(`${app}/package.json`)) as { version: string }).version]).toEqual([app, '0.0.0'])
   })
 
-  it('has nobody type the plugin’s version or commit into the web client, the Mac app or the iPhone app', () => {
+  it('has nobody type the plugin’s version or commit into either app', () => {
     const typed = ['Web/src', 'Web/shared', 'Desktop/src', 'Mobile/src'].flatMap((folder) =>
       readdirSync(new URL(folder, root), { recursive: true, encoding: 'utf8' })
         .filter((name) => /\.tsx?$/.test(name) && !name.includes('pages/made/'))

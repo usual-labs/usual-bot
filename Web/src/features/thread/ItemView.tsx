@@ -102,7 +102,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
       return (
         <div className={cn('w-full', joinsAbove && 'phone:-mt-2')}>
           <MessageRow item={item} text={content.text} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
-            {/* Each at its own width, as the Mac's leading VStack, and never wider than the row. */}
+            {/* Each at its own width, and never wider than the row. */}
             <div className="flex w-full min-w-0 flex-col items-start gap-2">
               <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow} bare={isOnlyPictures(content.text)} found>
                 <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} detects={!writing} said={item.date} />
@@ -362,7 +362,7 @@ export function BotExchangeLine({ exchange, items, agentName, scope, running, re
   )
 }
 
-/** Files a room member names live in its own profile, as on the Mac (`mediaProfile`). */
+/** Files a room member names live in its own profile. */
 function MemberMedia({ profile, children }: { profile: string | null; children: ReactNode }) {
   const source = useMediaSource()
   const value = useMemo(() => (source && profile ? { ...source, profile } : source), [source, profile])
