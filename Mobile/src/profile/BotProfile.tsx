@@ -32,6 +32,7 @@ import { AllowedPage } from './AllowedPage'
 import { AppsPage } from './AppsPage'
 import { BackUp } from './BackUp'
 import { ChatSection, RunningSection } from './ChatSection'
+import { ChatTools } from './ChatTools'
 import { MachinePage } from './MachinePage'
 import { PhonePage, phoneSummary } from './PhonePage'
 import { RoutinesPage } from './RoutinesPage'
@@ -89,7 +90,6 @@ function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact
     void gatewayAllowLists(gateway).list(contact).refresh()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when it opens and each time the gateway comes back
   }, [gateway, contact.id, online])
-  const show = (screen: 'Computer' | 'Browser') => navigation.navigate(screen, { id: contact.id, name: contact.name })
   const openRoutines = () => pages.push(routinesPage(gateway, contact, routines))
   return (
     <PageScroll onScroll={({ nativeEvent }) => setAway(nativeEvent.contentOffset.y + bar > nameGone)}>
@@ -103,14 +103,15 @@ function Profile({ gateway, contact }: { gateway: GatewayModel; contact: Contact
       {contact.details?.description ? <About text={contact.details.description} /> : null}
       {thread && <RunningSection thread={thread} />}
       {thread && <ChatSection gateway={gateway} contact={contact} thread={thread} />}
-      {(screens.computer || screens.browser) && (
+      <ChatTools gateway={gateway} contact={contact} thread={thread} />
+      {screens && (
         <Group>
-          {screens.computer && <Row label="Computer" leading={<Tile symbol="display" color="indigo" />} opens onPress={() => show('Computer')} hint="Watch its screen or take over" />}
-          {screens.browser && <Row label="Browser" leading={<Tile symbol="globe" color="blue" />} opens onPress={() => show('Browser')} hint="Watch its browser" />}
+          <Row label="Computer" leading={<Tile symbol="display" color="indigo" />} opens onPress={screens.computer.press} hint="Watch its screen or take over" />
+          <Row label="Browser" leading={<Tile symbol="globe" color="blue" />} opens onPress={screens.browser.press} hint="Watch its browser" />
         </Group>
       )}
       <AlertsSection gateway={gateway} contact={contact} />
-      <Pages gateway={gateway} contact={contact} openRoutines={openRoutines} openComputer={() => show('Computer')} />
+      <Pages gateway={gateway} contact={contact} openRoutines={openRoutines} openComputer={() => navigation.navigate('Computer', { id: contact.id, name: contact.name })} />
       <NextUp list={routines} open={openRoutines} />
       <BackUp gateway={gateway} contact={contact} />
       <Group footer={locked ?? 'A hidden Bot keeps working and comes back from Settings › General.'}>

@@ -1,4 +1,4 @@
-import { createNavigationContainerRef } from '@react-navigation/native'
+import { createNavigationContainerRef, StackActions } from '@react-navigation/native'
 import type { MessageRef } from '@/model/links/messageRef'
 import type { GatewayFile, Screens } from './screens'
 
@@ -25,6 +25,13 @@ export function openChat(id: string, name: string, item?: number, link?: Message
   } else if (routes.length === 1) navigation.navigate('Chat', { id, name, item, link })
   // From anywhere else it's over the list, and a sheet or another chat that was there goes.
   else navigation.reset({ index: 1, routes: [{ ...routes[0]! }, { name: 'Chat', params: { id, name, item, link } }] as never })
+}
+
+/** Back to the chat under the pages and sheets that came from it, as you left it; opened when it isn't there. */
+export function returnToChat(id: string, name: string) {
+  const under = areChatsUp() ? navigation.getRootState()!.routes.findLast((route) => route.name === 'Chat' && (route.params as Chat).id === id) : undefined
+  if (under) navigation.dispatch(StackActions.popTo('Chat', under.params))
+  else openChat(id, name)
 }
 
 /** A file on the gateway, on a screen of its own. */

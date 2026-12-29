@@ -4,14 +4,14 @@
  * frame's close button; `onClose` goes back to the chat.
  */
 import { useEffect, useMemo } from 'react'
-import { composerState } from '@/features/composer/composerState'
+import { askSetUp } from '@/features/screen/askSetUp'
 import { BotScreen } from '@/features/screen/BotScreen'
 import { useShellNavigation } from '@/features/shell/navigation'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { useModel } from '@/model/observable'
 import { useApp, useGateway, useThread } from '@/model/react'
 import { mediaHub } from '@/model/screen/mediaHub'
-import { type BotMachine, draftSetUp, pressed } from '@/model/screen/setUpAsk'
+import { type BotMachine, pressed } from '@/model/screen/setUpAsk'
 
 export type ScreenKind = BotMachine
 
@@ -55,11 +55,8 @@ export function useScreenButtons(gatewayId: string, contactId: string): Record<B
     // At once when it's there: a window opened after a wait isn't always allowed.
     if ((machine === 'computer' ? screen : browser)?.isSetUp) return navigation.openScreen(machine)
     void pressed(hub, gateway, contact, machine).then((does) => {
-      if (does === 'open') return navigation.openScreen(machine)
-      const box = composerState(gateway.id, contact.id)
-      box.stopEditing()
-      draftSetUp(gateway, contact, machine)
-      box.requestFocus()
+      if (does === 'open') navigation.openScreen(machine)
+      else askSetUp(gateway, contact, machine)
     })
   }
   return {

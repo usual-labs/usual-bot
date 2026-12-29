@@ -261,6 +261,12 @@ export function useFinding(contactId: string, items: readonly TranscriptItem[], 
   useEffect(() => {
     finder?.itemsChanged()
   }, [finder, items])
+  useFinderLoaded(contactId, finder)
+  return finder
+}
+
+/** Makes `finder` the one `useLoadedFinder` gives for `contactId`, while its conversation is there. */
+export function useFinderLoaded(contactId: string, finder: ChatFinder | null) {
   useEffect(() => {
     if (!finder) return
     loaded.set(contactId, finder)
@@ -271,10 +277,9 @@ export function useFinding(contactId: string, items: readonly TranscriptItem[], 
       loadedChanged()
     }
   }, [finder, contactId])
-  return finder
 }
 
-// The finders of loaded conversations, for Find in Chat in the bar's ⋯ and the palette, which sit
+// The finders of loaded conversations, for Find in Chat in menus, on a profile and in the palette, which sit
 // outside the conversation. One gateway shows at a time, so a chat's ID names it.
 const loaded = new Map<string, ChatFinder>()
 const loadedListeners = new Set<() => void>()

@@ -4,8 +4,9 @@ import { outlineMarks, outlineSections } from '@/model/chat/chatOutline'
 import { openSheet } from '../kit/pages'
 import { Group, Note, PageScroll, Row } from '../kit/rows'
 
-export function openGoTo(finder: ChatFinder) {
-  openSheet({ title: 'Go To', name: 'go_to', render: (close) => <GoTo finder={finder} close={close} /> })
+/** `leave`: gets to the conversation from here, when more than this sheet is over it. */
+export function openGoTo(finder: ChatFinder, leave?: () => void) {
+  openSheet({ title: 'Go To', name: 'go_to', render: (close) => <GoTo finder={finder} close={leave ?? close} /> })
 }
 
 export function GoTo({ finder, close }: { finder: ChatFinder; close: () => void }) {

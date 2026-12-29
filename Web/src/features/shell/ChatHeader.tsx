@@ -1,8 +1,8 @@
 /**
  * A chat's header. On a wide page it floats over the conversation, as wide as the message box: who the chat is
  * with (the picture, the name and what's going on, `NameLine`), which opens the profile or the room's details
- * (⌘I), and for a Bot a call, its computer and its browser. The name's menu has those, Find and the terminal
- * (`botActions`). On a phone the name is a pill between Back and the Bot's screens and ⋯.
+ * (⌘I) and held down opens Find, and for a Bot its computer, its browser and a call. The name's menu has those,
+ * Find and the terminal (`botActions`). On a phone the name is a pill between Back and the Bot's screens and ⋯.
  */
 import { AudioLines, ChevronLeft, Ellipsis, ShieldCheck, UserRound } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -21,12 +21,14 @@ import { useDelayedNote } from '@/features/shell/LinkNotes'
 import { nameLineFor, NameLineView } from '@/features/shell/NameLine'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
+import { useLoadedFinder } from '@/features/thread/chatFinder'
 import { allowedTitle, chatCopyEntries, useChatMoreEntries } from '@/features/thread/chatMore'
 import type { NameLine } from '@/model/chat/nameLine'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useThread } from '@/model/react'
 import { isOwnWindow } from '@/lib/ownWindow'
+import { useHold } from '@/lib/useHold'
 import { cn } from '@/lib/utils'
 
 export function ChatHeader({ gateway, contact, members, panelShown }: { gateway: GatewayModel; contact: Contact; members: Contact[]; panelShown: boolean }) {
@@ -35,6 +37,8 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
   const isBot = contact.kind === 'agent'
   const thread = useThread(isBot ? contact.id : null)
   const { advancedView } = useChatPreferences()
+  const finder = useLoadedFinder(contact.id)
+  const hold = useHold(finder && (() => finder.open()))
   const note = useDelayedNote(linkNote(gateway.linkState, thread?.isCatchingUp ?? false))
   const line = nameLineFor({ contact, members: members.length, thread, note, advanced: advancedView, phone: shell.isPhone })
   const name = { contact, members, line, onClick: () => navigation.toggleDetails(), hint: isBot ? 'Shows routines and details' : 'Shows who’s in the room' }
@@ -56,7 +60,7 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
   }
 
   // A chat's own window has no profile beside it: a click on the name is its menu.
-  if (isOwnWindow()) return <OwnWindowHeader gateway={gateway} contact={contact} members={members} line={line} />
+  if (isOwnWindow()) return <OwnWindowHeader gateway={gateway} contact={contact} members={members} line={line} hold={hold} />
 
   const detailsLabel = isBot ? (panelShown ? 'Hide Profile' : 'Show Profile') : panelShown ? 'Hide Room Details' : 'Show Room Details'
   return (
@@ -65,7 +69,7 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
         <Tooltip>
           <TooltipTrigger asChild>
             <ContextMenuTrigger asChild>
-              <NamePill {...name} pressed={panelShown} />
+              <NamePill {...name} {...hold} pressed={panelShown} />
             </ContextMenuTrigger>
           </TooltipTrigger>
           <TooltipContent side="bottom">{withShortcut(detailsLabel, 'details')}</TooltipContent>
@@ -81,18 +85,17 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
 /** What floats: solid, with an edge and a shadow, so it stands off the words under it. */
 const floats = 'border border-border bg-floating shadow-float'
 
-/** The name (`children`) and the Bot's buttons: one pill around them all, or each in its own while Labs has it so. */
+/** The name (`children`) in its pill, and at the other end a Bot's buttons, each in its own. */
 function FloatingHeader({ gateway, contact, own = false, children }: { gateway: GatewayModel; contact: Contact; own?: boolean; children: ReactNode }) {
-  const { splitHeader: split } = useChatPreferences()
   return (
     // The strip moves the window, so what shows beside the pills can't be clicked.
     <header className={cn('desktop-drag absolute inset-x-0 top-0 z-20 h-(--chat-top) px-5 pt-(--chat-header-gap)', own && 'own-window-header')}>
-      <div className={cn('chat-header-column flex h-[52px] items-center justify-between', split ? 'gap-2' : cn('gap-3 rounded-full pr-2', floats))}>
+      <div className="chat-header-column flex h-[52px] items-center justify-between gap-2">
         {/* As wide as the longest usual line, so it keeps its size as the line under the name changes. The name fills it, so all of it can be pressed. */}
-        {split ? <div className={cn('flex h-full w-fit rounded-full *:w-full', contact.kind === 'agent' ? 'min-w-[min(256px,100%-160px)]' : 'min-w-0', floats)}>{children}</div> : children}
+        <div className={cn('flex h-full w-fit rounded-full *:w-full', contact.kind === 'agent' ? 'min-w-[min(256px,100%-160px)]' : 'min-w-0', floats)}>{children}</div>
         {contact.kind === 'agent' && (
-          <div className={cn('flex shrink-0 items-center', split ? 'gap-2' : 'gap-0.5')}>
-            <HeaderButtons gateway={gateway} contact={contact} split={split} />
+          <div className="flex shrink-0 items-center gap-2">
+            <HeaderButtons gateway={gateway} contact={contact} />
           </div>
         )}
       </div>
@@ -100,14 +103,15 @@ function FloatingHeader({ gateway, contact, own = false, children }: { gateway: 
   )
 }
 
-function HeaderButtons({ gateway, contact, split }: { gateway: GatewayModel; contact: Contact; split: boolean }) {
+/** The call last, at the end of the row, as on the iPhone. */
+const inHeader: Array<BotAction['id']> = ['computer', 'browser', 'call']
+
+function HeaderButtons({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
   const actions = useBotActions(gateway, contact)
-  return actions.filter(inHeader).map((action) => <LiveButton key={action.id} action={action} size={split ? 44 : 36} look={split ? 'round' : 'plain'} className={split ? 'border border-border hover:bg-[color-mix(in_srgb,var(--ink)_6%,var(--floating))]' : 'text-ink hover:bg-ink/6'} />)
+  return inHeader.flatMap((id) => actions.filter((action) => action.id === id)).map((action) => <LiveButton key={action.id} action={action} size={44} look="round" className="border border-border hover:bg-[color-mix(in_srgb,var(--ink)_6%,var(--floating))]" />)
 }
 
-const inHeader = ({ id }: BotAction) => id === 'call' || id === 'computer' || id === 'browser'
-
-function OwnWindowHeader({ gateway, contact, members, line }: { gateway: GatewayModel; contact: Contact; members: Contact[]; line: NameLine | null }) {
+function OwnWindowHeader({ gateway, contact, members, line, hold }: { gateway: GatewayModel; contact: Contact; members: Contact[]; line: NameLine | null; hold: ReturnType<typeof useHold> }) {
   const [open, setOpen] = useState(false)
   return (
     <FloatingHeader gateway={gateway} contact={contact} own>
@@ -117,6 +121,13 @@ function OwnWindowHeader({ gateway, contact, members, line }: { gateway: Gateway
             contact={contact}
             members={members}
             line={line}
+            {...hold}
+            // The menu waits for the click, as a press held down is Find.
+            onPointerDown={(event) => {
+              hold.onPointerDown(event)
+              event.preventDefault()
+            }}
+            onClick={() => setOpen(true)}
             onContextMenu={(event) => {
               event.preventDefault()
               setOpen(true)

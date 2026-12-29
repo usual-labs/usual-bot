@@ -1,6 +1,6 @@
 /** What being in a chat or a room takes: it's read, a message can be gone to, and its cards keep their place. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChatFinder } from '@/features/thread/chatFinder'
+import { ChatFinder, useFinderLoaded } from '@/features/thread/chatFinder'
 import { type MessageRef, messageRefItemId } from '@/model/links/messageRef'
 import type { FindEarlier } from '@/model/chat/threadEarlier'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
@@ -30,7 +30,7 @@ export function useVisit(gateway: GatewayModel, id: string, isReady: boolean, op
 }
 
 /** The chat's finder: Find, quotes, pins, and any jump. `hasAll`: nothing earlier is still to load; `reach` gets to what is. */
-export function useChatFinder(items: readonly TranscriptItem[], hasAll: () => boolean, reach: FindEarlier | null = null): { finder: ChatFinder; marks: Marks } {
+export function useChatFinder(id: string, items: readonly TranscriptItem[], hasAll: () => boolean, reach: FindEarlier | null = null): { finder: ChatFinder; marks: Marks } {
   const [{ finder, marks }] = useState(() => ({ finder: new ChatFinder(), marks: new Marks() }))
   useModel(finder)
   // Not observed: the finder asks when it finds or jumps.
@@ -38,6 +38,7 @@ export function useChatFinder(items: readonly TranscriptItem[], hasAll: () => bo
   finder.hasAll = hasAll
   finder.reach = reach
   useEffect(() => finder.itemsChanged(), [finder, items])
+  useFinderLoaded(id, finder)
   useEffect(
     () => () => {
       finder.dispose()

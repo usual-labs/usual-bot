@@ -672,7 +672,7 @@ sending also puts the keyboard away, and so does a tap anywhere in the chat; tap
 
 ### Exporting a chat
 
-**Export Chat** saves a Bot's chat as a file: on iPhone it's in the chat's **…** menu, and on the
+**Export Chat** saves a Bot's chat as a file: on iPhone it's in the Bot's profile (tap its name), and on the
 Mac in **File › Export Chat** (⇧⌘E). Choose **Markdown**, a **Web Page (HTML)** or **JSON**. Hermes
 writes the file, so it looks as Hermes's own `/save` makes it. **Hide secrets**, on for each export, has
 Hermes mask the keys, tokens and passwords it recognises; read the file before you share it, since it
@@ -691,8 +691,9 @@ in Hermes's own app, Usual Bot doesn't follow it; you'll need to sort that out i
 
 These work the same in a chat and a room.
 
-- **Find.** ⌘F on the Mac, or **Find in Chat** in the **…** menu at the top right on iPhone (**Find
-  in Room** in a room), opens a find bar under the name. Type two letters or more: Find looks for
+- **Find.** Hold down the name at the top of the chat, on the Mac or on iPhone, to open a find bar under
+  it. ⌘F does the same on the Mac, and so does **Find in Chat** (**Find in Room** in a room) on the page the
+  name opens. Type two letters or more: Find looks for
   what you typed as one phrase, as Safari does, ignoring case and accents, and it can start or end
   inside a word. Each message holding it gets a yellow mark in the margin, and the bar counts those
   messages ("1 of 12"). The phrase itself is marked too: in bright yellow everywhere it appears in
@@ -710,7 +711,7 @@ These work the same in a chat and a room.
   General › Labs (it's off at first: in a long chat its marks crowd together), and when the window
   leaves room beside the messages, a slim rail at the conversation's right marks where each day starts (a line) and each message of yours
   (a dot). Point at one to see the day or your words, and click to go there. On iPhone, **Go To**
-  in the **…** menu lists the days and your messages in each; tap one to go there.
+  on the page the name opens lists the days and your messages in each; tap one to go there.
 - **Your previous and next message.** On the Mac, ⌥↑ and ⌥↓ (or **Go › Your Previous Message** and
   **Your Next Message**) step through what you wrote, starting from the newest. While there's text
   in the message box, those keys move through it as usual.
@@ -1011,8 +1012,7 @@ only the reminder to write like a chat.
 ### Plugins
 
 **Plugins** is in the Usual Bot menu and in Settings on the Mac, and in Settings › your gateway on
-iPhone. It has three rows: the Usual Bot plugin, Bot's Browser and Bot's Computer. Each says where it
-stands and has at most one button. **Check Again** looks again.
+iPhone. It says where the Usual Bot plugin stands, with at most one button. **Check Again** looks again.
 
 - **Usual Bot plugin** says whether it's up to date, waiting for an update, missing or too old, or
   gives the error Hermes gave. **Install** or **Update** opens your
@@ -1026,9 +1026,6 @@ stands and has at most one button. **Check Again** looks again.
 - If Hermes still has to restart, the row has **Restart**, which asks first, saying how many replies
   still running it stops. A Hermes that can't be restarted from Usual Bot says to restart it where it
   runs.
-- **Bot's Browser** shows which Bots browse signed in as you. See [A Bot's browser](#a-bots-browser).
-- **Bot's Computer** shows whether your Hermes can give a Bot a computer. See
-  [A Bot's computer](#a-bots-computer).
 
 The plugin replaces the two older ones, `usual-push` and `usual-browser`, and keeps your devices.
 
@@ -1038,9 +1035,8 @@ The round button beside the gateway's capsule, at the bottom of the sidebar, lis
 on the gateway in use, with a yellow count of the rows: a Hermes update, the Usual Bot plugin
 missing or off in one or more Bots, the plugin broken in the main Bot, a restart owed, config
 problems and other plugins' updates. A row whose update or install is already running from Settings ›
-Gateway leaves the list until it's done. Below a line, in grey and not counted, it offers **Set up**
-for Bot's Browser when no Bot browses signed in as you, and **Usual Bot plugin** with **Update** when
-Usual Bot can't update it by itself. With nothing there it says "Nothing needs you."; offline it
+Gateway leaves the list until it's done. Below a line, in grey and not counted, it offers
+**Usual Bot plugin** with **Update** when Usual Bot can't update it by itself. With nothing there it says "Nothing needs you."; offline it
 can't check, and says so.
 
 **No plugin in Ops** (or **No plugin in 2 Bots**) means those Bots lack the plugin or have it off.
@@ -1077,11 +1073,14 @@ back.
 
 ## A Bot's computer
 
-Some Bots have a computer of their own: a Linux desktop Hermes runs for the Bot's profile,
-where it browses and uses apps. When a Bot has one, a **Computer** button (a
-display) opens it: on the Mac, click the Bot's name and it's at the top of the profile; on iPhone
-it's at the top right of the chat, beside **…**. A green dot on it means the Bot is using the
-computer right now.
+A Bot can have a computer of its own: a Linux desktop Hermes runs for the Bot's profile, where it
+browses and uses apps. The **Computer** button (a display) at the top right of its chat opens it. A
+green dot on it means the Bot is using the computer right now.
+
+**Setting it up.** Press **Computer** on a Bot that doesn't have one, and a message appears in that Bot's
+own message box, for you to read and send. The Bot reads our short guide, tells you what a computer
+would let it do for you, and asks whether you want it. It changes nothing before you say yes. If your
+Hermes can't run one, it says so and why.
 
 - **Watch.** The Mac opens the screen in a window of its own, so you can keep chatting; iPhone shows
   it full screen, and you pinch to zoom. The bar at the top says who's in control.
@@ -1120,29 +1119,19 @@ The card and the still need a Hermes with screen pictures (`display.thumbnail`);
 gateway neither shows, and the **Computer** button works as before.
 
 Hermes gives a Bot a computer when its gateway runs on Linux with the desktop packages installed,
-or when the Bot's terminal runs in a Docker or SSH sandbox whose image has them. Set that up in
-Hermes; Usual Bot only shows it. **Plugins** sums it up across your Bots: On or
-Ready (naming the Bots when it's one or two), Not installed, or Not on this gateway. When your
-Hermes could run one but hasn't the desktop installed, **Set Up** asks your main Bot to install
-it and check it works. Rooms have no Computer button: open the Bot's own chat.
+or when the Bot's terminal runs in a Docker or SSH sandbox whose image has them. Rooms have no Computer
+button: open the Bot's own chat.
 
 ## A Bot's browser
 
 A Bot can browse with a copy of your own browser profile, signed in where you are, in a browser
 that runs out of sight on your gateway (Hermes' `browser.use_real_profile`). With the
-[Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway, there's
-a **Browser** button (a globe) beside **Computer**, with a green dot while the Bot is browsing.
+[Usual Bot plugin](../../Integrations/usual-bot/README.md) on your gateway,
+the **Browser** button (a globe) beside **Computer** shows it, with a green dot while the Bot is browsing.
 
-[Plugins](#plugins) helps set it up. Its Bot's Browser row says Off, the Bots that browse signed in as
-you (by name for one or two), or "Needs the plugin". **Set Up** asks "Who can browse signed in as
-you?" and lists every Bot, with the ones that do now checked. They get your browser's sign-ins, so
-check only Bots you trust with them. **Ask Hermes** (**Ask** on iPhone) writes your main Bot a message
-to turn it on for the Bots you added and off for the ones you cleared; you read it before it goes. The
-message gives the goal, not commands: the main Bot works out what your Hermes needs (Hermes's
-`browser.use_real_profile`, for each Bot's profile, with the browser running headless), does it,
-checks it works, and asks you first if it needs you, such as closing your browser. It restarts Hermes
-last, which drops the chat for a moment. If its terminal runs in a sandbox that can't reach Hermes, it
-stops and says so.
+**Setting it up.** Press **Browser** on a Bot that doesn't have it, and the same happens as with its
+[computer](#a-bots-computer): the Bot explains what it is, then asks whether you want it. It gets your
+browser's sign-ins, so say yes only to a Bot you trust with them. To turn it off again, ask the Bot.
 
 - **Watch.** The Mac opens the page in a window of its own; iPhone shows it full screen, and you
   pinch to zoom. The bar shows the open tab's title and address, and the view follows the tab the
@@ -1247,9 +1236,10 @@ Library. Rooms can't be exported: Hermes keeps a room as a log, not a chat it ca
 ## A Bot's profile: routines, skills, apps, vault, allowed, phone and machine
 
 Click the Bot's name at the top of the chat (⌘I) to open its profile beside the chat. On iPhone,
-tap the name, **…** › **View Profile**, or flick the chat to the left. On the Mac it starts with
-buttons for a **Call**, **Find**, and the Bot's **Computer**, **Browser** and **Terminal** where it
-has them; right-click the name for the same in a menu. The profile shows this
+tap the name or flick the chat to the left. On the Mac it starts with buttons for a **Call**,
+**Find**, and the Bot's **Computer**, **Browser** and, where it has one, **Terminal**; right-click the
+name for the same in a menu. On iPhone it has rows for **Find in Chat**, **Go To**, **Export Chat** and
+**Copy Link**. The profile shows this
 chat's settings, a row for each part below showing at a glance how many are on, and **Next Up**,
 the Bot's two soonest routines with their switches. A row opens its page; on the Mac, the back
 button (or Esc, or ⌘[) returns to the profile.

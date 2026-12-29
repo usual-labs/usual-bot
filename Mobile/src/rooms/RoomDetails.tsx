@@ -23,6 +23,7 @@ import { openPage, usePages } from '../kit/pages'
 import { Foot, Group, Note, PageScroll, Row, TextRow } from '../kit/rows'
 import { openChat } from '../navigation'
 import { AlertsSection } from '../profile/AlertsSection'
+import { ChatTools } from '../profile/ChatTools'
 import { inkOf, useTheme } from '../theme'
 import { roomEntries } from './editRoom'
 import { WhoAnswers } from './WhoAnswers'
@@ -112,6 +113,7 @@ function Details({ gateway, contact, room }: { gateway: GatewayModel; contact: C
       ) : (
         room.phase === 'ready' && <Foot>Every Bot answers, unless you @mention one. Choosing who answers needs Hermes 0.23 or later.</Foot>
       )}
+      <ChatTools gateway={gateway} contact={contact} thread={null} />
       <AlertsSection gateway={gateway} contact={contact} />
       <Group footer={unavailable ?? undefined}>
         {settings && <Row label="Room Settings" disabled={unavailable !== null} opens onPress={editSettings} />}

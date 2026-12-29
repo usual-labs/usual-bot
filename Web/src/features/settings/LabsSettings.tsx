@@ -19,12 +19,6 @@ export function LabsSettings() {
         checked={preferences.showsOutline}
         onChange={(on) => preferences.set('showsOutline', on)}
       />
-      <SettingsToggle
-        label="Separate pills over a chat"
-        note="Off: one pill as wide as the message box."
-        checked={preferences.splitHeader}
-        onChange={(on) => preferences.set('splitHeader', on)}
-      />
     </SettingsSection>
   )
 }

@@ -96,16 +96,9 @@ it('makes another model the default, and adds a key', async () => {
   await waitFor(() => expect(setup.keys!.find((row) => row.name === key.name)!.isSet).toBe(true), { timeout: 4_000 })
 })
 
-it('has the plugins, and asks Hermes for the browser', async () => {
+it('has the plugin', async () => {
   await open('Work', 'Plugins')
-  for (const words of ['Usual Bot Plugin', 'Bot’s Browser', 'Bot’s Computer']) expect(await screen.findByText(words)).toBeTruthy()
-  await press('Set up Bot’s Browser')
-  await pressText(app.active!.contacts.find((contact) => contact.kind === 'agent')!.name)
-  await press('Ask')
-  expect((await screen.findByLabelText('Message to your main Bot')).props.value).toMatch(/browser view for|Turn browsing/)
-  await press('Send')
-  // Its chat takes the place of Settings.
-  await waitFor(() => expect(screen.queryByText('About Usual Bot')).toBeNull())
+  expect(await screen.findByText('Usual Bot Plugin')).toBeTruthy()
 })
 
 it('changes the view, the theme and what chats show', async () => {
