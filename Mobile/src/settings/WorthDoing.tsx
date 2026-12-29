@@ -2,7 +2,6 @@
 import { useState } from 'react'
 import { ActivityIndicator } from 'react-native'
 import { draftForMainBot } from '@/features/askHermes/draftForMainBot'
-import { hasSecretTool } from '@/features/askHermes/secretTool'
 import { updatesWaiting, worthDoingLine } from '@/features/settings/gateway/WorthDoingRow'
 import { gatewayCheckup, type WorthDoing } from '@/model/checkup/GatewayCheckup'
 import { updateCanCancel } from '@/model/checkup/hermesUpdate'
@@ -46,7 +45,7 @@ export function WorthDoingRow({ gateway, row, name }: { gateway: GatewayModel; r
     const isDone = progress?.kind === 'done' || progress?.kind === 'needsRestart'
     // Nothing runs, and nothing goes: the message waits in the main Bot's box for you.
     const draft = () => {
-      const message = needsYouMessage(row, checkup, hasSecretTool(gateway.plugin))
+      const message = needsYouMessage(row, checkup)
       if (message === null) return
       watch('worth_doing.drafted', { row: row.kind })
       draftForMainBot(gateway, message)

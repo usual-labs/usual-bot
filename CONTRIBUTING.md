@@ -156,6 +156,7 @@ Developers with write access release both apps with one command, on their own Ma
 | `USUALBOT_DEMO=1` | The demo: made-up Bots, its own data, never connects. A message gets a scripted reply. |
 | `USUALBOT_DESKTOP_DATA=<folder>` | Another data folder altogether, so it can run beside the real one. |
 | `USUALBOT_DESKTOP_HIDDEN=1` | The window never shows or takes focus, and nothing notifies. `painting` still draws, for pictures and measuring. |
+| `USUALBOT_GUIDES=<branch>` | With `pnpm live`: Bots are sent to the guides in `docs/bots` on that pushed branch, to try a change to one. |
 | `USUALBOT_DESKTOP_PAGE=<address>` | Takes its screens from another server on this Mac. `pnpm live` sets it. |
 
 **The demo's page**, with `USUALBOT_DEMO=1 pnpm dev` in `Web/` and the address it prints, takes these after the address, such as

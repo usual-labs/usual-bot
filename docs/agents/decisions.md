@@ -1897,13 +1897,9 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **Watch only.** The feed ignores what the app sends.
 - **Text and frames are told apart by their first byte:** the feed's text is always a JSON object (`{`), and
   JPEG and PNG never start with one.
-- **The Browser button shows only for a Bot whose status says `available`**: real profile on and headless. A
-  gateway without the plugin answers 404, so the button stays hidden.
-- **Settings › Plugins: three rows** (the plugin, Bot's Browser, Bot's Computer), each with its status and at
-  most one button. Per-Bot rows, menus and copied commands read as too much. It restarts
-  Hermes on request (hidden once a Hermes answers that it has no restart route). Everything else goes to the
-  main Bot: installing and updating our plugin as a message in its box, a Bot's computer and the browser
-  picker's choice through Ask Hermes.
+- **Settings › Plugins on the Mac holds only our plugin,** with its status and at most one button. It restarts
+  Hermes on request (hidden once a Hermes answers that it has no restart route). Installing and updating the
+  plugin goes to the main Bot, as a message in its box.
 - **No button runs the installer:** Install, Fix and Update put a message in the main Bot's box, in Settings ›
   Plugins, Needs You and Worth Doing. No sheet in between: you read, change and send it there. The developer: "I don't want to run any command from the app, but I want
   the agent to run those commands", and "have it through bots as much as we can". When a Bot gets stuck, fix
@@ -1914,9 +1910,19 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   answers for any profile. Broken is the main Bot's row `"enabled"` while `/settings` answers HTTP 5xx or
   404; a restart owed wins, so a just installed plugin isn't called broken. Broken in another Bot isn't
   detectable without a change to the plugin.
-- **The browser request gives a goal rather than commands:** each Bot's profile and only the facts a Bot can't
-  guess (`browser.use_real_profile` per profile, headless, restart last, stop if sandboxed), and leaves the
-  steps to the Bot.
+
+## Setting up a Bot's computer or browser
+
+- **Each Bot sets up its own, from its own chat** (the developer's call, December 2026). Before, Settings and
+  Needs You asked the main Bot to do it for the others. The iPhone still has those rows until its header has the
+  same buttons.
+- **Computer and Browser always show, and look the same set up or not.** Paler ones were turned down: nobody
+  could work out what they meant. A press on one that isn't set up puts a message in that Bot's box
+  (`setUpAsk.ts`), for someone who has never heard of it: the Bot explains first.
+- **Two yeses.** Sending the message only asks what it is. The Bot changes nothing until you answer its question.
+- **The message is short and the guide is in `docs/bots/`,** read from `main` by every version of the app. So a
+  guide must suit older apps too, and moving or renaming one breaks the message in apps people already have.
+- **Nothing in the app turns a Bot's browser off again:** a button for it was dropped. You ask the Bot.
 
 ## A Bot's computer
 

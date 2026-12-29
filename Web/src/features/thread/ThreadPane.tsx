@@ -1,7 +1,6 @@
 /**
- * A Bot's conversation and, under it, the message box (`Composer`). The shell draws the chat's header
- * (name, link note, the Bot's computer, browser and terminal buttons) above this and the terminal drawer
- * below it, so this fills the space between. It's mounted once per open chat (`key` is the contact), which
+ * A Bot's conversation and, under it, the message box (`Composer`). The shell gives it the chat's header, which
+ * floats over the conversation on a wide page, and draws the terminal drawer below it. It's mounted once per open chat (`key` is the contact), which
  * stands in for the Mac's kept transcripts: each chat has its own scroll and its own rows.
  *
  * A file a message names opens beside the conversation, as the Mac's `fileViewer` does, and over
@@ -34,13 +33,13 @@ import '@/features/thread/thread.css'
 /** The file beside a chat until you drag it, and how far it goes. */
 const filePanel: PanelSpec = { key: 'fileViewerWidth', ideal: 390, min: 320, max: 640, closeTitle: 'Close File' }
 
-export function ThreadPane({ gatewayId, contactId }: { gatewayId: string; contactId: string }) {
+export function ThreadPane({ gatewayId, contactId, header }: { gatewayId: string; contactId: string; header?: ReactNode }) {
   const gateway = useGateway(gatewayId)
   const thread = useThread(contactId)
   const contact = gateway?.contact(contactId) ?? null
   if (!gateway || !contact) return null
   return (
-    <ConversationFrame gatewayId={gatewayId} contactId={contactId}>
+    <ConversationFrame gatewayId={gatewayId} contactId={contactId} header={header}>
       {(openFile) => {
         if (!thread) return <Centred>No messages yet</Centred>
         if (thread.phase === 'loading') {
@@ -59,7 +58,7 @@ export function ThreadPane({ gatewayId, contactId }: { gatewayId: string; contac
 }
 
 /** A chat's or room's conversation over its message box, with a file a message names beside it (over the page on a phone). */
-export function ConversationFrame({ gatewayId, contactId, children }: { gatewayId: string; contactId: string; children: (openFile: (file: ViewedFile) => void) => ReactNode }) {
+export function ConversationFrame({ gatewayId, contactId, header, children }: { gatewayId: string; contactId: string; header?: ReactNode; children: (openFile: (file: ViewedFile) => void) => ReactNode }) {
   const shell = useShell()
   const route = useShellRoute()
   const navigation = useShellNavigation()
@@ -81,7 +80,8 @@ export function ConversationFrame({ gatewayId, contactId, children }: { gatewayI
 
   return (
     <div className="flex h-full min-h-0">
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {header}
         <div className="relative min-h-0 flex-1">
           <ChatFinderContext.Provider value={finder}>
             {children(openFile)}

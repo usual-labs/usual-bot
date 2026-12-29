@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import './browser'
 import { describe, expect, it } from 'vitest'
+import { setUpMessage } from '@/model/screen/setUpAsk'
 import { nameOf, openPage } from './openPage'
 
 const name = () => document.querySelector<HTMLElement>('main:last-of-type header [data-slot=chat-name]')!
@@ -33,9 +34,9 @@ describe('the name over a chat', () => {
     expect(line()).toMatch(/^\d Bots$/)
   })
 
-  it('has what you can do with the Bot in its menu, and no buttons beside it', async () => {
+  it('has what you can do with the Bot in its menu, and a call, its computer and browser beside it', async () => {
     const page = await openPage('/g/{gateway}/c/forge')
-    expect(page.has(/Forge’s Computer/)).toBe(false)
+    expect([...document.querySelectorAll('header button')].map(nameOf).slice(1)).toEqual(['Voice Call', 'Forge’s Computer', 'Forge’s Browser'])
     await page.menu(name())
     const items = menuItems()
     expect(items.slice(0, 2)).toEqual(['Voice Call', 'Find in Chat'])
@@ -48,6 +49,27 @@ describe('the name over a chat', () => {
     expect(page.has('Voice Call')).toBe(true)
     expect(page.has('Find in Chat')).toBe(true)
     expect(page.text()).toContain('Notify Me')
+  })
+})
+
+describe('a computer or browser that isn’t set up', () => {
+  for (const machine of ['computer', 'browser'] as const) {
+    it(`puts a question about the ${machine} in the Bot’s own box, once, after what’s typed`, async () => {
+      const page = await openPage('/g/{gateway}/c/scribe')
+      await page.type('Morning')
+      const name = machine === 'computer' ? 'Scribe’s Computer' : 'Scribe’s Browser'
+      await page.press(name)
+      await page.settle(50)
+      await page.press(name)
+      await page.settle(50)
+      expect(page.box().value).toBe(`Morning\n\n${setUpMessage(machine)}`)
+      expect(window.location.pathname).toMatch(/\/c\/scribe$/)
+    })
+  }
+
+  it('has no buttons over a room', async () => {
+    await openPage('/g/{gateway}/r/launch')
+    expect([...document.querySelectorAll('header button')]).toHaveLength(1)
   })
 })
 

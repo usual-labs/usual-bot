@@ -70,6 +70,8 @@ export interface BotBrowserOptions {
   makeImage?: (bytes: Uint8Array) => string
   freeImage?: (url: string) => void
   isDemo?: boolean
+  /** The demo: a Bot whose browser isn't set up yet. */
+  demoLacks?: boolean
 }
 
 /**
@@ -103,7 +105,9 @@ export class BotBrowser extends Observable {
   ) {
     super()
     this.options = options
-    if (options.isDemo) {
+    if (options.isDemo && options.demoLacks) {
+      this.hasPlugin = true
+    } else if (options.isDemo) {
       this.isAvailable = true
       this.hasPlugin = true
       this.page = { url: 'https://flights.example.com/search?to=LIS', title: 'Flights to Lisbon' }
@@ -114,6 +118,11 @@ export class BotBrowser extends Observable {
 
   get isDemo() {
     return this.options.isDemo === true
+  }
+
+  /** `isAvailable`, or `null` until the gateway has said. */
+  get isSetUp(): boolean | null {
+    return this.hasPlugin === null ? null : this.isAvailable
   }
 
   /** The gateway answers under the plugin's old name, `usual-browser`: there's one to update, not none. */

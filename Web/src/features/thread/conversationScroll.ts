@@ -166,19 +166,26 @@ export class ConversationScroller {
     this.publish()
   }
 
-  /** Opens at `element`, `margin` under the top. */
+  /** What a floating header covers at the top. */
+  private get covered(): number {
+    return this.scroller ? Number.parseFloat(getComputedStyle(this.scroller).scrollPaddingTop) || 0 : 0
+  }
+
+  /** Opens at `element`, `margin` under the top, or under the header over it. */
   open(element: HTMLElement, margin: number) {
     this.read()
-    this.place(this.follower.open(this.topOf(element) - margin))
+    this.place(this.follower.open(this.topOf(element) - margin - this.covered))
     this.publish()
   }
 
-  /** Puts `element` in the middle. */
+  /** Puts `element` in the middle of what's in sight. */
   center(element: HTMLElement) {
     const view = this.read()
     if (!view) return
     this.follower.leaveEnd()
-    this.place(this.follower.settle(Math.min(Math.max(this.topOf(element) - Math.max((view.height - element.offsetHeight) / 2, 16), 0), endOf(view))))
+    const { covered } = this
+    const above = covered + Math.max((view.height - covered - element.offsetHeight) / 2, 16)
+    this.place(this.follower.settle(Math.min(Math.max(this.topOf(element) - above, 0), endOf(view))))
     this.publish()
   }
 

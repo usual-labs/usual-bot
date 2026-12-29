@@ -20,7 +20,9 @@ export const chatPreferenceKeys = {
   /** On: ⌘Return (Ctrl+Return off a Mac) sends and Return adds a line. The Mac's only. */
   commandReturnToSend: 'commandReturnToSend',
   /** Labs, off: the rail of days and your messages beside a conversation (`ChatRail`). */
-  showsOutline: 'labs.chatOutline'
+  showsOutline: 'labs.chatOutline',
+  /** TRYING OUT, one of the two goes before this merges. On: the chat's header is separate pills (`ChatHeader`). */
+  splitHeader: 'labs.splitHeader'
 } as const
 
 export type ChatPreference = keyof typeof chatPreferenceKeys
@@ -49,6 +51,10 @@ export class ChatPreferences extends Observable {
 
   get showsOutline(): boolean {
     return local.get(chatPreferenceKeys.showsOutline) === '1'
+  }
+
+  get splitHeader(): boolean {
+    return local.get(chatPreferenceKeys.splitHeader) === '1'
   }
 
   set(preference: ChatPreference, on: boolean) {

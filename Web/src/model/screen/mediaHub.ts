@@ -14,6 +14,9 @@ import { BotScreen } from '@/model/screen/botScreen'
 import { openBrowserSocket, type SocketFactory } from '@/model/screen/socket'
 import { BotTerminal } from '@/model/terminal/botTerminal'
 
+/** The demo's one Bot with neither set up, to show what the buttons do then. */
+const lacksInDemo = (contact: Contact) => contact.id === 'scribe'
+
 export interface MediaHubOptions {
   makeSocket?: SocketFactory
   /** A browser picture's address from its bytes, where the page's own way isn't there. */
@@ -52,7 +55,8 @@ export class MediaHub {
         link: () => gateway.onlineLink,
         makeSocket: this.makeSocket,
         isUnencrypted: () => typedUnencrypted(page.reached, gateway.summary.address),
-        isDemo: gateway.isDemo
+        isDemo: gateway.isDemo,
+        demoLacks: lacksInDemo(contact)
       })
     )
   }
@@ -60,7 +64,7 @@ export class MediaHub {
   /** `contact`'s browser. Call `refresh()` to learn whether it has one to watch. */
   browser(gateway: GatewayModel, contact: Contact): BotBrowser {
     this.follow(gateway)
-    return this.made(this.browsers, contact, () => new BotBrowser(profileOf(contact), { gatewayId: gateway.id, http: () => (gateway.onlineLink ? gateway.http : null), makeSocket: this.makeSocket, makeImage: this.options.makeImage, isDemo: gateway.isDemo }))
+    return this.made(this.browsers, contact, () => new BotBrowser(profileOf(contact), { gatewayId: gateway.id, http: () => (gateway.onlineLink ? gateway.http : null), makeSocket: this.makeSocket, makeImage: this.options.makeImage, isDemo: gateway.isDemo, demoLacks: lacksInDemo(contact) }))
   }
 
   private made<T>(map: Map<string, T>, contact: Contact, make: () => T): T {

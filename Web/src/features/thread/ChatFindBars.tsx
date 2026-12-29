@@ -40,7 +40,7 @@ export function ChatFindingBars({ gateway, contactId, isRoom }: { gateway: Gatew
   const shown = finder.isFinding || finder.back !== null || finder.notice !== null || pins.length > 0
   if (!shown) return null
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-1.5 z-10 flex justify-center px-5 phone:px-3">
+    <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--chat-top)+6px)] z-10 flex justify-center px-5 phone:px-3">
       <div className="flex w-full max-w-[560px] flex-col items-center gap-1.5">
         {finder.isFinding && <FindBar finder={finder} isRoom={isRoom} partial={!finder.hasAll()} />}
         {finder.back !== null && <BackFromQuote finder={finder} />}

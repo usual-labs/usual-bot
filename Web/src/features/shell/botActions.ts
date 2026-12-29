@@ -1,12 +1,11 @@
 /**
  * A call, Find, and what of the Bot's you can watch live: its computer, its browser and its terminal. One
- * list, drawn as buttons at the top of the Bot's profile, and as items in the menu of the name over its
- * chat, which holds only the name.
+ * list, drawn as buttons at the top of the Bot's profile, as items in the menu of the name over its chat, and
+ * the call, computer and browser as buttons beside that name.
  */
 import { AudioLines, Globe, type LucideIcon, Monitor, Search, SquareTerminal } from 'lucide-react'
 import type { MenuEntry } from '@/components/menu'
 import { withShortcut } from '@/features/shell/keyboard'
-import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
 import { useScreenButtons } from '@/features/screen/ScreenView'
 import { useTerminalButton } from '@/features/terminal/TerminalDrawer'
@@ -35,7 +34,6 @@ export interface BotAction {
 /** The menu leaves out what can't be done now (`isEnabled`); the buttons keep their places. */
 export function useBotActions(gateway: GatewayModel, contact: Contact): BotAction[] {
   const shell = useShell()
-  const navigation = useShellNavigation()
   const isBot = contact.kind === 'agent'
   const thread = useThread(isBot ? contact.id : null)
   const finder = useLoadedFinder(isBot ? contact.id : null)
@@ -45,14 +43,10 @@ export function useBotActions(gateway: GatewayModel, contact: Contact): BotActio
   const still = { working: null, isOn: false, isEnabled: true }
   const actions: BotAction[] = [
     { ...still, id: 'call', title: 'Call', name: 'Voice Call', icon: AudioLines, tip: 'Voice Call', isEnabled: thread?.phase === 'ready' && shell.calling === null, run: () => shell.startCall(contact.id) },
-    { ...still, id: 'find', title: 'Find', name: 'Find in Chat', icon: Search, tip: withShortcut('Find in Chat', 'findInChat'), isEnabled: finder !== null, run: () => finder && openAfterMenu(finder) }
+    { ...still, id: 'find', title: 'Find', name: 'Find in Chat', icon: Search, tip: withShortcut('Find in Chat', 'findInChat'), isEnabled: finder !== null, run: () => finder && openAfterMenu(finder) },
+    { ...still, id: 'computer', title: 'Computer', name: `${contact.name}’s Computer`, icon: Monitor, tip: 'Computer', working: computer.working ? `${contact.name} is using its computer` : null, run: computer.press },
+    { ...still, id: 'browser', title: 'Browser', name: `${contact.name}’s Browser`, icon: Globe, tip: 'Browser', working: browser.working ? `${contact.name} is browsing` : null, run: browser.press }
   ]
-  if (computer) {
-    actions.push({ ...still, id: 'computer', title: 'Computer', name: `${contact.name}’s Computer`, icon: Monitor, tip: 'Computer', working: computer.working ? `${contact.name} is using its computer` : null, run: () => navigation.openScreen('computer') })
-  }
-  if (browser) {
-    actions.push({ ...still, id: 'browser', title: 'Browser', name: `${contact.name}’s Browser`, icon: Globe, tip: 'Browser', working: browser.working ? `${contact.name} is browsing` : null, run: () => navigation.openScreen('browser') })
-  }
   // The drawer along the bottom of the chat, which the Advanced view has.
   if (terminal && !shell.isPhone) {
     const shown = shell.terminalShown

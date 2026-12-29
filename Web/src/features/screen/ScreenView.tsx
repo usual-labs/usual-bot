@@ -4,13 +4,16 @@
  * frame's close button; `onClose` goes back to the chat.
  */
 import { useEffect, useMemo } from 'react'
+import { composerState } from '@/features/composer/composerState'
 import { BotScreen } from '@/features/screen/BotScreen'
+import { useShellNavigation } from '@/features/shell/navigation'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { useModel } from '@/model/observable'
 import { useApp, useGateway, useThread } from '@/model/react'
 import { mediaHub } from '@/model/screen/mediaHub'
+import { type BotMachine, draftSetUp, pressed } from '@/model/screen/setUpAsk'
 
-export type ScreenKind = 'computer' | 'browser'
+export type ScreenKind = BotMachine
 
 /** The running turn is using a tool whose name passes `test` right now. */
 function isUsing(thread: ChatThread | null, test: (name: string) => boolean): boolean {
@@ -19,14 +22,21 @@ function isUsing(thread: ChatThread | null, test: (name: string) => boolean): bo
   return last?.kind === 'activity' && last.steps.some((step) => step.state === 'running' && test(step.name))
 }
 
+export interface ScreenButton {
+  /** The Bot is using it now. */
+  working: boolean
+  /** Opens it, or puts a message about setting it up in the Bot's box. */
+  press: () => void
+}
+
 /**
- * Which of the header's Computer and Browser buttons show for a Bot, and their dot while it uses
- * one. `null` hides a button: the computer shows once the gateway says the Bot has a screen, the
- * browser once the plugin says it browses with your real profile. Both are asked again as the chat
- * opens and as the gateway comes back.
+ * A Bot's Computer and Browser buttons. Both always show and look the same, set up or not: a press on one that
+ * isn't asks the Bot about it (`setUpAsk.ts`). What's there is asked again as the chat opens and as the gateway
+ * comes back.
  */
-export function useScreenButtons(gatewayId: string, contactId: string): { computer: { working: boolean } | null; browser: { working: boolean } | null } {
+export function useScreenButtons(gatewayId: string, contactId: string): Record<BotMachine, ScreenButton> {
   const app = useApp()
+  const navigation = useShellNavigation()
   const gateway = useGateway(gatewayId)
   const contact = gateway?.contact(contactId) ?? null
   const isBot = contact?.kind === 'agent'
@@ -40,9 +50,21 @@ export function useScreenButtons(gatewayId: string, contactId: string): { comput
     void screen?.refresh()
     void browser?.refresh()
   }, [screen, browser, isOnline])
+  const press = (machine: BotMachine) => {
+    if (!gateway || !contact) return
+    // At once when it's there: a window opened after a wait isn't always allowed.
+    if ((machine === 'computer' ? screen : browser)?.isSetUp) return navigation.openScreen(machine)
+    void pressed(hub, gateway, contact, machine).then((does) => {
+      if (does === 'open') return navigation.openScreen(machine)
+      const box = composerState(gateway.id, contact.id)
+      box.stopEditing()
+      draftSetUp(gateway, contact, machine)
+      box.requestFocus()
+    })
+  }
   return {
-    computer: screen?.hasScreen ? { working: isUsing(thread, (name) => name === 'computer_use') } : null,
-    browser: browser?.isAvailable ? { working: isUsing(thread, (name) => name.startsWith('browser')) } : null
+    computer: { working: isUsing(thread, (name) => name === 'computer_use'), press: () => press('computer') },
+    browser: { working: isUsing(thread, (name) => name.startsWith('browser')), press: () => press('browser') }
   }
 }
 

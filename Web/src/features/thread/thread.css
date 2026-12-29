@@ -43,6 +43,10 @@
 .edge-scrim-top {
   background: linear-gradient(to bottom, var(--pane), transparent);
 }
+/* Under a floating header it covers nearly all of it: a dark message between the pills made them hard to read. */
+.chat-under-header .edge-scrim-top {
+  background: linear-gradient(to bottom, var(--pane) 55%, color-mix(in srgb, var(--pane) 85%, transparent) 75%, transparent);
+}
 .edge-scrim-bottom {
   background: linear-gradient(to top, var(--pane), transparent);
 }

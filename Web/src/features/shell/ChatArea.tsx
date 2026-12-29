@@ -1,5 +1,5 @@
 /**
- * The open chat or room: the shell's bar on top, the conversation (ThreadPane or
+ * The open chat or room: its header (over the conversation on a wide page), the conversation (ThreadPane or
  * RoomPane, one per chat), the terminal drawer under a Bot's chat, and the profile or the room's
  * details beside it on a wide page, over it on a phone.
  */
@@ -17,6 +17,7 @@ import { RoomPane } from '@/features/rooms/RoomPane'
 import { FindingNotice } from '@/features/search/FindingNotice'
 import { TerminalDrawer, useTerminalButton } from '@/features/terminal/TerminalDrawer'
 import { ThreadPane } from '@/features/thread/ThreadPane'
+import { cn } from '@/lib/utils'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { roomIdOf } from '@/model/rooms/room'
@@ -41,12 +42,16 @@ export function ChatArea({ gateway, contactId, panelWidth, setPanelWidth }: { ga
   const spec = roomId ? roomPanel : profilePanel
   const panel = roomId ? <RoomInfoPanel gatewayId={gateway.id} roomId={roomId} /> : <ProfilePanel gatewayId={gateway.id} contactId={contact.id} />
 
+  const header = <ChatHeader gateway={gateway} contact={contact} members={members} panelShown={panelShown} />
+  // Wide, it floats over the conversation, which scrolls under it, and not over a file beside it.
+  const over = shell.isPhone ? null : header
+
   return (
     <div className="relative flex h-full min-w-0 flex-1 bg-pane">
-      <main aria-label={contact.name} className="flex h-full min-w-0 flex-1 flex-col">
-        <ChatHeader gateway={gateway} contact={contact} members={members} panelShown={panelShown} />
+      <main aria-label={contact.name} className={cn('flex h-full min-w-0 flex-1 flex-col', !shell.isPhone && 'chat-under-header')}>
+        {shell.isPhone && header}
         <div className="relative min-h-0 flex-1">
-          {roomId ? <RoomPane key={contact.id} gatewayId={gateway.id} roomId={roomId} /> : <ThreadPane key={contact.id} gatewayId={gateway.id} contactId={contact.id} />}
+          {roomId ? <RoomPane key={contact.id} gatewayId={gateway.id} roomId={roomId} header={over} /> : <ThreadPane key={contact.id} gatewayId={gateway.id} contactId={contact.id} header={over} />}
           {/* While search loads this chat to find a message the gateway found. */}
           <FindingNotice gatewayId={gateway.id} contactId={contact.id} />
         </div>

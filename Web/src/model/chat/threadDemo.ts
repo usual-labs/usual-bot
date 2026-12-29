@@ -18,6 +18,7 @@ import { isVoiceNote } from '@/model/chat/voiceNote'
 import type { EarlierPages } from '@/model/chat/threadEarlier'
 import type { ThreadState } from '@/model/chat/threadState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
+import { type BotMachine, guideURL } from '@/model/screen/setUpAsk'
 
 type Step = [pause: number, type: string, payload: Record<string, unknown>]
 
@@ -81,6 +82,32 @@ const widgetScript: Step[] = [
   [0.2, 'message.complete', { status: 'complete' }]
 ]
 
+/** What a Bot says once it has read its guide (`docs/bots`), up to its question. */
+const setUpWords: Record<BotMachine, string[]> = {
+  computer: [
+    'It’s a desktop of my own, with a screen, a mouse and a browser. It isn’t your screen, and I can’t see yours.\n\n',
+    '**What I could do with it**\n\n- Fill in the forms on sites that have no other way in\n- Use a program that only has windows and buttons\n- Get as far as a sign-in, then let you do that step\n\n',
+    'You can watch me live, take over, and hand it back.\n\n',
+    '**Before you say yes:** I’d install about 1 GB on your gateway, and your other Bots there could reach this screen too.\n\n',
+    'Shall I set it up?'
+  ],
+  browser: [
+    'I’d browse with a copy of your own browser, signed in where you are. Your windows stay as they are.\n\n',
+    '**What I could do with it**\n\n- Look up an order or an invoice behind a sign-in\n- Fill in a form and stop before the last step\n- Read a site you use every day and tell you what’s new\n\n',
+    'You can watch every page I open.\n\n',
+    '**Before you say yes:** I’d have your sign-ins, and what I do on those sites is done in your name.\n\n',
+    'Shall I set it up?'
+  ]
+}
+
+const setUpScript = (machine: BotMachine): Step[] => [
+  [0.3, 'thinking.delta', { text: '(¬‿¬) reading...' }],
+  [0.5, 'tool.start', { tool_id: 'demo-guide', name: 'web_extract', context: guideURL(machine) }],
+  [1.0, 'tool.complete', { tool_id: 'demo-guide' }],
+  ...setUpWords[machine].map((text): Step => [0.4, 'message.delta', { text }]),
+  [0.3, 'message.complete', {}]
+]
+
 export class ThreadDemo {
   /** The demo: a chat already open and showing `state`, which answers what you send with a scripted reply. */
   showDemoChat(this: ChatThread, state: ThreadState) {
@@ -118,7 +145,9 @@ export class ThreadDemo {
   }
 
   playDemoReply(this: ChatThread) {
-    this.playDemoScript(replyScript)
+    const asked = this.state.items.findLast((item) => item.content.kind === 'user')?.content
+    const machine = asked?.kind === 'user' ? (['computer', 'browser'] as const).find((one) => asked.text.includes(guideURL(one))) : undefined
+    this.playDemoScript(machine ? setUpScript(machine) : replyScript)
   }
 
   /** The demo: the Bot rewrites the widget's page, with no words in the chat. */

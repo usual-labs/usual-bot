@@ -80,6 +80,8 @@ export interface BotScreenOptions {
   /** The gateway's own address, to say when what you type crosses a network unencrypted. */
   isUnencrypted?: () => boolean
   isDemo?: boolean
+  /** The demo: a Bot whose computer isn't set up yet. */
+  demoLacks?: boolean
 }
 
 /**
@@ -117,7 +119,9 @@ export class BotScreen extends Observable {
   ) {
     super()
     this.options = options
-    if (options.isDemo) {
+    if (options.isDemo && options.demoLacks) {
+      this.status = { supported: true, installed: false, running: false, geometry: null, blocker: null, lease: null, profileKey: null }
+    } else if (options.isDemo) {
       this.ownHash = 'demo'
       this.status = { supported: true, installed: true, running: true, geometry: '1440x900', blocker: null, lease: { holder: 'agent', viewerHash: null, epoch: 0, reason: null }, profileKey: null }
       this.lease = this.status.lease
@@ -133,6 +137,11 @@ export class BotScreen extends Observable {
   /** The Bot has a screen you could watch: the chat shows its way in. */
   get hasScreen(): boolean {
     return this.status ? this.status.supported && this.status.installed : false
+  }
+
+  /** `hasScreen`, or `null` until the gateway has said. */
+  get isSetUp(): boolean | null {
+    return this.status ? this.hasScreen : null
   }
 
   /** Plain `http` off this device: what you type on the screen could be read on the way. */

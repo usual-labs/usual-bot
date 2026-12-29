@@ -36,7 +36,7 @@ const earlierMissing = 'Earlier messages aren’t loaded here'
 
 const RailMarks = memo(function RailMarks({ marks, partial, finder }: { marks: readonly OutlineMark[]; partial: boolean; finder: ChatFinder }) {
   return (
-    <div role="group" aria-label="Days and your messages" className="pointer-events-auto absolute top-3.5 right-[26px] bottom-[18px] hidden w-4 flex-col items-center gap-1.5 @min-[908px]:flex">
+    <div role="group" aria-label="Days and your messages" className="pointer-events-auto absolute top-[calc(var(--chat-top)+14px)] right-[26px] bottom-[18px] hidden w-4 flex-col items-center gap-1.5 @min-[908px]:flex">
       {partial && (
         <span role="img" aria-label={earlierMissing} title={earlierMissing} className="flex h-3.5 w-4 shrink-0 items-center justify-center text-secondary-ink">
           <MoreVertical className="size-3" aria-hidden="true" />

@@ -2,30 +2,23 @@
  * The sidebar's "Needs you" list, and the message each row puts in the main Bot's box. A press drafts: the
  * app runs nothing and sends nothing (decisions.md).
  */
-import { askHermesMessage } from '@/features/askHermes/askHermes'
-import { type BotProfile, botList, PluginRequests, whichPlugin } from '@/features/settings/pluginsWords'
+import { botList, whichPlugin } from '@/features/settings/pluginsWords'
 import { askForRestart } from '@/model/checkup/botRestart'
 import type { GatewayCheckup } from '@/model/checkup/GatewayCheckup'
 import { needsFixing, type PluginUpdateRow } from '@/model/checkup/pluginUpdates'
 import { type WorthDoing, worthDoing, worthDoingNow } from '@/model/checkup/worthDoing'
 import { UsualPlugin } from '@/model/plugin'
 
-export type NeedsYouItem =
-  | WorthDoing
-  /** No Bot browses signed in as you (Settings › Plugins' Bot's Browser row says Off). */
-  | { kind: 'browser' }
+export type NeedsYouItem = WorthDoing
 
-/** Below the separator and uncounted: something to set up, and the Usual Bot plugin's quiet update. */
-export const isSetUp = (item: NeedsYouItem) => item.kind === 'browser' || item.kind === 'usualPluginUpdate'
+/** Below the separator and uncounted: the Usual Bot plugin's quiet update. */
+export const isQuiet = (item: NeedsYouItem) => item.kind === 'usualPluginUpdate'
 
-/** One Bot has said it has the plugin, and none browses signed in as you. `hasPlugin` is null until a Bot answers. */
-export const browserIsOff = (hasPlugin: Array<boolean | null>, isOn: boolean[]) => hasPlugin.includes(true) && !isOn.includes(true)
-
-/** What's worth doing in its order, so the count is the rows shown, then the quiet plugin update, then what to set up. Empty while offline. */
-export function needsYouItems(checkup: GatewayCheckup, browserOff: boolean): NeedsYouItem[] {
+/** What's worth doing in its order, so the count is the rows shown, then the quiet plugin update. Empty while offline. */
+export function needsYouItems(checkup: GatewayCheckup): NeedsYouItem[] {
   if (!checkup.isOnline) return []
   const update = worthDoing(checkup).filter((row) => row.kind === 'usualPluginUpdate')
-  return [...worthDoingNow(checkup), ...update, ...(browserOff ? [{ kind: 'browser' } as const] : [])]
+  return [...worthDoingNow(checkup), ...update]
 }
 
 /** "A", "A and B", "A, B and C". */
@@ -55,8 +48,6 @@ export function needsYouTitle(item: NeedsYouItem, bot: (profile: string) => stri
       return plural(item.count, 'config problem')
     case 'pluginUpdates':
       return pluginUpdates > 0 ? plural(pluginUpdates, 'plugin update') : 'A plugin needs a look'
-    case 'browser':
-      return 'Bot’s Browser is off'
   }
 }
 
@@ -69,9 +60,9 @@ export function needsYouSpeech(item: NeedsYouItem, bot: (profile: string) => str
 
 /**
  * What a row's button puts in the main Bot's box. `null` for a restart, which the app does: a Bot
- * can't restart the Hermes it runs on. `hasSecretTool`: the main Bot can take a key in a private card.
+ * can't restart the Hermes it runs on.
  */
-export function needsYouMessage(item: NeedsYouItem, checkup: GatewayCheckup, hasSecretTool: boolean): string | null {
+export function needsYouMessage(item: NeedsYouItem, checkup: GatewayCheckup): string | null {
   const bot = (profile: string) => checkup.botName(profile)
   switch (item.kind) {
     case 'hermesUpdate':
@@ -95,10 +86,6 @@ export function needsYouMessage(item: NeedsYouItem, checkup: GatewayCheckup, has
       return `Hermes ignores parts of the config of ${botList(checkup.config.bots.map(({ profile }) => ({ name: bot(profile), profile })))}. List each problem and how you’d fix it, and wait for my OK before you change anything.`
     case 'pluginRestart':
       return null
-    case 'browser': {
-      const mainBot: BotProfile = { name: bot('default'), profile: 'default' }
-      return askHermesMessage(PluginRequests.browser([mainBot], []), hasSecretTool)
-    }
   }
 }
 
@@ -107,7 +94,7 @@ export function needsYouMessage(item: NeedsYouItem, checkup: GatewayCheckup, has
  * has one of the two plugins from before they became one.
  */
 export function pluginRequest(checkup: GatewayCheckup, isUpdate: boolean, replacesOld = false): string {
-  const message = needsYouMessage(isUpdate ? { kind: 'usualPluginUpdate', version: UsualPlugin.version } : { kind: 'pluginMissing', profiles: ['default'] }, checkup, false)
+  const message = needsYouMessage(isUpdate ? { kind: 'usualPluginUpdate', version: UsualPlugin.version } : { kind: 'pluginMissing', profiles: ['default'] }, checkup)
   return `${message}${replacesOld ? ' It replaces the older plugins `usual-push` and `usual-browser`: remove those from every Bot that has them.' : ''}`
 }
 
