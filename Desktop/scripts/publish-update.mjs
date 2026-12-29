@@ -1,13 +1,14 @@
-// `pnpm publish-update --words="…"`: every Mac with the app gets this version. It puts the packaged app,
-// in a zip, on the version's GitHub release, with the disk image when there's one (`pnpm disk-image`), and
-// then tells our service about it (Services/updates). A version that's out is never replaced: a fix is a
-// new version.
+// `pnpm publish-update --words="…"`: every Mac with the app gets this version. It makes the version's
+// GitHub release, with the packaged app in a zip and the disk image for people who don't have the app yet
+// (`--image=`, from `pnpm disk-image`), and then tells our service about it (Services/updates). A version
+// that's out is never replaced: a fix is a new version. `--notes=` is a file with all that's new, for
+// GitHub's page. scripts/release.mjs runs this.
 // `--here` is for trying an update on this Mac alone: the zip stays in a folder on it.
 // Needs Wrangler and, without `--here`, `gh`, each signed in.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { release } from './app.mjs'
 import { desktopDir } from './build.mjs'
@@ -60,8 +61,18 @@ output('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, zip])
 let url
 if (isHere) url = pathToFileURL(zip).href
 else {
-  const image = join(release, 'Usual-Bot.dmg')
-  output('gh', ['release', 'upload', `v${version}`, zip, ...(existsSync(image) ? [image] : []), '--repo', repository])
+  const image = resolve(said('image') ?? join(release, 'Usual-Bot.dmg'))
+  // The download page links to the newest release's image, so a release without one would break it.
+  if (!existsSync(image)) stop(`There’s no disk image at ${image}. Make it first: pnpm disk-image.`)
+  const tag = `v${version}`
+  const there = spawnSync('gh', ['release', 'view', tag, '--repo', repository, '--json', 'assets', '--jq', '.assets[].name'], { encoding: 'utf8' })
+  const notes = said('notes')
+  // `gh` shows a new release only once its files are up. One that has them already stopped after this step.
+  if (there.status !== 0) output('gh', ['release', 'create', tag, zip, image, '--repo', repository, '--verify-tag', '--title', `Usual Bot ${version}`, ...(notes ? ['--notes-file', notes] : ['--notes', words])])
+  else {
+    const files = [zip, image].filter((file) => !there.stdout.split('\n').includes(basename(file)))
+    if (files.length > 0) output('gh', ['release', 'upload', tag, ...files, '--repo', repository])
+  }
   url = `https://github.com/${repository}/releases/download/v${version}/Usual-Bot-${version}.zip`
   rmSync(work, { recursive: true, force: true })
   const found = await fetch(url, { method: 'HEAD' })

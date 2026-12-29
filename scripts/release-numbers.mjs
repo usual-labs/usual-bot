@@ -1,24 +1,26 @@
 /**
- * The numbers every part of a release carries: one version for the Mac app, the iPhone app, the web
- * version and the plugin, and the exact commit of the plugin that goes with them. Nobody types any
- * of them (docs/agents/decisions.md › One number for every app).
+ * The numbers every part of a release carries: one version for the Mac app, the iPhone app and the
+ * plugin, and the exact commit of the plugin that goes with them. Nobody types any of them
+ * (docs/agents/decisions.md › One number for every app). `scripts/release.mjs` runs this first.
  *
- *   node scripts/release-numbers.mjs              works them out for HEAD, once, before the builds
+ *   node scripts/release-numbers.mjs              settles them for HEAD, before the builds
  *   node scripts/release-numbers.mjs --dry-run    says what they'd be; makes and pushes nothing
  *   node scripts/release-numbers.mjs --plugin-for 1.2.3
  *                                                 the plugin that goes with a release already out
  *
  * The version is `scripts/version.sh`'s, or the next minor above the plugin's when that's higher: the
- * plugin was at 0.23.0 while the apps were at 0.15, so they first meet at 0.24.0. The plugin takes it only when the plugin changed since the
- * release before: updating it restarts Hermes. Then this makes a commit with the number written into
- * the plugin's files, on no branch, held by the tag `plugin-v<version>`, and pushes that tag: it's
- * what the apps have Hermes install. `main` never changes.
+ * plugin was at 0.23.0 while the apps were at 0.15, so they first meet at 0.24.0. The plugin takes it
+ * only when the plugin changed since the release before: updating it restarts Hermes. Then this makes a
+ * commit with the number written into the plugin's files, on no branch, held by the tag
+ * `plugin-v<version>`: it's what the apps have Hermes install. `main` never changes.
  *
- * The builds read `release-numbers.json`, which this writes (`releaseNumbers`). It counts only for the
- * commit it was made for, so a build of anything else says 0.0.0 and names no plugin commit.
+ * The release's own tag, `v<version>`, holds the build number in its message. Both tags are pushed
+ * before anything is built, so a release settled on GitHub has the same numbers on a laptop, and one
+ * that stopped halfway can be finished on the other. The builds read them from the tag
+ * (`releaseNumbers`): a build of a commit without one says 0.0.0 and names no plugin commit.
  */
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -67,15 +69,18 @@ export function releaseNumbers(root = here, env = process.env) {
   }
 }
 
-/** `release-numbers.json`, when it was made for the commit checked out now. */
+/** What the commit checked out now was released as, from its `v<version>` tag: "Usual Bot 0.24.0 (202701021130)". */
 function madeFor(root) {
-  let made
-  try {
-    made = JSON.parse(readFileSync(join(root, 'release-numbers.json'), 'utf8'))
-  } catch {
-    return null
-  }
-  return made.commit === git(root, ['rev-parse', 'HEAD']).trim() ? made : null
+  const [made] = git(root, ['for-each-ref', '--points-at', 'HEAD', 'refs/tags/v*', '--format=%(refname:strip=2) %(contents:subject)'])
+    .split('\n')
+    .flatMap((line) => {
+      const [, version, build] = /^v(\S+) .*\((\d{12})\)$/.exec(line) ?? []
+      return version && versionShape.test(version) ? [{ version, build }] : []
+    })
+    .sort((a, b) => compareVersions(b.version, a.version))
+  const plugin = made && newestPlugin(tagsHere(root), made.version)
+  // Without one, it's a release from before the plugin and the apps shared a number.
+  return plugin ? { ...made, plugin } : null
 }
 
 /** The newest plugin among `tags` (`{ name, commit }`), up to `limit` when there is one. */
@@ -158,18 +163,26 @@ export function releaseOf(root, next, { dryRun = false } = {}) {
 
 function make(root, dryRun) {
   if (!dryRun && git(root, ['status', '--porcelain']).trim() !== '') throw new Error('There are changes here that aren’t committed. A release is built from a commit.')
+  // Settled on another machine, maybe.
+  git(root, ['fetch', '--quiet', 'origin', 'refs/tags/v*:refs/tags/v*', `refs/tags/${tagPrefix}*:refs/tags/${tagPrefix}*`])
   const before = madeFor(root)
-  if (before && !dryRun) return { ...before, again: true }
-  if (!dryRun) git(root, ['fetch', '--quiet', 'origin', `refs/tags/${tagPrefix}*:refs/tags/${tagPrefix}*`])
+  if (before) return { ...before, again: true }
   const next = execFileSync('sh', ['scripts/version.sh'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
   const { version, plugin, isNew } = releaseOf(root, next, { dryRun })
   if (version !== next) console.error(`${version} rather than ${next}: every part has the same number, and the plugin’s is higher already.`)
   if (dryRun) return { version, plugin, isNew }
-  // On GitHub before any app names it: Hermes fetches it from there.
-  if (isNew) git(root, ['push', '--quiet', 'origin', `refs/tags/${tagPrefix}${plugin.version}`])
-  const numbers = { commit: git(root, ['rev-parse', 'HEAD']).trim(), version, build: new Date().toISOString().replace(/\D/g, '').slice(0, 12), plugin }
-  writeFileSync(join(root, 'release-numbers.json'), `${JSON.stringify(numbers, null, 2)}\n`)
-  return { ...numbers, isNew }
+  const build = new Date().toISOString().replace(/\D/g, '').slice(0, 12)
+  const tags = [...(isNew ? [`${tagPrefix}${version}`] : []), `v${version}`]
+  try {
+    git(root, ['tag', '-a', `v${version}`, '-m', `Usual Bot ${version} (${build})`, 'HEAD'])
+    // Both or neither, and before any app names the plugin: Hermes fetches it from there.
+    git(root, ['push', '--quiet', '--atomic', 'origin', ...tags.map((tag) => `refs/tags/${tag}`)])
+  } catch (error) {
+    // Nobody has them, so the next try works them out again.
+    for (const tag of tags) spawnSync('git', ['tag', '-d', tag], { cwd: root, stdio: 'ignore' })
+    throw new Error(`Couldn’t settle ${version} on GitHub, so nothing was built.\n${error.stderr ?? error.message}`)
+  }
+  return { version, build, plugin, isNew }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -181,7 +194,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.log(`version=${plugin?.version ?? ''}\nref=${plugin?.ref ?? ''}`)
     } else if (flag === undefined || flag === '--dry-run') {
       const { version, build, plugin, isNew, again } = make(here, flag === '--dry-run')
-      console.log(`Usual Bot ${version}${build ? ` (${build})` : ''}${again ? ', worked out before for this commit' : ''}`)
+      console.log(`Usual Bot ${version}${build ? ` (${build})` : ''}${again ? ', settled before for this commit' : ''}`)
       console.log(isNew === false || again ? `Plugin ${plugin.version}, ${again ? plugin.ref.slice(0, 8) : 'the same as in the last release: nobody’s Hermes restarts'}` : `Plugin ${plugin.version}, changed since the last release`)
     } else throw new Error('Usage: node scripts/release-numbers.mjs [--dry-run | --plugin-for <version>]')
   } catch (error) {

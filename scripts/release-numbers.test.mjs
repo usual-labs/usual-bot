@@ -29,7 +29,6 @@ function repository() {
     return git('rev-parse', 'HEAD')
   }
   git('init', '-q', '-b', 'main')
-  write('.gitignore', 'release-numbers.json\n')
   write(`${plugin}/plugin.yaml`, 'name: usual-bot\nversion: "0.23.0"\n')
   write(`${plugin}/__init__.py`, 'VERSION = "0.23.0"\n')
   write(`${plugin}/dashboard/manifest.json`, '{\n  "name": "usual-bot",\n  "version": "0.23.0"\n}\n')
@@ -124,9 +123,14 @@ test('a build takes the release’s numbers only at the commit they were made fo
   const { root, git, write, commit } = repository()
   const local = { version: '0.0.0', build: null, plugin: { version: '0.23.0', ref: null } }
   assert.deepEqual(releaseNumbers(root, {}), local)
-  const numbers = { commit: git('rev-parse', 'HEAD'), version: '1.0.0', build: '202701010000', plugin: { version: '1.0.0', ref: 'a'.repeat(40) } }
-  write('release-numbers.json', JSON.stringify(numbers))
-  assert.deepEqual(releaseNumbers(root, {}), { version: '1.0.0', build: '202701010000', plugin: numbers.plugin })
+  // An app tagged before the plugin shared its number, and tags that are no version.
+  git('tag', '-a', 'v0.15.9', '-m', 'Usual Bot 0.15.9 (202612280000)')
+  assert.deepEqual(releaseNumbers(root, {}), local)
+  const { plugin: theirs } = releaseOf(root, '1.0.0')
+  git('tag', '-a', 'v1.0.0', '-m', 'Usual Bot 1.0.0 (202701010000)')
+  git('tag', '-a', 'v2.0.0-beta', '-m', 'Usual Bot 2.0.0-beta (202701010000)')
+  git('tag', 'v3.0.0')
+  assert.deepEqual(releaseNumbers(root, {}), { version: '1.0.0', build: '202701010000', plugin: theirs })
   write('app.txt', 'two\n')
   commit('Later')
   assert.deepEqual(releaseNumbers(root, {}), local)
@@ -135,7 +139,8 @@ test('a build takes the release’s numbers only at the commit they were made fo
   assert.deepEqual(releaseNumbers(root, { USUALBOT_VERSION: '0.15.9', USUALBOT_PLUGIN_VERSION: '', USUALBOT_PLUGIN_REF: '' }), { ...local, version: '0.15.9' })
 })
 
-test('the whole step pushes the plugin before it writes the numbers, and once per commit', () => {
+/** A repository with somewhere to push to, and `run` for the script itself in a checkout of it. */
+function released() {
   const { root, git, write, commit } = repository()
   const origin = mkdtempSync(join(tmpdir(), 'usual-bot-origin-'))
   made.push(origin)
@@ -144,24 +149,54 @@ test('the whole step pushes the plugin before it writes the numbers, and once pe
   write('scripts/version.sh', 'echo "${NEXT:-1.0.0}"\n')
   write('scripts/release-numbers.mjs', readFileSync(new URL('./release-numbers.mjs', import.meta.url), 'utf8'))
   commit('The release scripts')
-  const run = (env = {}, ...args) => execFileSync(process.execPath, ['scripts/release-numbers.mjs', ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, ...env } })
+  git('push', '-q', 'origin', 'main')
+  const runIn = (folder) => (env = {}, ...args) => execFileSync(process.execPath, ['scripts/release-numbers.mjs', ...args], { cwd: folder, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } })
+  return { root, origin, git, write, commit, run: runIn(root), runIn }
+}
+
+test('the numbers are settled once for a commit, and another machine finds the same ones', () => {
+  const { root, origin, write, commit, git, run, runIn } = released()
   assert.match(run({}, '--dry-run'), /Usual Bot 1\.0\.0\nPlugin 1\.0\.0, changed/)
   assert.equal(pluginFor('1.0.0', root), null)
 
   assert.match(run(), /Usual Bot 1\.0\.0 \(\d{12}\)/)
-  const first = JSON.parse(readFileSync(join(root, 'release-numbers.json'), 'utf8'))
-  assert.equal(first.commit, git('rev-parse', 'HEAD'))
+  const first = releaseNumbers(root, {})
+  assert.equal(first.version, '1.0.0')
   assert.deepEqual(pluginFor('1.0.0', root), first.plugin)
   // Again for the same commit: a build that failed is made again with the same numbers.
-  assert.match(run({ NEXT: '9.9.9' }), /1\.0\.0.*worked out before/)
+  assert.match(run({ NEXT: '9.9.9' }), /1\.0\.0.*settled before/)
+
+  const laptop = mkdtempSync(join(tmpdir(), 'usual-bot-laptop-'))
+  made.push(laptop)
+  const onLaptop = (...args) => execFileSync('git', args, { cwd: laptop, stdio: 'ignore' })
+  onLaptop('init', '-q', '-b', 'main')
+  onLaptop('remote', 'add', 'origin', origin)
+  onLaptop('fetch', '-q', '--no-tags', 'origin', 'main')
+  onLaptop('reset', '-q', '--hard', 'FETCH_HEAD')
+  assert.equal(releaseNumbers(laptop, {}).version, '0.0.0')
+  assert.match(runIn(laptop)({ NEXT: '9.9.9' }), /1\.0\.0.*settled before/)
+  assert.deepEqual(releaseNumbers(laptop, {}), first)
 
   write(`${plugin}/push.py`, 'send = 2\n')
   commit('Changed')
   run({ NEXT: '1.1.0' })
-  // An older release's image, built again, keeps its own plugin.
+  // An older release, built again, keeps its own plugin.
   assert.deepEqual(pluginFor('1.0.5', root), first.plugin)
   assert.equal(pluginFor('1.1.0', root).version, '1.1.0')
+  git('checkout', '-q', 'v1.0.0')
+  assert.deepEqual(releaseNumbers(root, {}), first)
 
   write('app.txt', 'unfinished\n')
   assert.throws(() => run({ NEXT: '1.2.0' }), /committed/)
+})
+
+test('numbers GitHub didn’t take are nobody’s: nothing is left behind, and the next try starts over', () => {
+  const { origin, git, run } = released()
+  const refuse = join(origin, 'hooks', 'pre-receive')
+  mkdirSync(join(origin, 'hooks'), { recursive: true })
+  writeFileSync(refuse, '#!/bin/sh\necho "Not allowed" >&2\nexit 1\n', { mode: 0o755 })
+  assert.throws(() => run(), /Couldn’t settle 1\.0\.0[\s\S]*Not allowed/)
+  assert.equal(git('tag', '--list'), '')
+  rmSync(refuse)
+  assert.match(run({ NEXT: '1.0.1' }), /Usual Bot 1\.0\.1 /)
 })
