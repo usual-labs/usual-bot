@@ -34,10 +34,12 @@ class RouteCase(unittest.TestCase):
         self.signed_in = True
         chat = types.ModuleType("hermes_cli.web_server_chat")
         chat._ws_auth_ok = lambda ws: self.signed_in
+        self.profiles = types.ModuleType("hermes_cli.profiles")
+        self.profiles._DEFAULT_EXPORT_INCLUDE_ROOT = frozenset({"skills"})
         package = types.ModuleType("hermes_cli")
-        package.web_server_chat = chat
+        package.web_server_chat, package.profiles = chat, self.profiles
         patcher = mock.patch.dict(sys.modules, {
-            "hermes_constants": constants, "hermes_cli": package, "hermes_cli.web_server_chat": chat, "usual_bot_plugin": plugin})
+            "hermes_constants": constants, "hermes_cli": package, "hermes_cli.web_server_chat": chat, "hermes_cli.profiles": self.profiles, "usual_bot_plugin": plugin})
         patcher.start()
         self.addCleanup(patcher.stop)
         spec = importlib.util.spec_from_file_location("usual_bot_artifacts_api_under_test", ROOT / "dashboard" / "artifacts_api.py")
@@ -65,6 +67,7 @@ class RouteCase(unittest.TestCase):
         wrote = self.ask(["UPDATE cards SET stage = ? WHERE id = ?", ["done", 1]], write=True).json()
         self.assertEqual(wrote["answers"][0]["changes"], 1)
         self.assertNotEqual(wrote["data_revision"], read["data_revision"])
+        self.assertEqual((read["was"], wrote["was"]), (read["data_revision"], read["data_revision"]))
         listed = self.client.get("/artifacts", params={"bot": "fable"}).json()
         self.assertEqual((listed["artifacts"][0]["by"], listed["artifacts"][0]["data_revision"]), ({"who": "you"}, wrote["data_revision"]))
 
@@ -92,7 +95,14 @@ class RouteCase(unittest.TestCase):
         self.assertEqual(sites, [{"host": "api.weather.example", "why": "the forecast", "state": "allowed"}])
         self.assertEqual(choose(site={"host": "evil.example", "allowed": True}).status_code, 400)
         self.assertEqual(self.client.delete("/artifacts/board", params={"bot": "fable"}).json(), {"ok": True})
-        self.assertEqual(self.client.get("/artifacts", params={"bot": "fable"}).json()["artifacts"], [])
+        listed = self.client.get("/artifacts", params={"bot": "fable"}).json()
+        self.assertEqual((listed["artifacts"], [(gone["id"], gone["name"]) for gone in listed["deleted"]]), ([], [("board", "Launch board")]))
+
+    def test_the_main_bots_backup_has_them(self):
+        self.assertEqual(self.profiles._DEFAULT_EXPORT_INCLUDE_ROOT, {"skills", artifacts.FOLDER})
+        del self.profiles._DEFAULT_EXPORT_INCLUDE_ROOT
+        with self.assertLogs(self.api.log, "WARNING"):
+            self.api._back_up()
 
     def test_a_bot_is_only_woken_where_hermes_can_and_you_asked(self):
         with mock.patch.object(self.api.pending, "note") as note:

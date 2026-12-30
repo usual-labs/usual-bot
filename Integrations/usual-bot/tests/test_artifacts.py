@@ -233,19 +233,13 @@ class SqlTests(ArtifactCase):
 
 
 class TabTests(ArtifactCase):
-    def setUp(self):
-        super().setUp()
-        for name, seconds in (("_WAIT", 0.15), ("_LONGER", 0.1)):
-            patcher = mock.patch.object(tabs, name, seconds)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-
     def open(self, **answers):
-        """The Bot opens a tab, and the app answers after that many seconds each."""
-        self.answers = [threading.Timer(delay, tabs.answer, (self.home, "browser", "", outcome)) for outcome, delay in answers.items()]
-        for answer in self.answers:
-            answer.start()
-        return json.loads(tools.open_tab({"what": "browser"}, session_id="chat"))["shown"]
+        """The Bot opens a tab, and the app answers after that many seconds each. The tool waits for those however
+        busy the machine is, and for nothing else."""
+        for outcome, delay in answers.items():
+            threading.Timer(delay, tabs.answer, (self.home, "browser", "", outcome)).start()
+        with mock.patch.object(tabs, "_WAIT", 30 if answers else 0), mock.patch.object(tabs, "_LONGER", 30 if len(answers) > 1 else 0):
+            return json.loads(tools.open_tab({"what": "browser"}, session_id="chat"))["shown"]
 
     def test_the_bot_hears_what_the_app_did(self):
         self.assertIn("sees it now", self.open(open=0.05))
@@ -259,12 +253,13 @@ class TabTests(ArtifactCase):
 
     def test_an_answer_can_come_before_the_tool_gets_there(self):
         tabs.answer(self.home, "artifact", "launch-board", "open")
-        self.assertIn("sees it now", self.board()["shown"])
+        with mock.patch.object(tabs, "_WAIT", 30):
+            self.assertIn("sees it now", self.board()["shown"])
 
     def test_with_no_app_the_tab_waits_and_a_late_answer_takes_it(self):
-        self.assertIn("isn't open", self.open(quiet=0.3))
+        self.assertIn("isn't open", self.open())
         self.assertEqual(len(tabs.waiting(self.home)), 1)
-        self.answers[0].join()
+        tabs.answer(self.home, "browser", "", "quiet")
         self.assertEqual(tabs.waiting(self.home), [])
 
     def test_a_routine_doesnt_wait_for_an_app(self):
@@ -386,6 +381,22 @@ class DeleteTests(ArtifactCase):
         self.assertEqual([entry.name for entry in artifacts.root(self.home).iterdir() if not entry.name.startswith(".")], [])
         self.assertFalse(self.data(sql="SELECT 1")["ok"])
         self.assertTrue(self.board()["ok"])
+
+    def test_its_name_is_kept_until_its_made_again(self):
+        self.board()
+        artifacts.remove(self.home, "launch-board")
+        self.assertEqual([(gone["id"], gone["name"]) for gone in artifacts.deleted(self.home)], [("launch-board", "Launch board")])
+        # A routine that updates it hears that you deleted it, and doesn't bring it back.
+        self.assertIn("The user deleted", self.data(sql="SELECT 1")["error"])
+        self.board()
+        self.assertEqual(artifacts.deleted(self.home), [])
+
+    def test_only_the_newest_names_are_kept(self):
+        with mock.patch.object(artifacts, "MAX_DELETED", 2):
+            for name in ("one", "two", "three"):
+                artifacts.save(self.home, name, {"who": "bot"}, name=name, text="<p>")
+                artifacts.remove(self.home, name)
+        self.assertEqual([gone["id"] for gone in artifacts.deleted(self.home)], ["two", "three"])
 
 
 if __name__ == "__main__":

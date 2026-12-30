@@ -46,7 +46,8 @@ One whole HTML file with its own CSS and JavaScript. It runs in a sandbox and ta
 ## What it may load
 
 Scripts, styles and fonts from cdn.jsdelivr.net, cdnjs.cloudflare.com, unpkg.com, esm.sh and Google Fonts. Nothing else
-from the internet: no pictures, no API calls.
+from the internet: no pictures, no API calls. A page that needs a library doesn't work while the user is offline, so
+write small things yourself: a board, a list or a bar chart needs none.
 
 Bring outside data in yourself: fetch it with your own tools and write it with `artifact_data`, from a routine if it has
 to stay fresh. Only when the page itself has to reach a site, such as a live map, name it in `sites` with why. The user

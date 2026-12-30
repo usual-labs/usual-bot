@@ -2,9 +2,11 @@
 
 Every route takes ``bot=<profile>``, behind the dashboard's own sign-in.
 
-  GET    /artifacts                  the Bot's artifacts, and tabs it opened while no app was looking
+  GET    /artifacts                  the Bot's artifacts, the ones you deleted, and tabs it opened while no app was looking
   GET    /artifacts/{id}             one, with its page
-  POST   /artifacts/{id}/data        what its page asks of its data: {"statements": [[sql, params], …], "write"}
+  POST   /artifacts/{id}/data        what its page asks of its data: {"statements": [[sql, params], …], "write"}.
+                                     Answers with the data's revision before (``was``) and after, so a page knows
+                                     whether anyone else changed it since it last read
   PATCH  /artifacts/{id}             {"pinned"}, {"wake"}, or {"site": {"host", "allowed"}}
   DELETE /artifacts/{id}             the page and its data
   POST   /artifacts/opened           what the app did with a tab the Bot opened: {"kind", "target", "outcome"}
@@ -95,10 +97,26 @@ except Exception as error:  # noqa: BLE001 - the routes work; what waited stays 
     log.warning("usual-bot: couldn't look for artifact changes that wait: %s", type(error).__name__)
 
 
+def _back_up() -> None:
+    """Has the main Bot's backup hold its artifacts, as every other Bot's does: from its folder, which is all of
+    Hermes's, Hermes takes only the names it knows."""
+    try:
+        from hermes_cli import profiles
+
+        profiles._DEFAULT_EXPORT_INCLUDE_ROOT |= {artifacts.FOLDER}
+    except ImportError:
+        pass  # No Hermes around it, as in a test.
+    except Exception as error:  # noqa: BLE001 - another Hermes: its backup is as it was
+        log.warning("usual-bot: the main Bot's backup won't have its artifacts: %s", type(error).__name__)
+
+
+_back_up()
+
+
 @router.get("/artifacts")
 def every(bot: str) -> dict:
     home = _home(bot)
-    return {"artifacts": artifacts.every(home), "tabs": tabs.waiting(home), "can_wake": wakes.possible()}
+    return {"artifacts": artifacts.every(home), "deleted": artifacts.deleted(home), "tabs": tabs.waiting(home), "can_wake": wakes.possible()}
 
 
 @router.post("/artifacts/opened")
@@ -123,14 +141,14 @@ def ask(artifact: str, bot: str, wanted: Ask) -> dict:
         if len(wanted.statements) > _MOST_STATEMENTS:
             raise artifacts.Refused(f"That’s more than {_MOST_STATEMENTS} statements at once.")
         database = artifacts.database(home, artifact)
-        before = artifact_data.revision(database) if wanted.write else ""
+        before = artifact_data.revision(database) if wanted.write else None
         answers = artifact_data.run(database, wanted.statements, artifact_data.PAGE, wanted.write)
         now = artifact_data.revision(database)
         if wanted.write and now != before:
             artifacts.touched(home, artifact, {"who": "you"})
             if artifacts.about(home, artifact)["wake"]:
                 pending.note(home, artifact, wanted.statements)
-        return {"answers": answers, "data_revision": now}
+        return {"answers": answers, "was": before or now, "data_revision": now}
 
 
 @router.patch("/artifacts/{artifact}")

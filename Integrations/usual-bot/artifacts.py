@@ -6,6 +6,7 @@ They're in the Bot's Hermes folder, not in the folder its commands run in, which
       artifact.json   its name, who changed it last, the sites you let it load from, pinned, wake
       page.html       the page
       data.db         its data (`artifact_data.py`)
+    <the Bot's home>/usual-artifacts/.deleted.json   the newest that are gone, by name
 
 Usual Bot shows the page; there's no server for it. The gateway writes here (the Bot's tools) and so does
 the dashboard (you, in the app). Those can be two processes, so ``artifact.json`` changes under a file lock.
@@ -34,6 +35,7 @@ FOLDER = "usual-artifacts"
 ICONS = ("page", "board", "chart", "table", "list", "calendar", "form", "map")
 MAX_PAGE = 2 * 1024 * 1024
 MAX_ARTIFACTS = 200
+MAX_DELETED = 200
 # What a page may load without asking: code libraries and fonts. The app's policy is what holds
 # (`Web/shared/artifactFrame.ts`, which a test keeps the same as this); here it only warns a Bot early.
 LIBRARIES = ("cdn.jsdelivr.net", "cdnjs.cloudflare.com", "unpkg.com", "esm.sh", "fonts.googleapis.com", "fonts.gstatic.com")
@@ -122,7 +124,27 @@ def ids(home: Path) -> list[str]:
         return []
 
 
+def _deleted_file(home: Path) -> Path:
+    return root(home) / ".deleted.json"
+
+
+def deleted(home: Path) -> list[dict]:
+    """The newest that are gone: ``{"id", "name", "at"}``, for the cards and tabs that still name them."""
+    return [gone for gone in read_json(_deleted_file(home), []) if isinstance(gone, dict) and isinstance(gone.get("id"), str)]
+
+
+def _others_deleted(home: Path, artifact: str) -> list[dict]:
+    return [gone for gone in deleted(home) if gone["id"] != artifact]
+
+
+def _keep_deleted(home: Path, gone: list[dict]) -> None:
+    write_whole(_deleted_file(home), json.dumps(gone[-MAX_DELETED:], ensure_ascii=False))
+
+
 def missing(home: Path, artifact: str) -> str:
+    # A routine that updates one mustn't bring it back.
+    if any(gone["id"] == artifact for gone in deleted(home)):
+        return f"The user deleted {artifact!r}. Don't make it again unless they ask for it."
     yours = ", ".join(ids(home)[:30])
     return f"There's no artifact {artifact!r}." + (f" Yours: {yours}." if yours else "")
 
@@ -236,6 +258,8 @@ def save(home: Path, artifact: str, by: dict, *, name=None, icon=None, text: str
             before = kept.get("sites") or {}
             kept["sites"] = {host: {"why": why, "state": before.get(host, {}).get("state", "asked")} for host, why in sites.items()}
         _keep(home, artifact, _changed(kept, by, now))
+        if not known and any(gone["id"] == artifact for gone in deleted(home)):
+            _keep_deleted(home, _others_deleted(home, artifact))
     return about(home, artifact)
 
 
@@ -278,8 +302,10 @@ def remove(home: Path, artifact: str) -> None:
     """The page and its data, for good. Moved aside first, so nobody reads half of it."""
     with locked(home):
         needed(home, artifact)
+        name = _kept(home, artifact).get("name") or artifact
         aside = root(home) / f".deleted-{artifact}-{secrets.token_hex(4)}"
         folder(home, artifact).rename(aside)
+        _keep_deleted(home, [*_others_deleted(home, artifact), {"id": artifact, "name": name, "at": time.time()}])
     shutil.rmtree(aside, ignore_errors=True)
 
 
