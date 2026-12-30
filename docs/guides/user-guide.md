@@ -559,6 +559,9 @@ sending also puts the keyboard away, and so does a tap anywhere in the chat; tap
   shows as soon as it's made, beside yours under the message; yours is outlined. Hovering it on the
   Mac says whose it is, and VoiceOver reads "Atlas reacted 👍" or "You reacted 👍". A reaction
   never sends a notification.
+- **Notices from Hermes.** Plugin updates, a model that couldn't answer and errors show as one short
+  line. **Show More** opens the details and, for some, a button that asks your main Bot to deal with it. You
+  see the message before it goes.
 - **Cards from plugins.** On Hermes 0.23.6 or later, a plugin on your gateway can post a card into
   a chat, such as a pull request's checks finishing. It shows as a quiet card with the plugin's
   name over its words, and nothing on it does anything: it's a note, and the Bot doesn't reply to

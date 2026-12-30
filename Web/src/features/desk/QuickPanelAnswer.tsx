@@ -15,6 +15,7 @@ import { ApprovalCard } from '@/features/thread/cards/ApprovalCard'
 import { CardActions, CardButton, CardNote, CardSurface, CardTitle } from '@/features/thread/cards/Card'
 import { QuestionCard } from '@/features/thread/cards/QuestionCard'
 import type { PanelAnswer, PanelBot, ToMain } from '@/features/desk/desk'
+import { noticeWords } from '@/model/chat/noticeWords'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 
 const nothing = () => undefined
@@ -126,7 +127,7 @@ function Item({ item, authors }: { item: TranscriptItem; authors: Record<string,
     case 'background':
       return <MessageBody text={content.result} place={null} />
     case 'notice':
-      return <NoticeLine text={content.text} />
+      return <NoticeLine text={noticeWords(content).line} />
     case 'viewNotice':
       return <NoticeLine text={content.simple} />
     case 'output':

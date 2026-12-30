@@ -231,8 +231,8 @@ export class RoomThread extends RoomThreadSettings {
     this.update()
   }
 
-  addNotice(text: string) {
-    this.state.addNotice(text)
+  addNotice(text: string, detail?: string) {
+    this.state.addNotice(text, detail)
     this.update()
   }
 

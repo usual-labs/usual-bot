@@ -19,6 +19,7 @@ import { PluginCardLine } from '@/features/thread/ChatCardLines'
 import { useShell } from '@/features/shell/ShellContext'
 import { Caption, CommandOutput, FoldedRow, NoticeLine, ReportPeek, WorkingRow } from '@/features/thread/FoldedLines'
 import { MediaView } from '@/features/thread/Media'
+import { Notice } from '@/features/thread/Notice'
 import { useChatPicture } from '@/features/thread/chatPicture'
 import { fileName, MediaContext, openMedia, useMediaSource } from '@/features/thread/mediaSource'
 import { useChatFinder } from '@/features/thread/chatFinder'
@@ -134,7 +135,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
       )
     }
     case 'notice':
-      return <NoticeLine text={content.text} />
+      return <Notice content={content} />
     case 'viewNotice':
       return <NoticeLine text={content.simple} />
     case 'voiceCall':

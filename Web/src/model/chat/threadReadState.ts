@@ -69,6 +69,7 @@ export class ThreadReadState {
       watch('chat.shown', { attached: this.isAttached, unread: this.unreadCount, line: this.newLines.placed, running: this.state.isRunning })
     }
     this.markViewed()
+    this.fadeNotices()
     this.comeBackInDemo()
   }
 

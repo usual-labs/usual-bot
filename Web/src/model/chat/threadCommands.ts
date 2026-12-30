@@ -312,7 +312,7 @@ export class ThreadCommands {
       const after = int(field(result, 'after_tokens')) ?? 0
       this.state.addNotice(`Summarised the chat from about ${tokens(before)} to ${tokens(after)} tokens.`)
     } catch (error) {
-      this.state.addNotice(`Couldn’t summarise: ${describeError(error)}`)
+      this.state.addNotice(`Couldn’t summarise the chat: ${describeError(error)}`)
     } finally {
       this.isCompressing = false
       this.update()

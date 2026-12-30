@@ -3,7 +3,7 @@
  *
  * Work: Forge waits on a command and a folder behind it, and has Always-allow rules and one for its
  * chat; Ops has two helpers at work, and its reply has run 84 s; Atlas's, Forge's and Ops's newest replies
- * say how long they took, Ops's after a background task; Forge asks in the launch room too.
+ * say how long they took, Ops's after a background task; plugins updated in Atlas's; Forge asks in the launch room too.
  * Home: a turn ends without a whole reply one way each (Hermes, Pantry, Garden, Travel, Post,
  * Music), and Errands asks you to its computer.
  */
@@ -125,8 +125,19 @@ function showOpsHelpers(state: ThreadState, now: number) {
   state.replyClock = startClock(now - 84_000, true)
 }
 
+/** Two of Hermes's plugin updates, which the chat shows as one line. */
+function showPluginUpdates(state: ThreadState) {
+  for (const names of ['calendar (b39209a8 → 4ddf7c2c), weather (a0487f53 → b9edfe2e)', 'calendar (4ddf7c2c → 74185f30), maps (ba30cb0c → a2cd37a6)']) {
+    const text = `✓ Plugins updated automatically: ${names}. Turn this off with \`hermes plugins auto-update off\`.`
+    state.apply(event('notification.show', { text, key: text, kind: 'sticky' }))
+  }
+}
+
 // Added with each chat's transcript, so they stay once its long history loads (`showChat`).
-demoTranscriptAdditions.set('atlas', (state) => addReplyTimes(state, [38, 71]))
+demoTranscriptAdditions.set('atlas', (state) => {
+  addReplyTimes(state, [38, 71])
+  showPluginUpdates(state)
+})
 demoTranscriptAdditions.set('forge', (state) => addReplyTimes(state, [46, 132]))
 demoTranscriptAdditions.set('ops', (state) => {
   // The two after its report on the night are too quick to show.
