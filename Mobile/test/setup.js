@@ -41,11 +41,11 @@ jest.mock('react-native-reanimated', () => {
     Easing: { out: (curve) => curve, quad: (value) => value }
   }
 })
-// A row's swipes: here it's the row.
+// A row's swipes: here it's the row, and what's behind it.
 jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
   const React = require('react')
   const { View } = require('react-native')
-  return { __esModule: true, default: ({ children }) => React.createElement(View, null, children), SwipeDirection: { LEFT: 'left', RIGHT: 'right' } }
+  return { __esModule: true, default: ({ children, renderLeftActions, renderRightActions }) => React.createElement(View, null, renderLeftActions?.({ value: 0 }, { value: 0 }), renderRightActions?.({ value: 0 }, { value: 0 }), children), SwipeDirection: { LEFT: 'left', RIGHT: 'right' } }
 })
 // The list and the Markdown view are native; here they're what they'd be given.
 jest.mock('@legendapp/list/keyboard', () => {
