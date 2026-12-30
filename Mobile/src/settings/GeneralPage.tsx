@@ -1,8 +1,7 @@
-/** Settings › General: the view, how the app looks and what chats show. */
+/** Settings › General: how the app looks, the Bots you've hidden and betas. */
 import { useState } from 'react'
-import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { ActivityIndicator } from 'react-native'
 import { betaWords } from '@/features/settings/betaWords'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { describeError } from '@/gateway/errors'
 import { showBot } from '@/model/bots/editing'
 import { type Contact, rosterOrder } from '@/model/contact'
@@ -10,7 +9,6 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useActiveGateway } from '@/model/react'
 import { watch } from '@/model/watch/watch'
 import { getsBetas, setGetsBetas } from '../betas'
-import { Text } from '../chat/Words'
 import { BotAvatar } from '../kit/Avatar'
 import { RowButton } from '../kit/more'
 import { Foot, Group, Note, PageScroll, Picker, Row, Toggle } from '../kit/rows'
@@ -19,7 +17,6 @@ import { look as lookForUpdate } from '../updates'
 
 export function GeneralPage() {
   const gateway = useActiveGateway()
-  const preferences = useChatPreferences()
   const [look, setLook] = useState<Look>(appearance)
   const [betas, setBetas] = useState(getsBetas)
   return (
@@ -39,12 +36,6 @@ export function GeneralPage() {
             setLook(next)
           }}
         />
-        <View style={styles.preview}>
-          <Text text={'Here’s a reply with **bold text**, a [link](https://github.com/usual-labs/usual-bot), and `code`.'} />
-        </View>
-      </Group>
-      <Group title="Chat">
-        <Toggle label="Show posts from X" detail="A link to a post on X shows the post. This iPhone asks X for it, so X sees your address." isOn={preferences.showsXPosts} onChange={(isOn) => preferences.set('showsXPosts', isOn)} />
       </Group>
       {gateway && <HiddenBots key={gateway.id} gateway={gateway} />}
       <Group title="Updates">
@@ -88,11 +79,10 @@ function HiddenBots({ gateway }: { gateway: GatewayModel }) {
         <>
           {problem && <Foot tone="danger">{problem}</Foot>}
           {bots.length > 0 && unavailable && <Foot>{unavailable}</Foot>}
-          <Foot>Hidden Bots keep working but don’t notify you. To hide one, touch and hold it in Chats.</Foot>
         </>
       }
     >
-      {bots.length === 0 && <Note>No hidden Bots.</Note>}
+      {bots.length === 0 && <Note>None. Touch and hold a Bot in Chats to hide it.</Note>}
       {bots.map((bot) => (
         <Row
           key={bot.id}
@@ -104,5 +94,3 @@ function HiddenBots({ gateway }: { gateway: GatewayModel }) {
     </Group>
   )
 }
-
-const styles = StyleSheet.create({ preview: { paddingHorizontal: 16, paddingVertical: 12 } })

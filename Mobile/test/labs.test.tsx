@@ -29,7 +29,7 @@ it('chooses where a Bot’s status shows in Settings › Labs', async () => {
   await act(async () => openSettings(() => {}))
   await act(async () => fireEvent.press((await screen.findAllByText('Labs')).at(-1)!))
   const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation((options, chosen) => chosen(options.options.findIndex((option) => option.includes('Above the message box'))))
-  await act(async () => fireEvent.press((await screen.findAllByLabelText(/^Show what a Bot is doing/)).at(-1)!))
+  await act(async () => fireEvent.press((await screen.findAllByLabelText(/^Bot status/)).at(-1)!))
   sheet.mockRestore()
   expect(labs.statusPlace).toBe('capsule')
 })

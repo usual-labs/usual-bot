@@ -5,7 +5,7 @@
  * same groups as a list. The shell shows it at `/settings/:tab` over the app, with its close button and Esc.
  */
 import { Tabs as TabsPrimitive } from 'radix-ui'
-import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, CircleHelp, FlaskConical, Lock, type LucideIcon, MessageSquareText, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
+import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, CircleHelp, FlaskConical, HardDrive, Lock, type LucideIcon, MessageSquareText, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { askHermes } from '@/features/askHermes/askHermes'
@@ -20,6 +20,7 @@ import { HelpSettings } from '@/features/settings/HelpSettings'
 import { LabsSettings } from '@/features/settings/LabsSettings'
 import { PrivacySettings } from '@/features/settings/PrivacySettings'
 import { SettingsSearchField, SettingsSearchResults, useSectionJump } from '@/features/settings/SettingsSearch'
+import { StorageSettings } from '@/features/settings/StorageSettings'
 import { UsageSettings } from '@/features/usage/UsageSettings'
 import { VoiceSettings } from '@/features/voice/VoiceSettings'
 import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
@@ -39,6 +40,7 @@ const icons: Record<SettingsPage, LucideIcon> = {
   labs: FlaskConical,
   gateway: Network,
   usage: ChartColumn,
+  storage: HardDrive,
   apps: Puzzle,
   help: CircleHelp
 }
@@ -70,6 +72,8 @@ function content(page: SettingsPage, isPhone: boolean): ReactNode {
     case 'usage':
       // Its own form: a Bot's numbers open inside it.
       return <UsageSettings />
+    case 'storage':
+      return <StorageSettings />
     case 'apps':
       return <AppsSettings />
     case 'help':

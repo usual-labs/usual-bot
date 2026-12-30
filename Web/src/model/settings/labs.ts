@@ -32,20 +32,20 @@ export const shadeFades: ReadonlyArray<{ value: ShadeFade; label: string }> = [
 ]
 
 export const labsWords = {
-  section: 'Bot status',
-  statusPlace: 'Show what a Bot is doing',
-  statusPlaceNote: 'Working, typing, running in background or needing you.',
-  screenSection: 'Computer and browser',
-  liveScreen: 'Show a Bot’s screen in its chat',
-  liveScreenNote: 'A picture of its computer or browser while it uses it, and when it needs you there. Uses more data.',
-  shades: 'Reply shading',
+  section: 'Experiments',
+  /** Over them, in place of the section's name. */
+  heading: 'Experiments. They may change or go.',
+  statusPlace: 'Bot status',
+  liveScreen: 'Bot’s screen in its chat',
+  liveScreenNote: 'Uses more data.',
+  xPosts: 'Posts from X',
+  /** `device`: "Mac" or "iPhone". */
+  xPostsNote: (device: string) => `X sees this ${device}’s address.`,
   shadeReplies: 'Shade long replies',
-  shadeRepliesNote: 'What matters stands out and the rest fades. Point at a faded line to read it.',
+  /** Where they go, said before it's turned on. */
+  shadeRepliesNote: (service: string) => `Sends them and your messages to ${service}.`,
   shadeCount: 'Shades',
-  shadeCountNote: 'How many, from what matters most to what matters least.',
-  shadeFade: 'Fade',
-  shadeFadeNote: 'How far the lines that matter less fade.',
-  footer: 'We’re still trying these out. They may change or go.'
+  shadeFade: 'Fade'
 } as const
 
 const placeKey = 'labs.statusPlace'

@@ -8,7 +8,6 @@ import { askHermes } from '@/features/askHermes/askHermes'
 import { openBringOver } from '@/features/bringOver/BringOverFlow'
 import { alertMenuEntries } from '@/features/notifications/ChatAlertsControls'
 import { reportProblem } from '@/features/report/reportRequests'
-import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { desktopDiagnostics } from '@/features/settings/desktopDiagnostics'
 import { AddPhoneDialog } from '@/features/settings/gateway/AddPhoneDialog'
 import { copyChatLink } from '@/features/shell/chatLinks'
@@ -29,11 +28,10 @@ import { markAllRead, unreadOnly, useUnreadOnly } from '@/model/sidebar/unread'
 /** The menu bar for a window of its own: Settings opens in the main one, and what needs the sidebar is off. `showsChat` is false for a tab of a chat's side pane. */
 export function useOwnWindowCommands({ gateway, contactId, showsChat }: { gateway: GatewayModel; contactId: string; showsChat: boolean }) {
   const navigation = useShellNavigation()
-  const { offersTerminal } = useChatPreferences()
   useWindowCommands({ gateway, openChat: contactId })
   useShortcut('settings', () => navigation.openSettings())
   // One window for it: again, and the one that's open comes forward.
-  useShortcut('terminal', () => navigation.openTab({ kind: 'terminal', id: 'window' }), showsChat && offersTerminal && gateway.contact(contactId)?.kind === 'agent')
+  useShortcut('terminal', () => navigation.openTab({ kind: 'terminal', id: 'window' }), showsChat && gateway.contact(contactId)?.kind === 'agent')
   useMenuWords('findInChat', { label: 'Find in Chat' })
 }
 

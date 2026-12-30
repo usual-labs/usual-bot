@@ -58,11 +58,10 @@ function DiagnosticsPage() {
   }
   return (
     <PageScroll>
-      <Group footer="Kept for 7 days, 200 MB at most. Crash reports are kept 30 days, 5 at most. Nothing leaves this iPhone unless you export it.">
+      <Group footer="Never includes messages, names or keys. Stays on this iPhone until you share it.">
         {native && (
           <Toggle
             label="Record diagnostics"
-            detail="Saves timings, counts, how a run ended, what a freeze was doing, and what calls, dictation and the connection did. Never messages, names or keys."
             isOn={records}
             onChange={(on) => {
               native!.record(on)
@@ -70,9 +69,9 @@ function DiagnosticsPage() {
             }}
           />
         )}
-        {records && <Note>When something feels slow, run Mark a Slow Moment from Shortcuts, Back Tap or the Action button.</Note>}
+        {records && <Note>Something slow? Run Mark a Slow Moment from Shortcuts.</Note>}
         {(isSaved || records) && <Row label="Saved" value={savedWords(files)} />}
-        <Toggle label="Keep crash reports" detail="Saves a report on this iPhone when the app quits unexpectedly. Never messages, names or keys." isOn={keeps} onChange={(on) => crashReports.setKeeps(on)} />
+        <Toggle label="Keep crash reports" isOn={keeps} onChange={(on) => crashReports.setKeeps(on)} />
         {kept.map((report) => (
           <Row key={report.id} label={`Crash on ${day.format(report.at)} at ${time.format(report.at)}`} value="Share" onPress={() => void shareCrashReport(report)} />
         ))}

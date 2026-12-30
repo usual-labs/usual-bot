@@ -190,7 +190,7 @@ export function ChatAlertsSettings({ gateway }: { gateway: GatewayModel }) {
             </p>
           )}
           <p>
-            {levelExplanation('needs_you')} {locked ? `${locked}.` : (rules.hereOnly(gateway.plugin) ?? 'The same on all your devices.')}
+            {locked ? `${locked}.` : (rules.hereOnly(gateway.plugin) ?? 'The same on all your devices.')}
           </p>
         </div>
       }

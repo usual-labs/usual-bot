@@ -36,7 +36,7 @@ function ThisIPhone({ gateway }: { gateway: GatewayModel }) {
   if (gateway.isDemo || !phoneAccess.isAvailable) return null
   const sharing = Object.values(choices).filter((choice) => Object.values(choice).some(Boolean)).length
   return (
-    <Group title="This iPhone" footer="Calendar, reminders, contacts and location, for each Bot.">
+    <Group title="This iPhone" footer="Calendar, reminders, contacts and location.">
       <Row label="What Bots Can Use" symbol="iphone" value={sharing === 0 ? 'Off' : `${sharing} ${sharing === 1 ? 'Bot' : 'Bots'}`} opens onPress={() => push({ title: 'What Bots Can Use', name: 'phone_access', render: () => <BotsPhone gateway={gateway} /> })} />
     </Group>
   )
@@ -49,7 +49,7 @@ function BrowserPictureGroup() {
     setPicture(next)
   }
   return (
-    <Group title="Watching a Bot’s Browser" footer="Best is several times bigger than Standard. 2× is sharper and uses about four times the data.">
+    <Group title="Watching a Bot’s Browser" footer="Best and 2× use much more data.">
       <Picker
         label="Picture quality"
         value={picture.quality}
@@ -96,7 +96,7 @@ function BotsPhone({ gateway }: { gateway: GatewayModel }) {
           {problem && <Note tone="danger">{problem}</Note>}
         </Group>
       )}
-      <Group footer="A Bot can use what you turn on even with the app closed, when Siri or a notification starts it.">
+      <Group footer="Bots can use these with the app closed too.">
         {bots.map((bot) => (
           <Row key={bot.id} label={bot.name} leading={<BotAvatar contact={bot} size={34} />} value={phoneSummary(choices[profileOf(bot)])} opens onPress={() => open(bot)} />
         ))}

@@ -36,8 +36,8 @@ Confirm a call against a real gateway before building on it.
     wrote last and its own Stop (`runningWork.ts`). The Mac has no bar for them (the developer's
     call, December 2026: it took room for something you rarely act on). The iPhone does, with a
     single Stop, when Labs has the status under the name.
-  - The terminal is a switch in the Mac's Settings › General, off at first. It was part of Advanced,
-    so it's on for whoever had picked that (`chatPreferences.ts` reads the old `advancedView`).
+  - The Mac's terminal is always there, with no switch (the developer's call, 30 December 2026). It opens only
+    when asked.
 - Only a message that starts with a command runs it; a `/skill` later in the text is sent as
   written, as in the official app. Hermes's fast mode has no control here.
 
@@ -416,7 +416,7 @@ read at Hermes `2bd378ed1b`. Both apps draw it with the same page (`Web/shared/w
 - **A post on X gets a card with the post** (`xPost.ts`): its author, words, first picture, and reply
   and like counts, read from X's embed data (`cdn.syndication.twimg.com/tweet-result`, which X's
   embedded posts and react-tweet read), with no sign-in. At most three a reply, and X sees the
-  device's address. Settings › General's **Show posts from X** turns them off. That data is
+  device's address. Settings › Labs' **Posts from X**, on by default, turns them off. That data is
   undocumented, so anything else (a deleted or private post, an answer that changed shape) shows no
   card, only the link; offline the card waits and is asked again on reconnect. X answers some posts
   only with a `token`, whatever its value, so the app works it out as the embed script does. The data
@@ -509,6 +509,14 @@ read at Hermes `2bd378ed1b`. Both apps draw it with the same page (`Web/shared/w
   the chart leaves it out. Periods are the official app's 7, 30 and 90 days.
 - **Not used for usage:** `usage.bars` is the Nous subscription's dollar meter (`agent.billing_usage`),
   and `insights.get` counts sessions and messages only.
+- **Settings › Storage is measured by our plugin** (`dashboard/storage_api.py`), as Hermes reports only the
+  disk's free space (`/api/system/stats`), not what a Bot takes. The main Bot's home is Hermes's own folder, so
+  only the kinds of entry a Bot has count as its, and the rest is **Hermes itself**: on the developer's
+  gateway that's three quarters of the 38 GB. Hard links count once, or the versions in `installs/` would add
+  up to more than the disk has.
+  - The walk took 100 seconds there at Utility priority, so it runs on a thread that rests between folders, the
+    answer is always the last one, and the first shows the Bots before the total.
+  - The app deletes nothing: tidying is a message to the main Bot.
 - **Subscription limits come from `model.options`** (`providers[].usage.windows`; `planLimit.ts`).
   - Hermes asks the provider (for a Claude sign-in, Anthropic's `api/oauth/usage`, which Anthropic
     doesn't document) and caches the answer for 15 minutes, refreshing in the background. The first
@@ -2037,8 +2045,8 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 
 ## A Bot's terminal
 
-- **Tabs of the side pane, Mac only, for Bots only.** Shells are there once Settings › General turns them on,
-  as many as you like; the commands the Bot ran need no setting. iPhone, the ⌥Space panel and rooms have
+- **Tabs of the side pane, Mac only, for Bots only.** As many shells as you like, and the
+  commands the Bot ran. iPhone, the ⌥Space panel and rooms have
   none: a room would have to pick a member.
 - **A shell belongs to its tab, and lives in the main window.** It goes on while another tab, Bot or window
   shows, and ends with its tab or the app; a tab that comes back after Quit has a fresh one. In a window of

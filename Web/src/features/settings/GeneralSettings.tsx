@@ -67,7 +67,6 @@ function ZoomPicker() {
   return (
     <SettingsPicker
       label="Zoom"
-      note="⌘+ and ⌘− zoom too. ⌘0 goes back to 100%."
       value={String(step)}
       onChange={(value) => zoom.choose(Number(value))}
       choices={zoom.steps.map((level) => ({ value: String(level), label: `${Math.round(level * 100)}%` }))}
@@ -78,19 +77,14 @@ function ZoomPicker() {
 function ChatSection({ showsSendKey }: { showsSendKey: boolean }) {
   const preferences = useChatPreferences()
   const [choices, choose] = useDesktopChoices()
+  if (!showsSendKey && !choices) return null
   const command = isAppleKeyboard() ? '⌘Return' : 'Ctrl+Return'
   return (
     <SettingsSection title="Chat">
-      <SettingsToggle
-        label="Show posts from X"
-        note={`A link to a post on X shows the post. This Mac asks X for it, so X sees your address.`}
-        checked={preferences.showsXPosts}
-        onChange={(on) => preferences.set('showsXPosts', on)}
-      />
       {showsSendKey && (
         <SettingsPicker
           label="Send messages with"
-          note={`${isAppleKeyboard() ? '⇧Return' : 'Shift+Return'} adds a line. Quick Message sends with Return; ⌘Return opens the chat.`}
+          note={`${isAppleKeyboard() ? '⇧Return' : 'Shift+Return'} adds a line.`}
           value={preferences.commandReturnToSend ? 'command' : 'return'}
           onChange={(value) => preferences.set('commandReturnToSend', value === 'command')}
           choices={[
@@ -99,7 +93,6 @@ function ChatSection({ showsSendKey }: { showsSendKey: boolean }) {
           ]}
         />
       )}
-      {showsSendKey && <SettingsToggle label="Show the terminal" note={`A shell on the Hermes computer, in each Bot’s side pane. ${isAppleKeyboard() ? '⌘J' : 'Ctrl+J'} opens it.`} checked={preferences.offersTerminal} onChange={(on) => preferences.set('offersTerminal', on)} />}
       {choices && <SettingsToggle label="Check spelling while typing" checked={choices.spellCheck} onChange={(spellCheck) => choose({ spellCheck })} />}
     </SettingsSection>
   )

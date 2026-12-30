@@ -4,7 +4,7 @@ import { describeError } from '@/gateway/errors'
 import { type Contact, rosterOrder } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { alertsOf } from '@/model/notifications/alertRules'
-import { alertLevels, alertsSummary, isMuted, levelExplanation, levelTitle } from '@/model/notifications/chatAlerts'
+import { alertLevels, alertsSummary, isMuted, levelTitle } from '@/model/notifications/chatAlerts'
 import { useModel } from '@/model/observable'
 import { watch } from '@/model/watch/watch'
 import { RowButton } from '../kit/more'
@@ -38,7 +38,7 @@ export function ChatLevels({ gateway }: { gateway: GatewayModel }) {
     <>
       {problem && <Foot tone="danger">{problem}</Foot>}
       <Foot>
-        {levelExplanation('needs_you')} {locked ?? rules.hereOnly(gateway.plugin) ?? 'The same on all your devices.'}
+        {locked ?? rules.hereOnly(gateway.plugin) ?? 'The same on all your devices.'}
       </Foot>
     </>
   )

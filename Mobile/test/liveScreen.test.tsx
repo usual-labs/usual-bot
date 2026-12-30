@@ -27,7 +27,7 @@ it('is turned on in Settings › Labs', async () => {
   await render(<App app={app} />)
   await act(async () => openSettings(() => {}))
   await act(async () => fireEvent.press((await screen.findAllByText('Labs')).at(-1)!))
-  await act(async () => fireEvent((await screen.findAllByLabelText('Show a Bot’s screen in its chat')).at(-1)!, 'valueChange', true))
+  await act(async () => fireEvent((await screen.findAllByLabelText('Bot’s screen in its chat')).at(-1)!, 'valueChange', true))
   expect(labs.liveScreen).toBe(true)
 })
 

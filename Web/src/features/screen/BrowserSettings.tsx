@@ -19,7 +19,7 @@ export function BrowserSettings() {
     <SettingsSection title="Watching a Bot’s browser">
       <SettingsPicker
         label="Picture quality"
-        note="Best is lossless and uses several times the data."
+        note="Best uses several times the data."
         value={picture.quality}
         onChange={(quality) => save({ ...picture, quality: quality as BrowserPicture['quality'] })}
         choices={[
@@ -30,7 +30,7 @@ export function BrowserSettings() {
       />
       <SettingsPicker
         label="Pixel density"
-        note="2× is sharper on high-resolution screens and uses about 4× the data."
+        note="2× is sharper and uses about 4× the data."
         value={String(picture.density)}
         onChange={(density) => save({ ...picture, density: density === '2' ? 2 : 1 })}
         choices={[

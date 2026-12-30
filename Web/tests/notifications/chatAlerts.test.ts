@@ -78,7 +78,7 @@ describe('where the rules are kept', () => {
     await rules.setLevel('forge', 'none')
     await rules.setLevel('scribe', 'needs_you')
     expect(rules.silenced()).toEqual(['forge'])
-    expect(rules.hereOnly({ phase: 'ready' })).toMatch(/^This applies to this Mac only/)
+    expect(rules.hereOnly({ phase: 'ready' })).toMatch(/^On this Mac only/)
     const again = new ChatAlertRules(() => null, () => '', store)
     again.load('gw')
     expect(again.alerts('scribe').level).toBe('needs_you')

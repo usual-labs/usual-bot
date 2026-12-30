@@ -24,6 +24,10 @@ describe('search', () => {
     expect(searchSettings('dark', 'mac').map(({ label }) => label)).toEqual(['Theme'])
   })
 
+  it('finds what Labs shortened by its old name', () => {
+    for (const words of ['show posts from x', 'show what a bot is doing', 'show bots screen in its chat', 'reply shading']) expect(searchSettings(words, 'mac').map(({ page }) => page)).toContain('labs')
+  })
+
   it('needs every word, and ignores case, accents and apostrophes', () => {
     expect(searchSettings('BOTS BROWSER', 'mac').map(({ label }) => label)).toContain('Picture quality')
     expect(searchSettings('bots browser zebra', 'mac')).toEqual([])

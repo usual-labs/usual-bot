@@ -45,11 +45,10 @@ export function HiddenBotsSettings() {
             </p>
           )}
           {bots.length > 0 && unavailable && <p>{unavailable}</p>}
-          <p>Hidden Bots keep working but don’t notify you. To hide one, use its menu in the sidebar.</p>
         </div>
       }
     >
-      {bots.length === 0 && <ProfileNote>No hidden Bots.</ProfileNote>}
+      {bots.length === 0 && <ProfileNote>None. Hide a Bot from its menu in the sidebar.</ProfileNote>}
       {bots.map((bot) => (
         <ProfileRow key={bot.id} className="gap-2.5">
           <AgentAvatar contact={{ ...bot, activity: 'idle' }} size={26} />

@@ -9,6 +9,7 @@ A Hermes plugin with what Usual Bot needs from your gateway:
   Usual Bot answers it even when it's closed.
 - **A Bot's browser.** Lets you watch a Bot's browser live, while it runs headless on your gateway.
 - **A shell.** Opens a shell on your gateway's computer in a Bot's terminal drawer on the Mac.
+- **Storage.** Says how much room each Bot and Hermes itself take on your gateway's disk.
 - **Where the Bot is.** Tells a Bot, in the chats Usual Bot opened, that it's talking through
   Usual Bot and what shows there.
 - **Secrets.** Lets a Bot ask you for an API key or a token in a masked field, in the chats Usual
