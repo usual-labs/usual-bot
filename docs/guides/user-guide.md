@@ -1716,6 +1716,11 @@ If a version turns out to have a serious problem, Usual can stop it. The Mac the
 **Go Back** to the version before; the iPhone goes back by itself. Looking for a version tells Usual
 only which one you have, and it keeps only how many devices are on each.
 
+**To get versions before everyone else,** turn on **Get beta versions** in Settings › General, on each device you want them on. They
+may have problems, and may update the plugin on your gateway, which your other devices use too. On the iPhone, a beta
+that needs a new install comes only once it's out for everyone. Turned off, you keep the version you have until a newer one is
+out for everyone.
+
 The [Usual Bot plugin](#the-usual-bot-plugin) on your gateway is updated by Usual Bot too, once no Bot
 is working.
 
