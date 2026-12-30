@@ -151,6 +151,9 @@ what a page can't do on a Mac. How to work in it: [Desktop/AGENTS.md](../../Desk
   Slack's and Telegram's do. The page alerts by itself, and the app shows its alerts as Mac
   notifications (`Web/src/model/notifications/desktop.ts`). It counts as "in front" only while its window
   has focus.
+- **The app before 0.24.0 did have push,** and deleting it leaves its place on the gateway's list, so macOS keeps
+  showing its notifications. The first connection from the same Mac takes it off, by the Mac's name
+  (`forgetOldMac`). A Mac renamed since keeps the old place.
 - **A notification** can answer an approval, a choice of up to a few buttons, or take a typed reply. A
   room's names its speaker in the title. Electron always titles the typed field "Reply".
 - **The log is off until you turn it on** (Settings › Help & About › Diagnostics), crash reports are on until you

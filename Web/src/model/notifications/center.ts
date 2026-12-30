@@ -22,7 +22,7 @@ import { type NotificationChoices, notificationChoices } from '@/model/notificat
 import { setTitleBadge } from '@/model/notifications/pageTitle'
 import { type PresenceInputs, type PresenceSender, PresenceReporter, presenceOf } from '@/model/notifications/presence'
 import { desktopShelf, noShelf } from '@/model/notifications/desktop'
-import { leaveGateway } from '@/model/notifications/device'
+import { forgetOldMac, leaveGateway } from '@/model/notifications/device'
 import { type NotificationHome, windowHome } from '@/model/notifications/home'
 import { Later } from '@/model/notifications/later'
 import { NotificationPictures } from '@/model/notifications/pictures'
@@ -138,10 +138,26 @@ export class NotificationCenter extends Observable {
           this.options.presenceIntervalMs
         )
         this.presence.start()
+        this.followOldMac(model)
       }
     }
     this.schedule()
     this.changed()
+  }
+
+  /** Each time the plugin's settings are read, in the main window. */
+  private followOldMac(model: GatewayModel) {
+    const macName = this.home.macName
+    if (!macName || this.pages.isOwn) return
+    let seen: unknown = null
+    const look = () => {
+      const { settings } = model.plugin
+      if (!settings || settings === seen || !model.http) return
+      seen = settings
+      void forgetOldMac(model.plugin, model.http, macName)
+    }
+    this.following.push(model.plugin.subscribe(look))
+    look()
   }
 
   /** A chat's own window leaves alerts and the counts to the main one while that's open. */

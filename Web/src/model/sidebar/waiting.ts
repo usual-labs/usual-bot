@@ -129,7 +129,7 @@ export function waitingCount(model: GatewayModel, counts: (id: string) => boolea
 
 /** What leads the tab's title: "Scribe needs you", or "3 waiting on you"; `null` for nothing, or only the chat on screen. */
 export function waitingLead(model: GatewayModel, counts: (id: string) => boolean = () => true): string | null {
-  const contacts = model.sidebarContacts.filter((contact) => counts(contact.id) && !model.isShown(contact.id))
+  const contacts = model.sidebarContacts.filter((contact) => counts(contact.id) && !model.isOnScreen(contact.id))
   const rows = waitingRows(model, contacts)
   if (!rows.length) return null
   return rows.length === 1 ? `${rows[0].contact.name} needs you` : `${rows.length} waiting on you`

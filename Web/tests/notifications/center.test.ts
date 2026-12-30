@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppInfo } from '@shared/api'
 import { createDemoApp } from '@/demo'
+import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { AgentAlert } from '@/model/chat/cachedThread'
 import { memoryStore, NotificationChoices } from '@/model/notifications/choices'
 import { NotificationCenter } from '@/model/notifications/center'
@@ -87,6 +88,61 @@ describe('NotificationCenter', () => {
     say('forge', { id: '11', kind: 'needsYou', preview: 'May I?' })
     await settle()
     expect(inTab).toEqual(['Ops', 'Forge needs you'])
+  })
+
+  it('posts a notification of a reply in the chat on screen once you’re in another app, though the window still shows, and counts it on the icon', async () => {
+    let isFocused = true
+    vi.stubGlobal('document', { visibilityState: 'visible', hasFocus: () => isFocused })
+    let badge = 0
+    const { center, model, posted } = setUp({ setBadge: (count) => (badge = count) })
+    const thread = model.thread(model.contact('forge')!)
+    model.setVisibleContact('forge')
+    const goTo = (isInFront: boolean) => {
+      isFocused = isInFront
+      model['pageChanged'](true, isInFront)
+    }
+    goTo(true)
+    const reply = (text: string) => {
+      thread.apply({ type: 'message.start', payload: {} } as GatewayEvent)
+      thread.apply({ type: 'message.complete', payload: { text, status: 'complete' } } as GatewayEvent)
+    }
+    reply('You see this.')
+    await settle()
+    const before = badge
+    expect(before).toBe(center.badge(model))
+    expect(posted).toEqual([])
+    goTo(false)
+    reply('You don’t see this.')
+    await settle()
+    expect(posted.map(({ body }) => body)).toEqual(['You don’t see this.'])
+    expect(thread.unreadCount).toBe(1)
+    expect(badge).toBe(before + 1)
+    goTo(true)
+    await settle()
+    expect(thread.unreadCount).toBe(0)
+    expect(badge).toBe(before)
+  })
+
+  it('takes the app it replaced off the gateway’s list once the plugin’s settings are read, once each', async () => {
+    const app = createDemoApp(info, new URLSearchParams())
+    app.start()
+    const model = app.active!
+    const asked: string[] = []
+    Object.defineProperty(model, 'isDemo', { value: false })
+    Object.defineProperty(model, 'http', { value: async (path: string, options?: { method?: string }) => void asked.push(`${options?.method} ${path}`) })
+    const center = new NotificationCenter(app, {
+      choices: new NotificationChoices(memoryStore()),
+      home: { ...windowHome, listen: () => () => undefined, macName: async () => 'Studio' },
+      presenceSender: () => ({ send: async () => undefined })
+    })
+    center.start()
+    expect(asked).toEqual([])
+    model.plugin.settings = { devices: [{ id: 'old', platform: 'mac', name: 'Studio' }] }
+    model.plugin['changed']()
+    model.plugin['changed']()
+    await settle()
+    expect(asked).toEqual([`DELETE ${model.plugin.path}/devices/old`])
+    center.stop()
   })
 
   it('tells of a routine’s result as it lands, apart from the Bot’s chat, and opens the Inbox', async () => {

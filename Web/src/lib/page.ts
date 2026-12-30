@@ -25,6 +25,8 @@ export const page = {
   get isFocused(): boolean {
     return hasDocument ? document.visibilityState === 'visible' && document.hasFocus() : true
   },
+  /** A window can show while you're in another app, so showing isn't reading. */
+  showsBehindApps: true,
   /** The browser says it has a network. */
   get hasNetwork(): boolean {
     return hasWindow ? navigator.onLine : true
