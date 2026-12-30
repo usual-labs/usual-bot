@@ -18,6 +18,7 @@ import type { Contact } from '@/model/contact'
 import type { PendingRoomMessage } from '@/model/rooms/roomContext'
 import type { RoomFile } from '@/model/rooms/roomMessages'
 import type { RoomThread } from '@/model/rooms/RoomThread'
+import type { BotMachine } from '@/model/screen/setUpAsk'
 import type { Going } from './going'
 
 /** Who wrote a room member's message. A member who left keeps its name. */
@@ -68,6 +69,8 @@ export type ChatRow =
   | { kind: 'going'; key: string; going: Going }
   /** What the Bot is doing, after everything else, when Settings › Labs has it there. */
   | { kind: 'status'; key: 'status' }
+  /** The Bot's computer or browser, after what's been said, when Settings › Labs shows it. */
+  | { kind: 'screen'; key: 'screen'; machine: BotMachine }
   /** Rooms: yours, until the room has it. */
   | { kind: 'sending'; key: string; message: PendingRoomMessage }
   /** Rooms: a member at work, or `null` for "someone". */
@@ -138,8 +141,9 @@ function withLine(isNew: boolean, row: Extract<ChatRow, { kind: 'item' | 'exchan
 }
 
 /** A Bot's chat with yours that wait after it. That it's working is under its name, unless `hasStatus`. The cards are among what's said. */
-export function chatRows(thread: ChatThread, said: readonly ChatRow[], going: readonly Going[] = [], hasStatus = false): ChatRow[] {
+export function chatRows(thread: ChatThread, said: readonly ChatRow[], going: readonly Going[] = [], hasStatus = false, screen: BotMachine | null = null): ChatRow[] {
   const rows: ChatRow[] = said.filter((row) => row.kind !== 'cards' || thread.needsYou)
+  if (screen) rows.push({ kind: 'screen', key: 'screen', machine: screen })
   for (const message of thread.outbox) {
     const status = thread.outboxStatus(message)
     rows.push({ kind: 'unsent', key: message.id, message, failed: status?.kind === 'notSent', words: outboxWords(status) })

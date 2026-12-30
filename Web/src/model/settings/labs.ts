@@ -15,16 +15,20 @@ export const labsWords = {
   section: 'Bot status',
   statusPlace: 'Show what a Bot is doing',
   statusPlaceNote: 'Working, typing, running in background or needing you.',
+  screenSection: 'Computer and browser',
+  liveScreen: 'Show a Bot’s screen in its chat',
+  liveScreenNote: 'A picture of its computer or browser while it uses it, and when it needs you there. Uses more data.',
   footer: 'We’re still trying these out. They may change or go.'
 } as const
 
 const placeKey = 'labs.statusPlace'
+const screenKey = 'labs.liveScreen'
 
 export class Labs extends Observable {
   constructor() {
     super()
     // A chat in a window of its own follows too.
-    local.onChange(placeKey, () => this.changed())
+    for (const key of [placeKey, screenKey]) local.onChange(key, () => this.changed())
   }
 
   get statusPlace(): StatusPlace {
@@ -35,6 +39,17 @@ export class Labs extends Observable {
   setStatusPlace(place: StatusPlace) {
     if (this.statusPlace === place) return
     local.set(placeKey, place === 'name' ? null : place)
+    this.changed()
+  }
+
+  /** The Bot's screen shows at the end of its chat (`liveScreen.ts`). */
+  get liveScreen(): boolean {
+    return local.get(screenKey) === 'on'
+  }
+
+  setLiveScreen(on: boolean) {
+    if (this.liveScreen === on) return
+    local.set(screenKey, on ? 'on' : null)
     this.changed()
   }
 }

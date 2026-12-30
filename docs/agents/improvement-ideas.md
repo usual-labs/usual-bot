@@ -61,9 +61,25 @@
     offline.
   - **Agent's computer, what's left:** the package install (`display.install`, with its masked sudo
     prompt), the sandbox image switch (`display.switchSandboxImage`), Stop, the clipboard (Hermes
-    turns the server's off; sending ours isn't wired) and Tight encoding. If Hermes adds a real "needs a
-    person" signal, the chat's computer card should use it in place of reading the reply
-    (`Web/src/model/screen/computerAsk.ts`).
+    turns the server's off; sending ours isn't wired) and Tight encoding. A real "needs a
+    person" signal is the next idea.
+  - **A Bot asks for your hands: a tool in the plugin, in place of guessing.** "Action needed" is read from
+    the reply's words (`Web/src/model/screen/computerAsk.ts`): English only, wrong now and then, and the
+    turn has ended, so I'm Done has to start another. The `usual-bot` plugin could give Bots a tool, say
+    `ask_for_hands`, with one sentence in the person's language ("Sign in to Pathé with your Google
+    account") and whether it's the computer or the browser. Not built, December 2026: the screen in the chat
+    (Settings › Labs) is being tried first, and a new plugin restarts everybody's Hermes.
+    - **The app** shows that sentence on the same card and in Waiting on you, whatever the language. The
+      guess stays, for a Bot that doesn't call the tool and for gateways with an older plugin.
+    - **The Bot can wait instead of ending its turn.** `request_secret` (`secret_prompt.py`) does so already:
+      `human_input_request` tells push that a person is needed, and `human_wait_window` keeps the wait off the
+      tool's deadline, up to a ceiling. I'm Done answers the tool and the same turn goes on; so could handing
+      the computer back. When the wait runs out, the tool should say so and the Bot end its turn as now.
+    - **To find out first:** how a plugin's tool gets its question to the app and the answer back
+      (`request_secret` borrows Hermes's own secret prompt, and there's none for this); how long Hermes really
+      lets it wait; what a restart or a closed app does to a waiting tool; and whether Bots call it unasked, or
+      need a line in the plugin's chat context (`context.py`).
+    - **If Hermes adds a signal of its own,** use that instead.
 
   - **Approvals, what's left:** taking back “Allow in this chat”, and listing what Hermes holds for
     it rather than what this app run chose, need Hermes calls that don't exist yet. Always-allow
