@@ -1,9 +1,9 @@
 /**
  * The Bot's screen at the end of its chat (Settings › Labs): while a reply uses the computer or the browser,
- * and after a reply that asks you to do a step there. What it shows and when is decided here; each app draws it.
+ * after a reply that asks you to do a step there, and the browser's last page until your next message. What it shows and when is decided here; each app draws it.
  */
 import type { ThreadState } from '@/model/chat/threadState'
-import { type ComputerAsk, usesScreen } from '@/model/screen/computerAsk'
+import { type ComputerAsk, startsAskTurn, usesScreen } from '@/model/screen/computerAsk'
 import type { BotBrowser } from '@/model/screen/botBrowser'
 import type { ScreenStill } from '@/model/screen/screenStill'
 import type { BotMachine } from '@/model/screen/setUpAsk'
@@ -25,14 +25,29 @@ export function screenInUse({ items, isRunning, turnStartIndex }: Pick<ThreadSta
   return null
 }
 
+/** Whether the step `step` is of the newest reply, running or done. */
+export function isOfNewestReply({ items, isRunning, turnStartIndex }: Pick<ThreadState, 'items' | 'isRunning' | 'turnStartIndex'>, step: string | null): boolean {
+  if (step === null) return false
+  for (let at = items.length - 1; at >= 0; at--) {
+    const { content } = items[at]
+    if (content.kind === 'activity' && content.steps.some(({ id }) => id === step)) return true
+    // What you add while it works is a message too, but starts no reply.
+    if (startsAskTurn(items[at]) && !(isRunning && at >= turnStartIndex)) return false
+  }
+  return false
+}
+
 /**
  * Whose picture to show, or `null` for none. Hermes browses with your real profile first, which the plugin
- * shows; any other browser of its own opens on the Bot's computer, when that's on. A browser in the cloud, or
- * one with no window, has no picture anywhere.
+ * shows; any other browser of its own opens on the Bot's computer, when that's on, and out of sight otherwise,
+ * where the plugin finds it once it's open. A browser in the cloud has no picture anywhere. `isWatched`: the
+ * small picture is of the newest reply's browser.
  */
-export function liveScreenOf({ ask, used, still, browser }: { ask: ComputerAsk | null; used: BotMachine | null; still: ScreenStill; browser: BotBrowser }): BotMachine | null {
+export function liveScreenOf({ ask, used, still, browser, glimpse, isWatched }: { ask: ComputerAsk | null; used: BotMachine | null; still: ScreenStill; browser: BotBrowser; glimpse: BotBrowser; isWatched: boolean }): BotMachine | null {
   const computer = still.offersHandoff ? 'computer' : null
-  if (ask) return computer
+  if (ask && computer) return computer
   if (used === 'browser' && browser.isAvailable) return 'browser'
-  return used === null ? null : computer
+  if (used !== null && computer) return computer
+  if (used === 'computer' || !isWatched) return null
+  return used === 'browser' || glimpse.frame !== null ? 'browser' : null
 }

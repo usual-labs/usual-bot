@@ -26,13 +26,13 @@ export function LiveScreen({ gateway, contact, thread, machine }: { gateway: Gat
   const theme = useTheme()
   const hub = phoneHub(useApp())
   // Under the full view, nobody sees it. The list keeps its last rows drawn, so further up in the chat it goes on.
-  const { picture, isCurrent, note, title } = useLivePicture(hub, gateway, contact, machine, useIsFocused())
+  const { picture, isCurrent, note, title, opens, hide } = useLivePicture(hub, gateway, contact, thread, machine, useIsFocused())
   useModel(thread)
   const still = useStill(hub, gateway, contact)
   const { screen } = still
   useModel(screen)
   const { isFinishing, finish } = useFinishAsk(still, thread)
-  const ask = thread.computerAsk
+  const ask = machine === 'computer' ? thread.computerAsk : null
   const { id, name } = contact
   const isOnline = gateway.linkState.isOnline || gateway.isDemo
   const open = () => {
@@ -50,8 +50,8 @@ export function LiveScreen({ gateway, contact, thread, machine }: { gateway: Gat
         <Text numberOfLines={1} style={{ flex: 1, color: theme.secondary, fontSize: 14 }}>
           {title ?? ''}
         </Text>
-        {ask && (
-          <Pressable onPress={() => thread.skipComputerAsk()} accessibilityRole="button" accessibilityLabel="Skip" accessibilityHint={`Puts this away. Nothing is sent to ${name}.`} hitSlop={14}>
+        {(ask || hide) && (
+          <Pressable onPress={() => (ask ? thread.skipComputerAsk() : hide?.())} accessibilityRole="button" accessibilityLabel={ask ? 'Skip' : 'Hide'} accessibilityHint={`Puts this away. Nothing is sent to ${name}.`} hitSlop={14}>
             <Symbol name="xmark" size={15} color={theme.secondary} />
           </Pressable>
         )}
@@ -66,7 +66,7 @@ export function LiveScreen({ gateway, contact, thread, machine }: { gateway: Gat
           </Text>
         </View>
       )}
-      <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`Open ${name}’s ${names[machine]}`} accessibilityValue={note ? { text: note } : undefined} style={[styles.picture, { borderColor: theme.border }]}>
+      <Pressable onPress={open} disabled={!opens} accessibilityRole={opens ? 'button' : 'image'} accessibilityLabel={opens ? `Open ${name}’s ${names[machine]}` : `The last page in ${name}’s Browser`} accessibilityValue={note ? { text: note } : undefined} style={[styles.picture, { borderColor: theme.border }]}>
         {/* The picture before stays until the next is ready, so it doesn't flash. Never kept on the phone: it can show anything. */}
         {picture && <Image source={picture} contentFit="contain" cachePolicy="none" style={[StyleSheet.absoluteFill, { opacity: isCurrent ? 1 : 0.5 }]} accessible={false} />}
         {note && (

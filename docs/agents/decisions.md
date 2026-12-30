@@ -1919,9 +1919,16 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 
 - **The browser view comes from the `usual-bot` plugin, not Hermes.** Hermes has no way to watch a headless
   real-profile browser (`browser.use_real_profile`). Its Bot Screen is a Linux desktop only. The plugin's
-  route attaches to that browser's DevTools port and streams CDP screencast frames. A plugin route keeps it
+  route attaches to that browser's DevTools port, or to the one of the Chromium Hermes opens for a chat
+  without a real profile, and streams CDP screencast frames. A plugin route keeps it
   working without changes to Hermes; the cost is that it checks sign-in with a private Hermes function
   (`_ws_auth_ok`), which an update could change.
+- **A chat's own Chromium is found by its folder's name, never guessed.** Hermes names it with a hash of the
+  Bot's home and the chat's session (`_default_user_data_dir`), so `browsers.py` makes the same one. A
+  browser the Bot named itself is noted by the plugin's hook. Nothing matches: nothing shows, rather than
+  another chat's page. If Hermes changes the name, these pictures stop and nothing else does.
+- **Only the picture in the chat shows that Chromium,** and the full view opened from it. **Browser** in the
+  profile still offers to set up your real profile.
 - **Watch only.** The feed ignores what the app sends.
 - **Text and frames are told apart by their first byte:** the feed's text is always a JSON object (`{`), and
   JPEG and PNG never start with one.
@@ -2013,14 +2020,20 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   - The card stays from the first use to the reply's end, at one size: coming and going with each tool would
     move the chat. The reply takes its place, and the line with how long it took, which only replies over 30 s get, says it used its computer.
   - Which picture: `browser*` is the plugin's feed for a Bot with your real profile, as Hermes tries that first,
-    else the computer, where Hermes opens its own browser. A Bot with a cloud browser and a computer that's on
+    else the computer when it's on, where Hermes opens its own browser, else the chat's own Chromium. That one
+    opens some time into the step and nothing says so, so it's looked for every 2 s, and the card comes once
+    it's there: a browser in the cloud never gets an empty card. A Bot with a cloud browser and a computer that's on
     shows the computer, though the page isn't there: nothing the app gets says which browser was used.
+  - The browser's last page stays after the reply, marked Last page, until your next message or Hide. Hermes
+    closes its own Chromium as the reply ends, often within 10 s, and the only setting against it opens a real
+    window (`browser.headed`). The computer has no such picture: it's still there to open.
   - One still every 2 s, not the live stream. The browser's feed comes as fast as the page changes, at Data
     Saver, and is drawn every 2 s: slowing the feed itself needs the plugin. It has its own connection
     (`MediaHub.glimpse`), as the full view closes the shared one when you leave it.
   - Take Over takes control as the screen opens on iPhone. The Mac's button is Open Screen: that's a side pane tab
     which opens again with the app, and a restart mustn't take control.
-  - Nothing of the picture is kept in the chat or its offline copy: it can show anything.
+  - Nothing of the picture is kept in the chat or its offline copy: it can show anything. The last page is in
+    memory only, and gone with the app.
 
 ## A Bot's terminal
 

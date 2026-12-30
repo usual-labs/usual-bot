@@ -6,9 +6,12 @@ screencast and forwards each frame to the viewer, so the browser can be watched 
 signed in to the gateway, without a window on the host. A background tab is nudged to paint, and
 at 2x the pictures are screenshots taken when the screencast shows a change (``refresh``).
 
+Without a real profile, Hermes opens a headless Chromium of its own for each chat, until the reply ends.
+``chat=<session>`` shows that chat's too, and never another's (``browsers.py``).
+
 ``GET /status?bot=<profile>`` says whether the Bot has a browser to watch; ``WS /feed`` shows it.
 
-Query: ``bot=<profile>`` and ``ticket=<from POST /api/auth/ws-ticket>``, plus optional
+Query: ``bot=<profile>``, optional ``chat=<session>`` and ``ticket=<from POST /api/auth/ws-ticket>``, plus optional
 ``format=jpeg|png`` (default jpeg), ``quality=1..100`` (jpeg only, default 90) and ``density=1|2``
 (default 1; 2 sends the page at twice the pixels, sharper on high-resolution screens).
 
@@ -29,10 +32,14 @@ import itertools
 import json
 import logging
 import re
+import sys
 from pathlib import Path
 
 import aiohttp
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+
+# The plugin's package, which `plugin_api.py` loads before this.
+browsers = sys.modules["usual_bot_plugin"].browsers
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -83,10 +90,11 @@ def _bot_home(bot: str) -> Path | None:
     return home if home.is_dir() else None
 
 
-def _candidates(home: Path) -> list[tuple[int, str]]:
-    """(port, browser path) from each real-profile copy's DevToolsActivePort, newest first."""
+def _candidates(home: Path, chat: str = "") -> list[tuple[int, str]]:
+    """(port, browser path) from the DevToolsActivePort of each real-profile copy and of the browsers
+    Hermes opened for ``chat``, newest first."""
     found = []
-    for marker in (home / "browser-profile").glob("*/DevToolsActivePort"):
+    for marker in [*(home / "browser-profile").glob("*/DevToolsActivePort"), *browsers.markers(home, chat)]:
         try:
             lines = marker.read_text().split()
             found.append((marker.stat().st_mtime, int(lines[0]), lines[1]))
@@ -95,12 +103,12 @@ def _candidates(home: Path) -> list[tuple[int, str]]:
     return [(port, path) for _, port, path in sorted(found, reverse=True)]
 
 
-async def _browser_url(http: aiohttp.ClientSession, home: Path) -> str | None:
+async def _browser_url(http: aiohttp.ClientSession, home: Path, chat: str = "") -> str | None:
     """The DevTools URL of the Bot's running browser, or None when none is running.
 
     The marker file outlives the browser, and its port can be reused by another process, so the
     answer must name the same browser the marker does."""
-    for port, path in _candidates(home):
+    for port, path in _candidates(home, chat):
         try:
             async with http.get(f"http://127.0.0.1:{port}/json/version",
                                 timeout=aiohttp.ClientTimeout(total=1.5)) as response:
@@ -139,6 +147,7 @@ class _Viewer:
     def __init__(self, ws: WebSocket, home: Path) -> None:
         self.ws = ws
         self.home = home
+        self.chat = ws.query_params.get("chat", "")
         self.screencast = _screencast(ws.query_params)
         self.sharp = _sharp(ws.query_params)
         self.gone = asyncio.Event()  # the viewer disconnected
@@ -186,7 +195,7 @@ class _Viewer:
             async with aiohttp.ClientSession() as http:
                 state = None
                 while not self.gone.is_set():
-                    url = await _browser_url(http, self.home)
+                    url = await _browser_url(http, self.home, self.chat)
                     if url is None:
                         if state != "waiting":
                             state = "waiting"
@@ -373,15 +382,16 @@ def _watchable(home: Path) -> bool:
 
 
 @router.get("/status")
-async def status(bot: str) -> dict:
+async def status(bot: str, chat: str = "") -> dict:
     """Behind the dashboard's normal sign-in. ``available``: the Bot browses with a real profile,
-    headless, so there's a browser to watch when it's open. ``browser``: it's open now."""
+    headless, so there's a browser to watch when it's open. ``browser``: it's open now, or one Hermes
+    opened for ``chat`` is. ``chats``: this plugin knows ``chat``."""
     home = _bot_home(bot)
     if home is None:
         raise HTTPException(status_code=404, detail="no such Bot")
     async with aiohttp.ClientSession() as http:
-        running = await _browser_url(http, home) is not None
-    return {"bot": bot, "available": _watchable(home), "browser": running}
+        running = await _browser_url(http, home, chat) is not None
+    return {"bot": bot, "available": _watchable(home), "browser": running, "chats": True}
 
 
 @router.websocket("/feed")

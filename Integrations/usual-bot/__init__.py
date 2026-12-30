@@ -3,6 +3,7 @@
   push.py                   tells your devices what Bots do, through Usual's push relay
   prompts.py                which devices were asked to answer a prompt, to take it down once it's answered
   flags.py                  the Chrome flags a Bot's headless real-profile browser launches with
+  browsers.py               which of Hermes's own browsers is a chat's, for the browser feed
   context.py                tells a Bot, in the app's chats only, that it's talking through Usual Bot
   secret_prompt.py          request_secret: a Bot asks for a credential and Hermes saves it, unseen
   phone.py                  wakes the iPhones that answer a Bot's phone tools (Hermes Mobile's)
@@ -40,7 +41,7 @@ def _older_ran() -> bool:
 
 _OLDER_RAN = _older_ran()
 
-from . import context, flags, links, phone, push, secret_prompt, store  # noqa: E402 - after `_older_ran`
+from . import browsers, context, flags, links, phone, push, secret_prompt, store  # noqa: E402 - after `_older_ran`
 
 log = logging.getLogger(__name__)
 
@@ -66,10 +67,10 @@ _CHAT_PLATFORMS = {"tui", "desktop", "dashboard", "local"}
 _ROOM_PLATFORM = "bot_room"
 
 
-def _before_tool(tool_name: str = "", **_) -> None:
+def _before_tool(tool_name: str = "", args=None, session_id="", task_id="", **_) -> None:
     """Before a phone tool runs, wake the iPhones that answer it. Before a browser tool runs (and so
-    before the Bot's browser can launch), bring the flags up to date. Never blocks the tool: Hermes
-    treats a raising hook as a veto. `pre_tool_call`, as Hermes 0.23 has no `on_tool_start`."""
+    before the Bot's browser can launch), bring the flags up to date and note whose browser it is.
+    Never blocks the tool: Hermes treats a raising hook as a veto. `pre_tool_call`, as Hermes 0.23 has no `on_tool_start`."""
     try:
         phone.on_tool(str(tool_name))
     except Exception as exc:  # noqa: BLE001 - the tool runs; the phone just isn't woken
@@ -80,6 +81,13 @@ def _before_tool(tool_name: str = "", **_) -> None:
         flags.sync()
     except Exception as exc:  # noqa: BLE001 - a flag problem must never stop the Bot browsing
         log.warning("usual-bot: could not update the browser flags: %s", exc)
+    try:
+        from hermes_constants import get_hermes_home
+
+        name = args.get("session") if isinstance(args, dict) else None
+        browsers.note(Path(get_hermes_home()), str(session_id or ""), str(task_id or ""), str(name or ""))
+    except Exception as exc:  # noqa: BLE001 - the Bot browses; the app just doesn't show it
+        log.warning("usual-bot: couldn't note the chat's browser: %s", type(exc).__name__)
     return None
 
 
