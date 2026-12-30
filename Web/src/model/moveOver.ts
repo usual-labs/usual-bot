@@ -120,7 +120,7 @@ function signIn(json: unknown): MovedSignIn | null {
 const times = (value: unknown) => Object.fromEntries(Object.entries(fields(value)).flatMap(([id, at]) => (typeof at === 'number' ? [[id, Math.round((at + from2001) * 1000)]] : [])))
 
 /** Defaults both keep under one name, on or off. */
-const switches = ['advancedView', 'showRoutineResults', 'commandReturnToSend', 'messageNotifications', 'needsYouNotifications', 'taskNotifications', 'notificationSound', 'notificationPreviews', 'sidebarUnreadOnly', 'pushToTalkReadsReply']
+const switches = ['showRoutineResults', 'commandReturnToSend', 'messageNotifications', 'needsYouNotifications', 'taskNotifications', 'notificationSound', 'notificationPreviews', 'sidebarUnreadOnly', 'pushToTalkReadsReply']
 /** …and in words or numbers. */
 const values = ['appearance', 'exportFormat', 'routinesMode', 'callEngine', 'callVoice', 'callSpeed', 'callLanguage']
 const holdKeys: Record<string, string | null> = { rightOption: 'AltRight', rightCommand: 'MetaRight', rightControl: 'ControlRight', fn: null }

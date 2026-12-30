@@ -45,6 +45,8 @@ export interface GatewayModelEvents {
   agentMoved: { from: string; to: string }
   /** A Bot that's gone: whatever a feature keeps for it can go. */
   agentForgotten: string
+  /** A side chat was deleted (its ID): its tab can go. */
+  sideChatGone: string
   /** You sent a message to a chat or room (its ID), however it went. */
   sent: string
   /** The link came up (again). */

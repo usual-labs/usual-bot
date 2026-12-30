@@ -18,7 +18,7 @@ function useWaiting(gateway: GatewayModel): WaitingRow[] {
   useModel(gateway)
   const [, again] = useState(0)
   const rows = sidebarWaitingRows(gateway)
-  const chats = [...new Set(rows.map((row) => row.contact.id))].join('\n')
+  const chats = [...new Set(rows.map((row) => row.sideChat ?? row.contact.id))].join('\n')
   useEffect(() => {
     const stops = chats.split('\n').flatMap((id) => (gateway.existingThread(id) ?? gateway.rooms.get(id))?.subscribe(() => again((count) => count + 1)) ?? [])
     return () => stops.forEach((stop) => stop())
@@ -99,7 +99,8 @@ function WaitingCard({ row, isOnline, open }: { row: WaitingRow; isOnline: boole
             <Button title="Try Again" fills prominent disabled={!isOnline} onPress={answered('retry', action.retry)} />
           </>
         )}
-        {action.kind === 'open' && <Button title="Open" fills prominent onPress={open} />}
+        {/* Side chats are on the Mac only. */}
+        {action.kind === 'open' && (row.sideChat ? <Text style={[styles.detail, { color: theme.secondary }]}>Answer this one on your Mac.</Text> : <Button title="Open" fills prominent onPress={open} />)}
       </View>
     </View>
   )

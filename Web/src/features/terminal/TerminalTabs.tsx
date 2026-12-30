@@ -3,6 +3,7 @@
  * xterm.js draws the shell, which is told its size in characters, so it wraps where the tab does. Click it
  * and type: keys go to the shell as a terminal sends them, and pasting goes in as the shell asked.
  */
+import { takeKeyboard } from '@/components/takeKeyboard'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
@@ -175,7 +176,7 @@ function ShellScreen({ terminal, takesKeys }: { terminal: ShellModel; takesKeys:
     const observer = new ResizeObserver(sized)
     observer.observe(element)
     sized()
-    if (takesKeys()) screen.focus()
+    if (takesKeys()) takeKeyboard(() => screen.focus())
     return () => {
       observer.disconnect()
       typed.dispose()

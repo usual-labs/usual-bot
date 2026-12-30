@@ -202,6 +202,12 @@ export class CanonicalChannel {
         if (params.focus !== undefined) payload.focus = params.focus
         return this.mutate(session, 'compress', payload, timeoutMs)
       }
+      case 'session.branch':
+        return this.branch(params, session, timeoutMs)
+      case 'session.title':
+        return this.mutate(session, 'rename', { title: params.title }, timeoutMs, str(params.profile))
+      case 'session.delete':
+        return this.mutate(session, 'delete', {}, timeoutMs, str(params.profile))
       case 'session.events.since': {
         const fields = { ...params }
         const epoch = this.canonical.session(session)?.replayEpoch
@@ -363,6 +369,24 @@ export class CanonicalChannel {
 
   // MARK: - Edits
 
+  /**
+   * Copies the chat, up to its last finished turn, into a hidden one: its ID. Hermes makes the copy in plain
+   * sight, so it's hidden next, and taken back if that fails: it would show in Hermes's own apps.
+   */
+  private async branch(params: JSONObject, session: string, timeoutMs: number): Promise<unknown> {
+    const profile = str(params.profile)
+    const receipt = await this.mutate(session, 'branch', { title: params.title }, timeoutMs, profile)
+    const copy = str(field(receipt, 'branched_session_id'))
+    if (copy === undefined) throw new InvalidResponse()
+    try {
+      await this.mutate(copy, 'sidebar', { hidden: true }, timeoutMs, profile)
+    } catch (error) {
+      await this.mutate(copy, 'delete', {}, timeoutMs, profile).catch(() => undefined)
+      throw error
+    }
+    return { session_id: copy }
+  }
+
   /** Takes back the last message you sent and everything after it. */
   private async rewind(session: string, timeoutMs: number): Promise<unknown> {
     const history = await this.routedSend('session.history', { session_id: session }, timeoutMs)
@@ -388,7 +412,7 @@ export class CanonicalChannel {
   }
 
   /** One `session.mutate`, fenced on the newest revision and turn. A stale fence is refused with the fresh ones, so it's tried once more on those. */
-  async mutate(session: string, operation: string, payload: JSONObject, timeoutMs = defaultTimeoutMs): Promise<unknown> {
+  async mutate(session: string, operation: string, payload: JSONObject, timeoutMs = defaultTimeoutMs, profile?: string): Promise<unknown> {
     for (let attempt = 0; ; attempt++) {
       const fences = this.canonical.session(session)
       const fields: JSONObject = {
@@ -396,10 +420,12 @@ export class CanonicalChannel {
         request_id: uuid(),
         operation,
         payload,
-        expected_revision: fences?.revision ?? 0
+        expected_revision: fences?.revision ?? 0,
+        // For a chat this link hasn't attached to; otherwise it's known.
+        ...(profile !== undefined && { profile })
       }
-      // Renaming is the one edit a running turn doesn't fence.
-      if (operation !== 'rename') fields.expected_generation = fences?.generation ?? 0
+      // Renaming and hiding are the edits a running turn doesn't fence.
+      if (operation !== 'rename' && operation !== 'sidebar') fields.expected_generation = fences?.generation ?? 0
       try {
         return await this.routedSend('session.mutate', fields, timeoutMs)
       } catch (error) {

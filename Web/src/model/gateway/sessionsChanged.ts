@@ -76,6 +76,13 @@ export function sessionsReads(payload: unknown, bots: Contact[]): SessionsReads 
  */
 export function sessionsChanged(model: GatewayModel, payload: unknown) {
   const bots = [...model.contacts, ...model.hiddenBots].filter((contact) => contact.kind === 'agent')
+  const changes = sessionsChange(payload)
+  for (const bot of bots) {
+    const change = changes?.get(profileOf(bot))
+    const others = [...(change?.sessionIds ?? [])].filter((id) => id !== bot.chatId)
+    // One of its side chats, perhaps.
+    if (others.length > 0) model.sideChats.changedElsewhere(bot.id, others)
+  }
   const reads = sessionsReads(payload, bots)
   if (!reads) {
     model.readSync.somethingChanged()
@@ -89,7 +96,7 @@ export function sessionsChanged(model: GatewayModel, payload: unknown) {
 /** Where each open chat left off, the one on screen first, for the next link's `client.hello`. */
 export function replayCursors(model: GatewayModel): ReplayCursor[] {
   const visible = model.visibleContactId === null ? null : (model.threads.get(model.visibleContactId)?.replayCursor ?? null)
-  const others = [...model.threads].flatMap(([id, thread]) => {
+  const others = [...model.threads, ...model.sideChats.threads].flatMap(([id, thread]) => {
     const cursor = id === model.visibleContactId ? null : thread.replayCursor
     return cursor ? [cursor] : []
   })

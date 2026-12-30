@@ -16,6 +16,7 @@ import { beginReplay, carriedReplyTimes, endReplay } from '@/model/chat/replyTim
 import { keepLiveDetails } from '@/model/chat/threadKept'
 import { ThreadState } from '@/model/chat/threadState'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
+import { saidSince } from '@/model/sideChats/sideChat'
 import { watch } from '@/model/watch/watch'
 
 const present = <T>(value: T | null): value is T => value !== null
@@ -182,7 +183,9 @@ export class ThreadOpening {
     this.announceRequests()
   }
 
-  attachOpened(this: ChatThread, opened: Opened) {
+  attachOpened(this: ChatThread, whole: Opened) {
+    const startsAt = this.context.startsAt?.() ?? null
+    const opened: Opened = startsAt === null ? whole : { ...whole, history: saidSince(whole.history, startsAt), historyOmitted: false, hasEarlier: false }
     // The same live session with the same event numbering: what a short drop missed can be replayed.
     const epoch = opened.replayEpoch
     const rejoined = opened.sessionId === this.lastSessionId && this.seqEpoch === epoch && this.seqKnown
@@ -259,14 +262,16 @@ export class ThreadOpening {
   }
 
   /** Shows the gateway's copy of the transcript in place of the one on screen. */
-  replaceTranscript(this: ChatThread, history: HistoryMessage[]) {
+  replaceTranscript(this: ChatThread, whole: HistoryMessage[]) {
+    const startsAt = this.context.startsAt?.() ?? null
+    const history = startsAt === null ? whole : saidSince(whole, startsAt)
     const earlier = this.state
     const loaded = ThreadState.fromHistory(history, false, null, this.backgroundResults)
     keepLiveDetails(loaded, earlier)
     loaded.replyTimes = carriedReplyTimes(earlier, loaded.items, loaded.replyTimes)
     this.state = loaded
     this.transcriptLoad += 1
-    this.restartEarlier(history)
+    this.restartEarlier(history, startsAt === null ? null : false)
     this.update()
   }
 

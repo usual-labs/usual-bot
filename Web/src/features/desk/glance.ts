@@ -30,7 +30,7 @@ export function panelState(app: AppModel): PanelState {
       ...(contact.kind === 'room' ? { members: contact.memberIds } : {}),
       picture: gateway.pictures.url(contact.id)
     })),
-    waiting: sidebarWaitingRows(gateway).map((row) => handedRow(row, path(row.contact.id))),
+    waiting: sidebarWaitingRows(gateway).map((row) => handedRow(row, path(row.sideChat ?? row.contact.id))),
     working: contacts.filter((contact) => contact.activity === 'working').map((contact) => ({ chat: contact.id, path: path(contact.id), name: contact.name, title: `${contact.name} is working` }))
   }
 }

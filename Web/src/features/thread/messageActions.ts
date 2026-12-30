@@ -2,7 +2,7 @@
  * What you can do to a message. Set by the chat or room; reactions exist only in chats with one Bot (rooms
  * have no reaction call). One menu, two ways in: right-click (or touch and hold) and the ⋯ on the bar.
  */
-import { Copy, EyeOff, Link, MessageSquareQuote, Pencil, Pin, PinOff, Reply, RotateCw, Square, Undo2, Volume2 } from 'lucide-react'
+import { Copy, EyeOff, Link, MessageSquareQuote, MessagesSquare, Pencil, Pin, PinOff, Reply, RotateCw, Square, Undo2, Volume2 } from 'lucide-react'
 import { createContext } from 'react'
 import { announce } from '@/components/announce'
 import { type MenuEntry, separator, tidy } from '@/components/menu'
@@ -34,6 +34,8 @@ export interface MessageActions {
   undo: (item: TranscriptItem) => void
   /** Chats only: Mark as Unread from this message, which opening the chat again goes back to. `null` hides it. */
   markUnread: ((item: TranscriptItem) => void) | null
+  /** Take This Aside: a side chat that starts with this message; absent hides it. */
+  takeAside?: ((item: TranscriptItem) => void) | null
   /** Pin and Unpin, kept in this app (`messagePins`); absent hides them. */
   pins?: MessagePins | null
   /** Copy Link: the page's address for the message (`chatLinks.ts`); absent hides it. */
@@ -89,7 +91,7 @@ export function messageMenu(actions: MessageActions, state: MenuState, phone: bo
     )
   }
   if (state.selection.trim() !== '') entries.push({ kind: 'item', label: 'Reply to Selection', icon: MessageSquareQuote, onSelect: () => actions.quote(item, state.selection) })
-  entries.push({ kind: 'item', label: 'Reply', icon: Reply, onSelect: () => actions.reply(item) })
+  entries.push({ kind: 'item', label: 'Reply', icon: Reply, onSelect: () => actions.reply(item) }, ...asideEntry(actions, item))
   const keeping = [...unreadEntry(actions, item), ...pinEntry(actions, item)]
   if (phone) entries.push(...keeping, separator)
   entries.push(copyEntry(state), ...linkEntry(actions, item), ...readEntry(state))
@@ -101,7 +103,11 @@ export function messageMenu(actions: MessageActions, state: MenuState, phone: bo
 /** What ⋯ on the hover bar holds: Copy and Read Aloud are icons of their own and leave it. */
 export function barMenu(actions: MessageActions, state: MenuState): MenuEntry[] {
   const { item } = state
-  return tidy([...linkEntry(actions, item), ...unreadEntry(actions, item), ...pinEntry(actions, item), ...rewindEntries(actions, item)])
+  return tidy([...asideEntry(actions, item), ...linkEntry(actions, item), ...unreadEntry(actions, item), ...pinEntry(actions, item), ...rewindEntries(actions, item)])
+}
+
+function asideEntry({ takeAside }: MessageActions, item: TranscriptItem): MenuEntry[] {
+  return takeAside ? [{ kind: 'item', label: 'Take This Aside', icon: MessagesSquare, onSelect: () => takeAside(item) }] : []
 }
 
 const copyEntry = (state: MenuState): MenuEntry => ({ kind: 'item', label: 'Copy', icon: Copy, onSelect: state.copy })

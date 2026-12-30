@@ -16,7 +16,8 @@ import { useWorkingTabs } from '@/features/pane/useWorkingTabs'
 import { useMenuWords } from '@/features/shell/menuBar'
 import { tabPath, useShellNavigation } from '@/features/shell/navigation'
 import { openInOwnWindow } from '@/features/shell/ownWindows'
-import { useShortcut } from '@/features/shell/useShortcuts'
+import { ShortcutsHere, useShortcut } from '@/features/shell/useShortcuts'
+import { startSideChat } from '@/features/sideChats/startSideChat'
 import { useScreenButtons } from '@/features/screen/ScreenView'
 import { useTerminalButton } from '@/features/terminal/terminalButton'
 import { cn } from '@/lib/utils'
@@ -77,6 +78,7 @@ export function SidePane({ gateway, contact, width }: { gateway: GatewayModel; c
     <aside
       ref={frame}
       aria-label="Side Pane"
+      data-typing-area=""
       {...mine}
       className={cn('panel-slide-in flex h-full flex-col bg-pane', width === null ? 'absolute inset-0 z-30' : 'relative shrink-0 border-l border-border')}
       style={width === null ? undefined : { width }}
@@ -97,17 +99,20 @@ export function SidePane({ gateway, contact, width }: { gateway: GatewayModel; c
         setAdding={setAdding}
         onHide={width === null ? hide : null}
       />
-      <Contents key={contact.id} gateway={gateway} contact={contact} pane={pane} />
+      <ShortcutsHere.Provider value={inUse}>
+        <Contents key={contact.id} gateway={gateway} contact={contact} pane={pane} />
+      </ShortcutsHere.Provider>
       {width !== null && <Edge width={width} />}
     </aside>
   )
 }
 
 /** The tabs, with what follows the chat word by word: the rest of the pane needn't be drawn again for it. */
-function Strip({ gateway, ...props }: Omit<PaneStripProps, 'working' | 'additions'> & { gateway: GatewayModel }) {
+function Strip({ gateway, ...props }: Omit<PaneStripProps, 'working' | 'additions' | 'sideChats'> & { gateway: GatewayModel }) {
   const working = useWorkingTabs(props.contact)
   const additions = useAdditions(gateway, props.contact)
-  return <PaneStrip {...props} working={working} additions={additions} />
+  const sideChats = useModel(gateway.sideChats)
+  return <PaneStrip {...props} working={working} additions={additions} sideChats={sideChats} />
 }
 
 /** What stays behind the tab in view once you've looked at it: going back finds it where you left it, with nothing to read again. */
@@ -139,7 +144,7 @@ const Contents = memo(function Contents({ gateway, contact, pane }: { gateway: G
   )
 })
 
-/** What + offers: what there's one of, and another shell. */
+/** What + offers: another side chat or shell, and what there's one of. */
 function useAdditions(gateway: GatewayModel, contact: Contact): MenuEntry[] {
   const navigation = useShellNavigation()
   const screens = useScreenButtons(gateway.id, contact.id)
@@ -148,6 +153,7 @@ function useAdditions(gateway: GatewayModel, contact: Contact): MenuEntry[] {
   const profile = entry({ kind: 'profile', page: '' })
   if (contact.kind === 'room') return [profile]
   return [
+    entry({ kind: 'sideChat', id: '' }, 'Side Chat', () => startSideChat(gateway, contact)),
     entry({ kind: 'browser' }, 'Browser', screens.browser.press),
     entry({ kind: 'computer' }, 'Computer', screens.computer.press),
     ...(terminal ? [entry({ kind: 'terminal', id: '' }, 'Terminal', () => navigation.openTab(newTerminal()))] : []),

@@ -14,6 +14,7 @@ import { editableText, needsConfirmation } from '@/model/chat/threadEdit'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { DraftQuote, Drafts } from '@/model/drafts'
 import { Observable, useModel } from '@/model/observable'
+import { isSideChatId } from '@/model/sideChats/sideChat'
 import { addingQuote } from '@/features/composer/quotes'
 import type { RewindRequest } from '@/features/composer/rewind'
 
@@ -32,6 +33,8 @@ export class ComposerState extends Observable {
   rewind: RewindRequest | null = null
   /** Goes up when something wants the box focused: a quote added, Edit. */
   focusRequests = 0
+  /** How many of them a side chat's box has met: its tab showing again isn't one. */
+  focusMet = 0
 
   constructor(
     readonly gatewayId: string,
@@ -57,7 +60,7 @@ export class ComposerState extends Observable {
    * chat keeps no files: the chat you're in now says so.
    */
   take(intake: AttachmentIntake) {
-    const open = shown.get(this.gatewayId)
+    const open = isSideChatId(this.contactId) ? undefined : shown.get(this.gatewayId)
     if (open !== undefined && open !== this.contactId && intake.attachments.length > 0) {
       const left = attachmentNotice(intake.attachments.map((file) => ({ name: file.name, reason: { kind: 'chatLeft' } })))
       composerState(this.gatewayId, open).setNotice([left, intake.notice].filter(Boolean).join(' '))
@@ -208,6 +211,8 @@ export function useComposerState(gatewayId: string, contactId: string): Composer
 
 /** @internal The box for `contactId` is on screen: the chat shown before it lets go of its files and edit. */
 export function composerShown(gatewayId: string, contactId: string) {
+  // It's beside a chat, not in place of one.
+  if (isSideChatId(contactId)) return
   const before = shown.get(gatewayId)
   shown.set(gatewayId, contactId)
   if (before !== undefined && before !== contactId) states.get(`${gatewayId}\n${before}`)?.reset()

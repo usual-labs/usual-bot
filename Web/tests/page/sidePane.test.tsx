@@ -98,7 +98,7 @@ describe('the side pane', () => {
     const page = await openSpace()
     await command(page, 't')
     await page.settle(50)
-    expect(menuItems()).toEqual(['Browser', 'Computer', 'Terminal', 'Commands Ops Ran', 'Profile'])
+    expect(menuItems()).toEqual(['Side Chat', 'Browser', 'Computer', 'Terminal', 'Commands Ops Ran', 'Profile'])
     await page.press('Commands Ops Ran')
     expect(tabs()).toEqual(['Space', '[Commands]'])
   })

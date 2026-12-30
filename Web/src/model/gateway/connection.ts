@@ -28,7 +28,7 @@ export class LinkFollower {
     const connection = ++model.connection
     // Chats attached to the link before this one would look attached and never open here.
     model.earlyEvents.clear()
-    for (const thread of model.threads.values()) thread.detach()
+    for (const thread of model.allThreads) thread.detach()
     model.activity.reset()
     model.readSync.reconnected()
     // The chat you're waiting on doesn't wait for the plugin or the roster, the slowest read.
@@ -44,7 +44,7 @@ export class LinkFollower {
     const model = this.model
     model.connection++
     model.earlyEvents.clear()
-    for (const thread of model.threads.values()) thread.detach()
+    for (const thread of model.allThreads) thread.detach()
     model.rosterClock.soon()
   }
 }
