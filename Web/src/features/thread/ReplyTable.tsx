@@ -9,6 +9,7 @@ import { ContextMenuEntries, type MenuEntry, separator } from '@/components/menu
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { useShell } from '@/features/shell/ShellContext'
 import { MessageMenuContext } from '@/features/thread/messageActions'
+import { InBubbles } from '@/features/thread/replyBubbles'
 import { TableViewer } from '@/features/thread/TableViewer'
 import { columnName, nextSort, sortedOrder, tableCSV, tableHTML, tableMarkdown, tableModel, type TableModel, type TableSort, type TreeNode } from '@/features/thread/tableTools'
 import { cn } from '@/lib/utils'
@@ -74,6 +75,9 @@ async function copyTable(html: string, markdown: string): Promise<void> {
 export function ReplyTable({ children, node }: { children?: ReactNode; node?: unknown }) {
   const table = tableModel(node as TreeNode | undefined)
   const { isPhone } = useShell()
+  const inBubbles = useContext(InBubbles)
+  // On a phone without bubbles it has the page's width, and needs no card.
+  const isCard = inBubbles || !isPhone
   const messageMenu = useContext(MessageMenuContext)
   const [sort, setSort] = useState<TableSort | null>(null)
   const [copied, setCopied] = useState(false)
@@ -109,14 +113,13 @@ export function ReplyTable({ children, node }: { children?: ReactNode; node?: un
     <div
       role="group"
       aria-label="Table"
-      // A bubble on a phone is the table's card already.
-      className={cn('relative min-w-0', isPhone ? 'pt-8' : 'my-4 rounded-[18px] border border-border pt-7 pb-3.5 first:mt-0 last:mb-0')}
+      className={cn('relative min-w-0', isCard ? 'my-4 rounded-bubble pt-7 pb-3.5 first:mt-0 last:mb-0' : 'pt-8', isCard && (inBubbles ? 'bg-bubble' : 'border border-border'))}
     >
-      <div className={cn('absolute top-0 flex text-secondary-ink', isPhone ? '-right-1.5 gap-2' : 'right-1.5')}>
+      <div className={cn('absolute top-0 flex text-secondary-ink', isCard ? 'right-1.5' : '-right-1.5', isPhone && 'gap-2')}>
         <CardButton label={copied ? 'Copied' : 'Copy Table'} icon={copied ? Check : Copy} onClick={copy} />
         <CardButton label="Expand" icon={Maximize2} onClick={() => setExpanded(true)} />
       </div>
-      <Scrolling inset={!isPhone}>{shown.rows}</Scrolling>
+      <Scrolling inset={isCard}>{shown.rows}</Scrolling>
       {expanded && <TableViewer table={shown} close={() => setExpanded(false)} />}
     </div>
   )

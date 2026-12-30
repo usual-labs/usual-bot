@@ -13,6 +13,7 @@ afterEach(() =>
   act(() => {
     labs.setStatusPlace('row')
     labs.setShades(false)
+    labs.setReplyBubbles(true)
     labs.setShadeCount(3)
     labs.setShadeFade('medium')
   })
@@ -38,6 +39,34 @@ describe('Settings › Labs', () => {
   it('keeps Under its name once it’s chosen', () => {
     labs.setStatusPlace('name')
     expect(new Labs().statusPlace).toBe('name')
+  })
+})
+
+describe('replies in bubbles', () => {
+  const bubbles = () => document.querySelectorAll('.reply-bubble')
+
+  it('are how a Bot’s words start, with a table on a card between them', async () => {
+    const page = await openPage('/g/{gateway}/c/atlas')
+    await wait(page, () => bubbles().length > 0 && document.querySelector('[role=group][aria-label=Table]') !== null)
+    expect(document.querySelector('.reply-bubble table')).toBeNull()
+  })
+
+  it('go at once when they’re turned off, and stay off', async () => {
+    const page = await openPage('/g/{gateway}/c/atlas')
+    await wait(page, () => bubbles().length > 0)
+    const words = document.querySelector('.reply-bubble')!.textContent!
+    await act(async () => labs.setReplyBubbles(false))
+    expect(bubbles()).toHaveLength(0)
+    expect(page.text()).toContain(words)
+    expect(new Labs().replyBubbles).toBe(false)
+  })
+
+  it('turn off in Settings › Labs', async () => {
+    const page = await openPage('/settings/labs')
+    await page.settle(10)
+    const named = (toggle: Element) => document.getElementById(toggle.getAttribute('aria-labelledby') ?? '')?.textContent
+    await act(async () => Array.from(document.querySelectorAll<HTMLElement>('[role=switch]')).find((toggle) => named(toggle) === 'Reply bubbles')!.click())
+    expect(labs.replyBubbles).toBe(false)
   })
 })
 

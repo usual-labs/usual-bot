@@ -6,6 +6,7 @@ import { runOutcome, runWhen } from '@/features/routines/routineWords'
 import type { Routine } from '@/model/routines/routine'
 import type { RoutineList } from '@/model/routines/RoutineList'
 import { type RoutineRun, type RunMessage, runStatusWords, runWentWrong } from '@/model/routines/run'
+import { useLabs } from '@/model/settings/labs'
 import { unloaded } from '../kit/more'
 import { Foot, Group, PageScroll } from '../kit/rows'
 import { useLetters } from '../chat/size'
@@ -66,9 +67,16 @@ export function RunPage({ list, routine, run, agentName }: { list: RoutineList; 
 function Bubble({ role, text, toolName, agentName }: { role: string; text: string; toolName?: string; agentName: string }) {
   const theme = useTheme()
   const letters = useLetters()
+  const { replyBubbles } = useLabs()
   if (role === 'tool') return <Foot>{`Used ${toolName ?? 'a tool'}`}</Foot>
   if (!text.trim()) return null
   const isYours = role === 'user'
+  if (!isYours && !replyBubbles)
+    return (
+      <View accessibilityLabel={agentName}>
+        <Markdown text={text} selects />
+      </View>
+    )
   return (
     <View accessibilityLabel={isYours ? 'The routine’s instructions' : agentName} style={[styles.bubble, isYours ? { alignSelf: 'flex-end', backgroundColor: theme.userBubble } : { alignSelf: 'flex-start', backgroundColor: theme.bubble }]}>
       {isYours ? (
