@@ -3,14 +3,15 @@ import { isScoringService, type ScoringService } from '@shared/scoring'
 import { local } from '@/lib/storage'
 import { Observable, useModel } from '@/model/observable'
 
-/** Where a Bot's chat says what the Bot is doing: the line under its name, a capsule above the message box, or a row at the end of the chat. */
+/** Where a Bot's chat says what the Bot is doing: a row at the end of the chat, the line under its name alone, or a capsule above the message box. */
 export type StatusPlace = 'name' | 'capsule' | 'row'
 
 export const statusPlaces: ReadonlyArray<{ value: StatusPlace; label: string }> = [
+  { value: 'row', label: 'At the end of the chat' },
   { value: 'name', label: 'Under its name' },
-  { value: 'capsule', label: 'Above the message box' },
-  { value: 'row', label: 'At the end of the chat' }
+  { value: 'capsule', label: 'Above the message box' }
 ]
+const usualPlace: StatusPlace = 'row'
 
 /** How many shades a long reply is drawn in, the ink of what matters included. */
 export type ShadeCount = 2 | 3 | 4
@@ -63,12 +64,17 @@ export class Labs extends Observable {
 
   get statusPlace(): StatusPlace {
     const kept = local.get(placeKey)
-    return statusPlaces.find(({ value }) => value === kept)?.value ?? 'name'
+    return statusPlaces.find(({ value }) => value === kept)?.value ?? usualPlace
+  }
+
+  /** A Bot's status has a line under its name. Otherwise a chat's header is one line, the name alone. */
+  get hasNameLine(): boolean {
+    return this.statusPlace === 'name'
   }
 
   setStatusPlace(place: StatusPlace) {
     if (this.statusPlace === place) return
-    local.set(placeKey, place === 'name' ? null : place)
+    local.set(placeKey, place === usualPlace ? null : place)
     this.changed()
   }
 

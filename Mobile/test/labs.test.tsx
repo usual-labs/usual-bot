@@ -13,7 +13,7 @@ beforeEach(() => {
   app = startDemo()
 })
 afterEach(() => {
-  labs.setStatusPlace('name')
+  labs.setStatusPlace('row')
   app.stop()
 })
 
@@ -54,8 +54,7 @@ it('says in the capsule that a Bot needs you', async () => {
   expect(top()).toBe('Chat')
 })
 
-it('ends the chat with the row, empty while a card waits', async () => {
-  labs.setStatusPlace('row')
+it('ends the chat with the row, empty while a card waits, unless another place is chosen', async () => {
   await open('ops')
   await waitFor(() => expect(screen.getByTestId('status-row')).toBeTruthy())
   expect(screen.queryByTestId('status-capsule')).toBeNull()

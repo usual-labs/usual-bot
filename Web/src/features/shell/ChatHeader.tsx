@@ -1,6 +1,6 @@
 /**
  * A chat's header. On a wide page it floats over the conversation, as wide as the message box: who the chat is
- * with (the picture, the name and what's going on, `NameLine`), which opens the profile or the room's details
+ * with (the picture and the name, and what's going on if Settings › Labs has it there, `NameLine`), which opens the profile or the room's details
  * (⌘I) and held down opens Find, and for a Bot a call. The name's menu has that,
  * Find, its computer, browser and terminal (`botActions`), as its profile does. On a phone the name is a pill between Back and the Bot's screens and ⋯.
  */
@@ -39,10 +39,9 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
   const finder = useLoadedFinder(contact.id)
   const hold = useHold(finder && (() => finder.open()))
   const note = useDelayedNote(linkNote(gateway.linkState, thread?.isCatchingUp ?? false))
-  const { statusPlace } = useLabs()
-  // The capsule above the message box says it instead.
-  const saidElsewhere = isBot && statusPlace === 'capsule'
-  const line = saidElsewhere ? null : nameLineFor({ contact, members: members.length, thread, note, phone: shell.isPhone })
+  const { hasNameLine } = useLabs()
+  // The chat or the capsule says it instead. A phone's header is as tall without it, so a room keeps its own there.
+  const line = !hasNameLine && (isBot || !shell.isPhone) ? null : nameLineFor({ contact, members: members.length, thread, note, phone: shell.isPhone })
   const name = { contact, members, line, onClick: () => navigation.toggleDetails(), hint: isBot ? 'Shows routines and details' : 'Shows who’s in the room' }
 
   if (shell.isPhone) {
@@ -89,12 +88,13 @@ const floats = 'border border-border bg-floating shadow-float'
 
 /** The name (`children`) in its pill, and at the other end a Bot's call in its own. */
 function FloatingHeader({ gateway, contact, own = false, children }: { gateway: GatewayModel; contact: Contact; own?: boolean; children: ReactNode }) {
+  const { hasNameLine } = useLabs()
   return (
     // The strip moves the window, so what shows beside the pills can't be clicked.
     <header className={cn('desktop-drag absolute inset-x-0 top-0 z-20 h-(--chat-top) px-5 pt-(--chat-header-gap)', own && 'own-window-header')}>
-      <div className="chat-header-column flex h-[52px] items-center justify-between gap-2">
-        {/* As wide as the longest usual line, so it keeps its size as the line under the name changes. The name fills it, so all of it can be pressed. */}
-        <div className={cn('flex h-full w-fit rounded-full *:w-full', contact.kind === 'agent' ? 'min-w-[min(256px,100%-52px)]' : 'min-w-0', floats)}>{children}</div>
+      <div className="chat-header-column flex h-(--chat-header-height) items-center justify-between gap-2">
+        {/* With a line, as wide as the longest usual one, so it keeps its size as the line under the name changes. The name fills it, so all of it can be pressed. */}
+        <div className={cn('flex h-full w-fit rounded-full *:w-full', contact.kind === 'agent' && hasNameLine ? 'min-w-[min(256px,100%-52px)]' : 'min-w-0', floats)}>{children}</div>
         {contact.kind === 'agent' && (
           <div className="shrink-0">
             <CallButton gateway={gateway} contact={contact} />
@@ -107,7 +107,8 @@ function FloatingHeader({ gateway, contact, own = false, children }: { gateway: 
 
 function CallButton({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
   const actions = useBotActions(gateway, contact)
-  return actions.filter(({ id }) => id === 'call').map((action) => <LiveButton key={action.id} action={action} size={44} look="round" className="border border-border hover:bg-[color-mix(in_srgb,var(--ink)_6%,var(--floating))]" />)
+  const { hasNameLine } = useLabs()
+  return actions.filter(({ id }) => id === 'call').map((action) => <LiveButton key={action.id} action={action} size={hasNameLine ? 44 : 36} look="round" className="border border-border hover:bg-[color-mix(in_srgb,var(--ink)_6%,var(--floating))]" />)
 }
 
 function OwnWindowHeader({ gateway, contact, members, line, hold }: { gateway: GatewayModel; contact: Contact; members: Contact[]; line: NameLine | null; hold: ReturnType<typeof useHold> }) {
@@ -178,6 +179,8 @@ export function NamePill({
   hint?: string
   onClick?: () => void
 } & React.ComponentProps<'button'>) {
+  const { hasNameLine } = useLabs()
+  const isOneLine = !phone && !hasNameLine
   // The picture's badge, unless it only repeats the line beside it. A room's line never says a Bot
   // is replying, so on a wide page its picture keeps every mark.
   const quiet = contact.activity === 'working' && (contact.kind === 'agent' || phone)
@@ -191,12 +194,13 @@ export function NamePill({
       aria-description={hint}
       className={cn(
         'flex min-w-0 cursor-pointer items-center gap-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        phone ? 'h-11 max-w-full rounded-full bg-floating pr-[18px] pl-1.5 shadow-float hover:bg-selection' : 'h-full rounded-full pr-4 pl-2.5 hover:bg-ink/6 data-[state=open]:bg-ink/6'
+        phone ? 'h-11 max-w-full rounded-full bg-floating pr-[18px] pl-1.5 shadow-float hover:bg-selection' : 'h-full rounded-full hover:bg-ink/6 data-[state=open]:bg-ink/6',
+        !phone && (isOneLine ? 'pr-3.5 pl-[5px]' : 'pr-4 pl-2.5')
       )}
     >
-      <ContactAvatar contact={quiet ? { ...contact, activity: 'idle' } : contact} members={members} size={32} />
+      <ContactAvatar contact={quiet ? { ...contact, activity: 'idle' } : contact} members={members} size={isOneLine ? 26 : 32} />
       <span className="flex min-w-0 flex-col items-stretch">
-        <span role="heading" aria-level={1} className={cn('truncate leading-5 font-semibold text-ink', phone ? 'text-[17px]' : 'text-[16px]')}>
+        <span role="heading" aria-level={1} className={cn('truncate leading-5 font-semibold text-ink', phone ? 'text-[17px]' : isOneLine ? 'text-[14px]' : 'text-[16px]')}>
           {contact.name}
         </span>
         {line && <NameLineView line={line} kind={contact.kind} phone={phone} />}

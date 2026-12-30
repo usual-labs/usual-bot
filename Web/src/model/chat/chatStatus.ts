@@ -1,5 +1,5 @@
 /**
- * What a Bot's chat shows it doing, for the two places Labs tries besides the line under the name
+ * What a Bot's chat shows it doing, in the row at its end or in Labs's capsule, besides the line under the name
  * (`nameLine.ts`): one state at a time, the first that applies.
  * 1. the link, since nothing else moves without it;
  * 2. something waiting on you;

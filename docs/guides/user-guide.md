@@ -304,13 +304,14 @@ open it with ⌥⌘E while the box has focus, or from File › Open in Editor. T
 box if you close the editor. Send in the editor sends as the box does, and queues while a reply
 runs. Past eight lines the box scrolls, with a thin indicator so you can see where you are.
 
-A reply shows whole once the Bot has written it, with "Typing" under the Bot's name meanwhile, and has
+A reply shows whole once the Bot has written it, with "Typing" at the end of the chat meanwhile, and has
 Markdown, code blocks you can copy, tables, diagrams and maths (below). The chat
 holds messages, Bots talking to each other and routines' results; the steps a Bot takes on the way
-stay out of it. While a Bot works, the line under its name at the top of the chat says **Working**,
-and **Typing** once its reply is coming in; at rest it says **Online**.
+stay out of it. While a Bot works, a row at the end of the chat says **Working**, and
+**Typing** once its reply is coming in. Settings › Labs can show it under the Bot's name or above the
+message box instead.
 
-Once a reply has run a minute, that line also says for how long, in whole minutes, such as
+Once a reply has run a minute, it also says for how long, in whole minutes, such as
 "Working · 2m" or "Working · 1h 5m". In a room, each
 Bot's "is replying…" line says the same, where the gateway says when its turn began. When a reply
 that did some work took half a minute or more, a quiet line under it says how long, such as
@@ -464,15 +465,15 @@ sending also puts the keyboard away, and so does a tap anywhere in the chat; tap
   that isn't downloaded yet while you're offline says so. Types this device can't play (such as
   WebM) can still be shared.
 - **While the Bot works.** It says **Working**, or **Typing** once its reply is coming in, and after a
-  minute for how long, such as "Working · 2m". That's the line under the Bot's name at the top of the
-  chat, on the Mac and iPhone. Where iPhone's bar is short of room, the time goes first.
-- **What still runs.** A command or a helper a Bot left running says "Running in background" under the
-  chat's name, and after a minute for how long, such as "Running in background · 4m". The Bot's row in
+  minute for how long, such as "Working · 2m". That's at the end of the chat, on the Mac
+  and iPhone.
+- **What still runs.** A command or a helper a Bot left running says "Running in background" at the
+  end of the chat, with **Show**, and after a minute for how long, such as "Running in background · 4m". The Bot's row in
   the chat list says so too, between replies. Tap the name: the Bot's profile starts with **Running**,
   with **Stop** or **Stop All**. Click it to see each command and helper, with its own **Stop**, and
   click one of those for what it wrote last. You can tell a helper something there ("only look at the
   last hour"): it reads your message once its current step is done. While a reply runs, the helpers it
-  uses are listed there as well. On iPhone a bar above the message box has **Stop** too. A gateway on
+  uses are listed there as well. On iPhone, with the status **Under its name** in Labs, a bar above the message box has **Stop** too. A gateway on
   an older Hermes shows helpers without these controls, and rooms don't show members' helpers. If a
   command fails and the Bot says nothing about it, the chat says "A background task failed".
 - **Stop and steer.** While a reply runs, the send button becomes Stop, and ⌘. stops it even once
@@ -1625,10 +1626,10 @@ same groups. Preferences stay on this device.
   reaches Hermes on your tailnet with the Tailscale app off, **Connect Again** and **Sign Out of
   Tailscale**.
 - **Labs:** things we're still trying out, which may change or go. **Show what a Bot is doing** chooses
-  where a Bot's chat says it's working, typing, running in background or needing you: **Under its
-  name**, as usual; **Above the message box**, in a capsule with **Stop** or **Show**, which also holds
-  a goal while it's going (click or tap its words for the goal's own bar); or **At the end of the
-  chat**, where its next message goes. Rooms stay as they are.
+  where a Bot's chat says it's working, typing, running in background or needing you: **At the end
+  of the chat**, as usual, where its next message goes; **Under its name**, at the top; or **Above the message
+  box**, in a capsule with **Stop** or **Show**, which also holds a goal while it's going (click or tap its
+  words for the goal's own bar). Rooms stay as they are.
   **Show a Bot’s screen in its chat** puts a picture of the Bot's [computer](#a-bots-computer) or
   [browser](#a-bots-browser) at the end of its chat while it uses it, new every 2 seconds; click or tap it for
   the live view. When the Bot needs you at its computer, the same card says **Action needed**, with **I’m

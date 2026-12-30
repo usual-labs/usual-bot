@@ -878,26 +878,26 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
   good" (December 2026). So no text the model, a tool or the gateway wrote reaches it: not the
   reasoning, not Hermes's wait line (in the provider's or the error's words), not a tool's kind, not
   the mood. "Waiting on you" isn't there either: a card waiting is the sidebar's Needs You.
-  - The line under a Bot's name is always there (Online at rest), so the name doesn't move, and its
+  - The line under a Bot's name, where Labs has it, is always there (Online at rest), so the name doesn't move, and its
     words start after one fixed slot (a still dot for Online and Typing, a pulsing one for Working, the
     spinner while reconnecting, nothing for No network), so they don't move sideways either (the
     owner's call, December 2026). A room at rest says how many Bots it has on the Mac, nothing on
     iPhone.
-  - A chat's transcript has no working row, unless Labs puts one there (below): before a reply's first
-    words it ends on your message.
-    Rooms keep their "X is replying…" rows, which never read the reasoning, and the ⌥Space panel its
+  - A Bot's chat ends with a row that says it too (below). Rooms keep their "X is replying…" rows, which never read the reasoning, and the ⌥Space panel its
     own.
-  - **Settings › Labs tries two other places** (`labs.ts`, `chatStatus.ts`), as the owner found the line
-    too subtle and couldn't pick between them (December 2026): a capsule floating above the message box, or
-    a last row in the chat. Under the name stays the default. Once one is chosen, remove the others and
-    this page's menu.
-    - Both say one state at a time: the link, what waits on you, the reply, making room, the goal, then
+  - **The status is a last row in the chat** (`labs.ts`, `chatStatus.ts`), as the owner found the line under
+    the name too subtle, and chose the row as the default on 30 December 2026. **Settings › Labs** keeps the
+    line alone, which was the default before, and a capsule floating above the message box. The old default
+    was never written down on a device, so whoever had it gets the row.
+    - The row and the capsule say one state at a time: the link, what waits on you, the reply, making room, the goal, then
       background work. `/bg` tasks aren't in it, as their bar names them.
     - Neither moves anything: the capsule floats, and the row keeps its height at rest.
-    - The capsule takes the line's place under the name, and a going goal's bar, which a press on its
-      words opens. The row leaves both.
-    - With either, iPhone has no bar for what a Bot left running: **Show** opens the Bot's page, which has
-      its Stop. Rooms, the ⌥Space panel and notifications are as before.
+    - **With either, the Mac's header is one line** (the owner's call, December 2026): the picture and the name,
+      36 px tall, on the middle of the traffic lights. A room's too, so the header is one size. iPhone's
+      keeps its 44 px, to be easy to touch, and a room there its line. The capsule also
+      takes the place of a going goal's bar, which a press on its words opens. The row leaves the bar.
+    - With the row or the capsule, iPhone has no bar for what a Bot left running: **Show** opens the Bot's page, which has
+      its Stop. A room's messages, the ⌥Space panel and notifications are as before.
 
 ## Reply shading (Labs)
 
