@@ -36,7 +36,7 @@ function readable({ id, content, date }: TranscriptItem): ReadableItem {
   return { id, kind: content.kind, text: content.kind === 'user' || content.kind === 'member' || content.kind === 'assistant' ? content.text : undefined, date }
 }
 
-export function RoomChat({ gateway, contact, room, item, link, taken }: ChatProps & { room: RoomThread }) {
+export function RoomChat({ gateway, contact, room, item, link, taken, asked }: ChatProps & { room: RoomThread }) {
   useModel(goingOut)
   const { id, name } = contact
   const { items } = room.state
@@ -130,7 +130,7 @@ export function RoomChat({ gateway, contact, room, item, link, taken }: ChatProp
       <Files.Provider value={files}>
         <Widgets.Provider value={widgets}>
           <Bots.Provider value={contacts}>
-            <Frame chat={id} load={0} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={room.working.size > 0} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <RoomBox onSent={sent} />} />
+            <Frame chat={id} load={0} lineLoads={room.lineLoads} asked={asked} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={room.working.size > 0} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <RoomBox onSent={sent} />} />
           </Bots.Provider>
         </Widgets.Provider>
       </Files.Provider>

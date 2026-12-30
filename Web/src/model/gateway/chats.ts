@@ -22,6 +22,7 @@ export function chatContext(model: GatewayModel, id: string): ThreadContext {
       return contact ? profileOf(contact) : id
     },
     wasRead: () => model.readSync.markRead(id),
+    isCatchingUp: () => model.comeBack.isCatchingUp,
     openEnded: () => {
       model.attachChats(true)
       if (id === model.visibleContactId) readBotDeliveries(model)

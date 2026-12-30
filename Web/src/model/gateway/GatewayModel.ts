@@ -26,6 +26,7 @@ import { attachFeatures } from '@/model/gateway/attachments'
 import { attachChats, chatContext, readBotDeliveries, roomContext } from '@/model/gateway/chats'
 import { LinkFollower } from '@/model/gateway/connection'
 import { forgetAgent, moveAgent, RosterClock } from '@/model/gateway/roster'
+import { ComeBack } from '@/model/gateway/comeBack'
 import { ActivityReport, EarlyEvents, handle, route, watchPage } from '@/model/gateway/routing'
 import { replayCursors } from '@/model/gateway/sessionsChanged'
 import { sidebarContacts } from '@/model/gateway/sidebar'
@@ -108,6 +109,8 @@ export class GatewayModel extends Observable {
   readonly earlyEvents = new EarlyEvents()
   /** @internal */
   readonly activity = new ActivityReport()
+  /** @internal */
+  readonly comeBack = new ComeBack()
   private readonly follower = new LinkFollower(this)
   private readonly makeThread: ThreadFactory
   private readonly makeRoom: RoomFactory
@@ -224,9 +227,11 @@ export class GatewayModel extends Observable {
 
   private pageChanged(visible: boolean, focused: boolean) {
     if (visible === this.isPageVisible && focused === this.isFocused) return
+    const cameBack = visible && !this.isPageVisible
     this.isPageVisible = visible
     this.isFocused = focused
     this.showVisibleChat()
+    if (cameBack) this.comeBack.now(this)
     this.reportActivity()
     this.changed()
   }

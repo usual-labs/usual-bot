@@ -10,8 +10,8 @@ export interface GatewayFile {
 
 export type Screens = {
   Chats: undefined
-  /** A Bot's chat or a room; `item` is a message to go to, and `link` one a link named. */
-  Chat: { id: string; name: string; item?: number; link?: MessageRef }
+  /** A Bot's chat or a room; `item` is a message to go to, `link` one a link named, and `asked` when it was opened again while it was there. */
+  Chat: { id: string; name: string; item?: number; link?: MessageRef; asked?: number }
   Update: undefined
   /** A file a message names, or one that's on this phone already. */
   File: GatewayFile | { uri: string; name: string }

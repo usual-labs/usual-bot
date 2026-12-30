@@ -63,7 +63,7 @@ export class EndFollower {
     this.follows = false
   }
 
-  /** Opens at a row `top` down the content, unless what follows it fits on screen: then at the end. */
+  /** Opens scrolled to `top`, unless the end comes first: then there. */
   open(top: number): number {
     if (!this.last) return 0
     const end = endOf(this.last)
@@ -171,10 +171,11 @@ export class ConversationScroller {
     return this.scroller ? Number.parseFloat(getComputedStyle(this.scroller).scrollPaddingTop) || 0 : 0
   }
 
-  /** Opens at `element`, `margin` under the top, or under the header over it. */
-  open(element: HTMLElement, margin: number) {
-    this.read()
-    this.place(this.follower.open(this.topOf(element) - margin - this.covered))
+  /** Opens with `element` in the middle of what's in sight, or at the end when that's nearer. */
+  open(element: HTMLElement) {
+    const view = this.read()
+    if (!view) return
+    this.place(this.follower.open(this.centered(element, view)))
     this.publish()
   }
 
@@ -183,10 +184,14 @@ export class ConversationScroller {
     const view = this.read()
     if (!view) return
     this.follower.leaveEnd()
-    const { covered } = this
-    const above = covered + Math.max((view.height - covered - element.offsetHeight) / 2, 16)
-    this.place(this.follower.settle(Math.min(Math.max(this.topOf(element) - above, 0), endOf(view))))
+    this.place(this.follower.settle(Math.min(Math.max(this.centered(element, view), 0), endOf(view))))
     this.publish()
+  }
+
+  /** Where the page is scrolled to with `element` in the middle, or from its top when it's taller than the page. */
+  private centered(element: HTMLElement, { height }: Viewport): number {
+    const { covered } = this
+    return this.topOf(element) - covered - Math.max((height - covered - element.offsetHeight) / 2, 16)
   }
 
   /** How far the content goes on below what's shown. */

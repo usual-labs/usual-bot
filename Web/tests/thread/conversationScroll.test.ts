@@ -56,14 +56,14 @@ describe('following the end', () => {
 })
 
 describe('opening at the first new message', () => {
-  it('shows it under the top, and lets the end go', () => {
+  it('goes there, and lets the end go', () => {
     const follower = opened()
     expect(follower.open(700)).toBe(700)
     expect(follower.chrome).toEqual({ atEnd: false, isAway: true })
     expect(follower.moved).toBe(false)
   })
 
-  it('opens at the end when what’s new fits on screen', () => {
+  it('opens at the end when that comes first', () => {
     const follower = opened()
     expect(follower.open(1650)).toBe(1500)
     expect(follower.chrome.atEnd).toBe(true)
@@ -151,6 +151,31 @@ function page(heights: Array<number | number[]>) {
     }
   }
 }
+
+describe('the line it opens at', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  // What covers the top comes from the page's style.
+  const open = (heights: number[], line: number) => {
+    vi.stubGlobal('getComputedStyle', () => ({ scrollPaddingTop: '100px' }))
+    const chat = page(heights)
+    chat.scroll.open(chat.rows[line] as unknown as HTMLElement)
+    return { chat, at: chat.at(chat.rows[line]) }
+  }
+
+  it('is in the middle of what the header leaves', () => {
+    expect(open([600, 600, 20, 900], 2).at).toBe(290)
+  })
+
+  it('is lower when what’s new ends before the page does', () => {
+    const { chat, at } = open([600, 600, 20, 100], 2)
+    expect(at).toBe(380)
+    expect(chat.scroll.getChrome().atEnd).toBe(true)
+  })
+
+  it('is higher when little comes before it', () => {
+    expect(open([120, 20, 900], 1).at).toBe(120)
+  })
+})
 
 describe('earlier messages coming in above', () => {
   afterEach(() => vi.unstubAllGlobals())

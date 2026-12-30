@@ -69,6 +69,11 @@ export function newLineItem(line: NewLine, items: ReadableItem[]): ReadableItem[
   return (news.length >= line.count ? news[news.length - line.count] : news[0])?.id ?? null
 }
 
+/** When the newest of them was said, in ms; 0 with none. */
+export function newestDate(items: readonly { date?: number | null }[]): number {
+  return items.reduce((newest, { date }) => Math.max(newest, date ?? 0), 0)
+}
+
 /** Mark as Unread's message, which opening the chat jumps back to. The other lines are where a chat opens at its first new message. */
 export function isReturnPointLine(line: NewLine | null): boolean {
   return line?.kind === 'at'

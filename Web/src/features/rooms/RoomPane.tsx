@@ -279,6 +279,7 @@ function RoomConversation({ gateway, contact, room, openFile }: { gateway: Gatew
           <Transcript
             items={items}
             load={0}
+            lineLoads={room.lineLoads}
             rows={rows}
             counts={counts}
             renderRow={renderRow}

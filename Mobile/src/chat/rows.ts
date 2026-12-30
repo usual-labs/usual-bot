@@ -39,8 +39,6 @@ export interface ItemRow {
   date: string | undefined
   joinsAbove: boolean
   joinsBelow: boolean
-  /** The NEW line goes over it. */
-  isNew: boolean
   /** Rooms: who said it, and what of someone's it answers. */
   author: Author | null
   answers: { itemId: number; author: string; color: MemberColor | null; text: string } | null
@@ -57,7 +55,9 @@ export interface ItemRow {
 export type ChatRow =
   | ItemRow
   /** Another Bot's message and everything done for it, in one line. */
-  | { kind: 'exchange'; key: string; exchange: BotExchange; items: readonly TranscriptItem[]; date: string | undefined; isNew: boolean; isRunning: boolean }
+  | { kind: 'exchange'; key: string; exchange: BotExchange; items: readonly TranscriptItem[]; date: string | undefined; isRunning: boolean }
+  /** The NEW line, over the first message you hadn't read, with that one's date. A row of its own: the list opens with it in the middle. */
+  | { kind: 'new'; key: string; date: string | undefined }
   /** Yours, not with the gateway yet: what you send goes behind these, so they have to show. */
   | { kind: 'unsent'; key: string; message: QueuedMessage; failed: boolean; words: string }
   /** What waits on you. */
@@ -117,7 +117,7 @@ export function chatSaid({ items, load, newLine, cardsAt, failure, times, isRunn
     if (row.kind === 'cards') return [{ kind: 'cards', key: 'cards' }]
     if (row.kind === 'exchange') {
       const inside = items.slice(row.exchange.start, row.exchange.end)
-      return [{ kind: 'exchange', key: `${load}:${row.id}`, exchange: row.exchange, items: inside, date: dates.get(row.id), isNew: inside.some((item) => item.id === newLine), isRunning: isForABot && row.exchange.end === items.length }]
+      return withLine(inside.some((item) => item.id === newLine), { kind: 'exchange', key: `${load}:${row.id}`, exchange: row.exchange, items: inside, date: dates.get(row.id), isRunning: isForABot && row.exchange.end === items.length })
     }
     if (row.kind !== 'item') return []
     const date = dates.get(row.id)
@@ -126,11 +126,16 @@ export function chatSaid({ items, load, newLine, cardsAt, failure, times, isRunn
     const { above, below } = joined.get(row.id) ?? apart
     const time = times[row.id]
     const showsTime = time !== undefined && isWorthALine(time)
-    return [{ kind: 'item', key: `${load}:${row.id}`, item, date, joinsAbove: above, joinsBelow: below, isNew: row.id === newLine, author: null, answers: null, files: none, time: showsTime ? time : null, afterWork: showsTime && startedByWork(items, row.index), spoken: spokenTexts(item, items, row.index) }]
+    return withLine(row.id === newLine, { kind: 'item', key: `${load}:${row.id}`, item, date, joinsAbove: above, joinsBelow: below, author: null, answers: null, files: none, time: showsTime ? time : null, afterWork: showsTime && startedByWork(items, row.index), spoken: spokenTexts(item, items, row.index) })
   })
 }
 
 const none: readonly RoomFile[] = []
+
+/** The row, after the NEW line when that goes over it. */
+function withLine(isNew: boolean, row: Extract<ChatRow, { kind: 'item' | 'exchange' }>): ChatRow[] {
+  return isNew ? [{ kind: 'new', key: `new:${row.key}`, date: row.date }, { ...row, date: undefined }] : [row]
+}
 
 /** A Bot's chat with yours that wait after it. That it's working is under its name, unless `hasStatus`. The cards are among what's said. */
 export function chatRows(thread: ChatThread, said: readonly ChatRow[], going: readonly Going[] = [], hasStatus = false): ChatRow[] {
@@ -164,24 +169,23 @@ export type AuthorOf = (memberId: string) => Author | null
 export function roomSaid({ items, load, newLine }: Said, room: RoomThread, authorOf: AuthorOf): ChatRow[] {
   const shown = items.filter((item) => !isToolActivity(item))
   const dates = dateLabels(shown)
-  return shown.map((item) => {
+  return shown.flatMap((item) => {
     const answered = item.content.kind === 'member' ? room.state.replyTo(item.id) : undefined
     const whose = answered && answered.memberId !== null ? authorOf(answered.memberId) : null
-    return {
+    return withLine(item.id === newLine, {
       kind: 'item',
       key: `${load}:${item.id}`,
       item,
       date: dates.get(item.id),
       joinsAbove: false,
       joinsBelow: false,
-      isNew: item.id === newLine,
       author: item.content.kind === 'member' ? authorOf(item.content.id) : null,
       answers: answered ? { itemId: answered.itemId, author: answered.memberId === null ? 'You' : (whose?.name ?? room.state.name(answered.memberId)), color: whose?.color ?? null, text: answered.text } : null,
       files: room.state.files.get(item.id) ?? none,
       time: null,
       afterWork: false,
       spoken: {}
-    }
+    })
   })
 }
 

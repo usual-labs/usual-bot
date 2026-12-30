@@ -14,7 +14,7 @@ import { useTheme } from './theme'
 
 export function ChatScreen({ route, navigation }: NativeStackScreenProps<Screens, 'Chat'>) {
   const theme = useTheme()
-  const { id, item, link } = route.params
+  const { id, item, link, asked } = route.params
   const gateway = useActiveGateway()
   const isRoom = roomIdOf(id) !== null
   const thread = useThread(isRoom ? null : id)
@@ -32,7 +32,7 @@ export function ChatScreen({ route, navigation }: NativeStackScreenProps<Screens
   }, [navigation, gateway, contact, thread])
   if (gateway && !contact) return <Missing gateway={gateway} isRoom={isRoom} back={() => navigation.goBack()} />
   if (!gateway || !contact) return <View style={[styles.page, { backgroundColor: theme.pane }]} />
-  const shared = { gateway, contact, item, link, taken }
+  const shared = { gateway, contact, item, link, taken, asked }
   if (room) return <RoomChat {...shared} room={room} />
   if (thread) return <BotChat {...shared} thread={thread} />
   return <View style={[styles.page, { backgroundColor: theme.pane }]} />

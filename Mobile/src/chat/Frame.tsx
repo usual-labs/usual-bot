@@ -50,8 +50,10 @@ export interface FrameProps {
   chat: string
   /** Another copy of the chat: it starts over. */
   load: number
-  /** How often what came since the chat opened left a NEW line in it (`ChatThread.lineLoads`). */
-  lineLoads?: number
+  /** How often what you were missing left a NEW line in it (`ChatThread.lineLoads`). */
+  lineLoads: number
+  /** Changes when the chat is opened again while it's here, as from a notification. */
+  asked: number | undefined
   rows: ChatRow[]
   renderRow: (row: ChatRow) => ReactNode
   /** What the end grew by that others said, for the count on the way back down. */
@@ -77,7 +79,7 @@ export interface FrameProps {
   floating?: (showCards: () => void) => ReactNode
 }
 
-export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, header, onStart, top, bottom, floating }: FrameProps) {
+export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, header, onStart, top, bottom, floating }: FrameProps) {
   const drawMs = stopwatch()
   const theme = useTheme()
   const { finder } = usePlace()
@@ -104,16 +106,24 @@ export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, re
     drawing.most('most_ms', drawMs())
   })
 
-  // A chat still at its end opens again, at the first of what it was missing.
-  const lines = useRef({ seen: lineLoads, opens: 0 })
-  if (lines.current.seen !== lineLoads) lines.current = { seen: lineLoads, opens: lines.current.opens + (isUp.current ? 0 : 1) }
+  // A chat still at its end opens again, at the first of what it was missing. One you've gone up in only
+  // when you asked for it, before or after that came: `goes` waits for the line, `passed` is a line that waits for you.
+  const lines = useRef({ seen: lineLoads, asked, opens: 0, goes: false, passed: false })
+  if (lines.current.seen !== lineLoads || lines.current.asked !== asked) {
+    const was = lines.current
+    const isMore = was.seen !== lineLoads
+    const goes = was.goes || was.asked !== asked
+    const opensAgain = isMore ? goes || !isUp.current : was.passed
+    lines.current = { seen: lineLoads, asked, opens: was.opens + (opensAgain ? 1 : 0), goes: goes && !opensAgain, passed: isMore && !opensAgain }
+  }
   const { opens } = lines.current
 
-  // Where it opens is settled as the list is made: the first unread at the top, or the end.
+  // Where it opens is settled as the list is made: the first unread in the middle, or the end. By `viewPosition`
+  // only: the list takes a negative `viewOffset` as leave to scroll that far past its end.
   const opening = useMemo(() => {
     const at = target ?? null
-    const index = rows.findIndex((row) => (at === null ? 'isNew' in row && row.isNew : holds(row, at)))
-    return index < 0 ? null : { index, viewPosition: at === null ? 0 : 0.35, viewOffset: at === null ? -(bar + 8) : 0 }
+    const index = rows.findIndex((row) => (at === null ? row.kind === 'new' : holds(row, at)))
+    return index < 0 ? null : { index, viewPosition: at === null ? 0.5 : 0.35 }
     // Only for a new list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chat, load, opens, rows.length > 0])
@@ -219,7 +229,10 @@ export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, re
             alwaysRender={ends}
             onLoad={({ elapsedTimeInMs }) => noteShown(chat, rows.length, elapsedTimeInMs)}
             onScroll={scrolled}
-            onScrollBeginDrag={handlers.onScrollBeginDrag}
+            onScrollBeginDrag={() => {
+              handlers.onScrollBeginDrag()
+              lines.current = { ...lines.current, goes: false, passed: false }
+            }}
             alignItemsAtEnd={rows.length > 0}
             {...(opening ? { initialScrollIndex: opening } : { initialScrollAtEnd: true })}
             maintainScrollAtEnd

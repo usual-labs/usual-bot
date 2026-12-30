@@ -137,7 +137,7 @@ export class ThreadEvents {
       if (type === 'message.complete') {
         if (!this.isMarkedUnread) this.context.wasRead()
         // A reply you watched come in: what loads next isn't news.
-        if (!this.state.replayingEvents) this.dropOpening()
+        if (!this.state.replayingEvents && !this.context.isCatchingUp?.()) this.dropOpening()
       }
     }
     this.update()

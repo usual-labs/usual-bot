@@ -7,14 +7,14 @@ import App from '../App'
 import { startDemo } from '../src/brain'
 import { openChat } from '../src/navigation'
 
-/** Which row each list opened at, or `end`. */
-const mockOpened: Array<number | 'end'> = []
+/** How many rows from the end each list opened, and where on screen that one goes, or `end`. */
+const mockOpened: Array<{ up: number; viewPosition: number } | 'end'> = []
 jest.mock('@legendapp/list/keyboard', () => {
   const React = require('react')
   const { ScrollView } = require('react-native')
   return {
-    KeyboardAwareLegendList: ({ data, renderItem, keyExtractor, onScroll, initialScrollIndex }: { data: object[]; renderItem: (given: object) => unknown; keyExtractor: (row: object) => string; onScroll: () => void; initialScrollIndex?: { index: number } }) => {
-      React.useState(() => data.length > 0 && mockOpened.push(initialScrollIndex ? data.length - initialScrollIndex.index : 'end'))
+    KeyboardAwareLegendList: ({ data, renderItem, keyExtractor, onScroll, initialScrollIndex }: { data: object[]; renderItem: (given: object) => unknown; keyExtractor: (row: object) => string; onScroll: () => void; initialScrollIndex?: { index: number; viewPosition: number } }) => {
+      React.useState(() => data.length > 0 && mockOpened.push(initialScrollIndex ? { up: data.length - initialScrollIndex.index, viewPosition: initialScrollIndex.viewPosition } : 'end'))
       return React.createElement(ScrollView, { onScroll, testID: 'messages' }, data.map((item, index) => React.createElement(React.Fragment, { key: keyExtractor(item) }, renderItem({ item, index }))))
     },
     useKeyboardChatComposerInset: () => ({ contentInsetEndAdjustment: { value: 0 }, onComposerLayout: () => {} })
@@ -34,7 +34,6 @@ afterEach(() => app.stop())
 /** The chat hears what it was missing: two replies, both newer than when you last read it. */
 async function missedTwo() {
   const thread = app.active!.thread('tutor')
-  thread.placesLineAfterLoad = true
   await act(async () => {
     const since = Date.now()
     for (const text of ['The tide turned.', 'And again.']) {
@@ -54,8 +53,17 @@ it('opens again at the first of them while you’re at the end', async () => {
   const thread = await missedTwo()
   const line = newLineItem(thread.newLine!, thread.readableItems())
   expect(thread.state.items.find(({ id }) => id === line)?.content).toMatchObject({ text: 'The tide turned.' })
-  expect(mockOpened).toEqual([2])
+  expect(mockOpened).toEqual([{ up: 3, viewPosition: 0.5 }])
   expect(screen.getByText('NEW')).toBeTruthy()
+})
+
+it('goes there from further up when you open it again, as from its notification', async () => {
+  await fireEvent.scroll(screen.getByTestId('messages'), { nativeEvent: { contentOffset: { x: 0, y: 900 }, contentSize: { width: 390, height: 4_000 }, layoutMeasurement: { width: 390, height: 800 }, contentInset: { top: 0, bottom: 0, left: 0, right: 0 } } })
+  mockOpened.length = 0
+  await act(async () => openChat('tutor', 'Tutor'))
+  expect(mockOpened).toEqual([])
+  await missedTwo()
+  expect(mockOpened).toEqual([{ up: 3, viewPosition: 0.5 }])
 })
 
 it('stays where you are once you’ve gone up', async () => {

@@ -1207,16 +1207,21 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   first of those. The Mac window going to the back and coming to the front, the app hiding, the screen
   locking, and a sheet or panel over the chat are not leaving. Mark as Unread's line stays until the
   chat is opened again.
-- **A chat or room with new messages opens at the first one**, with the NEW line near the top: a
-  Bot's reply is often taller than the screen and reads from its start. When all that's new fits
-  with the end, it opens at the end. After each moment it rests at the line or at the end, never in
+- **A chat or room with new messages opens at the first one**, from the list or a notification, with
+  the NEW line in the middle of the screen: what came before it shows what it answers (the owner,
+  30 December 2026; it was near the top before). When the end comes first, it opens at the end, with
+  the line lower. Never blank space under the last message to center it. After each moment it rests at the line or at the end, never in
   between and never one then the other: as it opens, and again when the load it opened with lands.
   Anything you do before that load (a scroll, a send, Jump to latest) ends the opening.
-- **On iPhone a line can also come from the read time, as in Telegram and Matrix**
-  (`placesLineAfterLoad`, `threadOpening.ts`). It's for a chat opened before its new messages are here
-  (a notification tapped before the app woke, a stale copy): the read time from before the load says
-  what's new in it. The list is then made again at the line (`Frame.tsx`), as a scroll would race the
-  list's own hold on the end; not when you've gone up. The Mac, where it's rare, opens at the end.
+- **A line can also come from the read time, as in Telegram and Matrix** (`placeLineAfterLoad`,
+  `placeLineAfterSync` for rooms). It's for a chat opened before its new messages are here (a
+  notification tapped before the app woke, a stale copy): the read time from before the load says
+  what's new in it. `lineLoads` then has the list open again at the line, on the iPhone as a new list
+  (`Frame.tsx`), as a scroll would race the list's own hold on the end. Not when you've gone up,
+  unless you opened the chat again, as its notification does on iPhone.
+  - An iPhone app wakes from a freeze with its chats still looking attached. Replies from meanwhile
+    are told only then, or come with the next link if the socket had died, so until the gateway
+    answers a ping none counts as watched (`comeBack.ts`).
   - A catch-up that leaves the turn running though the gateway says it ended is undone and loaded in
     full, without spending the read time (the owner's iPhone, 25 December 2026: left mid-reply, tapped
     the notification, opened at the end). Nor does a load that fails.

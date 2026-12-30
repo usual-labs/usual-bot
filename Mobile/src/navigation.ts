@@ -19,9 +19,12 @@ export function openChat(id: string, name: string, item?: number, link?: Message
   }
   waiting = null
   const { routes } = navigation.getRootState()!
-  const top = routes.at(-1)!
-  if (top.name === 'Chat' && (top.params as Chat).id === id) {
-    if (item !== undefined || link) navigation.setParams({ item, link })
+  const chat = routes.findLast((route) => route.name === 'Chat')
+  if (chat && (chat.params as Chat).id === id) {
+    // There already, and still the same visit, so its NEW line stays: what's over it goes. With no message to go to, it's to what's new.
+    const params = { id, name, item, link, asked: item === undefined && !link ? Date.now() : (chat.params as Chat).asked }
+    if (chat === routes.at(-1)) navigation.setParams(params)
+    else navigation.dispatch(StackActions.popTo('Chat', params))
   } else if (routes.length === 1) navigation.navigate('Chat', { id, name, item, link })
   // From anywhere else it's over the list, and a sheet or another chat that was there goes.
   else navigation.reset({ index: 1, routes: [{ ...routes[0]! }, { name: 'Chat', params: { id, name, item, link } }] as never })
