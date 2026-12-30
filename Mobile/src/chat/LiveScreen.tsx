@@ -51,7 +51,7 @@ export function LiveScreen({ gateway, contact, thread, machine }: { gateway: Gat
           {title ?? ''}
         </Text>
         {(ask || hide) && (
-          <PlainButton onPress={() => (ask ? thread.skipComputerAsk() : hide?.())} accessibilityRole="button" accessibilityLabel={ask ? 'Skip' : 'Hide'} accessibilityHint={`Puts this away. Nothing is sent to ${name}.`} hitSlop={14}>
+          <PlainButton onPress={() => (ask ? thread.skipComputerAsk() : hide?.())} accessibilityRole="button" accessibilityLabel={ask ? 'Skip' : 'Hide'} accessibilityHint={`Puts this away. Nothing is sent to ${name}.`} hitSlop={hideSlop}>
             <Symbol name="xmark" size={15} color={theme.secondary} />
           </PlainButton>
         )}
@@ -86,6 +86,9 @@ export function LiveScreen({ gateway, contact, thread, machine }: { gateway: Gat
     </View>
   )
 }
+
+/** Makes the mark 44 points to a finger. Below, it stops where the picture starts, which takes taps of its own. */
+const hideSlop = { top: 16, bottom: 13, left: 15, right: 15 }
 
 const styles = StyleSheet.create({
   card: { marginTop: 10, marginRight: sideRoom, borderWidth: 1, borderRadius: 28, borderCurve: 'continuous', padding: 12, gap: 10 },

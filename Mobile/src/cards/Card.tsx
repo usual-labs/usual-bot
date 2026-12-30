@@ -15,7 +15,7 @@ export function Card({ title, symbol, isCalm = false, dismiss, children }: { tit
           {title}
         </Text>
         {dismiss && (
-          <PlainButton onPress={dismiss.run} accessibilityRole="button" accessibilityLabel={dismiss.label} hitSlop={12}>
+          <PlainButton onPress={dismiss.run} accessibilityRole="button" accessibilityLabel={dismiss.label} hitSlop={15}>
             <Symbol name="xmark" size={15} color={theme.secondary} />
           </PlainButton>
         )}

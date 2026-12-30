@@ -21,6 +21,9 @@ export interface ApprovalShown {
   readWrite?: boolean
 }
 
+/** Makes a line of small text 44 points tall to a finger. Below, it stops where the answers start. */
+const showSlop = { top: 16, bottom: 12, left: 10, right: 10 }
+
 const symbols: Record<ApprovalKind, string> = { command: 'terminal', folder: 'folder', site: 'globe' }
 
 export function Approval({ approval, name, disabled, onAnswer }: { approval: ApprovalShown; name: string; disabled: boolean; onAnswer: (choice: ApprovalChoice) => void }) {
@@ -45,7 +48,7 @@ export function Approval({ approval, name, disabled, onAnswer }: { approval: App
       {kind === 'command' && (
         <>
           {showsCommand && <CodeBox>{approval.command}</CodeBox>}
-          <PlainButton onPress={() => setShowsCommand(!showsCommand)} accessibilityRole="button" accessibilityState={{ expanded: showsCommand }} hitSlop={10} style={styles.show}>
+          <PlainButton onPress={() => setShowsCommand(!showsCommand)} accessibilityRole="button" accessibilityState={{ expanded: showsCommand }} hitSlop={showSlop} style={styles.show}>
             <Text style={{ color: theme.secondary, fontSize: 14 }}>{showsCommand ? 'Hide Command' : 'Show Command'}</Text>
           </PlainButton>
         </>
