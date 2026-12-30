@@ -26,6 +26,7 @@ import { isOnlyPictures, MessageBody, PlainText } from '@/features/thread/Messag
 import { MessageRow } from '@/features/thread/MessageRow'
 import { BotAnswerLine, BotAskLine, BotMessageLine, ResultLine } from '@/features/thread/ReportLines'
 import { XPostCards } from '@/features/thread/XPostCard'
+import { AskedContext } from '@/features/thread/shadeMarks'
 import { isToolActivity } from '@/features/thread/transcriptRows'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
 
@@ -320,9 +321,12 @@ export function BotExchangeLine({ exchange, items, agentName, scope, running, re
               <ReportPeek text={first.content.text} style="markdown" />
             </>
           )}
-          {rest.map((item, index) => (
-            <ItemView key={item.id} item={item} scope={scope} agentName={agentName} writing={running && index === rest.length - 1} />
-          ))}
+          {/* Not written to you, so what matters to you isn't marked. */}
+          <AskedContext.Provider value={null}>
+            {rest.map((item, index) => (
+              <ItemView key={item.id} item={item} scope={scope} agentName={agentName} writing={running && index === rest.length - 1} />
+            ))}
+          </AskedContext.Provider>
         </div>
       )}
     </div>

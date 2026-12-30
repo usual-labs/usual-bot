@@ -123,6 +123,10 @@ export function StatusRow({ gateway, contact, thread }: { gateway: GatewayModel;
   const kind = shown?.status.kind
   return (
     <div data-slot="status-row" data-status={kind} className="flex h-9 items-center gap-2.5">
+      {/* Losing the gateway is said aloud. A reply isn't: it's news once it's here. */}
+      <span role="status" className="sr-only">
+        {kind === 'noNetwork' || kind === 'connecting' ? shown?.status.words : null}
+      </span>
       {shown && (
         <>
           <ContactAvatar contact={contact} members={[]} size={28} showsStatus={false} />

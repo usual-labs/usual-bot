@@ -14,6 +14,13 @@
   --chat-top: 72px;
   /* From the window's top to the header's pills. */
   --chat-header-gap: 12px;
+  --chat-header-height: 52px;
+}
+/* The name alone: its middle is the middle of the sidebar's 54 px header, and of the traffic lights. */
+.chat-under-one-line {
+  --chat-top: 54px;
+  --chat-header-gap: 9px;
+  --chat-header-height: 36px;
 }
 .chat-header-column {
   --side: max(0px, (100% - var(--column-max)) / 2);

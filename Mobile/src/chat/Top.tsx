@@ -48,9 +48,9 @@ function ChatName({ gateway, contact, thread, room }: { gateway: GatewayModel; c
   const now = gateway.contact(contact.id) ?? contact
   const note = useDelayedNote(linkNote(gateway.linkState, thread?.isCatchingUp ?? false))
   const members = now.memberIds.flatMap((id) => gateway.contact(id) ?? [])
-  const { statusPlace } = useLabs()
-  // The capsule above the message box says it instead.
-  const line = now.kind === 'agent' && statusPlace === 'capsule' ? null : nameLineFor({ contact: now, members: members.length, thread, note, phone: true })
+  const { hasNameLine } = useLabs()
+  // The chat or the capsule says it instead.
+  const line = now.kind === 'agent' && !hasNameLine ? null : nameLineFor({ contact: now, members: members.length, thread, note, phone: true })
   const isBot = now.kind === 'agent'
   const seconds = useSecondsSince(line?.kind === 'reply' || line?.kind === 'background' ? line.since : null)
   const finder = useLoadedFinder(now.id)

@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { roomIdOf } from '@/model/rooms/room'
+import { useLabs } from '@/model/settings/labs'
 
 /** The side panel the open chat shows, if any: its spec, for the sidebar to leave room for it. */
 export function panelSpecOf(contactId: string | null): PanelSpec | null {
@@ -32,6 +33,7 @@ export function ChatArea({ gateway, contactId, panelWidth, setPanelWidth }: { ga
   const shell = useShell()
   const route = useShellRoute()
   const navigation = useShellNavigation()
+  const { hasNameLine } = useLabs()
   const contact = gateway.contact(contactId)
   const panelShown = routeHasPanel(route)
 
@@ -48,7 +50,7 @@ export function ChatArea({ gateway, contactId, panelWidth, setPanelWidth }: { ga
 
   return (
     <div className="relative flex h-full min-w-0 flex-1 bg-pane">
-      <main aria-label={contact.name} className={cn('flex h-full min-w-0 flex-1 flex-col', !shell.isPhone && 'chat-under-header')}>
+      <main aria-label={contact.name} className={cn('flex h-full min-w-0 flex-1 flex-col', !shell.isPhone && 'chat-under-header', !shell.isPhone && !hasNameLine && 'chat-under-one-line')}>
         {shell.isPhone && header}
         <div className="relative min-h-0 flex-1">
           {roomId ? <RoomPane key={contact.id} gatewayId={gateway.id} roomId={roomId} header={over} /> : <ThreadPane key={contact.id} gatewayId={gateway.id} contactId={contact.id} header={over} />}

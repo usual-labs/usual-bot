@@ -45,16 +45,16 @@
 }
 /*
  * Under a floating header, words leave the window softly: nearly gone above its pills, clear again at their
- * bottom (52px down). It thins all the way, as one that stayed solid looked like a bar behind them.
+ * bottom. It thins all the way, as one that stayed solid looked like a bar behind them.
  */
 .chat-under-header .edge-scrim-top {
   background: linear-gradient(
     to bottom,
     var(--pane),
     color-mix(in srgb, var(--pane) 94%, transparent) var(--chat-header-gap),
-    color-mix(in srgb, var(--pane) 66%, transparent) calc(var(--chat-header-gap) + 20px),
-    color-mix(in srgb, var(--pane) 26%, transparent) calc(var(--chat-header-gap) + 37px),
-    transparent calc(var(--chat-header-gap) + 52px)
+    color-mix(in srgb, var(--pane) 66%, transparent) calc(var(--chat-header-gap) + var(--chat-header-height) * 0.38),
+    color-mix(in srgb, var(--pane) 26%, transparent) calc(var(--chat-header-gap) + var(--chat-header-height) * 0.71),
+    transparent calc(var(--chat-header-gap) + var(--chat-header-height))
   );
 }
 .edge-scrim-bottom {
@@ -143,6 +143,76 @@
 }
 .message-markdown a.reply-link:hover {
   text-decoration-color: currentColor;
+}
+
+/*
+ * A long reply's shades (shadeMarks.ts): how much of the ink each level keeps, the same on light and dark. What
+ * stands out keeps it all. Colour only, so nothing moves, and the paragraph or list item under the pointer is
+ * easy to read again, a moment after it rests there.
+ */
+.message-markdown {
+  --useful: 79%;
+  --plain: 59%;
+  --quiet: 36%;
+  /* Of that, for bold: it reads darker than the words around it. */
+  --bold: 0.9;
+}
+.fade-gentle {
+  --useful: 87%;
+  --plain: 73%;
+  --quiet: 54%;
+}
+.fade-strong {
+  --useful: 70%;
+  --plain: 46%;
+  --quiet: 25%;
+}
+@media (prefers-contrast: more) {
+  .message-markdown,
+  .fade-gentle,
+  .fade-strong {
+    --useful: 87%;
+    --plain: 72%;
+    --quiet: 60%;
+    --bold: 1;
+  }
+}
+.message-markdown :is(p, li, h1, h2, h3, h4, h5, h6):hover {
+  --useful: 100%;
+  --plain: 100%;
+  --quiet: 100%;
+  --bold: 1;
+}
+:is([data-shade='useful'], [data-shade-mark='useful']) {
+  --left: var(--useful);
+}
+:is([data-shade='plain'], [data-shade-mark='plain']) {
+  --left: var(--plain);
+}
+:is([data-shade='quiet'], [data-shade-mark='quiet']) {
+  --left: var(--quiet);
+}
+.message-markdown [data-shade],
+.message-markdown li[data-shade-mark]::marker {
+  color: color-mix(in srgb, var(--ink) var(--left), transparent);
+}
+.message-markdown [data-shade] {
+  transition: color 0.15s 0.1s;
+}
+.message-markdown [data-shade] [data-streamdown='strong'],
+.message-markdown [data-streamdown='strong'] [data-shade] {
+  color: color-mix(in srgb, var(--ink) calc(var(--left) * var(--bold)), transparent);
+}
+.message-markdown [data-shade] :is(a.reply-link, code, a.reply-link svg.text-secondary-ink, a.reply-link svg.text-ink) {
+  color: inherit;
+}
+.shades-arrive [data-shade] {
+  animation: shades-arrive 0.3s ease-out;
+}
+@keyframes shades-arrive {
+  from {
+    color: var(--ink);
+  }
 }
 
 /* Find's phrase (findMarks.ts): faint in the messages it's in, bright in the one shown. */
