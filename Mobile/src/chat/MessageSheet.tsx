@@ -96,25 +96,28 @@ export function MessageSheet({ actions, held, more, close }: { actions: MessageA
       {actions.canReact(item) && (
         <View style={styles.emojis}>
           {shown.map((emoji) => (
-            <Pressable
-              key={emoji}
-              onPress={() => {
-                void Haptics.selectionAsync()
-                actions.react(emoji, item)
-                close()
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={emoji}
-              accessibilityState={{ selected: emoji === mine }}
-              style={({ pressed }) => [styles.emoji, { backgroundColor: emoji === mine ? theme.accent : pressed ? theme.selection : theme.group }]}
-            >
-              <Text style={styles.face}>{emoji}</Text>
-            </Pressable>
+            <View key={emoji} style={styles.column}>
+              <Pressable
+                onPress={() => {
+                  void Haptics.selectionAsync()
+                  actions.react(emoji, item)
+                  close()
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={emoji}
+                accessibilityState={{ selected: emoji === mine }}
+                style={({ pressed }) => [styles.emoji, { backgroundColor: emoji === mine ? theme.accent : pressed ? theme.selection : theme.group }]}
+              >
+                <Text style={styles.face}>{emoji}</Text>
+              </Pressable>
+            </View>
           ))}
           {!showsAll && (
-            <Pressable onPress={() => setShowsAll(true)} accessibilityRole="button" accessibilityLabel="More Reactions" style={[styles.emoji, { backgroundColor: theme.group }]}>
-              <Symbol name="plus" size={20} color={theme.secondary} />
-            </Pressable>
+            <View style={styles.column}>
+              <Pressable onPress={() => setShowsAll(true)} accessibilityRole="button" accessibilityLabel="More Reactions" style={[styles.emoji, { backgroundColor: theme.group }]}>
+                <Symbol name="plus" size={20} color={theme.secondary} />
+              </Pressable>
+            </View>
           )}
         </View>
       )}
@@ -163,8 +166,10 @@ function SelectText({ text, isMarkdown, quote }: { text: string; isMarkdown: boo
 
 const styles = StyleSheet.create({
   sheet: { gap: 14, padding: 16, paddingTop: 26, paddingBottom: 34 },
-  emojis: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10, justifyContent: 'space-between' },
-  emoji: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginHorizontal: 2 },
+  emojis: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
+  // Six across on every iPhone, so eleven and the plus fill two rows, and a short last row keeps its columns.
+  column: { width: '16.66%', alignItems: 'center' },
+  emoji: { width: '90%', maxWidth: 48, aspectRatio: 1, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   face: { fontSize: 26 },
   group: { borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden' },
   choice: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16 },
