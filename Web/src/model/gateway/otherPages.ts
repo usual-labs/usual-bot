@@ -197,6 +197,7 @@ const lookEveryMs = 5_000
 /** Tells the other pages what this one shows of `model`, and takes a chat you're reading in one of them as read here. Returns the way to stop. */
 export function followOtherPages(model: GatewayModel, pages: OtherPages = otherPages): () => void {
   const read = () => {
+    model.setAnotherInFront(pages.anotherIsFront)
     for (const id of pages.readingOn(model.id)) {
       const thread = model.existingThread(id)
       // Marked unread, it stays so until you open it, as it does on screen.
@@ -207,7 +208,7 @@ export function followOtherPages(model: GatewayModel, pages: OtherPages = otherP
   }
   const tell = () => {
     const shown = model.visibleContactId
-    pages.tell(page.isFocused, shown !== null && page.isVisible && !model.isUserAway ? chatKey(model.id, shown) : null, Date.now() - idleSeconds() * 1000)
+    pages.tell(page.isFocused, shown !== null && model.isShown(shown) ? chatKey(model.id, shown) : null, Date.now() - idleSeconds() * 1000)
     read()
   }
   const stops = [model.subscribe(tell), pages.subscribe(read), page.onFocus(tell), page.onVisibility(tell)]
@@ -217,5 +218,6 @@ export function followOtherPages(model: GatewayModel, pages: OtherPages = otherP
     clearInterval(timer)
     stops.forEach((stop) => stop())
     pages.tell(false, null, 0)
+    model.setAnotherInFront(false)
   }
 }

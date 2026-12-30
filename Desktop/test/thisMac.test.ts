@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createServer, type Server } from 'node:http'
 import { type AddressInfo } from 'node:net'
 import { after, describe, it } from 'node:test'
-import { hermesHere } from '../src/thisMac.js'
+import { hermesHere, macName } from '../src/thisMac.js'
 
 /** Made-up servers on ports the system picks: never the ports a real Hermes uses. */
 const servers: Server[] = []
@@ -60,5 +60,11 @@ describe('the Hermes on this Mac', () => {
       server.closeAllConnections()
     })
     assert.equal(await hermesHere([port]), null)
+  })
+})
+
+describe('this Mac’s name', { skip: process.platform !== 'darwin' }, () => {
+  it('comes from System Settings', async () => {
+    assert.ok((await macName())?.trim())
   })
 })

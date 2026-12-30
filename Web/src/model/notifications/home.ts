@@ -18,6 +18,8 @@ export interface NotificationHome {
    * no answer, where that isn't so: a phone, a browser.
    */
   isAtMac?(): boolean | null
+  /** This Mac's name, to take the app it replaced off the gateway's list (`forgetOldMac`). */
+  macName?(): Promise<string | null>
   /** The gateway pushes to this device, so the app needn't say it. */
   isPushed?(gatewayId: string): boolean
 }
@@ -45,6 +47,8 @@ export const windowHome: NotificationHome = {
   isInFront: () => typeof document === 'undefined' || (document.visibilityState === 'visible' && document.hasFocus()),
 
   setBadge: (count) => desktop?.setBadge(count),
+
+  macName: async () => (await desktop?.macName?.()) ?? null,
 
   isAtMac
 }

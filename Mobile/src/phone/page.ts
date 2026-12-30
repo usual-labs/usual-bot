@@ -44,6 +44,8 @@ export const page = {
   get isFocused() {
     return isActive
   },
+  /** On screen, it's the app you're in: not active is only Control Center or an alert over it. */
+  showsBehindApps: false,
   get hasNetwork() {
     return hasNetwork
   },
