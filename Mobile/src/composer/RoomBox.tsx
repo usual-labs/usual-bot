@@ -10,6 +10,7 @@ import { useModel } from '@/model/observable'
 import { profileFeatures } from '@/model/profile/ProfileFeatures'
 import { filesProblem, maxRoomFileBytes, maxRoomMessageBytes, sendWithFiles, takesFiles } from '@/model/rooms/roomFiles'
 import type { RoomThread } from '@/model/rooms/RoomThread'
+import { useLabs } from '@/model/settings/labs'
 import { usePlace } from '../chat/place'
 import { useTheme } from '../theme'
 import { ConnectionBar, PlanLimitBar, useRoomLimit } from './bars/Notices'
@@ -49,6 +50,7 @@ function Ready({ gateway, contact, room, onSent }: { gateway: GatewayModel; cont
   const draft = useModel(gateway.drafts.entry(id))
   const members = contact.memberIds.flatMap((member) => gateway.contact(member) ?? [])
   const isWorking = room.working.size > 0
+  const { clearBox } = useLabs()
   const isUnreachable = useUnreachable(gateway.linkState)
   const limit = useRoomLimit(gateway, members, isWorking)
   const commands = useRoomSkills(gateway, members)
@@ -58,7 +60,7 @@ function Ready({ gateway, contact, room, onSent }: { gateway: GatewayModel; cont
   })
   return (
     <>
-      {(isUnreachable || limit) && (
+      {!clearBox && (isUnreachable || limit) && (
         <View style={styles.bars}>
           {isUnreachable && <ConnectionBar gateway={gateway} subject={name} asOf={null} />}
           {limit && <PlanLimitBar {...limit} />}

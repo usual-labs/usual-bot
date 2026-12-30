@@ -67,6 +67,8 @@ export interface FrameProps {
   target: number | null
   onJumped: () => void
   marks: Marks
+  /** The row that waits on you, for the way down to say so (Settings › Labs). */
+  asksAt: ChatRow['kind'] | null
   /** Before the first message, or instead of any. */
   header?: ReactNode
   /** Near the first message: there are older ones to load. */
@@ -79,7 +81,7 @@ export interface FrameProps {
   floating?: (showCards: () => void) => ReactNode
 }
 
-export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, header, onStart, top, bottom, floating }: FrameProps) {
+export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, asksAt, header, onStart, top, bottom, floating }: FrameProps) {
   const drawMs = stopwatch()
   const theme = useTheme()
   const { finder } = usePlace()
@@ -98,6 +100,7 @@ export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received,
   const tapAway = useTapAway()
   const [isFar, setFar] = useState(false)
   const [atEnd, setAtEnd] = useState(true)
+  const [isAskBelow, setAskBelow] = useState(false)
   const news = useNewBelow(received, load, atEnd)
   useReplyTaps(load, replies, isRunning)
   const times = useSharedValue(0)
@@ -148,6 +151,11 @@ export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, going])
 
+  const askIndex = () => latest.current.findLastIndex((row) => row.kind === (asksAt ?? 'cards'))
+  const lookForAsk = () => setAskBelow(asksAt !== null && (list.current?.getState()?.end ?? Infinity) < askIndex())
+  // It can come, or be answered, while you're further up.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(lookForAsk, [asksAt, rows.length])
   const scrolled = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     handlers.onScroll(event)
     tapAway.moved()
@@ -156,6 +164,7 @@ export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received,
     setFar(left > farPoints)
     setAtEnd(left < nearPoints)
     isUp.current = left >= nearPoints
+    lookForAsk()
     if (contentOffset.y < screensAbove * layoutMeasurement.height) onStart?.()
   }
   // A chat that opens near its start, or is still near it after a page came, has no scroll to go by.
@@ -172,7 +181,7 @@ export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received,
     void list.current?.scrollToEnd({ animated: !isCalm })
   }
   const showCards = () => {
-    const index = latest.current.findIndex((row) => row.kind === 'cards')
+    const index = askIndex()
     if (index < 0) return
     expectMove()
     void list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: !isCalm })
@@ -251,7 +260,13 @@ export function Frame({ chat, load, lineLoads, asked, rows, renderRow, received,
             </View>
           )}
           <KeyboardStickyView style={styles.box} offset={{ closed: 0, opened: lift }} pointerEvents="box-none">
-            {!atEnd && news.count > 0 ? (
+            {!atEnd && isAskBelow ? (
+              // One place for the way down: that something waits on you comes before how much is new.
+              <Pressable onPress={showCards} accessibilityRole="button" accessibilityLabel="Needs you. Show what the Bot needs" hitSlop={8} style={[styles.pill, styles.asks, { backgroundColor: theme.needsYouFill, borderColor: theme.needsYouInk }]}>
+                <Symbol name="arrow.down" size={14} color={theme.needsYouInk} />
+                <Text style={[styles.news, { color: theme.needsYouInk }]}>Needs you</Text>
+              </Pressable>
+            ) : !atEnd && news.count > 0 ? (
               <View style={[styles.pill, { backgroundColor: theme.newLine }]}>
                 <Pressable onPress={toNewest} accessibilityRole="button" hitSlop={8} style={styles.count}>
                   <Symbol name="arrow.down" size={14} color="#ffffff" />
@@ -295,6 +310,7 @@ const styles = StyleSheet.create({
   box: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   newest: { alignSelf: 'center', width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 8, zIndex: 1 },
   pill: { alignSelf: 'center', height: 36, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 12, marginBottom: 8, zIndex: 1 },
+  asks: { gap: 6, paddingRight: 14, borderWidth: 1 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   news: { color: '#ffffff', fontSize: 14, fontWeight: '600' }
 })

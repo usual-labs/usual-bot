@@ -12,6 +12,7 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
+import { useLabs } from '@/model/settings/labs'
 import { calls } from '../call/current'
 import { CallTray } from '../call/CallTray'
 import { usePlace } from '../chat/place'
@@ -36,6 +37,7 @@ function Ready({ gateway, contact, thread, onSent, showsGoal }: { gateway: Gatew
   const draft = useModel(gateway.drafts.entry(id))
   const files = useModel(attached).of(id)
   const bars = useChatBars(gateway, contact, thread, showsGoal)
+  const { clearBox } = useLabs()
   const { current } = useModel(calls)
   const call = calls.isWith(gateway.id, id) ? current : null
   const isEditing = composer.editing !== null
@@ -80,7 +82,8 @@ function Ready({ gateway, contact, thread, onSent, showsGoal }: { gateway: Gatew
   return (
     <>
       <ComputerReadiness gateway={gateway} contact={contact} thread={thread} />
-      <BarStrip bars={bars} />
+      {/* Settings › Labs has them in the chat, its top and the chat list instead (`chatPlaces.ts`). */}
+      <BarStrip bars={clearBox ? [] : bars} />
       <Box
         gateway={gateway}
         chat={id}

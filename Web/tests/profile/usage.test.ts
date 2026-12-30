@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GatewayHTTPFailure } from '@/gateway/http'
 import { makeContact } from '@/model/contact'
-import { chatWarningText, limitName, parseModelOptions, planLimitWarning, type ModelProvider, roomWarningText } from '@/model/usage/planLimit'
+import { chatWarningText, limitCardWords, limitName, parseModelOptions, planLimitWarning, type ModelProvider, roomWarningText } from '@/model/usage/planLimit'
 import { newer, PlanLimitOverview, planFrom, sameLogin } from '@/model/usage/PlanLimitOverview'
 import { UsageOverview } from '@/model/usage/UsageOverview'
 import { combineReports, dailyUsage, emptyReport, parseUsageReport, reportTotal, startOfDay, type UsageReport } from '@/model/usage/usageReport'
@@ -226,6 +226,18 @@ describe('plan limits', () => {
     // Read again only after five minutes.
     await overview.refresh()
     expect(link.sent).toHaveLength(2)
+    // The gateway's own card has it once too, for both.
+    expect(overview.warnings).toHaveLength(1)
+    expect(overview.warnings[0]!.members.map((member) => member.id)).toEqual(['forge', 'atlas'])
+  })
+
+  it('says a limit on one card, however many Bots it has', () => {
+    const near = planLimitWarning(anthropic(91), 'claude-sonnet-5-5')!
+    expect(limitCardWords(near, ['Forge'], now).title).toMatch(/^91% of .+ limit used$/)
+    expect(limitCardWords(near, ['Forge', 'Atlas', 'Ops', 'Tutor'], now).detail).toContain('for Forge, Atlas, and 2 more.')
+    const over = limitCardWords(planLimitWarning(anthropic(100), 'claude-sonnet-5-5')!, ['Forge'], now)
+    expect(over.title).toMatch(/limit is used up$/)
+    expect(over.detail).toMatch(/^Forge can reply again /)
   })
 
   it('tells logins apart by their reset times', () => {

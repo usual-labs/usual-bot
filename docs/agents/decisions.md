@@ -910,6 +910,21 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
     - With the row or the capsule, iPhone has no bar for what a Bot left running: **Show** opens the Bot's page, which has
       its Stop. A room's messages, the ⌥Space panel and notifications are as before.
 
+## Nothing above the message box (Labs)
+
+The owner's idea (30 December 2026): the bars there are easy one by one, and hard together, as each pair is another
+case for order and room. So each thing goes where it belongs. It isn't about space. It's a trial, off until turned on, and
+the bars stay as they were without it.
+
+- **What's about the gateway goes by the chat list, not in a chat:** the connection and plan limits, one card a
+  limit whatever the number of Bots or rooms on it. A used-up limit can't be hidden. There's no Switch Model there, as it's no one chat's.
+- **What's going goes behind one button in the chat's top; what ended or waits goes in the chat** (`chatPlaces.ts`,
+  `useChatEnd.ts`). A done goal's line goes once the chat goes on, and the mark kept for that is a hash, not its words.
+- **Queued messages are dashed bubbles.** Faded ones didn't read as waiting. With this on, so are those waiting for a connection.
+- **"Needs you" is the button back down, not a second one.** One spot says the most pressing thing below: Needs you,
+  then how many new messages, then the arrow. It shows only while the card is out of sight.
+- The message box keeps what's part of writing: its suggestions, attachments and the reply being answered.
+
 ## Reply bubbles (Labs)
 
 - **Replies are in bubbles on both apps, and Labs can turn them off** (the owner's call, 30 December 2026). The Mac had

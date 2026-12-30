@@ -46,7 +46,7 @@ export function GoalBar({ thread, goal, phase, name, startsOpen }: { thread: Cha
   )
 }
 
-function GoalButton({ thread, action }: { thread: ChatThread; action: GoalAction }) {
+export function GoalButton({ thread, action }: { thread: ChatThread; action: GoalAction }) {
   // Continue starts a reply, so it waits for the one that's running.
   const isReady = thread.canChangeGoal && (action !== 'carryOn' || !thread.state.isRunning)
   const run = () => {

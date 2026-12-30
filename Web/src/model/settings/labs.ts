@@ -37,6 +37,8 @@ export const labsWords = {
   heading: 'Experiments. They may change or go.',
   statusPlace: 'Bot status',
   replyBubbles: 'Reply bubbles',
+  clearBox: 'Nothing above the message box',
+  clearBoxNote: 'Goals, queues and notices go in the chat and the chat list.',
   routineCalendar: 'Routines calendar',
   liveScreen: 'Bot’s screen in its chat',
   liveScreenNote: 'Uses more data.',
@@ -52,6 +54,7 @@ export const labsWords = {
 
 const placeKey = 'labs.statusPlace'
 const bubblesKey = 'labs.replyBubbles'
+const clearBoxKey = 'labs.clearBox'
 const calendarKey = 'labs.routineCalendar'
 const screenKey = 'labs.liveScreen'
 const shadesKey = 'labs.shades'
@@ -63,7 +66,7 @@ export class Labs extends Observable {
   constructor() {
     super()
     // A chat in a window of its own follows too.
-    for (const key of [placeKey, bubblesKey, calendarKey, screenKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
+    for (const key of [placeKey, bubblesKey, clearBoxKey, calendarKey, screenKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
   }
 
   get statusPlace(): StatusPlace {
@@ -90,6 +93,17 @@ export class Labs extends Observable {
   setReplyBubbles(on: boolean) {
     if (this.replyBubbles === on) return
     local.set(bubblesKey, on ? null : 'off')
+    this.changed()
+  }
+
+  /** What sits in bars above the message box goes elsewhere: the end of the chat, its header, and the chat list (`chatPlaces.ts`). */
+  get clearBox(): boolean {
+    return local.get(clearBoxKey) === 'on'
+  }
+
+  setClearBox(on: boolean) {
+    if (this.clearBox === on) return
+    local.set(clearBoxKey, on ? 'on' : null)
     this.changed()
   }
 

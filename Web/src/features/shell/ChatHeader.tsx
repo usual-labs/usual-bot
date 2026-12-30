@@ -21,6 +21,8 @@ import { useWorkingTabs } from '@/features/pane/useWorkingTabs'
 import { nameLineFor, NameLineView } from '@/features/shell/NameLine'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
+import { ConnectionMark } from '@/features/sidebar/GatewayCards'
+import { RunningButton } from '@/features/status/RunningButton'
 import { useLoadedFinder } from '@/features/thread/chatFinder'
 import { allowedTitle, chatCopyEntries, useChatMoreEntries } from '@/features/thread/chatMore'
 import type { NameLine } from '@/model/chat/nameLine'
@@ -56,6 +58,8 @@ export function ChatHeader({ gateway, contact, members, profileShown }: { gatewa
           <NamePill {...name} phone />
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <ConnectionMark gateway={gateway} size={44} />
+          {isBot && <RunningButton contact={contact} size={44} isNarrow />}
           {isBot && <ScreenButtons gateway={gateway} contact={contact} size={44} />}
           <PhoneMore gateway={gateway} contact={contact} canCall={isBot && thread?.phase === 'ready' && shell.calling === null} />
         </div>
@@ -100,6 +104,8 @@ function FloatingHeader({ gateway, contact, own = false, children }: { gateway: 
         {/* With a line, as wide as the longest usual one, so it keeps its size as the line under the name changes. The name fills it, so all of it can be pressed. */}
         <div className={cn('flex h-full w-fit rounded-full *:w-full', contact.kind !== 'agent' || !hasNameLine ? 'min-w-0' : own ? 'min-w-[min(256px,100%-52px)]' : 'min-w-[min(256px,100%-104px)]', floats)}>{children}</div>
         <div className="flex shrink-0 items-center gap-2">
+          {own && <ConnectionMark gateway={gateway} size={hasNameLine ? 44 : 36} className={floatingButton} />}
+          {contact.kind === 'agent' && <RunningButton contact={contact} size={hasNameLine ? 44 : 36} className={floatingButton} />}
           {contact.kind === 'agent' && <CallButton gateway={gateway} contact={contact} />}
           {!own && <PaneButton gateway={gateway} contact={contact} />}
         </div>

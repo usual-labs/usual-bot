@@ -11,6 +11,7 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { makeContact, profileOf } from '@/model/contact'
 import { useModel } from '@/model/observable'
 import type { RoomThread } from '@/model/rooms/RoomThread'
+import { useLabs } from '@/model/settings/labs'
 import { pausedIn, RoomCards } from '../cards/RoomCards'
 import { useRoomActions } from '../chat/actions'
 import type { ChatProps } from '../chat/BotChat'
@@ -39,6 +40,7 @@ function readable({ id, content, date }: TranscriptItem): ReadableItem {
 export function RoomChat({ gateway, contact, room, item, link, taken, asked }: ChatProps & { room: RoomThread }) {
   useModel(goingOut)
   const { id, name } = contact
+  const { clearBox } = useLabs()
   const { items } = room.state
   // Reads what's new while it's on screen; the gateway's word on a change reads it sooner.
   useEffect(() => room.watch(), [room])
@@ -130,7 +132,7 @@ export function RoomChat({ gateway, contact, room, item, link, taken, asked }: C
       <Files.Provider value={files}>
         <Widgets.Provider value={widgets}>
           <Bots.Provider value={contacts}>
-            <Frame chat={id} load={0} lineLoads={room.lineLoads} asked={asked} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={room.working.size > 0} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <RoomBox onSent={sent} />} />
+            <Frame chat={id} asksAt={clearBox && needsYou ? 'cards' : null} load={0} lineLoads={room.lineLoads} asked={asked} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={room.working.size > 0} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <RoomBox onSent={sent} />} />
           </Bots.Provider>
         </Widgets.Provider>
       </Files.Provider>

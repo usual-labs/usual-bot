@@ -21,6 +21,10 @@ export type Row =
   | { kind: 'status'; id: -4 }
   /** The Bot's computer or browser, after what's been said, when Settings › Labs shows it. */
   | { kind: 'screen'; id: -5; machine: BotMachine }
+  /** What sits above the message box otherwise, when Settings › Labs keeps that clear: a goal that ended, side questions, a Stop that failed (`EndNotes`). */
+  | { kind: 'notes'; id: -6 }
+  /** And what waits to go, after everything else (`QueuedBubbles`). */
+  | { kind: 'queue'; id: -7 }
 
 /** The items a row covers, `[start, end)`; `null` for live and cards. */
 function rangeOf(row: Row): [number, number] | null {

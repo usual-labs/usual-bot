@@ -14,6 +14,7 @@ import { labs } from '@/model/settings/labs'
 import { screenStill } from '@/model/screen/screenStill'
 import { ScreenStillPicture } from '@/features/screen/ComputerStill'
 import { CardButton } from '@/features/thread/cards/Card'
+import { cn } from '@/lib/utils'
 
 /**
  * Over the message box when the Bot's newest reply asks you to do a step on its computer (sign in, a
@@ -46,7 +47,7 @@ function ComputerReadiness({ gateway, contact, thread }: ComposerAccessoryProps)
   return null
 }
 
-function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
+export function ComputerAskCard({ gateway, contact, thread, isInChat = false }: ComposerAccessoryProps & { isInChat?: boolean }) {
   const navigation = useShellNavigation()
   const { isPhone } = useShell()
   const { screen, still } = useComputer({ gateway, contact })
@@ -71,7 +72,7 @@ function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
   }
 
   return (
-    <section aria-label={`${agentName} needs you at its computer`} className="flex flex-col gap-2.5 rounded-[20px] bg-floating p-3 shadow-float">
+    <section aria-label={`${agentName} needs you at its computer`} className={cn('flex flex-col gap-2.5 p-3', isInChat ? 'bot-side rounded-card phone:max-w-(--bubble-max) phone:bg-bubble wide:border wide:border-border' : 'rounded-[20px] bg-floating shadow-float')}>
       <div className="flex min-w-0 items-start gap-3">
         {still && (
           <button

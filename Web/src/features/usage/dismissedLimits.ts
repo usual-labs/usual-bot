@@ -21,8 +21,7 @@ export function dismissLimit(key: string) {
   for (const listener of listeners) listener()
 }
 
-/** Whether `warning`'s strip shows: there is one, and ✕ hasn't hidden it. */
-export function usePlanLimitShown(warning: PlanLimitWarning | null): boolean {
+function useDismissed(): string[] {
   const keys = useSyncExternalStore(
     (listener) => {
       listeners.add(listener)
@@ -30,6 +29,19 @@ export function usePlanLimitShown(warning: PlanLimitWarning | null): boolean {
     },
     () => local.get(dismissedKey) ?? ''
   )
-  if (!warning) return false
-  return isUsedUp(warning.limit) || !String(keys).split('\n').includes(warning.dismissKey)
+  return String(keys).split('\n')
+}
+
+const isShown = (warning: PlanLimitWarning, hidden: string[]) => isUsedUp(warning.limit) || !hidden.includes(warning.dismissKey)
+
+/** Whether `warning`'s strip shows: there is one, and ✕ hasn't hidden it. */
+export function usePlanLimitShown(warning: PlanLimitWarning | null): boolean {
+  const hidden = useDismissed()
+  return warning !== null && isShown(warning, hidden)
+}
+
+/** Those of `all` that ✕ hasn't hidden. */
+export function useShownLimits<Found extends { warning: PlanLimitWarning }>(all: Found[]): Found[] {
+  const hidden = useDismissed()
+  return all.filter(({ warning }) => isShown(warning, hidden))
 }

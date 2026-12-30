@@ -86,6 +86,22 @@ export class PlanLimitOverview extends Observable {
     return { warning: worst, members: warned.filter((item) => item.warning.dismissKey === worst.dismissKey).map((item) => item.member) }
   }
 
+  /** Every limit near or past its end, the fullest first, with the Bots it stops. One login can have several: a limit can be one model family's. */
+  get warnings(): RoomPlanWarning[] {
+    const all = this.accounts.flatMap(({ provider, bots }) => {
+      const found = new Map<string, RoomPlanWarning>()
+      for (const bot of bots) {
+        const warning = planLimitWarning(provider, this.plans.get(profileOf(bot))?.model)
+        if (!warning) continue
+        const same = found.get(warning.dismissKey)
+        if (same) same.members.push(bot)
+        else found.set(warning.dismissKey, { warning, members: [bot] })
+      }
+      return [...found.values()]
+    })
+    return all.sort((a, b) => b.warning.limit.usedPercent - a.warning.limit.usedPercent)
+  }
+
   /**
    * Loads the limits of `bots` (every Bot when absent) whose numbers are over five minutes old. A Bot
    * the gateway had no numbers for is asked once more shortly after: Hermes fetches them in the

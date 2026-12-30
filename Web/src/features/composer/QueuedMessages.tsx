@@ -154,7 +154,7 @@ function Row({ thread, message }: { thread: ChatThread; message: QueuedMessage }
 }
 
 /** `off`: why it can't be pressed, which its tooltip says; the button then stays reachable for it. */
-function RowButton({ icon: Icon, label, hint, disabled, off = null, onClick }: { icon: LucideIcon; label: string; hint: string; disabled: boolean; off?: string | null; onClick: () => void }) {
+export function RowButton({ icon: Icon, label, hint, disabled, off = null, onClick }: { icon: LucideIcon; label: string; hint: string; disabled: boolean; off?: string | null; onClick: () => void }) {
   const says = disabled ? off : null
   return (
     <Tooltip>

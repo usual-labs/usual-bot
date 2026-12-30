@@ -11,6 +11,7 @@ export function LabsSettings() {
     <SettingsSection title={labsWords.section} heading={labsWords.heading}>
       <SettingsPicker label={labsWords.statusPlace} value={labs.statusPlace} onChange={(value) => labs.setStatusPlace(value as StatusPlace)} choices={[...statusPlaces]} />
       <SettingsToggle label={labsWords.replyBubbles} checked={labs.replyBubbles} onChange={(on) => labs.setReplyBubbles(on)} />
+      <SettingsToggle label={labsWords.clearBox} note={labsWords.clearBoxNote} checked={labs.clearBox} onChange={(on) => labs.setClearBox(on)} />
       <SettingsToggle label={labsWords.routineCalendar} checked={labs.routineCalendar} onChange={(on) => labs.setRoutineCalendar(on)} />
       <SettingsToggle label={labsWords.liveScreen} note={labsWords.liveScreenNote} checked={labs.liveScreen} onChange={(on) => labs.setLiveScreen(on)} />
       <SettingsToggle label={labsWords.xPosts} note={labsWords.xPostsNote('Mac')} checked={chats.showsXPosts} onChange={(on) => chats.set('showsXPosts', on)} />
