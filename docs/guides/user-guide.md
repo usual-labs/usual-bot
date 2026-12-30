@@ -85,8 +85,8 @@ list. Pinned chats come first, in the order you put them, then the rest by their
 - On the Mac, **Go › Back** (⌘[) and **Forward** (⌘]) step through the chats and rooms you opened,
   as a browser steps through pages, skipping any you've deleted or hidden since.
 - The capsule at the bottom of the Mac sidebar shows the connection. Click it for a menu: the
-  gateway and its state, **Gateways** (Settings › Gateway, to switch to your other gateway, add one
-  or sign out), **Routines** and **Settings**. A blue count at its right end is the Routines Inbox's
+  gateway and its state, your other gateways (click one to switch to it), **Gateways** (Settings ›
+  Gateway, to add one or sign out), **Routines** and **Settings**. A blue count at its right end is the Routines Inbox's
   unread results. Beside it, the round **Needs You** button lists what needs doing on your gateway,
   with a yellow count; see [Needs You](#needs-you-mac). On iPhone the connection dot sits on the
   settings gear at the top left, with a yellow count of the same things when any are waiting. Tap it
@@ -135,8 +135,8 @@ A chat on the gateway that isn't in use offers to switch to it.
 ### More than one gateway
 
 Usual Bot signs in to as many gateways as you like and uses one at a time: the sidebar, search, Quick Message and
-sharing show only the one in use. Switch from the top of Settings (on the Mac, its Gateway tab, which
-**Gateways** in the sidebar capsule's menu opens). The gateway you leave disconnects; a
+sharing show only the one in use. To switch on the Mac, click the
+capsule at the bottom of the sidebar, then the gateway. On iPhone, tap it at the top of Settings. The gateway you leave disconnects; a
 reply still running there carries on. Each gateway reopens the chat you left open in it.
 
 The others still notify you, with the gateway's name under the Bot's, and tapping a notification
@@ -1663,6 +1663,15 @@ same groups. Preferences stay on this device.
   uses more data. A Bot that browses in the cloud has no picture to show.
   **Posts from X** shows a post a reply links to as a card. It's on unless you turn it off; your device asks X
   for the post, so X sees its address.
+
+  On the Mac, **Routines calendar** makes the [Routines page](#a-bots-profile-routines-skills-apps-vault-allowed-phone-and-machine) a calendar instead of a list. It's
+  off unless you turn it on. **Calendar** shows a week from today, with each run under **Morning**, **Afternoon** or
+  **Evening** and its Bot's picture; the arrows go on to later weeks. One that runs more than four times a day is
+  a bar under **All day** instead. Of today's earlier runs you see each routine's last one, in grey, or in red if
+  it went wrong. Click a routine to open it, and switch it off there. Below the week are those that don't run in it
+  and the paused ones, with their switches. **New Routine** asks which Bot it's for; click an empty place in the
+  week to start one on that day. In the **Inbox**, a result opens beside the list, where **Open Routine** goes to
+  the routine it's from, and a routine's earlier results of the same day are folded under its newest.
 
   On the Mac, **Shade long replies** fades a long reply except the lines that matter, such as what you need
   to answer or do. Point at a faded paragraph to read it as usual. **Shades** is how many

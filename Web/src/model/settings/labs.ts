@@ -37,6 +37,7 @@ export const labsWords = {
   heading: 'Experiments. They may change or go.',
   statusPlace: 'Bot status',
   replyBubbles: 'Reply bubbles',
+  routineCalendar: 'Routines calendar',
   liveScreen: 'Bot’s screen in its chat',
   liveScreenNote: 'Uses more data.',
   xPosts: 'Posts from X',
@@ -51,6 +52,7 @@ export const labsWords = {
 
 const placeKey = 'labs.statusPlace'
 const bubblesKey = 'labs.replyBubbles'
+const calendarKey = 'labs.routineCalendar'
 const screenKey = 'labs.liveScreen'
 const shadesKey = 'labs.shades'
 const servicesKey = 'labs.shades.service'
@@ -61,7 +63,7 @@ export class Labs extends Observable {
   constructor() {
     super()
     // A chat in a window of its own follows too.
-    for (const key of [placeKey, bubblesKey, screenKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
+    for (const key of [placeKey, bubblesKey, calendarKey, screenKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
   }
 
   get statusPlace(): StatusPlace {
@@ -88,6 +90,17 @@ export class Labs extends Observable {
   setReplyBubbles(on: boolean) {
     if (this.replyBubbles === on) return
     local.set(bubblesKey, on ? null : 'off')
+    this.changed()
+  }
+
+  /** The Routines page is a calendar, with results open beside its Inbox. The Mac only: iPhone has no such page. */
+  get routineCalendar(): boolean {
+    return local.get(calendarKey) === 'on'
+  }
+
+  setRoutineCalendar(on: boolean) {
+    if (this.routineCalendar === on) return
+    local.set(calendarKey, on ? 'on' : null)
     this.changed()
   }
 

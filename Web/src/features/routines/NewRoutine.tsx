@@ -2,7 +2,7 @@
  * New Routine, from scratch or from one of the gateway's templates. A gateway without templates, or one
  * that can't be reached for them, goes straight to the blank form. A template asks its questions; Hermes
  * writes the instructions from the answers when it creates the routine, and they can be changed straight
- * after.
+ * after. `start` is a time already picked, on the calendar, so it opens the blank form with it.
  */
 import { CalendarDays, ChevronRight, LoaderCircle, Mail, type LucideIcon, Sparkles, SquarePen, Sun } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
@@ -13,7 +13,7 @@ import { describeError } from '@/gateway/errors'
 import { useModel } from '@/model/observable'
 import { type RoutineDelivery, thisChat } from '@/model/routines/routine'
 import type { RoutineList } from '@/model/routines/RoutineList'
-import { plainWords } from '@/model/routines/schedule'
+import { plainWords, type ScheduleChoice } from '@/model/routines/schedule'
 import {
   fieldProblem,
   optionTitle,
@@ -33,9 +33,9 @@ import { RoutineEditor } from '@/features/routines/RoutineEditor'
 
 type Page = { kind: 'choose' } | { kind: 'blank' } | { kind: 'template'; template: RoutineTemplate } | { kind: 'created'; made: TemplateRoutine }
 
-export function NewRoutine({ list: shared, agentName, done }: { list: RoutineList; agentName: string; done: () => void }) {
+export function NewRoutine({ list: shared, agentName, start, done }: { list: RoutineList; agentName: string; start?: ScheduleChoice; done: () => void }) {
   const list = useModel(shared)
-  const [page, setPage] = useState<Page>(() => (list.templatePhase === 'unavailable' ? { kind: 'blank' } : { kind: 'choose' }))
+  const [page, setPage] = useState<Page>(() => (start || list.templatePhase === 'unavailable' ? { kind: 'blank' } : { kind: 'choose' }))
   useEffect(() => {
     void list.loadTemplates()
   }, [list])
@@ -47,6 +47,7 @@ export function NewRoutine({ list: shared, agentName, done }: { list: RoutineLis
         <RoutineEditor
           list={list}
           routine={null}
+          start={start}
           agentName={agentName}
           back={list.templatePhase === 'unavailable' ? null : () => setPage({ kind: 'choose' })}
           done={done}

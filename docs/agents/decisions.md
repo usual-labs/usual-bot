@@ -919,6 +919,18 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
 - On the Mac a reply's files sit between its bubbles, on iPhone inside them. The Mac's bubbles share no corner, as each
   message's bar is between them.
 
+## Routines calendar (Labs)
+
+- **The Mac's Routines page as a calendar, off unless it's turned on** (the owner's call, 30 December 2026). The list,
+  week and Inbox stay as they were without it. When one is chosen, delete the other: `RoutineCalendarPage` or
+  `AllRoutinesPage`, each with its own Inbox list.
+- **It has parts of the day, not hours:** a run is a moment with no known length, so an hour grid is mostly empty. A
+  page too narrow for seven columns lists the days. A routine that runs more than four times in a day is one bar over
+  its days, or an hourly one would fill the week. Those with nothing in the week shown are listed under it, so each
+  routine is somewhere on the page.
+- **Of the past it shows only today's last run of each routine.** Earlier runs take a call per routine
+  (`/api/cron/jobs/{id}/runs`), and a past time from the schedule isn't proof it ran.
+
 ## Reply shading (Labs)
 
 The owner's idea (December 2026): have a decision model weigh a long reply's sentences, and show what matters

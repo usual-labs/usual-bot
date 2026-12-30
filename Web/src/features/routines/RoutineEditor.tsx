@@ -33,6 +33,7 @@ import { AmountChoice, DeliveryChoices, RoutineOptions, resultsHint } from '@/fe
 export function RoutineEditor({
   list,
   routine,
+  start,
   agentName,
   back,
   done
@@ -40,6 +41,8 @@ export function RoutineEditor({
   list: RoutineList
   /** `null` for a new routine. */
   routine: Routine | null
+  /** When a new one runs, to begin with. */
+  start?: ScheduleChoice
   agentName: string
   /** Back to New Routine's templates; absent where it didn't come from them. */
   back?: (() => void) | null
@@ -47,7 +50,7 @@ export function RoutineEditor({
   done: (routine: Routine | null) => void
 }) {
   const [draft, setDraft] = useState(() => (routine ? draftFrom(routine, list.profile) : emptyDraft()))
-  const [choice, setChoice] = useState<ScheduleChoice>(() => (routine ? choiceFrom(routine.scheduleText) : makeChoice('daily')))
+  const [choice, setChoice] = useState<ScheduleChoice>(() => (routine ? choiceFrom(routine.scheduleText) : (start ?? makeChoice('daily'))))
   const [custom, setCustom] = useState(() => (routine && choiceFrom(routine.scheduleText).preset === 'custom' ? routine.scheduleText : ''))
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)

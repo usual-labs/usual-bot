@@ -14,12 +14,25 @@ async function openMenu(page: Page, name: RegExp) {
 const rows = () => Array.from(document.querySelectorAll('[role=menuitem]')).map((row) => row.textContent)
 
 describe('the sidebar’s foot', () => {
-  it('opens a menu from the connection: the gateway, Routines and Settings', async () => {
+  it('opens a menu from the connection: the other gateways, Routines and Settings', async () => {
     const page = await openPage('/g/{gateway}')
     await openMenu(page, /^Gateway /)
-    expect(rows().map((row) => row?.replace(/[⌥⇧⌘⌃].*|Ctrl.*/, ''))).toEqual(['Gateways', 'Library', 'Connect Apps', expect.stringMatching(/^Routines/), 'Settings'])
+    expect(rows().map((row) => row?.replace(/[⌥⇧⌘⌃].*|Ctrl.*/, ''))).toEqual(['Home', 'Gateways', 'Library', 'Connect Apps', expect.stringMatching(/^Routines/), 'Settings'])
     await page.press('Gateways')
     expect(window.location.pathname).toContain('/settings/gateway')
+  })
+
+  it('switches to another gateway straight from the menu', async () => {
+    const page = await openPage('/g/{gateway}')
+    await openMenu(page, /^Gateway Work/)
+    const home = document.querySelector<HTMLElement>('[role=menuitem][aria-label="Switch to Home"]')
+    expect(home?.getAttribute('aria-description')).toBe('New notifications')
+    await act(async () => home!.click())
+    await page.settle()
+    expect(page.app.active?.id).toBe('demo-home')
+    expect(window.location.pathname).toContain('/g/demo-home')
+    await openMenu(page, /^Gateway Home/)
+    expect(rows()[0]).toBe('Work')
   })
 
   it('counts what needs you, and has a row’s message ready for you to send', async () => {

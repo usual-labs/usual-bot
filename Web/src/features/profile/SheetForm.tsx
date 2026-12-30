@@ -35,6 +35,8 @@ export function SheetForm({
   action,
   busy,
   extra,
+  leading,
+  accessory,
   wide = false,
   children
 }: {
@@ -49,6 +51,10 @@ export function SheetForm({
   busy?: string | null
   /** At the bottom left: a secondary action such as Remove. */
   extra?: ReactNode
+  /** Before the title: whose it is, as a picture. */
+  leading?: ReactNode
+  /** At the title's end: a switch for what the sheet is about. */
+  accessory?: ReactNode
   wide?: boolean
   children: ReactNode
 }) {
@@ -87,8 +93,10 @@ export function SheetForm({
                 <ChevronLeft aria-hidden="true" />
               </Button>
             )}
+            {leading}
             <DialogTitle className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{title}</DialogTitle>
             <DialogDescription className="sr-only">{description ?? title}</DialogDescription>
+            {accessory}
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
             <fieldset disabled={!!busy} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
