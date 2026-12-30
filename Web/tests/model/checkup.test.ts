@@ -160,6 +160,44 @@ describe('the checkup on a gateway', () => {
     expect(checkup.worthDoing.map((row) => row.kind)).toContain('hermesUpdate')
   })
 
+  it('asks no more Bots once the link drops', async () => {
+    let drop = () => {}
+    const { link, checkup } = await setUp(
+      {},
+      {
+        'plugins.manage': (params) => {
+          if (params.profile === 'default') return { plugins: [{ name: 'usual-bot', status: 'enabled' }] }
+          drop()
+          throw new Error('The connection to the gateway closed.')
+        },
+        'profiles.list': () => ({ profiles: [profile('default'), profile('forge'), profile('ops'), profile('scout')] })
+      }
+    )
+    await vi.waitFor(() => expect(checkup.pluginHealth?.mainEnabled).toBe(true))
+    await settle()
+    link.sent.length = 0
+    drop = () => link.set('reconnecting', null)
+    await checkup.refresh()
+    expect(link.sent.filter((call) => call.method === 'plugins.manage').map((call) => call.params.profile)).toEqual(['default', 'forge'])
+    // What was known before stays.
+    expect(checkup.pluginHealth?.mainEnabled).toBe(true)
+  })
+
+  it('waits until you’re back when the link comes up off screen', async () => {
+    const { model, link } = await setUp({}, { 'plugins.manage': () => ({ plugins: [] }) })
+    await settle()
+    const page = model as unknown as { pageChanged(visible: boolean, focused: boolean): void }
+    const asked = () => link.sent.filter((call) => call.method === 'plugins.manage').length
+    page.pageChanged(false, false)
+    link.set('reconnecting', null)
+    link.sent.length = 0
+    link.set('online', null)
+    await settle()
+    expect(asked()).toBe(0)
+    page.pageChanged(true, true)
+    await vi.waitFor(() => expect(asked()).toBeGreaterThan(0))
+  })
+
   it('fails an update Hermes refused to start, with its words', async () => {
     const { checkup } = await setUp({ 'POST /api/hermes/update': () => ({ ok: false, message: 'Managed elsewhere.' }) })
     checkup.startUpdate()

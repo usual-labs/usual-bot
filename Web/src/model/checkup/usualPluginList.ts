@@ -38,8 +38,9 @@ export interface PluginHealth {
 /**
  * Asks every Bot, one at a time, whether it has the plugin on, the main Bot first. `null` when that
  * one can't say: an older Hermes, which isn't asked about the rest. A later Bot that fails is left out.
+ * Stops once `isOn` says the link it asks on is gone.
  */
-export async function readPluginHealth(rpc: RPC, profiles: string[]): Promise<PluginHealth | null> {
+export async function readPluginHealth(rpc: RPC, profiles: string[], isOn: () => boolean = () => true): Promise<PluginHealth | null> {
   const health: PluginHealth = { missing: [], mainEnabled: false, pinned: null }
   for (const [index, profile] of profiles.entries()) {
     try {
@@ -53,7 +54,7 @@ export async function readPluginHealth(rpc: RPC, profiles: string[]): Promise<Pl
       }
       if (presence !== 'enabled') health.missing.push(profile)
     } catch {
-      if (index === 0) return null
+      if (index === 0 || !isOn()) return null
     }
   }
   return health

@@ -46,7 +46,8 @@ const otherVerbs: Record<string, string> = {
   text_to_speech: 'speak',
   fish_speak: 'speak',
   vision_analyze: 'look',
-  image_generate: 'image'
+  image_generate: 'image',
+  computer_use: 'computer'
 }
 
 /** A short verb for one step in the expanded list. */
@@ -91,6 +92,7 @@ const groupWords: Record<string, (count: number, file: string | null) => string>
   skill: (count) => (count > 1 ? `Used ${count} skills` : 'Used a skill'),
   helper: (count) => (count > 1 ? `Used helpers ${count} times` : 'Used helpers'),
   memory: () => 'Used its memory',
+  computer: () => 'Used its computer',
   other: (count) => (count > 1 ? `Used ${count} other tools` : 'Used another tool')
 }
 
@@ -101,7 +103,7 @@ function groupOf(tool: string): string {
   const kind = category(tool)
   if (kind !== 'other') return kind
   const word = otherVerbs[tool]
-  return word === 'helper' || word === 'memory' ? word : 'other'
+  return word === 'helper' || word === 'memory' || word === 'computer' ? word : 'other'
 }
 
 /** The file's name from what the step worked on, which is its path. */

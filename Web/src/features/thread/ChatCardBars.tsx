@@ -10,6 +10,7 @@ import { useShellNavigation } from '@/features/shell/navigation'
 import { useModel } from '@/model/observable'
 import { useApp } from '@/model/react'
 import { mediaHub } from '@/model/screen/mediaHub'
+import { labs } from '@/model/settings/labs'
 import { screenStill } from '@/model/screen/screenStill'
 import { ScreenStillPicture } from '@/features/screen/ComputerStill'
 import { CardButton } from '@/features/thread/cards/Card'
@@ -116,7 +117,8 @@ function ComputerAskCard({ gateway, contact, thread }: ComposerAccessoryProps) {
 registerAboveComposer({
   id: 'computerAsk',
   order: -10,
-  shows: ({ thread }) => thread.computerAsk !== null,
+  // With the screen in the chat (Settings › Labs), the ask is on its card there.
+  shows: ({ thread }) => thread.computerAsk !== null && !labs.liveScreen,
   watch: (props) => <ComputerReadiness {...props} />,
   render: (props) => <ComputerAskCard {...props} />
 })

@@ -29,6 +29,8 @@ export const page = {
   get hasNetwork(): boolean {
     return hasWindow ? navigator.onLine : true
   },
+  /** Which kind of network that is, where it's told: a browser only says when it has one. */
+  networkKind: null as string | null,
   /** How the page itself was reached, for whether what you type can be read on its way; `null` outside a browser. */
   get reached(): { isSecureContext: boolean; origin: string } | null {
     return hasWindow ? { isSecureContext: window.isSecureContext, origin: window.location.origin } : null

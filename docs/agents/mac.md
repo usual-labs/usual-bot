@@ -42,7 +42,8 @@ what a page can't do on a Mac. How to work in it: [Desktop/AGENTS.md](../../Desk
 - **Navigation:** windows show only the server's origin (`src/policy.ts`). Other `http`, `https` and
   `mailto` links go to the default browser; anything else is refused, `about:blank` included.
 - **Posts on X go through our server** (`Web/server/xPosts.ts`): the page loads nothing from other sites (its
-  CSP). A picture on any other site stays a link.
+  CSP). A picture on any other site stays a link. So does scoring a long reply (`Web/server/scoring.ts`),
+  whose key is sealed with the sign-ins: the page can save or remove it, and never reads it back.
 
 ### Sign-ins and files
 

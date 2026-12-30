@@ -28,6 +28,8 @@ import { LookedUpLinks } from '@/features/thread/LinkState'
 import { ReplyLink } from '@/features/thread/ReplyLink'
 import { trackedIn } from '@/features/thread/replyLinks'
 import { ReplyTable } from '@/features/thread/ReplyTable'
+import { useReplyShading } from '@/features/thread/replyShading'
+import { rehypeShades, type Shading } from '@/features/thread/shadeMarks'
 import { decodedPath, linkParts, safeLink } from '@/features/thread/textLinks'
 import { cn } from '@/lib/utils'
 import { type DetectedItem, detected, detectedParts, pathInCode } from '@/model/chat/detectedText'
@@ -120,8 +122,12 @@ const plainPlugins = Object.entries({
 }).map(([, step]) => step)
 
 /** Markdown alone, as a side answer or a reply's text shows it. */
-export const MessageMarkdown = memo(function MessageMarkdown({ text, className, items = noItems }: { text: string; className?: string; items?: readonly DetectedItem[] }) {
-  const rehypePlugins = useMemo(() => (items.length > 0 ? [...plainPlugins, [rehypeDetected, { items }] as [typeof rehypeDetected, { items: readonly DetectedItem[] }]] : plainPlugins), [items])
+export const MessageMarkdown = memo(function MessageMarkdown({ text, className, items = noItems, shading = null }: { text: string; className?: string; items?: readonly DetectedItem[]; shading?: Shading | null }) {
+  const rehypePlugins = useMemo(() => {
+    const steps = items.length > 0 ? [...plainPlugins, [rehypeDetected, { items }] as Step] : plainPlugins
+    // Last: what the other steps mark goes inside a shade whole.
+    return shading ? [...steps, [rehypeShades, shading] as Step] : steps
+  }, [items, shading])
   return (
     <DetectedItemsContext.Provider value={items}>
       <Streamdown mode="static" controls={false} plugins={{ math }} rehypePlugins={rehypePlugins} components={components} className={cn('message-markdown message-text text-ink', className)} parseIncompleteMarkdown={false}>
@@ -145,7 +151,7 @@ export interface WidgetPlace {
   author: string | null
 }
 
-type Drawn = { key: string } & ({ markdown: string } | { path: string; voice?: boolean } | { widget: WidgetDirective })
+type Drawn = { key: string } & ({ markdown: string; shading: Shading | null } | { path: string; voice?: boolean } | { widget: WidgetDirective })
 
 /**
  * A reply as its blocks: Markdown, then each file and widget where the reply put it, and the
@@ -156,11 +162,13 @@ export const MessageBody = memo(function MessageBody({ text, place, spokenTexts,
   // Not while it's still being written: the words change on every word that comes in.
   const items = detects ? detected(text, said) : noItems
   const lookups = useMemo(() => new Set(trackedIn(text).map((item) => trackedKey(item.link))), [text])
+  const shading = useReplyShading(text, detects && place ? place.item : null)
   const shown = new Set(blocks.flatMap((block) => (block.kind === 'media' ? [block.path] : [])))
   const drawn: Drawn[] = []
+  let piece = 0
   blocks.forEach((block, index) => {
     if (block.kind === 'markdown') {
-      drawn.push({ key: `m${index}`, markdown: block.text })
+      drawn.push({ key: `m${index}`, markdown: block.text, shading: shading?.pieces[piece++] ?? null })
       for (const path of namedFiles(block.text)) {
         if (shown.has(path)) continue
         shown.add(path)
@@ -173,7 +181,7 @@ export const MessageBody = memo(function MessageBody({ text, place, spokenTexts,
     // By its place and its first picture, so one more only changes the count.
     if (run.kind === 'pile') return <PicturePile key={`p${index}${run.parts[0].key}`} paths={run.parts.flatMap((part) => ('path' in part ? [part.path] : []))} />
     const { part } = run
-    if ('markdown' in part) return <MessageMarkdown key={part.key} text={part.markdown} items={items} />
+    if ('markdown' in part) return <MessageMarkdown key={part.key} text={part.markdown} items={items} shading={part.shading} className={shading ? cn(`fade-${shading.fade}`, shading.arrives && 'shades-arrive') : undefined} />
     if ('widget' in part) return <InlineWidget key={part.key} directive={part.widget} place={place} />
     return <MediaView key={part.key} path={part.path} voice={part.voice} transcript={spokenTexts?.[part.path]} />
   })

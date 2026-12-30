@@ -23,12 +23,14 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { panesOf } from '@/model/pane/panes'
 import { roomIdOf } from '@/model/rooms/room'
+import { useLabs } from '@/model/settings/labs'
 
 /** `paneWidth`: the side pane's, or `null` when it covers the chat. */
 export function ChatArea({ gateway, contactId, paneWidth = null }: { gateway: GatewayModel; contactId: string; paneWidth?: number | null }) {
   const shell = useShell()
   const route = useShellRoute()
   const navigation = useShellNavigation()
+  const { hasNameLine } = useLabs()
   const contact = gateway.contact(contactId)
   const panes = useModel(panesOf(gateway))
   /** Beside the chat, or over it. A phone's page and a chat's own window have no side pane. */
@@ -45,7 +47,7 @@ export function ChatArea({ gateway, contactId, paneWidth = null }: { gateway: Ga
 
   return (
     <div className="relative flex h-full min-w-0 flex-1 bg-pane">
-      <main aria-label={contact.name} inert={isCovered} className={cn('flex h-full min-w-0 flex-1 flex-col', !shell.isPhone && 'chat-under-header')}>
+      <main aria-label={contact.name} inert={isCovered} className={cn('flex h-full min-w-0 flex-1 flex-col', !shell.isPhone && 'chat-under-header', !shell.isPhone && !hasNameLine && 'chat-under-one-line')}>
         {shell.isPhone && header}
         <div className="relative min-h-0 flex-1">
           {roomId ? <RoomPane key={contact.id} gatewayId={gateway.id} roomId={roomId} header={over} /> : <ThreadPane key={contact.id} gatewayId={gateway.id} contactId={contact.id} header={over} />}

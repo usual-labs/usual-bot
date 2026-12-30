@@ -9,6 +9,7 @@ import type {
   SharedSettings,
   SignInProvider
 } from '@shared/api'
+import type { ScoringAnswers, ScoringKeys, ScoringRequest, ScoringService } from '@shared/scoring'
 import { ApiFailure } from '@/gateway/apiFailure'
 import { serverGone } from '@/lib/desktop'
 
@@ -56,6 +57,11 @@ export const api = {
   account: (id: string) => call<AccountInfo>(`/api/gateways/${id}/account`),
   /** A post on X, as X's own embeds read it (server/xPosts.ts). */
   xPost: (id: string) => call<unknown>(`/api/x/posts/${id}?lang=${encodeURIComponent(navigator.language.split('-')[0].toLowerCase())}`),
+  /** Which services have the person's key for scoring replies, and changing it (server/scoring.ts). */
+  scoringKeys: () => call<ScoringKeys>('/api/scoring'),
+  saveScoringKey: (service: ScoringService, key: string) => call<ScoringKeys>(`/api/scoring/${service}/key`, { method: 'PUT', ...json({ key }) }),
+  removeScoringKey: (service: ScoringService) => call<ScoringKeys>(`/api/scoring/${service}/key`, { method: 'DELETE' }),
+  score: (service: ScoringService, request: ScoringRequest) => call<{ answers: ScoringAnswers }>(`/api/scoring/${service}`, { method: 'POST', ...json(request) }),
   /** Adds a Hermes Cloud machine that gateway `homeId` lists, signed in with a pass from it. */
   addCloudMachine: (homeId: string, request: AddCloudMachineRequest) =>
     call<GatewaySummary>(`/api/gateways/${homeId}/cloud-machines`, { method: 'POST', ...json(request) })

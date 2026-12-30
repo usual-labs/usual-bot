@@ -95,7 +95,10 @@ export class GatewayCheckup extends Observable {
     this.config = new ConfigProblems(() => (model.onlineLink ? model.http : null))
     this.plugins.subscribe(() => this.changed())
     this.config.subscribe(() => this.changed())
-    model.plugin.subscribe(() => this.changed())
+    model.plugin.subscribe(() => {
+      this.changed()
+      this.linkChanged()
+    })
     if (this.isDemo) this.showDemo()
     // Each time the link comes up: Settings' mark, and the version an update changed.
     model.subscribe(() => this.linkChanged())
@@ -147,7 +150,10 @@ export class GatewayCheckup extends Observable {
     this.hasChecked = true
     this.changed()
     // Every reconnect, so a fix or a restart reads again. Not the hourly slow part.
+    const connection = this.model.connection
     await this.refreshPluginHealth()
+    // The link that comes next reads it all: asking for more on this one only fails, and uses up the hour.
+    if (this.model.connection !== connection) return
     this.refreshSlowParts()
   }
 
@@ -156,8 +162,11 @@ export class GatewayCheckup extends Observable {
     const link = this.model.onlineLink
     if (this.isDemo || !link) return
     const connection = this.model.connection
-    const health = await readPluginHealth(link, await this.checkupProfiles())
-    if (this.model.connection !== connection) return
+    const isOn = () => this.model.connection === connection
+    const profiles = await this.checkupProfiles()
+    if (!isOn()) return
+    const health = await readPluginHealth(link, profiles, isOn)
+    if (!isOn()) return
     this.pluginHealth = health
     this.pluginReadAt = Date.now()
     this.changed()
@@ -400,9 +409,14 @@ export class GatewayCheckup extends Observable {
 
   // MARK: - Internals
 
+  /**
+   * Off screen it waits until you're back: an iPhone woken for half a minute has the chats to read, and this
+   * asks every Bot. A plugin to update doesn't wait, as that happens by itself (`keepPlugin.ts`).
+   */
   private linkChanged() {
     const connection = this.model.connection
     if (this.isDemo || !this.model.onlineLink || connection === this.seenConnection) return
+    if (!this.model.isPageVisible && !this.model.plugin.needsUpdate) return
     this.seenConnection = connection
     void this.refresh()
   }

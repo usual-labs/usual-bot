@@ -13,6 +13,7 @@ import type { RPC } from '@/gateway/rpc'
 import { page } from '@/lib/page'
 import type { RejoinPoint } from '@/model/chat/botChat'
 import { Observable } from '@/model/observable'
+import { ReplySizes } from '@/model/watch/replySizes'
 
 /**
  * Hermes's own TypeScript client (vendored), announcing itself as Usual Bot, the same on the Mac and the
@@ -45,8 +46,8 @@ export interface Link extends RPC {
   start(): void
   stop(): void
   reconnect(): void
-  /** Makes sure the link works now: one that's down tries at once, one that's up is probed. Absent on fakes. */
-  check?(): void
+  /** Makes sure the link works now: one that's down tries at once, one that's up is probed, `quickly` when there's little time. Absent on fakes. */
+  check?(quickly?: boolean): void
   /** Whether the gateway answers on this link now. Every event it sent before comes first. Absent on fakes. */
   probe?(): Promise<boolean>
   subscribe(listener: () => void): () => void
@@ -85,8 +86,12 @@ export interface LinkOptions {
  */
 const heartbeatIntervalMs = 5_000
 const heartbeatDeadlineMs = 15_000
-/** A probe after the network moved keeps 4 s: the old route's socket is the likely dead one. */
-const probeTimeoutMs = 4_000
+/**
+ * A probe after the network moved keeps 4 s: the old route's socket is the likely dead one. So does an
+ * answer sent from a notification, which iOS gives seconds, and which is safe to send twice. Any other
+ * probe (back in the app, woken by a push) waits as long as the heartbeat: a slow gateway isn't a dead one.
+ */
+const quickProbeMs = 4_000
 /** How long a connection waits for its ready frame, then for its `client.hello`, as Hermes's own client does (`REPLAY_REQUEST_TIMEOUT_MS`). */
 const helloWaitMs = 10_000
 
@@ -109,10 +114,13 @@ export class GatewayLink extends Observable implements Link {
   offlineSince: number | null = Date.now()
   /** The browser says it has a network (`navigator.onLine`). */
   hasNetwork = page.hasNetwork
+  /** What it was on when last told, to know a move from the same network told again. */
+  private networkKind = page.networkKind
   private attempt = 0
   private openedAt: number | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
-  private probing: Promise<boolean> | null = null
+  private probing: { answer: Promise<boolean>; by: number } | null = null
+  private readonly sizes = new ReplySizes()
   private stopped = true
   private stopWatching: Array<() => void> = []
   lastClose: { code: number; reason: string } | null = null
@@ -124,6 +132,8 @@ export class GatewayLink extends Observable implements Link {
   private handshake: { token: number; timer: ReturnType<typeof setTimeout> | null } | null = null
   private handshakes = 0
   private readonly helloWindows = new HelloWindows()
+  /** The ID the client gave its last call. */
+  private requestId: string | null = null
 
   /** `gateway` names the gateway in the words a failure shows. */
   constructor(
@@ -136,7 +146,7 @@ export class GatewayLink extends Observable implements Link {
       // Chats catch up themselves (`BotChat.catchUp`), from the place each one left off; the
       // client's own replay would hand them the same frames again.
       replay: false,
-      requestIdPrefix: 'w',
+      createRequestId: (next) => (this.requestId = `w${next}`),
       heartbeatIntervalMs,
       heartbeatDeadlineMs,
       closedErrorMessage: errorWords.disconnected,
@@ -146,10 +156,11 @@ export class GatewayLink extends Observable implements Link {
       socketFactory: (url) => {
         const socket = options.socketFactory ? options.socketFactory(url) : new WebSocket(url)
         socket.addEventListener('close', (event) => this.noteClose(event.code, event.reason))
+        socket.addEventListener('message', (event) => this.sizes.arrived(event.data))
         return socket
       }
     })
-    this.channel = new CanonicalChannel((method, params, timeoutMs) => this.client.request(method, params, timeoutMs))
+    this.channel = new CanonicalChannel((method, params, timeoutMs) => this.send(method, params, timeoutMs))
     this.client.onState((state) => this.onState(state))
     this.client.onEvent((event) => this.inbound(event))
     // Every request is taken here: one the client finds no taker for it answers "can't" (-32601),
@@ -161,10 +172,19 @@ export class GatewayLink extends Observable implements Link {
     })
   }
 
+  /** A call as it goes out, noted for the log's sizes: the client makes its ID before it returns. */
+  private send(method: string, params: Record<string, unknown> | undefined, timeoutMs: number | undefined): Promise<unknown> {
+    this.requestId = null
+    const answer = this.client.request(method, params, timeoutMs)
+    if (this.requestId !== null) this.sizes.asked(this.requestId, method)
+    return answer
+  }
+
   start() {
     if (!this.stopped) return
     this.stopped = false
     this.hasNetwork = page.hasNetwork
+    this.networkKind = page.networkKind
     this.stopWatching = [page.onNetwork(this.networkChanged), page.onVisibility(this.onVisibility)]
     this.set('connecting', null)
     void this.open()
@@ -278,19 +298,22 @@ export class GatewayLink extends Observable implements Link {
     } else void this.open()
   }
 
-  /**
-   * The socket may have gone with the old network, and would take the heartbeat's 15 s to say so:
-   * a ping that hears nothing in 4 s reconnects now.
-   */
-  probe(): Promise<boolean> {
-    this.probing ??= this.ping().finally(() => (this.probing = null))
-    return this.probing
+  /** A ping that hears nothing in `waitMs` reconnects. One under way is shared, unless this one is to know sooner. */
+  probe(waitMs = heartbeatDeadlineMs): Promise<boolean> {
+    const by = Date.now() + waitMs
+    if (this.probing && this.probing.by <= by) return this.probing.answer
+    const probing = { by, answer: this.ping(waitMs) }
+    this.probing = probing
+    void probing.answer.finally(() => {
+      if (this.probing === probing) this.probing = null
+    })
+    return probing.answer
   }
 
-  private async ping(): Promise<boolean> {
+  private async ping(waitMs: number): Promise<boolean> {
     if (!this.isOnline) return false
     try {
-      await this.client.request('gateway.ping', {}, probeTimeoutMs)
+      await this.client.request('gateway.ping', {}, waitMs)
       return true
     } catch {
       if (this.isOnline) this.reconnect()
@@ -314,6 +337,7 @@ export class GatewayLink extends Observable implements Link {
       this.channel.reset()
       this.heldRequests.clear()
       this.helloWindows.clear()
+      this.sizes.reset()
       this.endHandshake()
     }
     if (this.stopped) return
@@ -407,13 +431,19 @@ export class GatewayLink extends Observable implements Link {
 
   /**
    * The browser's network: back, or gone. Back reconnects at once rather than at the next backoff;
-   * while online, a change probes the socket, which may have died with the old route.
+   * while online, a move probes the socket, which may have died with the old route. iOS tells the same
+   * network again and again (363 of 387 times in one iPhone's log, 30 December 2026): that says
+   * nothing about a socket that's up, but one that's down still tries at once, as a VPN may be on now.
    */
   private networkChanged = () => {
     const had = this.hasNetwork
+    const kind = this.networkKind
     this.hasNetwork = page.hasNetwork
+    this.networkKind = page.networkKind
     if (had !== this.hasNetwork) this.changed()
-    if (this.hasNetwork) this.check()
+    if (!this.hasNetwork) return
+    if (!this.isOnline) this.check()
+    else if (!had || kind !== this.networkKind) void this.probe(quickProbeMs)
   }
 
   /** Back in the tab. */
@@ -421,10 +451,10 @@ export class GatewayLink extends Observable implements Link {
     if (page.isVisible) this.check()
   }
 
-  check() {
+  check(quickly = false) {
     // A socket still opening (`waitsForHello`) is left to finish: its wait is bounded.
     if (this.stopped || this.status === 'signedOut' || this.handshake) return
-    if (this.isOnline) void this.probe()
+    if (this.isOnline) void this.probe(quickly ? quickProbeMs : heartbeatDeadlineMs)
     else this.reconnect()
   }
 

@@ -31,11 +31,11 @@ Confirm a call against a real gateway before building on it.
   - An approval says what it does, from Hermes's label (`approvalWords.ts`), and keeps the command
     behind Show Command: the person answering may not read code. A label no rule knows
     shows as written, so a new Hermes rule is never hidden, only less plain.
-  - What a Bot left running: the line under the chat's name says "Running in background" with the
+  - What a Bot left running: the end of the chat says "Running in background" with the
     time, and a Running section comes first on the Bot's profile, with each command and helper, what it
     wrote last and its own Stop (`runningWork.ts`). The Mac has no bar for them (the developer's
     call, December 2026: it took room for something you rarely act on). The iPhone does, with a
-    single Stop.
+    single Stop, when Labs has the status under the name.
   - The terminal is a switch in the Mac's Settings › General, off at first. It was part of Advanced,
     so it's on for whoever had picked that (`chatPreferences.ts` reads the old `advancedView`).
 - Only a message that starts with a command runs it; a `/skill` later in the text is sent as
@@ -881,26 +881,63 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
   good" (December 2026). So no text the model, a tool or the gateway wrote reaches it: not the
   reasoning, not Hermes's wait line (in the provider's or the error's words), not a tool's kind, not
   the mood. "Waiting on you" isn't there either: a card waiting is the sidebar's Needs You.
-  - The line under a Bot's name is always there (Online at rest), so the name doesn't move, and its
+  - The line under a Bot's name, where Labs has it, is always there (Online at rest), so the name doesn't move, and its
     words start after one fixed slot (a still dot for Online and Typing, a pulsing one for Working, the
     spinner while reconnecting, nothing for No network), so they don't move sideways either (the
     owner's call, December 2026). A room at rest says how many Bots it has on the Mac, nothing on
     iPhone.
-  - A chat's transcript has no working row, unless Labs puts one there (below): before a reply's first
-    words it ends on your message.
-    Rooms keep their "X is replying…" rows, which never read the reasoning, and the ⌥Space panel its
+  - A Bot's chat ends with a row that says it too (below). Rooms keep their "X is replying…" rows, which never read the reasoning, and the ⌥Space panel its
     own.
-  - **Settings › Labs tries two other places** (`labs.ts`, `chatStatus.ts`), as the owner found the line
-    too subtle and couldn't pick between them (December 2026): a capsule floating above the message box, or
-    a last row in the chat. Under the name stays the default. Once one is chosen, remove the others and
-    this page's menu.
-    - Both say one state at a time: the link, what waits on you, the reply, making room, the goal, then
+  - **The status is a last row in the chat** (`labs.ts`, `chatStatus.ts`), as the owner found the line under
+    the name too subtle, and chose the row as the default on 30 December 2026. **Settings › Labs** keeps the
+    line alone, which was the default before, and a capsule floating above the message box. The old default
+    was never written down on a device, so whoever had it gets the row.
+    - The row and the capsule say one state at a time: the link, what waits on you, the reply, making room, the goal, then
       background work. `/bg` tasks aren't in it, as their bar names them.
     - Neither moves anything: the capsule floats, and the row keeps its height at rest.
-    - The capsule takes the line's place under the name, and a going goal's bar, which a press on its
-      words opens. The row leaves both.
-    - With either, iPhone has no bar for what a Bot left running: **Show** opens the Bot's page, which has
-      its Stop. Rooms, the ⌥Space panel and notifications are as before.
+    - **With either, the Mac's header is one line** (the owner's call, December 2026): the picture and the name,
+      36 px tall, on the middle of the traffic lights. A room's too, so the header is one size. iPhone's
+      keeps its 44 px, to be easy to touch, and a room there its line. The capsule also
+      takes the place of a going goal's bar, which a press on its words opens. The row leaves the bar.
+    - With the row or the capsule, iPhone has no bar for what a Bot left running: **Show** opens the Bot's page, which has
+      its Stop. A room's messages, the ⌥Space panel and notifications are as before.
+
+## Reply shading (Labs)
+
+The owner's idea (December 2026): have a decision model weigh a long reply's sentences, and show what matters
+in ink and the rest in lighter greys. `Web/src/model/chat/shades/` has the rules, `shadeMarks.ts` draws them.
+
+- **It sends replies outside the gateway, so it's off until turned on,** and Settings says where they go
+  before that. The person brings their own key, for Vercel AI Gateway or OpenRouter. Both are asked for
+  endpoints that keep nothing.
+- **Both services run the same model** (TypeSafe's Jev 1.16) with the same questions and answers, so there's one
+  way to ask and two addresses (`Web/server/scoring.ts`). The version is pinned: the weights were fitted to it.
+- **The sentences compete, then each is asked about.** Two questions have every sentence as an option ("which
+  one should they read?", "which needs them?"), and three yes-or-no ones go with each sentence. The two found
+  the lines that matter far better than any yes or no. Asked in one go: about 0.3 s and a hundredth of a cent.
+- **Lists, paragraphs and titles are weighed as groups.** Sentence by sentence, titles stood out over grey items
+  and paragraphs looked torn. So a title goes with its items, a short list's items go together, and a
+  paragraph steps back whole or not at all.
+- **Two, three or four shades, and three strengths of fade,** as how much to fade is a matter of taste. Every
+  reply is kept at four levels and fewer are merged from them (`fewerLevels`), so a choice asks the service nothing. The
+  fourth is for paragraphs whose best line nearly stood out: they hold 14 of the 25 lines the reader marked
+  and `key` missed. The settings show an example, as no chat is in sight there.
+- **Colour only, once the reply is written.** Nothing moves or waits for it, and a reply that can't be scored shows
+  as it always did. The paragraph under the pointer is back in ink, as the lightest grey is too light to
+  read comfortably (about 2.4 to 1 at Medium, 1.7 at Strong). Increase Contrast darkens them all, whatever the fade.
+- **A key is tried with a real question before it's kept.** Asking a service about the key isn't enough: a good one
+  can belong to an account without credit, or one that may not ask for nothing to be kept. Vercel allows that
+  only on a paid plan or with bought credit, and answers 403 otherwise.
+- **What fails is asked again.** After 2, 10 and then every 60 seconds when a service is busy, down or can't be reached,
+  and every 10 minutes when only the person can fix it, such as credit. A key that works again starts
+  over at once. A reply the service won't take, or that failed five times by itself, is left until then.
+- **A reply is shaded whole or not at all.** The marks are matched to the drawn words by letters and digits. A
+  reply with maths can't be matched, and stays plain.
+- **Not on iPhone yet:** its Markdown view can't colour a sentence by itself. Not in the ⌥Space panel, the
+  Inbox or what Bots say to each other either, where little is long or none of it is to you.
+- **How good it is isn't settled.** On 26 replies from the demo it found 76% of the lines a careful reader marked,
+  and 72% of what it marked was right. That reader was another model, not a person. Long reports with several
+  findings are its weak spot. OpenRouter was built from its documentation and never tried with a key.
 
 ## Reply times
 
@@ -1964,6 +2001,21 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   notification is raised as "needs you", so a chat set to notify only when it needs you still tells you, and a
   snoozed one comes back. Push can't follow from the app: the gateway pushes the reply as a message, which
   that level holds back, so with push on the app posts this one alert itself.
+- **Settings › Labs tries the screen in the chat itself** (`liveScreen.ts`, December 2026, off by default), as
+  going to watch the computer is a detour. While a reply uses `computer_use` or a `browser*` tool, the chat ends
+  with a picture of it; after a reply that asks for you, the same card says Action needed, in place of the card
+  over the message box. If it stays, remove that card and the switch.
+  - The card stays from the first use to the reply's end, at one size: coming and going with each tool would
+    move the chat. The reply takes its place, and the line with how long it took, which only replies over 30 s get, says it used its computer.
+  - Which picture: `browser*` is the plugin's feed for a Bot with your real profile, as Hermes tries that first,
+    else the computer, where Hermes opens its own browser. A Bot with a cloud browser and a computer that's on
+    shows the computer, though the page isn't there: nothing the app gets says which browser was used.
+  - One still every 2 s, not the live stream. The browser's feed comes as fast as the page changes, at Data
+    Saver, and is drawn every 2 s: slowing the feed itself needs the plugin. It has its own connection
+    (`MediaHub.glimpse`), as the full view closes the shared one when you leave it.
+  - Take Over takes control as the screen opens on iPhone. The Mac's button is Open Screen: that's a side pane tab
+    which opens again with the app, and a restart mustn't take control.
+  - Nothing of the picture is kept in the chat or its offline copy: it can show anything.
 
 ## A Bot's terminal
 
@@ -2149,9 +2201,14 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   (`Web/src/gateway/link.ts`). The ping isn't answered apart from the work: the gateway takes a socket's frames
   in order and its replies share one send lock, so a ping waits behind a big reply. On a busy gateway (29
   November 2026) pings took up to 11 s and 3% passed 4 s; a 4 s limit closed healthy sockets, and each reconnect
-  resent everything. A probe after the network moved keeps 4 s: the old route's socket is the likely dead one.
+  resent everything. So coming back to the app, or a push waking it, waits the same 15 s: with 4 s, an iPhone
+  dropped a slow but healthy link six times in four minutes (30 December 2026). The cost: a link that died
+  silently while the app slept takes up to 15 s to be found. Two probes keep 4 s: after the network moved, as
+  the old route's socket is the likely dead one, and for what's sent from outside the app (a notification's
+  answer), which iOS gives about 20 s.
 - **The device's network starts things.** A network back or a move to another one reconnects at once; a move while
-  online probes the socket, which may have died with the old route. Backoff is jittered, so many devices don't
+  online probes the socket, which may have died with the old route. iOS often tells the same network again, which
+  a link that's up ignores (`networkKind` in `Web/src/lib/page.ts`). Backoff is jittered, so many devices don't
   retry in step.
 - **The roster is read every 30 s,** and every 5 s while a room is on screen or at work where the gateway doesn't
   push `groups.changed`: those rooms learn of new messages only from it. `sessions.changed`, a `groups.changed`

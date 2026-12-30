@@ -9,8 +9,9 @@ import { profileOf, type Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { panesOf } from '@/model/pane/panes'
 import { typedUnencrypted } from '@/model/gateway/unencrypted'
-import { BotBrowser } from '@/model/screen/botBrowser'
+import { BotBrowser, type BotBrowserOptions } from '@/model/screen/botBrowser'
 import { BotScreen } from '@/model/screen/botScreen'
+import { liveScreenMs } from '@/model/screen/liveScreen'
 import { openBrowserSocket, type SocketFactory } from '@/model/screen/socket'
 import { BotTerminal } from '@/model/terminal/botTerminal'
 
@@ -29,6 +30,7 @@ export class MediaHub {
   private terminals = new Map<string, Map<string, BotTerminal>>()
   private screens = new Map<string, BotScreen>()
   private browsers = new Map<string, BotBrowser>()
+  private glimpses = new Map<string, BotBrowser>()
   private unsubscribe: Array<() => void> = []
   private readonly makeSocket: SocketFactory
 
@@ -77,7 +79,17 @@ export class MediaHub {
   /** `contact`'s browser. Call `refresh()` to learn whether it has one to watch. */
   browser(gateway: GatewayModel, contact: Contact): BotBrowser {
     this.follow(gateway)
-    return this.made(this.browsers, contact, () => new BotBrowser(profileOf(contact), { gatewayId: gateway.id, http: () => (gateway.onlineLink ? gateway.http : null), makeSocket: this.makeSocket, makeImage: this.options.makeImage, isDemo: gateway.isDemo, demoLacks: lacksInDemo(contact) }))
+    return this.made(this.browsers, contact, () => this.makeBrowser(gateway, contact))
+  }
+
+  /** `contact`'s browser as the small picture in its chat: a feed of its own, so opening and closing the full view leaves it be. */
+  glimpse(gateway: GatewayModel, contact: Contact): BotBrowser {
+    this.follow(gateway)
+    return this.made(this.glimpses, contact, () => this.makeBrowser(gateway, contact, { picture: () => ({ quality: 'dataSaver', density: 1 }), everyMs: liveScreenMs }))
+  }
+
+  private makeBrowser(gateway: GatewayModel, contact: Contact, more: Partial<BotBrowserOptions> = {}): BotBrowser {
+    return new BotBrowser(profileOf(contact), { gatewayId: gateway.id, http: () => (gateway.onlineLink ? gateway.http : null), makeSocket: this.makeSocket, makeImage: this.options.makeImage, isDemo: gateway.isDemo, demoLacks: lacksInDemo(contact), ...more })
   }
 
   private made<T>(map: Map<string, T>, contact: Contact, make: () => T): T {
@@ -112,9 +124,11 @@ export class MediaHub {
     for (const shell of this.terminals.get(contactId)?.values() ?? []) shell.stop()
     this.screens.get(contactId)?.disconnect()
     this.browsers.get(contactId)?.disconnect()
+    this.glimpses.get(contactId)?.disconnect()
     this.terminals.delete(contactId)
     this.screens.delete(contactId)
     this.browsers.delete(contactId)
+    this.glimpses.delete(contactId)
   }
 
   private closeAll() {
@@ -122,10 +136,11 @@ export class MediaHub {
     this.unsubscribe = []
     for (const shells of this.terminals.values()) for (const shell of shells.values()) shell.stop()
     for (const screen of this.screens.values()) screen.disconnect()
-    for (const browser of this.browsers.values()) browser.disconnect()
+    for (const browser of [...this.browsers.values(), ...this.glimpses.values()]) browser.disconnect()
     this.terminals.clear()
     this.screens.clear()
     this.browsers.clear()
+    this.glimpses.clear()
   }
 }
 

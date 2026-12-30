@@ -27,9 +27,11 @@ AppState.addEventListener('change', (state) => {
 })
 
 let hasNetwork = true
+let networkKind: string | null = null
 const heard = (state: Network.NetworkState) => {
   hasNetwork = state.isConnected !== false
-  // Also when it only moved, from Wi-Fi to mobile: a socket on the old one is likely dead.
+  networkKind = state.type ?? null
+  // Also when it only moved, from Wi-Fi to mobile, and when iOS tells the same one again: the link knows which (`networkKind`).
   tell(network)
 }
 Network.getNetworkStateAsync().then(heard, () => undefined)
@@ -44,6 +46,10 @@ export const page = {
   },
   get hasNetwork() {
     return hasNetwork
+  },
+  /** Wi-Fi, mobile… A VPN that takes everything hides which: then a move isn't told apart, and the heartbeat finds a dead socket. */
+  get networkKind() {
+    return networkKind
   },
   /** No page to reach: the phone dials the gateway itself. */
   reached: null as { isSecureContext: boolean; origin: string } | null,

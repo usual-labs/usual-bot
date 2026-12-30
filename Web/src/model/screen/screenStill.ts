@@ -23,7 +23,8 @@ export class ScreenStill extends Observable {
    * its screen, so a gateway can have one without the other.
    */
   offersStill: boolean | null = null
-  private viewers = 0
+  /** How often each view in sight wants a new one, in ms. */
+  private wants: number[] = []
   private timer: ReturnType<typeof setTimeout> | null = null
   private unwatch: (() => void) | null = null
 
@@ -97,11 +98,13 @@ export class ScreenStill extends Observable {
 
   /**
    * A still came into sight (`true`) or went (`false`). While any is in sight, one loop keeps them
-   * all fresh, so two views of it don't each ask.
+   * all fresh, as often as the one that wants it most (`everyMs`), so two views of it don't each ask.
    */
-  shown(shown: boolean) {
-    this.viewers = Math.max(0, this.viewers + (shown ? 1 : -1))
-    if (this.viewers === 0) {
+  shown(shown: boolean, everyMs = this.intervalMs) {
+    const before = this.everyMs
+    if (shown) this.wants.push(everyMs)
+    else if (this.wants.includes(everyMs)) this.wants.splice(this.wants.indexOf(everyMs), 1)
+    if (this.wants.length === 0) {
       if (this.timer) clearTimeout(this.timer)
       this.timer = null
       this.unwatch?.()
@@ -110,16 +113,24 @@ export class ScreenStill extends Observable {
       // The screen's own changes (on, off, who has control) change the note over the picture.
       this.unwatch = this.screen.subscribe(() => this.changed())
       void this.keepFresh()
+    } else if (this.timer && this.everyMs < before) {
+      clearTimeout(this.timer)
+      this.timer = null
+      void this.keepFresh()
     }
+  }
+
+  private get everyMs(): number {
+    return Math.min(...this.wants)
   }
 
   /** Nobody looks, or the gateway has no stills: nothing to keep fresh. */
   private get stopped(): boolean {
-    return this.viewers === 0 || this.offersStill === false
+    return this.wants.length === 0 || this.offersStill === false
   }
 
   /**
-   * Keeps the still fresh: now, then every 15 seconds while the screen is on. A screen that's off
+   * Keeps the still fresh: now, then every `everyMs` while the screen is on. A screen that's off
    * answers with no picture, which still says the gateway has stills. Nothing is asked while the
    * page is out of sight.
    */
@@ -134,7 +145,7 @@ export class ScreenStill extends Observable {
     this.timer = setTimeout(() => {
       this.timer = null
       void this.keepFresh()
-    }, this.intervalMs)
+    }, this.everyMs)
   }
 }
 

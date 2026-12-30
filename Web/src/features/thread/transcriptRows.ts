@@ -7,6 +7,7 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { widgetOpening } from '@/model/chat/widgetDirective'
 import { audioPaths, messageBlocks } from '@/features/thread/markdownBlocks'
 import { fileKind } from '@/features/files/fileKind'
+import type { BotMachine } from '@/model/screen/setUpAsk'
 
 /** A part of the transcript: an item, an exchange with another Bot folded into one line, what's live, or the cards waiting on you. */
 export type Row =
@@ -16,8 +17,10 @@ export type Row =
   | { kind: 'cards'; id: -2 }
   /** What you wrote while the chat couldn't reach the gateway (`OutboxBubbles`): last, as it goes last. */
   | { kind: 'outbox'; id: -3 }
-  /** What the Bot is doing, after everything else, when Settings › Labs has it there. */
+  /** What the Bot is doing, after everything else, unless Settings › Labs has it elsewhere. */
   | { kind: 'status'; id: -4 }
+  /** The Bot's computer or browser, after what's been said, when Settings › Labs shows it. */
+  | { kind: 'screen'; id: -5; machine: BotMachine }
 
 /** The items a row covers, `[start, end)`; `null` for live and cards. */
 function rangeOf(row: Row): [number, number] | null {

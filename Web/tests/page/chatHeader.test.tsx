@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import './browser'
 import { act } from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setUpMessage } from '@/model/screen/setUpAsk'
+import { labs } from '@/model/settings/labs'
 import { nameOf, openPage, type Page, tabs } from './openPage'
 
 const name = () => document.querySelector<HTMLElement>('main:last-of-type header [data-slot=chat-name]')!
@@ -20,6 +21,19 @@ async function hold(page: Page, ms: number) {
 const menuItems = () => [...document.querySelectorAll('[role=menuitem]')].map(nameOf)
 
 describe('the name over a chat', () => {
+  for (const [where, path] of [['a Bot’s chat', 'c/ops'], ['a room', 'r/launch']] as const) {
+    it(`is one line over ${where}`, async () => {
+      await openPage(`/g/{gateway}/${path}`)
+      expect(name().querySelector('[data-mark]')).toBeNull()
+      expect(document.querySelector('.chat-under-one-line')).not.toBeNull()
+    })
+  }
+})
+
+describe('the name over a chat, with its line', () => {
+  beforeEach(() => labs.setStatusPlace('name'))
+  afterEach(() => act(() => labs.setStatusPlace('row')))
+
   it('says a Bot at rest is online', async () => {
     await openPage('/g/{gateway}/c/scribe')
     expect(line()).toBe('Online')

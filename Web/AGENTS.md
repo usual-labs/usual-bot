@@ -34,7 +34,7 @@ together is in [docs/agents/mac.md](../docs/agents/mac.md), how a gateway is tal
 - **On the gateway:** a Bot's section and pin (`BotMetaWrite`), and each chat's notification level and mute (the
   plugin's `settings["alerts"]`), so every device agrees.
 - **With the sign-ins, on this device:** the sections and their order, pinned chats' order, a room's section and
-  pin (`/api/gateways/:id/shared`).
+  pin (`/api/gateways/:id/shared`), and the person's keys for scoring replies (`server/scoring.ts`).
 - **On this device** (`src/lib/storage.ts`, and the offline copy in `src/model/offline/`): drafts, the last chat,
   snoozes, looks and choices. `GatewayStore.wipe` deletes a gateway's when it's signed out: a new key that belongs
   to a gateway registers with `GatewayStore.onWipe`.

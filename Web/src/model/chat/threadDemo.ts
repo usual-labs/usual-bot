@@ -18,6 +18,7 @@ import { isVoiceNote } from '@/model/chat/voiceNote'
 import type { EarlierPages } from '@/model/chat/threadEarlier'
 import type { ThreadState } from '@/model/chat/threadState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
+import { computerDoneText } from '@/model/chat/threadComputer'
 import { type BotMachine, guideURL } from '@/model/screen/setUpAsk'
 
 type Step = [pause: number, type: string, payload: Record<string, unknown>]
@@ -105,6 +106,16 @@ const setUpScript = (machine: BotMachine): Step[] => [
   [0.3, 'message.complete', {}]
 ]
 
+/** After you did the step on its computer: it carries on there, long enough to see its screen in the chat. */
+const carryOnScript: Step[] = [
+  [0.6, 'tool.start', { tool_id: 'demo-look', name: 'computer_use', context: 'take a screenshot' }],
+  [2.5, 'tool.complete', { tool_id: 'demo-look' }],
+  [0.3, 'tool.start', { tool_id: 'demo-order', name: 'computer_use', context: 'click “Place order”' }],
+  [4.0, 'tool.complete', { tool_id: 'demo-order' }],
+  [1.0, 'message.delta', { text: 'You’re signed in, and the order is placed. It comes on Saturday between 9:00 and 10:00.' }],
+  [0.3, 'message.complete', {}]
+]
+
 export class ThreadDemo {
   /** The demo: a chat already open and showing `state`, which answers what you send with a scripted reply. */
   showDemoChat(this: ChatThread, state: ThreadState) {
@@ -144,6 +155,7 @@ export class ThreadDemo {
   playDemoReply(this: ChatThread) {
     const asked = this.state.items.findLast((item) => item.content.kind === 'user')?.content
     const machine = asked?.kind === 'user' ? (['computer', 'browser'] as const).find((one) => asked.text.includes(guideURL(one))) : undefined
+    if (asked?.kind === 'user' && asked.text === computerDoneText) return this.playDemoScript(carryOnScript)
     this.playDemoScript(machine ? setUpScript(machine) : replyScript)
   }
 

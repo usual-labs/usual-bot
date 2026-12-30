@@ -20,7 +20,7 @@ import { WorkBar } from './Work'
 
 /** `showsGoal`: you opened the goal from the status capsule, which holds it otherwise. */
 export function useChatBars(gateway: GatewayModel, contact: Contact, thread: ChatThread, showsGoal: boolean): ComposerBar[] {
-  const { statusPlace } = useLabs()
+  const { statusPlace, liveScreen } = useLabs()
   const isUnreachable = useUnreachable(gateway.linkState)
   const limit = thread.planLimitWarning
   const showsLimit = usePlanLimitShown(limit)
@@ -30,7 +30,8 @@ export function useChatBars(gateway: GatewayModel, contact: Contact, thread: Cha
   const bars: ComposerBar[] = []
   const add = (kind: string, node: ComposerBar['node']) => bars.push({ key: kind, kind, node })
 
-  if (thread.computerAsk) add('computerAsk', <ComputerAsk gateway={gateway} contact={contact} thread={thread} />)
+  // With the screen in the chat, the ask is on its card there (`LiveScreen`).
+  if (thread.computerAsk && !liveScreen) add('computerAsk', <ComputerAsk gateway={gateway} contact={contact} thread={thread} />)
   if (isUnreachable) add('connection', <ConnectionBar gateway={gateway} subject={`${name}’s chat`} asOf={thread.detachedAt} />)
   if (showsLimit && limit) add('planLimit', <PlanLimitBar warning={limit} words={chatWarningText(limit, name)} switchModel={thread.model && thread.modelSwitchUnavailable === null ? () => openModels(gateway, contact.id, thread) : undefined} />)
   const isInCapsule = statusPlace === 'capsule' && isGoalGoing(goalPhase)

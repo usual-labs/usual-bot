@@ -3,6 +3,7 @@ import { api, ApiFailure } from '@/api'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { createDemoApp } from '@/demo'
+import { shadeDemo } from '@/demo/shades'
 import { ConnectView } from '@/features/connect/ConnectView'
 import { SetupScanButton } from '@/features/connect/SetupScan'
 import { PageStartHosts } from '@/features/connect/StartHosts'
@@ -53,6 +54,7 @@ export function App() {
           stopKeeping = keepPlugin(made)
           stopHosting = hostShells(made)
         }
+        if (made.isDemo) shadeDemo()
         // The demo's switches for You're In and the first Bot (`?demo-youre-in`, `?demo-first-bot`).
         if (made.isDemo) firstRun(made).showDemo(new URLSearchParams(window.location.search), made.active?.id ?? null)
         // A link or a reload names its gateway: go there before the stored one gets far connecting.
