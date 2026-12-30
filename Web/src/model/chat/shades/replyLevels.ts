@@ -1,6 +1,7 @@
 /**
  * How much each sentence of a long reply matters, from a decision model's answers: `key` lines stand out,
- * `quiet` ones step back, and the rest are between.
+ * `quiet` ones step back, and the rest are between, `useful` ones a step above `plain`. The person may want
+ * fewer levels than these four (`fewerLevels`).
  *
  * The questions, weights and limits below were chosen together by trying them on 26 made-up replies against
  * a reader's own marks (December 2026). A lone yes or no question found far fewer of the lines that matter
@@ -9,7 +10,13 @@
 import type { ScoringAnswers, ScoringQuestion, ScoringRequest } from '@shared/scoring'
 import type { Block, ReplyOutline } from '@/model/chat/shades/replyOutline'
 
-export type Level = 'key' | 'plain' | 'quiet'
+export type Level = 'key' | 'useful' | 'plain' | 'quiet'
+
+/** `level` when only so many are told apart: what matters most always is, then what matters least. */
+export function fewerLevels(level: Level, count: 2 | 3 | 4): Level {
+  if (count === 4 || level === 'key') return level
+  return count === 3 && level === 'quiet' ? 'quiet' : 'plain'
+}
 
 /** Fewer sentences than this read quickly as they are. */
 export const fewestSentences = 6
@@ -64,6 +71,8 @@ const quietWeight = (score: Scores) => chance(2.9 * score.skip - 2.1 * score.sum
 
 const keyFrom = 0.3
 const quietFrom = 0.15
+/** Lines above this nearly stood out: 40% of what's between, with 13 of the 22 lines the reader marked and `key` missed. */
+const usefulFrom = 0.2
 /** At most this much of a reply stands out: more, and nothing does. */
 const mostKey = 0.3
 /** A paragraph or a list's rest steps back once this much of it would. */
@@ -106,12 +115,20 @@ function levels({ blocks, sentences }: ReplyOutline, scores: Scores[]): Level[] 
   for (const block of blocks) if (isKey(block)) for (const at of block.sentences) if (level[at] === 'quiet') level[at] = 'plain'
   if (level[0] === 'quiet' && scores[0].skip < 0.8) level[0] = 'plain'
 
+  // The rest of a paragraph or a list is a step darker when its best line nearly stood out.
+  const listed = new Set(lists.flat())
+  for (const group of [...lists.map((items) => items.flatMap((item) => item.sentences)), ...blocks.filter((block) => !listed.has(block) && !isTitle(block)).map((block) => block.sentences)]) {
+    const between = group.filter((at) => level[at] === 'plain')
+    if (between.some((at) => keyWeight(scores[at], false) >= usefulFrom)) for (const at of between) level[at] = 'useful'
+  }
+
   // A title goes with its lines.
   for (const block of blocks.filter(isTitle)) {
     const under = block.under.map((at) => blocks[at])
     const tops = under.filter((item) => !item.isDeep)
-    const marked = tops.filter(isKey).length
-    const follows: Level = marked > 0 && marked / tops.length >= 0.5 ? 'key' : under.every((item) => item.sentences.every((at) => level[at] === 'quiet')) ? 'quiet' : 'plain'
+    const areHalf = (matter: (item: Block) => boolean) => tops.length > 0 && tops.filter(matter).length / tops.length >= 0.5
+    const isAll = (quiet: Level) => under.every((item) => item.sentences.every((at) => level[at] === quiet))
+    const follows: Level = areHalf(isKey) ? 'key' : isAll('quiet') ? 'quiet' : areHalf((item) => item.sentences.some((at) => level[at] === 'key' || level[at] === 'useful')) ? 'useful' : 'plain'
     for (const at of block.sentences) level[at] = follows
   }
   return level

@@ -146,42 +146,65 @@
 }
 
 /*
- * A long reply's shades (shadeMarks.ts): what stands out keeps its ink. Colour only, so nothing moves, and
- * the paragraph or list item under the pointer is easy to read again, a moment after it rests there.
+ * A long reply's shades (shadeMarks.ts): how much of the ink each level keeps, the same on light and dark. What
+ * stands out keeps it all. Colour only, so nothing moves, and the paragraph or list item under the pointer is
+ * easy to read again, a moment after it rests there.
  */
 .message-markdown {
-  --plain: var(--shade-plain);
-  --plain-bold: var(--shade-plain-bold);
-  --quiet: var(--shade-quiet);
-  --quiet-bold: var(--shade-quiet-bold);
+  --useful: 79%;
+  --plain: 59%;
+  --quiet: 36%;
+  /* Of that, for bold: it reads darker than the words around it. */
+  --bold: 0.9;
+}
+.fade-gentle {
+  --useful: 87%;
+  --plain: 73%;
+  --quiet: 54%;
+}
+.fade-strong {
+  --useful: 70%;
+  --plain: 46%;
+  --quiet: 25%;
+}
+@media (prefers-contrast: more) {
+  .message-markdown,
+  .fade-gentle,
+  .fade-strong {
+    --useful: 87%;
+    --plain: 72%;
+    --quiet: 60%;
+    --bold: 1;
+  }
+}
+.message-markdown :is(p, li, h1, h2, h3, h4, h5, h6):hover {
+  --useful: 100%;
+  --plain: 100%;
+  --quiet: 100%;
+  --bold: 1;
+}
+:is([data-shade='useful'], [data-shade-mark='useful']) {
+  --left: var(--useful);
+}
+:is([data-shade='plain'], [data-shade-mark='plain']) {
+  --left: var(--plain);
+}
+:is([data-shade='quiet'], [data-shade-mark='quiet']) {
+  --left: var(--quiet);
+}
+.message-markdown [data-shade],
+.message-markdown li[data-shade-mark]::marker {
+  color: color-mix(in srgb, var(--ink) var(--left), transparent);
 }
 .message-markdown [data-shade] {
   transition: color 0.15s 0.1s;
 }
-.message-markdown [data-shade='plain'],
-.message-markdown li[data-shade-mark='plain']::marker {
-  color: var(--plain);
-}
-.message-markdown [data-shade='quiet'],
-.message-markdown li[data-shade-mark='quiet']::marker {
-  color: var(--quiet);
-}
-.message-markdown [data-shade='plain'] [data-streamdown='strong'],
-.message-markdown [data-streamdown='strong'] [data-shade='plain'] {
-  color: var(--plain-bold);
-}
-.message-markdown [data-shade='quiet'] [data-streamdown='strong'],
-.message-markdown [data-streamdown='strong'] [data-shade='quiet'] {
-  color: var(--quiet-bold);
+.message-markdown [data-shade] [data-streamdown='strong'],
+.message-markdown [data-streamdown='strong'] [data-shade] {
+  color: color-mix(in srgb, var(--ink) calc(var(--left) * var(--bold)), transparent);
 }
 .message-markdown [data-shade] :is(a.reply-link, code, a.reply-link svg.text-secondary-ink, a.reply-link svg.text-ink) {
   color: inherit;
-}
-.message-markdown :is(p, li, h1, h2, h3, h4, h5, h6):hover {
-  --plain: var(--ink);
-  --plain-bold: var(--ink);
-  --quiet: var(--ink);
-  --quiet-bold: var(--ink);
 }
 .shades-arrive [data-shade] {
   animation: shades-arrive 0.3s ease-out;
@@ -189,14 +212,6 @@
 @keyframes shades-arrive {
   from {
     color: var(--ink);
-  }
-}
-@media (prefers-contrast: more) {
-  .message-markdown {
-    --plain: var(--secondary-ink);
-    --plain-bold: var(--secondary-ink);
-    --quiet: var(--shade-plain);
-    --quiet-bold: var(--shade-plain);
   }
 }
 

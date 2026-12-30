@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ScoringAnswers, ScoringRequest, ScoringService } from '@shared/scoring'
 import { ApiFailure } from '@/gateway/apiFailure'
-import { type Level, levelsFrom, scoringRequest } from '@/model/chat/shades/replyLevels'
+import { fewerLevels, type Level, levelsFrom, scoringRequest } from '@/model/chat/shades/replyLevels'
 import { replyOutline } from '@/model/chat/shades/replyOutline'
 import { longReply, type LongReply, ReplyShades } from '@/model/chat/shades/ReplyShades'
 import { Labs } from '@/model/settings/labs'
@@ -55,6 +55,21 @@ describe('levels', () => {
     const paragraphs = 'It works.\n\nFirst thing. Second thing. Third thing.\n\nMerge it? It takes a minute. No rush.'
     expect(levels(paragraphs, 'pqppkqq')).toBe('ppppkpp')
     expect(levels(paragraphs, 'pqqpkqq')).toBe('pqqqkpp')
+  })
+
+  it('has a level for a paragraph or a list whose best line nearly stood out, and its title', () => {
+    const near = 'It works. Merge it?\n\nWhat changed:\n- The page is faster.\n- The form is fixed.\n- The menu moved.\n\nI used the old colours. They fit.'
+    // The model would put the first item in a summary, and nothing else in the list.
+    const given = { ...answers('kkppppppp'), summary_3: { noul: 0.95 }, skip_3: { noul: 0 } }
+    const all = levelsFrom(replyOutline([near]), given)!
+    expect(all.map((level) => level[0]).join('')).toBe('kkuuuupp')
+    expect(all.map((level) => fewerLevels(level, 3)[0]).join('')).toBe('kkpppppp')
+  })
+
+  it('shows as many as the person wants, what matters always apart', () => {
+    const all: Level[] = ['key', 'useful', 'plain', 'quiet']
+    const shown = (count: 2 | 3 | 4) => all.map((level) => fewerLevels(level, count)[0]).join('')
+    expect([shown(4), shown(3), shown(2)]).toEqual(['kupq', 'kppq', 'kppp'])
   })
 
   it('leaves a reply alone when nothing in it stands out', () => {

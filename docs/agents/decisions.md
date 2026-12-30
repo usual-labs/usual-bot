@@ -915,9 +915,13 @@ in ink and the rest in lighter greys. `Web/src/model/chat/shades/` has the rules
 - **Lists, paragraphs and titles are weighed as groups.** Sentence by sentence, titles stood out over grey items
   and paragraphs looked torn. So a title goes with its items, a short list's items go together, and a
   paragraph steps back whole or not at all.
+- **Two, three or four shades, and three strengths of fade,** as how much to fade is a matter of taste. Every
+  reply is kept at four levels and fewer are merged from them (`fewerLevels`), so a choice asks the service nothing. The
+  fourth is for paragraphs whose best line nearly stood out: they hold 14 of the 25 lines the reader marked
+  and `key` missed. The settings show an example, as no chat is in sight there.
 - **Colour only, once the reply is written.** Nothing moves or waits for it, and a reply that can't be scored shows
   as it always did. The paragraph under the pointer is back in ink, as the lightest grey is too light to
-  read comfortably (about 2.4 to 1). Increase Contrast darkens both greys.
+  read comfortably (about 2.4 to 1 at Medium, 1.7 at Strong). Increase Contrast darkens them all, whatever the fade.
 - **A reply is shaded whole or not at all.** The marks are matched to the drawn words by letters and digits. A
   reply with maths can't be matched, and stays plain.
 - **Not on iPhone yet:** its Markdown view can't colour a sentence by itself. Not in the ⌥Space panel, the

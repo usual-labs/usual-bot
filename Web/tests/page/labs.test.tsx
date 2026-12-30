@@ -7,10 +7,14 @@ import { replyShades } from '@/model/chat/shades/ReplyShades'
 import { labs } from '@/model/settings/labs'
 import { openPage, type Page } from './openPage'
 
-afterEach(() => {
-  labs.setStatusPlace('name')
-  labs.setShades(false)
-})
+afterEach(() =>
+  act(() => {
+    labs.setStatusPlace('name')
+    labs.setShades(false)
+    labs.setShadeCount(3)
+    labs.setShadeFade('medium')
+  })
+)
 
 const capsule = () => document.querySelector<HTMLElement>('[data-slot=status-capsule]')
 const row = () => document.querySelector<HTMLElement>('[data-slot=status-row]')
@@ -105,14 +109,36 @@ describe('reply shading', () => {
     expect(document.querySelector('input[type=password]')).not.toBeNull()
   })
 
+  it('shows what its choices do on an example, and nothing of them while it’s off', async () => {
+    shadeDemo()
+    const page = await openPage('/settings/labs')
+    await page.settle(10)
+    expect(page.text()).not.toContain('Should I publish')
+    await act(async () => labs.setShades(true))
+    const example = () => document.querySelector('[aria-label="Example reply"]')!
+    const shades = () => [...example().querySelectorAll<HTMLElement>('[data-shade]')].map((line) => line.dataset.shade)
+    expect(shades()).toEqual(['plain', 'plain', 'quiet'])
+    await act(async () => labs.setShadeCount(4))
+    expect(shades()).toEqual(['useful', 'plain', 'quiet'])
+    await act(async () => labs.setShadeCount(2))
+    expect(shades()).toEqual(['plain', 'plain', 'plain'])
+    await act(async () => labs.setShadeFade('strong'))
+    expect(example().querySelector('.fade-strong')).not.toBeNull()
+  })
+
   it('shades the long replies of a chat, and lets go of them when it’s turned off', async () => {
     shadeDemo()
-    const page = await openPage('/g/{gateway}/c/forge')
+    const page = await openPage('/g/{gateway}/c/scribe')
     await page.settle(400)
     expect(shaded()).toBe(0)
     await act(async () => labs.setShades(true))
     await wait(page, () => shaded() > 0)
     expect(replyShades.problem).toBeNull()
+    expect(document.querySelector('[data-shade=useful]')).toBeNull()
+    await act(async () => labs.setShadeCount(4))
+    expect(document.querySelector('[data-shade=useful]')).not.toBeNull()
+    await act(async () => labs.setShadeFade('gentle'))
+    expect(document.querySelector('.fade-gentle [data-shade]')).not.toBeNull()
     await act(async () => labs.setShades(false))
     expect(shaded()).toBe(0)
   })

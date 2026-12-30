@@ -1,6 +1,6 @@
 /**
  * Marks how much each sentence of a reply matters (`replyLevels.ts`) once its Markdown is parsed: runs of
- * `plain` and `quiet` sentences go in a span the page colours, and what stands out stays as it is. A list
+ * sentences that don't stand out go in a span the page colours, and what stands out stays as it is. A list
  * item carries its first line's level too, for its bullet or number.
  *
  * The sentences come from the Markdown and their places from what it became, so they're matched by their

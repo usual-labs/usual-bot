@@ -7,10 +7,10 @@ import type { ScoringAnswers, ScoringRequest, ScoringService } from '@shared/sco
 import { api } from '@/api'
 import { ApiFailure } from '@/gateway/apiFailure'
 import { local } from '@/lib/storage'
-import { fewestSentences, type Level, levelsFrom, mostSentences, scoringRequest } from '@/model/chat/shades/replyLevels'
+import { fewerLevels, fewestSentences, type Level, levelsFrom, mostSentences, scoringRequest } from '@/model/chat/shades/replyLevels'
 import { type ReplyOutline, replyOutline } from '@/model/chat/shades/replyOutline'
 import { Observable } from '@/model/observable'
-import { type Labs, labs } from '@/model/settings/labs'
+import { type Labs, labs, type ShadeCount } from '@/model/settings/labs'
 
 /** A reply long enough to shade. */
 export interface LongReply {
@@ -35,8 +35,8 @@ export function replyId(text: string): string {
   return `${(hash >>> 0).toString(36)}.${text.length.toString(36)}`
 }
 
-const letters: Record<Level, string> = { key: 'k', plain: 'p', quiet: 'q' }
-const levelOf: Record<string, Level> = { k: 'key', p: 'plain', q: 'quiet' }
+const letters: Record<Level, string> = { key: 'k', useful: 'u', plain: 'p', quiet: 'q' }
+const levelOf: Record<string, Level> = { k: 'key', u: 'useful', p: 'plain', q: 'quiet' }
 
 const keptKey = 'labs.shades.kept'
 /** Of the questions, the weights and how a reply is cut up: levels from another version are asked for again. */
@@ -176,7 +176,7 @@ function savedLevels(): KeptLevels {
   return saved?.version === version && saved.levels ? saved.levels : {}
 }
 
-/** Kept levels as the page draws them. */
-export const readLevels = (levels: string): Level[] => [...levels].map((letter) => levelOf[letter] ?? 'plain')
+/** Kept levels as the page draws them. All four are kept, so choosing how many to show asks nothing again. */
+export const readLevels = (levels: string, count: ShadeCount): Level[] => [...levels].map((letter) => fewerLevels(levelOf[letter] ?? 'plain', count))
 
 export const replyShades = new ReplyShades()

@@ -5,7 +5,7 @@ import { AskedContext, type Shading } from '@/features/thread/shadeMarks'
 import { splitAttachments } from '@/model/chat/attachment'
 import { longReply, readLevels, replyShades } from '@/model/chat/shades/ReplyShades'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
-import { useLabs } from '@/model/settings/labs'
+import { type ShadeFade, useLabs } from '@/model/settings/labs'
 
 /** The person's last words before a message, for `AskedContext`. The same function while the conversation lasts, so its rows aren't drawn again. */
 export function useAsked(items: readonly TranscriptItem[]): (item: number) => string {
@@ -25,12 +25,13 @@ export interface ReplyShading {
   pieces: Shading[]
   /** The shades came while the reply was already on screen, so they fade in. */
   arrives: boolean
+  fade: ShadeFade
 }
 
 /** The shades of the reply `item` says, once there are any. `null` for `item` while it's still being written. */
 export function useReplyShading(text: string, item: number | null): ReplyShading | null {
   const asked = useContext(AskedContext)
-  const { shades } = useLabs()
+  const { shades, shadeCount: count, shadeFade: fade } = useLabs()
   const on = shades !== null && asked !== null && item !== null
   const reply = useMemo(() => (on ? longReply(text, messageBlocks(text).flatMap((block) => (block.kind === 'markdown' ? [block.text] : []))) : null), [on, text])
   const levels = useSyncExternalStore(replyShades.subscribe, () => (reply ? replyShades.levelsOf(reply) : null))
@@ -39,16 +40,17 @@ export function useReplyShading(text: string, item: number | null): ReplyShading
     if (!reply || levels !== null || !asked || item === null) return
     return replyShades.want(reply, () => asked(item))
   }, [reply, levels, asked, item])
-  return useMemo(() => {
+  // Not for another fade: that's a class, and the reply isn't read again for it.
+  const pieces = useMemo(() => {
     if (!reply || levels === null) return null
-    const all = readLevels(levels)
+    const all = readLevels(levels, count)
     const sentences = reply.outline.sentences.map((sentence) => sentence.text)
     let from = 0
-    const pieces = reply.outline.counts.map((count) => {
-      const piece = { sentences: sentences.slice(from, from + count), levels: all.slice(from, from + count) }
-      from += count
+    return reply.outline.counts.map((length) => {
+      const piece = { sentences: sentences.slice(from, from + length), levels: all.slice(from, from + length) }
+      from += length
       return piece
     })
-    return { pieces, arrives: opened === null }
-  }, [reply, levels, opened])
+  }, [reply, levels, count])
+  return pieces && { pieces, arrives: opened === null, fade }
 }

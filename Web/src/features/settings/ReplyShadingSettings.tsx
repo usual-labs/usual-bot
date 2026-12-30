@@ -1,13 +1,16 @@
 /** Settings › Labs › Reply shading: long replies with what matters dark and the rest faded, scored with the person's own key. */
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { type ScoringService, scoringServices } from '@shared/scoring'
 import { announce } from '@/components/announce'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SettingsLink, SettingsNote, SettingsPicker, SettingsRow, SettingsSection, SettingsToggle } from '@/features/settings/parts'
+import { MessageMarkdown } from '@/features/thread/MessageText'
+import type { Shading } from '@/features/thread/shadeMarks'
+import { fewerLevels, type Level } from '@/model/chat/shades/replyLevels'
 import { replyShades } from '@/model/chat/shades/ReplyShades'
 import { useModel } from '@/model/observable'
-import { labsWords, useLabs } from '@/model/settings/labs'
+import { labsWords, type ShadeCount, shadeCounts, type ShadeFade, shadeFades, useLabs } from '@/model/settings/labs'
 import { scoringKeys } from '@/model/settings/scoringKeys'
 
 export function ReplyShadingSettings() {
@@ -30,6 +33,19 @@ export function ReplyShadingSettings() {
     >
       <SettingsToggle label={labsWords.shadeReplies} note={labsWords.shadeRepliesNote} checked={isOn} onChange={(on) => labs.setShades(on)} />
       {isOn && (
+        <>
+          <SettingsPicker
+            label={labsWords.shadeCount}
+            note={labsWords.shadeCountNote}
+            value={String(labs.shadeCount)}
+            choices={shadeCounts.map(({ value, label }) => ({ value: String(value), label }))}
+            onChange={(value) => labs.setShadeCount(Number(value) as ShadeCount)}
+          />
+          <SettingsPicker label={labsWords.shadeFade} note={labsWords.shadeFadeNote} value={labs.shadeFade} choices={[...shadeFades]} onChange={(value) => labs.setShadeFade(value as ShadeFade)} />
+          <Example count={labs.shadeCount} fade={labs.shadeFade} />
+        </>
+      )}
+      {isOn && (
         <SettingsPicker
           label="Service"
           value={service}
@@ -48,6 +64,24 @@ export function ReplyShadingSettings() {
       )}
       {isOn && keys.saved && !hasKey && <SettingsLink href={keysAt}>Get a key</SettingsLink>}
     </SettingsSection>
+  )
+}
+
+const example: ReadonlyArray<[string, Level]> = [
+  ['Should I publish the new page today?', 'key'],
+  ['It loads in half the time, and the form works again.', 'useful'],
+  ['I made the pictures smaller and moved them to the top.', 'plain'],
+  ['It was a fun one to work on.', 'quiet']
+]
+const exampleText = example.map(([line]) => line).join('\n\n')
+
+/** What the two choices do, drawn as a reply is: a chat isn't in sight here. */
+function Example({ count, fade }: { count: ShadeCount; fade: ShadeFade }) {
+  const shading = useMemo((): Shading => ({ sentences: example.map(([line]) => line), levels: example.map(([, level]) => fewerLevels(level, count)) }), [count])
+  return (
+    <div role="group" aria-label="Example reply" className="px-3.5 py-3">
+      <MessageMarkdown text={exampleText} shading={shading} className={`fade-${fade}`} />
+    </div>
   )
 }
 

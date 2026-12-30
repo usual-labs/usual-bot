@@ -1635,8 +1635,10 @@ same groups. Preferences stay on this device.
   Done** and **Open Screen** (**Take Over** on iPhone). It's off unless you turn it on, on each device, and
   uses more data. A Bot that browses any other way, such as in the cloud, has no picture to show.
 
-  On the Mac, **Shade long replies** keeps the lines that matter in a long reply dark, such as what you need
-  to answer or do, and fades the rest. Point at a faded paragraph to read it as usual. It needs a key of
+  On the Mac, **Shade long replies** fades a long reply except the lines that matter, such as what you need
+  to answer or do. Point at a faded paragraph to read it as usual. **Shades** is how many
+  to use: **2** sets what matters apart from the rest, and **3** or **4** tell more apart. **Fade** is how far
+  the rest fades: **Gentle**, **Medium** or **Strong**. An example under them shows both. It needs a key of
   your own for **Vercel AI Gateway** or **OpenRouter**: choose one under **Service**, press **Get a key**, then
   paste it and press **Save**. Long replies in the chats and rooms you open then go to that service to be scored, each
   with your message before it, and it's asked not to keep them. It bills your account; 80 replies cost about

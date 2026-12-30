@@ -154,7 +154,7 @@ export const MessageBody = memo(function MessageBody({ text, place, spokenTexts,
     // By its place and its first picture, so one more only changes the count.
     if (run.kind === 'pile') return <PicturePile key={`p${index}${run.parts[0].key}`} paths={run.parts.flatMap((part) => ('path' in part ? [part.path] : []))} />
     const { part } = run
-    if ('markdown' in part) return <MessageMarkdown key={part.key} text={part.markdown} items={items} shading={part.shading} className={shading?.arrives ? 'shades-arrive' : undefined} />
+    if ('markdown' in part) return <MessageMarkdown key={part.key} text={part.markdown} items={items} shading={part.shading} className={shading ? cn(`fade-${shading.fade}`, shading.arrives && 'shades-arrive') : undefined} />
     if ('widget' in part) return <InlineWidget key={part.key} directive={part.widget} place={place} />
     return <MediaView key={part.key} path={part.path} voice={part.voice} transcript={spokenTexts?.[part.path]} />
   })

@@ -12,6 +12,24 @@ export const statusPlaces: ReadonlyArray<{ value: StatusPlace; label: string }> 
   { value: 'row', label: 'At the end of the chat' }
 ]
 
+/** How many shades a long reply is drawn in, the ink of what matters included. */
+export type ShadeCount = 2 | 3 | 4
+
+export const shadeCounts: ReadonlyArray<{ value: ShadeCount; label: string }> = [
+  { value: 2, label: '2' },
+  { value: 3, label: '3' },
+  { value: 4, label: '4' }
+]
+
+/** How far from the ink the shades go. */
+export type ShadeFade = 'gentle' | 'medium' | 'strong'
+
+export const shadeFades: ReadonlyArray<{ value: ShadeFade; label: string }> = [
+  { value: 'gentle', label: 'Gentle' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'strong', label: 'Strong' }
+]
+
 export const labsWords = {
   section: 'Bot status',
   statusPlace: 'Show what a Bot is doing',
@@ -21,7 +39,11 @@ export const labsWords = {
   liveScreenNote: 'A picture of its computer or browser while it uses it, and when it needs you there. Uses more data.',
   shades: 'Reply shading',
   shadeReplies: 'Shade long replies',
-  shadeRepliesNote: 'What matters stays dark and the rest fades. Point at a faded line to read it.',
+  shadeRepliesNote: 'What matters stands out and the rest fades. Point at a faded line to read it.',
+  shadeCount: 'Shades',
+  shadeCountNote: 'How many, from what matters most to what matters least.',
+  shadeFade: 'Fade',
+  shadeFadeNote: 'How far the lines that matter less fade.',
   footer: 'We’re still trying these out. They may change or go.'
 } as const
 
@@ -29,12 +51,14 @@ const placeKey = 'labs.statusPlace'
 const screenKey = 'labs.liveScreen'
 const shadesKey = 'labs.shades'
 const servicesKey = 'labs.shades.service'
+const countKey = 'labs.shades.count'
+const fadeKey = 'labs.shades.fade'
 
 export class Labs extends Observable {
   constructor() {
     super()
     // A chat in a window of its own follows too.
-    for (const key of [placeKey, screenKey, shadesKey, servicesKey]) local.onChange(key, () => this.changed())
+    for (const key of [placeKey, screenKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
   }
 
   get statusPlace(): StatusPlace {
@@ -78,6 +102,28 @@ export class Labs extends Observable {
   setShadesService(service: ScoringService) {
     if (this.shadesService === service) return
     local.set(servicesKey, service)
+    this.changed()
+  }
+
+  get shadeCount(): ShadeCount {
+    const kept = local.get(countKey)
+    return shadeCounts.find(({ value }) => String(value) === kept)?.value ?? 3
+  }
+
+  setShadeCount(count: ShadeCount) {
+    if (this.shadeCount === count) return
+    local.set(countKey, count === 3 ? null : String(count))
+    this.changed()
+  }
+
+  get shadeFade(): ShadeFade {
+    const kept = local.get(fadeKey)
+    return shadeFades.find(({ value }) => value === kept)?.value ?? 'medium'
+  }
+
+  setShadeFade(fade: ShadeFade) {
+    if (this.shadeFade === fade) return
+    local.set(fadeKey, fade === 'medium' ? null : fade)
     this.changed()
   }
 }
