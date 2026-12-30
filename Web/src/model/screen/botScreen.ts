@@ -103,6 +103,8 @@ export class BotScreen extends Observable {
   problem: string | null = null
   /** Starting, taking over or handing back. */
   isBusy = false
+  /** You asked for control before the picture was there: taken once it's live, and forgotten when it closes. */
+  private takesOver = false
   /** The demo's made-up desktop, as an image address: it has no computer to stream. */
   demoImage: string | null = null
   /** This page's viewer, as the lease names it. */
@@ -238,6 +240,7 @@ export class BotScreen extends Observable {
     // with a Watch button that does nothing).
     if (this.isDemo) return
     this.generation++
+    this.takesOver = false
     this.stopStream()
     this.connection = { kind: 'idle' }
     this.changed()
@@ -297,6 +300,10 @@ export class BotScreen extends Observable {
     this.connection = { kind: 'live' }
     this.staleTickets = 0
     this.changed()
+    if (this.takesOver) {
+      this.takesOver = false
+      if (!this.isYours) void this.takeOver()
+    }
   }
 
   /** The view's RFB was refused by the computer (its security result), with the computer's words. */
@@ -348,6 +355,12 @@ export class BotScreen extends Observable {
       return this.changed()
     }
     await this.act((link) => this.acquire(link))
+  }
+
+  /** For a way in that means to take over: control comes with the picture. */
+  takeOverOnceLive() {
+    if (this.connection.kind === 'live') void this.takeOver()
+    else this.takesOver = true
   }
 
   /** Gives control back to the Bot. */

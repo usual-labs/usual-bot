@@ -6,6 +6,7 @@ import { fromRoutine } from '@/model/chat/gatewayTurn'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
 import { canChangeUnsent } from '@/model/chat/threadOutbox'
+import type { BotMachine } from '@/model/screen/setUpAsk'
 import { Tally } from '@/model/watch/watch'
 import { Files } from '../files/source'
 import { BotAvatar } from '../kit/Avatar'
@@ -17,6 +18,7 @@ import { inkOf, useTheme } from '../theme'
 import { IsMember, sideRoom } from './Bubble'
 import { Said, Titled, wordsOf, Yours } from './Bubbles'
 import { GoingRow } from './GoingRow'
+import { LiveScreen } from './LiveScreen'
 import { Code, Exchange, Fold, Line, Report, Took, Working } from './Lines'
 import { usePlace } from './place'
 import { Reply } from './Reply'
@@ -61,6 +63,8 @@ export const Row = memo(
         return <GoingRow going={row.going} />
       case 'status':
         return <TheStatus />
+      case 'screen':
+        return <TheScreen machine={row.machine} />
       case 'sending': {
         const files = row.message.files ?? []
         return (
@@ -84,6 +88,11 @@ export const Row = memo(
 function TheStatus() {
   const { gateway, contact, thread } = usePlace()
   return thread && <StatusRow gateway={gateway} contact={contact} thread={thread} />
+}
+
+function TheScreen({ machine }: { machine: BotMachine }) {
+  const { gateway, contact, thread } = usePlace()
+  return thread && <LiveScreen gateway={gateway} contact={contact} thread={thread} machine={machine} />
 }
 
 /** The date a stretch of messages starts with. */
