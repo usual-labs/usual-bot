@@ -43,7 +43,7 @@ export function RoutineDetail({
   list: RoutineList
   id: string
   agentName: string
-  /** Its Bot, pictured beside the name where the page shows every Bot's. */
+  /** From the calendar (Labs), which has no switch of its own: its Bot's picture and a switch go beside the name. */
   contact?: Contact
   /** Just made from a template, to say so above it. */
   created?: TemplateRoutine
@@ -120,7 +120,7 @@ function Overview({
       title={routine.name}
       action={{ title: 'Done', perform: close }}
       leading={contact && <AgentAvatar contact={{ ...contact, activity: 'idle' }} size={24} showsStatus={false} />}
-      accessory={!routine.isFinished && <RowSwitch label="On" checked={routine.isOn} onChange={(on) => list.setOn(on, routine)} />}
+      accessory={contact && !routine.isFinished && <RowSwitch label="On" checked={routine.isOn} onChange={(on) => list.setOn(on, routine)} />}
     >
       {created && <CreatedFromTemplate made={created} agentName={agentName} />}
       <SheetSection>
@@ -195,7 +195,7 @@ function Overview({
           ) : (
             !routine.isOn && !routine.isFinished && <p className="text-secondary-ink">It’s paused. Running it now turns it back on.</p>
           )}
-          {list.problem && (
+          {contact && list.problem && (
             <p className="text-danger" role="alert">
               {list.problem}
             </p>

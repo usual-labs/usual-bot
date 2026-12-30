@@ -83,7 +83,37 @@ test.describe('wide page', () => {
     expect(Math.round((await pane.boundingBox())!.width)).toBe(Math.round(before.width) - 60)
   })
 
+  test('shows every Bot’s routines, their week and the Inbox, and replies to a result', async ({ page }) => {
+    await page.goto('/g/demo-work/c/ops')
+    await sidebar(page).getByRole('button', { name: /^Gateway Work/ }).click()
+    await page.getByRole('menuitem', { name: 'Routines' }).click()
+    await expect(page).toHaveURL(/\/g\/demo-work\/routines$/)
+    const routines = page.getByRole('main', { name: 'Routines' })
+    await expect(routines.getByText('2 routines went wrong last time, marked in red.')).toBeVisible()
+    await expect(routines.getByRole('heading', { level: 2, name: 'Ops' })).toBeVisible()
+    await expect(routines.getByRole('heading', { level: 2, name: 'Atlas' })).toBeVisible()
+
+    await routines.getByRole('radio', { name: 'Week' }).click()
+    await expect(routines.getByRole('heading', { name: 'Today' })).toBeVisible()
+    await expect(routines.getByText('Paused routines aren’t shown.', { exact: false })).toBeVisible()
+
+    await routines.getByRole('radio', { name: 'Inbox, 1 unread' }).click()
+    await routines.getByRole('button', { name: /^Unread\. New papers on vector search, from Atlas/ }).click()
+    const result = page.getByRole('dialog', { name: 'New papers on vector search' })
+    await expect(result.getByText('Faster HNSW rebuilds')).toBeVisible()
+    await result.getByRole('textbox', { name: 'Reply' }).fill('Tell me more about the first')
+    await result.getByRole('button', { name: 'Send' }).click()
+    await expect(result.getByText('Picking this up from the run.', { exact: false })).toBeVisible()
+    await result.getByRole('button', { name: 'Done' }).click()
+    await expect(routines.getByRole('radio', { name: 'Inbox' })).toBeVisible()
+
+    // The chat in the sidebar leaves the page.
+    await sidebar(page).getByRole('button', { name: /^Ops\b/ }).click()
+    await expect(page).toHaveURL(/\/c\/ops$/)
+  })
+
   test('shows every Bot’s routines in a calendar, and the Inbox, and replies to a result', async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('usualbot.labs.routineCalendar', 'on'))
     await page.goto('/g/demo-work/c/ops')
     await sidebar(page).getByRole('button', { name: /^Gateway Work/ }).click()
     await page.getByRole('menuitem', { name: 'Routines' }).click()

@@ -1,4 +1,4 @@
-/** Settings › Labs: what's being tried out, in one list. Shading replies is only on the Mac. */
+/** Settings › Labs: what's being tried out, in one list. Shading replies and the routines calendar are only on the Mac. */
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { labsWords, statusPlaces, useLabs } from '@/model/settings/labs'
 import { Group, PageScroll, Picker, Toggle } from '../kit/rows'

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-/** The Routines page over the demo: the calendar, New Routine from it, and the Inbox beside its result. */
+/** The Routines page over the demo with its calendar on in Labs, and as it is without: the calendar, New Routine from it, and the Inbox beside its result. */
 import { act } from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { labs } from '@/model/settings/labs'
 import { nameOf, openPage, type Page } from './openPage'
 
 const region = (name: RegExp) => Array.from(document.querySelectorAll('section')).find((section) => name.test(section.getAttribute('aria-label') ?? document.getElementById(section.getAttribute('aria-labelledby') ?? '')?.textContent ?? ''))
@@ -15,7 +16,22 @@ async function type(page: Page, box: HTMLTextAreaElement, words: string) {
   await page.settle()
 }
 
+beforeEach(() => labs.setRoutineCalendar(true))
+afterEach(() => act(() => labs.setRoutineCalendar(false)))
+
 describe('the Routines page', () => {
+  it('is the list until the calendar is turned on in Labs, and changes at once', async () => {
+    labs.setRoutineCalendar(false)
+    const page = await openPage('/g/{gateway}/routines')
+    await page.settle()
+    const tabs = () => Array.from(document.querySelectorAll('[role=radio]')).map((tab) => tab.textContent!.replace(/ .*/, ''))
+    expect(tabs()).toEqual(['List', 'Week', 'Inbox'])
+    await act(async () => labs.setRoutineCalendar(true))
+    expect(tabs()).toEqual(['Calendar', 'Inbox'])
+    await act(async () => labs.setRoutineCalendar(false))
+    expect(tabs()).toEqual(['List', 'Week', 'Inbox'])
+  })
+
   it('has what runs often across the week, and paused ones below with their switch', async () => {
     const page = await openPage('/g/{gateway}/routines')
     await page.settle()
