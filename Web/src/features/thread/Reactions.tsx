@@ -20,7 +20,7 @@ export function Reactions({ item, isMine, inset }: { item: TranscriptItem; isMin
           <Tooltip key={`${reaction.byAgent}${reaction.emoji}`}>
             <TooltipTrigger asChild>
               {mine ? (
-                <button type="button" aria-label={`${said}. Remove it`} onClick={() => actions?.react(null, item)} className={cn(look, 'cursor-pointer ring-[1.5px] ring-ink/60 ring-inset focus-visible:ring-[3px] focus-visible:ring-ring/50')}>
+                <button type="button" aria-label={`${said}. Remove it`} onClick={() => actions?.react(null, item)} className={cn(look, 'hover-fill ring-[1.5px] ring-ink/60 ring-inset focus-visible:ring-[3px] focus-visible:ring-ring/50')}>
                   {reaction.emoji}
                 </button>
               ) : (
@@ -62,12 +62,12 @@ export function ReactionPicker({ open, onOpenChange, onPick, picked, children }:
                 onPick(value)
                 onOpenChange(false)
               }}
-              className={cn('flex size-9 cursor-pointer items-center justify-center rounded-full text-[19px] outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50', picked === value && 'bg-selection')}
+              className={cn('flex size-9 items-center justify-center rounded-full text-[19px] outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50', picked === value && 'bg-selection')}
             >
               {value}
             </button>
           ))}
-          <button type="button" aria-label={more ? 'Fewer reactions' : 'More reactions'} title={more ? 'Fewer' : 'More reactions'} onClick={() => setMore(!more)} className="flex size-9 cursor-pointer items-center justify-center rounded-full text-[17px] text-secondary-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button type="button" aria-label={more ? 'Fewer reactions' : 'More reactions'} title={more ? 'Fewer' : 'More reactions'} onClick={() => setMore(!more)} className="flex size-9 items-center justify-center rounded-full text-[17px] text-secondary-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50">
             {more ? '−' : '+'}
           </button>
         </div>

@@ -26,7 +26,7 @@ export function EmptyChatStart({ contact, send, disabled = false }: { contact: C
             disabled={disabled}
             aria-description={`Sends it to ${contact.name}`}
             onClick={() => send(suggestion)}
-            className="max-w-full cursor-pointer truncate rounded-full border border-border bg-pane px-3.5 py-2 text-left text-[15px] text-ink outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 active:opacity-70 disabled:cursor-default disabled:opacity-60"
+            className="max-w-full truncate rounded-full border border-border bg-pane px-3.5 py-2 text-left text-[15px] text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 active:opacity-70 disabled:opacity-60"
           >
             {suggestion}
           </button>

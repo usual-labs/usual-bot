@@ -37,7 +37,7 @@ export function JSONTreeView({ root }: { root: JSONNode }) {
             aria-expanded={isOpen}
             onClick={() => toggle(row.id)}
             style={style}
-            className="flex min-w-0 cursor-pointer items-baseline gap-1 rounded-sm text-left outline-none hover:bg-selection/60 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex min-w-0 items-baseline gap-1 rounded-sm text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             {words}
           </button>

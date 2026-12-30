@@ -44,7 +44,7 @@ export function DetectedWords({ item, children }: { item: DetectedItem; children
           onClick={() => {
             if (touched.current) setOpen(true)
           }}
-          className="cursor-pointer rounded-[3px] underline underline-offset-[3px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" style={underline}>
+          className="rounded-[3px] underline underline-offset-[3px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" style={underline}>
           {children}
         </span>
       </DropdownMenuTrigger>

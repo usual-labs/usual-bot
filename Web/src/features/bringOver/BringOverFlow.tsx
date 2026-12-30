@@ -158,7 +158,7 @@ function Sources({ progress, close }: { progress: BringOverProgress; close: () =
               type="button"
               onClick={() => progress.go(source === 'grok-bot' ? { kind: 'grokBot' } : { kind: 'local', source })}
               aria-description="Shows how to bring it over"
-              className="flex h-full w-full cursor-pointer items-center gap-2.5 rounded-2xl border border-border bg-surface p-3 text-left outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="flex h-full w-full items-center gap-2.5 rounded-2xl border border-border bg-surface p-3 text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               {/* Names only, never logos. */}
               <span aria-hidden="true" className="flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-secondary-ink text-[14px] font-bold text-surface">
@@ -173,7 +173,7 @@ function Sources({ progress, close }: { progress: BringOverProgress; close: () =
       <button
         type="button"
         onClick={() => progress.go({ kind: 'other' })}
-        className="flex w-full cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-left outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="flex w-full items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-left outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-[14px] text-ink">Something else</span>

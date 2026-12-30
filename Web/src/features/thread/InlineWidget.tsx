@@ -214,7 +214,7 @@ function WidgetCard({ name, detail, tryAgain }: { name: string; detail: string; 
         <span className="text-[13px] font-semibold text-ink">{name}</span>
         <span className="text-[12.5px] text-secondary-ink">{detail}</span>
         {tryAgain && (
-          <button type="button" onClick={tryAgain} className="mt-1 w-fit cursor-pointer text-[12.5px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button type="button" onClick={tryAgain} className="mt-1 w-fit text-[12.5px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
             Try Again
           </button>
         )}

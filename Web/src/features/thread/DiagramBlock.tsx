@@ -69,7 +69,7 @@ function RenderedDiagram({ source, showCode }: { source: string; showCode: () =>
       setTimeout(() => setCopied(false), 1500)
     })
   }
-  const button = 'flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 font-medium outline-none hover:bg-selection hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50'
+  const button = 'flex items-center gap-1 rounded-md px-1.5 py-1 font-medium outline-none hover-fill hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50'
 
   return (
     <div ref={box} role="figure" aria-label="Diagram" className="flex w-full min-w-0 flex-col gap-1">

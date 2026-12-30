@@ -210,7 +210,7 @@ function BotRow({ bot, total, open }: { bot: BotUsage; total: number; open: () =
       type="button"
       onClick={open}
       aria-description={`${percent(fraction)} of all tokens. Shows this Bot’s usage.`}
-      className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-2.5 text-left outline-none hover:bg-selection focus-visible:bg-selection"
+      className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none hover-fill focus-visible:bg-selection"
     >
       <AgentAvatar contact={{ ...bot.contact, activity: 'idle' }} size={30} />
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">

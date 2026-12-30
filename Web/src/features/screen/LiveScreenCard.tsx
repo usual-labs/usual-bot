@@ -43,7 +43,7 @@ export function LiveScreenCard({ gateway, contact, thread, machine }: { gateway:
         <span className="shrink-0 font-medium text-ink">{names[machine]}</span>
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {ask && (
-          <button type="button" aria-label="Skip" aria-description={`Hides this. Nothing is sent to ${name}.`} title="Skip" onClick={() => thread.skipComputerAsk()} className="-m-1.5 shrink-0 cursor-pointer rounded-full p-1.5 outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button type="button" aria-label="Skip" aria-description={`Hides this. Nothing is sent to ${name}.`} title="Skip" onClick={() => thread.skipComputerAsk()} className="-m-1.5 shrink-0 rounded-full p-1.5 outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <X className="size-4" aria-hidden="true" />
           </button>
         )}
@@ -59,7 +59,7 @@ export function LiveScreenCard({ gateway, contact, thread, machine }: { gateway:
         onClick={open}
         aria-label={`Open ${name}’s ${names[machine]}`}
         aria-description={note ?? undefined}
-        className="relative block aspect-[8/5] w-full cursor-pointer overflow-hidden rounded-xl border border-border bg-black outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="relative block aspect-[8/5] w-full hover:brightness-90 overflow-hidden rounded-xl border border-border bg-black outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         {picture && <img src={picture} alt="" draggable={false} className={cn('absolute inset-0 size-full object-contain', !isCurrent && 'opacity-50')} />}
         {note && <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-[12px] font-medium text-white">{note}</span>}

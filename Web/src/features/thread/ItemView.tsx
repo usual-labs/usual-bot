@@ -232,7 +232,7 @@ export function UserBubbleContent({ text, itemId = null, detects = false, said =
                   title="Show the quoted message"
                   onClick={() => finder.followQuote(part.text, itemId)}
                   className={cn(
-                    'line-clamp-2 cursor-pointer border-l-2 border-user-bubble-ink/35 pl-2 text-left text-[13px] text-user-bubble-ink/70 outline-none hover:text-user-bubble-ink focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                    'line-clamp-2 border-l-2 border-user-bubble-ink/35 pl-2 text-left text-[13px] text-user-bubble-ink/70 outline-none hover:text-user-bubble-ink focus-visible:ring-[3px] focus-visible:ring-ring/50',
                     index > 0 && parts[index - 1].kind !== 'quote' && 'mt-1'
                   )}
                 >
@@ -267,10 +267,10 @@ function AttachmentTile({ attachment }: { attachment: AttachmentRef }) {
       type="button"
       title={`Open ${shown}`}
       onClick={() => openMedia(source, { name, path: attachment.path })}
-      className="flex cursor-pointer items-center gap-2 overflow-hidden rounded-[14px] border border-border bg-pane text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="flex items-center gap-2 overflow-hidden rounded-[14px] border border-border bg-pane hover-fill text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {isImage && phase.kind === 'ready' ? (
-        <img src={phase.url} alt={name} className="block max-h-40 max-w-[220px] object-cover" />
+        <img src={phase.url} alt={name} className="block max-h-40 hover:brightness-90 max-w-[220px] object-cover" />
       ) : (
         <span className="flex max-w-[220px] flex-col px-3 py-2">
           <span className="truncate text-[13px] font-medium text-ink">{shown}</span>
@@ -305,7 +305,7 @@ export function BotExchangeLine({ exchange, items, agentName, scope, running, re
   const Icon = exchange.isNote ? MessageSquare : MessagesSquare
   return (
     <div className="flex w-full min-w-0 flex-col gap-1">
-      <button type="button" aria-expanded={open} onClick={() => setChosen(!open)} className="flex max-w-full cursor-pointer items-center gap-1.5 rounded-md py-0.5 text-left text-[13px] text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <button type="button" aria-expanded={open} onClick={() => setChosen(!open)} className="flex max-w-full items-center gap-1.5 rounded-md py-0.5 text-left text-[13px] text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
         {running ? (
           <WorkingRow words={{ text: exchangeSummary(exchange, true) }} />
         ) : (

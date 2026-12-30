@@ -24,7 +24,7 @@ export function Notice({ content }: { content: NoticeContent }) {
           aria-controls={open ? card : undefined}
           aria-label={`${open ? 'Show Less' : 'Show More'}: ${line}`}
           onClick={() => setOpen(!open)}
-          className="shrink-0 cursor-pointer rounded-md font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="shrink-0 rounded-md font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           {open ? 'Show Less' : 'Show More'}
         </button>

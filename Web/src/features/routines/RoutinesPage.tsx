@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { useModel } from '@/model/observable'
 import { type Routine, routineTitle } from '@/model/routines/routine'
 import type { RoutineList } from '@/model/routines/RoutineList'
-import { ProfileFailure, ProfileForm, ProfileLoading, ProfileNote, ProfileSection, RowSwitch, SectionAction } from '@/features/profile/ProfileParts'
+import { ProfileFailure, ProfileForm, ProfileLoading, ProfileNote, ProfileSection, RowOpener, RowSwitch, SectionAction } from '@/features/profile/ProfileParts'
 import { RoutineDetail } from '@/features/routines/RoutineDetail'
 import { NewRoutine } from '@/features/routines/NewRoutine'
 import { errorLine, scheduleLine, separator } from '@/features/routines/routineWords'
@@ -54,13 +54,7 @@ export function RoutineRow({ routine, list, open }: { routine: Routine; list: Ro
   const error = isRunning ? null : errorLine(routine)
   return (
     <div className="flex items-center gap-3 px-3.5 py-2.5">
-      {/* Its own button, so a click on the switch doesn't open the routine too. */}
-      <button
-        type="button"
-        onClick={open}
-        aria-description="Shows the routine and its runs"
-        className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      >
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
         <span className="text-[14px] text-ink">{title}</span>
         <span className="text-[12.5px] text-secondary-ink">
           {line.words}
@@ -69,7 +63,8 @@ export function RoutineRow({ routine, list, open }: { routine: Routine; list: Ro
           {line.wentWrong && <span className="text-danger">{line.wentWrong}</span>}
         </span>
         {error && <span className="line-clamp-3 text-[12.5px] text-danger">{error}</span>}
-      </button>
+      </div>
+      <RowOpener label={title} hint="Shows the routine and its runs" onOpen={open} />
       <RowSwitch label={title} checked={routine.isOn} disabled={routine.isFinished} onChange={(on) => list.setOn(on, routine)} />
     </div>
   )

@@ -90,7 +90,7 @@ export function ContactRow(props: RowProps) {
             }}
             onClick={press.onClick}
             className={cn(
-              'relative cursor-pointer rounded-[12px] px-1.5 py-2 outline-none hover:bg-selection/60 focus-visible:ring-[3px] focus-visible:ring-ring/50',
+              'relative rounded-[12px] px-1.5 py-2 outline-none hover:bg-selection/60 focus-visible:ring-[3px] focus-visible:ring-ring/50',
               (selected || highlighted || drop.isOver) && 'bg-selection',
               drag.isDragging && 'opacity-40'
             )}
@@ -121,7 +121,7 @@ export function ContactRow(props: RowProps) {
           }}
           onClick={press.onClick}
           className={cn(
-            'flex w-full cursor-pointer items-center text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            'flex w-full items-center text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
             phone
               ? 'relative gap-4 py-3 pr-4 pl-4 after:absolute after:right-0 after:bottom-0 after:left-[80px] after:h-px after:bg-border active:bg-selection'
                : 'gap-3 rounded-[12px] px-2.5 py-2 hover:bg-selection/60',

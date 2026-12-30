@@ -54,7 +54,7 @@ export function SuggestionMenu({
           id={suggestionOptionId(id, index)}
           role="option"
           aria-selected={index === highlighted}
-          className={cn('flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[9px] px-2.5', index === highlighted && 'bg-ink/8')}
+          className={cn('flex min-h-9 items-center gap-2.5 rounded-[9px] px-2.5', index === highlighted && 'bg-ink/8')}
           onMouseMove={() => index !== highlighted && highlight(index)}
           onClick={() => pick(item)}
         >

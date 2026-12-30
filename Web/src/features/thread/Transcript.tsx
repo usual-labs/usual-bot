@@ -306,7 +306,7 @@ export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow
             aria-description={hasNew ? 'New messages' : undefined}
             title="Jump to latest message"
             onClick={() => toLatest(true)}
-            className="pointer-events-auto relative flex size-9 cursor-pointer items-center justify-center rounded-full bg-floating text-ink shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="pointer-events-auto relative flex size-9 items-center justify-center rounded-full bg-floating text-ink shadow-float outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <ArrowDown className="size-4" aria-hidden="true" />
             {hasNew && <span aria-hidden="true" className="absolute top-0 right-0 size-2.5 rounded-full border-2 border-floating bg-new-line" />}

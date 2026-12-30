@@ -49,7 +49,7 @@ describe('Settings › General in Usual Bot', () => {
 
   it('checks spelling, shows in the menu bar and updates by itself until each is turned off', async () => {
     const page = await general()
-    const switchFor = (label: string) => [...document.querySelectorAll('[role=switch]')].find((element) => document.querySelector(`label[for="${element.id}"]`)?.textContent === label) as HTMLButtonElement
+    const switchFor = (label: string) => [...document.querySelectorAll('[role=switch]')].find((element) => document.getElementById(element.getAttribute('aria-labelledby') ?? '')?.textContent === label) as HTMLButtonElement
     for (const label of ['Check spelling while typing', 'Show in menu bar']) expect(switchFor(label).getAttribute('aria-checked')).toBe('true')
     // A build that isn't from GitHub Releases has no updates to take.
     expect(switchFor('Update automatically').disabled).toBe(true)
@@ -109,7 +109,7 @@ describe('Settings › Privacy', () => {
   it('turns the lock on, and off only through the app', async () => {
     const page = await openPage('/settings/privacy')
     await page.settle(10)
-    const toggle = () => [...document.querySelectorAll('[role=switch]')].find((element) => document.querySelector(`label[for="${element.id}"]`)?.textContent === 'Require Touch ID') as HTMLButtonElement
+    const toggle = () => [...document.querySelectorAll('[role=switch]')].find((element) => document.getElementById(element.getAttribute('aria-labelledby') ?? '')?.textContent === 'Require Touch ID') as HTMLButtonElement
     expect(document.body.textContent).toContain('App Lock')
     toggle().click()
     expect(desk.did).toContainEqual(['lock', { isOn: true }])

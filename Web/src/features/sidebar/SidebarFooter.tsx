@@ -86,7 +86,7 @@ function ConnectionCapsule({ app, gateway }: { app: AppModel; gateway: GatewayMo
           type="button"
           aria-label={`Gateway ${name}, ${status}`}
           aria-description={[unread > 0 ? `${unread} unread in the Inbox` : '', hasNews ? 'New notifications on your other gateway' : ''].filter(Boolean).join(', ') || undefined}
-          className="flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full bg-floating px-3.5 text-[12.5px] text-secondary-ink shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-floating px-3.5 text-[12.5px] text-secondary-ink shadow-float outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', linkDotClass(state))} />
           <span className="truncate">{label}</span>
@@ -192,7 +192,7 @@ function NeedsYouButton({ gateway, compact, width }: { gateway: GatewayModel; co
                 type="button"
                 aria-label="Needs you"
                 aria-description={String(count)}
-                className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-floating text-secondary-ink shadow-float outline-none hover:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-selection"
+                className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-floating text-secondary-ink shadow-float outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-selection"
               >
                 <ListChecks className="size-4" aria-hidden="true" />
                 {count > 0 && (

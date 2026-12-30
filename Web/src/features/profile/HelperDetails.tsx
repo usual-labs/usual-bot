@@ -73,7 +73,7 @@ export function HelperDetails({ helper, thread }: { helper: Helper; thread: Chat
           {busy ? (
             <LoaderCircle className="size-3.5 shrink-0 animate-spin text-secondary-ink" aria-label="Working" />
           ) : (
-            <button type="submit" disabled={message.trim() === ''} aria-label={`Send to ${helper.goal}`} className="shrink-0 cursor-pointer rounded-md text-[12px] font-semibold text-ink outline-none hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40">
+            <button type="submit" disabled={message.trim() === ''} aria-label={`Send to ${helper.goal}`} className="shrink-0 rounded-md text-[12px] font-semibold text-ink outline-none hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-40">
               Send
             </button>
           )}

@@ -32,7 +32,7 @@ function ActionButton({ action, name }: { action: BotAction; name: string }) {
           disabled={!isEnabled}
           onClick={action.run}
           className={cn(
-            'flex h-[54px] min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] bg-ink/6 text-ink outline-none hover:bg-ink/10 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:hover:bg-ink/6',
+            'flex h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[10px] bg-ink/6 text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50',
             isOn && 'ring-[1.5px] ring-ink/35 ring-inset',
             !isEnabled && '[&>*]:opacity-40'
           )}
