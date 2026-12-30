@@ -297,7 +297,6 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                     }}
                     arrival={arrival}
                     sent={sent}
-                    onShowDetails={navigation.toggleDetails}
                     received={received}
                     earlier={earlier}
                     header={header}

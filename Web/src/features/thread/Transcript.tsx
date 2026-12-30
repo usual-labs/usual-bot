@@ -10,7 +10,6 @@ import { type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useRed
 import { announce } from '@/components/announce'
 import { RowBoundary } from '@/components/RowBoundary'
 import { useReducedMotion } from '@/features/shell/navigation'
-import { useShell } from '@/features/shell/ShellContext'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { TranscriptWindow, windowPage, windowPress, type WindowRows } from '@/model/chat/transcriptWindow'
 import { watch } from '@/model/watch/watch'
@@ -61,8 +60,6 @@ export interface TranscriptProps {
   received?: number
   /** There's more than `items`: Load earlier messages goes on past their start. */
   earlier?: EarlierMessages
-  /** A phone: the Bot's page or the room's details, which a flick to the left opens. */
-  onShowDetails?: () => void
   /** Before the first message: the banner, or the hello for an empty chat. */
   header?: ReactNode
   /** The status capsule floats over the end (Settings › Labs), which leaves it room. */
@@ -77,20 +74,17 @@ const openingLasts = 2000
 
 const everyRow: WindowRows = {}
 
-export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, earlier, onShowDetails, header, hasCapsule = false, label }: TranscriptProps) {
+export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, earlier, header, hasCapsule = false, label }: TranscriptProps) {
   const reduced = useReducedMotion()
   const { scroll, chrome } = useConversationScroll()
   const { atEnd } = chrome
-  const { isPhone } = useShell()
   const actions = useContext(MessageActionsContext)
   const arrow = useMessageSwipes(() => (scroll.element && scroll.holds ? { scroller: scroll.element, content: scroll.holds } : null), {
-    isPhone,
     reducedMotion: reduced,
     reply: (id) => {
       const item = items.find((each) => each.id === id)
       if (item) actions?.reply(item)
-    },
-    showDetails: isPhone ? onShowDetails : undefined
+    }
   })
   const scroller = useMemo(() => ({ get current() { return scroll.element } }), [scroll])
   const finder = useChatFinder()
@@ -270,7 +264,7 @@ export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow
         aria-label={label}
         aria-live="off"
         tabIndex={-1}
-        className="group/conversation thin-scroll h-full overflow-x-hidden overflow-y-auto overscroll-x-contain scroll-pt-(--chat-top) outline-none [overflow-anchor:none]"
+        className="thin-scroll h-full overflow-x-hidden overflow-y-auto overscroll-x-contain scroll-pt-(--chat-top) outline-none [overflow-anchor:none]"
       >
         <div ref={scroll.setContent} className={cn('relative mx-auto flex w-full max-w-(--column-max) flex-col gap-3 px-4 pt-[calc(var(--chat-top)+16px)] phone:gap-4 phone:px-3', hasCapsule ? 'pb-10' : 'pb-6')}>
           <div ref={arrow} hidden aria-hidden="true" className="group/arrow absolute z-0 flex size-8 items-center justify-center text-secondary-ink data-armed:text-ink [&[hidden]]:hidden">

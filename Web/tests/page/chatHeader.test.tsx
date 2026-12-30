@@ -125,15 +125,17 @@ describe('a computer or browser that isn’t set up', () => {
   })
 })
 
-describe('a reply on a wide page', () => {
-  it('has its actions under it: Copy and Read Aloud as icons', async () => {
+describe('a message on a wide page', () => {
+  it('has the same actions under it whoever wrote it, and Read Aloud under a Bot’s', async () => {
     const page = await openPage('/g/{gateway}/c/forge')
     const replies = [...document.querySelectorAll('article[aria-label^="Forge"]')]
     expect(replies.length).toBeGreaterThan(0)
     const icons = [...replies.at(-1)!.querySelectorAll('.message-bar button')].map(nameOf)
     expect(icons).toEqual(['React', 'Reply', 'Copy', 'Read Aloud', 'More'])
     const yours = document.querySelector('article[aria-label^="You"]')!
-    expect([...yours.querySelectorAll('.message-bar button')].map(nameOf)).toEqual(['Reply', 'More'])
+    expect([...yours.querySelectorAll('.message-bar button')].map(nameOf)).toEqual(['Reply', 'Copy', 'More'])
+    // Under the words, not before them.
+    expect(yours.querySelector('.message-text')!.compareDocumentPosition(yours.querySelector('.message-bar')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(page.text()).not.toMatch(/Thinking…|Typing…/)
   })
 })

@@ -324,8 +324,7 @@ been going. They're kept with the chat on this device; your other devices only h
 
 A date such as "Yesterday 12:27 PM" sits above the first message and again after a new day starts
 or an hour passes; older messages show their date, such as "Fri, Dec 18, 6:51 PM". Hover a message
-on the Mac to see its time, or swipe left with two fingers on the trackpad to see every message's
-time at the right while your fingers are down. On iPhone, drag the conversation to the left to see
+on the Mac to see its time under it, beside its actions. On iPhone, drag the conversation to the left to see
 every message's time beside it, or long-press a message.
 
 ### Bars above the message box

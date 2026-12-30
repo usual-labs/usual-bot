@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { replyReach, resisted, SidewaysSwipe, swipesToReply, timesWidth, WheelGesture } from '@/features/thread/sidewaysSwipe'
+import { replyReach, resisted, SidewaysSwipe, swipesToReply, WheelGesture } from '@/features/thread/sidewaysSwipe'
 
 describe('a sideways swipe', () => {
-  it('to the left shows the times, no further than they are wide', () => {
+  it('to the left is the conversation’s', () => {
     const swipe = new SidewaysSwipe({ canReply: true })
     expect(swipe.moved(-2, 0)).toEqual({ kind: 'hold' })
-    expect(swipe.moved(-3, 1)).toEqual({ kind: 'times', distance: 5 })
-    expect(swipe.moved(-200, 0)).toEqual({ kind: 'times', distance: timesWidth })
-    expect(swipe.moved(300, 0)).toEqual({ kind: 'times', distance: 0 })
+    expect(swipe.moved(-3, 1)).toEqual({ kind: 'pass' })
+    expect(swipe.moved(300, 0)).toEqual({ kind: 'pass' })
   })
 
   it('to the right over a message replies once it’s past the reach, and resists there', () => {
@@ -28,15 +27,13 @@ describe('a sideways swipe', () => {
   })
 
   it('is the table’s under the fingers while it has more to show that way', () => {
-    expect(new SidewaysSwipe({ takesLeft: true }).moved(-20, 0)).toEqual({ kind: 'pass' })
     expect(new SidewaysSwipe({ canReply: true, takesRight: true }).moved(20, 0)).toEqual({ kind: 'pass' })
-    expect(new SidewaysSwipe({ canReply: true, takesRight: true }).moved(-20, 0).kind).toBe('times')
   })
 
   it('waits for a finger on a screen to show which way it goes', () => {
-    const swipe = new SidewaysSwipe({ canReply: true }, { decideAfter: 8, resistsTimes: true, heldLater: true })
+    const swipe = new SidewaysSwipe({ canReply: true }, { decideAfter: 8, heldLater: true })
     expect(swipe.moved(0, 1)).toEqual({ kind: 'hold' })
-    expect(swipe.moved(-104, 0)).toEqual({ kind: 'times', distance: timesWidth + 10 })
+    expect(swipe.moved(30, 0)).toEqual({ kind: 'reply', distance: 30 })
   })
 })
 
