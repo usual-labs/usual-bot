@@ -13,6 +13,7 @@ import { LibraryButton } from '@/features/library/LibraryView'
 import { ContactList } from '@/features/sidebar/ContactList'
 import { linkDotClass } from '@/features/sidebar/GatewayStatusButton'
 import { GatewayCards } from '@/features/sidebar/GatewayCards'
+import { ListScroller } from '@/features/sidebar/ListScroller'
 import { EmptyList, NewButton } from '@/features/sidebar/Sidebar'
 import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
 import { FilterButton } from '@/features/sidebar/SidebarFilter'
@@ -33,7 +34,7 @@ export function PhoneList({ gateway, selected }: { gateway: GatewayModel; select
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-window">
-      <header className="grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center px-4">
+      <header className="relative z-10 grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center px-4">
         <div>
           <button
             type="button"
@@ -57,7 +58,7 @@ export function PhoneList({ gateway, selected }: { gateway: GatewayModel; select
       </header>
       <h1 className="sr-only">Chats</h1>
 
-      <nav aria-label="Chat list" className="thin-scroll min-h-0 flex-1 overflow-y-auto pb-4">
+      <ListScroller room="[--list-above:60px] [--list-below:44px]" className="pb-4">
         <div className="flex flex-col gap-2 px-4 pb-2 empty:hidden">
           <GatewayCards gateway={gateway} />
         </div>
@@ -76,9 +77,9 @@ export function PhoneList({ gateway, selected }: { gateway: GatewayModel; select
           <EmptyList gateway={gateway} large />
         )}
         {searching && <SearchResults gatewayId={gateway.id} query={query} variant="list" />}
-      </nav>
+      </ListScroller>
 
-      <div className="shrink-0 px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+      <div className="relative z-10 shrink-0 px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
         <label className="flex h-11 items-center gap-2 rounded-full bg-floating px-4 shadow-float focus-within:ring-[3px] focus-within:ring-ring/50">
           <Search className="size-4 shrink-0 text-secondary-ink" aria-hidden="true" />
           <input

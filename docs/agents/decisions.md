@@ -2024,8 +2024,15 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **Over a chat: the name in one pill and a call in another,** the same on both apps; on the Mac the side pane's
   button follows. The computer and the browser are in the profile, and in the pane's +: beside the call they
   were tried and taken out. One pill around it all was built and
-  tried too, and lost. The words pass clear behind them:
-  a solid fade there read as a bar.
+  tried too, and lost.
+- **On the Mac, words blur and fade away behind what floats over them** (`ScrollEdge`): a chat behind the pills over
+  it and its message box, the chat list behind the buttons above it and what's below. Cut at a line they looked
+  broken, a fade that ended before the box wasted the space above it, and one that stayed solid behind the pills
+  read as a bar. The list or chat goes on a set distance under each (`--chat-under-box`, `--list-above`,
+  `--list-below`), so nothing is measured as the box grows. The iPhone has iOS's own edge at the top of a chat.
+  Only an edge with something under it blurs (`scrollEdges.ts`): a live blur has the window drawn again with every
+  frame of a working Bot's spinner, and four of them at once cost 16% of a core, in front and doing nothing. A
+  headless browser doesn't show that; the app in `painting` mode (`Desktop/scripts/launch.mjs`) does.
 - **The iPhone's chat has no ⋯.** Copy Link and Export Chat are in the ⋯ of the page the name opens. The
   empty box has no call button beside the one over the chat. Holding the name opens Find on both apps.
 - **Computer and Browser always show, and look the same set up or not.** Paler ones were turned down: nobody

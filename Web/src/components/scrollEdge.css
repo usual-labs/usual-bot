@@ -1,0 +1,49 @@
+/*
+ * One blur can't grow along the way, so there are two, the stronger one reaching less far. They add up, and are
+ * there only while something is under the edge (`scrollEdges.ts`), as they cost on every frame drawn.
+ */
+.scroll-edge {
+  --to: to top;
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+}
+.scroll-edge[data-side='bottom'] {
+  --to: to bottom;
+}
+.scroll-edge > i {
+  display: none;
+  position: absolute;
+  inset: 0;
+}
+[data-under~='top'] .scroll-edge[data-side='top'] > i,
+[data-under~='bottom'] .scroll-edge[data-side='bottom'] > i {
+  display: block;
+}
+.scroll-edge > i:nth-child(1) {
+  backdrop-filter: blur(1.5px);
+  mask-image: linear-gradient(var(--to), transparent, black 55%);
+}
+.scroll-edge > i:nth-child(2) {
+  backdrop-filter: blur(6px);
+  mask-image: linear-gradient(var(--to), transparent 35%, black);
+}
+/* It thins all the way, as one that stayed solid looked like a bar behind the pills. */
+.scroll-edge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    var(--to),
+    transparent,
+    color-mix(in srgb, var(--edge, var(--pane)) 22%, transparent) 30%,
+    color-mix(in srgb, var(--edge, var(--pane)) 60%, transparent) 60%,
+    color-mix(in srgb, var(--edge, var(--pane)) 90%, transparent) 85%,
+    var(--edge, var(--pane))
+  );
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .scroll-edge > i {
+    display: none !important;
+  }
+}

@@ -64,9 +64,10 @@ export function Composer({ gatewayId, contactId }: { gatewayId: string; contactI
 export function ComposerFrame({ children }: { children: React.ReactNode }) {
   const { isPhone } = useShell()
   return (
-    <div className={cn('relative w-full shrink-0', isPhone ? 'px-3 pb-[max(8px,env(safe-area-inset-bottom))]' : 'px-5 pb-4', composerFrameRoom(isPhone))}>
+    // What shows of the chat in the frame's own room is the chat's to click.
+    <div className={cn('pointer-events-none relative w-full shrink-0', isPhone ? 'px-3 pb-[max(8px,env(safe-area-inset-bottom))]' : 'px-5 pb-4', composerFrameRoom(isPhone))}>
       <ComposerFloor />
-      <div className="relative mx-auto flex w-full max-w-[var(--column-max)] flex-col gap-1.5">{children}</div>
+      <div className="pointer-events-auto relative mx-auto flex w-full max-w-[var(--column-max)] flex-col gap-1.5">{children}</div>
     </div>
   )
 }

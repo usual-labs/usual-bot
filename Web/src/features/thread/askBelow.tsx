@@ -16,7 +16,7 @@ export function useAskBelow(scroll: ConversationScroller, waits: boolean, isCalm
     if (!waits || !page) return setBelow(false)
     const look = () => {
       const ask = askIn(page)
-      setBelow(!ask || ask.getBoundingClientRect().top > page.getBoundingClientRect().bottom - inSight)
+      setBelow(!ask || ask.getBoundingClientRect().top > scroll.bottomInSight - inSight)
     }
     look()
     page.addEventListener('scroll', look, { passive: true })
