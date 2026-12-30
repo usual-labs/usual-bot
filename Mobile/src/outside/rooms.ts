@@ -10,7 +10,7 @@ const inTheBox = 'It’s in the room’s message box.'
 
 /** `handing`: the room is ready and takes it from here. */
 export async function sendInRoom(gateway: GatewayModel, chat: string, words: string, files: readonly PhoneAttachment[], deadline: number, handing?: (room: RoomThread) => void): Promise<AnswerOutcome> {
-  if (gateway.link?.status !== 'connecting') gateway.link?.check?.()
+  if (gateway.link?.status !== 'connecting') gateway.link?.check?.(true)
   const room = () => gateway.room(chat)
   await until(() => room()?.canSend === true || room()?.phase === 'failed' || (room()?.phase === 'ready' && !room()!.driverRunning), deadline)
   const ready = room()

@@ -46,8 +46,8 @@ export interface Link extends RPC {
   start(): void
   stop(): void
   reconnect(): void
-  /** Makes sure the link works now: one that's down tries at once, one that's up is probed. Absent on fakes. */
-  check?(): void
+  /** Makes sure the link works now: one that's down tries at once, one that's up is probed, `quickly` when there's little time. Absent on fakes. */
+  check?(quickly?: boolean): void
   /** Whether the gateway answers on this link now. Every event it sent before comes first. Absent on fakes. */
   probe?(): Promise<boolean>
   subscribe(listener: () => void): () => void
@@ -87,10 +87,11 @@ export interface LinkOptions {
 const heartbeatIntervalMs = 5_000
 const heartbeatDeadlineMs = 15_000
 /**
- * A probe after the network moved keeps 4 s: the old route's socket is the likely dead one. Any other
+ * A probe after the network moved keeps 4 s: the old route's socket is the likely dead one. So does an
+ * answer sent from a notification, which iOS gives seconds, and which is safe to send twice. Any other
  * probe (back in the app, woken by a push) waits as long as the heartbeat: a slow gateway isn't a dead one.
  */
-const movedProbeMs = 4_000
+const quickProbeMs = 4_000
 /** How long a connection waits for its ready frame, then for its `client.hello`, as Hermes's own client does (`REPLAY_REQUEST_TIMEOUT_MS`). */
 const helloWaitMs = 10_000
 
@@ -442,7 +443,7 @@ export class GatewayLink extends Observable implements Link {
     if (had !== this.hasNetwork) this.changed()
     if (!this.hasNetwork) return
     if (!this.isOnline) this.check()
-    else if (!had || kind !== this.networkKind) void this.probe(movedProbeMs)
+    else if (!had || kind !== this.networkKind) void this.probe(quickProbeMs)
   }
 
   /** Back in the tab. */
@@ -450,10 +451,10 @@ export class GatewayLink extends Observable implements Link {
     if (page.isVisible) this.check()
   }
 
-  check() {
+  check(quickly = false) {
     // A socket still opening (`waitsForHello`) is left to finish: its wait is bounded.
     if (this.stopped || this.status === 'signedOut' || this.handshake) return
-    if (this.isOnline) void this.probe()
+    if (this.isOnline) void this.probe(quickly ? quickProbeMs : heartbeatDeadlineMs)
     else this.reconnect()
   }
 

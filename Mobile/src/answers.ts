@@ -84,7 +84,7 @@ async function sendIn(gateway: GatewayModel, chat: string, text: string, deadlin
   const id = thread.sendWhenAble(text)
   steps.kept = Date.now()
   // The connection from before the phone put the app to sleep may be dead. A first one is under way.
-  if (gateway.link?.status !== 'connecting') gateway.link?.check?.()
+  if (gateway.link?.status !== 'connecting') gateway.link?.check?.(true)
   let outcome: AnswerOutcome | null = null
   await until(() => {
     const contact = gateway.contact(chat)

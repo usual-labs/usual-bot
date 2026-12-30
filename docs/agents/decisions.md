@@ -2114,8 +2114,9 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   November 2026) pings took up to 11 s and 3% passed 4 s; a 4 s limit closed healthy sockets, and each reconnect
   resent everything. So coming back to the app, or a push waking it, waits the same 15 s: with 4 s, an iPhone
   dropped a slow but healthy link six times in four minutes (30 December 2026). The cost: a link that died
-  silently while the app slept takes up to 15 s to be found. Only a probe after the network moved keeps 4 s:
-  the old route's socket is the likely dead one.
+  silently while the app slept takes up to 15 s to be found. Two probes keep 4 s: after the network moved, as
+  the old route's socket is the likely dead one, and for what's sent from outside the app (a notification's
+  answer), which iOS gives about 20 s.
 - **The device's network starts things.** A network back or a move to another one reconnects at once; a move while
   online probes the socket, which may have died with the old route. iOS often tells the same network again, which
   a link that's up ignores (`networkKind` in `Web/src/lib/page.ts`). Backoff is jittered, so many devices don't
