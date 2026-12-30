@@ -55,14 +55,14 @@ export function RoutineRow({ routine, list, open }: { routine: Routine; list: Ro
   return (
     <div className="flex items-center gap-3 px-3.5 py-2.5">
       <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-        <span className="text-[14px] text-ink">{title}</span>
-        <span className="text-[12.5px] text-secondary-ink">
+        <span className="text-[13px] text-ink">{title}</span>
+        <span className="text-[12px] text-secondary-ink">
           {line.words}
           {(line.running ?? line.wentWrong) && line.words && separator}
           {line.running && <span className="text-ink">{line.running}</span>}
           {line.wentWrong && <span className="text-danger">{line.wentWrong}</span>}
         </span>
-        {error && <span className="line-clamp-3 text-[12.5px] text-danger">{error}</span>}
+        {error && <span className="line-clamp-3 text-[12px] text-danger">{error}</span>}
       </div>
       <RowOpener label={title} hint="Shows the routine and its runs" onOpen={open} />
       <RowSwitch label={title} checked={routine.isOn} disabled={routine.isFinished} onChange={(on) => list.setOn(on, routine)} />

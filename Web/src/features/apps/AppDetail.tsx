@@ -56,7 +56,7 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
         <span className="grid size-9 shrink-0 place-items-center rounded-[9px] bg-selection text-secondary-ink" aria-hidden="true">
           <Icon className="size-[18px]" />
         </span>
-        <div className="flex min-w-0 flex-col gap-1 text-[12.5px] text-secondary-ink">
+        <div className="flex min-w-0 flex-col gap-1 text-[12px] text-secondary-ink">
           <p className="break-all select-text">{server.url ?? [server.command ?? '', ...server.args].join(' ')}</p>
           {server.plugin &&
             (switches ? (
@@ -67,7 +67,7 @@ export function AppDetail({ list: shared, server: opened, agentName, close }: { 
         </div>
       </div>
       {!plugin && (
-        <div className="flex items-center justify-between gap-3 text-[14px] text-ink">
+        <div className="flex items-center justify-between gap-3 text-[13px] text-ink">
           <span id={switchId}>Available to {agentName}</span>
           <Switch aria-labelledby={switchId} checked={server.enabled} onCheckedChange={(on) => void list.setEnabled(on, server)} />
         </div>
@@ -139,9 +139,9 @@ function ToolLabel({ tool, lines, id }: { tool: MCPTool; lines: 1 | 3; id?: stri
     <span id={id} className="flex min-w-0 flex-col gap-0.5">
       <span className="flex items-baseline gap-1.5">
         <span className="font-mono text-[13px] break-all text-ink">{tool.name}</span>
-        {effect && <span className="shrink-0 text-[11.5px] text-secondary-ink">{effect}</span>}
+        {effect && <span className="shrink-0 text-[12px] text-secondary-ink">{effect}</span>}
       </span>
-      {tool.description && <span className={`${lines === 1 ? 'line-clamp-1' : 'line-clamp-3'} text-[12.5px] text-secondary-ink`}>{tool.description}</span>}
+      {tool.description && <span className={`${lines === 1 ? 'line-clamp-1' : 'line-clamp-3'} text-[12px] text-secondary-ink`}>{tool.description}</span>}
     </span>
   )
 }

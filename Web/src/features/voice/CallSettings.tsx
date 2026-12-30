@@ -19,7 +19,7 @@ export function CallSettings({ session, contact, phone }: { session: CallSession
   const own = session.hasOwn && !live && session.engine !== 'gateway' ? mac : null
   const tints = voiceTints(contact.id, contact.tint)
   const text = phone ? 'text-[17px]' : 'text-[13px]'
-  const note = phone ? 'text-[15px]' : 'text-[11px]'
+  const note = phone ? 'text-[15px]' : 'text-[12px]'
   const row = phone ? 'rounded-xl bg-bubble' : '-mx-3.5'
   return (
     <div className={cn('flex flex-col', phone ? 'gap-5 px-4 pt-2' : 'gap-2 px-3.5 pt-2 pb-3')}>

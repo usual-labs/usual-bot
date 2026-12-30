@@ -63,7 +63,7 @@ function StatusLine({ thread, message, status }: { thread: ChatThread; message: 
       <div className="flex flex-col items-end gap-0.5">
         <p className="flex items-baseline gap-1 text-right text-[12px]">
           <CircleAlert className="size-3 shrink-0 translate-y-0.5 text-danger" aria-hidden="true" />
-          <span className="font-semibold text-danger">Not sent</span>
+          <span className="font-medium text-danger">Not sent</span>
           <span className="line-clamp-2 text-secondary-ink">{status.reason}</span>
         </p>
         <div className="flex gap-3.5">
@@ -99,7 +99,7 @@ function Action({ label, hint, onClick }: { label: string; hint: string; onClick
       type="button"
       onClick={onClick}
       aria-description={hint}
-      className="rounded-md px-0.5 text-[12px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="rounded-md px-0.5 text-[12px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       {label}
     </button>

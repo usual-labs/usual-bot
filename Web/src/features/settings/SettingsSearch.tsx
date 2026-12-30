@@ -51,7 +51,7 @@ export function SettingsSearchResults({ query, onOpen }: { query: string; onOpen
               onClick={() => onOpen(result)}
               className="flex min-h-11 flex-col justify-center gap-0.5 px-3.5 py-2 text-left outline-none first:rounded-t-xl last:rounded-b-xl hover-fill focus-visible:bg-selection"
             >
-              <span className="text-[14px] text-ink">{result.label}</span>
+              <span className="text-[13px] text-ink">{result.label}</span>
               <span className="text-[12px] text-secondary-ink">
                 {settingsTitles[result.page]} › {result.section}
               </span>

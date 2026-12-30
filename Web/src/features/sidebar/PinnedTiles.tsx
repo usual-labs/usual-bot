@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
 /** Grok's sizes: the phone's tiles are much the larger. */
 const sizes = {
   mac: { avatar: 56, name: 12, gap: 6, minWidth: 76, maxWidth: 94, spacing: 4 },
-  phone: { avatar: 88, name: 16, gap: 8, minWidth: 104, maxWidth: 140, spacing: 8 }
+  phone: { avatar: 88, name: 15, gap: 8, minWidth: 104, maxWidth: 140, spacing: 8 }
 } as const
 
 /** How many tiles a row of `width` takes, out of `count`, and how wide each is (`TileRows.fit`). */
@@ -197,7 +197,7 @@ function useNameLine(contact: Contact, fontSize: number, layout: 'mac' | 'phone'
     const family = getComputedStyle(ref.current!).fontFamily
     const [regular, bold] = [textWidth(name, `400 ${fontSize}px ${family}`), textWidth(name, `600 ${fontSize}px ${family}`)]
     // `ContactIndicator`'s: a capsule at least as wide as it's tall, its number between the padding, or the dot.
-    const [capsule, padding, number, dot] = layout === 'mac' ? [16, 5, 10, 9.6] : [20, 6, 11.5, 12]
+    const [capsule, padding, number, dot] = layout === 'mac' ? [16, 5, 10, 9.6] : [20, 6, 12, 12]
     const mark = unreadCount > 0 ? Math.max(capsule, textWidth(String(unreadCount), `600 ${number}px ${family}`) + 2 * padding) : isMarkedUnread ? dot : 0
     const taken = mark > 0 ? nameGap + mark : 0
     const countFits = layout === 'phone' || regular + taken <= room + 0.5

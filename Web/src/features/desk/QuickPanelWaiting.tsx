@@ -5,13 +5,13 @@ import type { DesktopWaitingAnswer, DesktopWaitingRow } from '@shared/desktopMac
 export function WaitingRows({ rows, isOnline, open, answer }: { rows: DesktopWaitingRow[]; isOnline: boolean; open: (path: string) => void; answer: (answer: DesktopWaitingAnswer) => void }) {
   return (
     <section aria-label="Waiting on you" className="flex flex-col gap-2 border-t border-border px-4 pt-3 pb-3.5">
-      <h2 className="pl-1.5 text-[12.5px] font-semibold text-secondary-ink">Waiting on you</h2>
+      <h2 className="pl-1.5 text-[13px] font-medium text-secondary-ink">Waiting on you</h2>
       <ul className="thin-scroll flex max-h-[240px] flex-col gap-2 overflow-y-auto">
         {rows.map((row) => (
           <li key={row.id} className="flex items-center gap-3 rounded-2xl bg-selection/60 py-2.5 pr-2.5 pl-3">
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-[13.5px] text-ink">{row.title}</span>
-              {row.detail && <span className="truncate text-[12.5px] text-secondary-ink">{row.detail}</span>}
+              <span className="text-[13px] text-ink">{row.title}</span>
+              {row.detail && <span className="truncate text-[13px] text-secondary-ink">{row.detail}</span>}
             </div>
             {/* Offline, an answer couldn't reach the Bot, so only Open works. */}
             {row.action === 'approve' ? (

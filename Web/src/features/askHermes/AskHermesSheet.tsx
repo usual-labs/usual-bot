@@ -101,7 +101,7 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
       {isWriting ? (
         <>
           <SheetSection title={<label htmlFor="ask-hermes-message">This goes to your main Bot. Change it if you like.</label>}>
-            <Textarea id="ask-hermes-message" className="min-h-[120px] bg-surface text-[14px]" value={message} onChange={(event) => setMessage(event.target.value)} />
+            <Textarea id="ask-hermes-message" className="min-h-[120px] bg-surface text-[13px]" value={message} onChange={(event) => setMessage(event.target.value)} />
           </SheetSection>
           <ul className="flex flex-col gap-2 text-[13px] text-secondary-ink">
             <li className="flex items-start gap-2">
@@ -149,7 +149,7 @@ function AskHermesSheet({ gateway, request, close }: { gateway: GatewayModel; re
                 <button
                   key={topic.id}
                   type="button"
-                  className="flex min-h-11 items-center gap-3 px-3 py-2 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-selection"
+                  className="flex min-h-11 items-center gap-3 px-3 py-2 text-left text-[13px] text-ink outline-none hover-fill focus-visible:bg-selection"
                   onClick={() => {
                     setMessage(askHermesMessage(topic.request, secretTool))
                     setCommand(topic.command)

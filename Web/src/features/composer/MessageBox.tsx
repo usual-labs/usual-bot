@@ -53,7 +53,7 @@ export function MessageBox(props: MessageBoxProps) {
     latest.current = props
   })
 
-  const fontSize = phone ? 18 : 15
+  const fontSize = phone ? 17 : 15
   const lineHeight = phone ? 24 : 21
   const fieldPadding = phone ? 6 : 4
   const voiceNotes = useVoiceNoteRecorder(props.conversation, props.gatewayId, props.transcriptionContactId)

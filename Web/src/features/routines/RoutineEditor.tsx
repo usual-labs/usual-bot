@@ -89,14 +89,14 @@ export function RoutineEditor({
       </SheetSection>
       <SheetSection title={<label htmlFor={ids.prompt}>What to do</label>}>
         {scriptOnly ? (
-          <p className="text-[13.5px] text-secondary-ink">Runs a script or skills set up in Hermes. Change them there.</p>
+          <p className="text-[13px] text-secondary-ink">Runs a script or skills set up in Hermes. Change them there.</p>
         ) : (
           // Return starts a new line here; the form's Create or Save is a click or ⌘Return away.
           <Textarea
             id={ids.prompt}
             value={draft.prompt}
             rows={5}
-            className="min-h-28 text-[14px]"
+            className="min-h-28 text-[13px]"
             placeholder={`Like “Check our dependencies for updates”`}
             onChange={(event) => setDraft({ ...draft, prompt: event.target.value })}
             onKeyDown={(event) => {
@@ -184,7 +184,7 @@ export function RoutineEditor({
           </>
         ) : (
           // An existing routine keeps its clock; a new one keeps this app's.
-          <p className="text-[12.5px] text-secondary-ink">{plainWords(schedule, undefined, routine ? otherClock(routine) : null)}</p>
+          <p className="text-[12px] text-secondary-ink">{plainWords(schedule, undefined, routine ? otherClock(routine) : null)}</p>
         )}
       </SheetSection>
       <SheetSection title={<span id={ids.results}>Send results to</span>} footer={resultsHint(draft.delivery, agentName, list)}>

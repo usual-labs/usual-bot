@@ -54,8 +54,8 @@ export function InboxResultPane({ contact, openRoutine, ...props }: ResultProps 
       <div className="flex items-center gap-3 border-b border-border px-8 py-3">
         {contact && <AgentAvatar contact={{ ...contact, activity: 'idle' }} size={34} showsStatus={false} />}
         <div className="flex min-w-0 flex-1 flex-col">
-          <h2 className="truncate text-[16px] font-semibold text-ink">{result.routineName}</h2>
-          <p className="truncate text-[12.5px] text-secondary-ink">
+          <h2 className="truncate text-[17px] font-semibold text-ink">{result.routineName}</h2>
+          <p className="truncate text-[12px] text-secondary-ink">
             {props.agentName} · {dateAndTime(result.delivered)}
           </p>
         </div>
@@ -89,7 +89,7 @@ export function InboxResultSheet({ done, ...props }: ResultProps & { done: () =>
   const reply = useReply(props)
   return (
     <SheetForm title={chat.result.routineName} action={{ title: 'Done', perform: done, isDefault: reply.text.trim() === '' }} wide>
-      <p className="text-[12.5px] text-secondary-ink">
+      <p className="text-[12px] text-secondary-ink">
         {props.agentName} · {dateAndTime(chat.result.delivered)}
       </p>
       <ResultMessages {...props} />
@@ -158,7 +158,7 @@ function ReplyBar({ chat: shared, agentName, online, reply }: ResultProps & { re
   const prompt = !online ? 'Offline. Reply when the gateway is back.' : chat.result.running ? 'Still running. Reply when it’s done.' : `Reply to continue with ${agentName}`
   return (
     <div className="flex flex-col gap-1.5">
-      {chat.problem && <p className="text-[12.5px] text-danger">{chat.problem}</p>}
+      {chat.problem && <p className="text-[12px] text-danger">{chat.problem}</p>}
       <div className="flex items-end gap-2">
         <Textarea
           aria-label="Reply"
@@ -172,7 +172,7 @@ function ReplyBar({ chat: shared, agentName, online, reply }: ResultProps & { re
             event.preventDefault()
             reply.send()
           }}
-          className="max-h-32 min-h-9 resize-none text-[14px]"
+          className="max-h-32 min-h-9 resize-none text-[13px]"
         />
         <Tooltip>
           <TooltipTrigger asChild>

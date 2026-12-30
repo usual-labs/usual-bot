@@ -50,7 +50,7 @@ function PlanLimitRow({ limit, now = Date.now() }: { limit: PlanLimit; now?: num
   return (
     <div className="flex flex-col gap-1.5 px-3.5 py-2.5">
       <div className="flex items-baseline gap-2">
-        <span className="flex-1 text-[14px] text-ink">{limit.label}</span>
+        <span className="flex-1 text-[13px] text-ink">{limit.label}</span>
         <span className="text-[12px] text-secondary-ink">{used + reset}</span>
       </div>
       <span
@@ -93,7 +93,7 @@ export function PlanLimitNotice({ warning, text, switching = null }: { warning: 
     <div className="flex items-start gap-2 rounded-[18px] border border-border bg-floating py-2 pr-2 pl-3.5 shadow-float" role="status">
       <Icon className={`mt-0.5 size-3.5 shrink-0 ${usedUp ? 'text-danger' : 'text-needs-you-ink'}`} aria-hidden="true" />
       {/* A click on the words opens the list too; the button after them says so to a screen reader. */}
-      <p data-clickable={switching ? '' : undefined} className="flex-1 text-[12.5px] text-ink" onClick={switching ? () => setListOpen(true) : undefined}>
+      <p data-clickable={switching ? '' : undefined} className="flex-1 text-[13px] text-ink" onClick={switching ? () => setListOpen(true) : undefined}>
         {text}
       </p>
       {switching && (
@@ -102,7 +102,7 @@ export function PlanLimitNotice({ warning, text, switching = null }: { warning: 
             type="button"
             aria-description="Shows the models you can switch this chat to"
             onClick={() => setListOpen(true)}
-            className={`shrink-0 rounded-md text-[12.5px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 ${usedUp ? 'mr-1.5' : ''}`}
+            className={`shrink-0 rounded-md text-[13px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 ${usedUp ? 'mr-1.5' : ''}`}
           >
             Switch Model
           </button>

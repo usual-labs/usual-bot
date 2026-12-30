@@ -160,7 +160,7 @@ export function FirstBotView({ gateway, created }: { gateway: GatewayModel; crea
         else void submit()
       }}
     >
-      <DialogTitle className="mt-2 text-center text-[25px] font-bold text-ink">What should it help with?</DialogTitle>
+      <DialogTitle className="mt-2 text-center text-[22px] font-semibold text-ink">What should it help with?</DialogTitle>
       <DialogDescription className="mt-1 mb-4 text-center text-[15px] text-secondary-ink">You can make more Bots later.</DialogDescription>
       <StarterChips selected={starter} pick={pick} centered disabled={locked} />
       {starter && (
@@ -189,8 +189,8 @@ export function FirstBotView({ gateway, created }: { gateway: GatewayModel; crea
               </fieldset>
             ) : (
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-[19px] font-semibold text-ink">{name}</span>
-                {role && <span className="text-[14px] text-secondary-ink">{role}</span>}
+                <span className="text-[17px] font-semibold text-ink">{name}</span>
+                {role && <span className="text-[13px] text-secondary-ink">{role}</span>}
               </div>
             )}
             {!isEditing && (
@@ -218,7 +218,7 @@ export function FirstBotView({ gateway, created }: { gateway: GatewayModel; crea
           )}
         </div>
       )}
-      <div className="mt-3.5 flex flex-col gap-2 text-[14px]">
+      <div className="mt-3.5 flex flex-col gap-2 text-[13px]">
         {made && <p className="whitespace-pre-wrap text-ink">{made.note}</p>}
         {problem && (
           <p role="alert" className="text-danger">

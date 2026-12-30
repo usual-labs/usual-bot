@@ -46,7 +46,7 @@ export function SecretCard({ prompt, agentName, isUnencrypted, onAnswer, onSkip 
         </label>
         <Input id={field} type="password" autoComplete="off" spellCheck={false} autoCapitalize="none" placeholder={kind.kind === 'secret' ? 'Secret' : 'Password'} value={value} onChange={(event) => setValue(event.target.value)} className="bg-pane" />
         {isUnencrypted && (
-          <p className="flex items-start gap-2 text-[12.5px] text-needs-you-ink">
+          <p className="flex items-start gap-2 text-[12px] text-needs-you-ink">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
             This gateway uses plain http, so others on your network could read what you send.
           </p>

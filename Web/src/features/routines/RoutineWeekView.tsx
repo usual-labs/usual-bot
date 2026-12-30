@@ -18,7 +18,7 @@ export function RoutineWeekView({ groups, open, now = Date.now() }: { groups: Ro
           ))}
         </ProfileSection>
       ))}
-      <p className="px-1 text-[12.5px] text-secondary-ink">Paused routines aren’t shown. Times are this Mac’s.</p>
+      <p className="px-1 text-[12px] text-secondary-ink">Paused routines aren’t shown. Times are this Mac’s.</p>
     </>
   )
 }
@@ -35,7 +35,7 @@ function WeekRow({ entry, open }: { entry: GroupWeekEntry; open: () => void }) {
     >
       <span className="min-w-[72px] text-[13px] font-medium text-ink tabular-nums">{times(entry)}</span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="line-clamp-2 text-[14px] text-ink">{routineTitle(routine, group.list.profile)}</span>
+        <span className="line-clamp-2 text-[13px] text-ink">{routineTitle(routine, group.list.profile)}</span>
         <span className="flex min-w-0 items-center gap-[5px] text-[12px] text-secondary-ink">
           <AgentAvatar contact={{ ...group.contact, activity: 'idle' }} size={14} showsStatus={false} />
           <span className="truncate">{group.contact.name}</span>

@@ -94,7 +94,7 @@ export function SheetForm({
               </Button>
             )}
             {leading}
-            <DialogTitle className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{title}</DialogTitle>
+            <DialogTitle className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink">{title}</DialogTitle>
             <DialogDescription className="sr-only">{description ?? title}</DialogDescription>
             {accessory}
           </header>
@@ -108,7 +108,7 @@ export function SheetForm({
               {extra}
               <span className="flex-1" />
               {busy && (
-                <span className="flex items-center gap-1.5 text-[12.5px] text-secondary-ink" role="status">
+                <span className="flex items-center gap-1.5 text-[12px] text-secondary-ink" role="status">
                   <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
                   {busy}
                 </span>
@@ -141,7 +141,7 @@ export function SheetForm({
 export function SheetSection({ title, footer, children, className }: { title?: ReactNode; footer?: ReactNode; children?: ReactNode; className?: string }) {
   return (
     <section className={cn('flex flex-col gap-2', className)}>
-      {title && <h3 className="text-[12.5px] font-medium text-secondary-ink">{title}</h3>}
+      {title && <h3 className="text-[12px] font-medium text-secondary-ink">{title}</h3>}
       {children}
       {footer && <div className="text-[12px] text-secondary-ink">{footer}</div>}
     </section>

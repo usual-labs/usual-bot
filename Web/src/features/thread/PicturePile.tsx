@@ -55,7 +55,7 @@ export function PicturePile({ paths }: { paths: readonly string[] }) {
       <Card path={paths[0]} picture={front} front />
       <span
         aria-hidden="true"
-        className="absolute right-2 bottom-2 flex h-6 min-w-6 items-center gap-1.5 rounded-full bg-black/60 px-2 text-[13px] font-semibold text-white"
+        className="absolute right-2 bottom-2 flex h-6 min-w-6 items-center gap-1.5 rounded-full bg-black/60 px-2 text-[13px] font-medium text-white"
       >
         <Images className="size-3" />
         {paths.length}

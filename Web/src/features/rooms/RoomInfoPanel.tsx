@@ -79,7 +79,7 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
     <div className={cn('flex flex-col gap-[18px] px-5 pb-5', shell.isPhone ? 'pt-2' : 'pt-7')}>
       <div className="flex flex-col items-center gap-1.5 text-center">
         <RoomAvatar members={members} size={72} />
-        <h2 className="text-[20px] font-semibold break-words text-ink">{contact.name}</h2>
+        <h2 className="text-[22px] font-semibold break-words text-ink">{contact.name}</h2>
         <p className="text-[13px] text-secondary-ink">{members.length === 1 ? '1 Bot' : `${members.length} Bots`}</p>
         {settings?.purpose && (
           <p className="pt-1 text-[13px] break-words text-ink" aria-label={`Purpose: ${settings.purpose}`}>
@@ -96,10 +96,10 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="flex min-w-0 items-center gap-1.5">
                   {/* In the colour its messages are headed with. */}
-                  <span className={cn('truncate text-[14px] font-medium', memberColorClass)} style={memberColorStyle(memberColor(member))}>
+                  <span className={cn('truncate text-[13px] font-medium', memberColorClass)} style={memberColorStyle(memberColor(member))}>
                     {member.name}
                   </span>
-                  {isLead(member) && <span className="shrink-0 rounded-full bg-bubble px-1.5 py-0.5 text-[11px] font-medium text-secondary-ink">Lead</span>}
+                  {isLead(member) && <span className="shrink-0 rounded-full bg-bubble px-1.5 py-0.5 text-[12px] font-medium text-secondary-ink">Lead</span>}
                 </span>
                 <span className="truncate text-[12px] text-secondary-ink">{modelLine(member, planLimits.plans.get(profileOf(member)))}</span>
               </span>
@@ -135,7 +135,7 @@ function Panel({ gateway, room, contact }: { gateway: GatewayModel; room: RoomTh
       {settings && room.routingModes.length > 0 ? (
         <section aria-label="Who answers" className="flex flex-col gap-1 rounded-[14px] bg-pane p-3">
           <h3 className="text-[12px] font-medium text-secondary-ink">Who answers</h3>
-          <p className="text-[14px] font-medium text-ink">{whoAnswers(settings, lead === null ? null : nameOf(lead))}</p>
+          <p className="text-[13px] font-medium text-ink">{whoAnswers(settings, lead === null ? null : nameOf(lead))}</p>
           <p className="text-[12px] leading-snug text-secondary-ink">{routingExplanation(settings.routing)}</p>
           {settings.notes && (
             <>
@@ -195,7 +195,7 @@ function Action({ title, onClick, disabled, destructive = false }: { title: stri
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'flex min-h-11 w-full items-center px-3 text-left text-[14px] outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset disabled:opacity-50',
+        'flex min-h-11 w-full items-center px-3 text-left text-[13px] outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset disabled:opacity-50',
         destructive ? 'text-danger' : 'text-ink'
       )}
     >

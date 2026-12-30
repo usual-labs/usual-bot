@@ -37,8 +37,8 @@ export function AddPhoneDialog({ gateway, open, onOpenChange }: { gateway: Gatew
         <div className="flex flex-col items-center gap-4">
           <QRCode text={link} label={`Setup code for ${setup.name ?? setupHost(setup)}`} failed="Usual Bot couldn’t draw the code. Type the address on the iPhone instead." />
           <p className="text-center text-[13px] text-ink select-text [overflow-wrap:anywhere]">{gateway.address}</p>
-          <p className="text-center text-[12.5px] leading-snug text-secondary-ink">{reachNote(gateway.address)}</p>
-          <p className="text-center text-[12.5px] leading-snug text-secondary-ink">The code holds {gatewayName(gateway)}’s address and name, never your sign-in.</p>
+          <p className="text-center text-[12px] leading-snug text-secondary-ink">{reachNote(gateway.address)}</p>
+          <p className="text-center text-[12px] leading-snug text-secondary-ink">The code holds {gatewayName(gateway)}’s address and name, never your sign-in.</p>
         </div>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={done}>

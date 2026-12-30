@@ -94,12 +94,12 @@ function ConnectRow({ target, isOpened, isBusy, canAnswer, connect, retry }: { t
   else if (target.state === 'connected') action = <CircleCheck className="size-5 text-online" aria-hidden="true" />
   return (
     <li className="flex items-center gap-2.5 px-3 py-2.5">
-      <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-selection text-[13px] font-semibold text-ink">
+      <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-selection text-[13px] font-medium text-ink">
         {target.title.slice(0, 1)}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[13.5px] font-medium text-ink">{target.title}</span>
-        {line && <span className={cn('text-[12.5px]', isProblem ? 'text-danger' : 'text-secondary-ink')}>{line}</span>}
+        <span className="truncate text-[13px] font-medium text-ink">{target.title}</span>
+        {line && <span className={cn('text-[12px]', isProblem ? 'text-danger' : 'text-secondary-ink')}>{line}</span>}
       </span>
       {action}
     </li>

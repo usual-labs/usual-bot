@@ -73,11 +73,11 @@ export function AppsPage({ list: shared, connectors, agentName, online }: { list
 function ApplyNote({ list, agentName }: { list: MCPServerList; agentName: string }) {
   const [applying, setApplying] = useState(false)
   return (
-    <div className="flex flex-col items-start gap-2 px-3.5 py-2.5 text-[13.5px] text-ink">
+    <div className="flex flex-col items-start gap-2 px-3.5 py-2.5 text-[13px] text-ink">
       <p>Saved. {agentName} gets it in its next session.</p>
       {list.canApplyNow && (
         <>
-          <p className="text-[12.5px] text-secondary-ink">
+          <p className="text-[12px] text-secondary-ink">
             To use it in the open chat now, apply it. {agentName}’s next reply costs more, since the whole conversation is sent again.
           </p>
           <Button
@@ -109,9 +109,9 @@ function AppRow({ server, list, open }: { server: MCPServer; list: MCPServerList
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <Icon className="size-[17px] shrink-0 text-secondary-ink" strokeWidth={1.75} aria-hidden="true" />
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className={`truncate text-[14px] ${server.enabled ? 'text-ink' : 'text-secondary-ink'}`}>{server.name}</span>
+          <span className={`truncate text-[13px] ${server.enabled ? 'text-ink' : 'text-secondary-ink'}`}>{server.name}</span>
           {/* A problem shows whole: it says what to do next. */}
-          <span className={`text-[12.5px] ${status.isProblem ? '' : 'line-clamp-2'}`}>
+          <span className={`text-[12px] ${status.isProblem ? '' : 'line-clamp-2'}`}>
             {location && <span className="text-secondary-ink">{location}</span>}
             {location && status.words && <span className="text-secondary-ink"> · </span>}
             {status.words && <span className={status.isProblem ? 'text-danger' : 'text-secondary-ink'}>{status.words}</span>}
@@ -120,7 +120,7 @@ function AppRow({ server, list, open }: { server: MCPServer; list: MCPServerList
       </div>
       <RowOpener label={server.name} hint="Shows its tools and settings" onOpen={open} />
       {isFromPlugin(server) ? (
-        <span className="text-[12.5px] text-secondary-ink" title={`From the ${server.plugin} plugin, so it can’t be changed here`}>
+        <span className="text-[12px] text-secondary-ink" title={`From the ${server.plugin} plugin, so it can’t be changed here`}>
           Plugin
         </span>
       ) : (

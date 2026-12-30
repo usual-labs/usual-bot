@@ -45,7 +45,7 @@ export function ReportProblemButton() {
       type="button"
       onClick={() => reportProblem()}
       aria-description="Shows what a report includes, to read before sending"
-      className="flex min-h-11 items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-selection"
+      className="flex min-h-11 items-center px-3.5 py-2 text-left text-[13px] text-ink outline-none hover-fill focus-visible:bg-selection"
     >
       Report a Problem
     </button>

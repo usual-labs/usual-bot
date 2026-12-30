@@ -58,9 +58,9 @@ function MediaProblem({ name, message, retry }: { name: string; message: string;
     <div className="flex max-w-[420px] items-start gap-2.5 rounded-[12px] border border-border bg-code-fill p-3">
       <TriangleAlert className="mt-0.5 size-4 shrink-0 text-secondary-ink" aria-hidden="true" />
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="truncate text-[13px] font-semibold text-ink">{name}</span>
-        <span className="text-[12.5px] text-secondary-ink">{message}</span>
-        <button type="button" onClick={retry} className="mt-1 flex w-fit items-center gap-1 text-[12.5px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <span className="truncate text-[13px] font-medium text-ink">{name}</span>
+        <span className="text-[12px] text-secondary-ink">{message}</span>
+        <button type="button" onClick={retry} className="mt-1 flex w-fit items-center gap-1 text-[12px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <RotateCw className="size-3" aria-hidden="true" /> Try Again
         </button>
       </div>
@@ -145,7 +145,7 @@ function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: bo
             setSpeed(next)
             if (audio.current) audio.current.playbackRate = next
           }}
-          className="shrink-0 rounded-md px-1 text-[12px] font-semibold text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="shrink-0 rounded-md px-1 text-[12px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           {speed}×
         </button>
@@ -153,7 +153,7 @@ function AudioMessage({ path, isVoice, transcript }: { path: string; isVoice: bo
       {!isVoice && <span className="truncate text-[12px] text-secondary-ink">{name}</span>}
       {transcript && (
         <div className="flex flex-col gap-1">
-          <button type="button" aria-expanded={showsTranscript} onClick={() => setShowsTranscript(!showsTranscript)} className="w-fit text-[12.5px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button type="button" aria-expanded={showsTranscript} onClick={() => setShowsTranscript(!showsTranscript)} className="w-fit text-[12px] font-medium text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
             {showsTranscript ? 'Hide Transcript' : 'Show Transcript'}
           </button>
           {showsTranscript && <p className="text-[13px] text-ink select-text">{transcript}</p>}
@@ -195,7 +195,7 @@ function VideoMessage({ path }: { path: string }) {
   return (
     <button type="button" aria-label="Play video" aria-description={name} title={`Play ${name}`} onClick={() => setWanted(true)} className="flex h-[200px] w-full max-w-[360px] flex-col items-center justify-center gap-2 rounded-[14px] bg-code-fill text-secondary-ink outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {phase.kind === 'loading' ? <LoaderCircle className="size-6 animate-spin" aria-hidden="true" /> : <Play className="size-8" aria-hidden="true" />}
-      <span className="max-w-[90%] truncate text-[12.5px]">{name}</span>
+      <span className="max-w-[90%] truncate text-[12px]">{name}</span>
     </button>
   )
 }
@@ -215,7 +215,7 @@ function MediaFile({ path }: { path: string }) {
     >
       {viewable ? <FileText className="size-5 shrink-0 text-secondary-ink" aria-hidden="true" /> : <Download className="size-5 shrink-0 text-secondary-ink" aria-hidden="true" />}
       <span className="flex min-w-0 flex-col">
-        <span className="truncate text-[13.5px] font-medium text-ink">{name}</span>
+        <span className="truncate text-[13px] font-medium text-ink">{name}</span>
         <span className="text-[12px] text-secondary-ink">{viewable ? 'Open' : 'Get File'}</span>
       </span>
     </button>

@@ -67,14 +67,14 @@ export function SectionAction({ label, tip = label, icon: Icon, onClick, disable
 
 /** One row inside a section's card. */
 export function ProfileRow({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('flex min-h-11 items-center gap-3 px-3.5 py-2.5 text-[14px] text-ink', className)}>{children}</div>
+  return <div className={cn('flex min-h-11 items-center gap-3 px-3.5 py-2.5 text-[13px] text-ink', className)}>{children}</div>
 }
 
 /** Words in a card, such as "No routines yet." */
 export function ProfileNote({ children, tone = 'secondary' }: { children: ReactNode; tone?: 'secondary' | 'danger' | 'ink' }) {
   return (
     <p
-      className={cn('px-3.5 py-2.5 text-[13.5px] leading-snug', tone === 'danger' ? 'text-danger' : tone === 'ink' ? 'text-ink' : 'text-secondary-ink')}
+      className={cn('px-3.5 py-2.5 text-[13px] leading-snug', tone === 'danger' ? 'text-danger' : tone === 'ink' ? 'text-ink' : 'text-secondary-ink')}
       role={tone === 'danger' ? 'alert' : undefined}
     >
       {children}
@@ -96,7 +96,7 @@ export function ProfileFailure({ message, retry }: { message: string; retry: () 
   const [trying, setTrying] = useState(false)
   return (
     <div className="flex flex-col items-start gap-2 px-3.5 py-3">
-      <p className="text-[13.5px] text-secondary-ink">{message}</p>
+      <p className="text-[13px] text-secondary-ink">{message}</p>
       <Button
         type="button"
         variant="outline"
@@ -144,8 +144,8 @@ export function RowSwitch({ label, checked, onChange, disabled }: { label: strin
 export function Fact({ label, children, tone = 'ink' }: { label: string; children: ReactNode; tone?: 'ink' | 'danger' }) {
   return (
     <div className={cn('flex flex-col gap-0.5', tone === 'danger' ? 'text-danger' : '')}>
-      <span className={cn('text-[12px] font-semibold', tone === 'danger' ? '' : 'text-secondary-ink')}>{label}</span>
-      <span className={cn('text-[14px] break-words whitespace-pre-wrap select-text', tone === 'danger' ? '' : 'text-ink')}>{children}</span>
+      <span className={cn('text-[12px] font-medium', tone === 'danger' ? '' : 'text-secondary-ink')}>{label}</span>
+      <span className={cn('text-[13px] break-words whitespace-pre-wrap select-text', tone === 'danger' ? '' : 'text-ink')}>{children}</span>
     </div>
   )
 }
@@ -154,7 +154,7 @@ export function Fact({ label, children, tone = 'ink' }: { label: string; childre
 export function UnencryptedConsent({ allowed, onChange }: { allowed: boolean; onChange: (allowed: boolean) => void }) {
   const id = useId()
   return (
-    <div className="flex flex-col gap-2 rounded-[10px] bg-needs-you-fill p-2.5 text-[12.5px] text-needs-you-ink">
+    <div className="flex flex-col gap-2 rounded-[10px] bg-needs-you-fill p-2.5 text-[12px] text-needs-you-ink">
       <p>Plain http, so others on the network could read this. Safe only inside a tunnel like Tailscale.</p>
       <div className="flex items-center justify-between gap-3 text-[13px] text-ink">
         <span id={id}>Send it anyway</span>

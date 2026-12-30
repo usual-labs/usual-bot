@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 export function Reactions({ item, isMine, inset }: { item: TranscriptItem; isMine: boolean; inset: number }) {
   const actions = useContext(MessageActionsContext)
   const name = actions?.agentName ?? 'The Bot'
-  const look = 'flex h-6 items-center rounded-full bg-bubble px-2 text-[14px] outline-none'
+  const look = 'flex h-6 items-center rounded-full bg-bubble px-2 text-[13px] outline-none'
   return (
     <div className={cn('mt-1 flex gap-1', isMine && 'justify-end')} style={{ marginLeft: isMine ? 0 : inset }}>
       {item.reactions.map((reaction) => {

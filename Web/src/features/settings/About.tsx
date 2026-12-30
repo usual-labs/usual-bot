@@ -31,7 +31,7 @@ export function AboutSection() {
       <SettingsLink href={userGuideURL}>User Guide</SettingsLink>
       <SettingsLink href={repository}>Source Code</SettingsLink>
       <ReportProblemButton />
-      <button type="button" onClick={() => setLicences(true)} className="flex min-h-11 items-center px-3.5 py-2 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-selection">
+      <button type="button" onClick={() => setLicences(true)} className="flex min-h-11 items-center px-3.5 py-2 text-left text-[13px] text-ink outline-none hover-fill focus-visible:bg-selection">
         Licenses and Credits
       </button>
       <LicencesDialog open={licences} onOpenChange={setLicences} />

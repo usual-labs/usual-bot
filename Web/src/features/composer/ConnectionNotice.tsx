@@ -41,13 +41,13 @@ export function ConnectionNotice({ state, subject, asOf, onRetry }: { state: Lin
   return (
     <div role="status" className="flex items-baseline gap-2 rounded-[18px] border border-border bg-floating py-2 pr-3 pl-3.5 shadow-float">
       <Icon className="size-3 shrink-0 translate-y-0.5 text-needs-you-ink" aria-hidden="true" />
-      <p className="flex-1 text-[12.5px] text-ink">{connectionNoticeText(state, subject, asOf)}</p>
+      <p className="flex-1 text-[13px] text-ink">{connectionNoticeText(state, subject, asOf)}</p>
       {state.hasNetwork && (
         <button
           type="button"
           onClick={onRetry}
           aria-description="Tries your gateway again now"
-          className="rounded-md px-1 text-[12.5px] font-semibold text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="rounded-md px-1 text-[13px] font-medium text-ink outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           Retry
         </button>

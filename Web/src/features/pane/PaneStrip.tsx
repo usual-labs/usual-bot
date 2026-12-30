@@ -75,7 +75,7 @@ export function PaneStrip({ contact, pane, working, sideChats, choose, close, cl
               data-no-drag=""
               data-tab={isSpace ? undefined : key}
               className={cn(
-                'group/tab relative flex h-[34px] items-center rounded-t-[9px] text-[12.5px]',
+                'group/tab relative flex h-[34px] items-center rounded-t-[9px] text-[13px]',
                 // By its width and not a flex basis: a container's contents don't count towards the strip's own width.
                 isSpace ? 'shrink-0' : '@container w-44 min-w-9 shrink',
                 isChosen ? 'bg-pane font-medium text-ink' : 'text-secondary-ink hover-fill',
@@ -151,7 +151,7 @@ export function PaneStrip({ contact, pane, working, sideChats, choose, close, cl
       {drag?.out &&
         dragged &&
         createPortal(
-          <div aria-hidden="true" className="pointer-events-none fixed z-50 max-w-60 truncate rounded-[9px] bg-floating px-3 py-1.5 text-[12.5px] text-ink shadow-float" style={{ left: drag.out.x + 12, top: drag.out.y + 8 }}>
+          <div aria-hidden="true" className="pointer-events-none fixed z-50 max-w-60 truncate rounded-[9px] bg-floating px-3 py-1.5 text-[13px] text-ink shadow-float" style={{ left: drag.out.x + 12, top: drag.out.y + 8 }}>
             Open {tabTitle(dragged, contact, pane.tabs, sideChats)} in a New Window
           </div>,
           document.body

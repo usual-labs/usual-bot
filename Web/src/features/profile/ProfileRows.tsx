@@ -90,7 +90,7 @@ export function ProfileRows({
 }
 
 const rowClass =
-  'flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset'
+  'flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left text-[13px] text-ink outline-none hover-fill focus-visible:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset'
 
 function ExtensionValue({ extension, props }: { extension: ProfilePageExtension; props: ProfilePageProps }) {
   const value = extension.useValue?.(props) ?? null
@@ -119,8 +119,8 @@ function NextRoutine({ routine, list, open, now }: { routine: Routine; list: Rou
   return (
     <div className="flex items-center gap-3 px-3.5 py-2">
       <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-        <span className="line-clamp-2 text-[14px] text-ink">{title}</span>
-        {routine.nextRun !== undefined && <span className="text-[12.5px] text-secondary-ink">{relativeTime(routine.nextRun, now)}</span>}
+        <span className="line-clamp-2 text-[13px] text-ink">{title}</span>
+        {routine.nextRun !== undefined && <span className="text-[12px] text-secondary-ink">{relativeTime(routine.nextRun, now)}</span>}
       </div>
       <RowOpener label={title} hint="Opens Routines" onOpen={open} />
       <RowSwitch label={title} checked={routine.isOn} onChange={(on) => list.setOn(on, routine)} />

@@ -57,7 +57,7 @@ function GatewayUsage({ gateway }: { gateway: GatewayModel }) {
         {contact && (
           <div className="flex items-center gap-2.5 px-1">
             <AgentAvatar contact={{ ...contact, activity: 'idle' }} size={32} />
-            <h2 className="text-[18px] font-semibold text-ink">{contact.name}</h2>
+            <h2 className="text-[17px] font-semibold text-ink">{contact.name}</h2>
           </div>
         )}
         <PeriodPicker usage={usage} />
@@ -96,7 +96,7 @@ function GatewayUsage({ gateway }: { gateway: GatewayModel }) {
     body = (
       <ProfileSection>
         <div className="flex flex-col items-start gap-2 px-3.5 py-3">
-          <p className="text-[13.5px] text-secondary-ink">Couldn’t load usage: {usage.failure}</p>
+          <p className="text-[13px] text-secondary-ink">Couldn’t load usage: {usage.failure}</p>
           <Button type="button" variant="outline" size="sm" disabled={!online} onClick={() => void usage.refresh()}>
             Try Again
           </Button>
@@ -107,7 +107,7 @@ function GatewayUsage({ gateway }: { gateway: GatewayModel }) {
     body = (
       <ProfileSection footer={<Notes usage={usage} gateway={gateway} />}>
         <div className="relative flex flex-col gap-1 px-3.5 py-3 pr-10">
-          <p className="text-[15px] font-semibold text-ink">No usage in the last {usage.period} days</p>
+          <p className="text-[15px] font-medium text-ink">No usage in the last {usage.period} days</p>
           <RefreshMark shown={usage.isRefreshing} />
         </div>
       </ProfileSection>
@@ -152,7 +152,7 @@ function PeriodPicker({ usage }: { usage: UsageOverview }) {
 function Waiting({ text }: { text: string }) {
   return (
     <ProfileSection>
-      <p className="flex items-center gap-2 px-3.5 py-3 text-[13.5px] text-secondary-ink" role="status">
+      <p className="flex items-center gap-2 px-3.5 py-3 text-[13px] text-secondary-ink" role="status">
         <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
         {text}
       </p>
@@ -215,7 +215,7 @@ function BotRow({ bot, total, open }: { bot: BotUsage; total: number; open: () =
       <AgentAvatar contact={{ ...bot.contact, activity: 'idle' }} size={30} />
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="flex items-baseline gap-2">
-          <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{bot.contact.name}</span>
+          <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{bot.contact.name}</span>
           <span className="text-[13px] text-secondary-ink tabular-nums">{usageAmount(bot.report)}</span>
         </span>
         <ShareBar fraction={fraction} color={agentTint(bot.contact.id, bot.contact.tint)} />

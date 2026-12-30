@@ -56,8 +56,8 @@ export function TurnFailureCard({ thread, failure, contact }: { thread: ChatThre
   return (
     <CardSurface label={title}>
       <div className="flex items-start gap-2">
-        <h3 className="flex min-w-0 flex-1 items-start gap-2 text-[13.5px] font-semibold text-ink">
-          <Icon className="mt-0.5 size-4 shrink-0 text-needs-you-ink" aria-hidden="true" />
+        <h3 className="flex min-w-0 flex-1 items-start gap-2 text-[15px] font-medium text-ink">
+          <Icon className="mt-[3px] size-4 shrink-0 text-needs-you-ink" aria-hidden="true" />
           <span className="min-w-0">{title}</span>
         </h3>
         <button
@@ -69,7 +69,7 @@ export function TurnFailureCard({ thread, failure, contact }: { thread: ChatThre
           <X className="size-3.5" aria-hidden="true" />
         </button>
       </div>
-      {detail && <p className="line-clamp-[8] text-[12.5px] text-secondary-ink select-text">{detail}</p>}
+      {detail && <p className="line-clamp-[8] text-[12px] text-secondary-ink select-text">{detail}</p>}
       {hint && <p className="text-[13px] text-ink">{hint}</p>}
       <ActionRow thread={thread} action={action} contact={contact} page={page} carryOn={carryOn} />
       {code && <ErrorCodeLine code={code} />}

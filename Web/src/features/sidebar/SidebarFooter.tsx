@@ -87,7 +87,7 @@ function ConnectionCapsule({ app, gateway }: { app: AppModel; gateway: GatewayMo
           type="button"
           aria-label={`Gateway ${name}, ${status}`}
           aria-description={[unread > 0 ? `${unread} unread in the Inbox` : '', hasNews ? 'New notifications on another gateway' : ''].filter(Boolean).join(', ') || undefined}
-          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-floating px-3.5 text-[12.5px] text-secondary-ink shadow-float outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-floating px-3.5 text-[13px] text-secondary-ink shadow-float outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', linkDotClass(state))} />
           <span className="truncate">{label}</span>

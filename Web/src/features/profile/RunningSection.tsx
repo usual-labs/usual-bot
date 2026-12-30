@@ -95,7 +95,7 @@ const Label = ({ text }: { text: string }) => <span className="text-[12px] text-
 function RunningRow({ lead, name, detail, open, toggle, stop }: { lead?: ReactNode; name: string; detail: string | null; open: boolean; toggle?: () => void; stop: ReactNode }) {
   const words = (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="truncate text-[14px] text-ink">{name}</span>
+      <span className="truncate text-[13px] text-ink">{name}</span>
       {detail && <span className="truncate text-[12px] text-secondary-ink tabular-nums">{detail}</span>}
     </span>
   )
@@ -134,7 +134,7 @@ function Stop({ title, label, stopping, disabled, isOffline, onStop }: { title: 
           aria-description={why}
           aria-disabled={disabled}
           onClick={() => !disabled && onStop()}
-          className="shrink-0 rounded-md px-1.5 py-1 text-[13.5px] font-medium text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:opacity-50"
+          className="shrink-0 rounded-md px-1.5 py-1 text-[13px] font-medium text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:opacity-50"
         >
           {title}
         </button>

@@ -44,7 +44,7 @@ export function Notice({ content }: { content: NoticeContent }) {
           ))}
           {ask && (
             <div className="py-2.5">
-              <CardButton className="h-7 px-3 text-[12.5px]" onClick={() => askHermes({ message: noticeRequest(ask.request, bot) })}>
+              <CardButton className="h-7 px-3 text-[12px]" onClick={() => askHermes({ message: noticeRequest(ask.request, bot) })}>
                 {ask.label}
               </CardButton>
             </div>

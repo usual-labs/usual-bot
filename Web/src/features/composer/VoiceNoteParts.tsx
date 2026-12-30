@@ -97,7 +97,7 @@ export function VoiceNoteLevels({ recorder }: { recorder: VoiceNoteRecorder }) {
 export function VoiceNoteProblem({ recorder }: { recorder: VoiceNoteRecorder }) {
   if (recorder.problem === null) return null
   return (
-    <div role="alert" className="flex items-start gap-2 px-2 text-[12.5px] leading-snug">
+    <div role="alert" className="flex items-start gap-2 px-2 text-[13px] leading-snug">
       <p className="min-w-0 flex-1 py-1 text-ink">{recorder.problem}</p>
       <Button type="button" size="sm" variant="ghost" onClick={() => recorder.dismissProblem()}>
         OK

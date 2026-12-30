@@ -87,10 +87,10 @@ function InboxRow({ result, contact, isOpen, open, mark }: { result: InboxResult
             {contact ? <AgentAvatar contact={{ ...contact, activity: 'idle' }} size={30} showsStatus={false} /> : <span className="size-[30px] shrink-0" />}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex items-baseline gap-2">
-                <span className={cn('min-w-0 flex-1 truncate text-[14px] text-ink', result.unread && 'font-semibold')}>{result.routineName}</span>
+                <span className={cn('min-w-0 flex-1 truncate text-[13px] text-ink', result.unread && 'font-semibold')}>{result.routineName}</span>
                 <span className="shrink-0 text-[12px] text-secondary-ink tabular-nums">{when}</span>
               </span>
-              <span className={cn('truncate text-[12.5px]', result.unread ? 'text-ink' : 'text-secondary-ink')}>
+              <span className={cn('truncate text-[12px]', result.unread ? 'text-ink' : 'text-secondary-ink')}>
                 {contact?.name ?? result.profile} · {line}
               </span>
             </span>

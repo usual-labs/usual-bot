@@ -99,7 +99,7 @@ export function AllRoutinesPage({ gateway: shared, isPhone }: { gateway: Gateway
     <main className="flex h-full min-w-0 flex-1 flex-col bg-pane" aria-labelledby="routines-title">
       <header className={isPhone ? 'flex h-[60px] shrink-0 items-center gap-2 px-3' : 'flex h-[54px] shrink-0 items-center justify-center px-4'}>
         {isPhone && <IconButton label="Chats" tip="Back to Chats" icon={ChevronLeft} size={44} onClick={() => navigation.closeRoutines()} />}
-        <h1 id="routines-title" className={isPhone ? 'flex-1 text-center text-[17px] font-semibold text-ink' : 'text-[15px] font-semibold text-ink'}>
+        <h1 id="routines-title" className={isPhone ? 'flex-1 text-center text-[17px] font-semibold text-ink' : 'text-[15px] font-medium text-ink'}>
           Routines
         </h1>
         {isPhone && <span className="size-11 shrink-0" />}
@@ -121,7 +121,7 @@ export function AllRoutinesPage({ gateway: shared, isPhone }: { gateway: Gateway
               )}
             </ToggleGroup>
             {!online && (
-              <p className="flex items-start gap-1.5 px-1 text-[12.5px] text-secondary-ink">
+              <p className="flex items-start gap-1.5 px-1 text-[12px] text-secondary-ink">
                 <WifiOff className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                 Offline. These may be out of date.
               </p>
@@ -185,7 +185,7 @@ function RoutineGroups({ groups, online, open, create }: { groups: RoutineGroup[
               key={group.contact.id}
               type="button"
               onClick={() => create(group.contact.id)}
-              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-[13px] text-ink outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
             >
               <Plus className="size-4 text-secondary-ink" aria-hidden="true" />
               New Routine for {group.contact.name}
@@ -205,7 +205,7 @@ function BotSection({ group, create, children }: { group: RoutineGroup; create: 
     <section aria-labelledby={id} className="flex flex-col gap-1.5">
       <div className="flex min-h-7 items-center gap-2 px-1">
         <AgentAvatar contact={{ ...group.contact, activity: 'idle' }} size={22} showsStatus={false} />
-        <h2 id={id} className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-ink">
+        <h2 id={id} className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">
           {name}
         </h2>
         <SectionAction label={`New Routine for ${name}`} tip="New Routine" icon={Plus} onClick={create} disabled={group.list.phase !== 'ready'} />

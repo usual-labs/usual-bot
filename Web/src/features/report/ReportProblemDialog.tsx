@@ -125,7 +125,7 @@ function ReportForm({ code, screenshot }: { code: ErrorCode | null; screenshot: 
           <div key={section.title} className="flex flex-col gap-1 px-3.5 py-2.5 text-[13px]">
             <h4 className="font-medium text-ink">{section.title}</h4>
             {section.isEvents ? (
-              <pre className="max-h-48 overflow-auto rounded-md bg-code-fill p-2 font-mono text-[11.5px] leading-snug whitespace-pre text-code-ink">{section.lines.join('\n')}</pre>
+              <pre className="max-h-48 overflow-auto rounded-md bg-code-fill p-2 font-mono text-[12px] leading-snug whitespace-pre text-code-ink">{section.lines.join('\n')}</pre>
             ) : (
               section.lines.map((line, index) => (
                 <p key={index} className="text-secondary-ink select-text [overflow-wrap:anywhere]">

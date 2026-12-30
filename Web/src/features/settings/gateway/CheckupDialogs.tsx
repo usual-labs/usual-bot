@@ -77,7 +77,7 @@ export function PluginUpdatesDialog({ gateway, open, onOpenChange }: { gateway: 
       </PlainSection>
       {plugins.needsRestart && (
         <PlainSection label="Restart">
-          <div className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[14px]">
+          <div className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[13px]">
             <span
               role={restartProblem ? 'alert' : 'status'}
               className={cn('min-w-0 flex-1', isRestarting ? 'text-secondary-ink' : restartProblem ? 'text-danger' : 'text-needs-you-ink')}
@@ -131,7 +131,7 @@ function PluginUpdateLine({ gateway, row, ask }: { gateway: GatewayModel; row: P
   else control = small('Update', () => setConfirms(true), !online || plugins.isUpdatingAll)
 
   return (
-    <div className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[14px]">
+    <div className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[13px]">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-ink">{row.check.name}</span>
         <span className="text-[13px] text-secondary-ink">{details}</span>
@@ -162,7 +162,7 @@ export function ConfigProblemsDialog({ gateway, open, onOpenChange }: { gateway:
             const isError = issue.severity === 'error'
             const Icon = isError ? CircleX : TriangleAlert
             return (
-              <div key={line} className="flex items-start gap-2.5 px-3.5 py-2.5 text-[14px]">
+              <div key={line} className="flex items-start gap-2.5 px-3.5 py-2.5 text-[13px]">
                 <Icon role="img" aria-label={isError ? 'Error' : 'Warning'} className={cn('mt-0.5 size-4 shrink-0', isError ? 'text-danger' : 'text-needs-you-ink')} />
                 <div className="flex min-w-0 flex-col items-start gap-1.5">
                   <div className="flex flex-col gap-0.5">

@@ -116,7 +116,7 @@ function BarStrip({ bars }: { bars: readonly ComposerBar[] }) {
             aria-label={open ? 'Show fewer' : `Show ${rest.length} more`}
             aria-description="Bars above the message box"
             aria-expanded={open}
-            className="flex h-[34px] min-w-11 shrink-0 items-center justify-center rounded-full bg-floating px-2.5 text-[13px] font-semibold text-ink tabular-nums shadow-float outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex h-[34px] min-w-11 shrink-0 items-center justify-center rounded-full bg-floating px-2.5 text-[13px] font-medium text-ink tabular-nums shadow-float outline-none hover-fill focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             {open ? <ChevronDown className="size-3.5" aria-hidden="true" /> : `+${rest.length}`}
           </button>

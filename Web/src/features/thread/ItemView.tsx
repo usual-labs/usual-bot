@@ -124,7 +124,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
           <div className="flex w-full min-w-0 items-start gap-2.5">
             {author?.contact && <AgentAvatar contact={author.contact} size={28} showsStatus={false} />}
             <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-              <span className={cn('text-[12.5px] font-semibold', author?.color ? memberColorClass : 'text-secondary-ink')} style={author?.color ? memberColorStyle(author.color) : undefined}>
+              <span className={cn('text-[13px] font-medium', author?.color ? memberColorClass : 'text-secondary-ink')} style={author?.color ? memberColorStyle(author.color) : undefined}>
                 {name}
               </span>
               <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
@@ -166,7 +166,7 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
       return (
         <MessageRow item={item} text={content.result} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
           <div data-found-bubble="" className="flex w-full min-w-0 flex-col gap-1.5 rounded-lg">
-            <span className="flex items-center gap-1.5 text-[12.5px] font-medium text-secondary-ink">
+            <span className="flex items-center gap-1.5 text-[13px] font-medium text-secondary-ink">
               <GitBranch className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="line-clamp-2">Background task: {content.task}</span>
             </span>

@@ -72,7 +72,7 @@ function LinkCard({ href, link, status }: { href: string; link: InlineLink; stat
         <LinkIcon link={link} state={status?.state ?? null} className="size-3" />
         <span className="truncate">{linkCardState(link, status, href)}</span>
       </span>
-      {title && <span className={link.kind === 'page' ? 'line-clamp-2 text-[13px] font-semibold text-ink [overflow-wrap:anywhere]' : 'truncate text-[13px] font-semibold text-ink'}>{title}</span>}
+      {title && <span className={link.kind === 'page' ? 'line-clamp-2 text-[13px] font-medium text-ink [overflow-wrap:anywhere]' : 'truncate text-[13px] font-medium text-ink'}>{title}</span>}
       {place && <span className="truncate text-[12px] text-secondary-ink">{place}</span>}
     </OutLink>
   )

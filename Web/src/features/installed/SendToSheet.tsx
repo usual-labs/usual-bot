@@ -68,7 +68,7 @@ export function SendToSheet({
             {problem}
           </p>
         )}
-        <label className="flex h-9 items-center gap-2 rounded-lg border border-border px-2.5 text-[14px] focus-within:ring-[3px] focus-within:ring-ring/50">
+        <label className="flex h-9 items-center gap-2 rounded-lg border border-border px-2.5 text-[13px] focus-within:ring-[3px] focus-within:ring-ring/50">
           <Search className="size-4 shrink-0 text-secondary-ink" aria-hidden="true" />
           <input
             value={query}
@@ -88,7 +88,7 @@ export function SendToSheet({
               >
                 <ContactAvatar contact={{ ...contact, activity: 'idle' }} members={contact.memberIds.flatMap((id) => gateway.contact(id) ?? [])} size={32} showsStatus={false} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[14px] text-ink">{contact.name}</span>
+                  <span className="truncate text-[13px] text-ink">{contact.name}</span>
                   {contactRole(contact) && <span className="truncate text-[12px] text-secondary-ink">{contactRole(contact)}</span>}
                 </span>
               </button>

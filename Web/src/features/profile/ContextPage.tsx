@@ -103,13 +103,13 @@ export function ContextPage({ thread }: { thread: ChatThread | null }) {
     <ProfileForm>
       <ProfileSection>
         <div className="flex flex-col gap-2.5 px-3.5 py-3.5">
-          <p className="text-[30px] font-bold text-ink tabular-nums">{contextRowValue(context)}</p>
+          <p className="text-[22px] font-semibold text-ink tabular-nums">{contextRowValue(context)}</p>
           <ContextBar context={context} compressing={thread.isCompressing} label={contextTitle} />
         </div>
       </ProfileSection>
       <ProfileSection footer={compressFooter({ filling, canCompress: thread.canCompress, isCompressing: thread.isCompressing, canSend: thread.canSend })}>
         {thread.isCompressing ? (
-          <p className="flex min-h-11 items-center gap-2.5 px-3.5 text-[14px] text-secondary-ink" role="status">
+          <p className="flex min-h-11 items-center gap-2.5 px-3.5 text-[13px] text-secondary-ink" role="status">
             <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
             Making room…
           </p>

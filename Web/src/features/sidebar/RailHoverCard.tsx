@@ -87,7 +87,7 @@ function RailHoverCard({ contact, members, fadesIn }: { contact: Contact; member
     >
       <span className="flex min-w-0 items-center gap-[7px]">
         <ContactAvatar contact={contact} members={members} size={18} showsStatus={false} />
-        <span className="truncate text-[14px] font-medium text-ink">{contact.name}</span>
+        <span className="truncate text-[13px] font-medium text-ink">{contact.name}</span>
       </span>
       {line && <span className="line-clamp-2 text-[13px] text-secondary-ink">{line}</span>}
     </div>,

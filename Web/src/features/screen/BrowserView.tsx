@@ -99,7 +99,7 @@ function BrowserOverlay({ browser, name, isOnline }: { browser: BotBrowser; name
     case 'waiting':
       return (
         <Overlay>
-          <p className="text-[15px] font-semibold">{name}’s browser isn’t open</p>
+          <p className="text-[15px] font-medium">{name}’s browser isn’t open</p>
           <p className="opacity-75">It shows here when {name} browses the web.</p>
         </Overlay>
       )

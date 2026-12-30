@@ -134,7 +134,7 @@ function ThinkingMenu({ thread, model, agentName }: { thread: ChatThread; model:
       <DropdownMenuTrigger
         aria-label={`Thinking: ${shown}`}
         aria-description="How hard the Bot thinks in this chat"
-        className="flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-ink/8"
+        className="flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left text-[13px] text-ink outline-none hover-fill focus-visible:bg-ink/8"
       >
         <Brain className="size-[17px] shrink-0 text-secondary-ink" strokeWidth={1.75} aria-hidden="true" />
         <span className="flex-1">Thinking</span>
@@ -174,7 +174,7 @@ function ContextRow({ context, open }: { context: Context; open: () => void }) {
       onClick={open}
       aria-label={contextTitle}
       aria-description={`${context.percent} percent full`}
-      className="flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left text-[14px] text-ink outline-none hover-fill focus-visible:bg-ink/8"
+      className="flex min-h-11 w-full items-center gap-3 px-3.5 py-2.5 text-left text-[13px] text-ink outline-none hover-fill focus-visible:bg-ink/8"
     >
       <Gauge className="size-[17px] shrink-0 text-secondary-ink" strokeWidth={1.75} aria-hidden="true" />
       <span className="flex-1">{contextTitle}</span>

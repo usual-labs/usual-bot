@@ -38,7 +38,7 @@ export function MacUpdateCard({ isRail }: { isRail: boolean }) {
   return (
     <section aria-label={title} className="flex items-center gap-2.5 rounded-xl bg-selection px-3 py-2.5">
       <Her scene="waiting" size={40} />
-      <h2 className="min-w-0 flex-1 text-[13px] leading-[17px] font-semibold text-ink">{title}</h2>
+      <h2 className="min-w-0 flex-1 text-[13px] leading-[17px] font-medium text-ink">{title}</h2>
       <Button type="button" size="xs" onClick={use}>
         Update
       </Button>

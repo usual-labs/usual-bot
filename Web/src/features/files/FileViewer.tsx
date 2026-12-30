@@ -83,7 +83,7 @@ export function FileViewer({ gatewayId, file, contactId, onClose }: { gatewayId:
     <section aria-label={file.name} className="flex h-full min-h-0 flex-col bg-pane" data-slot="file-viewer">
       <header className="flex min-h-12 items-center gap-1 border-b border-border py-1.5 pr-2 pl-4">
         <Icon className="size-4 shrink-0 text-secondary-ink" aria-hidden="true" />
-        <h2 className="ml-1 min-w-0 flex-1 truncate text-[14px] font-semibold text-ink" title={file.name}>
+        <h2 className="ml-1 min-w-0 flex-1 truncate text-[13px] font-medium text-ink" title={file.name}>
           {file.name}
         </h2>
         {phase.kind === 'ready' && (

@@ -163,7 +163,7 @@ export function ReplyField({ excerpt, note, onNote, onSubmit }: { excerpt: strin
               onSubmit()
             }
           }}
-          className={`thin-scroll min-h-6 flex-1 resize-none bg-transparent py-[3px] text-ink outline-none placeholder:text-secondary-ink ${isPhone ? 'text-[14px]' : 'text-[15px]'}`}
+          className="thin-scroll min-h-6 flex-1 resize-none bg-transparent py-[3px] text-[15px] text-ink outline-none placeholder:text-secondary-ink"
           style={{ lineHeight: `${line}px` }}
         />
         <Tooltip>

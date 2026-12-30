@@ -22,8 +22,8 @@ export function CardSurface({ label, className, children }: { label?: string; cl
 /** The card's heading: an icon in the needs-you colour, then what the Bot wants. */
 export function CardTitle({ icon: Icon, children, tinted = true }: { icon: LucideIcon; children: ReactNode; tinted?: boolean }) {
   return (
-    <h3 className="flex items-start gap-2 text-[13.5px] font-medium text-ink">
-      <Icon className={cn('mt-0.5 size-4 shrink-0', tinted ? 'text-needs-you-ink' : 'text-secondary-ink')} aria-hidden="true" />
+    <h3 className="flex items-start gap-2 text-[15px] font-medium text-ink">
+      <Icon className={cn('mt-[3px] size-4 shrink-0', tinted ? 'text-needs-you-ink' : 'text-secondary-ink')} aria-hidden="true" />
       <span className="min-w-0">{children}</span>
     </h3>
   )

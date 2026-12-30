@@ -86,7 +86,7 @@ export function ComputerAskCard({ gateway, contact, thread, isInChat = false }: 
           </button>
         )}
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="flex items-center gap-2 text-[13.5px] font-medium text-ink">
+          <h3 className="flex items-center gap-2 text-[13px] font-medium text-ink">
             <Monitor className="size-4 shrink-0 text-needs-you-ink" aria-hidden="true" />
             {agentName} needs you at its computer
           </h3>

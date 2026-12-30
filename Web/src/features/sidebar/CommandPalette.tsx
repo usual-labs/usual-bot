@@ -189,8 +189,8 @@ function PaletteBody({ app, gateway, numbers, close }: { app: AppModel; gateway:
 function Row({ title, detail }: { title: string; detail?: string }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-px">
-      <span className="truncate text-[14px] font-medium text-ink">{title}</span>
-      {detail && <span className="truncate text-[12.5px] text-secondary-ink">{detail}</span>}
+      <span className="truncate text-[13px] font-medium text-ink">{title}</span>
+      {detail && <span className="truncate text-[12px] text-secondary-ink">{detail}</span>}
     </span>
   )
 }
