@@ -34,6 +34,8 @@ export type PaneTab =
   | { kind: 'commands' }
   /** A shell of yours on the Bot's computer. Any number: `id` tells them apart. */
   | { kind: 'terminal'; id: string }
+  /** A side chat, by its ID (`sideChatId`). Any number. */
+  | { kind: 'sideChat'; id: string }
   | ShownFile
 
 export type PaneTabKind = PaneTab['kind']
@@ -55,6 +57,8 @@ export function tabKey(tab: PaneTab): string {
   switch (tab.kind) {
     case 'terminal':
       return `terminal:${tab.id}`
+    case 'sideChat':
+      return `side-chat:${tab.id}`
     case 'file':
       return `file:${tab.profile ?? ''}:${tab.path}`
     case 'roomFile':
@@ -74,6 +78,7 @@ export function tabOfKey(key: string): PaneTab | null {
   const [kind, rest] = [key.slice(0, colon), key.slice(colon + 1)]
   if (colon < 0 || rest === '') return null
   if (kind === 'terminal') return { kind, id: rest }
+  if (kind === 'side-chat') return { kind: 'sideChat', id: rest }
   const second = rest.indexOf(':')
   const [first, last] = [rest.slice(0, second), rest.slice(second + 1)]
   if (second < 0 || last === '') return null
@@ -166,6 +171,7 @@ function tabFrom(value: unknown): PaneTab | null {
     case 'commands':
       return { kind }
     case 'terminal':
+    case 'sideChat':
       return words(id) ? { kind, id } : null
     case 'file':
       return words(path) ? fileTab(path, words(profile) ? profile : undefined, words(name) ? name : undefined) : null

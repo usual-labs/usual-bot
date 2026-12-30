@@ -471,10 +471,11 @@ read at Hermes `2bd378ed1b`. Both apps draw it with the same page (`Web/shared/w
 - **`/restart` restarts Hermes from the app** (`threadRestart.ts`), only typed alone in a chat's box.
   With replies running it says so and waits for a second `/restart` within 2 minutes.
 
-## One chat per Bot
+## One main chat per Bot
 
-- **A Bot has one chat, and the app offers no way to start it over.** Usual Bot is one ongoing
-  conversation with each Bot. New Chat (0.7.0) archived the Bot Chat and kept earlier chats on the
+- **A Bot has one main chat, the only one in the list of chats, and the app offers no way to start it over.**
+  Usual Bot is one ongoing conversation with each Bot. Anything beside it is a [side chat](#side-chats-mac),
+  in the pane and in Space. New Chat (0.7.0) archived the Bot Chat and kept earlier chats on the
   device; the developer removed it as a mistake against that, with the earlier chats and their
   reading.
 - **Nothing special happens when a chat is started over from Hermes's own app.** Archiving the Bot
@@ -1960,6 +1961,26 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **Space, not Library,** is the name for one chat's files, pictures and links: the Library is every chat's.
 - **A dot says the Bot is using it now,** on its tab and, with the pane away, on the pane's button. The pane never
   opens by itself.
+
+## Side chats (Mac)
+
+- **For going into something without filling the main chat,** also while the Bot is busy there. It starts from
+  **+** or **Take This Aside** on a message, as a copy of the main chat (`session.branch`), so the Bot knows all
+  of it. That costs more than a fresh start with a long history. `/btw` stays, for a single question.
+- **Only what's said since is shown.** The copy's messages would be the main chat all over again, so the thread
+  drops what's older than the copy (`saidSince`) and a line on top says what the Bot knows.
+- **The session's title marks one:** `Side chat <8 hex>: <name>`. Hermes has no field for it, and a title reaches
+  your other Macs and outlives this device's storage. The hex is there because two chats can't share a title.
+  The copy is also hidden, so Hermes's own apps don't list it.
+- **Nothing reaches the main chat by itself.** Add to Main Chat asks the Bot for a short summary, in the side chat
+  and with the question hidden, and sends that to the main chat as one message of yours.
+- **Closing the tab puts it away in Space,** and one never used is deleted. Deleting is only in Space, and asks.
+- **An ID of its own, `side:<session>`,** stands where a Bot's does, so drafts, the outbox and the thread work as
+  they are. Whatever is about the Bot itself (picture, notification rules, profile) asks for its owner.
+- **Two message boxes on one page:** keys, Find and dropped files go to the chat you're working in
+  (`data-chat-area`).
+- **Not in rooms, and not on iPhone yet.** One that needs you shows under Waiting on You there and says to answer
+  on the Mac. The rules are in `Web/src/model/sideChats` already.
 
 ## Setting up a Bot's computer or browser
 

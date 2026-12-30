@@ -94,9 +94,22 @@ function ContextMenuContent({
   className,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.Content>) {
+  // Near the window's edge the menu opens under the pointer, and letting go of the button that opened it would
+  // choose what's there. Holding it and moving to an item still chooses that one, as in any Mac menu.
+  const moved = React.useRef(false)
+  const opened = React.useCallback((content: HTMLDivElement | null) => {
+    if (content) moved.current = false
+  }, [])
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Content
+        ref={opened}
+        onPointerMoveCapture={(event) => {
+          if (event.movementX !== 0 || event.movementY !== 0) moved.current = true
+        }}
+        onPointerUpCapture={(event) => {
+          if (event.button === 2 && !moved.current) event.stopPropagation()
+        }}
         data-slot="context-menu-content"
         className={cn(
           "z-50 max-h-(--radix-context-menu-content-available-height) min-w-[8rem] origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",

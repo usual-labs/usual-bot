@@ -9,6 +9,7 @@ import type { CachedRoom, CachedThread } from '@/model/chat/cachedThread'
 import { draftsKey } from '@/model/drafts'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import type { OfflineCache, OfflineSnapshot } from '@/model/offline/OfflineCache'
+import { isSideChatId } from '@/model/sideChats/sideChat'
 import { roomIdOf } from '@/model/rooms/room'
 
 /** Where the settings kept beside the sign-in are (`api.shared`), or a fake in tests. */
@@ -101,7 +102,8 @@ export class GatewayStore {
     model.contacts = snapshot.contacts
     model.hiddenBots = Array.isArray(snapshot.hiddenBots) ? snapshot.hiddenBots : []
     for (const [id, cached] of Object.entries(snapshot.threads ?? {})) {
-      if (!model.threads.has(id)) model.threads.set(id, model.makeChat(id, cached))
+      if (isSideChatId(id)) model.sideChats.restore(id, cached)
+      else if (!model.threads.has(id)) model.threads.set(id, model.makeChat(id, cached))
     }
     for (const contact of snapshot.contacts) {
       const roomId = roomIdOf(contact.id)
@@ -121,7 +123,7 @@ export class GatewayStore {
   snapshot(): OfflineSnapshot {
     const model = this.model
     const threads: Record<string, CachedThread> = {}
-    for (const [id, thread] of model.threads) if (thread.phase === 'ready') threads[id] = thread.cacheEntry()
+    for (const [id, thread] of [...model.threads, ...model.sideChats.threads]) if (thread.phase === 'ready') threads[id] = thread.cacheEntry()
     const rooms: Record<string, CachedRoom> = {}
     for (const [id, room] of model.rooms) rooms[id] = room.cacheEntry()
     return { version: 1, contacts: model.contacts, hiddenBots: model.hiddenBots, threads, rooms, pictures: model.pictures.all }

@@ -217,10 +217,10 @@ export class NotificationCenter extends Observable {
   private async heard(gatewayId: string, contact: Contact, alert: AgentAlert) {
     const model = this.model?.id === gatewayId ? this.model : null
     // A reply in the chat in front of you, even once you've stepped away: no alert or sound.
-    if (alert.kind === 'message' && model?.isPageVisible && model.isFocused && model.visibleContactId === contact.id) return
+    if (alert.kind === 'message' && model?.isPageVisible && model.isFocused && (model.visibleContactId === contact.id || model.sideChats.isOnScreen(contact.id))) return
     // The main window says it, once, and not of a chat you're reading in a window of its own.
     if (this.leavesToMain || (alert.kind === 'message' && this.pages.isReading(gatewayId, contact.id))) return
-    const allows = (needsYou: boolean) => !model || alertsOf(model).allows(contact.id, needsYou)
+    const allows = (needsYou: boolean) => !model || alertsOf(model).allows(model.sideChats.ownerOf(contact.id), needsYou)
     const way = alertWay({
       kind: alert.kind,
       wanted: this.choices.isWanted(alert.kind),
@@ -246,7 +246,7 @@ export class NotificationCenter extends Observable {
     if (ask?.kind === 'question' && !this.choices.get('previews')) ask = { kind: 'question', choices: [] }
     const typed = typedAnswer(alert.kind, ask)
     // Previews off leave a message without its picture too.
-    const icon = alert.kind === 'message' && this.choices.get('previews') && model ? await this.pictures.of(model, contact, alert.sender) : null
+    const icon = alert.kind === 'message' && this.choices.get('previews') && model ? await this.pictures.of(model, model.contact(model.sideChats.ownerOf(contact.id)) ?? contact, alert.sender) : null
     await this.shelf.show(words.title, {
       ...(named || words.subtitle ? { subtitle: [named, words.subtitle].filter(Boolean).join(' · ') } : {}),
       body: words.body,

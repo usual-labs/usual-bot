@@ -37,12 +37,15 @@ import { offlineCache } from '@/model/offline/OfflineCache'
 import { Observable } from '@/model/observable'
 import { PluginStatus } from '@/model/plugin'
 import { type ReadableChat, ReadSync } from '@/model/readSync'
+import { panesOf } from '@/model/pane/panes'
 import { RoomThread } from '@/model/rooms/RoomThread'
 import { roomContactId, type RoomSummary } from '@/model/rooms/room'
 import { BotMetaWrite } from '@/model/roster/botMetaWrite'
 import { BotPictures } from '@/model/roster/botPictures'
 import { RosterHolds } from '@/model/roster/rosterHolds'
 import type { SidebarBlock } from '@/model/sidebar/blocks'
+import { SideChats } from '@/model/sideChats/SideChats'
+import { isSideChatId } from '@/model/sideChats/sideChat'
 import { SidebarSections } from '@/model/sidebar/SidebarSections'
 
 export type { GatewayModelEvents, GatewayModelOptions, RoomFactory, ThreadFactory } from '@/model/gateway/types'
@@ -90,6 +93,8 @@ export class GatewayModel extends Observable {
   /** One chat per Bot that has one, kept across roster reads. */
   readonly threads = new Map<string, ChatThread>()
   readonly rooms = new Map<string, RoomThread>()
+  /** The Bots' side chats, whose chats are theirs and not among `threads`. */
+  readonly sideChats: SideChats
   /** Bots made, renamed, re-pictured or deleted here that a roster read may not show yet. */
   rosterHolds = new RosterHolds()
   /** Where Bots renamed on the gateway went, old ID to new (`currentId`). */
@@ -131,6 +136,9 @@ export class GatewayModel extends Observable {
     this.makeRoom = options.makeRoom ?? ((context, summary, cached) => new RoomThread(context, summary, cached))
     this.drafts = new Drafts(this.isDemo ? null : this.id)
     this.store = new GatewayStore(this, options.cache ?? offlineCache, options.sharedStore ?? { load: api.shared, save: api.saveShared })
+    this.sideChats = new SideChats(this)
+    this.events.on('agentMoved', ({ from, to }) => this.sideChats.moveBot(from, to))
+    this.events.on('agentForgotten', (id) => this.sideChats.forgetBot(id))
     this.readSync = new ReadSync(() => (this.onlineLink ? this.http : null), () => this.readableChats)
     this.readSync.cleared = (id) => this.events.emit('alertsCleared', id)
     this.sections.saveSection = async (profile, placement) => {
@@ -153,7 +161,7 @@ export class GatewayModel extends Observable {
     if (this.isDemo || !this.link) return
     watchIdle()
     this.cleanups.push(watchPage(this, (visible, focused) => this.pageChanged(visible, focused)))
-    this.cleanups.push(this.drafts.follow())
+    this.cleanups.push(this.drafts.follow(), this.sideChats.follow())
     this.store.start()
     await this.store.restore()
     if (!this.started) return
@@ -178,7 +186,7 @@ export class GatewayModel extends Observable {
     this.link?.stop()
     if (!this.forgetting) this.saveNow()
     this.readSync.reset()
-    for (const thread of this.threads.values()) thread.dispose()
+    for (const thread of this.allThreads) thread.dispose()
     for (const room of this.rooms.values()) room.dispose()
     this.store.stop()
   }
@@ -298,15 +306,21 @@ export class GatewayModel extends Observable {
 
   // MARK: - Chats
 
-  /** A Bot or room by ID, hidden Bots included. */
+  /** Every chat, side chats too: for what goes by session, such as the gateway's events. */
+  get allThreads(): ChatThread[] {
+    return [...this.threads.values(), ...this.sideChats.threads.values()]
+  }
+
+  /** A Bot or room by ID, hidden Bots included. By a side chat's ID, its Bot in that chat. */
   contact(id: string): Contact | null {
+    if (isSideChatId(id)) return this.sideChats.contact(id)
     return this.contacts.find((contact) => contact.id === id) ?? this.hiddenBots.find((contact) => contact.id === id) ?? null
   }
 
   /** The chat with a Bot, made when first asked for. Not from a render: making one tells the sidebar. */
   thread(contact: Contact | string): ChatThread {
     const id = typeof contact === 'string' ? contact : contact.id
-    let thread = this.threads.get(id)
+    let thread = this.threads.get(id) ?? this.sideChats.thread(id) ?? undefined
     if (!thread) {
       thread = this.makeChat(id)
       this.threads.set(id, thread)
@@ -316,7 +330,7 @@ export class GatewayModel extends Observable {
   }
 
   existingThread(id: string): ChatThread | null {
-    return this.threads.get(id) ?? null
+    return this.threads.get(id) ?? this.sideChats.threads.get(id) ?? null
   }
 
   room(id: string): RoomThread | null {
@@ -408,7 +422,9 @@ export class GatewayModel extends Observable {
 
   /** Asks the view to open a chat, e.g. from a notification. */
   requestChat(id: string) {
-    this.requestedContactId = this.currentId(id)
+    const owner = this.sideChats.ownerOf(id)
+    if (owner !== id) panesOf(this).open(owner, { kind: 'sideChat', id })
+    this.requestedContactId = this.currentId(owner)
     this.changed()
   }
 
@@ -424,7 +440,7 @@ export class GatewayModel extends Observable {
    * away from it, so it isn't read just because it was open when you left.
    */
   isShown(id: string): boolean {
-    return this.isPageVisible && !this.isUserAway && id === this.visibleContactId
+    return this.isPageVisible && !this.isUserAway && (id === this.visibleContactId || this.sideChats.isOnScreen(id))
   }
 
   /** @internal You left the page in front and went, or came back (away.ts). */
@@ -442,24 +458,31 @@ export class GatewayModel extends Observable {
    * page hidden, or no chat on screen) leaves the line.
    */
   private showVisibleChat() {
-    const chats: Array<[string, { isVisible: boolean; left(): void }]> = [...this.threads, ...this.rooms]
+    const chats: Array<[string, { isVisible: boolean; left(): void }]> = [...this.threads, ...this.rooms, ...this.sideChats.threads]
     for (const [id, chat] of chats) {
       const shown = this.isShown(id)
       if (!shown && !chat.isVisible) continue
-      const leaving = chat.isVisible && !shown && this.visibleContactId !== null && this.visibleContactId !== id
+      const isLeft = isSideChatId(id) ? !this.sideChats.isOnScreen(id) : this.visibleContactId !== null && this.visibleContactId !== id
+      const leaving = chat.isVisible && !shown && isLeft
       chat.isVisible = shown
       if (leaving) chat.left()
     }
   }
 
-  /** Tells Hermes whether you're at this page, for the chat on screen (`client.activity`). */
+  /** @internal A side chat came into view, or went. */
+  shownChatsChanged() {
+    this.showVisibleChat()
+    this.reportActivity()
+  }
+
+  /** Tells Hermes whether you're at this page, for the chats on screen (`client.activity`). */
   reportActivity() {
     this.activity.send(this)
   }
 
   /** @internal A chat or room alerted. */
   heard(alert: AgentAlert, id: string) {
-    const contact = this.contacts.find((item) => item.id === id)
+    const contact = isSideChatId(id) ? this.sideChats.contact(id) : this.contacts.find((item) => item.id === id)
     if (contact) this.events.emit('alert', { contact, alert })
   }
 

@@ -10,6 +10,8 @@ import { useLocation, useNavigate } from 'react-router'
 import { contactPath, gatewayPath, routeContactId, routeGatewayId, type ShellRoute, tabPath } from '@/features/shell/routes'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { panesOf } from '@/model/pane/panes'
+import { isSideChatId } from '@/model/sideChats/sideChat'
 import { setPageTitle } from '@/model/notifications/pageTitle'
 
 export type RouteFix = { kind: 'switch'; gatewayId: string } | { kind: 'replace'; path: string } | null
@@ -77,6 +79,15 @@ export function useRouteSync({ app, gateway, route, isPhone, isCovered }: { app:
     const id = gateway.takeRequest()
     if (id) navigate(contactPath(gateway.id, id))
   }, [gateway, requested, navigate])
+
+  // A side chat was asked for, by a notification or a row that waits on you: it's a tab beside its Bot's chat.
+  const asked = routeContactId(route)
+  useEffect(() => {
+    if (!gateway || !asked || !isSideChatId(asked) || routeGatewayId(route) !== gateway.id) return
+    const owner = gateway.sideChats.ownerOf(asked)
+    if (owner !== asked) panesOf(gateway).open(owner, { kind: 'sideChat', id: asked })
+    navigate(owner === asked ? gatewayPath(gateway.id) : contactPath(gateway.id, owner), { replace: true })
+  }, [gateway, asked, route, navigate])
 
   // The tab's title: the chat on screen, for the history menu and the tab strip.
   const contactId = routeContactId(route)

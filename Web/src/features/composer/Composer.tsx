@@ -43,6 +43,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { useDraft, useGateway, useThread } from '@/model/react'
 import { roomIdOf } from '@/model/rooms/room'
+import { isSideChatId } from '@/model/sideChats/sideChat'
 import { useLabs } from '@/model/settings/labs'
 import { chatWarningText } from '@/model/usage/planLimit'
 
@@ -104,6 +105,11 @@ function ChatBox({ gateway, thread, draft, contact, goal }: { gateway: GatewayMo
   const agentName = contact.name
   const edited = composer.editing === null ? null : (thread.state.items.find((item) => item.id === composer.editing) ?? null)
   const running = thread.state.isRunning
+  const isSide = isSideChatId(contact.id)
+  const [focusMet] = useState(() => (isSide ? composer.focusMet : 0))
+  useEffect(() => {
+    composer.focusMet = composer.focusRequests
+  }, [composer, composer.focusRequests])
 
   useChatLoading(thread)
   useEditEnds(thread, composer, edited)
@@ -147,7 +153,7 @@ function ChatBox({ gateway, thread, draft, contact, goal }: { gateway: GatewayMo
   }
 
   const approval = thread.approvals[0]
-  const placeholder = composerPlaceholder(thread, agentName)
+  const placeholder = composerPlaceholder(thread, agentName, isSide)
   // With a goal at work, the box's Stop ends only the reply: the goal bar's Stop Goal ends the goal.
   const stopLabel = thread.goalPhase === 'working' ? 'Stop the reply, not the goal' : `Stop ${agentName}`
   // Offline or reconnecting, a message waits in the chat and goes once it's back (`threadOutbox.ts`).
@@ -205,7 +211,7 @@ function ChatBox({ gateway, thread, draft, contact, goal }: { gateway: GatewayMo
         canSend={thread.canSend || thread.canHold}
         cantSend={cantSend}
         stopLabel={stopLabel}
-        accent={botAccent(contact.id, contact.tint)}
+        accent={botAccent(gateway.sideChats.ownerOf(contact.id), contact.tint)}
         attaching={{
           attachments: composer.attachments,
           add: (files) => composer.addAttachments(files),
@@ -233,7 +239,7 @@ function ChatBox({ gateway, thread, draft, contact, goal }: { gateway: GatewayMo
         queue={thread.canQueue && !editing ? (text) => (isRestartCommand(text) ? thread.sendFromBox(text) : thread.enqueue(text)) : null}
         send={send}
         stop={() => thread.stop()}
-        focusRequests={composer.focusRequests}
+        focusRequests={composer.focusRequests - focusMet}
         phone={shell.isPhone}
         approvalKeys={approval && !editing ? { choices: approval.choices, answer: (choice) => thread.answerApproval(approval, choice) } : null}
       />

@@ -48,7 +48,7 @@ export function route(model: GatewayModel, event: GatewayEvent) {
 }
 
 function routeToChat(model: GatewayModel, event: GatewayEvent, session: string) {
-  const threads = [...model.threads.values()]
+  const threads = model.allThreads
   const thread = threads.find((item) => item.sessionId === session)
   if (thread) {
     thread.apply(event)
@@ -73,7 +73,7 @@ function routeToChat(model: GatewayModel, event: GatewayEvent, session: string) 
  */
 export function handle(model: GatewayModel, request: ServerRequest): boolean {
   const session = typeof request.params?.session_id === 'string' ? request.params.session_id : null
-  const thread = session === null ? undefined : [...model.threads.values()].find((item) => item.sessionId === session)
+  const thread = session === null ? undefined : model.allThreads.find((item) => item.sessionId === session)
   if (thread?.receive(request)) return true
   if (unansweredMethods.has(request.method)) return true
   request.decline?.(`Usual Bot can’t answer “${request.method}” requests.`)
@@ -81,7 +81,7 @@ export function handle(model: GatewayModel, request: ServerRequest): boolean {
 }
 
 /**
- * Tells Hermes whether you're at this page, for the chat on screen (`client.activity`), so its own
+ * Tells Hermes whether you're at this page, for the chats on screen (`client.activity`), so its own
  * notifications and other plugins can stay quiet too. Repeats with every roster read; a page you
  * aren't at names no chat. A page knows only its own input, so it says `basis: 'page'`.
  */
@@ -97,8 +97,8 @@ export class ActivityReport {
     const link = model.onlineLink
     if (!link?.reportsActivity) return
     const visible = model.visibleContactId
-    const session = model.isFocused && !model.isUserAway && visible !== null ? model.threads.get(visible)?.sessionId : null
-    const sessions = session ? [session] : []
+    const shown = !model.isFocused || model.isUserAway ? [] : [...(visible === null ? [] : [visible]), ...model.sideChats.threads.keys()].filter((id) => id === visible || model.sideChats.isOnScreen(id))
+    const sessions = shown.flatMap((id) => model.existingThread(id)?.sessionId ?? [])
     if (!sessions.length && !this.hadSessions) return
     this.hadSessions = sessions.length > 0
     void link.request('client.activity', { sessions, idle_seconds: idleSeconds(), basis: 'page' }).catch(() => undefined)

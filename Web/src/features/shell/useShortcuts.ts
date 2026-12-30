@@ -2,7 +2,7 @@
  * One key listener on the window hands each shortcut in `keyboard.ts` to whoever registered it last with
  * `useShortcut`. A feature registers its own (the thread its Stop, the composer its Dictate) the same way.
  */
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { pageMenu } from '@/features/shell/menuBar'
 import { chatNumber, combosOf, holdsNumberKey, isAppleKeyboard, isPlain, matches, type ShortcutId, shortcuts } from '@/features/shell/keyboard'
 import { desktop } from '@/lib/desktop'
@@ -14,10 +14,18 @@ export type ShortcutHandler = (event: KeyboardEvent) => void | false
 const registry = new Map<ShortcutId, Array<{ current: ShortcutHandler }>>()
 
 /**
+ * Whether the keys are for what's inside. A side chat has the same ones as the chat beside it (Find, Stop, your
+ * messages), and gets them only while you work in the pane.
+ */
+export const ShortcutsHere = createContext(true)
+
+/**
  * Runs `handler` when the shortcut `id` is pressed, while this component is mounted and `enabled`.
  * The last component to register a shortcut gets it.
  */
-export function useShortcut(id: ShortcutId, handler: ShortcutHandler, enabled = true) {
+export function useShortcut(id: ShortcutId, handler: ShortcutHandler, wanted = true) {
+  const isTheirs = useContext(ShortcutsHere)
+  const enabled = wanted && isTheirs
   const ref = useRef(handler)
   useEffect(() => {
     ref.current = handler
@@ -164,7 +172,10 @@ export function useTypingFocus() {
       if (isEditable(event.target) || isModalOpen()) return
       const inside = event.target instanceof Element ? event.target.closest('[role="menu"], [role="listbox"], [role="dialog"], [cmdk-root]') : null
       if (inside) return
-      const box = [...document.querySelectorAll<HTMLElement>('[data-typing-target]')].find((element) => element.offsetParent !== null)
+      const boxes = [...document.querySelectorAll<HTMLElement>('[data-typing-target]')].filter((element) => element.offsetParent !== null)
+      // From a side chat's tab it goes into that chat's box.
+      const area = event.target instanceof Element ? event.target.closest('[data-typing-area]') : null
+      const box = boxes.find((element) => area?.contains(element)) ?? boxes[0]
       box?.focus()
     }
     window.addEventListener('keydown', listener)

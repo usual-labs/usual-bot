@@ -47,7 +47,7 @@ describe('tabs', () => {
   })
 
   it('goes into an address and back', () => {
-    const tabs: PaneTab[] = [{ kind: 'space' }, { kind: 'profile', page: '' }, { kind: 'browser' }, { kind: 'computer' }, { kind: 'commands' }, shell('a:b'), fileTab('/a b/c:d.md'), fileTab('/x.md', 'forge'), { kind: 'roomFile', id: 'att_1', name: 'a:b.png' }]
+    const tabs: PaneTab[] = [{ kind: 'space' }, { kind: 'profile', page: '' }, { kind: 'browser' }, { kind: 'computer' }, { kind: 'commands' }, shell('a:b'), { kind: 'sideChat', id: 'side:local-1' }, fileTab('/a b/c:d.md'), fileTab('/x.md', 'forge'), { kind: 'roomFile', id: 'att_1', name: 'a:b.png' }]
     for (const tab of tabs) expect(tabOfKey(tabKey(tab)), tabKey(tab)).toEqual(tab)
     for (const key of ['', 'terminal', 'terminal:', 'file:', 'file:x', 'file::', 'room-file:a', 'other:1']) expect(tabOfKey(key), key).toBeNull()
   })

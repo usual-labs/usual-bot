@@ -36,7 +36,7 @@ function offerSetup(app: AppModel, address: string, name: string | null) {
 
 const lists = (gateway: GatewayModel | null, chat: string) => gateway?.contact(chat) != null || gateway?.hiddenBots.some((bot) => bot.id === chat) === true
 
-async function openChatLink(app: AppModel, { chat, text, gateway: wanted, message, name }: ChatLink) {
+async function openChatLink(app: AppModel, { chat: linked, text, gateway: wanted, message, name }: ChatLink) {
   const here = app.active
   let isElsewhere = false
   if (wanted && here && wanted !== here.id && wanted !== (await linkTag(here.summary.address))) {
@@ -46,10 +46,12 @@ async function openChatLink(app: AppModel, { chat, text, gateway: wanted, messag
       isElsewhere = true
       app.switchTo(other.id)
       // One gateway reached at another address reads as another: its chat is tried here when there's no other to mean.
-    } else if (app.signedIn.length > 1 && !lists(here, chat)) return sayProblem('Can’t Open This Link', 'It’s for a gateway that isn’t added on this iPhone.')
+    } else if (app.signedIn.length > 1 && !lists(here, linked)) return sayProblem('Can’t Open This Link', 'It’s for a gateway that isn’t added on this iPhone.')
   }
   const gateway = app.active
   if (!gateway) return
+  // A side chat has no page on the iPhone, so its Bot's chat opens.
+  const chat = gateway.sideChats.ownerOf(linked)
   if (text && !gateway.drafts.text(chat).includes(text)) gateway.drafts.append(chat, text)
   ;(isElsewhere ? openChatNext : openChat)(chat, gateway.contact(chat)?.name ?? name ?? '', undefined, message ?? undefined)
 }

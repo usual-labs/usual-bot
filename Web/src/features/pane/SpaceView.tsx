@@ -1,9 +1,9 @@
 /**
  * A Bot's Space: the files, pictures and links from its chat, newest first and each once. A room's has what
- * was shared in the room. A click opens a file as a tab beside it, and a link in the browser.
+ * was shared in the room, and a Bot's its side chats too. A click opens a file as a tab beside it, and a link in the browser.
  */
 import { AppWindowMac, ArrowUpRight, LayoutGrid, LoaderCircle, PanelRight, X } from 'lucide-react'
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { IconButton } from '@/components/IconButton'
 import type { MenuEntry } from '@/components/menu'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -13,9 +13,11 @@ import { useSpace } from '@/features/library/useLibrary'
 import { useLibraryItems } from '@/features/library/useLibraryItems'
 import { tabPath, useShellNavigation } from '@/features/shell/navigation'
 import { openInOwnWindow } from '@/features/shell/ownWindows'
+import { SideChatRows } from '@/features/sideChats/SideChatRows'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import type { LibraryItem, LibraryKind } from '@/model/library/library'
+import { useModel } from '@/model/observable'
 import { fileIn, fileTab, type ShownFile } from '@/model/pane/tabs'
 
 const kinds: { kind: LibraryKind; title: string; none: string }[] = [
@@ -29,12 +31,17 @@ export function SpaceView({ gateway, contact }: { gateway: GatewayModel; contact
   const held = useSpace(gateway, contact)
   const isRoom = contact.kind === 'room'
   const isOnline = useSyncExternalStore(gateway.subscribe, () => gateway.linkState.isOnline)
-  const [picked, setPicked] = useState<LibraryKind | null>(null)
+  const [picked, setPicked] = useState<LibraryKind | 'sideChat' | null>(null)
+  const sideChats = useModel(gateway.sideChats)
+  const asides = sideChats.of(contact.id)
+  useEffect(() => {
+    if (!isRoom && isOnline) void sideChats.refresh(contact.id)
+  }, [sideChats, contact.id, isRoom, isOnline])
   const { opening, problem, dismissProblem, open, actions } = useLibraryItems(gateway, (item) => navigation.openContact(item.contactId, { messageId: item.itemId }))
 
   const items = held?.items ?? []
   // Until you pick, the first that has any.
-  const shows = picked ?? kinds.find(({ kind }) => items.some((item) => item.kind === kind))?.kind ?? 'file'
+  const shows = picked ?? kinds.find(({ kind }) => items.some((item) => item.kind === kind))?.kind ?? (asides.length > 0 ? 'sideChat' : 'file')
   const shown = items.filter((item) => item.kind === shows)
   const note = !isOnline && !gateway.isDemo ? 'Offline, so only what’s on this device shows.' : held?.isPartial ? 'Older files and links aren’t loaded yet.' : null
 
@@ -55,16 +62,25 @@ export function SpaceView({ gateway, contact }: { gateway: GatewayModel; contact
           <h2 className="m-0 truncate text-[17px] font-semibold text-ink">{contact.name}’s Space</h2>
           <p className="m-0 text-[13px] text-secondary-ink">{isRoom ? 'What everyone shared in this room' : `What ${contact.name} made, and what you shared`}</p>
         </div>
-        <ToggleGroup type="single" value={shows} onValueChange={(value) => value && setPicked(value as LibraryKind)} aria-label="Kind" variant="outline" size="sm">
+        <ToggleGroup type="single" value={shows} onValueChange={(value) => value && setPicked(value as LibraryKind | 'sideChat')} aria-label="Kind" variant="outline" size="sm">
           {kinds.map(({ kind, title }) => (
             <ToggleGroupItem key={kind} value={kind}>
               {title}
             </ToggleGroupItem>
           ))}
+          {!isRoom && <ToggleGroupItem value="sideChat">Side Chats</ToggleGroupItem>}
         </ToggleGroup>
       </header>
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
-        {!held || held.isLoading ? (
+        {shows === 'sideChat' ? (
+          asides.length > 0 ? (
+            <SideChatRows gateway={gateway} contact={contact} chats={asides} />
+          ) : (
+            <p role="status" className="m-0 px-5 py-6 text-[13px] text-pretty text-secondary-ink">
+              No side chats yet. Start one from +, or with Take This Aside on a message.
+            </p>
+          )
+        ) : !held || held.isLoading ? (
           <div role="status" aria-label={`Loading ${contact.name}’s Space`} className="flex justify-center py-10">
             <LoaderCircle className="size-4 animate-spin text-secondary-ink" aria-hidden="true" />
           </div>
@@ -86,7 +102,7 @@ export function SpaceView({ gateway, contact }: { gateway: GatewayModel; contact
             })}
           </ul>
         )}
-        {note && held && !held.isLoading && <p className="m-0 px-5 pt-2 pb-4 text-[12.5px] text-secondary-ink">{note}</p>}
+        {note && shows !== 'sideChat' && held && !held.isLoading && <p className="m-0 px-5 pt-2 pb-4 text-[12.5px] text-secondary-ink">{note}</p>}
       </div>
       {problem && (
         <div role="alert" className="flex items-center gap-2 border-t border-border px-4 py-2 text-[12.5px] text-ink">

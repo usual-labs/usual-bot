@@ -1,7 +1,7 @@
 /**
  * Drop files anywhere on the chat to attach them, with a dashed outline while they're over it. The chat is
- * the `main` element the box sits in (the shell's chat area), so dropping on the sidebar or the side pane
- * does nothing.
+ * the `main` element the box sits in (the shell's chat area), or a side chat's tab, so dropping on the sidebar
+ * or the rest of the side pane does nothing.
  */
 import { useEffect, useRef, useState } from 'react'
 import { type AttachmentIntake, carriesFiles, droppedFiles, takeIn } from '@/features/composer/attachments'
@@ -14,7 +14,7 @@ export function ChatDropZone({ enabled, limit, onDrop }: { enabled: boolean; lim
     latest.current = onDrop
   })
   useEffect(() => {
-    const chat = anchor.current?.closest('main')
+    const chat = anchor.current?.closest<HTMLElement>('[data-chat-area], main')
     if (!enabled || !chat) return
     // Entering a child leaves its parent: count, so the outline doesn't flicker.
     let depth = 0
