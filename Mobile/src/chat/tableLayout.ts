@@ -1,7 +1,7 @@
 /** How wide a table's columns are: the SwiftUI app's rules for iPhone (`TableLayout`, `TableMeasures`), whose widths are the owner's own pick. */
 
 export const gap = 16
-/** In a reply a column narrows no further than this, or its own widest line. */
+/** In a reply a column narrows no further than this or its longest word, or its own widest line where that's less. */
 export const narrowest = 90
 /** Where it scrolls sideways, a column is no wider than this: one long cell wraps instead of running on. */
 export const widest = 280
@@ -58,8 +58,8 @@ function filled(widths: number[], room: number): number[] {
 }
 
 /** In a reply: its own width where that fits, else its words wrap, else it scrolls sideways. */
-export function replyWidths({ lines }: Columns, room: number): { widths: number[]; scrolls: boolean } {
-  const least = lines.map((width) => Math.min(width, narrowest))
+export function replyWidths({ lines, words }: Columns, room: number): { widths: number[]; scrolls: boolean } {
+  const least = lines.map((width, column) => Math.min(width, widest, Math.max(narrowest, words[column]!)))
   if (sum(least) > room) return { widths: lines.map((width) => Math.min(width, widest)), scrolls: true }
   return { widths: sum(lines) <= room ? [...lines] : filled(fitted(lines, least, room), room), scrolls: false }
 }

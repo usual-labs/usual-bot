@@ -35,7 +35,7 @@ function sortable(children: ReactNode, table: TableModel, order: readonly number
           row,
           {},
           elementsIn(row.props.children).map((cell, column) => (
-            <SortedHeader key={column} cell={cell} name={columnName(table, column)} sort={sort?.column === column ? sort : null} onSort={() => onSort(column)} />
+            <SortedHeader key={column} cell={cell} name={columnName(table, column)} isTrailing={table.alignments[column] === 'trailing'} sort={sort?.column === column ? sort : null} onSort={() => onSort(column)} />
           ))
         )
       )
@@ -43,12 +43,13 @@ function sortable(children: ReactNode, table: TableModel, order: readonly number
   })
 }
 
-function SortedHeader({ cell, name, sort, onSort }: { cell: Element; name: string; sort: TableSort | null; onSort: () => void }) {
+function SortedHeader({ cell, name, isTrailing, sort, onSort }: { cell: Element; name: string; isTrailing: boolean; sort: TableSort | null; onSort: () => void }) {
   const Arrow = sort?.ascending === false ? ArrowDown : ArrowUp
+  // The arrow goes before a right-aligned name, which then ends where its numbers do.
   return cloneElement(
     cell,
     { 'aria-sort': sort ? (sort.ascending ? 'ascending' : 'descending') : undefined } as object,
-    <button type="button" aria-label={name} aria-description="Sorts the table by this column" onClick={onSort} className="group/sort inline-flex cursor-pointer items-center gap-1 rounded-sm text-inherit outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <button type="button" aria-label={name} aria-description="Sorts the table by this column" onClick={onSort} className={cn('group/sort inline-flex cursor-pointer items-center gap-1 rounded-sm text-inherit outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50', isTrailing && 'flex-row-reverse')}>
       {cell.props.children}
       <Arrow className={cn('size-[0.8em] shrink-0 text-secondary-ink opacity-0 transition-opacity', sort ? 'opacity-100' : 'group-hover/sort:opacity-50')} strokeWidth={2.5} aria-hidden="true" />
     </button>

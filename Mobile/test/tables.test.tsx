@@ -1,5 +1,6 @@
 import '../src/phone/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { PixelRatio, StyleSheet } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import type { MenuEntry } from '@/components/menu'
 import { Hold } from '../src/chat/hold'
@@ -49,7 +50,7 @@ describe('a table’s columns', () => {
   })
 
   it('wrap to the room there is, the narrow ones left alone', () => {
-    const { widths, scrolls } = replyWidths(columns([60, 400, 300]), 300)
+    const { widths, scrolls } = replyWidths(columns([60, 400, 300], [60, 90, 80]), 300)
     expect(scrolls).toBe(false)
     expect(widths[0]).toBe(60)
     expect(sum(widths)).toBe(300)
@@ -57,6 +58,11 @@ describe('a table’s columns', () => {
 
   it('scroll sideways when they’d be too narrow to read, one long cell wrapping', () => {
     expect(replyWidths(columns([100, 100, 100, 900]), 300)).toEqual({ widths: [100, 100, 100, 280], scrolls: true })
+  })
+
+  it('never cut a word in a reply: the others wrap, and past that it scrolls', () => {
+    expect(replyWidths(columns([200, 500], [140, 90]), 240)).toEqual({ widths: [140, 100], scrolls: false })
+    expect(replyWidths(columns([200, 500], [160, 90]), 240)).toEqual({ widths: [200, 280], scrolls: true })
   })
 
   it('never cut a word opened full, and leave the others less instead', () => {
@@ -112,6 +118,19 @@ describe('on its card', () => {
     expect(held.map((entry) => entry.kind === 'item' && entry.label)).toEqual(['Copy Table', 'Expand'])
     await act(async () => held[0]!.kind === 'item' && held[0]!.onSelect())
     expect(copy).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('at another text size of iOS’s', () => {
+  it('keeps the room a column’s name was measured with', async () => {
+    const scale = jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(0.823)
+    const { table } = piecesOf('| Trip | Amount |\n| --- | --- |\n| 1 | €9 |')[0] as { kind: 'table'; table: Parameters<typeof Table>[0]['table'] }
+    await render(<Table table={table} room={300} />)
+    const name = screen.getByLabelText('Trip')
+    const { width, paddingRight } = StyleSheet.flatten(name.props.style)
+    const arrow = StyleSheet.flatten((name.children[1] as typeof name).props.style).width
+    expect(width - paddingRight - arrow).toBeGreaterThanOrEqual('Trip'.length * 18 * 0.823 * 0.55)
+    scale.mockRestore()
   })
 })
 

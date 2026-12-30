@@ -398,9 +398,9 @@ read at Hermes `2bd378ed1b`. Both apps draw it with the same page (`Web/shared/w
   reverses, a third time goes back to the Bot's order; numbers sort as numbers (past "~", "$" and
   thousands commas) before words, empty cells last. Copy takes the order shown and puts HTML and
   Markdown on the pasteboard at once, so a spreadsheet or Notes gets a table and a text field gets
-  Markdown; the menu also has Copy as CSV and as Markdown. The sort goes with the card. On the Mac a
-  column never narrows past its longest word: a table whose words don't fit scrolls sideways
-  instead of breaking one mid-letter. iPhone's widths are the owner's own pick (`tableLayout.ts`),
+  Markdown; the menu also has Copy as CSV and as Markdown. The sort goes with the card. In both apps
+  a column never narrows past its longest word: a table whose words don't fit scrolls sideways
+  instead of breaking one mid-letter. iPhone's other widths are the owner's own pick (`tableLayout.ts`),
   and a table there scrolls as one piece: the owner tried a pinned first column and removed it on 25
   December 2026.
 - **No Sources row under a reply** (removed December 2026, the owner's call: a row of page cards
