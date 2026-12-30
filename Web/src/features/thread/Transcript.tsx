@@ -38,6 +38,8 @@ export interface TranscriptProps {
   items: readonly TranscriptItem[]
   /** A reloaded transcript numbers its items afresh, so it starts over. */
   load: number
+  /** How often what you were missing left a NEW line (`ChatThread.lineLoads`): at the end still, it opens again there. */
+  lineLoads?: number
   /** The rows to show from `start`: `transcriptRows` with the conversation's cards and exchanges. `until` ends them short of the newest. */
   rows: (start: number, until: number | null) => Row[]
   /** Which items make a row of their own, for counting what's built. */
@@ -68,8 +70,6 @@ export interface TranscriptProps {
   label: string
 }
 
-/** The room over the row a chat opens at. */
-const openingMargin = 8
 /** Later messages are built once this little is left under what's shown. */
 const laterWithin = 800
 /** How long after a chat opens or loads its NEW line may still place it. */
@@ -77,7 +77,7 @@ const openingLasts = 2000
 
 const everyRow: WindowRows = {}
 
-export function Transcript({ items, load, rows, counts = everyRow, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, earlier, onShowDetails, header, hasCapsule = false, label }: TranscriptProps) {
+export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, earlier, onShowDetails, header, hasCapsule = false, label }: TranscriptProps) {
   const reduced = useReducedMotion()
   const { scroll, chrome } = useConversationScroll()
   const { atEnd } = chrome
@@ -106,6 +106,16 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
   const [loadingEarlier, setLoadingEarlier] = useState(false)
   /** The chat is still opening: its NEW line, once it's laid out, decides where. */
   const opening = useRef(true)
+
+  const linesBefore = useRef(lineLoads)
+  if (linesBefore.current !== lineLoads) {
+    linesBefore.current = lineLoads
+    if (scroll.follower.follows) {
+      built.reset(items)
+      scroll.follower.moved = false
+      opening.current = true
+    }
+  }
 
   // A reloaded transcript (or one emptied) starts over, before it's drawn: at its NEW line if you
   // haven't moved the chat since it opened, otherwise at the newest page.
@@ -144,13 +154,13 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
   useEffect(() => {
     const timer = setTimeout(() => (opening.current = false), openingLasts)
     return () => clearTimeout(timer)
-  }, [copy])
+  }, [copy, lineLoads])
   useLayoutEffect(() => {
     if (!opening.current || newLine === null || target !== null || scroll.follower.moved) return
     const line = scroll.element?.querySelector<HTMLElement>('[data-new-line]')
     if (!line) return
     opening.current = false
-    scroll.open(line, openingMargin)
+    scroll.open(line)
     watch('chat.opens', { at: scroll.follower.follows ? 'end' : 'line' })
   })
 

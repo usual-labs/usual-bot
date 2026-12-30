@@ -15,7 +15,7 @@ import type { Link } from '@/gateway/link'
 import { bannerText } from '@/model/chat/notificationBanner'
 import type { CachedRoom } from '@/model/chat/cachedThread'
 import { type ApprovalChoice, shortCommand } from '@/model/chat/prompts'
-import { NewLineKeeper, type NewLine } from '@/model/chat/readState'
+import { newestDate, NewLineKeeper, type NewLine } from '@/model/chat/readState'
 import { readable } from '@/model/chat/summary'
 import type { Activity } from '@/model/contact'
 import { parseRoomEvent, roomContactId, type RoomEvent, type RoomMember, type RoomSummary } from '@/model/rooms/room'
@@ -88,6 +88,10 @@ export class RoomThread extends RoomThreadSettings {
   /** The newest message as the sidebar showed it, until the log is read. */
   private cachedPreview: string | null = null
   private newLines = new NewLineKeeper()
+  /** How often what you were missing left the room on screen with a NEW line: it opens at the line after each, unless you've gone up. */
+  lineLoads = 0
+  /** What counted as read as the room came on screen, for the first read after it: what that brings is new. `null` once settled. */
+  private readBeforeSync: number | null = null
   private visible = false
   private demo: DemoRoomState | null = null
   private told = ''
@@ -153,10 +157,30 @@ export class RoomThread extends RoomThreadSettings {
     this.visible = visible
     if (!visible) {
       if (was) this.newLines.wentOffScreen()
+      this.readBeforeSync = null
       return
     }
-    if (!was) this.newLines.cameOnScreen(this.unreadCount, this.lastViewed)
+    if (!was) {
+      this.newLines.cameOnScreen(this.unreadCount, this.lastViewed)
+      this.readBeforeSync = this.newLines.placed || this.lastViewed === null ? null : Math.max(this.lastViewed, newestDate(this.state.items))
+    }
     this.markViewed()
+  }
+
+  /** The app is on screen again with this room in it: it goes to the first of what came meanwhile. */
+  cameBack() {
+    if (!this.newLines.placed) return
+    this.lineLoads += 1
+    this.changed()
+  }
+
+  /** The first read since the room came on screen: what others said since you last looked gets the NEW line, though coming on screen marked it read. */
+  private placeLineAfterSync() {
+    const since = this.readBeforeSync
+    if (since === null || !this.visible) return
+    this.readBeforeSync = null
+    this.newLines.cameOnScreen(this.state.items.filter((item) => item.content.kind === 'member' && (item.date ?? 0) > since).length, since)
+    if (this.newLines.placed) this.lineLoads += 1
   }
 
   /** The room was opened: a NEW line from an earlier visit goes, and unread messages, if it isn't on screen yet, place one. */
@@ -180,6 +204,7 @@ export class RoomThread extends RoomThreadSettings {
   /** You sent a message here. */
   noteSent() {
     this.sends += 1
+    this.readBeforeSync = null
     this.context.sent?.()
   }
 
@@ -257,6 +282,8 @@ export class RoomThread extends RoomThreadSettings {
 
   private async read(link: Link) {
     const before = this.fingerprint()
+    // One that began before the room came on screen may lack what you were missing.
+    const settles = this.readBeforeSync !== null
     try {
       let hasMore = true
       let newReplies = 0
@@ -274,6 +301,7 @@ export class RoomThread extends RoomThreadSettings {
         this.unreadCount += newReplies
         this.announceNewestReply()
       }
+      if (settles) this.placeLineAfterSync()
       // The first load sets the baseline: replies from before this app saw the room aren't new.
       if (this.visible || this.lastViewed === null) this.lastViewed = Date.now()
       if (this.visible) this.unreadCount = 0

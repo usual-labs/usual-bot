@@ -47,6 +47,8 @@ export interface Link extends RPC {
   reconnect(): void
   /** Makes sure the link works now: one that's down tries at once, one that's up is probed. Absent on fakes. */
   check?(): void
+  /** Whether the gateway answers on this link now. Every event it sent before comes first. Absent on fakes. */
+  probe?(): Promise<boolean>
   subscribe(listener: () => void): () => void
   /** Every event the gateway sends on this link. Returns the way to stop listening. */
   onEvent(handler: (event: GatewayEvent) => void): () => void
@@ -110,6 +112,7 @@ export class GatewayLink extends Observable implements Link {
   private attempt = 0
   private openedAt: number | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
+  private probing: Promise<boolean> | null = null
   private stopped = true
   private stopWatching: Array<() => void> = []
   lastClose: { code: number; reason: string } | null = null
@@ -279,12 +282,19 @@ export class GatewayLink extends Observable implements Link {
    * The socket may have gone with the old network, and would take the heartbeat's 15 s to say so:
    * a ping that hears nothing in 4 s reconnects now.
    */
-  async probe() {
-    if (!this.isOnline) return
+  probe(): Promise<boolean> {
+    this.probing ??= this.ping().finally(() => (this.probing = null))
+    return this.probing
+  }
+
+  private async ping(): Promise<boolean> {
+    if (!this.isOnline) return false
     try {
       await this.client.request('gateway.ping', {}, probeTimeoutMs)
+      return true
     } catch {
       if (this.isOnline) this.reconnect()
+      return false
     }
   }
 

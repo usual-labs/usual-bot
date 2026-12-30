@@ -45,10 +45,16 @@ export const Row = memo(
             <TalkRow row={row} />
           </Dated>
         )
+      case 'new':
+        return (
+          <Dated row={row}>
+            <NewLine />
+          </Dated>
+        )
       case 'unsent':
         return <Unsent {...row} />
       case 'failure':
-        return <Dated row={{ date: row.date, isNew: false }}>{special(row)}</Dated>
+        return <Dated row={row}>{special(row)}</Dated>
       case 'cards':
         return special(row)
       case 'going':
@@ -80,20 +86,25 @@ function TheStatus() {
   return thread && <StatusRow gateway={gateway} contact={contact} thread={thread} />
 }
 
-/** The date a stretch of messages starts with, and the line over the first you hadn't read. */
-function Dated({ row, joins = false, children }: { row: { date: string | undefined; isNew: boolean }; joins?: boolean; children: ReactNode }) {
+/** The date a stretch of messages starts with. */
+function Dated({ row, joins = false, children }: { row: { date: string | undefined }; joins?: boolean; children: ReactNode }) {
   const theme = useTheme()
   return (
     <View style={[styles.row, joins && styles.joined]}>
       {row.date !== undefined && <Text style={[styles.date, { color: theme.secondary }]}>{row.date}</Text>}
-      {row.isNew && (
-        <View style={styles.new} accessible accessibilityRole="header" accessibilityLabel="New messages">
-          <View style={[styles.rule, { backgroundColor: theme.newLine }]} />
-          <Text style={{ color: theme.newLine, fontSize: 12, fontWeight: '700' }}>NEW</Text>
-          <View style={[styles.rule, { backgroundColor: theme.newLine }]} />
-        </View>
-      )}
       {children}
+    </View>
+  )
+}
+
+/** Over the first message you hadn't read. */
+function NewLine() {
+  const theme = useTheme()
+  return (
+    <View style={styles.new} accessible accessibilityRole="header" accessibilityLabel="New messages">
+      <View style={[styles.rule, { backgroundColor: theme.newLine }]} />
+      <Text style={{ color: theme.newLine, fontSize: 12, fontWeight: '700' }}>NEW</Text>
+      <View style={[styles.rule, { backgroundColor: theme.newLine }]} />
     </View>
   )
 }

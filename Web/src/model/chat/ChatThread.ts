@@ -250,14 +250,13 @@ export class ChatThread extends Observable {
   heldByYou = 0
   /** When `/restart` last said replies were running (ms), so the next one goes ahead. */
   restartArmedAt: number | null = null
-  /** The load that settles an opening places the NEW line, and counts in `lineLoads` (`placeLineAfterLoad`). iPhone sets it for every chat: the Mac opens at the end of what it has. */
-  static placesLineAfterLoad = false
-  placesLineAfterLoad = ChatThread.placesLineAfterLoad
-  /** Loads that left the chat on screen with a NEW line. iPhone opens at the line after each. */
+  /** How often what you were missing left the chat on screen with a NEW line: it opens at the line after each, unless you've gone up. */
   lineLoads = 0
 
   /** @internal The read time the chat had as it came on screen, kept for the load that settles its opening; infinite with none, so nothing in that load is newer. */
   readBeforeLoad: number | null = null
+  /** @internal That time came from another device since, so replayed events can't be compared with it. */
+  readElsewhere = false
   /** @internal Where the NEW line goes. */
   readonly newLines = new NewLineKeeper()
   /** @internal */ readable: { items: ThreadState['items']; list: ReadableItem[] } | null = null

@@ -209,12 +209,11 @@ describe('a chat that comes on screen before its replies loaded', () => {
     ]
   })
 
-  async function waiting(places = true) {
+  async function waiting() {
     const gateway = new ScriptedGateway()
     gateways.push(gateway)
     await gateway.connect(readyFrame)
     const { thread } = chatOn(gateway, 'scribe', {}, saved)
-    thread.placesLineAfterLoad = places
     const load = async (newer: number) => {
       const asked = gateway.sent.length
       thread.open('local-chat')
@@ -240,7 +239,7 @@ describe('a chat that comes on screen before its replies loaded', () => {
     expect(thread.unreadCount).toBe(0)
   })
 
-  it('gets none after you sent something, left, or where the app doesn’t place one', async () => {
+  it('gets none after you sent something, or left', async () => {
     const sent = await waiting()
     sent.thread.isVisible = true
     sent.thread.send('Anything new?')
@@ -252,12 +251,6 @@ describe('a chat that comes on screen before its replies loaded', () => {
     left.thread.isVisible = false
     await left.load(2)
     expect(left.thread.lineLoads).toBe(0)
-
-    const page = await waiting(false)
-    page.thread.isVisible = true
-    await page.load(2)
-    expect(page.thread.newLine).toBeNull()
-    expect(page.thread.lineLoads).toBe(0)
   })
 
   it('goes above what came after a read elsewhere', async () => {
@@ -266,6 +259,29 @@ describe('a chat that comes on screen before its replies loaded', () => {
     thread.adoptRead(1_250_000)
     await load(2)
     expect(text(thread)).toBe('New 2')
+  })
+
+  it('gets its line when it looked attached, on a link that was dead', async () => {
+    const { thread, load } = await waiting()
+    await load(0)
+    thread.lastViewed = 1_000_000
+    thread.isVisible = true
+    expect(thread.newLine).toBeNull()
+    thread.detach()
+    await load(2)
+    expect(text(thread)).toBe('New 1')
+    expect(thread.lineLoads).toBe(1)
+  })
+
+  it('keeps the line it had when more comes with the next load', async () => {
+    const { thread, load } = await waiting()
+    await load(1)
+    expect(thread.unreadCount).toBe(1)
+    thread.isVisible = true
+    thread.detach()
+    await load(2)
+    expect(text(thread)).toBe('New 1')
+    expect(thread.lineLoads).toBe(0)
   })
 
   it('places nothing from a later load', async () => {

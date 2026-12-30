@@ -266,6 +266,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                 <Transcript
                   items={items}
                   load={load}
+                  lineLoads={thread.lineLoads}
                   rows={(start, until) => [
                     ...transcriptRows(items, cardsAt, start, exchanges, keptFailures, until),
                     ...(outbox.length > 0 && until === null ? [{ kind: 'outbox', id: -3 } as const] : []),

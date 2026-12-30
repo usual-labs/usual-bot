@@ -12,11 +12,12 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 
 const messages = (count: number): TranscriptItem[] => Array.from({ length: count }, (_, id) => ({ id, content: { kind: 'assistant', text: `Message ${id}.` }, rowId: null, reactions: [], date: null }))
 
-function page(items: TranscriptItem[], over: { newLine?: number | null; target?: number | null; sent?: number; onJumped?: () => void; earlier?: EarlierMessages } = {}) {
+function page(items: TranscriptItem[], over: { newLine?: number | null; lineLoads?: number; target?: number | null; sent?: number; onJumped?: () => void; earlier?: EarlierMessages } = {}) {
   return (
     <Transcript
       items={items}
       load={1}
+      lineLoads={over.lineLoads}
       rows={(start, until) => transcriptRows(items, items.length, start, [], new Set(), until)}
       renderRow={(row) => (row.kind === 'item' ? <p data-testid="message">{row.id}</p> : <p>{row.kind}</p>)}
       datedItems={items}
@@ -129,6 +130,23 @@ describe('what’s built of a conversation', () => {
     await show(page(messages(200), { newLine: 150 }))
     expect(built()[0]).toBeLessThanOrEqual(150)
     expect(document.querySelector('[data-new-line]')?.closest('[data-row-id]')?.getAttribute('data-row-id')).toBe('150')
+  })
+
+  it('goes to the first new message of what it was missing, unless you’ve gone up', async () => {
+    const log = () => document.querySelector<HTMLElement>('[role="log"]')!
+    // Nothing has a place in jsdom: the line reads as at the top.
+    await show(page(messages(100)))
+    const end = log().scrollTop
+    expect(end).toBeGreaterThan(0)
+    await show(page(messages(102), { newLine: 100, lineLoads: 1 }))
+    expect(log().scrollTop).toBeLessThan(end)
+
+    await act(async () => {
+      log().scrollTop = 200
+      log().dispatchEvent(new Event('scroll'))
+    })
+    await show(page(messages(104), { newLine: 102, lineLoads: 2 }))
+    expect(log().scrollTop).toBe(200)
   })
 
   it('is the messages around a jump far up, and the newest again once you send', async () => {

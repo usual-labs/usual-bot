@@ -41,10 +41,12 @@ export interface ChatProps {
   item: number | undefined
   link: MessageRef | undefined
   taken: () => void
+  /** Changes when it's opened again while it's on screen. */
+  asked: number | undefined
   /** What the buttons at the top need of the chat. */
 }
 
-export function BotChat({ gateway, contact, thread, item, link, taken }: ChatProps & { thread: ChatThread }) {
+export function BotChat({ gateway, contact, thread, item, link, taken, asked }: ChatProps & { thread: ChatThread }) {
   useModel(goingOut)
   const { id, name } = contact
   const { all: items, items: recent, failure, replyTimes, isRunning } = thread.state
@@ -120,7 +122,7 @@ export function BotChat({ gateway, contact, thread, item, link, taken }: ChatPro
           <Bots.Provider value={gateway.contacts}>
             <WaitingAsks.Provider value={asks}>
               <TheBot.Provider value={contact}>
-                <Frame chat={id} load={load} lineLoads={thread.lineLoads} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} onStart={thread.hasEarlier && !thread.earlierFailed ? loadEarlier : undefined} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} floating={statusPlace === 'capsule' ? capsule : undefined} bottom={(sent) => <ChatBox onSent={sent} showsGoal={showsGoal} />} />
+                <Frame chat={id} load={load} lineLoads={thread.lineLoads} asked={asked} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} onStart={thread.hasEarlier && !thread.earlierFailed ? loadEarlier : undefined} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} floating={statusPlace === 'capsule' ? capsule : undefined} bottom={(sent) => <ChatBox onSent={sent} showsGoal={showsGoal} />} />
               </TheBot.Provider>
             </WaitingAsks.Provider>
           </Bots.Provider>

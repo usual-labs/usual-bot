@@ -7,7 +7,6 @@ import type { AppInfo } from '@shared/api'
 import { createDemoApp } from '@/demo'
 import { GatewayLink } from '@/gateway/link'
 import { AppModel } from '@/model/AppModel'
-import { ChatThread } from '@/model/chat/ChatThread'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { keepPlugin } from '@/model/checkup/keepPlugin'
 import { offlineCache } from '@/model/offline/OfflineCache'
@@ -22,9 +21,6 @@ import { api, build, session, socketURL } from './phone/api'
 import { GatewaySocket } from './phone/GatewaySocket'
 import { push } from './push/push'
 import { followSignIns } from './start/afterSignIn'
-
-// Often opened by a notification, before what it's about is here.
-ChatThread.placesLineAfterLoad = true
 
 async function startApp(): Promise<AppModel> {
   const ms = stopwatch()

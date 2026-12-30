@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentAlert } from '@/model/chat/cachedThread'
+import { newLineItem } from '@/model/chat/readState'
 import { parseRoomSummary } from '@/model/rooms/room'
 import { createRoomOn } from '@/model/rooms/roomEditing'
 import { roomSettings } from '@/model/rooms/roomSettings'
@@ -402,6 +403,20 @@ describe('alerts about a room', () => {
     expect(heard.alerts[0].kind).toBe('needsYou')
     await sync(room, gateway, quiet)
     expect(heard.withdrawn).toEqual(['t1'])
+  })
+
+  it('opened before it’s read, goes to the first reply you were missing', async () => {
+    const { room, gateway } = await open()
+    room.lastViewed = Date.now() - 60_000
+    room.isVisible = true
+    await sync(room, gateway, quiet, [reply(1, 90), reply(2, 30), reply(3, 20)])
+    room.opened()
+    const line = newLineItem(room.newLine!, room.state.items.map(({ id, content, date }) => ({ id, kind: content.kind, date })))
+    expect(line).toBe(room.state.items[1].id)
+    expect(room.lineLoads).toBe(1)
+    // What comes while you're there isn't.
+    await sync(room, gateway, quiet, [reply(4, -5)])
+    expect(room.lineLoads).toBe(1)
   })
 
   it('doesn’t alert about a room on screen', async () => {

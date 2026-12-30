@@ -19,6 +19,8 @@ export interface ThreadContext {
   profile(): string
   /** You've just seen this chat's replies so far, so the gateway can hear of it (`ReadSync.markRead`). */
   wasRead(): void
+  /** The app just came back on screen: a reply that ends now ended while you were away (`comeBack.ts`). */
+  isCatchingUp?(): boolean
   /** An open finished, either way, so another chat can start opening. */
   openEnded(): void
   /** Takes the events for a session that came before this chat attached to it. */

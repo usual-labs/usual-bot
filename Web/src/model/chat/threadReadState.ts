@@ -4,12 +4,12 @@
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import type { ChatThread } from '@/model/chat/ChatThread'
-import { findReturnPoint, isReturnPointLine, type NewLine, newsKinds, type ReadableItem, returnPointFor } from '@/model/chat/readState'
+import { findReturnPoint, isReturnPointLine, newestDate, type NewLine, newsKinds, type ReadableItem, returnPointFor } from '@/model/chat/readState'
 import { itemText } from '@/model/chat/transcriptItem'
 import { watch } from '@/model/watch/watch'
 
 /** The kinds of load that can settle a chat's opening (`placeLineAfterLoad`), as diagnostics name them. */
-export type OpeningLoad = 'attach' | 'catch_up' | 'reload'
+export type OpeningLoad = 'attach' | 'catch_up' | 'reload' | 'resume'
 
 /** Kinds that count as unread news in a Bot's chat. */
 const isNews = (item: ReadableItem) => newsKinds.has(item.kind)
@@ -64,12 +64,30 @@ export class ThreadReadState {
     }
     if (!was) {
       this.newLines.cameOnScreen(this.unreadCount, this.lastViewed)
-      // Attached, no load is coming (`open` refuses).
-      this.readBeforeLoad = this.isAttached ? null : (this.lastViewed ?? Number.POSITIVE_INFINITY)
+      this.readBeforeLoad = this.readSoFar()
+      this.readElsewhere = false
       watch('chat.shown', { attached: this.isAttached, unread: this.unreadCount, line: this.newLines.placed, running: this.state.isRunning })
     }
     this.markViewed()
     this.comeBackInDemo()
+  }
+
+  /**
+   * What counts as read by the load that settles the opening. Attached, one still comes when the
+   * link turns out to be dead (`comeBack.ts`), and only what isn't here yet can be new in it: with a
+   * line placed already, nothing moves it.
+   */
+  readSoFar(this: ChatThread): number | null {
+    if (this.lastViewed === null) return Number.POSITIVE_INFINITY
+    if (!this.isAttached) return this.lastViewed
+    return this.newLines.placed ? null : Math.max(this.lastViewed, newestDate(this.readableItems()))
+  }
+
+  /** The app is on screen again with this chat in it: it goes to the first of what came meanwhile. */
+  cameBack(this: ChatThread) {
+    if (!this.newLines.placed) return
+    this.lineLoads += 1
+    this.changed()
   }
 
   /**
@@ -140,11 +158,11 @@ export class ThreadReadState {
    * marked them read, and the NEW line goes above the first: shown from a copy that lacked them (a
    * notification tapped, a cold start), the chat had no line and opened at the end. Only you end the
    * opening sooner: a reply you watched arrive, a message you sent, or leaving the chat (`dropOpening`).
-   * `lineLoads` counts the loads that leave a line, which iPhone opens at (`placesLineAfterLoad`).
+   * `lineLoads` counts the loads that leave a line, which the chat then opens at.
    */
   placeLineAfterLoad(this: ChatThread, load: OpeningLoad) {
     const since = this.readBeforeLoad
-    if (!this.placesLineAfterLoad || since === null || !this.isVisible) return
+    if (since === null || !this.isVisible) return
     this.readBeforeLoad = null
     if (isReturnPointLine(this.newLine)) return
     const news = this.readableItems().filter((item) => isNews(item) && (item.date ?? 0) > since).length
@@ -160,8 +178,8 @@ export class ThreadReadState {
    */
   opensOnReplayedDates(this: ChatThread, missed: GatewayEvent[]): boolean {
     const since = this.readBeforeLoad
-    if (!this.placesLineAfterLoad || !this.isVisible || missed.length === 0 || since === null || since === Number.POSITIVE_INFINITY) return false
-    if (this.detachedAt === null || since <= this.detachedAt || isReturnPointLine(this.newLine)) return false
+    if (!this.isVisible || missed.length === 0 || since === null || since === Number.POSITIVE_INFINITY) return false
+    if (this.detachedAt === null || (since <= this.detachedAt && !this.readElsewhere) || isReturnPointLine(this.newLine)) return false
     return this.readableItems().some((item) => isNews(item) && (item.date ?? 0) > since)
   }
 
@@ -183,7 +201,10 @@ export class ThreadReadState {
       this.returnPoint = null
     }
     // Read there before the load lands: no line above what was read.
-    if (this.readBeforeLoad !== null && date > this.readBeforeLoad) this.readBeforeLoad = date
+    if (this.readBeforeLoad !== null && date > this.readBeforeLoad) {
+      this.readBeforeLoad = date
+      this.readElsewhere = true
+    }
     if (date > (this.lastViewed ?? 0)) {
       this.lastViewed = date
       const newer = this.readableItems().filter((item) => isNews(item) && (item.date ?? 0) > date)
