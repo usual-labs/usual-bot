@@ -162,10 +162,12 @@ Confirm a call against a real gateway before building on it.
 - **A Bot's reaction paints live from `message.reaction`** (which Hermes version added it is
   unverified: it's in `main`'s contract past 0.23.6; the Bot reacts with `react_to_message`, which
   the official app's Appearance switch turns on). The event carries the row's whole list, so it
-  replaces what the message shows. A message sent since the chat opened has no row, and the Bot can
-  aim at an earlier message (`messages_back`) or at a row Hermes stored as a user's (a card, a
-  routine's result). So a message without a row takes the event's only when it's the newest of its
-  role, counting those rows, and the only one without a row; anything else waits for the next load.
+  replaces what the message shows. A message sent since the chat opened has no row until its turn
+  ends: `message.complete`'s `persisted_turn` names the rows of your messages in it, paired by place,
+  never by words. Until then the Bot can aim at an earlier message (`messages_back`) or at a row
+  Hermes stored as a user's (a card, a routine's result), so a message without a row takes the event's
+  only when it's the newest of its role, counting those rows, and the only one below the last row
+  shown. Anything else waits for the turn's end, or the next load.
   A wrong row would aim Edit's cut and later reactions at another message. The official app guesses
   the newest without a row instead. Your own reaction by `newest_role` follows the same newest rule,
   so React isn't offered on a message a card came after. A reaction never notifies and never counts

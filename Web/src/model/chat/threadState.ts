@@ -10,7 +10,7 @@ import { parseBotAsk, readBotAskResult, botAskToolName } from '@/model/chat/botT
 import { readCommand } from '@/model/chat/botCommand'
 import { gatewayTurnContent, hiddenKind } from '@/model/chat/gatewayTurn'
 import { isFallback, LiveActivity } from '@/model/chat/liveActivity'
-import { withLiveReaction, withRowReaction } from '@/model/chat/liveReaction'
+import { withLiveReaction, withRowReaction, withStoredRows } from '@/model/chat/liveReaction'
 import { pluginCardFromEvent } from '@/model/chat/pluginCard'
 import { joinedReply, lastStretch, takesCompletion } from '@/model/chat/replyRepair'
 import { finishedReplyTime, keptReplyTimes, type ReplyClock, type ReplyTime, timedEvent } from '@/model/chat/replyTime'
@@ -76,6 +76,8 @@ export class ThreadState {
   private turnStart = 0
   /** Notices Hermes can replace or take back, by its key. */
   private keyedNotices = new Map<string, number>()
+  /** The Bot's reactions to a message that couldn't be told yet, until the turn's end says its row. */
+  private waitingReactions: readonly unknown[] = []
   /** Why the last turn ended without a whole reply, while nothing has followed it. Not cached: its actions mean something only on the live chat. */
   failure: TurnFailure | null = null
   /** The running turn's time so far. Not cached: a reload can't follow it. */
@@ -385,6 +387,7 @@ export class ThreadState {
         const began = this.turnStart
         this.complete(payload)
         this.finishReplyTime(began, now)
+        this.storeRows(began, payload)
         break
       }
       case 'error': {
@@ -410,6 +413,7 @@ export class ThreadState {
         const items = earlier ? null : withLiveReaction(this.items, payload)
         if (earlier) this.earlier = earlier
         if (items) this.items = items
+        if (!earlier && !items) this.waitingReactions = [...this.waitingReactions, payload]
         break
       }
       default: {
@@ -513,6 +517,13 @@ export class ThreadState {
     this.replyClock = null
     const reply = this.items.slice(Math.min(start, this.items.length)).findLast((item) => item.content.kind === 'assistant')
     if (time && reply) this.replyTimes = { ...this.replyTimes, [reply.id]: time }
+  }
+
+  /** The turn that began at item `start` ended: your messages take their rows, and reactions that waited for one show. */
+  private storeRows(start: number, payload: unknown) {
+    this.items = withStoredRows(this.items, start, payload) ?? this.items
+    for (const reaction of this.waitingReactions) this.items = withRowReaction(this.items, reaction) ?? this.items
+    this.waitingReactions = []
   }
 
   private get turnItems(): readonly TranscriptItem[] {

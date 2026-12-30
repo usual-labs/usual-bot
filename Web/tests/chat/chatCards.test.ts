@@ -222,6 +222,61 @@ describe('the Bot’s live reactions', () => {
     expect(two.items.slice(-2).every((item) => item.rowId === null)).toBe(true)
   })
 
+  const ended = (rows: number[], prompt = rows[0], text = 'Done.') =>
+    event('message.complete', { text, status: 'complete', persisted_turn: { row_ids: rows, complete: false, user_row_id: prompt, user_row_ids: rows } })
+  const yours = (state: ThreadState) => state.items.filter((item) => item.content.kind === 'user').map((item) => [item.rowId, item.reactions.map((each) => each.emoji).join('')])
+
+  it('land on the second message sent here, and on an earlier one', () => {
+    const state = ThreadState.fromHistory([message('assistant', 'Hi', { rowId: 7 })], false)
+    state.sendLocally('I had some rental in December')
+    state.apply(ended([8]))
+    state.sendLocally('Thanks')
+    state.apply(reaction(11, '👍'))
+    state.apply(reaction(8, '😂'))
+    // It reacted instead of replying.
+    state.apply(ended([11], 11, 'NO_REPLY'))
+    expect(yours(state)).toEqual([[8, '😂'], [11, '👍']])
+  })
+
+  it('wait for the turn’s end when you wrote more while it ran', () => {
+    const state = ThreadState.fromHistory([message('assistant', 'Hi', { rowId: 7 })], false)
+    state.sendLocally('A')
+    state.steerLocally('B')
+    state.apply(reaction(9, '👍'))
+    expect(yours(state)).toEqual([[null, ''], [null, '']])
+    state.apply(ended([8, 9]))
+    expect(yours(state)).toEqual([[8, ''], [9, '👍']])
+  })
+
+  it('aren’t held back by a command that never gets a row', () => {
+    const state = ThreadState.fromHistory([message('assistant', 'Hi', { rowId: 7 })], false)
+    state.showCommand('/usage')
+    state.sendLocally('A')
+    state.apply(ended([8]))
+    state.sendLocally('B')
+    state.apply(reaction(10, '👍'))
+    expect(yours(state)).toEqual([[null, ''], [8, ''], [10, '👍']])
+  })
+
+  it('leave your message alone when the row is another’s', () => {
+    // An older message than any shown here.
+    const old = ThreadState.fromHistory([message('assistant', 'Hi', { rowId: 7 })], false)
+    old.sendLocally('A')
+    old.apply(reaction(3, '👍'))
+    expect(yours(old)).toEqual([[null, '']])
+    // A widget's hidden prompt began this turn, right after a message that failed.
+    old.apply(event('message.complete', { text: 'No key.', status: 'error' }))
+    old.beginTurn()
+    old.apply(event('message.complete', { text: 'Done.', status: 'complete', persisted_turn: { row_ids: [9, 10], complete: false, user_row_id: 9 } }))
+    expect(yours(old)).toEqual([[null, '']])
+    // Your answer to its question shows as yours, and Hermes has no row for it.
+    const asked = ThreadState.fromHistory([], false)
+    asked.sendLocally('A')
+    asked.steerLocally('Blue')
+    asked.apply(ended([1]))
+    expect(yours(asked)).toEqual([[1, ''], [null, '']])
+  })
+
   it('aren’t put on your message when a card came after it', () => {
     const state = ThreadState.fromHistory([message('assistant', 'Hi', { rowId: 7 })], false)
     state.sendLocally('A')
