@@ -17,11 +17,12 @@ const leads: Record<GoalPhase, Lead> = {
   done: { symbol: 'checkmark.circle', tone: 'online' }
 }
 
-export function GoalBar({ thread, goal, phase, name }: { thread: ChatThread; goal: Goal; phase: GoalPhase; name: string }) {
+export function GoalBar({ thread, goal, phase, name, startsOpen }: { thread: ChatThread; goal: Goal; phase: GoalPhase; name: string; startsOpen: boolean }) {
   const theme = useTheme()
   const isOffline = !thread.isAttached
   return (
     <OpeningBar
+      startsOpen={startsOpen}
       lead={leads[phase]}
       title={goalTitle(phase)}
       words={goal.text}

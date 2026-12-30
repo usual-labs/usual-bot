@@ -21,6 +21,7 @@ import { Code, Exchange, Fold, Line, Report, Took, Working } from './Lines'
 import { usePlace } from './place'
 import { Reply } from './Reply'
 import { type Author, type ChatRow, type ItemRow, sameRow } from './rows'
+import { StatusRow } from './Status'
 import { XPosts } from './XPosts'
 
 /** Rows drawn, by kind: while a reply is written none should be. */
@@ -52,6 +53,8 @@ export const Row = memo(
         return special(row)
       case 'going':
         return <GoingRow going={row.going} />
+      case 'status':
+        return <TheStatus />
       case 'sending': {
         const files = row.message.files ?? []
         return (
@@ -71,6 +74,11 @@ export const Row = memo(
   },
   (before, after) => before.special === after.special && sameRow(before.row, after.row)
 )
+
+function TheStatus() {
+  const { gateway, contact, thread } = usePlace()
+  return thread && <StatusRow gateway={gateway} contact={contact} thread={thread} />
+}
 
 /** The date a stretch of messages starts with, and the line over the first you hadn't read. */
 function Dated({ row, joins = false, children }: { row: { date: string | undefined; isNew: boolean }; joins?: boolean; children: ReactNode }) {

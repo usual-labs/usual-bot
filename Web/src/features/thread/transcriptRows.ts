@@ -16,6 +16,8 @@ export type Row =
   | { kind: 'cards'; id: -2 }
   /** What you wrote while the chat couldn't reach the gateway (`OutboxBubbles`): last, as it goes last. */
   | { kind: 'outbox'; id: -3 }
+  /** What the Bot is doing, after everything else, when Settings › Labs has it there. */
+  | { kind: 'status'; id: -4 }
 
 /** The items a row covers, `[start, end)`; `null` for live and cards. */
 function rangeOf(row: Row): [number, number] | null {

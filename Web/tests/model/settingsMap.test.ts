@@ -7,7 +7,7 @@ describe('the pages', () => {
     expect(new Set(settingsPageIds).size).toBe(settingsPageIds.length)
     expect(settingsPageOf('connection')).toBe('gateway')
     expect(settingsPageOf('plugins')).toBe('apps')
-    expect(settingsPageOf('labs')).toBeNull()
+    expect(settingsPageOf('models')).toBeNull()
     expect(settingsPageOf(null)).toBeNull()
   })
 

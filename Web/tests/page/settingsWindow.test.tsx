@@ -13,7 +13,7 @@ describe('the Settings window', () => {
   it('lists the pages by who a change reaches, and lands an old address where its settings went', async () => {
     const page = await openPage('/settings/plugins')
     await page.settle(10)
-    expect(tabs()).toEqual(['General', 'Notifications', 'Voice', 'Privacy & Security', 'Gateway', 'Usage', 'Connect Apps', 'Help & About'])
+    expect(tabs()).toEqual(['General', 'Notifications', 'Voice', 'Privacy & Security', 'Labs', 'Gateway', 'Usage', 'Connect Apps', 'Help & About'])
     expect(document.querySelector('[role=tab][data-state=active]')?.textContent).toBe('Connect Apps')
     expect(sections()).toEqual(expect.arrayContaining(['Plugins', 'Watching a Bot’s browser']))
   })

@@ -66,6 +66,8 @@ export type ChatRow =
   | { kind: 'failure'; key: string; failure: TurnFailure; date: string | undefined }
   /** Shared from another app, and not with the gateway yet. */
   | { kind: 'going'; key: string; going: Going }
+  /** What the Bot is doing, after everything else, when Settings › Labs has it there. */
+  | { kind: 'status'; key: 'status' }
   /** Rooms: yours, until the room has it. */
   | { kind: 'sending'; key: string; message: PendingRoomMessage }
   /** Rooms: a member at work, or `null` for "someone". */
@@ -130,14 +132,15 @@ export function chatSaid({ items, load, newLine, cardsAt, failure, times, isRunn
 
 const none: readonly RoomFile[] = []
 
-/** A Bot's chat with yours that wait after it. That it's working is under its name, not here. The cards are among what's said. */
-export function chatRows(thread: ChatThread, said: readonly ChatRow[], going: readonly Going[] = []): ChatRow[] {
+/** A Bot's chat with yours that wait after it. That it's working is under its name, unless `hasStatus`. The cards are among what's said. */
+export function chatRows(thread: ChatThread, said: readonly ChatRow[], going: readonly Going[] = [], hasStatus = false): ChatRow[] {
   const rows: ChatRow[] = said.filter((row) => row.kind !== 'cards' || thread.needsYou)
   for (const message of thread.outbox) {
     const status = thread.outboxStatus(message)
     rows.push({ kind: 'unsent', key: message.id, message, failed: status?.kind === 'notSent', words: outboxWords(status) })
   }
-  return [...rows, ...going.map(goingRow)]
+  const all = [...rows, ...going.map(goingRow)]
+  return hasStatus && all.length > 0 ? [...all, { kind: 'status', key: 'status' }] : all
 }
 
 const goingRow = (going: Going): ChatRow => ({ kind: 'going', key: going.id, going })

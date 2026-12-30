@@ -23,19 +23,19 @@ import { ComputerReadiness } from './bars/ComputerAsk'
 import { Box } from './Box'
 import { draftText, editText } from './boxText'
 
-export function ChatBox({ onSent }: { onSent: (closesKeyboard: boolean) => void }) {
+export function ChatBox({ onSent, showsGoal }: { onSent: (closesKeyboard: boolean) => void; showsGoal: boolean }) {
   const { gateway, contact, thread } = usePlace()
   // It waits for the chat to load: what's sent goes after what's there.
   if (!thread || thread.phase !== 'ready') return null
-  return <Ready gateway={gateway} contact={contact} thread={thread} onSent={onSent} />
+  return <Ready gateway={gateway} contact={contact} thread={thread} onSent={onSent} showsGoal={showsGoal} />
 }
 
-function Ready({ gateway, contact, thread, onSent }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; onSent: (closesKeyboard: boolean) => void }) {
+function Ready({ gateway, contact, thread, onSent, showsGoal }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; showsGoal: boolean; onSent: (closesKeyboard: boolean) => void }) {
   const { id, name } = contact
   const composer = useComposerState(gateway.id, id)
   const draft = useModel(gateway.drafts.entry(id))
   const files = useModel(attached).of(id)
-  const bars = useChatBars(gateway, contact, thread)
+  const bars = useChatBars(gateway, contact, thread, showsGoal)
   const { current } = useModel(calls)
   const call = calls.isWith(gateway.id, id) ? current : null
   const isEditing = composer.editing !== null

@@ -26,6 +26,7 @@ import { useScrollWatch } from '../watch/useScrollWatch'
 import { AfterSend } from './afterSend'
 import { type Marks, usePlace } from './place'
 import { type ChatRow, holds } from './rows'
+import { capsuleHeight } from './Status'
 import { Details, TimesPull } from './Swipes'
 import { sentTap, useReplyTaps } from './taps'
 
@@ -72,9 +73,11 @@ export interface FrameProps {
   top?: ReactNode
   /** The message box and what sits over it. `sent` is for when something of yours went: the end comes back. */
   bottom: (sent: (closesKeyboard: boolean) => void) => ReactNode
+  /** Over the message box, as tall as `capsuleHeight`, moving nothing. `showCards` goes to what waits on you. */
+  floating?: (showCards: () => void) => ReactNode
 }
 
-export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, header, onStart, top, bottom }: FrameProps) {
+export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, replies, isRunning, showDetails, target, onJumped, marks, header, onStart, top, bottom, floating }: FrameProps) {
   const drawMs = stopwatch()
   const theme = useTheme()
   const { finder } = usePlace()
@@ -158,8 +161,14 @@ export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, re
     expectMove('end')
     void list.current?.scrollToEnd({ animated: !isCalm })
   }
+  const showCards = () => {
+    const index = latest.current.findIndex((row) => row.kind === 'cards')
+    if (index < 0) return
+    expectMove()
+    void list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: !isCalm })
+  }
   // Shared from another app while this chat was open further up, or at the first message you hadn't read.
-  const last = rows.at(-1)
+  const last = rows.findLast((row) => row.kind !== 'status')
   const shared = last?.kind === 'going' ? last.key : null
   useEffect(() => {
     if (shared === null) return
@@ -191,7 +200,7 @@ export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, re
             key={made}
             ref={list}
             style={styles.screen}
-            contentContainerStyle={{ paddingTop: bar + 8, paddingBottom: fade, paddingHorizontal: 16 }}
+            contentContainerStyle={{ paddingTop: bar + 8, paddingBottom: floating ? Math.max(fade, capsuleHeight + 4) : fade, paddingHorizontal: 16 }}
             contentInsetAdjustmentBehavior="never"
             scrollIndicatorInsets={{ top: bar - insets.top, bottom: 0 }}
             contentInsetEndAdjustment={contentInsetEndAdjustment}
@@ -245,6 +254,12 @@ export function Frame({ chat, load, lineLoads = 0, rows, renderRow, received, re
                   <Symbol name="arrow.down" size={18} color={theme.ink} />
                 </Pressable>
               )
+            )}
+            {/* As tall with nothing to say, so the button above it stays put. */}
+            {floating && (
+              <View pointerEvents="box-none" style={{ height: capsuleHeight, zIndex: 1 }}>
+                {floating(showCards)}
+              </View>
             )}
             <View ref={box} onLayout={onComposerLayout} style={{ paddingTop: 8, paddingBottom: under }}>
               <View pointerEvents="none" style={[styles.fade, { backgroundImage: `linear-gradient(${theme.pane}00, ${theme.pane})` }]} />
