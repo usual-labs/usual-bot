@@ -23,7 +23,7 @@ import { findUnreadJump, unreadFilterShows, unreadJumpSpeech, unreadOnly, useUnr
 import { Button } from '../Controls'
 import { UnreadBadge } from '../kit/Avatar'
 import { sayProblem } from '../kit/dialogs'
-import { Menu } from '../kit/Menu'
+import { heldForMenu, Menu } from '../kit/Menu'
 import { useTapAway } from '../kit/tapAway'
 import { openChat } from '../navigation'
 import { openSettings } from '../settings/Settings'
@@ -177,7 +177,7 @@ function Chats({ gateway, query }: { gateway: GatewayModel; query: string }) {
 function Heading({ gateway, block, title, isFolded, toggle }: { gateway: GatewayModel; block: SidebarBlock; title: string; isFolded: boolean; toggle: () => void }) {
   const theme = useTheme()
   const row = (
-    <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={`${title}, ${sectionSpeech(block, isFolded)}`} accessibilityState={{ expanded: !isFolded }} style={[styles.heading, { backgroundColor: theme.pane }]}>
+    <Pressable {...(block.section && heldForMenu)} onPress={toggle} accessibilityRole="button" accessibilityLabel={`${title}, ${sectionSpeech(block, isFolded)}`} accessibilityState={{ expanded: !isFolded }} style={[styles.heading, { backgroundColor: theme.pane }]}>
       <Text style={{ color: theme.secondary, fontSize: 17 }} numberOfLines={1}>
         {title}
       </Text>
