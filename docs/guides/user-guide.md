@@ -1654,6 +1654,8 @@ same groups. Preferences stay on this device.
   of the chat**, as usual, where its next message goes; **Under its name**, at the top; or **Above the message
   box**, in a capsule with **Stop** or **Show**, which also holds a goal while it's going (click or tap its
   words for the goal's own bar). Rooms stay as they are.
+  **Reply bubbles** is on unless you turn it off, on each device. Without them a Bot's words run across the chat,
+  in rooms and a routine's past runs too.
   **Bot’s screen in its chat** puts a picture of the Bot's [computer](#a-bots-computer) or
   [browser](#a-bots-browser) at the end of its chat while it uses it, new every 2 seconds; click or tap it for
   the live view. The browser's last page stays after the reply, until your next message or **Hide**. When the Bot needs you at its computer, the same card says **Action needed**, with **I’m

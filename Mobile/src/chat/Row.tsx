@@ -15,7 +15,7 @@ import { icon } from '../kit/symbols'
 import { RoomFiles } from '../rooms/RoomFiles'
 import { Symbol } from '../Symbol'
 import { inkOf, useTheme } from '../theme'
-import { IsMember, sideRoom } from './Bubble'
+import { IsMember, useSideRoom } from './Bubble'
 import { Said, Titled, wordsOf, Yours } from './Bubbles'
 import { GoingRow } from './GoingRow'
 import { LiveScreen } from './LiveScreen'
@@ -132,10 +132,10 @@ function Item({ row }: { row: ItemRow }) {
     case 'assistant':
       return (
         <Said item={item} text={content.text} author={actions.agentName} reads>
-          <View style={styles.reply}>
+          <BotSide>
             <Reply text={content.text} item={item.id} said={item.date} spoken={row.spoken} joinsAbove={row.joinsAbove} joinsBelow={row.joinsBelow} />
             <XPosts text={content.text} />
-          </View>
+          </BotSide>
         </Said>
       )
     case 'member':
@@ -159,6 +159,11 @@ function Item({ row }: { row: ItemRow }) {
     default:
       return <Line content={content} />
   }
+}
+
+/** A Bot's message and what comes with it. */
+function BotSide({ children }: { children: ReactNode }) {
+  return <View style={[styles.reply, { paddingRight: useSideRoom() }]}>{children}</View>
 }
 
 function Under({ children }: { children: string }) {
@@ -220,7 +225,7 @@ function Member({ row, text, id }: { row: ItemRow; text: string; id: string }) {
       <Said item={item} text={text} author={name} reads>
         <View style={styles.member}>
           {author && <BotAvatar contact={author.contact} size={30} showsStatus={false} />}
-          <View style={styles.reply}>
+          <BotSide>
             <Text style={{ color: ink, fontSize: 14, fontWeight: '600' }}>{name}</Text>
             {text !== '' && (
               <IsMember.Provider value>
@@ -229,7 +234,7 @@ function Member({ row, text, id }: { row: ItemRow; text: string; id: string }) {
             )}
             {row.files.length > 0 && <RoomFiles files={row.files} />}
             <XPosts text={text} />
-          </View>
+          </BotSide>
         </View>
       </Said>
     </Files.Provider>
@@ -278,7 +283,7 @@ const styles = StyleSheet.create({
   date: { textAlign: 'center', fontSize: 12, fontWeight: '500', paddingTop: 10, paddingBottom: 6 },
   new: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   rule: { flex: 1, height: 1, borderRadius: 1 },
-  reply: { flexShrink: 1, gap: 6, alignItems: 'flex-start', maxWidth: '100%', paddingRight: sideRoom },
+  reply: { flexShrink: 1, gap: 6, alignItems: 'flex-start', maxWidth: '100%' },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   member: { flexDirection: 'row', gap: 8 },
   answers: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 38, marginBottom: 2 },

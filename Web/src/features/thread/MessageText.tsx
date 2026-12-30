@@ -9,7 +9,7 @@
 import 'katex/dist/katex.min.css'
 import { createMathPlugin } from '@streamdown/math'
 import { ExternalLink } from 'lucide-react'
-import { type ComponentProps, Fragment, memo, type ReactNode, useMemo } from 'react'
+import { type ComponentProps, Fragment, memo, type ReactNode, useContext, useMemo } from 'react'
 import { defaultRehypePlugins, Streamdown } from 'streamdown'
 import { CodeBlock } from '@/features/thread/CodeBlock'
 import { DetectedItemsContext, rehypeDetected } from '@/features/thread/detectedMarks'
@@ -25,6 +25,7 @@ import { rehypeAppLinks } from '@/features/thread/appLinkMarks'
 import { OutLink } from '@/features/thread/OutLink'
 import { withMath } from '@/features/thread/mathText'
 import { LookedUpLinks } from '@/features/thread/LinkState'
+import { InBubbles, rehypeBubbles } from '@/features/thread/replyBubbles'
 import { ReplyLink } from '@/features/thread/ReplyLink'
 import { trackedIn } from '@/features/thread/replyLinks'
 import { ReplyTable } from '@/features/thread/ReplyTable'
@@ -123,11 +124,13 @@ const plainPlugins = Object.entries({
 
 /** Markdown alone, as a side answer or a reply's text shows it. */
 export const MessageMarkdown = memo(function MessageMarkdown({ text, className, items = noItems, shading = null }: { text: string; className?: string; items?: readonly DetectedItem[]; shading?: Shading | null }) {
+  const inBubbles = useContext(InBubbles)
   const rehypePlugins = useMemo(() => {
     const steps = items.length > 0 ? [...plainPlugins, [rehypeDetected, { items }] as Step] : plainPlugins
-    // Last: what the other steps mark goes inside a shade whole.
-    return shading ? [...steps, [rehypeShades, shading] as Step] : steps
-  }, [items, shading])
+    // After the others: what they mark goes inside a shade whole.
+    const shaded = shading ? [...steps, [rehypeShades, shading] as Step] : steps
+    return inBubbles ? [...shaded, rehypeBubbles as Step] : shaded
+  }, [items, shading, inBubbles])
   return (
     <DetectedItemsContext.Provider value={items}>
       <Streamdown mode="static" controls={false} plugins={{ math }} rehypePlugins={rehypePlugins} components={components} className={cn('message-markdown message-text text-ink', className)} parseIncompleteMarkdown={false}>

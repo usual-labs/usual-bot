@@ -86,6 +86,7 @@ export const settingsEntries: readonly SettingsEntry[] = [
   entry('privacy', 'App Lock', 'Lock', { words: 'touch id face id password' }),
   entry('privacy', 'Network', 'Built-in Tailscale', { words: 'vpn tailnet', only: 'iphone' }),
   entry('labs', labsWords.section, labsWords.statusPlace, { words: 'show what a bot is doing working typing indicator status running background experiment beta' }),
+  entry('labs', labsWords.section, labsWords.replyBubbles, { words: 'show replies in bubbles message chat look plain text experiment beta' }),
   entry('labs', labsWords.section, labsWords.shadeReplies, { words: 'reply shading highlight important sentences gray grey fade levels shades strength vercel openrouter key', only: 'mac' }),
   entry('labs', labsWords.section, labsWords.xPosts, { words: 'show twitter links preview tweets' }),
   entry('labs', labsWords.section, labsWords.liveScreen, { words: 'show computer browser live picture watch take over experiment beta' }),

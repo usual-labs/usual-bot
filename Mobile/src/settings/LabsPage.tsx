@@ -10,6 +10,7 @@ export function LabsPage() {
     <PageScroll>
       <Group title={labsWords.heading}>
         <Picker label={labsWords.statusPlace} value={labs.statusPlace} options={[...statusPlaces]} onChange={(place) => labs.setStatusPlace(place)} />
+        <Toggle label={labsWords.replyBubbles} isOn={labs.replyBubbles} onChange={(on) => labs.setReplyBubbles(on)} />
         <Toggle label={labsWords.liveScreen} detail={labsWords.liveScreenNote} isOn={labs.liveScreen} onChange={(on) => labs.setLiveScreen(on)} />
         <Toggle label={labsWords.xPosts} detail={labsWords.xPostsNote('iPhone')} isOn={chats.showsXPosts} onChange={(on) => chats.set('showsXPosts', on)} />
       </Group>

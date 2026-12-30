@@ -11,8 +11,8 @@ import { cn } from '@/lib/utils'
 import type { Routine } from '@/model/routines/routine'
 import type { RoutineList } from '@/model/routines/RoutineList'
 import { type RoutineRun, type RunMessage, runStatusWords, runWentWrong } from '@/model/routines/run'
+import { useLabs } from '@/model/settings/labs'
 import { SheetForm } from '@/features/profile/SheetForm'
-import { useShell } from '@/features/shell/ShellContext'
 import { runOutcome, runWhen } from '@/features/routines/routineWords'
 
 /** One past run, read-only: the conversation of a Bot's run, or what a script-only run printed, which the gateway sends only the start of. */
@@ -75,10 +75,10 @@ const markdown =
 
 /**
  * A message of a run as the chat shows it: the routine's prompt in a bubble on the right, the Bot's
- * words in Markdown on the left, in a bubble only on the phone layout, and a tool as a line.
+ * words in Markdown on the left, in a bubble unless those are off in Labs, and a tool as a line.
  */
 function Bubble({ role, text, toolName, agentName }: { role: string; text: string; toolName?: string; agentName?: string }) {
-  const { isPhone } = useShell()
+  const { replyBubbles } = useLabs()
   if (role === 'tool') return <p className="px-1 text-[12px] text-secondary-ink">Used {toolName ?? 'a tool'}</p>
   if (!text.trim()) return null
   const mine = role === 'user'
@@ -87,8 +87,8 @@ function Bubble({ role, text, toolName, agentName }: { role: string; text: strin
       <div
         className={cn(
           'message-text min-w-0 break-words select-text',
-          (mine || isPhone) && 'max-w-[85%] rounded-bubble px-3.5 py-2',
-          mine ? 'bg-user-bubble whitespace-pre-wrap text-user-bubble-ink' : cn('text-ink', isPhone && 'bg-bubble', markdown)
+          (mine || replyBubbles) && 'max-w-[85%] rounded-bubble px-3.5 py-2',
+          mine ? 'bg-user-bubble whitespace-pre-wrap text-user-bubble-ink' : cn('text-ink', replyBubbles && 'bg-bubble', markdown)
         )}
       >
         <span className="sr-only">{mine ? 'The routine’s instructions: ' : `${agentName ?? 'The Bot'}: `}</span>

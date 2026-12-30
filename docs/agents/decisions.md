@@ -910,6 +910,15 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
     - With the row or the capsule, iPhone has no bar for what a Bot left running: **Show** opens the Bot's page, which has
       its Stop. A room's messages, the ⌥Space panel and notifications are as before.
 
+## Reply bubbles (Labs)
+
+- **Replies are in bubbles on both apps, and Labs can turn them off** (the owner's call, 30 December 2026). The Mac had
+  dropped them for plain words across the column (#360) while iPhone kept them. The choice is each device's own.
+- **Off, only what's around the words goes.** On iPhone they keep a bubble's space above and below, or messages in a row
+  would read as one.
+- On the Mac a reply's files sit between its bubbles, on iPhone inside them. The Mac's bubbles share no corner, as each
+  message's bar is between them.
+
 ## Reply shading (Labs)
 
 The owner's idea (December 2026): have a decision model weigh a long reply's sentences, and show what matters

@@ -36,6 +36,7 @@ export const labsWords = {
   /** Over them, in place of the section's name. */
   heading: 'Experiments. They may change or go.',
   statusPlace: 'Bot status',
+  replyBubbles: 'Reply bubbles',
   liveScreen: 'Bot’s screen in its chat',
   liveScreenNote: 'Uses more data.',
   xPosts: 'Posts from X',
@@ -49,6 +50,7 @@ export const labsWords = {
 } as const
 
 const placeKey = 'labs.statusPlace'
+const bubblesKey = 'labs.replyBubbles'
 const screenKey = 'labs.liveScreen'
 const shadesKey = 'labs.shades'
 const servicesKey = 'labs.shades.service'
@@ -59,7 +61,7 @@ export class Labs extends Observable {
   constructor() {
     super()
     // A chat in a window of its own follows too.
-    for (const key of [placeKey, screenKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
+    for (const key of [placeKey, bubblesKey, screenKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
   }
 
   get statusPlace(): StatusPlace {
@@ -75,6 +77,17 @@ export class Labs extends Observable {
   setStatusPlace(place: StatusPlace) {
     if (this.statusPlace === place) return
     local.set(placeKey, place === usualPlace ? null : place)
+    this.changed()
+  }
+
+  /** A Bot's messages are in bubbles, as yours are. On unless it's turned off. */
+  get replyBubbles(): boolean {
+    return local.get(bubblesKey) !== 'off'
+  }
+
+  setReplyBubbles(on: boolean) {
+    if (this.replyBubbles === on) return
+    local.set(bubblesKey, on ? null : 'off')
     this.changed()
   }
 

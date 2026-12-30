@@ -12,7 +12,7 @@ import { gatherPictures } from '@/model/chat/picturePile'
 import type { WidgetDirective } from '@/model/chat/widgetDirective'
 import { FileView } from '../files/FileView'
 import { PicturePile } from '../files/PicturePile'
-import { Bubble, IsMember, sideRoom } from './Bubble'
+import { Bubble, IsMember, useSideRoom } from './Bubble'
 import { Table } from './Table'
 import { Widget } from './Widget'
 import { Text, wordsAndTables } from './Words'
@@ -56,6 +56,7 @@ const widest = 560
 export const Reply = memo(function Reply({ text, item = null, author = null, said = null, spoken, joinsAbove = false, joinsBelow = false }: { text: string; item?: number | null; author?: string | null; said?: number | null; spoken?: Record<string, string>; joinsAbove?: boolean; joinsBelow?: boolean }) {
   const window = useWindowDimensions()
   const isMember = useContext(IsMember)
+  const sideRoom = useSideRoom()
   const segments = useMemo(() => segmentsOf(partsOf(text)), [text])
   const items = detected(text, said)
   const room = Math.min(widest, window.width - listSides - sideRoom - (isMember ? besidePicture : 0))

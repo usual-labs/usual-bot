@@ -14,6 +14,7 @@ import { isVoiceNote, splitVoiceNote } from '@/model/chat/voiceNote'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, profileOf } from '@/model/contact'
 import { detected } from '@/model/chat/detectedText'
+import { useLabs } from '@/model/settings/labs'
 import { cn } from '@/lib/utils'
 import { PluginCardLine } from '@/features/thread/ChatCardLines'
 import { useShell } from '@/features/shell/ShellContext'
@@ -26,6 +27,7 @@ import { useChatFinder } from '@/features/thread/chatFinder'
 import { isOnlyPictures, MessageBody, PlainText } from '@/features/thread/MessageText'
 import { MessageRow } from '@/features/thread/MessageRow'
 import { BotAnswerLine, BotAskLine, BotMessageLine, ResultLine } from '@/features/thread/ReportLines'
+import { InBubbles } from '@/features/thread/replyBubbles'
 import { XPostCards } from '@/features/thread/XPostCard'
 import { AskedContext } from '@/features/thread/shadeMarks'
 import { isToolActivity } from '@/features/thread/transcriptRows'
@@ -57,25 +59,27 @@ export interface ItemViewProps {
   files?: ReactNode
 }
 
-/** A Bot's message. On a wide page its words sit on the pane, the column's width; on a phone it's a bubble as wide as its text, and messages in a row share a corner where they meet. `bare`: only pictures that came together, which need none. */
+/**
+ * A Bot's message: in bubbles as wide as its text, or, with those off in Labs, its words on the pane, the column's width.
+ * On a phone, bubbles in a row share a corner where they meet; on a wide page each message's bar is between them.
+ * `bare`: only pictures that came together, which need none.
+ */
 export function AgentBubble({ joinsAbove = false, joinsBelow = false, found = false, bare = false, children }: { joinsAbove?: boolean; joinsBelow?: boolean; found?: boolean; bare?: boolean; children: ReactNode }) {
   const { isPhone } = useShell()
-  if (!isPhone || bare) {
-    return (
-      <div data-found-bubble={found || undefined} className="w-full min-w-0 rounded-lg text-ink">
+  const { replyBubbles } = useLabs()
+  const inBubbles = replyBubbles && !bare
+  return (
+    <InBubbles.Provider value={inBubbles}>
+      <div
+        // What a jump to this message outlines (`.found-row` in thread.css).
+        data-found-bubble={found || undefined}
+        data-joins-above={(isPhone && joinsAbove) || undefined}
+        data-joins-below={(isPhone && joinsBelow) || undefined}
+        className={cn('min-w-0 text-ink', inBubbles ? 'bot-side self-start max-w-[min(var(--bubble-max),100%)] rounded-bubble' : 'w-full rounded-lg')}
+      >
         {children}
       </div>
-    )
-  }
-  return (
-    <div
-      // What a jump to this message outlines (`.found-row` in thread.css).
-      data-found-bubble={found || undefined}
-      className="bot-side max-w-[min(var(--bubble-max),100%)] min-w-0 bg-bubble px-3.5 py-[9px] text-ink"
-      style={{ borderRadius: `${joinsAbove ? 6 : 18}px 18px 18px ${joinsBelow ? 6 : 18}px` }}
-    >
-      {children}
-    </div>
+    </InBubbles.Provider>
   )
 }
 
