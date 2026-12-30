@@ -1,4 +1,4 @@
-/** Settings › Help & About › Storage: what it counts, what Clear takes, and what it leaves. */
+/** Settings › Storage: the Bots' on the gateway, and on this iPhone what it counts, what Clear takes and what it leaves. */
 import '../src/phone/globals'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { Image } from 'expo-image'
@@ -18,6 +18,26 @@ afterEach(() => {
 })
 const press = async (words: string) => act(async () => fireEvent.press((await screen.findAllByText(words)).at(-1)!))
 
+it('shows what each Bot takes, and what that goes to', async () => {
+  jest.useFakeTimers({ doNotFake: ['queueMicrotask'] })
+  try {
+    await render(<App app={app} />)
+    await act(async () => openSettings(() => {}))
+    await press('Storage')
+    // The Bots are there before Hermes itself is measured.
+    expect((await screen.findAllByText('Measuring…')).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('1.5 GB').length).toBeGreaterThan(0)
+    await act(async () => jest.advanceTimersByTimeAsync(3_000))
+    expect(screen.queryByText('Measuring…')).toBeNull()
+    expect(screen.getByText('3.2 GB')).toBeTruthy()
+    await press('Forge')
+    expect(await screen.findByText('Chats and memory')).toBeTruthy()
+    expect(screen.getByText('820 MB')).toBeTruthy()
+  } finally {
+    jest.useRealTimers()
+  }
+})
+
 it('clears copies the gateway has, and nothing that’s only here', async () => {
   const emptied = jest.fn(async () => true)
   ;(Image as unknown as { clearDiskCache: () => Promise<boolean> }).clearDiskCache = emptied
@@ -30,7 +50,6 @@ it('clears copies the gateway has, and nothing that’s only here', async () => 
 
   await render(<App app={app} />)
   await act(async () => openSettings(() => {}))
-  await press('Help & About')
   await press('Storage')
   expect(await screen.findByText('2.5 MB')).toBeTruthy()
 

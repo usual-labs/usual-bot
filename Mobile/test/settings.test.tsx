@@ -84,16 +84,20 @@ it('has the plugin', async () => {
   expect(await screen.findByText('Usual Bot Plugin')).toBeTruthy()
 })
 
-it('changes the theme and what chats show', async () => {
+it('changes the theme', async () => {
   const scheme = jest.spyOn(Appearance, 'setColorScheme').mockImplementation(() => {})
   await open('General')
   await pick(/^Theme, /, 'Dark')
   expect(scheme).toHaveBeenLastCalledWith('dark')
   await pick(/^Theme, /, 'Follow System')
   expect(scheme).toHaveBeenLastCalledWith('unspecified')
-  await flip('Show posts from X', false)
+})
+
+it('has posts from X in Labs', async () => {
+  await open('Labs')
+  await flip('Posts from X', false)
   expect(chatPreferences.showsXPosts).toBe(false)
-  await flip('Show posts from X', true)
+  await flip('Posts from X', true)
 })
 
 it('has the switch for betas in General', async () => {

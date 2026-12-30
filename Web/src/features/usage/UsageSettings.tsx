@@ -190,7 +190,7 @@ function ByBot({ usage, gateway, open }: { usage: UsageOverview; gateway: Gatewa
       title="By Bot"
       footer={
         <div className="flex flex-col gap-1.5">
-          <p>Includes each Bot’s routines, helpers, rooms and messaging apps.</p>
+          <p>Everything each Bot does, not only chats.</p>
           <Notes usage={usage} gateway={gateway} />
         </div>
       }

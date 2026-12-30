@@ -54,7 +54,7 @@ function BotVoices({ gateway }: { gateway: GatewayModel }) {
       />
     )
   return (
-    <Group title="Voice and Dictation" footer={`Every Bot speaks and hears with these.${here === 'gateway' ? ' Your voice goes to your gateway’s speech-to-text, which may cost money.' : ''}`}>
+    <Group title="Voice and Dictation" footer={`For every Bot.${here === 'gateway' ? ' Dictation goes to your gateway and may cost money.' : ''}`}>
       {spoken ? <Picker label="Voice" value={spoken.voice} disabled={isHeld} options={voice.voiceChoices.map((value) => ({ value, label: displayVoice(value) }))} onChange={(next) => void voice.setVoice(next)} /> : online && voice.unread.length === 0 && <Busy label="Reading your Bots’ voices…" />}
       {differs(voice.voiceDiffers, 'voice')}
       <Picker<Ears>
@@ -87,7 +87,7 @@ function Calls() {
       <Group title="Voice Calls" footer={engineAbout(engine)}>
         <EngineRow />
       </Group>
-      <Group title="On This iPhone" footer="For On-device calls and Read Aloud. iOS has more voices in Settings › Accessibility › Read & Speak.">
+      <Group title="On This iPhone" footer="Get more voices in iOS Settings › Accessibility › Read & Speak.">
         <LanguageRow />
         <VoiceRow />
         <SpeedRow />

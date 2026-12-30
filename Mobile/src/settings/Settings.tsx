@@ -22,6 +22,7 @@ import { helpPage } from './HelpPage'
 import { LabsPage } from './LabsPage'
 import { NotificationsPage } from './NotificationsPage'
 import { privacyPage } from './PrivacyPage'
+import { storagePage } from './StoragePage'
 import { UsagePage } from './UsagePage'
 import { VoicePage } from './VoicePage'
 
@@ -37,6 +38,7 @@ export const settingsPages: Record<SettingsPage, Page> = {
   labs: { title: settingsTitles.labs, name: 'labs', render: () => <LabsPage /> },
   gateway: { title: settingsTitles.gateway, name: 'gateway', render: () => <GatewayPage /> },
   usage: { title: settingsTitles.usage, name: 'usage', render: () => <UsagePage /> },
+  storage: storagePage,
   apps: appsPage,
   help: helpPage
 }
@@ -49,6 +51,7 @@ const symbols: Record<SettingsPage, string> = {
   labs: 'flask',
   gateway: 'server.rack',
   usage: 'chart.bar',
+  storage: 'internaldrive',
   apps: 'puzzlepiece',
   help: 'questionmark.circle'
 }

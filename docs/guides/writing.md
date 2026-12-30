@@ -16,7 +16,8 @@ Every word in the app should help someone act. When in doubt, cut.
    picker options included, is a sentence.
 6. **A command keeps Hermes's spelling** (`/compress`); the sentence around it uses the plain word.
    Summarise the chat, not compress or compact it.
-7. **Small places get few words.** A footnote under a card, a tooltip or a line in the message box is
+7. **Small places get few words.** In Settings, a line under a switch or a section is only for what it costs,
+   who sees something, what's lost, or a step they couldn't guess. The rest is in the user guide. A footnote under a card, a tooltip or a line in the message box is
    a handful of words, not a sentence with clauses.
 8. **Never drop a warning** that stops someone losing work or leaking something ("This can't be
    undone", "others on your network could read this"). Shorten it instead.

@@ -1,11 +1,11 @@
-/** Settings › Labs › Reply shading: long replies with what matters dark and the rest faded, scored with the person's own key. */
+/** Settings › Labs › Shade long replies: long replies with what matters dark and the rest faded, scored with the person's own key. */
 import { useEffect, useId, useMemo, useState } from 'react'
 import { Check } from 'lucide-react'
 import { type ScoringService, scoringServices } from '@shared/scoring'
 import { announce } from '@/components/announce'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { SettingsLink, SettingsNote, SettingsPicker, SettingsRow, SettingsSection, SettingsToggle } from '@/features/settings/parts'
+import { SettingsLink, SettingsNote, SettingsPicker, SettingsRow, SettingsToggle } from '@/features/settings/parts'
 import { MessageMarkdown } from '@/features/thread/MessageText'
 import type { Shading } from '@/features/thread/shadeMarks'
 import { fewerLevels, type Level } from '@/model/chat/shades/replyLevels'
@@ -14,7 +14,7 @@ import { useModel } from '@/model/observable'
 import { labsWords, type ShadeCount, shadeCounts, type ShadeFade, shadeFades, useLabs } from '@/model/settings/labs'
 import { scoringKeys } from '@/model/settings/scoringKeys'
 
-export function ReplyShadingSettings() {
+export function ReplyShadingRows() {
   const labs = useLabs()
   const service = labs.shadesService
   const { label, keysAt } = scoringServices.find(({ value }) => value === service)!
@@ -28,55 +28,44 @@ export function ReplyShadingSettings() {
   // Said once: why a key didn't work as it was tried, or why it stopped working since.
   const wrong = keys.problem ?? (hasKey ? problem : null)
   return (
-    <SettingsSection
-      title={labsWords.shades}
-      footer={`Long replies in chats you open go to ${label} to be scored, each with your message before it. It’s asked not to keep them.`}
-    >
-      <SettingsToggle label={labsWords.shadeReplies} note={labsWords.shadeRepliesNote} checked={isOn} onChange={(on) => labs.setShades(on)} />
+    <>
+      <SettingsToggle label={labsWords.shadeReplies} note={labsWords.shadeRepliesNote(label)} checked={isOn} onChange={(on) => labs.setShades(on)} />
       {isOn && (
-        <>
-          <SettingsPicker
-            label={labsWords.shadeCount}
-            note={labsWords.shadeCountNote}
-            value={String(labs.shadeCount)}
-            choices={shadeCounts.map(({ value, label }) => ({ value: String(value), label }))}
-            onChange={(value) => labs.setShadeCount(Number(value) as ShadeCount)}
-          />
-          <SettingsPicker label={labsWords.shadeFade} note={labsWords.shadeFadeNote} value={labs.shadeFade} choices={[...shadeFades]} onChange={(value) => labs.setShadeFade(value as ShadeFade)} />
+        <div role="group" aria-label={labsWords.shadeReplies} className="flex flex-col divide-y divide-border pl-3.5">
           <Example count={labs.shadeCount} fade={labs.shadeFade} />
-        </>
+          <SettingsPicker label={labsWords.shadeCount} value={String(labs.shadeCount)} choices={shadeCounts.map(({ value, label }) => ({ value: String(value), label }))} onChange={(value) => labs.setShadeCount(Number(value) as ShadeCount)} />
+          <SettingsPicker label={labsWords.shadeFade} value={labs.shadeFade} choices={[...shadeFades]} onChange={(value) => labs.setShadeFade(value as ShadeFade)} />
+          <SettingsPicker
+            label="Service"
+            value={service}
+            choices={scoringServices.map(({ value, label }) => ({ value, label }))}
+            // What's being said would be about the other one.
+            disabled={keys.isTrying}
+            onChange={(value) => {
+              scoringKeys.forget()
+              labs.setShadesService(value as ScoringService)
+            }}
+          />
+          {keys.saved && (hasKey ? <SavedKey service={service} label={label} works={keys.works === service && !wrong} /> : <KeyField key={service} service={service} label={label} />)}
+          {wrong && (
+            <SettingsNote tone="danger" role="alert">
+              {wrong}
+            </SettingsNote>
+          )}
+          {keys.saved && !hasKey && <SettingsLink href={keysAt}>Get a key</SettingsLink>}
+        </div>
       )}
-      {isOn && (
-        <SettingsPicker
-          label="Service"
-          value={service}
-          choices={scoringServices.map(({ value, label }) => ({ value, label }))}
-          // What's being said would be about the other one.
-          disabled={keys.isTrying}
-          onChange={(value) => {
-            scoringKeys.forget()
-            labs.setShadesService(value as ScoringService)
-          }}
-        />
-      )}
-      {isOn && keys.saved && (hasKey ? <SavedKey service={service} label={label} works={keys.works === service && !wrong} /> : <KeyField key={service} service={service} label={label} />)}
-      {isOn && wrong && (
-        <SettingsNote tone="danger" role="alert">
-          {wrong}
-        </SettingsNote>
-      )}
-      {isOn && keys.saved && !hasKey && <SettingsLink href={keysAt}>Get a key</SettingsLink>}
-    </SettingsSection>
+    </>
   )
 }
 
 const example: ReadonlyArray<[string, Level]> = [
   ['Should I publish the new page today?', 'key'],
-  ['It loads in half the time, and the form works again.', 'useful'],
-  ['I made the pictures smaller and moved them to the top.', 'plain'],
-  ['It was a fun one to work on.', 'quiet']
+  ['It loads in half the time.', 'useful'],
+  ['I made the pictures smaller.', 'plain'],
+  ['It was a fun one.', 'quiet']
 ]
-const exampleText = example.map(([line]) => line).join('\n\n')
+const exampleText = example.map(([line]) => line).join(' ')
 
 /** What the two choices do, drawn as a reply is: a chat isn't in sight here. */
 function Example({ count, fade }: { count: ShadeCount; fade: ShadeFade }) {

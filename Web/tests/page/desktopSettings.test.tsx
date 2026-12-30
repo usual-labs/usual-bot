@@ -29,7 +29,6 @@ describe('Settings › General in Usual Bot', () => {
   it('has the Mac’s own sections, and zoom', async () => {
     await general()
     expect(sections()).toEqual(['Appearance', 'Chat', 'Hidden Bots', 'Quick Message', 'This Mac', 'Updates'])
-    expect(section('Appearance').textContent).toContain('⌘+ and ⌘− zoom too. ⌘0 goes back to 100%.')
     expect(section('Appearance').textContent).toContain('100%')
   })
 
@@ -57,7 +56,6 @@ describe('Settings › General in Usual Bot', () => {
     switchFor('Show in menu bar').click()
     await page.settle(10)
     expect(desk.did).toContainEqual(['choose', { menuBar: false }])
-    expect(section('This Mac').textContent).toContain('opens again from the Dock')
     switchFor('Check spelling while typing').click()
     await page.settle(10)
     expect(desk.did).toContainEqual(['choose', { spellCheck: false }])

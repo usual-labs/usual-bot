@@ -19,6 +19,8 @@ import { featuresOf, type RoutineFeatures } from '@/model/routines/features'
 import { RoutineList } from '@/model/routines/RoutineList'
 import { RunningRoutines } from '@/model/routines/RunningRoutines'
 import { SkillList } from '@/model/skills/SkillList'
+import { GatewayStorage, type StorageReading } from '@/model/storage/GatewayStorage'
+import { UsualPlugin } from '@/model/plugin'
 import { PlanLimitOverview } from '@/model/usage/PlanLimitOverview'
 import { UsageOverview } from '@/model/usage/UsageOverview'
 import { parseUsageReport } from '@/model/usage/usageReport'
@@ -38,6 +40,8 @@ export class ProfileFeatures {
   private connectorLists = new Map<string, ConnectorList>()
   /** Token use across Bots, for Settings › Usage. */
   usage: UsageOverview
+  /** The room each Bot takes on the gateway, for Settings › Storage. */
+  storage: GatewayStorage
   /** Each Bot's subscription limits, for Settings › Usage and rooms. */
   planLimits: PlanLimitOverview
   /** Which Bots have a routine running right now; tells the sidebar through `setRunningRoutines`. */
@@ -56,6 +60,14 @@ export class ProfileFeatures {
       // Hermes reads every session in the period, which takes a while on a big store.
       return parseUsageReport(await online(profilePath('/api/analytics/usage', profile).replace('?', `?days=${days}&`)))
     })
+    this.storage = new GatewayStorage(
+      () => [...model.contacts, ...model.hiddenBots].filter((contact) => contact.kind === 'agent'),
+      async () => {
+        const online = http()
+        if (!online) throw new Error('Not connected to the gateway. Try again once it’s back.')
+        return online<StorageReading>(`${UsualPlugin.path}/storage`)
+      }
+    )
     this.planLimits = PlanLimitOverview.onGateway(agents, () => model.onlineLink)
     this.running = new RunningRoutines(
       async () => {

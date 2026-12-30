@@ -178,7 +178,7 @@ const actionRow = 'flex min-h-11 w-full items-center px-3.5 py-2 text-left text-
 
 function AskHermesSection() {
   return (
-    <SettingsSection title="Ask Hermes" footer="Your main Bot sets up what Usual Bot has no screen for, and brings Bots over with Hermes’s importer.">
+    <SettingsSection title="Ask Hermes">
       <button type="button" className={actionRow} onClick={() => askHermes()}>
         Ask Hermes
       </button>

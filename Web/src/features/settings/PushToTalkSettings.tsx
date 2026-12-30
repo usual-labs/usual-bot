@@ -114,12 +114,12 @@ function WhoHears({ nobody, children }: { nobody: string; children?: ReactNode }
 }
 
 function pageFooter(key: string | null): string {
-  if (key === null) return 'Hold a key to talk to a Bot; let go to send. It works while Usual Bot is in front, and the mic is on only while you hold it.'
-  return `Hold ${key} and talk; let go to send. Esc cancels. It works while Usual Bot is in front.`
+  if (key === null) return 'Hold the key in Usual Bot and talk. Let go to send.'
+  return `Hold ${key} in Usual Bot and talk. Let go to send.`
 }
 
 export function everyAppFooter(chosen: { value: DesktopTalkKey; shortLabel: string } | null): string {
-  if (!chosen) return 'Hold a key in any app to talk to a Bot; let go to send. Usual Bot watches only that key, and the mic is on only while you hold it.'
-  const words = `Hold ${chosen.shortLabel} and talk; let go to send. Esc cancels.`
-  return chosen.value === 'fn' ? `${words} If Fn also opens emoji or dictation, set System Settings › Keyboard › Press 🌐 key to Do Nothing.` : words
+  if (!chosen) return 'Hold the key in any app and talk. Let go to send.'
+  const words = `Hold ${chosen.shortLabel} in any app and talk. Let go to send.`
+  return chosen.value === 'fn' ? `${words} If Fn does something else too, change it in System Settings › Keyboard.` : words
 }

@@ -30,7 +30,7 @@ describe('Settings › Labs', () => {
     const page = await openPage('/settings/labs')
     await page.settle(10)
     expect(document.querySelector('[role=tab][data-state=active]')?.textContent).toBe('Labs')
-    expect(page.text()).toContain('Show what a Bot is doing')
+    expect(page.text()).toContain('Bot status')
     expect(page.text()).toContain('At the end of the chat')
     expect(labs.statusPlace).toBe('row')
   })
@@ -94,13 +94,14 @@ it('has neither under its name', async () => {
 })
 
 describe('reply shading', () => {
+  const shading = () => [...document.querySelectorAll<HTMLButtonElement>('[role=switch]')].at(-1)!
   const shaded = () => document.querySelectorAll('.message-markdown [data-shade]').length
 
   it('is off, and says where replies go before it’s turned on', async () => {
     const page = await openPage('/settings/labs')
     await page.settle(10)
-    expect(document.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('false')
-    expect(page.text()).toContain('go to Vercel AI Gateway to be scored')
+    expect(shading().getAttribute('aria-checked')).toBe('false')
+    expect(page.text()).toContain('Sends them and your messages to Vercel AI Gateway.')
     expect(page.text()).not.toContain('API key')
   })
 
@@ -108,7 +109,7 @@ describe('reply shading', () => {
     shadeDemo()
     const page = await openPage('/settings/labs')
     await page.settle(10)
-    await act(async () => document.querySelector<HTMLButtonElement>('[role=switch]')!.click())
+    await act(async () => shading().click())
     await wait(page, () => page.has('Remove the Vercel AI Gateway key'))
     const row = () => document.querySelector('[aria-label="Test the Vercel AI Gateway key"]')?.parentElement?.textContent
     expect(row()).toBe('API keySavedTestRemove')
@@ -153,11 +154,11 @@ describe('reply shading', () => {
     await act(async () => labs.setShades(true))
     const example = () => document.querySelector('[aria-label="Example reply"]')!
     const shades = () => [...example().querySelectorAll<HTMLElement>('[data-shade]')].map((line) => line.dataset.shade)
-    expect(shades()).toEqual(['plain', 'plain', 'quiet'])
+    expect(shades()).toEqual(['plain', 'quiet'])
     await act(async () => labs.setShadeCount(4))
     expect(shades()).toEqual(['useful', 'plain', 'quiet'])
     await act(async () => labs.setShadeCount(2))
-    expect(shades()).toEqual(['plain', 'plain', 'plain'])
+    expect(shades()).toEqual(['plain'])
     await act(async () => labs.setShadeFade('strong'))
     expect(example().querySelector('.fade-strong')).not.toBeNull()
   })

@@ -30,7 +30,7 @@ export function NewsDot() {
 }
 
 /** What signing out does, under the button and in its confirmation. */
-export const signOutNote = `Signing out removes this gateway’s sign-in, and its cached chats and drafts, from ${thisDevice}.`
+export const signOutNote = `Removes its chats and drafts from ${thisDevice}.`
 
 /** Asks before signing out: it can't be undone, and the chats come back only from the gateway. */
 export function SignOutDialog({ app, gatewayId, name, open, onOpenChange }: { app: AppModel; gatewayId: string; name: string; open: boolean; onOpenChange: (open: boolean) => void }) {
