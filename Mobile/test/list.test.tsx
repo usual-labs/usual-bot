@@ -77,6 +77,20 @@ it('opens a chat on a tap, and not when a hold for its menu ends', async () => {
   }
 })
 
+it('has Snooze and Pin behind a swipe, and Hide only in the menu', async () => {
+  const contact = app.active!.sidebarContacts.find(({ id, isPinned, snoozedUntil }) => id === 'forge' && !isPinned && snoozedUntil === undefined)!
+  await render(
+    <AppProvider app={app}>
+      <ChatRow gateway={app.active!} contact={contact} members={[]} menu={menuOf('forge')} onOpen={() => {}} />
+    </AppProvider>
+  )
+  const hidden = { includeHiddenElements: true }
+  expect(screen.queryByText('Hide', hidden)).toBeNull()
+  expect(screen.getByText('Snooze', hidden)).toBeTruthy()
+  await act(async () => fireEvent.press(screen.getByText('Pin', hidden)))
+  expect(app.active!.sidebarContacts.find(({ id }) => id === 'forge')!.isPinned).toBe(true)
+})
+
 it('gives iOS a menu in groups, and does what was picked', () => {
   const picked = jest.fn()
   const { items, chosen } = menuItems([

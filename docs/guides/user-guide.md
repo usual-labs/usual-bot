@@ -207,8 +207,8 @@ Week** (Monday, 9 AM). On iPhone you can also swipe the row left and tap **Snooz
 
 ### Swipe actions (iPhone)
 
-Swipe a row right to mark it read or unread. Swipe it left for **Pin** or **Unpin**, **Snooze**
-(or **Bring Back**), and for a Bot, **Hide**. They're the same choices as the row's menu.
+Swipe a row right to mark it read or unread. Swipe it left for **Pin** or **Unpin**, and
+**Snooze** (or **Bring Back**). The row's menu has these too, and the rest, such as **Hide Bot**.
 
 ## Making and changing Bots
 
