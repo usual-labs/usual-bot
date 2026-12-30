@@ -90,19 +90,17 @@ export function ChatHeader({ gateway, contact, members, profileShown }: { gatewa
   )
 }
 
-/** What floats: solid, with an edge and a shadow, so it stands off the words under it. */
-const floats = 'border border-border bg-floating shadow-float'
 const floatingButton = 'border border-border'
 
-/** The name (`children`) in its pill, and at the other end a Bot's call and the side pane, each in its own. */
+/** The name (`children`), and at the other end a Bot's call and the side pane, each a round button. The words under it fade away behind the name (`--chat-fade`). */
 function FloatingHeader({ gateway, contact, own = false, children }: { gateway: GatewayModel; contact: Contact; own?: boolean; children: ReactNode }) {
   const { hasNameLine } = useLabs()
   return (
-    // The strip moves the window, so what shows beside the pills can't be clicked.
+    // The strip moves the window, so what shows beside them can't be clicked.
     <header className={cn('desktop-drag absolute inset-x-0 top-0 z-20 h-(--chat-top) px-5 pt-(--chat-header-gap)', own && 'own-window-header')}>
       <div className="chat-header-column flex h-(--chat-header-height) items-center justify-between gap-2">
         {/* With a line, as wide as the longest usual one, so it keeps its size as the line under the name changes. The name fills it, so all of it can be pressed. */}
-        <div className={cn('flex h-full w-fit rounded-full *:w-full', contact.kind !== 'agent' || !hasNameLine ? 'min-w-0' : own ? 'min-w-[min(256px,100%-52px)]' : 'min-w-[min(256px,100%-104px)]', floats)}>{children}</div>
+        <div className={cn('flex h-full w-fit rounded-full *:w-full', contact.kind !== 'agent' || !hasNameLine ? 'min-w-0' : own ? 'min-w-[min(256px,100%-52px)]' : 'min-w-[min(256px,100%-104px)]')}>{children}</div>
         <div className="flex shrink-0 items-center gap-2">
           {own && <ConnectionMark gateway={gateway} size={hasNameLine ? 44 : 36} className={floatingButton} />}
           {contact.kind === 'agent' && <RunningButton contact={contact} size={hasNameLine ? 44 : 36} className={floatingButton} />}
@@ -192,7 +190,7 @@ function OwnWindowMenu({ gateway, contact }: { gateway: GatewayModel; contact: C
   return <DropdownMenuEntries entries={useNameMenu(gateway, contact)} />
 }
 
-/** The picture, the name and its line; a button that opens the profile or the room's details. A capsule on a phone. */
+/** The picture, the name and its line; a button that opens the profile or the room's details. A capsule on a phone only. */
 export function NamePill({
   contact,
   members,
@@ -225,14 +223,13 @@ export function NamePill({
       aria-expanded={pressed}
       aria-description={hint}
       className={cn(
-        'flex min-w-0 items-center gap-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        phone ? 'h-11 max-w-full rounded-full bg-floating pr-[18px] pl-1.5 shadow-float hover-fill' : 'h-full rounded-full hover-fill data-[state=open]:bg-ink/6',
-        !phone && (isOneLine ? 'pr-3.5 pl-[5px]' : 'pr-4 pl-2.5')
+        'flex min-w-0 items-center text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        phone ? 'h-11 max-w-full gap-2 rounded-full bg-floating pr-[18px] pl-1.5 shadow-float hover-fill' : 'h-full gap-2.5 rounded-full pr-2'
       )}
     >
-      <ContactAvatar contact={quiet ? { ...contact, activity: 'idle' } : contact} members={members} size={isOneLine ? 26 : 32} />
+      <ContactAvatar contact={quiet ? { ...contact, activity: 'idle' } : contact} members={members} size={phone ? 32 : isOneLine ? 30 : 34} />
       <span className="flex min-w-0 flex-col items-stretch">
-        <span role="heading" aria-level={1} className={cn('truncate leading-5 font-semibold text-ink', phone ? 'text-[17px]' : isOneLine ? 'text-[14px]' : 'text-[16px]')}>
+        <span role="heading" aria-level={1} className={cn('truncate font-semibold text-ink', phone ? 'text-[17px] leading-5' : 'text-[18px] leading-6')}>
           {contact.name}
         </span>
         {line && <NameLineView line={line} kind={contact.kind} phone={phone} />}

@@ -12,13 +12,21 @@
  */
 .chat-under-header {
   --chat-top: 72px;
-  /* From the window's top to the header's pills. */
+  /*
+   * Behind the name the words are a blur, not covered: a darker fade there was turned down. Any sharper, one at
+   * the name's height read as part of it.
+   */
+  --chat-fade: 45%;
+  --chat-dim: 0.68;
+  --chat-blur: 11px;
+  /* From the window's top to the header's name and pills. */
   --chat-header-gap: 12px;
   --chat-header-height: 52px;
 }
 /* The name alone: its middle is the middle of the sidebar's 54 px header, and of the traffic lights. */
 .chat-under-one-line {
   --chat-top: 54px;
+  --chat-fade: 55%;
   --chat-header-gap: 9px;
   --chat-header-height: 36px;
 }

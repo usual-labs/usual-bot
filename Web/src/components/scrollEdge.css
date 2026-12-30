@@ -22,11 +22,11 @@
 }
 .scroll-edge > i:nth-child(1) {
   backdrop-filter: blur(1.5px);
-  mask-image: linear-gradient(var(--to), transparent, black 55%);
+  mask-image: linear-gradient(var(--to), transparent, black calc(var(--fade, 100%) * 0.55));
 }
 .scroll-edge > i:nth-child(2) {
-  backdrop-filter: blur(6px);
-  mask-image: linear-gradient(var(--to), transparent 35%, black);
+  backdrop-filter: blur(var(--blur, 6px));
+  mask-image: linear-gradient(var(--to), transparent calc(var(--fade, 100%) * 0.35), black var(--fade, 100%));
 }
 /* It thins all the way, as one that stayed solid looked like a bar behind the pills. */
 .scroll-edge::after {
@@ -36,14 +36,18 @@
   background: linear-gradient(
     var(--to),
     transparent,
-    color-mix(in srgb, var(--edge, var(--pane)) 22%, transparent) 30%,
-    color-mix(in srgb, var(--edge, var(--pane)) 60%, transparent) 60%,
-    color-mix(in srgb, var(--edge, var(--pane)) 90%, transparent) 85%,
-    var(--edge, var(--pane))
+    color-mix(in srgb, var(--edge, var(--pane)) calc(22% * var(--dim, 1)), transparent) calc(var(--fade, 100%) * 0.3),
+    color-mix(in srgb, var(--edge, var(--pane)) calc(60% * var(--dim, 1)), transparent) calc(var(--fade, 100%) * 0.6),
+    color-mix(in srgb, var(--edge, var(--pane)) calc(90% * var(--dim, 1)), transparent) calc(var(--fade, 100%) * 0.85),
+    color-mix(in srgb, var(--edge, var(--pane)) calc(100% * var(--dim, 1)), transparent) var(--fade, 100%)
   );
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .scroll-edge > i {
     display: none !important;
+  }
+  /* With no blur to hide them, the page covers the words wholly. */
+  .scroll-edge {
+    --dim: 1 !important;
   }
 }

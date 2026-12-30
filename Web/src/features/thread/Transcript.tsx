@@ -290,7 +290,7 @@ export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow
           })}
         </div>
       </div>
-      <ScrollEdge side="top" className="top-0 h-[calc(var(--chat-top)+16px)]" />
+      <ScrollEdge side="top" className="top-0 h-[calc(var(--chat-top)+16px)] [--blur:var(--chat-blur)] [--dim:var(--chat-dim)] [--fade:var(--chat-fade)]" />
       {/* Above the fade at the message box (`ComposerFloor`). */}
       {chrome.isAway && (
         <div className={cn('pointer-events-none absolute inset-x-0 flex justify-center', hasCapsule ? 'bottom-12' : 'bottom-7')}>
