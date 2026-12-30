@@ -144,7 +144,8 @@ export class PluginUpdates extends Observable {
         const result = await rpc.request<unknown>('plugins.manage', { action: 'check', profile }, 120_000)
         found.push(...offeredUpdates(pluginChecks(result), profile))
       } catch {
-        if (index === 0) break
+        // Nor are the rest asked on a link that's gone.
+        if (index === 0 || this.rpc() !== rpc) break
       }
     }
     if (this.rpc() !== rpc) return

@@ -2112,9 +2112,13 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   (`Web/src/gateway/link.ts`). The ping isn't answered apart from the work: the gateway takes a socket's frames
   in order and its replies share one send lock, so a ping waits behind a big reply. On a busy gateway (29
   November 2026) pings took up to 11 s and 3% passed 4 s; a 4 s limit closed healthy sockets, and each reconnect
-  resent everything. A probe after the network moved keeps 4 s: the old route's socket is the likely dead one.
+  resent everything. So coming back to the app, or a push waking it, waits the same 15 s: with 4 s, an iPhone
+  dropped a slow but healthy link six times in four minutes (30 December 2026). The cost: a link that died
+  silently while the app slept takes up to 15 s to be found. Only a probe after the network moved keeps 4 s:
+  the old route's socket is the likely dead one.
 - **The device's network starts things.** A network back or a move to another one reconnects at once; a move while
-  online probes the socket, which may have died with the old route. Backoff is jittered, so many devices don't
+  online probes the socket, which may have died with the old route. iOS often tells the same network again, which
+  a link that's up ignores (`networkKind` in `Web/src/lib/page.ts`). Backoff is jittered, so many devices don't
   retry in step.
 - **The roster is read every 30 s,** and every 5 s while a room is on screen or at work where the gateway doesn't
   push `groups.changed`: those rooms learn of new messages only from it. `sessions.changed`, a `groups.changed`
