@@ -1,6 +1,6 @@
 /**
- * What a Bot is doing, in the two places Settings › Labs tries besides the line under its name: a
- * capsule over the message box, and a row at the end of the chat. Neither moves anything as it comes
+ * What a Bot is doing, besides the line under its name: a row at the end of the chat, or the capsule over
+ * the message box that Settings › Labs has instead. Neither moves anything as it comes
  * and goes: the capsule floats in the room over the box, and the row keeps its place at rest.
  */
 import { CircleAlert, CircleDashed, Hourglass, Loader2, Target, WifiOff } from 'lucide-react'

@@ -200,7 +200,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const renderRow = (row: Row, dates: ReadonlyMap<number, string>): ReactNode => {
     switch (row.kind) {
       case 'live':
-        // The line under the Bot's name says Working or Typing.
+        // The row at the end, or wherever Settings › Labs has it, says Working or Typing.
         return null
       case 'cards':
         // Marked, for the status capsule's Show.

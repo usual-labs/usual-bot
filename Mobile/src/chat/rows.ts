@@ -67,7 +67,7 @@ export type ChatRow =
   | { kind: 'failure'; key: string; failure: TurnFailure; date: string | undefined }
   /** Shared from another app, and not with the gateway yet. */
   | { kind: 'going'; key: string; going: Going }
-  /** What the Bot is doing, after everything else, when Settings › Labs has it there. */
+  /** What the Bot is doing, after everything else, unless Settings › Labs has it elsewhere. */
   | { kind: 'status'; key: 'status' }
   /** The Bot's computer or browser, after what's been said, when Settings › Labs shows it. */
   | { kind: 'screen'; key: 'screen'; machine: BotMachine }
@@ -140,7 +140,7 @@ function withLine(isNew: boolean, row: Extract<ChatRow, { kind: 'item' | 'exchan
   return isNew ? [{ kind: 'new', key: `new:${row.key}`, date: row.date }, { ...row, date: undefined }] : [row]
 }
 
-/** A Bot's chat with yours that wait after it. That it's working is under its name, unless `hasStatus`. The cards are among what's said. */
+/** A Bot's chat with yours that wait after it. `hasStatus` ends it with what the Bot is doing. The cards are among what's said. */
 export function chatRows(thread: ChatThread, said: readonly ChatRow[], going: readonly Going[] = [], hasStatus = false, screen: BotMachine | null = null): ChatRow[] {
   const rows: ChatRow[] = said.filter((row) => row.kind !== 'cards' || thread.needsYou)
   if (screen) rows.push({ kind: 'screen', key: 'screen', machine: screen })

@@ -25,7 +25,10 @@ it('asks in the chat, shows the screen while the Bot carries on, and goes with i
   await until(() => card()?.dataset.asks === '')
   expect(page.text()).toContain('Action needed')
   expect(page.has('Tell Errands to Carry On')).toBe(false)
-  expect([...document.querySelectorAll('[data-row]')].at(-1)!.contains(card())).toBe(true)
+  // After what's been said: only the row for what the Bot is doing is under it, empty while it waits on you.
+  const [last, status] = [...document.querySelectorAll('[data-row]')].slice(-2)
+  expect(last!.contains(card())).toBe(true)
+  expect(status!.textContent).toBe('')
   await page.press('I’m Done')
   await until(() => card() !== null && card()!.dataset.asks === undefined)
   expect(page.has('Open Errands’s Computer')).toBe(true)

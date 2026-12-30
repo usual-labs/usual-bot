@@ -2,10 +2,10 @@
 /** Settings › Labs, and the two places it can put what a Bot is doing. */
 import { act } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { labs } from '@/model/settings/labs'
+import { Labs, labs } from '@/model/settings/labs'
 import { openPage, type Page } from './openPage'
 
-afterEach(() => labs.setStatusPlace('name'))
+afterEach(() => labs.setStatusPlace('row'))
 
 const capsule = () => document.querySelector<HTMLElement>('[data-slot=status-capsule]')
 const row = () => document.querySelector<HTMLElement>('[data-slot=status-row]')
@@ -15,13 +15,18 @@ async function wait(page: Page, isSo: () => boolean) {
 }
 
 describe('Settings › Labs', () => {
-  it('has a menu for where a Bot’s status shows, and starts under its name', async () => {
+  it('has a menu for where a Bot’s status shows, and starts at the end of the chat', async () => {
     const page = await openPage('/settings/labs')
     await page.settle(10)
     expect(document.querySelector('[role=tab][data-state=active]')?.textContent).toBe('Labs')
     expect(page.text()).toContain('Show what a Bot is doing')
-    expect(page.text()).toContain('Under its name')
-    expect(labs.statusPlace).toBe('name')
+    expect(page.text()).toContain('At the end of the chat')
+    expect(labs.statusPlace).toBe('row')
+  })
+
+  it('keeps Under its name once it’s chosen', () => {
+    labs.setStatusPlace('name')
+    expect(new Labs().statusPlace).toBe('name')
   })
 })
 
@@ -53,8 +58,7 @@ describe('the capsule', () => {
 })
 
 describe('the row', () => {
-  it('ends the chat, and keeps its place at rest', async () => {
-    labs.setStatusPlace('row')
+  it('ends the chat unless another place is chosen, and keeps its place at rest', async () => {
     const page = await openPage('/g/{gateway}/c/ops')
     await wait(page, () => row()?.dataset.status !== undefined)
     expect(capsule()).toBeNull()
@@ -65,14 +69,14 @@ describe('the row', () => {
   })
 
   it('leaves what waits on you to its card', async () => {
-    labs.setStatusPlace('row')
     const page = await openPage('/g/{gateway}/c/forge')
     await wait(page, () => row() !== null)
     expect(row()!.textContent).toBe('')
   })
 })
 
-it('has neither unless it’s chosen', async () => {
+it('has neither under its name', async () => {
+  labs.setStatusPlace('name')
   const page = await openPage('/g/{gateway}/c/ops')
   await page.settle(100)
   expect(capsule() ?? row()).toBeNull()

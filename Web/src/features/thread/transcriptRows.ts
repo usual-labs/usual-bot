@@ -17,7 +17,7 @@ export type Row =
   | { kind: 'cards'; id: -2 }
   /** What you wrote while the chat couldn't reach the gateway (`OutboxBubbles`): last, as it goes last. */
   | { kind: 'outbox'; id: -3 }
-  /** What the Bot is doing, after everything else, when Settings › Labs has it there. */
+  /** What the Bot is doing, after everything else, unless Settings › Labs has it elsewhere. */
   | { kind: 'status'; id: -4 }
   /** The Bot's computer or browser, after what's been said, when Settings › Labs shows it. */
   | { kind: 'screen'; id: -5; machine: BotMachine }
