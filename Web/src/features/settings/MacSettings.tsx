@@ -8,6 +8,7 @@ import { announce } from '@/components/announce'
 import { Button } from '@/components/ui/button'
 import { versionText } from '@/features/settings/About'
 import { SettingsActions, SettingsNote, SettingsRow, SettingsSection, SettingsToggle, SettingsValue } from '@/features/settings/parts'
+import { betaWords } from '@/features/settings/betaWords'
 import { shortcutFrom } from '@/features/settings/shortcutRecorder'
 import { desktopMac } from '@/lib/desktop'
 import { macUpdate } from '@/lib/macUpdate'
@@ -96,6 +97,7 @@ export function UpdatesSection() {
         <span className={update.state?.state === 'failed' ? 'text-danger' : undefined}>{updateLine(update)}</span>
       </SettingsValue>
       {choices && <SettingsToggle label="Update automatically" checked={choices.autoUpdate && !isOff} disabled={isOff} onChange={(autoUpdate) => choose({ autoUpdate })} />}
+      {choices?.betas !== undefined && <SettingsToggle label={betaWords.label} note={betaWords.detail} checked={choices.betas && !isOff} disabled={isOff} onChange={(betas) => choose({ betas })} />}
       {update.ready && (
         <SettingsActions>
           <Button type="button" size="sm" variant="outline" onClick={update.restart}>

@@ -73,6 +73,12 @@ export class Updates {
     return (this.looking ??= this.run().finally(() => (this.looking = null)))
   }
 
+  /** Betas were turned on or off: what it was asked before that doesn't count any more. */
+  async lookAgain(): Promise<DesktopUpdate> {
+    await this.looking
+    return this.look()
+  }
+
   install() {
     if (this.state.state !== 'ready') return
     watch('update.installing')
@@ -120,6 +126,7 @@ export class Updates {
     const { version, settings, ask = fetch } = this.options
     const url = new URL(this.feed)
     url.searchParams.set('version', version)
+    if (settings.get().betas) url.searchParams.set('channel', 'beta')
     const today = new Date().toISOString().slice(0, 10)
     const counted = settings.get().counted
     const isCounted = counted?.day === today && counted.version === version

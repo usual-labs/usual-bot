@@ -7,6 +7,7 @@ import * as Updates from 'expo-updates'
 import { useEffect } from 'react'
 import { AppState, Keyboard } from 'react-native'
 import { safeWords, stopwatch, watch } from '@/model/watch/watch'
+import { sayBetas } from './betas'
 import { calls } from './call/current'
 import { navigation } from './navigation'
 import { idleSeconds } from './phone/idle'
@@ -18,12 +19,19 @@ import { counting } from './versionCount'
 const isOn = Updates.isEnabled && !__DEV__
 
 let isLooking = false
+let looksAgain = false
 
-async function look() {
-  if (!isOn || isLooking) return
+/** Looks for new screens, as when the app opens. Asked again meanwhile, it looks once more after: betas may have been turned on. */
+export async function look() {
+  if (!isOn) return
+  if (isLooking) {
+    looksAgain = true
+    return
+  }
   isLooking = true
   const ms = stopwatch()
   try {
+    await sayBetas()
     const found = await counting(() => Updates.checkForUpdateAsync())
     // `updatePreviouslyFailed`: it's there, and Expo won't try it on this phone again.
     watch('update.looked', { ms: ms(), found: found.isAvailable, why: 'reason' in found && found.reason !== Updates.UpdateCheckResultNotAvailableReason.NO_UPDATE_AVAILABLE_ON_SERVER ? found.reason : null })
@@ -37,6 +45,10 @@ async function look() {
     watch('update.failed', { ms: ms(), words: safeWords(error) })
   } finally {
     isLooking = false
+    if (looksAgain) {
+      looksAgain = false
+      void look()
+    }
   }
 }
 

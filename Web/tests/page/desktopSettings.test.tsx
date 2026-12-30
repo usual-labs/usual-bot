@@ -61,7 +61,19 @@ describe('Settings › General in Usual Bot', () => {
     switchFor('Check spelling while typing').click()
     await page.settle(10)
     expect(desk.did).toContainEqual(['choose', { spellCheck: false }])
-    desk.choices = { spellCheck: true, menuBar: true, autoUpdate: true }
+    desk.choices = { spellCheck: true, menuBar: true, autoUpdate: true, betas: false }
+  })
+
+  it('offers betas only where the app knows them', async () => {
+    await general()
+    expect(section('Updates').textContent).toContain('Get beta versions')
+  })
+
+  it('leaves betas out in an older app', async () => {
+    delete desk.choices.betas
+    await general()
+    expect(section('Updates').textContent).not.toContain('Get beta versions')
+    desk.choices.betas = false
   })
 
   it('records Quick Message’s key from what you press', async () => {

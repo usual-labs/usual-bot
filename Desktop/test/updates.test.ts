@@ -101,6 +101,18 @@ describe('looking for an update', () => {
     assert.deepEqual(next.asked, ['?version=0.24.1&count=1&was=0.24.0'])
   })
 
+  it('asks for betas once that’s turned on, and takes one back that’s waiting when it’s turned off', async () => {
+    const { updates, service, asked, got, change } = mac('0.24.0', { name: '0.24.1', notes: '' })
+    change({ betas: true })
+    const [, second] = await Promise.all([updates.look(), updates.lookAgain()])
+    assert.equal(second.state, 'ready')
+    assert.deepEqual(asked, ['?version=0.24.0&channel=beta&count=1', '?version=0.24.0&channel=beta'])
+    change({ betas: false })
+    service.found = null
+    assert.deepEqual(await updates.lookAgain(), { state: 'none' })
+    assert.deepEqual([asked.at(-1), got.at(-1)], ['?version=0.24.0', `${feed}/0.24.0`])
+  })
+
   it('is off in a build that has nowhere to look', async () => {
     const off = new Updates({ version: '0.0.0', feed: { off: 'noFeed' }, installer: { on: () => assert.fail() } as unknown as Installer, settings: { get: () => ({}), set() {} }, tell: () => assert.fail(), quitting() {} })
     assert.deepEqual(await off.look(), { state: 'off', why: 'noFeed' })

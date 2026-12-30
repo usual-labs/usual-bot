@@ -1,6 +1,6 @@
 ---
 name: release
-description: Release Usual Bot to people - the Mac app, the iPhone app and the gateway's plugin, under one number - from this Mac, or finish a release that stopped halfway, or stop a bad version. Use when asked to release, ship, upload or publish Usual Bot, to push to TestFlight, or to send new iPhone screens. docs/guides/releasing.md has the rest.
+description: Release Usual Bot to people - the Mac app, the iPhone app and the gateway's plugin, under one number - from this Mac, or finish a release that stopped halfway, make or promote a beta, or stop a bad version. Use when asked to release, send a beta, ship, upload or publish Usual Bot, to push to TestFlight, or to send new iPhone screens. docs/guides/releasing.md has the rest.
 ---
 
 # Release Usual Bot
@@ -39,6 +39,13 @@ for this release,** on their own Mac. `--check` is always fine: it makes nothing
 - For the iPhone: a quick update is with everyone the next time they open the app. After a TestFlight build, outside testers wait for
   the Beta Review workflow, which can take a day. The internal group has it already.
 - For an app that isn't out: the lines from the log that say why, and the command that finishes it.
+
+## A beta
+
+`node scripts/release.mjs beta` for "send a beta", and `node scripts/release.mjs <version> --promote` for "give the beta to everyone". The same
+rules and steps hold, `--check` first. **Asked for a beta, never run it without `beta`,** and promote only when asked for that: being told a
+beta works isn't it. Report that only people with **Get beta versions** on have it, and whether the iPhone's came through TestFlight.
+If the plugin changed (`plugin-v<version>` is a new tag), say that their gateways' Hermes restarts.
 
 ## A quick update without a release
 

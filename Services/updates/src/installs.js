@@ -18,11 +18,14 @@ export async function everyPublished(request, env) {
 export async function everyInstall(env, url) {
   const installs = (await everyAnswer(env, url)).map(({ runtime, published }) => ({
     runtime,
-    newest: summary(published.manifest),
+    // `null` while only a beta is out for it.
+    newest: published.manifest ? summary(published.manifest) : null,
     back: published.back ? summary(published.back.manifest) : null,
+    beta: published.beta ? { newest: { ...summary(published.beta.manifest), beta: true }, back: published.beta.back ? summary(published.beta.back.manifest) : null } : null,
     past: published.past ?? []
   }))
-  return installs.sort((a, b) => b.newest.at.localeCompare(a.newest.at))
+  const at = ({ newest, beta }) => (newest ?? beta.newest).at
+  return installs.sort((a, b) => at(b).localeCompare(at(a)))
 }
 
 function summary(manifest) {
@@ -32,6 +35,6 @@ function summary(manifest) {
 
 /** Every version phones could be on, newest first, each once. */
 export function everyVersion(installs) {
-  const all = new Map(installs.flatMap(({ newest, past }) => [newest, ...past]).map((version) => [version.id, version]))
+  const all = new Map(installs.flatMap(({ newest, beta, past }) => [...(beta ? [beta.newest] : []), ...(newest ? [newest] : []), ...past]).map((version) => [version.id, version]))
   return [...all.values()].sort((a, b) => b.at.localeCompare(a.at))
 }

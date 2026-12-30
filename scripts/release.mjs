@@ -7,7 +7,9 @@
  * people have. Otherwise a new TestFlight build.
  *
  *   node scripts/release.mjs                    both apps
- *   node scripts/release.mjs iphone | mac       only that one
+ *   node scripts/release.mjs beta               both, only for people who turned on "Get beta versions"
+ *   node scripts/release.mjs 0.24.0 --promote   gives everyone that beta, as it is: nothing is built
+ *   node scripts/release.mjs iphone | mac       only that one, also with the others
  *   node scripts/release.mjs 0.24.0             what's still missing of 0.24.0: it stopped halfway, or
  *                                               another Mac did the rest
  *   --testflight                                a TestFlight build for the iPhone, also when a quick update would do
@@ -28,7 +30,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const repository = 'usual-labs/usual-bot'
 const apps = { iphone: 'iPhone', mac: 'Mac' }
-const statusOf = (app) => `release/${app}`
+/** On the commit, once `app` is out: for everyone, or as a beta. */
+const statusOf = (app, isBeta = false) => `${isBeta ? 'beta' : 'release'}/${app}`
 /** A TestFlight build stops opening 90 days after its upload, whatever quick updates it got since. In days. */
 const freshFor = 60
 
@@ -37,15 +40,18 @@ class Problem extends Error {}
 
 /** What the command line asks for. */
 export function asked(args) {
-  const request = { version: null, only: null, isCheck: false, isTestFlight: false, words: null }
+  const request = { version: null, only: null, isCheck: false, isTestFlight: false, isBeta: false, isPromotion: false, words: null }
   for (const arg of args) {
     if (arg === '--check') request.isCheck = true
     else if (arg === '--testflight') request.isTestFlight = true
+    else if (arg === 'beta') request.isBeta = true
+    else if (arg === '--promote') request.isPromotion = true
     else if (arg.startsWith('--words=') && arg.length > 8) request.words = arg.slice(8).trim()
     else if (arg in apps && !request.only) request.only = arg
     else if (/^\d+\.\d+\.\d+$/.test(arg) && !request.version) request.version = arg
-    else throw new Problem(`${arg} isn’t something this knows. Usage: node scripts/release.mjs [version] [iphone | mac] [--testflight] [--check] [--words="…"]`)
+    else throw new Problem(`${arg} isn’t something this knows. Usage: node scripts/release.mjs [beta] [version] [iphone | mac] [--promote] [--testflight] [--check] [--words="…"]`)
   }
+  if (request.isPromotion && (!request.version || request.isBeta || request.isTestFlight)) throw new Problem('Say which beta everyone gets: node scripts/release.mjs 0.24.0 --promote')
   return request
 }
 
@@ -64,6 +70,8 @@ export const cardWords = (headlines) =>
 
 /** What GitHub keeps about an iPhone release: which native parts the build people have was made with, and when that was. */
 export const nativeNote = ({ native, since }) => `native ${native} from ${since}`
+/** A beta that came as a quick update: promoting it is one too. */
+const quickNote = ' as a quick update'
 export function nativeIn(note) {
   const [, native, since] = /, native (\w+) from (\d{12})$/.exec(note ?? '') ?? []
   return native ? { native, since } : null
@@ -106,11 +114,17 @@ function main(request, settings) {
     )
   const finished = outOf(commit)
   const wanted = request.only ? [request.only] : Object.keys(apps)
+  if (request.isPromotion) return promote({ request, env, ask, answer, commit, outOf, wanted })
+  if (!request.isBeta && wanted.some((app) => finished.has(statusOf(app, true)) && !finished.has(statusOf(app)))) {
+    const version = request.version ?? answer('git', ['describe', '--tags', '--exact-match', '--match', 'v[0-9]*', commit]).slice(1)
+    throw new Problem(`${version} is a beta, so nothing was released. To give it to everyone: node scripts/release.mjs ${version} --promote${request.only ? ` ${request.only}` : ''}`)
+  }
   // An older one that's finished late would put people back on it.
   const later = request.version ? releasesIn(answer, '--contains', commit).filter((one) => one !== commit).map(outOf) : []
-  const isPast = (app) => later.some((out) => out.has(statusOf(app)))
-  const todo = wanted.filter((app) => !finished.has(statusOf(app)) && !isPast(app))
-  for (const app of wanted) if (!todo.includes(app)) console.log(`${apps[app]}: ${finished.has(statusOf(app)) ? `${commit.slice(0, 8)} is out already` : 'a later version is out already'}.`)
+  const isOut = (out, app) => out.has(statusOf(app)) || out.has(statusOf(app, true))
+  const isPast = (app) => later.some((out) => isOut(out, app))
+  const todo = wanted.filter((app) => !isOut(finished, app) && !isPast(app))
+  for (const app of wanted) if (!todo.includes(app)) console.log(`${apps[app]}: ${isOut(finished, app) ? `${commit.slice(0, 8)} is out already` : 'a later version is out already'}.`)
   if (todo.length === 0) return 0
 
   const folder = mkdtempSync(join(tmpdir(), 'usual-bot-release-'))
@@ -124,7 +138,7 @@ function main(request, settings) {
   try {
     answer('git', ['worktree', 'add', '--quiet', '--detach', work, commit])
     // Before anything is asked of this machine: a quick update needs other things than a TestFlight build.
-    const last = todo.includes('iphone') && !request.isTestFlight ? lastBuild(commit, answer, outOf) : null
+    const last = todo.includes('iphone') && !request.isTestFlight ? lastBuild(commit, answer, outOf, request.isBeta) : null
     const why = todo.includes('iphone') ? whyTestFlight({ isAsked: request.isTestFlight, last, native: last && nativeOf(work, answer) }) : null
     const isQuick = todo.includes('iphone') && why === null
     if (todo.includes('iphone')) console.log(isQuick ? 'iPhone: a quick update, within minutes. Nothing native changed.' : `iPhone: a TestFlight build, ${why}.`)
@@ -132,15 +146,17 @@ function main(request, settings) {
     const missing = todo.flatMap((app) => needs[app](env, ask, isQuick))
     if (missing.length > 0) {
       console.error(`Missing on this machine:\n${missing.map((line) => `- ${line}`).join('\n')}`)
-      if (!request.isCheck) throw new Problem(`Nothing was released.${request.only ? '' : ' One app can go first: node scripts/release.mjs iphone, or mac.'}`)
+      if (!request.isCheck) throw new Problem(`Nothing was released.${request.only ? '' : ` One app can go first: node scripts/release.mjs${request.isBeta ? ' beta' : ''} iphone, or mac.`}`)
     }
 
+    // A beta says what's new since the version before it, and a release since the last one everyone got.
+    const since = request.isBeta ? null : lastForEveryone(commit, answer, outOf)
     // One that's finished has its number, and its own copy of this script may not know `--settle`.
     step(process.execPath, ['scripts/release-numbers.mjs', request.isCheck || request.version ? '--dry-run' : '--settle'])
-    const headlines = request.words ?? newSince(work, answer, ['--what-to-test'])
+    const headlines = request.words ?? newSince(work, answer, since, ['--what-to-test'])
     console.log(headlines)
     if (request.isCheck) {
-      console.log(`Would release for ${todo.map((app) => apps[app]).join(' and ')}, from ${commit.slice(0, 8)}. Nothing was made.`)
+      console.log(`Would release${request.isBeta ? ' a beta' : ''} for ${todo.map((app) => apps[app]).join(' and ')}, from ${commit.slice(0, 8)}. Nothing was made.`)
       return missing.length > 0 ? 1 : 0
     }
 
@@ -149,9 +165,9 @@ function main(request, settings) {
     const failed = []
     for (const app of todo) {
       try {
-        make[app]({ headlines, words: request.words ?? cardWords(headlines), folder, work, step, answer, isQuick, last })
-        const note = app === 'mac' ? '' : `, ${nativeNote(isQuick ? last : { native: readFileSync(join(work, 'build/TestFlight/native'), 'utf8').trim(), since: build })}`
-        const kept = ask('gh', ['api', `repos/${repository}/statuses/${commit}`, '-f', 'state=success', '-f', `context=${statusOf(app)}`, '-f', `description=Usual Bot ${version} (${build})${note}`])
+        make[app]({ headlines, words: request.words ?? cardWords(headlines), folder, work, step, answer, isQuick, last, since, isBeta: request.isBeta })
+        const note = app === 'mac' ? '' : `${request.isBeta && isQuick ? quickNote : ''}, ${nativeNote(isQuick ? last : { native: readFileSync(join(work, 'build/TestFlight/native'), 'utf8').trim(), since: build })}`
+        const kept = ask('gh', ['api', `repos/${repository}/statuses/${commit}`, '-f', 'state=success', '-f', `context=${statusOf(app, request.isBeta)}`, '-f', `description=Usual Bot ${version} (${build})${note}`])
         if (kept.status !== 0) console.error(`GitHub didn’t note that the ${apps[app]} is done, so finishing ${version} later would do it again.\n${kept.stderr}`)
       } catch (error) {
         if (!(error instanceof Problem)) throw error
@@ -159,14 +175,10 @@ function main(request, settings) {
         console.error(error.message)
       }
     }
-    // The internal group has it from here. Apple looks at it before outside testers do.
-    let isWaiting = false
-    if (todo.includes('iphone') && !isQuick && !failed.includes('iphone')) {
-      const { status, stderr } = ask('gh', ['workflow', 'run', 'beta-review.yml', '--repo', repository, '--ref', 'main', '-f', `build=${build}`, '-f', 'platforms=iphone', '-f', 'submit=true', '-f', `what_to_test=${headlines}`])
-      isWaiting = status !== 0
-      if (isWaiting) console.error(`Outside testers don’t have it yet: run the Beta Review workflow on GitHub for build ${build}, with Submit on.\n${stderr}`)
-    }
-    for (const app of todo) console.log(`${apps[app]}: ${failed.includes(app) ? `not released. Finish it, here or on another machine: node scripts/release.mjs ${version} ${app}` : `Usual Bot ${version} (${build}) is out${app === 'iphone' && isQuick ? ', as a quick update' : ''}.`}`)
+    // The internal group has it from here. A beta is only for them. Apple looks at it before outside testers do.
+    const isUploaded = todo.includes('iphone') && !isQuick && !failed.includes('iphone')
+    const isWaiting = isUploaded && !request.isBeta && !startReview(ask, build, headlines)
+    for (const app of todo) console.log(`${apps[app]}: ${failed.includes(app) ? `not released. Finish it, here or on another machine: node scripts/release.mjs ${request.isBeta ? 'beta ' : ''}${version} ${app}` : `Usual Bot ${version} (${build}) is out${request.isBeta ? ' as a beta' : ''}${app === 'iphone' && isQuick ? ', as a quick update' : ''}${app === 'iphone' && !isQuick && request.isBeta ? ', on TestFlight for the internal group' : ''}.`}`)
     return failed.length > 0 || isWaiting ? 1 : 0
   } finally {
     ask('git', ['worktree', 'remove', '--force', work])
@@ -174,9 +186,91 @@ function main(request, settings) {
   }
 }
 
-/** The pull requests' changelog since the release before this one: this one has its tag already. */
-function newSince(work, answer, args = []) {
-  const [before] = answer('git', ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*', 'HEAD^'], { cwd: work }).split('\n')
+/** Asks Apple to look at a TestFlight build, for the testers outside. */
+function startReview(ask, build, headlines) {
+  const { status, stderr } = ask('gh', ['workflow', 'run', 'beta-review.yml', '--repo', repository, '--ref', 'main', '-f', `build=${build}`, '-f', 'platforms=iphone', '-f', 'submit=true', '-f', `what_to_test=${headlines}`])
+  if (status !== 0) console.error(`Outside testers don’t have it yet: run the Beta Review workflow on GitHub for build ${build}, with Submit on.\n${stderr}`)
+  return status === 0
+}
+
+/**
+ * Gives everyone a beta: the same iPhone screens, TestFlight build and Mac app. Only the newest one, as an app never
+ * goes back to an older version by itself.
+ */
+function promote({ request, env, ask, answer, commit, outOf, wanted }) {
+  const out = outOf(commit)
+  const later = releasesIn(answer, '--contains', commit).filter((one) => one !== commit).map(outOf)
+  const todo = wanted.filter((app) => {
+    const why = out.has(statusOf(app)) ? 'everyone has it already' : !out.has(statusOf(app, true)) ? `${request.version} was no beta` : later.some((one) => one.has(statusOf(app)) || one.has(statusOf(app, true))) ? 'a later version is out already' : null
+    if (why) console.log(`${apps[app]}: ${why}.`)
+    return why === null
+  })
+  if (todo.length === 0) return 0
+  const missing = cloudflare(env, ask)
+  if (missing.length > 0) {
+    console.error(`Missing on this machine:\n${missing.map((line) => `- ${line}`).join('\n')}`)
+    if (!request.isCheck) throw new Problem('Nothing was released.')
+  }
+
+  const folder = mkdtempSync(join(tmpdir(), 'usual-bot-promote-'))
+  const work = join(folder, 'usual-bot')
+  const step = (args) => {
+    if (spawnSync(process.execPath, args, { cwd: work, env, stdio: 'inherit' }).status !== 0) throw new Problem(`${args[0]} failed.`)
+  }
+  try {
+    answer('git', ['worktree', 'add', '--quiet', '--detach', work, commit])
+    const { version, build } = numbersIn(work, answer)
+    const since = lastForEveryone(commit, answer, outOf)
+    const headlines = request.words ?? newSince(work, answer, since, ['--what-to-test'])
+    console.log(headlines)
+    const words = request.words ?? cardWords(headlines)
+    const note = out.get(statusOf('iphone', true))
+    const runsIn = nativeIn(note)
+    const theirs = lastBuild(commit, answer, outOf)
+    const isReviewed = runsIn !== null && theirs !== null && nativeNote(theirs) === nativeNote(runsIn)
+    if (request.isCheck) {
+      console.log(`Would give everyone ${version} for ${todo.map((app) => apps[app]).join(' and ')}${todo.includes('iphone') && !isReviewed ? ', with TestFlight build ' + runsIn?.since : ''}. Nothing was changed.`)
+      return missing.length > 0 ? 1 : 0
+    }
+    const promotions = {
+      iphone() {
+        if (!runsIn) throw new Problem('GitHub doesn’t know which TestFlight build it runs in.')
+        // One that was a TestFlight build itself has nothing else to give.
+        if (note.includes(quickNote)) step(['Mobile/scripts/publish.mjs', `--promote=${commit}`])
+        return isReviewed || startReview(ask, runsIn.since, headlines)
+      },
+      mac() {
+        const notes = join(folder, 'notes.md')
+        writeFileSync(notes, newSince(work, answer, since) || headlines)
+        step(['Desktop/scripts/promote.mjs', version, `--words=${words}`, `--notes=${notes}`])
+        return true
+      }
+    }
+    let isDone = true
+    for (const app of todo) {
+      try {
+        const isStarted = promotions[app]()
+        isDone &&= isStarted
+        const kept = ask('gh', ['api', `repos/${repository}/statuses/${commit}`, '-f', 'state=success', '-f', `context=${statusOf(app)}`, '-f', `description=${out.get(statusOf(app, true))}`])
+        if (kept.status !== 0) console.error(`GitHub didn’t note that everyone has the ${apps[app]} app. Run this again: it changes nothing else.\n${kept.stderr}`)
+        isDone &&= kept.status === 0
+        console.log(`${apps[app]}: Usual Bot ${version} (${build}) is out for everyone${app === 'iphone' && !isReviewed ? ', once Apple has looked at its TestFlight build' : ''}.`)
+      } catch (error) {
+        if (!(error instanceof Problem)) throw error
+        isDone = false
+        console.error(`${error.message}\n${apps[app]}: not promoted. Try again: node scripts/release.mjs ${version} --promote ${app}`)
+      }
+    }
+    return isDone ? 0 : 1
+  } finally {
+    ask('git', ['worktree', 'remove', '--force', work])
+    rmSync(folder, { recursive: true, force: true })
+  }
+}
+
+/** The pull requests' changelog since `before`, or since the version before this one: this one has its tag already. */
+function newSince(work, answer, before, args = []) {
+  before ??= answer('git', ['describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*', 'HEAD^'], { cwd: work })
   return answer('scripts/changelog.sh', ['--since', before, ...args], { cwd: work })
 }
 
@@ -186,12 +280,19 @@ function numbersIn(work, answer) {
 }
 
 /** The commits of the newest releases before `commit` (`--merged`) or after it (`--contains`), itself among them, newest first. */
-const releasesIn = (answer, which, commit) => answer('git', ['for-each-ref', which, commit, '--sort=-version:refname', '--count=20', '--format=%(*objectname)', 'refs/tags/v*']).split('\n').filter(Boolean)
+const releasesIn = (answer, which, commit) => answer('git', ['for-each-ref', which, commit, '--sort=-version:refname', '--count=100', '--format=%(*objectname)', 'refs/tags/v*']).split('\n').filter(Boolean)
 
-/** The TestFlight build people have by the time of `commit`: every iPhone release's note says. `null` when the last one's doesn't. */
-function lastBuild(commit, answer, outOf) {
+/** The last version before `commit` that isn't only a beta. `null` when GitHub doesn't know of one. */
+const lastForEveryone = (commit, answer, outOf) => releasesIn(answer, '--merged', commit).find((one) => one !== commit && Object.keys(apps).some((app) => outOf(one).has(statusOf(app)))) ?? null
+
+/**
+ * The TestFlight build people have by the time of `commit`: every iPhone release's note says. `null` when the last one's
+ * doesn't. With `isBeta`, the one people who get betas have.
+ */
+function lastBuild(commit, answer, outOf, isBeta = false) {
   for (const release of releasesIn(answer, '--merged', commit)) {
-    const note = outOf(release).get(statusOf('iphone'))
+    const out = outOf(release)
+    const note = (isBeta ? out.get(statusOf('iphone', true)) : undefined) ?? out.get(statusOf('iphone'))
     if (note !== undefined) return nativeIn(note)
   }
   return null
@@ -233,24 +334,24 @@ const needs = {
 }
 
 const make = {
-  iphone({ step, work, words, answer, isQuick, last }) {
+  iphone({ step, work, words, answer, isQuick, last, isBeta }) {
     if (!isQuick) return step('scripts/testflight.sh', [])
     // Not through pnpm, whose shell would run what's in backticks in the words.
     const mobile = { cwd: join(work, 'Mobile') }
     step(process.execPath, ['scripts/pages.mjs', '--publishing'], mobile)
     // What to go back to when it's the first one that build gets.
     const [installed] = answer('git', ['for-each-ref', '--format=%(*objectname) %(contents:subject)', 'refs/tags/v*']).split('\n').filter((line) => line.endsWith(`(${last.since})`))
-    step(process.execPath, ['scripts/publish.mjs', `--words=${words}`, ...(installed ? [`--installed=${installed.split(' ')[0]}`] : [])], mobile)
+    step(process.execPath, ['scripts/publish.mjs', `--words=${words}`, ...(isBeta ? ['--beta'] : []), ...(installed ? [`--installed=${installed.split(' ')[0]}`] : [])], mobile)
   },
-  mac({ words, headlines, folder, work, step, answer }) {
+  mac({ words, headlines, folder, work, step, answer, since, isBeta }) {
     const out = join(folder, 'mac')
     const app = join(out, 'Usual Bot-darwin-arm64', 'Usual Bot.app')
     const notes = join(folder, 'notes.md')
-    writeFileSync(notes, newSince(work, answer) || headlines)
+    writeFileSync(notes, newSince(work, answer, since) || headlines)
     for (const part of ['Web', 'Desktop']) step('pnpm', ['install', '--frozen-lockfile'], { cwd: join(work, part) })
     step('scripts/turn.sh', [process.execPath, 'Desktop/scripts/package.mjs', `--out=${out}`])
     step(process.execPath, ['Desktop/scripts/disk-image.mjs', app, out])
-    step(process.execPath, ['Desktop/scripts/publish-update.mjs', app, `--words=${words}`, `--notes=${notes}`, `--image=${join(out, 'Usual-Bot.dmg')}`])
+    step(process.execPath, ['Desktop/scripts/publish-update.mjs', app, `--words=${words}`, `--notes=${notes}`, `--image=${join(out, 'Usual-Bot.dmg')}`, ...(isBeta ? ['--beta'] : [])])
   }
 }
 

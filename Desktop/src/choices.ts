@@ -4,14 +4,14 @@ import type { PageIPC } from './fromPage.js'
 import type { DesktopSettings } from './settings.js'
 
 export function choicesOf(settings: DesktopSettings): DesktopChoices {
-  return { spellCheck: settings.spellCheck !== false, menuBar: settings.menuBar !== false, autoUpdate: settings.autoUpdate !== false }
+  return { spellCheck: settings.spellCheck !== false, menuBar: settings.menuBar !== false, autoUpdate: settings.autoUpdate !== false, betas: settings.betas === true }
 }
 
 /** Only the known switches, and only as `true` or `false`. */
 export function choiceChange(raw: unknown): Partial<DesktopChoices> {
   if (!raw || typeof raw !== 'object') return {}
   const change: Partial<DesktopChoices> = {}
-  for (const key of ['spellCheck', 'menuBar', 'autoUpdate'] as const) {
+  for (const key of ['spellCheck', 'menuBar', 'autoUpdate', 'betas'] as const) {
     const value = (raw as Record<string, unknown>)[key]
     if (typeof value === 'boolean') change[key] = value
   }

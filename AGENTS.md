@@ -15,7 +15,7 @@ Usual Bot is a Mac app (Electron) and an iPhone app (React Native) over one Type
 ## Ways to hurt yourself
 
 1. **Writing to a real gateway.** Its agents, models and skills are the developer's real ones: a test message costs money, and Make Default changes an agent everywhere. Use the demo (`USUALBOT_DEMO=1`, or a `usualbot://look/…` link on the iPhone) or the fakes, and a real gateway only when the change depends on it and the developer agrees.
-2. **Publishing without being asked.** `scripts/release.mjs` reaches every tester and every Mac, `pnpm publish-update` in `Mobile/` and a deploy of `Services/updates` every iPhone the next time it checks. Do one only when the developer asks for that one. `--check` and `--dry-run` send nothing.
+2. **Publishing without being asked.** `scripts/release.mjs` reaches every tester and every Mac, `pnpm publish-update` in `Mobile/` and a deploy of `Services/updates` every iPhone the next time it checks. Do one only when the developer asks for that one. A beta (`scripts/release.mjs beta`) reaches everybody who turned betas on and may update their gateway's plugin, and `--promote` everyone: each needs its own ask. `--check` and `--dry-run` send nothing.
 3. **Cutting iPhones off from updates.** A change to a native file, a package with native code or `app.json` needs a new install, and iPhones on the build before it get no more screens until they have it. Say so in the pull request,
    which CI labels **new iPhone install**.
 4. **Touching real credentials and chats.** Never print, commit or clear the saved sign-in. What a gateway sends and the offline copy hold real conversations. Signing keys stay outside the repository. Examples use `100.101.102.103` and `hermes.example.com`.
@@ -44,7 +44,7 @@ The likely defect is a change that works where you tested and is missing elsewhe
 
 The Mac app is a download from GitHub Releases, signed and checked by Apple, and updates itself. The iPhone app is on TestFlight. A bad version of either can be stopped at `bot.usual.dev/versions`, and the apps on it go back.
 
-**Releases are made from a laptop, by a developer with write access, or by their agent when they ask.** GitHub makes none, and nothing releases on a schedule. `scripts/release.mjs` takes everything merged since the last one, and sends the iPhone a quick update or a TestFlight build, whichever it needs: [Releasing](docs/guides/releasing.md).
+**Releases are made from a laptop, by a developer with write access, or by their agent when they ask.** GitHub makes none, and nothing releases on a schedule. `scripts/release.mjs` takes everything merged since the last one, and sends the iPhone a quick update or a TestFlight build, whichever it needs: [Releasing](docs/guides/releasing.md). `beta` gives a version only to those who turned on **Get beta versions**, until it's promoted.
 
 ## Versions
 

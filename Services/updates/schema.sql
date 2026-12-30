@@ -23,3 +23,13 @@ CREATE TABLE IF NOT EXISTS mac (
   made_from TEXT NOT NULL,
   at INTEGER NOT NULL
 );
+
+-- The Mac's betas, until each is promoted: only a Mac that asks for betas is told of them. A table of their own, so
+-- a service from before betas can't offer one to everybody.
+CREATE TABLE IF NOT EXISTS mac_betas (
+  version TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  words TEXT NOT NULL,
+  made_from TEXT NOT NULL,
+  at INTEGER NOT NULL
+);

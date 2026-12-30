@@ -64,6 +64,24 @@ it('brings every native build’s screens, the ones to go back to as well', asyn
   assert.match(readFileSync(join(folder, '_headers'), 'utf8'), /immutable/)
 })
 
+it('brings a beta too, also where there’s nothing else, and refuses one that isn’t ours', async () => {
+  const beta = { ...signed(newer), back: signed(older) }
+  const both = { ...signed(older), beta: signed(newer), past: [] }
+  const { folder, bring } = place([{ beta, past: [] }, { ...both, ...signed(other), beta: signed({ ...other, id: 'x', createdAt: newer.createdAt }) }])
+  assert.deepEqual([...(await bring()).keys()], ['aaaa', 'bbbb'])
+  assert.equal(readdirSync(join(folder, 'files')).length, 4)
+  await assert.rejects(place([{ ...both, beta: signed(newer, theirs) }]).bring, /Nothing was changed/)
+})
+
+it('starts from what’s promoted while parts of Cloudflare still say it’s a beta', async () => {
+  const { bring } = place([])
+  const answers = [{ ...signed(older), beta: signed(newer), past: [] }, { ...signed(newer), past: [] }]
+  let asks = 0
+  const files = globalThis.fetch
+  globalThis.fetch = async (url) => (url.endsWith('/published') ? Response.json([answers[asks++ % 3 === 1 ? 1 : 0]]) : files(url))
+  assert.equal((await bring()).get('aaaa').beta, undefined)
+})
+
 it('downloads only what isn’t here, and keeps nothing phones aren’t offered', async () => {
   const { asked, folder, bring } = place([{ ...signed(newer), past: [] }])
   mkdirSync(join(folder, 'files'), { recursive: true })

@@ -7,6 +7,8 @@ One Cloudflare Worker for everything the apps ask about newer versions. It does 
 - **Says which TestFlight build is the newest,** for older TestFlight builds, which ask. An app can't ask
   TestFlight that, so the Worker asks App Store Connect.
 
+Each app can ask for **betas**: versions everyone else gets later, or never.
+
 It also has a page that can stop a bad version of either app.
 
 It answers at `bot.usual.dev`, which is built into every app, so that address has to stay.
@@ -53,7 +55,7 @@ knew. Anything but GET and HEAD is 405, `{ "error": "Use GET." }`.
 ### `GET /mac`
 
 The app asks 5 seconds after it opens and then every hour. `count=1` comes with the first check of a day, and
-`was=<version>` when it was counted under another version that day. Nothing else is sent.
+`was=<version>` when it was counted under another version that day, and `channel=beta` from a Mac that gets betas. Nothing else is sent.
 
 - **204, empty:** it has the version it should.
 - **200:** it should have this one instead: a newer version, or the one before when its own was stopped.
@@ -82,7 +84,7 @@ involved. It's all in the request's headers:
 | `expo-platform` | `ios` |
 | `expo-runtime-version` | The native build, a fingerprint of everything native in it |
 | `expo-current-update-id` | The version that's running |
-| `expo-extra-params` | Only on the first check of a day, or after a version didn't start: `count="<version>"`, `was="<version>"` when it was counted under another today, `failed="<version>"` |
+| `expo-extra-params` | `channel="beta"` from a phone that gets betas. On the first check of a day, or after a version didn't start, also `count="<version>"`, `was="<version>"` when it was counted under another today, `failed="<version>"` |
 
 Expo's client sends more, such as a random install ID and, after a launch that failed, the first 1,024
 characters of the error. The Worker doesn't read, keep or log them.
@@ -120,7 +122,7 @@ for good by whoever downloads them. Cloudflare serves them without running the W
 ### `GET /published`
 
 What `/manifest` can answer, for every native build at once: each one's newest screens, the way back, and what came
-before. All of it is signed, and phones are given the same. `live.mjs` reads it.
+before, betas too. All of it is signed, and phones are given the same. `live.mjs` reads it.
 
 ### `GET /versions`
 
@@ -181,6 +183,20 @@ pnpm publish-update --words="Faster chat list"   # what's new, in place of the l
   doesn't try them again. The app says so in its log (`problem.update_failed`, with the update's first
   eight characters) and in Settings. A failure after that is an ordinary crash: publish a fix.
 
+## Betas
+
+`node scripts/release.mjs beta` makes one and `--promote` gives it to everyone ([Releasing](../../docs/guides/releasing.md#a-beta)).
+
+- **An iPhone's** sits beside what everyone gets, in the same signed file (`Mobile/scripts/offers.mjs`). Promoting it moves
+  it over, byte for byte, and deploys: that needs no key.
+- **A Mac's** is in a table of its own, `mac_betas`, and promoting it moves the row to `mac`. So a Worker from before betas
+  can't give one to everybody.
+- **Its way back is what everyone gets,** not the beta before it: that one was never out for everyone, and a promoted beta keeps its
+  way back.
+- **An app that stops asking isn't sent back.** It would have to open what a newer version saved.
+- A script that publishes makes the tables that are missing. **Before a deploy by hand, run the `d1 execute` line under
+  [Set it up](#set-it-up)**: it leaves the tables that are there alone. Without `mac_betas` there are no betas for the Mac, and all else works.
+
 ## Stop a version
 
 Press Stop at `bot.usual.dev/versions`. From then on nobody else gets it, and those who have it go back to the
@@ -210,7 +226,7 @@ for a moment, or when it next starts. To offer a stopped version again, publish 
 
 ## What it keeps
 
-The Mac's versions, which versions were stopped, and how many iPhones and Macs were on each version each day: a
+The Mac's versions and betas, which versions were stopped, and how many iPhones and Macs were on each version each day: a
 row per day and version in D1 (`schema.sql`), and nothing about the phone or the Mac. Settings says so in
 both. Nothing at all is kept about a `/v1/latest`.
 

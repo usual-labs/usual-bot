@@ -97,7 +97,7 @@ out deletes what the app keeps of that gateway.
 
 Both apps ask [our update service](../../Services/updates/README.md) at `bot.usual.dev`. The Mac app downloads its next version from
 GitHub Releases. The iPhone app takes new screens and logic by itself, signed, and needs TestFlight only when something
-native changed. A bad version of either can be stopped, and the apps on it go back.
+native changed. Whoever turns on **Get beta versions** gets some versions before everyone else. A bad version of either can be stopped, and the apps on it go back.
 
 ## Demo mode
 

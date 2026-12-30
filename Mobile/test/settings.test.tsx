@@ -96,6 +96,15 @@ it('changes the theme and what chats show', async () => {
   await flip('Show posts from X', true)
 })
 
+it('has the switch for betas in General', async () => {
+  await open('General')
+  await fireEvent(screen.getByLabelText('Get beta versions'), 'valueChange', true)
+  expect(screen.getByLabelText('Get beta versions').props.value).toBe(true)
+  expect(localStorage.getItem('usual-bot.betas')).toBe('on')
+  await fireEvent(screen.getByLabelText('Get beta versions'), 'valueChange', false)
+  expect(localStorage.getItem('usual-bot.betas')).toBeNull()
+})
+
 it('has the hidden Bots in General', async () => {
   await open('General')
   expect((await screen.findAllByText('Hidden Bots')).length).toBeGreaterThan(0)

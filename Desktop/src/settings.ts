@@ -30,6 +30,8 @@ export interface DesktopSettings {
   spellCheck?: boolean
   menuBar?: boolean
   autoUpdate?: boolean
+  /** This one is off unless `true`. */
+  betas?: boolean
   /** The day this Mac last counted among those on its version, in UTC (updates.ts). */
   counted?: { day: string; version: string }
 }

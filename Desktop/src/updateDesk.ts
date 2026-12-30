@@ -12,6 +12,7 @@ import { Updates } from './updates.js'
 export class UpdateDesk {
   private readonly updates: Updates
   private heard: ((update: DesktopUpdate) => void) | null = null
+  private betas: boolean | null = null
   /** The windows whose page has a call or dictation on. */
   private readonly busy = new Set<number>()
 
@@ -45,6 +46,12 @@ export class UpdateDesk {
       this.busy.add(sender.id)
       sender.once('destroyed', () => this.busy.delete(sender.id))
     })
+  }
+
+  /** What this Mac should have depends on whether it gets betas. */
+  noteBetas(isOn: boolean) {
+    if (this.betas !== null && this.betas !== isOn) void this.updates.lookAgain()
+    this.betas = isOn
   }
 
   /** At the start: offers to move the app when no update could go in where it is. `true` when it moved. */

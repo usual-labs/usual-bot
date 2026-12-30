@@ -1,6 +1,7 @@
 /** Settings › General: the view, how the app looks and what chats show. */
 import { useState } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { betaWords } from '@/features/settings/betaWords'
 import { useChatPreferences } from '@/features/settings/chatPreferences'
 import { describeError } from '@/gateway/errors'
 import { showBot } from '@/model/bots/editing'
@@ -8,16 +9,19 @@ import { type Contact, rosterOrder } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useActiveGateway } from '@/model/react'
 import { watch } from '@/model/watch/watch'
+import { getsBetas, setGetsBetas } from '../betas'
 import { Text } from '../chat/Words'
 import { BotAvatar } from '../kit/Avatar'
 import { RowButton } from '../kit/more'
 import { Foot, Group, Note, PageScroll, Picker, Row, Toggle } from '../kit/rows'
 import { appearance, type Look, setAppearance } from '../phone/appearance'
+import { look as lookForUpdate } from '../updates'
 
 export function GeneralPage() {
   const gateway = useActiveGateway()
   const preferences = useChatPreferences()
   const [look, setLook] = useState<Look>(appearance)
+  const [betas, setBetas] = useState(getsBetas)
   return (
     <PageScroll>
       <Group title="Appearance">
@@ -43,6 +47,18 @@ export function GeneralPage() {
         <Toggle label="Show posts from X" detail="A link to a post on X shows the post. This iPhone asks X for it, so X sees your address." isOn={preferences.showsXPosts} onChange={(isOn) => preferences.set('showsXPosts', isOn)} />
       </Group>
       {gateway && <HiddenBots key={gateway.id} gateway={gateway} />}
+      <Group title="Updates">
+        <Toggle
+          label={betaWords.label}
+          detail={betaWords.detail}
+          isOn={betas}
+          onChange={(isOn) => {
+            setGetsBetas(isOn)
+            setBetas(isOn)
+            void lookForUpdate()
+          }}
+        />
+      </Group>
     </PageScroll>
   )
 }
