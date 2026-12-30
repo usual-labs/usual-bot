@@ -1634,6 +1634,17 @@ same groups. Preferences stay on this device.
   the live view. When the Bot needs you at its computer, the same card says **Action needed**, with **I’m
   Done** and **Open Screen** (**Take Over** on iPhone). It's off unless you turn it on, on each device, and
   uses more data. A Bot that browses any other way, such as in the cloud, has no picture to show.
+
+  On the Mac, **Shade long replies** fades a long reply except the lines that matter, such as what you need
+  to answer or do. Point at a faded paragraph to read it as usual. **Shades** is how many
+  to use: **2** sets what matters apart from the rest, and **3** or **4** tell more apart. **Fade** is how far
+  the rest fades: **Gentle**, **Medium** or **Strong**. An example under them shows both. It needs a key of
+  your own for **Vercel AI Gateway** or **OpenRouter**: choose one under **Service**, press **Get a key**, then
+  paste it and press **Save**. Usual Bot tries the key at once with one tiny question, and either says **Working** or
+  what's wrong, such as an account without credit. **Test** tries it again later. Vercel only promises not to
+  keep replies on a paid plan or with credit you bought, so a free account's key doesn't work. Long replies in the chats and rooms you open then go to that service to be scored, each
+  with your message before it, and it's asked not to keep them. It bills your account; 80 replies cost about
+  one US cent when we tried it. **Remove** takes the key off this Mac.
 - **Gateway:** see [Settings › Gateway](#settings--gateway) below.
 - **Usage:** see what your Bots spent over the last 7, 30 or 90 days, or how many tokens they used when
   Hermes doesn't know the cost: a bar a day, for which days were busy, and the share each Bot used. The

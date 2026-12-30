@@ -899,6 +899,43 @@ How each app gets at the microphone and the speakers is in [mac.md](mac.md) (Spe
     - With either, iPhone has no bar for what a Bot left running: **Show** opens the Bot's page, which has
       its Stop. Rooms, the ⌥Space panel and notifications are as before.
 
+## Reply shading (Labs)
+
+The owner's idea (December 2026): have a decision model weigh a long reply's sentences, and show what matters
+in ink and the rest in lighter greys. `Web/src/model/chat/shades/` has the rules, `shadeMarks.ts` draws them.
+
+- **It sends replies outside the gateway, so it's off until turned on,** and Settings says where they go
+  before that. The person brings their own key, for Vercel AI Gateway or OpenRouter. Both are asked for
+  endpoints that keep nothing.
+- **Both services run the same model** (TypeSafe's Jev 1.16) with the same questions and answers, so there's one
+  way to ask and two addresses (`Web/server/scoring.ts`). The version is pinned: the weights were fitted to it.
+- **The sentences compete, then each is asked about.** Two questions have every sentence as an option ("which
+  one should they read?", "which needs them?"), and three yes-or-no ones go with each sentence. The two found
+  the lines that matter far better than any yes or no. Asked in one go: about 0.3 s and a hundredth of a cent.
+- **Lists, paragraphs and titles are weighed as groups.** Sentence by sentence, titles stood out over grey items
+  and paragraphs looked torn. So a title goes with its items, a short list's items go together, and a
+  paragraph steps back whole or not at all.
+- **Two, three or four shades, and three strengths of fade,** as how much to fade is a matter of taste. Every
+  reply is kept at four levels and fewer are merged from them (`fewerLevels`), so a choice asks the service nothing. The
+  fourth is for paragraphs whose best line nearly stood out: they hold 14 of the 25 lines the reader marked
+  and `key` missed. The settings show an example, as no chat is in sight there.
+- **Colour only, once the reply is written.** Nothing moves or waits for it, and a reply that can't be scored shows
+  as it always did. The paragraph under the pointer is back in ink, as the lightest grey is too light to
+  read comfortably (about 2.4 to 1 at Medium, 1.7 at Strong). Increase Contrast darkens them all, whatever the fade.
+- **A key is tried with a real question before it's kept.** Asking a service about the key isn't enough: a good one
+  can belong to an account without credit, or one that may not ask for nothing to be kept. Vercel allows that
+  only on a paid plan or with bought credit, and answers 403 otherwise.
+- **What fails is asked again.** After 2, 10 and then every 60 seconds when a service is busy, down or can't be reached,
+  and every 10 minutes when only the person can fix it, such as credit. A key that works again starts
+  over at once. A reply the service won't take, or that failed five times by itself, is left until then.
+- **A reply is shaded whole or not at all.** The marks are matched to the drawn words by letters and digits. A
+  reply with maths can't be matched, and stays plain.
+- **Not on iPhone yet:** its Markdown view can't colour a sentence by itself. Not in the ⌥Space panel, the
+  Inbox or what Bots say to each other either, where little is long or none of it is to you.
+- **How good it is isn't settled.** On 26 replies from the demo it found 76% of the lines a careful reader marked,
+  and 72% of what it marked was right. That reader was another model, not a person. Long reports with several
+  findings are its weak spot. OpenRouter was built from its documentation and never tried with a key.
+
 ## Reply times
 
 - **Finished times are what this device saw** (`replyTime.ts`). `session.info` carries `turn_started_at`

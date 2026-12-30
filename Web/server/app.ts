@@ -8,6 +8,7 @@ import { config } from './config.js'
 import { carriesSecret, isDesktop } from './desktop.js'
 import { GatewayError, GatewaySession } from './gateway.js'
 import { accountOf, addGateway, removeGateway, renameGateway, saveShared, summaryOf } from './gateways.js'
+import { removeKey, saveKey, savedKeys, score } from './scoring.js'
 import { contentSecurityPolicy, gatewayPathAllowed, refusal } from './security.js'
 import { CodecError, StateLocked, type StateStore } from './state.js'
 import { xPicture, xPost } from './xPosts.js'
@@ -172,6 +173,12 @@ export function createApp(store: StateStore) {
   // A post on X a reply links to, and its pictures (server/xPosts.ts).
   app.get('/api/x/posts/:id', (c) => xPost(c))
   app.get('/api/x/pictures', (c) => xPicture(c))
+
+  // Scoring a long reply's sentences, with the person's own key (server/scoring.ts).
+  app.get('/api/scoring', async (c) => c.json(await savedKeys(store)))
+  app.put('/api/scoring/:service/key', (c) => saveKey(c, store))
+  app.delete('/api/scoring/:service/key', (c) => removeKey(c, store))
+  app.post('/api/scoring/:service', (c) => score(c, store))
 
   // The gateway's own HTTP API, with the sign-in attached. Only /api/ paths, never its sign-in.
   app.all('/api/gateways/:id/http/*', async (c) => proxy(c, session(c.req.param('id'))))

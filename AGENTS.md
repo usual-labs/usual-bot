@@ -8,7 +8,7 @@ Usual Bot is a Mac app (Electron) and an iPhone app (React Native) over one Type
 - **One brain.** What Usual Bot knows and does is written once, in TypeScript (`Web/src/model`), and both apps run it. Screens may differ between them; rules may not. A bug fixed in two places was fixed in the wrong place.
 - **Electron and React Native first, Swift where they fall short.** Swift is for what they can't do, or couldn't do well enough when tried: a call with the iPhone locked, widgets, Siri, a notification's picture. Keep it thin, keep decisions out of it, and write down what fell short.
 - **Steady.** Nothing on screen jumps. Typing and scrolling never wait for the gateway. A message someone wrote is never lost. A reply shows once it's fully written.
-- **Private.** Tokens and conversations stay on the device and the user's own gateway. Push passes through Usual's relay sealed for each device, so the relay never reads it. The only thing counted is which versions are in use.
+- **Private.** Tokens and conversations stay on the device and the user's own gateway. Reply shading in Labs sends replies elsewhere, so it's off until they turn it on, and says where they go. Push passes through Usual's relay sealed for each device, so the relay never reads it. The only thing counted is which versions are in use.
 - **Plain.** Text in the app says what happened and what to do next.
 - **Independent.** Usual Bot isn't affiliated with Nous Research, and says so.
 

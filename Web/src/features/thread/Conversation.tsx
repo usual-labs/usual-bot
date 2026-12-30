@@ -42,6 +42,8 @@ import { type MessageActions, MessageActionsContext } from '@/features/thread/me
 import { BotDirectoryContext, type BotDirectory } from '@/features/thread/ReportLines'
 import { OutboxBubbles } from '@/features/thread/OutboxBubbles'
 import { DateLabel, type EarlierMessages, Transcript } from '@/features/thread/Transcript'
+import { useAsked } from '@/features/thread/replyShading'
+import { AskedContext } from '@/features/thread/shadeMarks'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
 import { useFinderJump, useFinding } from '@/features/thread/chatFinder'
 import { messagePins } from '@/features/thread/messagePins'
@@ -145,6 +147,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const asksKey = [...asks].join('\n')
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const waitingAsks = useMemo(() => asks, [asksKey])
+  const asked = useAsked(items)
 
   const cards = (
     <>
@@ -270,36 +273,38 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
           <ChatContactContext.Provider value={contact}>
             <BotDirectoryContext.Provider value={directory}>
               <WaitingAsksContext.Provider value={waitingAsks}>
-                <Transcript
-                  items={items}
-                  load={load}
-                  lineLoads={thread.lineLoads}
-                  rows={(start, until) => [
-                    ...transcriptRows(items, cardsAt, start, exchanges, keptFailures, until),
-                    ...(liveScreen && until === null ? [{ kind: 'screen', id: -5, machine: liveScreen } as const] : []),
-                    ...(outbox.length > 0 && until === null ? [{ kind: 'outbox', id: -3 } as const] : []),
-                    ...(hasStatusRow && until === null ? [{ kind: 'status', id: -4 } as const] : [])
-                  ]}
-                  counts={counts}
-                  renderRow={renderRow}
-                  datedItems={datedItems}
-                  newLine={newLine}
-                  target={target}
-                  onJumped={() => {
-                    if (routeJump !== null) navigation.clearMessageJump()
-                    else if (linkJump.target !== null) linkJump.taken()
-                    else if (finderJump !== null) finder?.jumpTaken()
-                    else setReturnJump(null)
-                  }}
-                  arrival={arrival}
-                  sent={sent}
-                  onShowDetails={navigation.toggleDetails}
-                  received={received}
-                  earlier={earlier}
-                  header={header}
-                  hasCapsule={statusPlace === 'capsule'}
-                  label={`Conversation with ${agentName}`}
-                />
+                <AskedContext.Provider value={asked}>
+                  <Transcript
+                    items={items}
+                    load={load}
+                    lineLoads={thread.lineLoads}
+                    rows={(start, until) => [
+                      ...transcriptRows(items, cardsAt, start, exchanges, keptFailures, until),
+                      ...(liveScreen && until === null ? [{ kind: 'screen', id: -5, machine: liveScreen } as const] : []),
+                      ...(outbox.length > 0 && until === null ? [{ kind: 'outbox', id: -3 } as const] : []),
+                      ...(hasStatusRow && until === null ? [{ kind: 'status', id: -4 } as const] : [])
+                    ]}
+                    counts={counts}
+                    renderRow={renderRow}
+                    datedItems={datedItems}
+                    newLine={newLine}
+                    target={target}
+                    onJumped={() => {
+                      if (routeJump !== null) navigation.clearMessageJump()
+                      else if (linkJump.target !== null) linkJump.taken()
+                      else if (finderJump !== null) finder?.jumpTaken()
+                      else setReturnJump(null)
+                    }}
+                    arrival={arrival}
+                    sent={sent}
+                    onShowDetails={navigation.toggleDetails}
+                    received={received}
+                    earlier={earlier}
+                    header={header}
+                    hasCapsule={statusPlace === 'capsule'}
+                    label={`Conversation with ${agentName}`}
+                  />
+                </AskedContext.Provider>
                 {pictures.viewer}
               </WaitingAsksContext.Provider>
             </BotDirectoryContext.Provider>
