@@ -1,7 +1,7 @@
 /**
- * What the Mac opens in windows of their own, over the page: Settings and a Bot's computer or browser. Each
- * has an address, so Back closes it and a reload keeps it. On a phone they take the whole page, as iPhone's
- * sheets and full-screen covers do.
+ * What shows over the page: Settings, and on the phone's layout a Bot's computer or browser. Each has an
+ * address, so Back closes it and a reload keeps it. There they take the whole page, as iPhone's sheets and
+ * full-screen covers do.
  */
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { X } from 'lucide-react'
@@ -82,7 +82,8 @@ export function ShellOverlays({ route, gatewayId }: { route: ShellRoute; gateway
       </Overlay>
     )
   }
-  if (route.kind === 'chat' && route.screen && gatewayId === route.gatewayId) {
+  // Wide, it's a tab of the side pane (`useAskedTab`).
+  if (shell.isPhone && route.kind === 'chat' && route.screen && gatewayId === route.gatewayId) {
     const kind = route.screen
     return (
       // Esc belongs to the Bot's computer while you use it.

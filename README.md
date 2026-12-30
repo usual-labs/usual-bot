@@ -81,11 +81,11 @@ real app: enter your gateway's address, for example `https://hermes.example.com`
     <td>A room: messages go to every Bot, <code>@name</code> talks to one.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/mac-profile.png" alt="A Bot's profile beside its chat: this chat's model, thinking and context, and the Bot's routines, skills, apps, vault and machine"></td>
+    <td><img src="docs/screenshots/mac-profile.png" alt="The side pane beside a chat, with tabs for the Bot's Space and its profile, which shows what's running and this chat's model, thinking and memory"></td>
     <td><img src="docs/screenshots/mac-quick-message.png" alt="The quick message panel with requests waiting on you"></td>
   </tr>
   <tr>
-    <td>A Bot's profile beside its chat.</td>
+    <td>Every Bot has a side pane, with tabs for its files, profile, browser and more.</td>
     <td>Press ⌥Space anywhere to message a Bot or answer an approval.</td>
   </tr>
 </table>

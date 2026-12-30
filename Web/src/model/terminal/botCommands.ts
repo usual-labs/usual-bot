@@ -7,7 +7,7 @@ export function isUsingTool(items: readonly TranscriptItem[], isRunning: boolean
   return isRunning && last?.kind === 'activity' && last.steps.some((step) => step.state === 'running' && test(step.name))
 }
 
-/** How a command ended, as the drawer says it. `null` for a command that finished with nothing to say. */
+/** How a command ended, as the Commands tab says it. `null` for a command that finished with nothing to say. */
 export function commandEnding(step: ToolStep): string | null {
   const seconds = typeof step.duration === 'number' ? step.duration.toFixed(1) : null
   if (step.state === 'running') return step.progress ? `Running · ${step.progress}` : 'Running…'

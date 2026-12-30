@@ -20,10 +20,13 @@ import {
   routeHasPanel,
   type ScreenKind,
   type ShellRoute,
-  settingsPath
+  settingsPath,
+  tabPath
 } from '@/features/shell/routes'
 import { openInMain, openInOwnWindow, staysInOwnWindow } from '@/features/shell/ownWindows'
 import { isOwnWindow } from '@/lib/ownWindow'
+import { panesOf } from '@/model/pane/panes'
+import type { PaneTab } from '@/model/pane/tabs'
 import { useApp } from '@/model/react'
 
 /** Narrower than this the page is laid out as the iPhone app: the list, then the chat on its own. */
@@ -76,18 +79,24 @@ function leave(navigate: NavigateFunction, location: Location, fallback: string)
 
 export interface ShellNavigation {
   openGateway(gatewayId: string): void
-  /** A Bot's chat or a room. On a wide page the side panel stays open from chat to chat. */
-  openContact(contactId: string, options?: { gatewayId?: string; panel?: boolean; messageId?: string | number; replace?: boolean }): void
+  /** A Bot's chat or a room, its side pane as you left it. */
+  openContact(contactId: string, options?: { gatewayId?: string; messageId?: string | number; replace?: boolean }): void
   /** An address of this page's: a chat a link names. */
   openPath(path: string): void
   /** The phone's back button: the chat list. */
   closeChat(): void
-  /** The open chat's profile, or the open room's details: ⌃⌘I and the name at the top. */
+  /**
+   * A tab of the open chat's side pane; from a chat's own window, in a window of its own. The phone's layout
+   * has no pane: what it can show has a page there.
+   */
+  openTab(tab: PaneTab): void
+  /** The open chat's profile, or the open room's details: ⌘I and the name at the top. */
   toggleDetails(): void
   /** A page of the open chat's profile (`''` for its first), for the profile's own links. */
   openProfile(page?: string): void
+  /** The phone's page of them. */
   closeDetails(): void
-  /** A Bot's computer or browser: over the page, or in the Mac app in a window beside it. */
+  /** A Bot's computer or browser: a tab, or from the phone's layout a window of its own. */
   openScreen(kind: ScreenKind): void
   closeScreen(): void
   /** Settings, at `tab`. Switching tabs replaces the address, so Back leaves Settings. */
@@ -115,39 +124,47 @@ export function useShellNavigation(): ShellNavigation {
       navigate(path, { replace, state })
     }
     const openChat = route.kind === 'chat' || route.kind === 'room' ? route : null
+    /** The pane beside the open chat; a window of its own and the phone's layout have none. */
+    const panes = openChat && !isPhone && !isOwnWindow() && app.active?.id === openChat.gatewayId ? panesOf(app.active) : null
+    const openTab = (tab: PaneTab) => {
+      if (!openChat) return
+      if (panes) panes.open(openChat.contactId, tab)
+      else if (isOwnWindow()) openInOwnWindow(tabPath(openChat.gatewayId, openChat.contactId, tab))
+    }
     return {
       openGateway: (gatewayId) => go(gatewayPath(gatewayId)),
       openContact: (contactId, options = {}) => {
         const gatewayId = options.gatewayId ?? activeId
         if (!gatewayId) return
-        // The Mac keeps the profile open from chat to chat; iPhone's pushed one doesn't follow. From
-        // the address as it is now: a click just after the panel closed comes before this re-renders.
-        const panel = options.panel ?? (!isPhone && routeHasPanel(parseRoute(window.location.pathname)))
-        go(contactPath(gatewayId, contactId, { panel, messageId: options.messageId }), options.replace)
+        go(contactPath(gatewayId, contactId, { messageId: options.messageId }), options.replace)
       },
       openPath: (path) => go(path),
       closeChat: () => {
         const gatewayId = openChat?.gatewayId ?? activeId
         if (gatewayId) go(gatewayPath(gatewayId))
       },
+      openTab,
       toggleDetails: () => {
         if (!openChat) return
-        const shown = routeHasPanel(route)
-        if (shown) return leaveDetails()
-        // A wide page's panel isn't a place of its own: it's kept in the address for a reload, not
-        // in the history. On a phone the profile is pushed over the chat, and Back closes it.
-        go(contactPath(openChat.gatewayId, openChat.contactId, { panel: true }), !isPhone, isPhone ? { from: here(location) } : undefined)
+        if (panes) {
+          if (panes.shows(openChat.contactId, 'profile')) return panes.setOpen(openChat.contactId, false)
+          return openTab(panes.of(openChat.contactId).tabs.find((tab) => tab.kind === 'profile') ?? { kind: 'profile', page: '' })
+        }
+        if (routeHasPanel(route)) return leaveDetails()
+        // On a phone it's pushed over the chat, and Back closes it.
+        go(contactPath(openChat.gatewayId, openChat.contactId, { panel: true }), false, { from: here(location) })
       },
       openProfile: (page = '') => {
         if (route.kind !== 'chat') return
+        if (panes) return openTab({ kind: 'profile', page })
         go(chatPath(route.gatewayId, route.contactId, { profile: page || true }), route.profile, route.profile ? (location.state as OverlayState) : { from: here(location) })
       },
       closeDetails: () => leaveDetails(),
       openScreen: (kind) => {
         if (route.kind !== 'chat') return
-        const path = chatPath(route.gatewayId, route.contactId, { screen: kind })
+        if (panes) return openTab({ kind })
         // A window of its own; one that's open comes forward.
-        openInOwnWindow(path)
+        openInOwnWindow(chatPath(route.gatewayId, route.contactId, { screen: kind }))
       },
       closeScreen: () => {
         if (route.kind === 'chat' && route.screen) leave(navigate, location, chatPath(route.gatewayId, route.contactId))
@@ -179,10 +196,7 @@ export function useShellNavigation(): ShellNavigation {
 
     function leaveDetails() {
       if (!openChat || !routeHasPanel(route)) return
-      const plain = contactPath(openChat.gatewayId, openChat.contactId)
-      // On a phone the profile was pushed over the chat; on a wide page it's a panel beside it.
-      if (isPhone) leave(navigate, location, plain)
-      else navigate(plain, { replace: true })
+      leave(navigate, location, contactPath(openChat.gatewayId, openChat.contactId))
     }
   }, [navigate, location, activeId, isPhone, app])
 }
@@ -194,4 +208,4 @@ export function lastChatPath(app: { active: { id: string; lastChat: string | nul
   return active.lastChat ? contactPath(active.id, active.lastChat) : gatewayPath(active.id)
 }
 
-export { chatPath, contactPath, gatewayPath, roomPath, routinesPath, settingsPath }
+export { chatPath, contactPath, gatewayPath, roomPath, routinesPath, settingsPath, tabPath }

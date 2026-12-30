@@ -4,7 +4,11 @@
 import { Images, LoaderCircle } from "lucide-react";
 import type { CSSProperties } from "react";
 import { type ChatPicture, useChatPicture } from "@/features/thread/chatPicture";
-import { fileName, useMediaSource } from "@/features/thread/mediaSource";
+import {
+  fileName,
+  openAsTab,
+  useMediaSource,
+} from "@/features/thread/mediaSource";
 import {
   pictureSize,
   pileLabel,
@@ -23,7 +27,7 @@ export function PicturePile({ paths }: { paths: readonly string[] }) {
     if (!source) return;
     watch("picture.pile", { n: paths.length });
     if (source.openPile) source.openPile(paths, source.profile);
-    else source.openFile({ name: fileName(paths[0]), path: paths[0] });
+    else openAsTab(source, { name: fileName(paths[0]), path: paths[0] });
   };
   return (
     <button

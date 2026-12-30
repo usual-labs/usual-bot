@@ -1,10 +1,8 @@
 /**
- * What the window holds besides the address: which sheets are up, the terminal drawer, the call, the
- * sidebar's rail. Features reach it with `useShell()`; the shell mounts `ShellProvider` once.
+ * What the window holds besides the address: which sheets are up, the call, the sidebar's rail. Features reach it with `useShell()`; the shell mounts `ShellProvider` once.
  */
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react'
 import { currentCall } from '@/features/voice/currentCall'
-import { local } from '@/lib/storage'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 
@@ -22,9 +20,6 @@ export interface ShellUI {
   /** New Bot and New Room: their sheets, which open the new chat when made. */
   newBot(): void
   newRoom(): void
-  /** The terminal drawer under a Bot's chat (⌃`): open for every Bot's chat until you hide it. */
-  terminalShown: boolean
-  setTerminalShown(shown: boolean): void
   /** The Bot a voice call is with, while one runs. */
   calling: string | null
   startCall(contactId: string): void
@@ -57,7 +52,6 @@ export interface ShellState {
   closeDialog(id: number): void
 }
 
-const terminalKey = 'showsTerminal'
 let nextDialog = 1
 
 /** The shell's state; `ShellProvider` hands `ui` to features. */
@@ -67,14 +61,9 @@ export function useShellState(options: { gateway: GatewayModel; isPhone: boolean
   const [shortcutsSheet, setShortcutsSheet] = useState(false)
   const [newBotOpen, setNewBotOpen] = useState(false)
   const [newRoomOpen, setNewRoomOpen] = useState(false)
-  const [terminalShown, setTerminal] = useState(() => local.get(terminalKey) === '1')
   const calling = useModel(currentCall).contactId
   const [dialogs, setDialogs] = useState<ShownDialog[]>([])
 
-  const setTerminalShown = useCallback((shown: boolean) => {
-    local.set(terminalKey, shown ? '1' : null)
-    setTerminal(shown)
-  }, [])
   const closeDialog = useCallback((id: number) => setDialogs((list) => list.filter((dialog) => dialog.id !== id)), [])
 
   const ui = useMemo<ShellUI>(
@@ -95,8 +84,6 @@ export function useShellState(options: { gateway: GatewayModel; isPhone: boolean
         setPalette(false)
         setNewRoomOpen(true)
       },
-      terminalShown,
-      setTerminalShown,
       calling,
       startCall: (contactId) => currentCall.start(gateway, contactId),
       endCall: () => currentCall.end(),
@@ -106,7 +93,7 @@ export function useShellState(options: { gateway: GatewayModel; isPhone: boolean
         setDialogs((list) => [...list, { id, render }])
       }
     }),
-    [gateway, isPhone, isRail, toggleSidebar, palette, shortcutsSheet, terminalShown, setTerminalShown, calling]
+    [gateway, isPhone, isRail, toggleSidebar, palette, shortcutsSheet, calling]
   )
   return { ui, newBotOpen, setNewBotOpen, newRoomOpen, setNewRoomOpen, dialogs, closeDialog }
 }

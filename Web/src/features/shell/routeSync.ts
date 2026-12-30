@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { chatPath, contactPath, gatewayPath, routeContactId, routeGatewayId, type ShellRoute } from '@/features/shell/routes'
+import { contactPath, gatewayPath, routeContactId, routeGatewayId, type ShellRoute, tabPath } from '@/features/shell/routes'
 import type { AppModel } from '@/model/AppModel'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { setPageTitle } from '@/model/notifications/pageTitle'
@@ -30,15 +30,17 @@ export function routeFix(route: ShellRoute, app: Pick<AppModel, 'signedIn'>, act
   return { kind: 'replace', path: gatewayPath(activeId) }
 }
 
-/** The chat to put on screen for a page showing `route`; `null` for the list or an overlay that covers the chat. */
-export function visibleContactOf(route: ShellRoute, isPhone: boolean): string | null {
+/** The chat to put on screen for a page showing `route`; `null` for the list, or something that covers the chat or shows without it. */
+export function visibleContactOf(route: ShellRoute, isPhone: boolean, isCovered = false): string | null {
+  if (isCovered) return null
   if (route.kind === 'chat' && route.screen) return null
+  if ((route.kind === 'chat' || route.kind === 'room') && route.tab) return null
   // On a phone the profile is a page over the chat; the Mac shows both.
   if (isPhone && route.kind === 'chat' && route.profile) return null
   return routeContactId(route)
 }
 
-export function useRouteSync({ app, gateway, route, isPhone }: { app: AppModel; gateway: GatewayModel | null; route: ShellRoute; isPhone: boolean }) {
+export function useRouteSync({ app, gateway, route, isPhone, isCovered }: { app: AppModel; gateway: GatewayModel | null; route: ShellRoute; isPhone: boolean; isCovered: boolean }) {
   const navigate = useNavigate()
   const lastActive = useRef<string | null>(null)
   const restored = useRef(new Set<string>())
@@ -66,7 +68,7 @@ export function useRouteSync({ app, gateway, route, isPhone }: { app: AppModel; 
     navigate(contactPath(gateway.id, lastChat), { replace: true })
   }, [isPhone, gateway, route, lastChat, navigate])
 
-  useChatOnScreen({ gateway, route, isPhone })
+  useChatOnScreen({ gateway, route, isPhone, isCovered })
 
   // A notification (or another part of the app) asked for a chat.
   const requested = gateway?.requestedContactId ?? null
@@ -85,13 +87,13 @@ export function useRouteSync({ app, gateway, route, isPhone }: { app: AppModel; 
   }, [title, route.kind])
 }
 
-/** The part a chat's own window has too: which chat is on screen, and its address when the Bot is renamed. */
-export function useChatOnScreen({ gateway, route, isPhone }: { gateway: GatewayModel | null; route: ShellRoute; isPhone: boolean }) {
+/** The part a chat's own window has too: which chat is on screen (not one the side pane covers), and its address when the Bot is renamed. */
+export function useChatOnScreen({ gateway, route, isPhone, isCovered = false }: { gateway: GatewayModel | null; route: ShellRoute; isPhone: boolean; isCovered?: boolean }) {
   const navigate = useNavigate()
   const location = useLocation()
 
   // The chat on screen, for read marking and the gateway's `client.activity`.
-  const visible = gateway && routeGatewayId(route) === gateway.id ? visibleContactOf(route, isPhone) : null
+  const visible = gateway && routeGatewayId(route) === gateway.id ? visibleContactOf(route, isPhone, isCovered) : null
   const known = visible !== null && gateway?.contact(visible) !== null
   useEffect(() => {
     if (!gateway) return
@@ -99,12 +101,14 @@ export function useChatOnScreen({ gateway, route, isPhone }: { gateway: GatewayM
   }, [gateway, visible, known])
   useEffect(() => () => gateway?.setVisibleContact(null), [gateway])
 
-  // A Bot renamed on the gateway since the address was made: its chat moved to the new name, and so did its computer.
+  // A Bot renamed on the gateway since the address was made: its chat moved to the new name, and so did what a window of its own shows.
   const contactId = routeContactId(route)
   const current = contactId && gateway ? gateway.currentId(contactId) : contactId
-  const screen = route.kind === 'chat' ? route.screen : null
+  const tab = route.kind === 'chat' ? (route.tab ?? (route.screen && { kind: route.screen })) : null
   useEffect(() => {
     if (!gateway || !contactId || current === contactId || !current) return
-    navigate(screen ? chatPath(gateway.id, current, { screen }) : contactPath(gateway.id, current) + location.search, { replace: true })
-  }, [gateway, contactId, current, screen, navigate, location.search])
+    navigate(tab ? tabPath(gateway.id, current, tab) : contactPath(gateway.id, current) + location.search, { replace: true })
+    // `tab` is the address's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gateway, contactId, current, route, navigate, location.search])
 }

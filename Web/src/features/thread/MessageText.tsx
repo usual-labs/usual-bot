@@ -9,7 +9,7 @@
 import 'katex/dist/katex.min.css'
 import { createMathPlugin } from '@streamdown/math'
 import { ExternalLink } from 'lucide-react'
-import { type ComponentProps, Fragment, memo, useMemo } from 'react'
+import { type ComponentProps, Fragment, memo, type ReactNode, useMemo } from 'react'
 import { defaultRehypePlugins, Streamdown } from 'streamdown'
 import { CodeBlock } from '@/features/thread/CodeBlock'
 import { DetectedItemsContext, rehypeDetected } from '@/features/thread/detectedMarks'
@@ -18,6 +18,7 @@ import { DiagramBlock } from '@/features/thread/DiagramBlock'
 import { InlineWidget } from '@/features/thread/InlineWidget'
 import { fileKind } from '@/features/files/fileKind'
 import { MediaView } from '@/features/thread/Media'
+import { fileName, openMedia, useMediaSource } from '@/features/thread/mediaSource'
 import { PicturePile } from '@/features/thread/PicturePile'
 import { messageBlocks, namedFiles } from '@/features/thread/markdownBlocks'
 import { rehypeAppLinks } from '@/features/thread/appLinkMarks'
@@ -29,7 +30,7 @@ import { trackedIn } from '@/features/thread/replyLinks'
 import { ReplyTable } from '@/features/thread/ReplyTable'
 import { decodedPath, linkParts, safeLink } from '@/features/thread/textLinks'
 import { cn } from '@/lib/utils'
-import { type DetectedItem, detected, detectedParts } from '@/model/chat/detectedText'
+import { type DetectedItem, detected, detectedParts, pathInCode } from '@/model/chat/detectedText'
 import { gatherPictures } from '@/model/chat/picturePile'
 import type { WidgetDirective } from '@/model/chat/widgetDirective'
 import { trackedKey } from '@/model/chat/trackedLink'
@@ -71,11 +72,37 @@ function Code(props: ComponentProps<'code'> & { 'data-block'?: unknown; node?: u
   return <CodeBlock code={code} language={language} />
 }
 
+/** A path in a code span opens its file, when the viewer can show it. A span, so it still selects with the words around it. */
+function InlineCode({ children }: { children?: ReactNode }) {
+  const source = useMediaSource()
+  const named = source && typeof children === 'string' ? pathInCode(children) : null
+  // A path in the Bot's workspace is found through its chat.
+  if (!named || fileKind(named.path) === 'other' || (named.isRelative && !source?.sessionId && !source?.isDemo)) return <code>{children}</code>
+  const name = fileName(named.path)
+  const open = () => openMedia(source, { name, path: named.path })
+  return (
+    <code
+      role="button"
+      tabIndex={0}
+      title={`Open ${name}`}
+      onClick={() => window.getSelection()?.isCollapsed !== false && open()}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        open()
+      }}
+      className="cursor-pointer underline decoration-[color-mix(in_srgb,currentColor_45%,transparent)] underline-offset-[3px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      {children}
+    </code>
+  )
+}
+
 const components = {
   a: Link,
   img: Picture,
   code: Code,
-  inlineCode: ({ children }: ComponentProps<'code'>) => <code>{children}</code>,
+  inlineCode: ({ children }: ComponentProps<'code'>) => <InlineCode>{children}</InlineCode>,
   table: ReplyTable,
   data: DetectedData
 }

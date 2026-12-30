@@ -17,7 +17,6 @@ import { RoomAvatar } from '@/components/avatar/AgentAvatar'
 import { composerState } from '@/features/composer/composerState'
 import { selectedRange } from '@/features/composer/selectionReply'
 import { quoteOfMessage, quoteOfSelection } from '@/features/composer/quotes'
-import type { ViewedFile } from '@/features/files/fileSource'
 import { memberColor } from '@/features/rooms/memberColor'
 import { sendingFilesWords } from '@/features/rooms/roomFileWords'
 import { RoomFilesRow, RoomReplyQuote } from '@/features/rooms/RoomMessageParts'
@@ -26,6 +25,7 @@ import type { WindowRows } from '@/model/chat/transcriptWindow'
 import { newLineItem, type ReadableItem } from '@/model/chat/readState'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { type Contact, makeContact, profileOf } from '@/model/contact'
+import type { ShownFile } from '@/model/pane/tabs'
 import { opensFiles, roomFileAt } from '@/model/rooms/roomFiles'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useGateway, useRoom } from '@/model/react'
@@ -93,7 +93,7 @@ function readableOf(item: TranscriptItem): ReadableItem {
   return { id: item.id, kind: content.kind, text, date: item.date }
 }
 
-function RoomConversation({ gateway, contact, room, openFile }: { gateway: GatewayModel; contact: Contact; room: RoomThread; openFile: (file: ViewedFile) => void }) {
+function RoomConversation({ gateway, contact, room, openFile }: { gateway: GatewayModel; contact: Contact; room: RoomThread; openFile: (file: ShownFile) => void }) {
   const route = useShellRoute()
   const navigation = useShellNavigation()
   const items = room.state.items

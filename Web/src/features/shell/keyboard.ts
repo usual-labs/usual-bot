@@ -12,7 +12,7 @@ export interface Combo {
   shift?: boolean
 }
 
-export type ShortcutSection = 'Essentials' | 'Chat' | 'Navigation' | 'Window' | 'Help'
+export type ShortcutSection = 'Essentials' | 'Chat' | 'Side Pane' | 'Navigation' | 'Window' | 'Help'
 
 export interface ShortcutSpec {
   title: string
@@ -57,8 +57,14 @@ const table = {
   /** Shown only; the message box queues. */
   queue: { title: 'Send when the reply ends', section: 'Chat', ...shown(['⌥↵'], ['Alt+Enter']) },
   stopReply: { title: 'Stop the reply', section: 'Chat', ...command('.') },
-  details: { title: 'Profile or room details', section: 'Chat', ...command('i') },
-  terminal: { title: 'Show or hide the terminal', section: 'Chat', mac: [{ key: 'j', meta: true }, { key: '`', ctrl: true }], other: [{ key: 'j', ctrl: true }, { key: '`', ctrl: true }] },
+  // ⌥⌘S, beside the sidebar's ⌃⌘S.
+  togglePane: { title: 'Show or hide the side pane', section: 'Side Pane', mac: [{ key: 's', meta: true, alt: true }], other: [{ key: 'b', ctrl: true, alt: true }] },
+  newTab: { title: 'New tab', section: 'Side Pane', ...command('t') },
+  closeTab: { title: 'Close tab', section: 'Side Pane', hint: 'While you work in the pane', ...command('w') },
+  previousTab: { title: 'Previous tab', section: 'Side Pane', ...command('[', { shift: true }) },
+  nextTab: { title: 'Next tab', section: 'Side Pane', ...command(']', { shift: true }) },
+  details: { title: 'Profile or room details', section: 'Side Pane', ...command('i') },
+  terminal: { title: 'Show or hide the terminal', section: 'Side Pane', mac: [{ key: 'j', meta: true }, { key: '`', ctrl: true }], other: [{ key: 'j', ctrl: true }, { key: '`', ctrl: true }] },
   endCall: { title: 'End a voice call', section: 'Chat', ...command('h', { shift: true }) },
   openInNewWindow: { title: 'Open in a new window', section: 'Chat', ...command('o', { alt: true }) },
   // The Go menu's Back and Forward.
@@ -92,7 +98,7 @@ export type ShortcutId = keyof typeof table
 /** The app's keys. The menu bar draws its own (Desktop/src/menu.ts) and the page still hears them. */
 export const shortcuts: Record<ShortcutId, ShortcutSpec> = table
 
-export const shortcutSections: ShortcutSection[] = ['Essentials', 'Chat', 'Navigation', 'Window', 'Help']
+export const shortcutSections: ShortcutSection[] = ['Essentials', 'Chat', 'Side Pane', 'Navigation', 'Window', 'Help']
 
 /** Apple keyboards: the Mac, and an iPad or iPhone with one. */
 export function isAppleKeyboard(platform = typeof navigator === 'undefined' ? '' : `${navigator.platform} ${navigator.userAgent}`): boolean {
@@ -114,6 +120,9 @@ const codeKeys: Record<string, string> = {
   Slash: '/',
   Backquote: '`',
   IntlBackslash: '`',
+  // ⇧[ types {.
+  BracketLeft: '[',
+  BracketRight: ']',
   Space: 'space',
   Enter: 'enter',
   Escape: 'escape',

@@ -1,22 +1,35 @@
 /** The shell's addresses (src/features/shell/routes.ts) and the address ↔ model rules (routeSync.ts). */
 import { describe, expect, it } from 'vitest'
 import { routeFix, visibleContactOf } from '@/features/shell/routeSync'
-import { chatPath, contactPath, gatewayPath, messageJump, parseRoute, roomPath, routeContactId, routeGatewayId, routeHasPanel, routinesPath, settingsPath } from '@/features/shell/routes'
+import { chatPath, contactPath, gatewayPath, messageJump, parseRoute, roomPath, routeContactId, routeGatewayId, routeHasPanel, routeTab, routinesPath, settingsPath, tabPath } from '@/features/shell/routes'
 
 describe('parseRoute', () => {
   it('reads every kind of address', () => {
     expect(parseRoute('/')).toEqual({ kind: 'home' })
     expect(parseRoute('/g/work')).toEqual({ kind: 'gateway', gatewayId: 'work' })
-    expect(parseRoute('/g/work/c/ops')).toEqual({ kind: 'chat', gatewayId: 'work', contactId: 'ops', profile: false, profilePage: '', screen: null })
+    expect(parseRoute('/g/work/c/ops')).toEqual({ kind: 'chat', gatewayId: 'work', contactId: 'ops', profile: false, profilePage: '', screen: null, tab: null })
     expect(parseRoute('/g/work/c/ops/profile')).toMatchObject({ kind: 'chat', profile: true, profilePage: '' })
     expect(parseRoute('/g/work/c/ops/profile/routines/abc')).toMatchObject({ kind: 'chat', profile: true, profilePage: 'routines/abc' })
     expect(parseRoute('/g/work/c/ops/computer')).toMatchObject({ kind: 'chat', screen: 'computer', profile: false })
     expect(parseRoute('/g/work/c/ops/browser')).toMatchObject({ kind: 'chat', screen: 'browser' })
-    expect(parseRoute('/g/work/r/launch')).toEqual({ kind: 'room', gatewayId: 'work', roomId: 'launch', contactId: 'room:launch', info: false })
+    expect(parseRoute('/g/work/r/launch')).toEqual({ kind: 'room', gatewayId: 'work', roomId: 'launch', contactId: 'room:launch', info: false, tab: null })
     expect(parseRoute('/g/work/r/launch/info')).toMatchObject({ kind: 'room', info: true })
     expect(parseRoute('/settings')).toEqual({ kind: 'settings', tab: null })
     expect(parseRoute(routinesPath('work'))).toEqual({ kind: 'routines', gatewayId: 'work' })
     expect(parseRoute('/settings/plugins')).toEqual({ kind: 'settings', tab: 'plugins' })
+  })
+
+  it('names a tab of the side pane, and only those a room has', () => {
+    const file = { kind: 'file' as const, name: 'q3 plan.md', path: '/Users/me/q3 plan.md' }
+    expect(parseRoute(tabPath('work', 'ops', file))).toMatchObject({ kind: 'chat', contactId: 'ops', tab: file })
+    expect(parseRoute(tabPath('work', 'ops', { kind: 'terminal', id: 'a1' }))).toMatchObject({ tab: { kind: 'terminal', id: 'a1' } })
+    expect(tabPath('work', 'ops', { kind: 'browser' })).toBe('/g/work/c/ops/browser')
+    expect(parseRoute(tabPath('work', 'room:launch', { kind: 'roomFile', id: 'att_1', name: 'a.pdf' }))).toMatchObject({ kind: 'room', roomId: 'launch', tab: { kind: 'roomFile', id: 'att_1', name: 'a.pdf' } })
+    expect(parseRoute('/g/work/r/launch/tab/commands')).toEqual({ kind: 'unknown' })
+    expect(parseRoute('/g/work/c/ops/tab/nothing')).toEqual({ kind: 'unknown' })
+    expect(routeTab(parseRoute('/g/work/c/ops/profile/allowed'))).toEqual({ kind: 'profile', page: 'allowed' })
+    expect(routeTab(parseRoute('/g/work/r/launch/info'))).toEqual({ kind: 'profile', page: '' })
+    expect(routeTab(parseRoute('/g/work/c/ops'))).toBeNull()
   })
 
   it('calls anything else unknown', () => {

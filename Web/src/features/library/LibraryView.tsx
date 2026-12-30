@@ -7,30 +7,25 @@
  * in Quick Look. In a browser, for developing, a click opens a new tab. Pictures from the web show as an
  * icon: a thumbnail would fetch from a site the message names.
  */
-import { ArrowUpRight, Copy, Download, Eye, LibraryBig, LoaderCircle, MessageSquareText, Share, X } from 'lucide-react'
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { announce } from '@/components/announce'
+import { LibraryBig, LoaderCircle, X } from 'lucide-react'
+import { useDeferredValue, useId, useMemo, useState } from 'react'
 import { useDismissal } from '@/components/dismissal'
 import { IconButton, type IconButtonLook } from '@/components/IconButton'
-import type { MenuEntry } from '@/components/menu'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { canShareLink, hasQuickLook, openInApp, opensInApp, quickLook, saveAsLabel, saveFile, shareLink } from '@/features/files/fileActions'
-import { loadFile } from '@/features/files/fileSource'
 import { LibraryRow } from '@/features/library/LibraryRow'
-import { describeError } from '@/gateway/errors'
-import { copyText } from '@/features/shell/chatLinks'
+import { useLibrary } from '@/features/library/useLibrary'
+import { useLibraryItems } from '@/features/library/useLibraryItems'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { type ShellUI, useShell } from '@/features/shell/ShellContext'
 import { withShortcut } from '@/features/shell/keyboard'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { type LibraryContents, type LibraryItem, type LibraryKind, libraryContents, libraryMatches, libraryRevision } from '@/model/library/library'
+import { type LibraryContents, type LibraryKind, libraryMatches } from '@/model/library/library'
 import { useModel } from '@/model/observable'
-import { opensFiles, roomFileData } from '@/model/rooms/roomFiles'
 
 export function openLibrary(shell: ShellUI, gateway: GatewayModel) {
   shell.showDialog((close) => <LibraryView gateway={gateway} close={close} />)
@@ -63,9 +58,6 @@ function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => v
   const [kind, setKind] = useState<KindFilter>('all')
   const [chat, setChat] = useState<string>('all')
   const [query, setQuery] = useState('')
-  const [opening, setOpening] = useState<string | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-  const turns = useRef(0)
   const held = useLibrary(gateway)
   const searched = useDeferredValue(query)
   const contacts = gateway.sidebarContacts
@@ -83,76 +75,10 @@ function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => v
   const note = held ? libraryNote(held, chat, byId) : null
   const searchId = useId()
 
-  const showInChat = (item: LibraryItem) => {
+  const { opening, problem, dismissProblem, open, look, actions } = useLibraryItems(gateway, (item) => {
     close()
     navigation.openContact(item.contactId, { messageId: item.itemId })
-  }
-  const fetchFile = async (item: LibraryItem): Promise<Blob> => {
-    if (item.roomFile) {
-      const room = gateway.room(item.contactId)
-      if (!room || !opensFiles(room)) throw new Error('This gateway can’t send files back.')
-      return roomFileData(room, item.roomFile)
-    }
-    const contact = byId.get(item.contactId)
-    return loadFile({ gatewayId: gateway.id, file: { name: item.title, path: item.address }, profile: item.profile, sessionId: contact?.chatId ?? null, isDemo: gateway.isDemo })
-  }
-  /** Brings the file down, then hands it on. One at a time: another replaces it. */
-  const withFile = (item: LibraryItem, use: (blob: Blob) => void, failed?: () => void) => {
-    const turn = ++turns.current
-    setProblem(null)
-    setOpening(item.id)
-    fetchFile(item).then(
-      (blob) => {
-        if (turn !== turns.current) return failed?.()
-        setOpening(null)
-        use(blob)
-      },
-      (error: unknown) => {
-        failed?.()
-        if (turn !== turns.current) return
-        setOpening(null)
-        setProblem(`Couldn’t open ${item.title}: ${describeError(error)}`)
-      }
-    )
-  }
-  const open = (item: LibraryItem) => {
-    if (item.isWeb) {
-      window.open(item.address, '_blank', 'noopener,noreferrer')
-      return
-    }
-    if (opensInApp) return withFile(item, (blob) => void openInApp(blob, item.title))
-    // Opened now, while the click still counts: a tab opened after the download would be blocked.
-    const tab = window.open('', '_blank')
-    withFile(
-      item,
-      (blob) => {
-        const url = URL.createObjectURL(blob)
-        if (tab) tab.location.href = url
-        else window.open(url, '_blank')
-        setTimeout(() => URL.revokeObjectURL(url), 60_000)
-      },
-      () => tab?.close()
-    )
-  }
-  const look = (item: LibraryItem) => (item.isWeb ? open(item) : withFile(item, (blob) => void quickLook(blob, item.title)))
-  const actions = (item: LibraryItem): MenuEntry[] => {
-    const entries: MenuEntry[] =
-      item.kind === 'link'
-        ? [
-            { kind: 'item', label: 'Open Link', icon: ArrowUpRight, onSelect: () => open(item) },
-            { kind: 'item', label: 'Copy Link', icon: Copy, onSelect: () => void copyText(item.address).then((copied) => copied && announce('Link copied')) },
-            ...(canShareLink ? [{ kind: 'item', label: 'Share', icon: Share, onSelect: () => shareLink(item.address) } satisfies MenuEntry] : [])
-          ]
-        : item.isWeb
-          ? [{ kind: 'item', label: 'Open', icon: ArrowUpRight, onSelect: () => open(item) }]
-          : [
-              { kind: 'item', label: 'Open', icon: ArrowUpRight, onSelect: () => open(item) },
-              ...(hasQuickLook ? [{ kind: 'item', label: 'Quick Look', icon: Eye, onSelect: () => look(item) } satisfies MenuEntry] : []),
-              { kind: 'item', label: saveAsLabel, icon: Download, onSelect: () => withFile(item, (blob) => saveFile(blob, item.title)) }
-            ]
-    entries.push({ kind: 'item', label: 'Show in Chat', icon: MessageSquareText, onSelect: () => showInChat(item) })
-    return entries
-  }
+  })
 
   return (
     <Dialog {...dialog}>
@@ -206,7 +132,7 @@ function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => v
               {shown.map((item) => {
                 const contact = byId.get(item.contactId)
                 if (!contact) return null
-                return <LibraryRow key={item.id} gateway={gateway} item={item} chat={contact} opening={opening === item.id} actions={actions(item)} onOpen={() => open(item)} onLook={hasQuickLook ? () => look(item) : null} />
+                return <LibraryRow key={item.id} gateway={gateway} item={item} chat={contact} opening={opening === item.id} actions={actions(item)} onOpen={() => open(item)} onLook={look && (() => look(item))} />
               })}
             </ul>
           )}
@@ -214,47 +140,12 @@ function LibraryView({ gateway, close }: { gateway: GatewayModel; close: () => v
         {problem && (
           <div role="alert" className="flex items-center gap-2 border-t border-border px-4 py-2 text-[12.5px] text-ink">
             <span className="flex-1">{problem}</span>
-            <IconButton label="Dismiss" icon={X} size={24} onClick={() => setProblem(null)} />
+            <IconButton label="Dismiss" icon={X} size={24} onClick={dismissProblem} />
           </div>
         )}
       </DialogContent>
     </Dialog>
   )
-}
-
-/**
- * The Library's contents, read again when the chats change: after a pause, as a reply changes them
- * many times a second. The first read doesn't wait. Chats and rooms don't tell the gateway when
- * they change, so each is followed here, and only a change of `libraryRevision` counts.
- */
-function useLibrary(gateway: GatewayModel): LibraryContents | null {
-  const [revision, setRevision] = useState(() => libraryRevision(gateway))
-  const [held, setHeld] = useState<LibraryContents | null>(null)
-  const built = held !== null
-  useEffect(() => {
-    const check = () => setRevision(libraryRevision(gateway))
-    let stops: (() => void)[] = []
-    const follow = () => {
-      for (const stop of stops) stop()
-      stops = [...gateway.threads.values(), ...gateway.rooms.values()].map((thread) => thread.subscribe(check))
-    }
-    follow()
-    const stopGateway = gateway.subscribe(() => {
-      follow()
-      check()
-    })
-    return () => {
-      stopGateway()
-      for (const stop of stops) stop()
-    }
-  }, [gateway])
-  useEffect(() => {
-    const timer = setTimeout(() => setHeld(libraryContents(gateway)), built ? 400 : 0)
-    return () => clearTimeout(timer)
-    // `built` only decides the wait; a change of it alone needn't read again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gateway, revision])
-  return held
 }
 
 /** What isn't here: everything older while offline, or the chats not loaded in full. */

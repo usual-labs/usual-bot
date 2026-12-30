@@ -1,7 +1,7 @@
 /**
- * A Bot's computer or browser, for the place the shell gives it: a window of its own in the Mac app
- * (no `onClose`: the window has a close button), else over the whole page. The models live in `mediaHub`,
- * so closing this and opening it again picks the same one up.
+ * A Bot's computer or browser: a tab of its side pane or a window of its own, which have their own way to
+ * close (no `onClose`), or over the whole page on the phone's layout. The models live in `mediaHub`, so
+ * closing this and opening it again picks the same one up.
  */
 import { useMemo } from 'react'
 import { BrowserView } from '@/features/screen/BrowserView'

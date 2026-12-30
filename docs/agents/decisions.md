@@ -127,11 +127,9 @@ Confirm a call against a real gateway before building on it.
   the surface renders them, and sessions the desktop app didn't create may get terminal
   instructions. So an absolute path ending in an image type also becomes an image, and one ending
   in `.pdf`, `.md` or `.markdown` a file under its paragraph.
-- **Files open in a viewer beside the chat or room:** a side panel on the Mac's right, in the
-  profile's place (one panel at a time), and a page of its own on iPhone. The right, not the left:
-  the left is the chat list, and a third column there would squeeze the chat. It shows only files a
-  conversation names; browsing a Bot's workspace would be a second Hermes app. The ⌥Space panel is
-  too small for it: a file there opens beside its chat in the main window.
+- **Files open in a viewer:** a tab of the [side pane](#the-side-pane-mac) on the Mac, a page of its own on
+  iPhone. It shows only files a conversation names; browsing a Bot's workspace would be a second Hermes
+  app. The ⌥Space panel is too small for it: a file there opens beside its chat in the main window.
 
 ### Undo, Edit and Try Again
 
@@ -445,12 +443,17 @@ read at Hermes `2bd378ed1b`. Both apps draw it with the same page (`Web/shared/w
 - **Dates, places, phone numbers and file paths act on a tap or click** (`detectedText.ts`), in
   replies and your own messages, chats and rooms, the ⌥Space panel too. The app finds them with its
   own patterns: English dates, and American, British, Dutch, German and French addresses. Not while a
-  reply is still coming in, and not in code, links, `MEDIA:` or widget lines. A quiet underline in the
+  reply is still coming in, and not in code, links, `MEDIA:` or widget lines, one kind of path aside (below).
+  A quiet underline in the
   words' own colour, not link blue, so a reply full of dates doesn't read as a page of links. Paths
   only under folders that hold files (`/Users/…`, `/home/…`, `~/…`, `file://…`), so routes and commands
   such as `/api/v1` or `/model` stay words.
 - **Add to Calendar never saves on its own and asks no permission.** iPhone shows the system's
   new-event sheet; the Mac saves an `Event.ics`, which Calendar opens and asks where to add.
+- **On the Mac, a code span that's nothing but a file's path opens it** (`pathInCode`), since that's how Bots
+  write most of them. It needs a folder and an extension: `notes.md` alone could be anywhere. A relative one
+  is taken to be in the Bot's workspace, so only its own chat opens those, not a room. Whether the file is
+  there isn't checked first: the tab says when it isn't. Not on iPhone yet.
 - **A path opens in the viewer or is copied.** It usually names a file on the gateway's machine, so
   Copy Path copies it as written (a `file://` address decoded), never expands `~` here, and there's
   no Show in Finder.
@@ -1408,14 +1411,15 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **The Library is the Mac's** (Window › Library, ⇧⌘L, and the sidebar footer's menu); the maintainer took
   it off the iPhone. It isn't in the ⌥Space panel, which is for a quick message.
 - **It's built on the device, from what it holds** (`Web/src/model/library/library.ts`): each Bot Chat's
-  loaded messages and each room's log; nothing is fetched for it. Chats not held whole are named, and
+  loaded messages and each room's log; nothing is fetched for it. A chat's Space in the side pane is the same
+  list for one chat, each file and link once (`spaceContents`). Chats not held whole are named, and
   offline it says only this device's copy is shown. A chat is read again only from where it grew.
 - **What counts:** your `@image:`/`@file:` lines, a reply's `MEDIA:` lines and the non-page files a
   `::preview` names, Markdown images, `http(s)` links outside code, and files sent in a room. A line that is
   only a bare path (which the chat draws as a file) isn't picked up. One item per address per message.
 - **Show in Chat is search's jump:** the item's message is always loaded, so there's no "Earlier" case.
-- **A click chooses an item, a double click opens it** in its app, from a copy fetched first; Space is Quick
-  Look. Links open in the browser.
+- **In the Library, a click chooses an item, a double click opens it** in its app, from a copy fetched first; the
+  space bar is Quick Look. In a chat's Space a click opens the file as a tab. Links open in the browser.
 - **Export is Hermes's `session.export`** (0.22.7 or later), in both apps: File › Export Chat (⇧⌘E), and
   the ⋯ of the iPhone's profile. It returns the rendered text and writes nothing on the gateway; `session.save`
   writes on the gateway host, and REST `/api/sessions/{id}/export` is JSON only with no `redact`, so neither
@@ -1893,12 +1897,40 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   404; a restart owed wins, so a just installed plugin isn't called broken. Broken in another Bot isn't
   detectable without a change to the plugin.
 
+## The side pane (Mac)
+
+- **One place for what a Bot made and what it's doing,** beside its chat: it took the place of the profile
+  panel, the file viewer, the computer's and browser's windows and the terminal drawer. Not an editor.
+- **Tabs, as Chrome's:** several of a kind where that makes sense (files, shells), one where it doesn't, and
+  opening one that's there goes to it. Space is first and can't be closed, so an empty pane still says what
+  it's for. They shrink to fit. No split.
+- **Each chat has its own** (`Web/src/model/pane/panes.ts`): its tabs, the one in view and whether it's open,
+  kept on this device until you sign out of the gateway. Not synced: what's open beside a chat is about the
+  screen you're at. One width for every chat, so the chat keeps its size as you go from Bot to Bot.
+- **The store is what's open, not the address.** An address naming a tab (`…/profile`, `…/tab/<tab>`) opens
+  it and becomes the chat's own, so Back steps through chats and never through tabs.
+- **The right, not the left:** the left is the chat list, and a third column there would squeeze the chat. Too
+  narrow for all three, the list folds to its rail; narrower still, the pane covers the chat, and a link to
+  a message puts it away.
+- **A tab moves to a window of its own, it isn't copied.** Move Back to Pane returns it; closing the window
+  closes the tab. A chat's own window has no pane, and opens these as windows.
+- **Taking over the computer outlasts a look at another tab.** The gateway hands control back when the picture
+  closes, so the tab stays loaded while you're in control: otherwise the Bot would carry on in the middle of
+  your sign-in. Hiding the pane or going to another Bot does hand it back, as closing the window did.
+- **⌘W closes a tab only while you work in the pane,** and the window otherwise. The menu bar has the key as well
+  as the page: a PDF is a page of its own and keeps keys from ours.
+- **Rooms have a smaller one:** Space, Room Details and files. A Browser, Computer or shell belongs to one Bot.
+- **Space, not Library,** is the name for one chat's files, pictures and links: the Library is every chat's.
+- **A dot says the Bot is using it now,** on its tab and, with the pane away, on the pane's button. The pane never
+  opens by itself.
+
 ## Setting up a Bot's computer or browser
 
 - **Each Bot sets up its own, from its own chat** (the developer's call, December 2026). Before, Settings and
   Needs You asked the main Bot to do it for the others.
-- **Over a chat: the name in one pill and a call in another,** the same on both apps. The computer and the
-  browser are in the profile: beside the call they were tried and taken out. One pill around it all was built and
+- **Over a chat: the name in one pill and a call in another,** the same on both apps; on the Mac the side pane's
+  button follows. The computer and the browser are in the profile, and in the pane's +: beside the call they
+  were tried and taken out. One pill around it all was built and
   tried too, and lost. The words pass clear behind them:
   a solid fade there read as a bar.
 - **The iPhone's chat has no ⋯.** Copy Link and Export Chat are in the ⋯ of the page the name opens. The
@@ -1935,10 +1967,15 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 
 ## A Bot's terminal
 
-- **A drawer under the chat, Mac only, for Bots only, once Settings › General turns it on.** ⌘J, or Terminal in the Bot's
-  profile, opens it below the message box, so the chat stays usable. iPhone, the ⌥Space panel and rooms have
+- **Tabs of the side pane, Mac only, for Bots only.** Shells are there once Settings › General turns them on,
+  as many as you like; the commands the Bot ran need no setting. iPhone, the ⌥Space panel and rooms have
   none: a room would have to pick a member.
-- **Two tabs: a shell, and the commands the Bot ran.** The commands come from the chat's own `terminal` tool
+- **A shell belongs to its tab, and lives in the main window.** It goes on while another tab, Bot or window
+  shows, and ends with its tab or the app; a tab that comes back after Quit has a fresh one. In a window of
+  its own it's still the main window's, drawn over a `BroadcastChannel` (`terminalRelay.ts`): a window is
+  another page, and a second connection would be a second shell. Closing the main window only hides it, so its
+  shells go on.
+- **The commands the Bot ran** come from the chat's own `terminal` tool
   steps, which keep the full command (`args.command`), output (the last 8,000 characters) and exit code live.
   History rows carry no result, so a reloaded chat lists commands alone.
 - **The shell is the plugin's, not Hermes's.** Hermes has no shell route. `terminal_api.py` forks a login

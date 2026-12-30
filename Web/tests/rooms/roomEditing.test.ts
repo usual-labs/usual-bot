@@ -11,6 +11,7 @@ import { makeContact } from '@/model/contact'
 import { GatewayModel } from '@/model/gateway/GatewayModel'
 import { OfflineCache } from '@/model/offline/OfflineCache'
 import { contactFromRoom, parseRoomSummary } from '@/model/rooms/room'
+import { panesOf } from '@/model/pane/panes'
 import { createRoom, deleteRoom, newRoomRouting, renameRoom, roomEditingUnavailable, saveRoomSettings } from '@/model/rooms/roomEditing'
 import { roomSettings } from '@/model/rooms/roomSettings'
 import { resolvedLead, routingExplanation, routingTitle, whoAnswers } from '@/model/rooms/whoAnswers'
@@ -177,16 +178,18 @@ describe('changing a room', () => {
     expect(model.contact('room:r1')?.name).toBe('Launch room')
   })
 
-  it('deletes it for good, and its draft and pin go with it', async () => {
+  it('deletes it for good, and its draft, pin and side pane go with it', async () => {
     const { model, link } = signedIn()
     const { contact } = withRoom(model)
     link.answers['groups.disband'] = () => ({})
     model.drafts.entry(contact.id).setText('half a thought')
+    panesOf(model).setOpen(contact.id, true)
     await deleteRoom(model, contact)
     expect(link.sent.find((call) => call.method === 'groups.disband')?.params).toMatchObject({ room_id: 'r1' })
     expect(model.contact('room:r1')).toBeNull()
     expect(model.room('room:r1')).toBeNull()
     expect(model.drafts.entry(contact.id).text).toBe('')
+    expect(panesOf(model).of(contact.id).isOpen).toBe(false)
   })
 
   it('keeps a room the gateway wouldn’t delete', async () => {

@@ -3,7 +3,7 @@
  * purpose and notes, and Room Settings, Change Members…, Rename Room… and Delete Room…. Members answer with
  * their Bot's default model; it changes from the Bot's own chat (Make Default), which a member's row opens.
  *
- * The shell shows it in the side panel on a wide page (`/r/:roomId/info`, ⌘I or the room's name)
+ * The shell shows it as a tab of the side pane on a wide page (⌘I or the room's name)
  * and as a page of its own on a phone, with the close or back button already drawn.
  */
 import { ChevronRight } from 'lucide-react'

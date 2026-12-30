@@ -9,13 +9,15 @@ import { useChatPicture } from '@/features/thread/chatPicture'
 import { MediaContext, type MediaSource } from '@/features/thread/mediaSource'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { type LibraryItem, libraryHost } from '@/model/library/library'
+import { type LibraryItem, libraryHost, libraryName } from '@/model/library/library'
 import { opensFiles, roomFileAddress, roomFileAt } from '@/model/rooms/roomFiles'
 
 interface RowProps {
   gateway: GatewayModel
   item: LibraryItem
   chat: Contact
+  /** Says which chat it's from; a chat's own Space needn't. */
+  namesChat?: boolean
   opening: boolean
   actions: MenuEntry[]
   onOpen: () => void
@@ -33,8 +35,9 @@ function moveBy(event: KeyboardEvent<HTMLElement>, by: number) {
 }
 
 /** Right-click or ⋯ has the rest. */
-export function LibraryRow({ gateway, item, chat, opening, actions, onOpen, onLook }: RowProps) {
-  const detail = rowDetail(item, chat)
+export function LibraryRow({ gateway, item, chat, namesChat = true, opening, actions, onOpen, onLook }: RowProps) {
+  const detail = rowDetail(item, namesChat ? chat : null)
+  const name = libraryName(item)
   const kindWord = item.kind === 'image' ? 'Image' : item.kind === 'file' ? 'File' : 'Link'
   return (
     <ContextMenu>
@@ -54,12 +57,12 @@ export function LibraryRow({ gateway, item, chat, opening, actions, onOpen, onLo
                 onLook()
               }
             }}
-            aria-label={`${kindWord}, ${item.title}, ${detail}`}
+            aria-label={`${kindWord}, ${name}, ${detail}`}
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[10px] px-2 py-1.5 text-left outline-none hover:bg-selection focus:bg-selection focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
-            <Thumbnail gateway={gateway} item={item} />
+            <Thumbnail gateway={gateway} item={item} sessionId={chat.chatId ?? null} />
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-[14px] font-medium text-ink">{item.title}</span>
+              <span className="truncate text-[14px] font-medium text-ink">{name}</span>
               <span className="truncate text-[12.5px] text-secondary-ink">{detail}</span>
             </span>
             {opening && <LoaderCircle role="status" aria-label="Opening" className="size-4 shrink-0 animate-spin text-secondary-ink" />}
@@ -68,7 +71,7 @@ export function LibraryRow({ gateway, item, chat, opening, actions, onOpen, onLo
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label={`More for ${item.title}`}
+                aria-label={`More for ${name}`}
                 className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-secondary-ink outline-none hover:bg-selection hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 <Ellipsis className="size-4" aria-hidden="true" />
@@ -88,11 +91,11 @@ export function LibraryRow({ gateway, item, chat, opening, actions, onOpen, onLo
 }
 
 /** "docs.example.com · Atlas · Yesterday", or "Launch crew · Scribe · 10:42". */
-function rowDetail(item: LibraryItem, chat: Contact): string {
+function rowDetail(item: LibraryItem, chat: Contact | null): string {
   const parts: string[] = []
   const host = libraryHost(item)
   if (host && item.title !== item.address) parts.push(host)
-  parts.push(chat.name)
+  if (chat) parts.push(chat.name)
   // Who sent it, where the chat's name doesn't say: you, or a room's member.
   if (item.author.kind === 'you') parts.push('You')
   else if (item.author.kind === 'member') parts.push(item.author.name)
@@ -101,11 +104,11 @@ function rowDetail(item: LibraryItem, chat: Contact): string {
 }
 
 /** A small picture of an image on the gateway, or an icon for what it is. */
-function Thumbnail({ gateway, item }: { gateway: GatewayModel; item: LibraryItem }) {
+function Thumbnail({ gateway, item, sessionId }: { gateway: GatewayModel; item: LibraryItem; sessionId: string | null }) {
   const room = item.roomFile ? gateway.room(item.contactId) : null
   const source = useMemo<MediaSource>(
-    () => ({ gatewayId: gateway.id, profile: item.profile, sessionId: null, isDemo: gateway.isDemo, openFile: () => undefined, isOnline: gateway.linkState.isOnline, roomFile: (address) => (room ? roomFileAt(room, address) : null) }),
-    [gateway.id, gateway.isDemo, gateway.linkState.isOnline, item.profile, room]
+    () => ({ gatewayId: gateway.id, profile: item.profile, sessionId, isDemo: gateway.isDemo, openFile: () => undefined, isOnline: gateway.linkState.isOnline, roomFile: (address) => (room ? roomFileAt(room, address) : null) }),
+    [gateway.id, gateway.isDemo, gateway.linkState.isOnline, item.profile, sessionId, room]
   )
   const shows = item.kind === 'image' && !item.isWeb && (!item.roomFile || (room !== null && opensFiles(room)))
   return (

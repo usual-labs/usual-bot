@@ -1,27 +1,26 @@
 /**
  * The app once a gateway is signed in.
  *
- * A wide page has the sidebar, the chat, and the profile or room's details beside it. Narrower than
+ * A wide page has the sidebar, the chat, and the chat's side pane beside it. Narrower than
  * 700 px (a small window, or a zoomed one) it's the list, then a chat on its own with Back. The
  * address says which chat is open (`routes.ts`); this file draws it and owns the keys.
  */
 import { useChatPreferences } from '@/features/settings/chatPreferences'
-import { Fragment, useEffect, useMemo } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { AskHermesHost } from '@/features/askHermes/AskHermesSheet'
 import { BringOverHost } from '@/features/bringOver/BringOverHost'
-import { ChatArea, NoChat, panelSpecOf } from '@/features/shell/ChatArea'
+import { ChatArea, NoChat } from '@/features/shell/ChatArea'
 import { numberKeyLabel } from '@/features/shell/keyboard'
 import { AppLinksHost } from '@/features/shell/appLinks'
 import { openChatWindow } from '@/features/shell/chatLinks'
 import { useIsPhone, useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { ShellOverlays } from '@/features/shell/Overlays'
 import { useRouteSync } from '@/features/shell/routeSync'
-import { parseRoute, routeContactId, routeGatewayId, routeHasPanel, type ShellRoute } from '@/features/shell/routes'
+import { contactPath, parseRoute, routeContactId, routeGatewayId, routeTab, type ShellRoute } from '@/features/shell/routes'
 import { ShellProvider, useShellState } from '@/features/shell/ShellContext'
 import { ShortcutsSheet } from '@/features/shell/ShortcutsSheet'
-import { usePanelWidths } from '@/features/shell/SidePanel'
 import { useMenuCommands } from '@/features/shell/menuCommands'
 import { useDesktopCommands, useCommandHeld, useShortcut, useShortcutListener, useTypingFocus } from '@/features/shell/useShortcuts'
 import { BotEditorHost } from '@/features/profile/BotEditing'
@@ -44,13 +43,16 @@ import { numberedChats, sidebarOrder, stepChat } from '@/features/sidebar/chatOr
 import { CommandPalette } from '@/features/sidebar/CommandPalette'
 import { PhoneList } from '@/features/sidebar/PhoneList'
 import { Sidebar } from '@/features/sidebar/Sidebar'
-import { useSidebarSize } from '@/features/sidebar/useSidebarSize'
+import { useSidebarSize, useWindowWidth } from '@/features/sidebar/useSidebarSize'
+import { paneWidth, shownPaneWidth } from '@/features/pane/paneWidth'
 import { unreadFilterShows, useUnreadOnly } from '@/model/sidebar/unread'
 import { appLock } from '@/lib/appLock'
 import type { AppModel } from '@/model/AppModel'
 import { watchAway } from '@/model/gateway/away'
 import { followOtherPages, otherPages } from '@/model/gateway/otherPages'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useModel } from '@/model/observable'
+import { panesOf } from '@/model/pane/panes'
 import { useActiveGateway, useApp } from '@/model/react'
 import './shell.css'
 
@@ -75,9 +77,21 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   const location = useLocation()
   const isPhone = useIsPhone()
   const navigation = useShellNavigation()
-  const panels = usePanelWidths()
+  const base = underneath(route, location.state)
+  const onGateway = routeGatewayId(base) === gateway.id
+  const routines = onGateway && base.kind === 'routines' ? <AllRoutinesPage gateway={gateway} isPhone={isPhone} /> : null
+  const contactId = onGateway ? routeContactId(base) : route.kind === 'settings' && !isPhone ? gateway.lastChat : null
+  const panes = useModel(panesOf(gateway))
+  const hasPane = !isPhone && contactId !== null && panes.of(contactId).isOpen
+  const beside = shownPaneWidth(useModel(paneWidth).wanted, useWindowWidth())
+  const isCovered = hasPane && beside === null
 
-  useRouteSync({ app, gateway, route, isPhone })
+  useRouteSync({ app, gateway, route, isPhone, isCovered })
+  useAskedTab(gateway, route, isPhone)
+  // A message to go to is under a pane that covers the chat.
+  useEffect(() => {
+    if (isCovered && contactId !== null && route.messageId !== null) panes.setOpen(contactId, false)
+  }, [isCovered, contactId, route.messageId, panes])
 
   // The app lock covers the page: nothing beneath it counts as read.
   useEffect(() => {
@@ -86,13 +100,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
     return () => stops.forEach((stop) => stop())
   }, [gateway])
 
-  const base = underneath(route, location.state)
-  const onGateway = routeGatewayId(base) === gateway.id
-  const routines = onGateway && base.kind === 'routines' ? <AllRoutinesPage gateway={gateway} isPhone={isPhone} /> : null
-  const contactId = onGateway ? routeContactId(base) : route.kind === 'settings' && !isPhone ? gateway.lastChat : null
-  const spec = !isPhone && routeHasPanel(base) && contactId ? panelSpecOf(contactId) : null
-  const panelWidth = spec ? panels.widthOf(spec) : 0
-  const size = useSidebarSize(panelWidth)
+  const size = useSidebarSize(hasPane ? (beside ?? 0) : 0)
   const shellState = useShellState({ gateway, isPhone, isRail: !isPhone && size.isRail, toggleSidebar: size.toggle })
   const shell = shellState.ui
   // Another chat, or none, ends the call: the box that shows it is gone.
@@ -125,7 +133,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   useShortcut('library', () => openLibrary(shell, gateway))
   useShortcut('keyboardShortcuts', () => shell.setShortcutsSheet(true))
   useShortcut('details', () => navigation.toggleDetails(), openChat !== null)
-  useShortcut('terminal', () => shell.setTerminalShown(!shell.terminalShown), openIsBot && !isPhone && offersTerminal)
+  useShortcut('terminal', () => openChat !== null && panes.toggleTerminal(openChat), openIsBot && !isPhone && offersTerminal)
   useShortcut('toggleSidebar', () => shell.toggleSidebar(), !isPhone)
   useShortcut('routines', () => navigation.openRoutines())
   // File ▸ Open in New Window: a key in the Mac app only (keyboard.ts).
@@ -167,7 +175,7 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   }, [sections, sectionProblem])
 
   const chat = contactId ? (
-    <ChatArea gateway={gateway} contactId={contactId} panelWidth={panelWidth} setPanelWidth={(width) => spec && panels.setWidth(spec, width)} />
+    <ChatArea gateway={gateway} contactId={contactId} paneWidth={beside} />
   ) : null
 
   return (
@@ -220,4 +228,21 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
       ))}
     </ShellProvider>
   )
+}
+
+/**
+ * An address that names a tab of the side pane, from a link, another window or an older version, opens it there
+ * and becomes the chat's. The phone's layout has no pane: it goes to the chat, and has its own pages for the
+ * profile and the Bot's screens.
+ */
+function useAskedTab(gateway: GatewayModel, route: ShellRoute, isPhone: boolean) {
+  const navigate = useNavigate()
+  const { search } = useLocation()
+  useLayoutEffect(() => {
+    if ((route.kind !== 'chat' && route.kind !== 'room') || route.gatewayId !== gateway.id) return
+    const tab = routeTab(route)
+    if (!tab || (isPhone && !route.tab)) return
+    if (!isPhone) panesOf(gateway).open(route.contactId, tab)
+    navigate(contactPath(gateway.id, route.contactId) + search, { replace: true })
+  }, [gateway, route, isPhone, search, navigate])
 }

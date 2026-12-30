@@ -4,7 +4,7 @@ import { ThreadState } from '@/model/chat/threadState'
 import type { HistoryMessage } from '@/model/chat/transcriptItem'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
-import { type LibraryItem, libraryContents, libraryMatches, libraryRevision, scanMessage } from '@/model/library/library'
+import { type LibraryItem, libraryContents, libraryMatches, libraryName, libraryRevision, scanMessage, spaceContents } from '@/model/library/library'
 import { fold } from '@/model/search/messageSearch'
 
 interface FakeThread {
@@ -113,5 +113,38 @@ describe('The Library', () => {
     threads.get('atlas')!.state = ThreadState.fromHistory([...first, said('assistant', 'MEDIA:/cache/three.png', 3_000)], false)
     expect(libraryRevision(gateway)).not.toBe(before)
     expect(libraryContents(gateway).items.map((item) => item.title)).toEqual(['three.png', 'https://docs.example.com/two', 'https://docs.example.com/one'])
+  })
+})
+
+describe('A Bot’s Space', () => {
+  it('has its own chat’s items, each once, where it was last named', () => {
+    const ops = agent('ops', 1)
+    const { model: gateway } = model([
+      [ops, [said('assistant', 'MEDIA:/work/report.md', 100), said('assistant', 'MEDIA:/work/cpu.png', 200), said('assistant', 'MEDIA:/work/report.md', 300)]],
+      [agent('forge', 2), [said('assistant', 'MEDIA:/work/other.md', 400)]]
+    ])
+    const space = spaceContents(gateway, ops)
+    expect(space.items.map((item) => item.title)).toEqual(['report.md', 'cpu.png'])
+    expect(space.items[0].date).toBe(libraryContents(gateway).items.filter((item) => item.contactId === 'ops')[0].date)
+    expect([space.isPartial, space.isLoading]).toEqual([false, false])
+  })
+
+  it('says when older messages aren’t here, and follows only its own chat', () => {
+    const [ops, forge] = [agent('ops', 1), agent('forge', 2)]
+    const { model: gateway, threads } = model([
+      [ops, [said('assistant', 'MEDIA:/work/report.md', 100)]],
+      [forge, []]
+    ])
+    threads.get('ops')!.hasFullHistory = false
+    expect(spaceContents(gateway, ops).isPartial).toBe(true)
+    const before = libraryRevision(gateway, ops)
+    threads.get('forge')!.state = ThreadState.fromHistory([said('assistant', 'Done', 200)], false)
+    expect(libraryRevision(gateway, ops)).toBe(before)
+    threads.get('ops')!.state = ThreadState.fromHistory([said('assistant', 'Done', 200), said('assistant', 'Again', 300)], false)
+    expect(libraryRevision(gateway, ops)).not.toBe(before)
+  })
+
+  it('calls a voice memo that, not by the name its tool gave the file', () => {
+    expect(['tts_20261102_071502_118204.wav', 'tts-notes.wav'].map((title) => libraryName({ title }))).toEqual(['Voice memo', 'tts-notes.wav'])
   })
 })

@@ -177,9 +177,10 @@ export class OtherPages extends Observable {
   }
 }
 
-function browserChannel(): PageChannel | null {
+/** A channel between this app's pages; the iPhone has one page, and none. */
+export function browserChannel(name = 'usualbot.pages'): PageChannel | null {
   if (typeof BroadcastChannel === 'undefined') return null
-  const channel = new BroadcastChannel('usualbot.pages')
+  const channel = new BroadcastChannel(name)
   return {
     say: (message) => channel.postMessage(message),
     onHeard: (handler) => {

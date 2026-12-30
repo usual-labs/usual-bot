@@ -7,7 +7,6 @@ import { announce } from '@/components/announce'
 import { composerState, useComposerState } from '@/features/composer/composerState'
 import { selectedRange } from '@/features/composer/selectionReply'
 import { quoted, quoteOfMessage, quoteOfSelection } from '@/features/composer/quotes'
-import type { ViewedFile } from '@/features/files/fileSource'
 import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
 import { allExchanges } from '@/model/chat/botTalk'
 import type { ChatThread } from '@/model/chat/ChatThread'
@@ -19,6 +18,7 @@ import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
 import { StatusRow } from '@/features/status/ChatStatus'
+import type { ShownFile } from '@/model/pane/tabs'
 import { useLabs } from '@/model/settings/labs'
 import { appearedAnnouncement, type WaitingCards } from '@/features/thread/announcements'
 import { ApprovalCard } from '@/features/thread/cards/ApprovalCard'
@@ -47,7 +47,7 @@ import { useShell } from '@/features/shell/ShellContext'
 import { useExportShortcut } from '@/features/thread/ExportChatSheet'
 import { cardsIndex, isHidden, joins, type Row, shownItem, spokenTexts, startedByWork, transcriptRows, unansweredFailures, widgetSuccession } from '@/features/thread/transcriptRows'
 
-export function Conversation({ gateway, contact, thread, openFile }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; openFile: (file: ViewedFile) => void }) {
+export function Conversation({ gateway, contact, thread, openFile }: { gateway: GatewayModel; contact: Contact; thread: ChatThread; openFile: (file: ShownFile) => void }) {
   const route = useShellRoute()
   const navigation = useShellNavigation()
   const shell = useShell()
@@ -343,7 +343,7 @@ function useChatActions(gateway: GatewayModel, contact: Contact, thread: ChatThr
 }
 
 /** Where a chat's media comes from: the Bot's files on the gateway, or images you sent from this app. */
-function useMediaContext(gateway: GatewayModel, contact: Contact, thread: ChatThread, openFile: (file: ViewedFile) => void, { open: openPicture, openPile }: Pick<ReturnType<typeof usePictureViewer>, 'open' | 'openPile'>): MediaSource {
+function useMediaContext(gateway: GatewayModel, contact: Contact, thread: ChatThread, openFile: (file: ShownFile) => void, { open: openPicture, openPile }: Pick<ReturnType<typeof usePictureViewer>, 'open' | 'openPile'>): MediaSource {
   const opener = useRef(openFile)
   useEffect(() => {
     opener.current = openFile

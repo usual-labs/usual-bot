@@ -7,6 +7,7 @@ import { field, rows, uuid } from '@/gateway/json'
 import type { Link } from '@/gateway/link'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { panesOf } from '@/model/pane/panes'
 import { contactFromRoom, parseRoomSummary, roomContactId, type RoomSummary } from '@/model/rooms/room'
 import { nameRoomMembers } from '@/model/rooms/roomCalls'
 import { memberProfiles, offers, updateMembers, updateSampleMembers } from '@/model/rooms/roomMembers'
@@ -141,6 +142,7 @@ export async function deleteRoom(model: GatewayModel, contact: Contact) {
   model.rooms.delete(contact.id)
   room.dispose()
   model.drafts.forget(contact.id)
+  panesOf(model).forget(contact.id)
   model.contacts = model.contacts.filter((item) => item.id !== contact.id)
   model.sections.move(contact, null)
   model.sections.setPinned(false, contact)

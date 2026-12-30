@@ -1,22 +1,18 @@
 /**
  * A Bot's conversation and, under it, the message box (`Composer`). The shell gives it the chat's header,
- * which floats over the conversation on a wide page, and draws the terminal drawer below it. It's mounted
- * once per open chat (`key` is the contact), so each chat has its own scroll and its own rows.
+ * which floats over the conversation on a wide page. It's mounted once per open chat (`key` is the contact),
+ * so each chat has its own scroll and its own rows.
  *
- * A file a message names opens beside the conversation, and over the whole page on a narrow one. Opening one closes the profile, and the profile opening closes it: the
- * chat has room for one panel.
+ * A file a message names opens in the side pane, and over the whole page on the phone's layout.
  */
 import { LoaderCircle } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Composer } from '@/features/composer/Composer'
 import { FileViewer } from '@/features/files/FileViewer'
-import type { ViewedFile } from '@/features/files/fileSource'
-import { useShellNavigation, useShellRoute } from '@/features/shell/navigation'
-import { routeHasPanel } from '@/features/shell/routes'
+import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
-import { clampedWidth, type PanelSpec, storedPanelWidth } from '@/features/shell/SidePanel'
-import { local } from '@/lib/storage'
+import { fileIn, type ShownFile, tabKey } from '@/model/pane/tabs'
 import { useGateway, useThread } from '@/model/react'
 import { useShortcut } from '@/features/shell/useShortcuts'
 import { ChatFindingBars } from '@/features/thread/ChatFindBars'
@@ -26,9 +22,6 @@ import { roomIdOf } from '@/model/rooms/room'
 import '@/features/thread/ChatCardBars'
 import '@/features/thread/SideCards'
 import '@/features/thread/thread.css'
-
-/** The file beside a chat until you drag it, and how far it goes. */
-const filePanel: PanelSpec = { key: 'fileViewerWidth', ideal: 390, min: 320, max: 640, closeTitle: 'Close File' }
 
 export function ThreadPane({ gatewayId, contactId, header }: { gatewayId: string; contactId: string; header?: ReactNode }) {
   const gateway = useGateway(gatewayId)
@@ -54,40 +47,38 @@ export function ThreadPane({ gatewayId, contactId, header }: { gatewayId: string
   )
 }
 
-/** A chat's or room's conversation over its message box, with a file a message names beside it (over the page on a phone). */
-export function ConversationFrame({ gatewayId, contactId, header, children }: { gatewayId: string; contactId: string; header?: ReactNode; children: (openFile: (file: ViewedFile) => void) => ReactNode }) {
+/** A chat's or room's conversation over its message box. On the phone's layout a file a message names covers the page. */
+export function ConversationFrame({ gatewayId, contactId, header, children }: { gatewayId: string; contactId: string; header?: ReactNode; children: (openFile: (file: ShownFile) => void) => ReactNode }) {
   const shell = useShell()
-  const route = useShellRoute()
   const navigation = useShellNavigation()
-  const [file, setFile] = useState<ViewedFile | null>(null)
-  const panelShown = routeHasPanel(route)
+  const [file, setFile] = useState<ShownFile | null>(null)
   const gateway = useGateway(gatewayId)
+  const contact = gateway?.contact(contactId) ?? null
   const finder = useFinderShortcuts()
 
-  // The profile or the room's details opening takes the file's place.
-  useEffect(() => {
-    if (panelShown) setFile(null)
-  }, [panelShown])
-
-  const openFile = (next: ViewedFile) => {
-    if (panelShown && !shell.isPhone) navigation.closeDetails()
-    setFile(next)
+  const openFile = (next: ShownFile) => {
+    const shown = contact ? fileIn(contact, next) : next
+    if (shell.isPhone) setFile(shown)
+    else navigation.openTab(shown)
   }
-  const viewer = file && <FileViewer gatewayId={gatewayId} file={file} contactId={contactId} onClose={() => setFile(null)} />
 
   return (
-    <div className="flex h-full min-h-0">
-      <div className="relative flex min-w-0 flex-1 flex-col">
-        {header}
-        <div className="relative min-h-0 flex-1">
-          <ChatFinderContext.Provider value={finder}>
-            {children(openFile)}
-            {gateway && <ChatFindingBars gateway={gateway} contactId={contactId} isRoom={roomIdOf(contactId) !== null} />}
-          </ChatFinderContext.Provider>
-        </div>
-        <Composer gatewayId={gatewayId} contactId={contactId} />
+    <div className="relative flex h-full min-h-0 flex-col">
+      {header}
+      <div className="relative min-h-0 flex-1">
+        <ChatFinderContext.Provider value={finder}>
+          {children(openFile)}
+          {gateway && <ChatFindingBars gateway={gateway} contactId={contactId} isRoom={roomIdOf(contactId) !== null} />}
+        </ChatFinderContext.Provider>
       </div>
-      {viewer && (shell.isPhone ? <div className="push-in fixed inset-0 z-40 bg-pane pt-[env(safe-area-inset-top)]"><div className="desktop-lights-below h-full">{viewer}</div></div> : <FileSide>{viewer}</FileSide>)}
+      <Composer gatewayId={gatewayId} contactId={contactId} />
+      {shell.isPhone && file && (
+        <div className="push-in fixed inset-0 z-40 bg-pane pt-[env(safe-area-inset-top)]">
+          <div className="desktop-lights-below h-full">
+            <FileViewer key={tabKey(file)} gatewayId={gatewayId} contactId={contactId} file={file} onClose={() => setFile(null)} />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -141,35 +132,5 @@ export function SlowLoadingNote({ name, since, delay = 10_000 }: { name: string;
     <p role="status" className="max-w-sm pt-1 text-center text-[13px] text-secondary-ink">
       {name}’s chat is still loading. The network is slow.
     </p>
-  )
-}
-
-/** The file beside the chat: drag its leading edge to resize it, as the profile's. Its own header has Download and Close. */
-function FileSide({ children }: { children: ReactNode }) {
-  const [width, setWidth] = useState(() => storedPanelWidth(filePanel))
-  const start = useRef<{ x: number; width: number } | null>(null)
-  const resize = (next: number) => {
-    const kept = clampedWidth(filePanel, next)
-    local.set(filePanel.key, String(Math.round(kept)))
-    setWidth(kept)
-  }
-  return (
-    <aside aria-label="File" className="panel-slide-in relative flex h-full shrink-0 flex-col overflow-hidden border-l border-border" style={{ width }}>
-      {children}
-      <div
-        aria-hidden="true"
-        className="absolute top-0 bottom-0 -left-1 z-10 w-2 cursor-col-resize touch-none"
-        onPointerDown={(event) => {
-          if (event.button !== 0) return
-          event.currentTarget.setPointerCapture(event.pointerId)
-          start.current = { x: event.clientX, width }
-        }}
-        onPointerMove={(event) => {
-          if (start.current) resize(start.current.width - (event.clientX - start.current.x))
-        }}
-        onPointerUp={() => (start.current = null)}
-        onPointerCancel={() => (start.current = null)}
-      />
-    </aside>
   )
 }

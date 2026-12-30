@@ -21,19 +21,17 @@ export function StatusPill({ text, tone }: { text: string; tone: PillTone }) {
   )
 }
 
-/** The bar along the top: close, or the title in a window of its own; the pill and what follows it; and the lines worth knowing under it. */
-export function ScreenBar({ title, onClose, closeLabel, children, lines, problem }: { title: string; onClose?: () => void; closeLabel: string; children: ReactNode; lines: string[]; problem?: string | null }) {
+/** The bar along the top: close, over the page of a phone's layout; the pill and what follows it; and the lines worth knowing under it. */
+export function ScreenBar({ onClose, closeLabel, children, lines, problem }: { onClose?: () => void; closeLabel: string; children: ReactNode; lines: string[]; problem?: string | null }) {
   return (
-    // Along the window's top: right of the Mac app's traffic lights, and it moves the window.
-    <div className="desktop-lights-row desktop-drag flex flex-col gap-1.5 border-b border-border px-3.5 py-2.5">
+    // Over the page it's along the window's top: right of the Mac app's traffic lights, and it moves the window.
+    <div className={cn('flex flex-col gap-1.5 border-b border-border px-3.5 py-2.5', onClose && 'desktop-lights-row desktop-drag')}>
       <div className="flex min-h-8 items-center gap-2.5">
         {/* 44 px on the phone layout (narrower than 700 px), as every tap target there. */}
-        {onClose ? (
+        {onClose && (
           <Button type="button" variant="ghost" size="icon-sm" className="phone:size-11" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
             <X aria-hidden="true" />
           </Button>
-        ) : (
-          <h1 className="m-0 min-w-0 truncate text-[13px] font-semibold text-ink">{title}</h1>
         )}
         {children}
       </div>

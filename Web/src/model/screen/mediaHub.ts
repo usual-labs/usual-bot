@@ -1,12 +1,13 @@
 /**
- * Each Bot's shell, computer and browser, made when first asked for and kept while its gateway is the one
- * in use, so hiding the terminal or switching Bots leaves them running. Leaving the gateway closes them
- * all. `display.*` events and the link coming back reach the screens here.
+ * Each Bot's shells, computer and browser, made when first asked for and kept while its gateway is the one
+ * in use, so changing tab or Bot leaves them running. A shell ends with its tab (`panesOf`), and leaving the
+ * gateway closes them all. `display.*` events and the link coming back reach the screens here.
  */
 import { page } from '@/lib/page'
 import type { AppModel } from '@/model/AppModel'
 import { profileOf, type Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { panesOf } from '@/model/pane/panes'
 import { typedUnencrypted } from '@/model/gateway/unencrypted'
 import { BotBrowser } from '@/model/screen/botBrowser'
 import { BotScreen } from '@/model/screen/botScreen'
@@ -24,7 +25,8 @@ export interface MediaHubOptions {
 
 export class MediaHub {
   private gateway: GatewayModel | null = null
-  private terminals = new Map<string, BotTerminal>()
+  /** By Bot, then by the tab each is in. */
+  private terminals = new Map<string, Map<string, BotTerminal>>()
   private screens = new Map<string, BotScreen>()
   private browsers = new Map<string, BotBrowser>()
   private unsubscribe: Array<() => void> = []
@@ -39,10 +41,22 @@ export class MediaHub {
     this.follow(app.active)
   }
 
-  /** `contact`'s shell. Call `refresh()` to learn whether it has one to open. */
-  terminal(gateway: GatewayModel, contact: Contact): BotTerminal {
+  /** The shell of `contact`'s in the tab `id`. Call `refresh()` to learn whether it has one to open. */
+  terminal(gateway: GatewayModel, contact: Contact, id: string): BotTerminal {
     this.follow(gateway)
-    return this.made(this.terminals, contact, () => new BotTerminal(profileOf(contact), { gatewayId: gateway.id, http: () => (gateway.onlineLink ? gateway.http : null), makeSocket: this.makeSocket, isDemo: gateway.isDemo }))
+    const shells = this.made(this.terminals, contact, () => new Map<string, BotTerminal>())
+    let shell = shells.get(id)
+    if (!shell) {
+      shell = new BotTerminal(profileOf(contact), { gatewayId: gateway.id, http: () => (gateway.onlineLink ? gateway.http : null), makeSocket: this.makeSocket, isDemo: gateway.isDemo })
+      shells.set(id, shell)
+    }
+    return shell
+  }
+
+  /** Ends the shell in a tab that closed, with what runs in it. */
+  endTerminal(contactId: string, id: string) {
+    this.terminals.get(contactId)?.get(id)?.stop()
+    this.terminals.get(contactId)?.delete(id)
   }
 
   /** `contact`'s computer. Call `refresh()` to learn whether it has one. */
@@ -89,12 +103,13 @@ export class MediaHub {
         for (const screen of this.screens.values()) screen.linkChanged()
       }),
       model.events.on('agentForgotten', (id) => this.forget(id)),
-      model.events.on('agentMoved', ({ from }) => this.forget(from))
+      model.events.on('agentMoved', ({ from }) => this.forget(from)),
+      panesOf(model).onClose((contactId, tab) => tab.kind === 'terminal' && this.endTerminal(contactId, tab.id))
     ]
   }
 
   private forget(contactId: string) {
-    this.terminals.get(contactId)?.stop()
+    for (const shell of this.terminals.get(contactId)?.values() ?? []) shell.stop()
     this.screens.get(contactId)?.disconnect()
     this.browsers.get(contactId)?.disconnect()
     this.terminals.delete(contactId)
@@ -105,7 +120,7 @@ export class MediaHub {
   private closeAll() {
     for (const off of this.unsubscribe) off()
     this.unsubscribe = []
-    for (const terminal of this.terminals.values()) terminal.stop()
+    for (const shells of this.terminals.values()) for (const shell of shells.values()) shell.stop()
     for (const screen of this.screens.values()) screen.disconnect()
     for (const browser of this.browsers.values()) browser.disconnect()
     this.terminals.clear()

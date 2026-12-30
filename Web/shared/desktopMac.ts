@@ -7,8 +7,8 @@
 /** Which of the app's windows a page is in. The main one is never closed, only hidden, and has the app's one connection. */
 export type DesktopWindowKind = 'main' | DesktopOwnWindow | 'quick' | 'talk'
 
-/** A chat, or a Bot's computer or browser, in a window of its own. */
-export type DesktopOwnWindow = 'chat' | 'computer' | 'browser'
+/** What has a window of its own: a chat, a Bot's computer or browser, or another tab of a chat's side pane. */
+export type DesktopOwnWindow = 'chat' | 'computer' | 'browser' | 'tab'
 
 /** A line of the log (`Web/src/model/watch/watch.ts`): what happened and how long it took, never what was said. */
 export interface DesktopLogLine {

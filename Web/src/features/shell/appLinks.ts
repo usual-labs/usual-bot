@@ -6,7 +6,7 @@ import { createElement, type MouseEvent, useEffect } from 'react'
 import { toast } from 'sonner'
 import { SendToSheet } from '@/features/installed/SendToSheet'
 import { useShellNavigation } from '@/features/shell/navigation'
-import { contactPath, parseRoute, routeContactId, routeHasPanel } from '@/features/shell/routes'
+import { contactPath, parseRoute, routeContactId } from '@/features/shell/routes'
 import { useShell } from '@/features/shell/ShellContext'
 import { WaitingSheet } from '@/features/sidebar/WaitingOnYou'
 import { appLock } from '@/lib/appLock'
@@ -92,9 +92,7 @@ export function AppLinksHost({ gateway }: { gateway: GatewayModel }) {
         const on = gatewayOfLink(link, app.signedIn, { id: gateway.id, lists: (chat) => gateway.contact(gateway.currentId(chat)) !== null })
         if (on === null) return void toast(gatewayNotAdded, { duration: 8000 })
         const id = on === gateway.id ? gateway.currentId(link.chat) : link.chat
-        // The profile stays open from chat to chat, as it does from the sidebar.
-        const panel = !shell.isPhone && routeHasPanel(parseRoute(window.location.pathname))
-        return navigation.openPath(contactPath(on, id, { panel }) + (link.message ? `?${messageQuery(link.message)}` : ''))
+        return navigation.openPath(contactPath(on, id) + (link.message ? `?${messageQuery(link.message)}` : ''))
       }
     }
   }

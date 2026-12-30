@@ -38,6 +38,17 @@ describe('matches', () => {
   })
 })
 
+describe('the side pane’s keys', () => {
+  it('are its own, with ⇧ changing what [ types', () => {
+    const is = (id: 'previousTab' | 'nextTab' | 'togglePane' | 'toggleSidebar', pressed: KeyLike) => matches(combosOf(shortcuts[id], true)[0], pressed)
+    const previous = key('{', 'BracketLeft', { metaKey: true, shiftKey: true })
+    expect([is('previousTab', previous), is('nextTab', key('}', 'BracketRight', { metaKey: true, shiftKey: true }))]).toEqual([true, true])
+    // ⌥S types ß.
+    const pane = key('ß', 'KeyS', { metaKey: true, altKey: true })
+    expect([is('togglePane', pane), is('toggleSidebar', pane)]).toEqual([true, false])
+  })
+})
+
 describe('chatNumber', () => {
   it('is ⌘ and a digit by its place on the keyboard, and leaves ⌥1–9 alone', () => {
     expect(chatNumber(key('3', 'Digit3', { metaKey: true }), true)).toBe(3)

@@ -5,6 +5,7 @@
  * older items aren't here. Each chat is read again only from where it grew.
  */
 import { refName, splitAttachments } from '@/model/chat/attachment'
+import { isSpeechFile } from '@/model/chat/spokenAudio'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { isWidgetPage, parseWidgetDirective } from '@/model/chat/widgetDirective'
 import { type Contact, profileOf } from '@/model/contact'
@@ -51,6 +52,9 @@ export interface LibraryContents {
   /** Not connected: only what this app keeps is here. */
   isOffline: boolean
 }
+
+/** What it's called on screen: a voice memo's file has only a name its tool gave it. */
+export const libraryName = ({ title }: Pick<LibraryItem, 'title'>): string => (isSpeechFile(title) ? 'Voice memo' : title)
 
 /** A link's site, shown under its words. */
 export function libraryHost(item: LibraryItem): string | null {
@@ -265,15 +269,17 @@ export function libraryContents(model: GatewayModel): LibraryContents {
     items.push(...held.items)
     if (held.partial) partial.push(contact.id)
   }
-  // Newest message first, those without a time last (chats in order of last activity); one message's items in the order it names them.
   const order = new Map(contacts.map((contact, place) => [contact.id, place]))
-  items.sort((a, b) => {
-    if (a.date !== b.date) return (b.date ?? -Infinity) - (a.date ?? -Infinity)
-    if (a.contactId !== b.contactId) return (order.get(a.contactId) ?? 0) - (order.get(b.contactId) ?? 0)
-    if (a.itemId !== b.itemId) return b.itemId - a.itemId
-    return a.position - b.position
-  })
+  items.sort((a, b) => newestFirst(a, b, order))
   return { items, partial, isOffline: !isOnline }
+}
+
+/** Newest message first, those without a time last (chats in `order`, by last activity); one message's items in the order it names them. */
+function newestFirst(a: LibraryItem, b: LibraryItem, order?: ReadonlyMap<string, number>): number {
+  if (a.date !== b.date) return (b.date ?? -Infinity) - (a.date ?? -Infinity)
+  if (a.contactId !== b.contactId) return (order?.get(a.contactId) ?? 0) - (order?.get(b.contactId) ?? 0)
+  if (a.itemId !== b.itemId) return b.itemId - a.itemId
+  return a.position - b.position
 }
 
 /** `contact`'s items in transcript order, and whether this app holds only part of its chat; `null` when nothing of it is loaded. */
@@ -353,15 +359,43 @@ function sentWithRoom(contactId: string, files: ReadonlyMap<number, readonly Roo
   })
 }
 
-/** Changes whenever `libraryContents` would: each chat's and room's size and ends, and whether it's loaded whole. Touches no message, so a view can follow it on every change and rebuild only when it moves. */
-export function libraryRevision(model: GatewayModel): string {
+/** What one chat's or room's Space has (`SpaceView`): the same items, and each file and link once. */
+export interface SpaceContents {
+  /** Newest first. */
+  items: LibraryItem[]
+  /** Older messages aren't in this app, so what's in them is missing. */
+  isPartial: boolean
+  /** The chat's being read, and nothing's here yet. */
+  isLoading: boolean
+}
+
+/** Follow `libraryRevision` with the contact to know when to call it again. */
+export function spaceContents(model: GatewayModel, contact: Contact): SpaceContents {
+  const held = libraryItems(model, indexOf(model), contact)
+  if (!held) return { items: [], isPartial: false, isLoading: false }
+  const seen = new Set<string>()
+  const items = held.items.sort((a, b) => newestFirst(a, b)).filter((item) => {
+    const key = item.roomFile?.attachmentId ?? [item.isWeb, item.profile, item.address].join('\n')
+    return !seen.has(key) && seen.add(key)
+  })
+  const chat = model.threads.get(contact.id) ?? model.room(contact.id)
+  return { items, isPartial: held.partial, isLoading: items.length === 0 && chat?.phase === 'loading' }
+}
+
+/**
+ * Changes whenever `libraryContents` would, or with `only`, that chat's `spaceContents`: each chat's and
+ * room's size and ends, and whether it's loaded whole. Touches no message, so a view can follow it on every
+ * change and rebuild only when it moves.
+ */
+export function libraryRevision(model: GatewayModel, only?: Contact): string {
   const parts: unknown[] = [model.linkState.isOnline]
-  for (const contact of model.contacts) {
+  for (const contact of only ? [only] : model.contacts) {
     parts.push(contact.id, contact.name)
     const thread = contact.kind === 'agent' ? model.threads.get(contact.id) : undefined
     const room = contact.kind === 'room' ? model.room(contact.id) : null
     const items = thread?.state.all ?? room?.state.items
     if (items) parts.push(items.length, items[0]?.id, items[items.length - 1]?.id, thread?.hasFullHistory, thread?.hasEarlier, thread?.transcriptLoad, room?.state.files.size)
+    if (only) parts.push(thread?.phase ?? room?.phase)
   }
   return JSON.stringify(parts)
 }

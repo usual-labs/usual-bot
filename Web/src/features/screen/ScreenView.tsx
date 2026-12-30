@@ -1,7 +1,6 @@
 /**
- * A Bot's computer or its browser, over the whole page at `/c/:contactId/computer` (or `/browser`), so Back
- * closes it. The Mac app opens that address in a window of its own (`ChatWindow.tsx`). The shell draws the
- * frame's close button; `onClose` goes back to the chat.
+ * A Bot's Computer and Browser buttons, and what they open on the phone's layout: the screen over the whole
+ * page at `/c/:contactId/computer` (or `/browser`), so Back closes it. `onClose` goes back to the chat.
  */
 import { useEffect, useMemo } from 'react'
 import { askSetUp } from '@/features/screen/askSetUp'

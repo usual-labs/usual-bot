@@ -47,6 +47,9 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
+/** The side pane's tabs, the one in view in brackets; none while it's hidden. */
+export const tabs = (): string[] => [...document.querySelectorAll('[role=tab]')].map((tab) => (tab.getAttribute('aria-selected') === 'true' ? `[${tab.textContent}]` : tab.textContent))
+
 export const nameOf = (element: Element): string => (element.getAttribute('aria-label') ?? element.textContent ?? '').trim()
 
 /** Opens the page at `path` (`{gateway}` is the demo's gateway in use). */
@@ -77,7 +80,7 @@ export async function openPage(path: string, options: { phone?: boolean; flags?:
     app.stop()
   })
   const matches = (element: Element, name: string | RegExp) => (typeof name === 'string' ? nameOf(element) === name : name.test(nameOf(element)))
-  const pressable = () => Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role=menuitem], [role=menuitemcheckbox], a[href], [role=option]'))
+  const pressable = () => Array.from(document.querySelectorAll<HTMLButtonElement>('button, [role=menuitem], [role=menuitemcheckbox], [role=radio], a[href], [role=option]'))
   const find = (name: string | RegExp) => pressable().find((element) => matches(element, name))
   const page: Page = {
     app,

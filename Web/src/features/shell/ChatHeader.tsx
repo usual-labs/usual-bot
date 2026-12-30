@@ -1,10 +1,10 @@
 /**
  * A chat's header. On a wide page it floats over the conversation, as wide as the message box: who the chat is
  * with (the picture, the name and what's going on, `NameLine`), which opens the profile or the room's details
- * (⌘I) and held down opens Find, and for a Bot a call. The name's menu has that,
+ * (⌘I) and held down opens Find, for a Bot a call, and the side pane. The name's menu has that,
  * Find, its computer, browser and terminal (`botActions`), as its profile does. On a phone the name is a pill between Back and the Bot's screens and ⋯.
  */
-import { AudioLines, ChevronLeft, Ellipsis, ShieldCheck, UserRound } from 'lucide-react'
+import { AudioLines, ChevronLeft, Ellipsis, PanelRight, ShieldCheck, UserRound } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { IconButton } from '@/components/IconButton'
@@ -17,6 +17,7 @@ import { alertMenuEntries } from '@/features/notifications/ChatAlertsControls'
 import { type BotAction, botActionEntries, useBotActions } from '@/features/shell/botActions'
 import { withShortcut } from '@/features/shell/keyboard'
 import { useDelayedNote } from '@/features/shell/LinkNotes'
+import { useWorkingTabs } from '@/features/pane/useWorkingTabs'
 import { nameLineFor, NameLineView } from '@/features/shell/NameLine'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
@@ -25,13 +26,15 @@ import { allowedTitle, chatCopyEntries, useChatMoreEntries } from '@/features/th
 import type { NameLine } from '@/model/chat/nameLine'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useModel } from '@/model/observable'
+import { panesOf } from '@/model/pane/panes'
 import { useThread } from '@/model/react'
 import { useLabs } from '@/model/settings/labs'
 import { isOwnWindow } from '@/lib/ownWindow'
 import { useHold } from '@/lib/useHold'
 import { cn } from '@/lib/utils'
 
-export function ChatHeader({ gateway, contact, members, panelShown }: { gateway: GatewayModel; contact: Contact; members: Contact[]; panelShown: boolean }) {
+export function ChatHeader({ gateway, contact, members, profileShown }: { gateway: GatewayModel; contact: Contact; members: Contact[]; profileShown: boolean }) {
   const shell = useShell()
   const navigation = useShellNavigation()
   const isBot = contact.kind === 'agent'
@@ -64,14 +67,14 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
   // A chat's own window has no profile beside it: a click on the name is its menu.
   if (isOwnWindow()) return <OwnWindowHeader gateway={gateway} contact={contact} members={members} line={line} hold={hold} />
 
-  const detailsLabel = isBot ? (panelShown ? 'Hide Profile' : 'Show Profile') : panelShown ? 'Hide Room Details' : 'Show Room Details'
+  const detailsLabel = isBot ? (profileShown ? 'Hide Profile' : 'Show Profile') : profileShown ? 'Hide Room Details' : 'Show Room Details'
   return (
     <FloatingHeader gateway={gateway} contact={contact}>
       <ContextMenu>
         <Tooltip>
           <TooltipTrigger asChild>
             <ContextMenuTrigger asChild>
-              <NamePill {...name} {...hold} pressed={panelShown} />
+              <NamePill {...name} {...hold} pressed={profileShown} />
             </ContextMenuTrigger>
           </TooltipTrigger>
           <TooltipContent side="bottom">{withShortcut(detailsLabel, 'details')}</TooltipContent>
@@ -86,20 +89,20 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
 
 /** What floats: solid, with an edge and a shadow, so it stands off the words under it. */
 const floats = 'border border-border bg-floating shadow-float'
+const floatingButton = 'border border-border hover:bg-[color-mix(in_srgb,var(--ink)_6%,var(--floating))]'
 
-/** The name (`children`) in its pill, and at the other end a Bot's call in its own. */
+/** The name (`children`) in its pill, and at the other end a Bot's call and the side pane, each in its own. */
 function FloatingHeader({ gateway, contact, own = false, children }: { gateway: GatewayModel; contact: Contact; own?: boolean; children: ReactNode }) {
   return (
     // The strip moves the window, so what shows beside the pills can't be clicked.
     <header className={cn('desktop-drag absolute inset-x-0 top-0 z-20 h-(--chat-top) px-5 pt-(--chat-header-gap)', own && 'own-window-header')}>
       <div className="chat-header-column flex h-[52px] items-center justify-between gap-2">
         {/* As wide as the longest usual line, so it keeps its size as the line under the name changes. The name fills it, so all of it can be pressed. */}
-        <div className={cn('flex h-full w-fit rounded-full *:w-full', contact.kind === 'agent' ? 'min-w-[min(256px,100%-52px)]' : 'min-w-0', floats)}>{children}</div>
-        {contact.kind === 'agent' && (
-          <div className="shrink-0">
-            <CallButton gateway={gateway} contact={contact} />
-          </div>
-        )}
+        <div className={cn('flex h-full w-fit rounded-full *:w-full', contact.kind !== 'agent' ? 'min-w-0' : own ? 'min-w-[min(256px,100%-52px)]' : 'min-w-[min(256px,100%-104px)]', floats)}>{children}</div>
+        <div className="flex shrink-0 items-center gap-2">
+          {contact.kind === 'agent' && <CallButton gateway={gateway} contact={contact} />}
+          {!own && <PaneButton gateway={gateway} contact={contact} />}
+        </div>
       </div>
     </header>
   )
@@ -107,7 +110,29 @@ function FloatingHeader({ gateway, contact, own = false, children }: { gateway: 
 
 function CallButton({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
   const actions = useBotActions(gateway, contact)
-  return actions.filter(({ id }) => id === 'call').map((action) => <LiveButton key={action.id} action={action} size={44} look="round" className="border border-border hover:bg-[color-mix(in_srgb,var(--ink)_6%,var(--floating))]" />)
+  return actions.filter(({ id }) => id === 'call').map((action) => <LiveButton key={action.id} action={action} size={44} look="round" className={floatingButton} />)
+}
+
+/** Shows or hides the side pane. While it's hidden, a dot says the Bot is using its browser or computer. */
+function PaneButton({ gateway, contact }: { gateway: GatewayModel; contact: Contact }) {
+  const panes = useModel(panesOf(gateway))
+  const working = useWorkingTabs(contact)
+  const { isOpen } = panes.of(contact.id)
+  const inUse = !isOpen && (working.browser || working.computer)
+  const label = isOpen ? 'Hide Side Pane' : 'Show Side Pane'
+  return (
+    <IconButton
+      label={label}
+      tip={withShortcut(label, 'togglePane')}
+      icon={PanelRight}
+      size={44}
+      className={cn(floatingButton, isOpen && 'bg-[color-mix(in_srgb,var(--ink)_9%,var(--floating))]')}
+      aria-expanded={isOpen}
+      aria-description={inUse ? `${contact.name} is using its ${working.browser ? 'browser' : 'computer'}` : undefined}
+      badge={inUse ? <span aria-hidden="true" className="absolute right-0.5 bottom-0.5 size-[9px] rounded-full bg-online" /> : undefined}
+      onClick={() => panes.setOpen(contact.id, !isOpen)}
+    />
+  )
 }
 
 function OwnWindowHeader({ gateway, contact, members, line, hold }: { gateway: GatewayModel; contact: Contact; members: Contact[]; line: NameLine | null; hold: ReturnType<typeof useHold> }) {
