@@ -345,9 +345,9 @@ def _is_loud(platform: str, conversation_history) -> bool:
     )
 
 
-def on_turn_start(turn_id="", platform="", conversation_history=None, **_) -> None:
-    """Remembers whether what the Bot says on the way to its reply should notify too."""
-    if not turn_id or not _is_loud(platform, conversation_history):
+def on_turn_start(turn_id="", platform="", conversation_history=None, side=False, **_) -> None:
+    """Remembers whether what the Bot says on the way to its reply should notify too. ``side``: a side chat."""
+    if not turn_id or side or not _is_loud(platform, conversation_history):
         return
     with _LOUD_TURNS_LOCK:
         _LOUD_TURNS[turn_id] = None
@@ -384,8 +384,9 @@ def on_interim(text="", surface="", turn_id="", **_) -> None:
         _notify(text, surface, interim=True)
 
 
-def on_reply(assistant_response="", platform="", conversation_history=None, **_) -> None:
-    if _is_loud(platform, conversation_history) and not _internal():
+def on_reply(assistant_response="", platform="", conversation_history=None, session_id="", **_) -> None:
+    # Not a side chat's: it opens on the Mac only, and the notification would open the main chat.
+    if _is_loud(platform, conversation_history) and not store.is_side_chat(session_id) and not _internal():
         _notify(assistant_response, platform)
 
 

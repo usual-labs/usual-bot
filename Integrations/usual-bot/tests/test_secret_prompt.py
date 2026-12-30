@@ -134,8 +134,9 @@ class SecretPromptCase(unittest.TestCase):
     def test_registered_as_a_tool(self):
         ctx = mock.Mock()
         plugin.register(ctx)
-        tool = ctx.register_tool.call_args.kwargs
-        self.assertEqual((tool["name"], tool["schema"]["name"]), ("request_secret", "request_secret"))
+        tools = {call.kwargs["name"]: call.kwargs for call in ctx.register_tool.call_args_list}
+        tool = tools["request_secret"]
+        self.assertEqual(tool["schema"]["name"], "request_secret")
         self.assertIs(tool["handler"], secret_prompt.request)
 
 

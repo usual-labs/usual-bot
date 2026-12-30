@@ -7,6 +7,9 @@
   context.py                tells a Bot, in the app's chats only, that it's talking through Usual Bot
   secret_prompt.py          request_secret: a Bot asks for a credential and Hermes saves it, unseen
   phone.py                  wakes the iPhones that answer a Bot's phone tools (Hermes Mobile's)
+  artifacts.py              the pages a Bot wrote, each with data of its own (artifact_data.py); what it makes
+                            them with (artifact_tools.py), the tabs it opens beside the chat
+                            (artifact_tabs.py) and hearing what you changed (artifact_wakes.py)
   links.py                  one copy of this plugin, in the main Bot, linked into every other Bot
   dashboard/                the routes the app calls: devices, the chats it opened, the browser feed
 
@@ -41,7 +44,21 @@ def _older_ran() -> bool:
 
 _OLDER_RAN = _older_ran()
 
-from . import browsers, context, flags, links, phone, push, secret_prompt, store  # noqa: E402 - after `_older_ran`
+from . import (  # noqa: E402 - after `_older_ran`
+    artifact_data,  # noqa: F401 - the routes read these from here
+    artifact_tabs,  # noqa: F401
+    artifact_tools,
+    artifact_wakes,  # noqa: F401
+    artifacts,  # noqa: F401
+    browsers,
+    context,
+    flags,
+    links,
+    phone,
+    push,
+    secret_prompt,
+    store,
+)
 
 log = logging.getLogger(__name__)
 
@@ -100,9 +117,12 @@ def _before_turn(
     line. A room turn gets only the voice line: its members aren't told about widgets this way, and
     the app shows every room on the gateway."""
     try:
-        push.on_turn_start(platform=platform, conversation_history=conversation_history, **_)
+        push.on_turn_start(
+            platform=platform, conversation_history=conversation_history,
+            side=store.is_side_chat(session_id) or store.is_side_chat(parent_session_id), **_)
     except Exception as exc:  # noqa: BLE001 - the turn goes on; only its mid-turn words stay quiet
         log.warning("usual-bot: couldn't note the turn: %s", type(exc).__name__)
+    artifact_tools.note_turn(str(session_id or ""), str(platform or ""))
     try:
         if platform == _ROOM_PLATFORM:
             return {"context": context.VOICE}
@@ -134,3 +154,4 @@ def register(ctx) -> None:
         name=secret_prompt.NAME, toolset="usual_bot", schema=secret_prompt.SCHEMA,
         handler=secret_prompt.request, description="Ask for a secret in a masked field", emoji="🔑",
     )
+    artifact_tools.register(ctx)

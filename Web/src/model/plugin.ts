@@ -40,9 +40,12 @@ export function isOlderPlugin(installed: string | null | undefined, mine: string
 /** How the install went in one profile, for Settings › Plugins to say per Bot. */
 export type ProfileInstall = { profile: string; ok: true; restart: boolean } | { profile: string; ok: false; problem: string }
 
-/** Tells the plugin the app opened this chat, so its Bot hears it's talking through Usual Bot. An older plugin has no such route. */
-export async function noteChat(http: GatewayHTTP, sessionId: string): Promise<void> {
-  await http(`${UsualPlugin.path}/chats/${encodeURIComponent(sessionId)}`, { method: 'PUT' }).catch(() => undefined)
+/**
+ * Tells the plugin the app opened this chat, so its Bot hears it's talking through Usual Bot. `side`: a side
+ * chat, whose replies then don't notify the iPhone, which can't open one. An older plugin has no such route.
+ */
+export async function noteChat(http: GatewayHTTP, sessionId: string, side: boolean): Promise<void> {
+  await http(`${UsualPlugin.path}/chats/${encodeURIComponent(sessionId)}${side ? '?side=true' : ''}`, { method: 'PUT' }).catch(() => undefined)
 }
 
 /**

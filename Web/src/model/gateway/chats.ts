@@ -34,7 +34,7 @@ export function chatContext(model: GatewayModel, id: string): ThreadContext {
     alert: (alert) => model.heard(alert, id),
     alertWithdrawn: (alertId) => model.events.emit('alertWithdrawn', alertId),
     chatOpened: (session) => {
-      if (!model.isDemo && model.http) void noteChat(model.http, session)
+      if (!model.isDemo && model.http) void noteChat(model.http, session, isSideChatId(id))
     },
     sent: () => model.events.emit('sent', id),
     outboxChanged: (outbox) => model.drafts.setOutbox(id, outbox),

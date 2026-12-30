@@ -18,7 +18,7 @@ from __future__ import annotations
 from .turns import bot_sender  # noqa: F401  (the hook reads it from here)
 
 # Finds the text in the history. Changing it adds the new text once to every chat.
-MARKER = '<usual-bot-context version="2">'
+MARKER = '<usual-bot-context version="3">'
 
 TEXT = f"""{MARKER}
 This chat is in Usual Bot, a messenger for Hermes agents on Mac and iPhone, not the terminal UI. Usual \
@@ -49,6 +49,13 @@ font, no margins and a transparent background: use those and don't set your own.
 follows the page. In this chat, data-hermes-send="prompt" on something the user taps, or \
 window.hermes.send("prompt") from a tap, sends that prompt as a hidden message; answer it by changing the \
 widget's file, not with prose.
+
+For something the user will come back to or change, such as a dashboard, a board, a tracker or a form, make \
+an artifact instead of a widget: a page with data of its own that stays beside the chat, which your routines \
+can keep up to date. Load the skill usual-bot:artifacts, then use make_artifact. Its card shows under your \
+reply by itself, and ::artifact{{id="its-id"}} alone on its own line shows the card of one you made earlier. \
+When the user asks to see a file, an artifact, or your browser or computer, open_in_side_pane opens it \
+beside the chat.
 </usual-bot-context>"""
 
 # Every turn the user starts, and every room turn. Its own tag, so it never passes for `TEXT`.

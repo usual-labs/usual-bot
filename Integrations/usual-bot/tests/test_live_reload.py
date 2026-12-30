@@ -31,7 +31,7 @@ class Router:
     def _route(self, *_args, **_kwargs):
         return lambda function: function
 
-    get = put = post = delete = websocket = _route
+    get = put = post = patch = delete = websocket = _route
 
     def include_router(self, *_args, **_kwargs):
         pass

@@ -348,19 +348,21 @@ def _drop_cleared(device_ids: list[str], chats: list[str]) -> None:
         _write("cleared.json", cleared)
 
 
-def _fresh_chats(now: float) -> dict[str, float]:
+def _fresh_chats(now: float, name: str = "chats.json") -> dict[str, float]:
     return {
         key: used
-        for key, used in _read("chats.json").items()
+        for key, used in _read(name).items()
         if isinstance(used, (int, float)) and now - used < CHAT_LIFETIME
     }
 
 
-def note_chat(session_id: str) -> None:
-    """The app opened this chat: its turns get the chat context."""
+def note_chat(session_id: str, side: bool = False) -> None:
+    """The app opened this chat: its turns get the chat context. ``side``: it's a side chat."""
     now = time.time()
     with _shared("chats"):
         _write("chats.json", _fresh_chats(now) | {session_id: now})
+        if side:
+            _write("sides.json", _fresh_chats(now, "sides.json") | {session_id: now})
 
 
 def is_app_chat(session_id: str, parent_session_id: str = "") -> bool:
@@ -374,6 +376,9 @@ def is_app_chat(session_id: str, parent_session_id: str = "") -> bool:
     if used is None and not (parent_session_id and parent_session_id in chats):
         return False
     if used is None or now - used > _CHAT_REFRESH:
-        with _shared("chats"):
-            _write("chats.json", _fresh_chats(now) | {session_id: now})
+        note_chat(session_id, side=is_side_chat(session_id) or is_side_chat(parent_session_id))
     return True
+
+
+def is_side_chat(session_id: str) -> bool:
+    return bool(session_id) and str(session_id) in _read("sides.json")

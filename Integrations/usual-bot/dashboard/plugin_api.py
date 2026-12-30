@@ -1,5 +1,6 @@
 """The routes Usual Bot calls: its devices, the chats it opened, a Bot's browser (``browser_api.py``),
-a shell for its terminal drawer (``terminal_api.py``) and the room Bots take (``storage_api.py``). The dashboard's own sign-in guards them all."""
+a shell for its terminal (``terminal_api.py``), the room Bots take (``storage_api.py``) and their artifacts
+(``artifacts_api.py``). The dashboard's own sign-in guards them all."""
 
 from __future__ import annotations
 
@@ -101,6 +102,7 @@ except ImportError as error:  # No aiohttp: everything but the browser view stil
     logging.getLogger(__name__).warning("usual-bot: no browser view: %s", error)
 router.include_router(_load("usual_bot_terminal_api", _here / "terminal_api.py").router)
 router.include_router(_load("usual_bot_storage_api", _here / "storage_api.py").router)
+router.include_router(_load("usual_bot_artifacts_api", _here / "artifacts_api.py").router)
 
 # What Hermes names sessions with, and no more: the ID becomes a key in a file.
 _SESSION = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
@@ -228,11 +230,12 @@ def test(new: Test) -> dict:
 
 @router.put("/chats/{session_id}")
 @_whole
-def put_chat(session_id: str) -> dict:
-    """The app opened this chat, so its Bot is told it's talking through Usual Bot."""
+def put_chat(session_id: str, side: bool = False) -> dict:
+    """The app opened this chat, so its Bot is told it's talking through Usual Bot. ``side``: a side chat,
+    whose replies don't notify."""
     if not _SESSION.match(session_id):
         raise HTTPException(status_code=400, detail="That isn't a chat's session ID.")
-    store.note_chat(session_id)
+    store.note_chat(session_id, side)
     return {"ok": True}
 
 
