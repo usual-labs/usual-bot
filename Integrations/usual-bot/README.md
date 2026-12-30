@@ -124,6 +124,11 @@ has no Phone access.
 For Bots that browse with your real browser profile (`browser.use_real_profile`), so they're
 signed in where you are. Watch only for now: nothing you do in the view reaches the browser.
 
+Any other Bot browses in a Chromium that Hermes opens out of sight for each chat, until the reply ends.
+Usual Bot can show that one in the chat it belongs to (Settings › Labs). Hermes names its folder after the
+chat; when the Bot gave the browser a name of its own, the plugin notes which chat did in
+`<profile>/usual-browser/chats.json`. A chat never gets another chat's page.
+
 Before such a Bot uses its browser, the plugin keeps these Chrome flags in its
 `browser.chromium_args`:
 
@@ -148,10 +153,11 @@ flags it started with.
 
 The dashboard serves:
 
-- `GET /api/plugins/usual-bot/status?bot=<profile>` returns `available` (the Bot browses with your
-  real profile, headless) and `browser` (its browser is open now).
+- `GET /api/plugins/usual-bot/status?bot=<profile>&chat=<session>` returns `available` (the Bot browses with your
+  real profile, headless), `browser` (its browser, or the one Hermes opened for `chat`, is open now) and
+  `chats` (this plugin knows `chat`, which is optional).
 - `WS /api/plugins/usual-bot/feed?bot=<profile>&ticket=<from POST /api/auth/ws-ticket>` streams
-  the page. It takes optional `format=jpeg|png` (default jpeg), `quality=1..100` (default 90) and
+  the page. It takes optional `chat=<session>`, `format=jpeg|png` (default jpeg), `quality=1..100` (default 90) and
   `density=1|2` (default 1).
   Binary messages are frames at the page's full size. Text messages are
   `{"type":"state","state":"waiting"|"live"}` and `{"type":"tab","url","title"}`. The view follows

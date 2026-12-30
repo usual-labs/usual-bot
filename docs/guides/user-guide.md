@@ -1659,9 +1659,9 @@ same groups. Preferences stay on this device.
   words for the goal's own bar). Rooms stay as they are.
   **Show a Bot’s screen in its chat** puts a picture of the Bot's [computer](#a-bots-computer) or
   [browser](#a-bots-browser) at the end of its chat while it uses it, new every 2 seconds; click or tap it for
-  the live view. When the Bot needs you at its computer, the same card says **Action needed**, with **I’m
+  the live view. The browser's last page stays after the reply, until your next message or **Hide**. When the Bot needs you at its computer, the same card says **Action needed**, with **I’m
   Done** and **Open Screen** (**Take Over** on iPhone). It's off unless you turn it on, on each device, and
-  uses more data. A Bot that browses any other way, such as in the cloud, has no picture to show.
+  uses more data. A Bot that browses in the cloud has no picture to show.
 
   On the Mac, **Shade long replies** fades a long reply except the lines that matter, such as what you need
   to answer or do. Point at a faded paragraph to read it as usual. **Shades** is how many

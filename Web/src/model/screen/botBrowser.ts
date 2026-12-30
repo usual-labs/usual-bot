@@ -71,6 +71,10 @@ export interface BotBrowserOptions {
   freeImage?: (url: string) => void
   /** Draws a picture at most this often, the newest then: a small picture in a chat. */
   everyMs?: number
+  /** The chat whose browser to show, when the Bot has none with your real profile: Hermes opens one per chat. */
+  chat?: () => string | null
+  /** The last picture stays when the browser closes or this stops watching, until `forget`. */
+  keepsLast?: boolean
   isDemo?: boolean
   /** The demo: a Bot whose browser isn't set up yet. */
   demoLacks?: boolean
@@ -87,6 +91,12 @@ export class BotBrowser extends Observable {
   isAvailable = false
   /** Whether the gateway has the plugin, once asked. */
   hasPlugin: boolean | null = null
+  /** The plugin can show the browser Hermes opened for a chat; one from before that can't. */
+  showsChats = false
+  /** There's a browser to show now, as the plugin last said. */
+  isOpen = false
+  /** A small picture in a chat: the browser step it was last watched for, which says whose reply it's from. */
+  step: string | null = null
   connection: BrowserConnection = { kind: 'idle' }
   /** The page as last shown (an image address), and its size in pixels once drawn. */
   frame: string | null = null
@@ -140,9 +150,10 @@ export class BotBrowser extends Observable {
   async refresh() {
     const http = this.options.http()
     if (this.isDemo || !http) return
-    const query = encodeURIComponent(this.profile)
+    const chat = this.options.chat?.()
+    const query = encodeURIComponent(this.profile) + (chat ? `&chat=${encodeURIComponent(chat)}` : '')
     try {
-      let status: { available?: boolean }
+      let status: { available?: boolean; browser?: boolean; chats?: boolean }
       try {
         status = await http(`${UsualPlugin.path}/status?bot=${query}`)
         this.path = UsualPlugin.path
@@ -152,10 +163,14 @@ export class BotBrowser extends Observable {
         this.path = UsualPlugin.oldBrowserPath
       }
       this.isAvailable = status.available ?? false
+      this.isOpen = status.browser ?? false
+      this.showsChats = status.chats ?? false
       this.hasPlugin = true
     } catch (error) {
       if (!(error instanceof GatewayHTTPFailure && error.status === 404)) return
       this.isAvailable = false
+      this.isOpen = false
+      this.showsChats = false
       this.hasPlugin = false
     }
     this.changed()
@@ -169,8 +184,9 @@ export class BotBrowser extends Observable {
     this.stopStream()
     this.connection = { kind: 'connecting' }
     const picture = (this.options.picture ?? savedBrowserPicture)()
+    const chat = this.options.chat?.()
     const socket = this.options.makeSocket(
-      relayPath(this.options.gatewayId, { path: `${this.path}/feed`, auth: 'ticket', query: { bot: this.profile, ...pictureQuery(picture) } })
+      relayPath(this.options.gatewayId, { path: `${this.path}/feed`, auth: 'ticket', query: { bot: this.profile, ...(chat ? { chat } : {}), ...pictureQuery(picture) } })
     )
     socket.binaryType = 'arraybuffer'
     this.socket = socket
@@ -195,7 +211,38 @@ export class BotBrowser extends Observable {
     this.changed()
   }
 
+  /** Watches for the browser step `step`. A picture from another reply goes first. */
+  watchFor(step: string, isSameReply: boolean) {
+    if (this.step === step) return
+    if (!isSameReply) this.forget()
+    this.step = step
+    this.changed()
+  }
+
+  /** Lets the last picture go: it can show anything, so it's kept no longer than it's shown. */
+  forget() {
+    this.step = null
+    if (this.isDemo) return this.changed()
+    this.missedFrame = null
+    this.dropFrame()
+    this.changed()
+  }
+
+  private dropFrame() {
+    if (this.frame) (this.options.freeImage ?? freeObjectURL)(this.frame)
+    this.frame = null
+    this.page = null
+  }
+
+  /** Draws the newest picture now, if it was waiting its turn: no other follows it. */
+  private drawLast() {
+    const missed = this.missedFrame
+    this.missedFrame = null
+    if (missed && this.options.keepsLast) this.showFrame(missed)
+  }
+
   private stopStream() {
+    this.drawLast()
     const socket = this.socket
     this.socket = null
     this.missedFrame = null
@@ -258,11 +305,9 @@ export class BotBrowser extends Observable {
     }
     if (json.type === 'state') {
       if (json.state === 'waiting') {
+        this.drawLast()
         this.connection = { kind: 'waiting' }
-        if (this.frame) (this.options.freeImage ?? freeObjectURL)(this.frame)
-        this.frame = null
-        this.missedFrame = null
-        this.page = null
+        if (!this.options.keepsLast) this.dropFrame()
       } else if (this.connection.kind !== 'live') {
         this.connection = { kind: 'live' }
       }
@@ -270,7 +315,8 @@ export class BotBrowser extends Observable {
     } else if (json.type === 'tab') {
       const url = typeof json.url === 'string' ? json.url : null
       const title = typeof json.title === 'string' ? json.title : null
-      this.page = url === null && title === null ? null : { url, title }
+      if (url !== null || title !== null) this.page = { url, title }
+      else if (!this.options.keepsLast) this.page = null
       this.changed()
     }
   }

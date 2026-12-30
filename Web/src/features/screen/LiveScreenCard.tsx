@@ -26,12 +26,12 @@ export function LiveScreenCard({ gateway, contact, thread, machine }: { gateway:
   const navigation = useShellNavigation()
   const { isPhone } = useShell()
   const place = useRef<HTMLDivElement>(null)
-  const { picture, isCurrent, note, title } = useLivePicture(hub, gateway, contact, machine, useInSight(place))
+  const { picture, isCurrent, note, title, opens, hide } = useLivePicture(hub, gateway, contact, thread, machine, useInSight(place))
   const still = useStill(hub, gateway, contact)
   const { screen } = still
   useModel(screen)
   const { isFinishing, finish } = useFinishAsk(still, thread)
-  const ask = thread.computerAsk
+  const ask = machine === 'computer' ? thread.computerAsk : null
   const { name } = contact
   const Icon = machine === 'computer' ? Monitor : Globe
   const open = () => navigation.openScreen(machine)
@@ -42,8 +42,8 @@ export function LiveScreenCard({ gateway, contact, thread, machine }: { gateway:
         <Icon className="size-4 shrink-0" aria-hidden="true" />
         <span className="shrink-0 font-medium text-ink">{names[machine]}</span>
         <span className="min-w-0 flex-1 truncate">{title}</span>
-        {ask && (
-          <button type="button" aria-label="Skip" aria-description={`Hides this. Nothing is sent to ${name}.`} title="Skip" onClick={() => thread.skipComputerAsk()} className="-m-1.5 shrink-0 rounded-full p-1.5 outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        {(ask || hide) && (
+          <button type="button" aria-label={ask ? 'Skip' : 'Hide'} aria-description={`Hides this. Nothing is sent to ${name}.`} title={ask ? 'Skip' : 'Hide'} onClick={() => (ask ? thread.skipComputerAsk() : hide?.())} className="-m-1.5 shrink-0 rounded-full p-1.5 outline-none hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <X className="size-4" aria-hidden="true" />
           </button>
         )}
@@ -57,9 +57,10 @@ export function LiveScreenCard({ gateway, contact, thread, machine }: { gateway:
       <button
         type="button"
         onClick={open}
-        aria-label={`Open ${name}’s ${names[machine]}`}
+        disabled={!opens}
+        aria-label={opens ? `Open ${name}’s ${names[machine]}` : `The last page in ${name}’s Browser`}
         aria-description={note ?? undefined}
-        className="relative block aspect-[8/5] w-full hover:brightness-90 overflow-hidden rounded-xl border border-border bg-black outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="relative block aspect-[8/5] w-full overflow-hidden rounded-xl border border-border bg-black outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 enabled:hover:brightness-90"
       >
         {picture && <img src={picture} alt="" draggable={false} className={cn('absolute inset-0 size-full object-contain', !isCurrent && 'opacity-50')} />}
         {note && <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-[12px] font-medium text-white">{note}</span>}
