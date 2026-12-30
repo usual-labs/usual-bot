@@ -73,6 +73,25 @@ describe('canonical calls', () => {
     expect(opened.openRequests.map((request) => parseApproval(request)?.command)).toEqual(['rm -rf build'])
   })
 
+  // The copy isn't attached here, so it's named with its Bot's profile, and hiding takes no generation.
+  it('copies a chat into a hidden one, and takes the copy back when it can’t be hidden', async () => {
+    const { gateway, call } = await attach()
+    const copied = call('session.branch', { profile: 'scout', session_id: 'local-1', title: 'Side chat 0123abcd: Names' })
+    const branch = await gateway.answer(1, 'session.mutate', { branched_session_id: 'local-2' })
+    expect(branch).toMatchObject({ profile: 'scout', session_id: 'local-1', operation: 'branch', payload: { title: 'Side chat 0123abcd: Names' }, expected_generation: 3, expected_revision: 5 })
+    const hide = await gateway.answer(2, 'session.mutate', {})
+    expect(hide).toMatchObject({ profile: 'scout', session_id: 'local-2', operation: 'sidebar', payload: { hidden: true }, expected_revision: 0 })
+    expect(hide).not.toHaveProperty('expected_generation')
+    expect(await copied).toEqual({ session_id: 'local-2' })
+
+    const failing = call('session.branch', { profile: 'scout', session_id: 'local-1', title: 'Side chat 0123abce' })
+    const refused = expect(failing).rejects.toThrow()
+    await gateway.answer(3, 'session.mutate', { branched_session_id: 'local-3' })
+    await gateway.answer(4, 'session.mutate', {}, { code: 4001, message: 'permission_denied', data: { reason: 'permission_denied' } })
+    expect(await gateway.answer(5, 'session.mutate', {})).toMatchObject({ session_id: 'local-3', operation: 'delete' })
+    await refused
+  })
+
   it('sends staged images with the next message', async () => {
     const { gateway, call } = await attach()
     const staged = call('image.attach_bytes', { session_id: 'local-1', content_base64: 'AA==', filename: 'a.png' })

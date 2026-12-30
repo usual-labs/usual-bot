@@ -27,6 +27,7 @@ import { ShellProvider, useShellState } from '@/features/shell/ShellContext'
 import { useDesktopCommands, useShortcutListener, useTypingFocus } from '@/features/shell/useShortcuts'
 import { currentCall } from '@/features/voice/currentCall'
 import { PushToTalkHost } from '@/features/voice/PushToTalkPill'
+import { useModel } from '@/model/observable'
 import { appLock } from '@/lib/appLock'
 import { ownWindowKind } from '@/lib/ownWindow'
 import type { AppModel } from '@/model/AppModel'
@@ -80,8 +81,9 @@ function Window({ app, gateway, contactId, kind }: { app: AppModel; gateway: Gat
   useChatOnScreen({ gateway, route, isPhone: false })
   useEffect(() => currentCall.stayWith(gateway.id, contactId), [gateway, contactId])
   const { icon, title } = words[kind]
+  const sideChats = useModel(gateway.sideChats)
   const tab = kind === 'chat' ? null : routeTab(route)
-  const name = !contact ? title : tab ? tabWindowTitle(tab, contact) : contact.name
+  const name = !contact ? title : tab ? tabWindowTitle(tab, contact, sideChats) : contact.name
   useEffect(() => setPageTitle(name), [name])
   useEffect(() => {
     const away = watchAway(gateway, () => appLock.isLocked)

@@ -7,6 +7,7 @@ import { profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { noteChat } from '@/model/plugin'
 import type { RoomContext } from '@/model/rooms/RoomThread'
+import { isSideChatId } from '@/model/sideChats/sideChat'
 import { typedUnencrypted } from '@/model/gateway/unencrypted'
 
 /** Chats opening alongside the one on screen; see `attachChats`. */
@@ -28,7 +29,8 @@ export function chatContext(model: GatewayModel, id: string): ThreadContext {
       if (id === model.visibleContactId) readBotDeliveries(model)
     },
     earlyEvents: (session) => model.earlyEvents.take(session),
-    sidebarChanged: () => model.sidebarChanged(),
+    sidebarChanged: () => (isSideChatId(id) ? model.sideChats.threadChanged(id) : model.sidebarChanged()),
+    startsAt: () => model.sideChats.get(id)?.startedAt ?? null,
     alert: (alert) => model.heard(alert, id),
     alertWithdrawn: (alertId) => model.events.emit('alertWithdrawn', alertId),
     chatOpened: (session) => {
@@ -90,4 +92,20 @@ export function attachChats(model: GatewayModel, afterOpening: boolean) {
     model.openThread(contact)
     opening++
   }
+  attachSideChats(model, afterOpening, opening)
+}
+
+/** The side chats open or at work here, behind the main ones; then a look at which others are at work, once for each connection. */
+function attachSideChats(model: GatewayModel, afterOpening: boolean, opening: number) {
+  const { sideChats } = model
+  opening += [...sideChats.threads.values()].filter((thread) => thread.isOpening).length
+  for (const [id, thread] of sideChats.threads) {
+    if (opening >= backgroundOpens) return
+    if (!thread.needsOpening || (afterOpening && thread.phase === 'failed')) continue
+    const contact = sideChats.contact(id)
+    if (!contact) continue
+    model.openThread(contact)
+    opening++
+  }
+  if (opening === 0 && model.rosterReads > 0) sideChats.lookOnce()
 }

@@ -329,6 +329,10 @@ How the apps are built, and the traps that come with that, are in [mac.md](mac.m
 - **A mute's end is the device's clock and time zone.** "Until tomorrow morning" is 8:00 where you
   set it; another device in another time zone shows the same moment in its own time.
 
+- **A side chat's reply reaches the iPhone as its Bot's.** The plugin pushes for every session of a Bot, so the
+  notification doesn't name the side chat, and opens the Bot's main chat, where the reply isn't. From source. The
+  fix is the plugin's, and waits for its next version, as each one restarts everybody's Hermes.
+
 ## Siri and Shortcuts
 
 - **iOS's time limit for an intent running in the background is a guess.** On iPhone Ask a Bot gives up

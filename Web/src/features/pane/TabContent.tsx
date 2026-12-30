@@ -6,6 +6,7 @@ import { RoomInfoPanel } from '@/features/rooms/RoomInfoPanel'
 import { BotScreen } from '@/features/screen/BotScreen'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { CommandsTab, ShellTab } from '@/features/terminal/TerminalTabs'
+import { SideChatTab } from '@/features/sideChats/SideChatTab'
 import { isOwnWindow } from '@/lib/ownWindow'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -37,6 +38,8 @@ export function TabContent({ gateway, contact, tab }: { gateway: GatewayModel; c
       return <CommandsTab contact={contact} />
     case 'terminal':
       return <ShellTab gateway={gateway} contact={contact} id={tab.id} />
+    case 'sideChat':
+      return <SideChatTab gateway={gateway} contact={contact} id={tab.id} />
     case 'file':
     case 'roomFile':
       return <FileViewer gatewayId={gateway.id} contactId={contact.id} file={tab} />

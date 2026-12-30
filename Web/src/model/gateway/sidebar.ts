@@ -59,6 +59,7 @@ export function sidebarContacts(model: GatewayModel): Contact[] {
     }
     // A routine runs in a session of its own, which no chat here follows.
     if (contact.kind === 'agent' && contact.activity === 'idle' && routinesRunning.has(profileOf(contact))) contact.activity = 'working'
+    if (contact.kind === 'agent' && model.sideChats.needingYou(contact.id).length > 0) contact.activity = 'needsYou'
     // A snoozed chat that needs you is back already: `snoozesOf` wakes it right after this.
     const snoozedUntil = snoozes.snoozedUntil(contact.id)
     if (snoozedUntil !== undefined && contact.activity !== 'needsYou') contact.snoozedUntil = snoozedUntil

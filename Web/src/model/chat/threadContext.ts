@@ -21,6 +21,8 @@ export interface ThreadContext {
   wasRead(): void
   /** The app just came back on screen: a reply that ends now ended while you were away (`comeBack.ts`). */
   isCatchingUp?(): boolean
+  /** A side chat's start (ms, by the gateway's clock): it shows only what was said since (`saidSince`). `null` for a main chat. */
+  startsAt?(): number | null
   /** An open finished, either way, so another chat can start opening. */
   openEnded(): void
   /** Takes the events for a session that came before this chat attached to it. */

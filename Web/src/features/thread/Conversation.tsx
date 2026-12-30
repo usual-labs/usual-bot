@@ -53,6 +53,10 @@ import { messagePins } from '@/features/thread/messagePins'
 import { receivedCount } from '@/features/thread/NewMessagesPill'
 import { copyChatLink, useLinkedMessage } from '@/features/shell/chatLinks'
 import { useShell } from '@/features/shell/ShellContext'
+import { SideChatStart } from '@/features/sideChats/SideChatStart'
+import { startSideChat } from '@/features/sideChats/startSideChat'
+import { isOwnWindow } from '@/lib/ownWindow'
+import { isSideChatId } from '@/model/sideChats/sideChat'
 import { useExportShortcut } from '@/features/thread/ExportChatSheet'
 import { cardsIndex, isHidden, joins, type Row, shownItem, spokenTexts, startedByWork, transcriptRows, unansweredFailures, widgetSuccession } from '@/features/thread/transcriptRows'
 
@@ -62,6 +66,9 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const shell = useShell()
   useExportShortcut(shell, gateway, contact, thread)
   const composer = useComposerState(gateway.id, contact.id)
+  const side = gateway.sideChats.get(contact.id)
+  /** The Bot itself, for what's the same in a side chat: its picture, screen and settings. */
+  const bot = gateway.contact(gateway.sideChats.ownerOf(contact.id)) ?? contact
   const agentName = contact.name
   const items = thread.state.all
   const running = thread.state.isRunning
@@ -69,7 +76,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   // MARK: Jumps: a search hit in the address, or the message the chat was marked unread from.
 
   const [returnJump, setReturnJump] = useState<number | null>(null)
-  const routeJump = route.messageId === null || Number.isNaN(Number(route.messageId)) ? null : Number(route.messageId)
+  const routeJump = side || route.messageId === null || Number.isNaN(Number(route.messageId)) ? null : Number(route.messageId)
   // Find, your messages, a quote or a pin (`ChatFinder`).
   const reach = useCallback<FindEarlier>((find, options) => thread.findEarlier(find, options), [thread])
   const finder = useFinding(contact.id, items, () => thread.hasFullHistory && !thread.hasEarlier, reach)
@@ -200,7 +207,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const outbox = thread.outbox
   const { statusPlace, clearBox } = useLabs()
   const end = useChatEnd(contact.id, thread)
-  const liveScreen = useLiveScreen(mediaHub(useApp()), gateway, contact, thread)
+  const liveScreen = useLiveScreen(mediaHub(useApp()), gateway, bot, thread)
   const hasStatusRow = statusPlace === 'row' && (items.length > 0 || running)
   /** What follows the message you're rewriting shows faded: Send replaces it. */
   const editing = composer.editing
@@ -213,15 +220,15 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
         // Marked, for the status capsule's Show.
         return hasCards ? <div className="contents" data-waiting-cards="">{cards}</div> : cards
       case 'status':
-        return <StatusRow gateway={gateway} contact={contact} thread={thread} />
+        return <StatusRow gateway={gateway} contact={bot} thread={thread} />
       case 'screen':
         return (
           <div className="contents" data-waiting-cards={row.machine === 'computer' && thread.computerAsk ? '' : undefined}>
-            <LiveScreenCard gateway={gateway} contact={contact} thread={thread} machine={row.machine} />
+            <LiveScreenCard gateway={gateway} contact={bot} thread={thread} machine={row.machine} />
           </div>
         )
       case 'notes':
-        return <EndNotes gateway={gateway} contact={contact} thread={thread} end={end} />
+        return <EndNotes gateway={gateway} contact={bot} thread={thread} end={end} />
       case 'queue':
         return <QueuedBubbles thread={thread} />
       case 'outbox':
@@ -251,7 +258,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
             {date && <DateLabel text={date} />}
             {failure?.noticeId === item.id ? (
               // The last turn's failure, with what to do about it, where its notice would be.
-              <TurnFailureCard thread={thread} failure={failure} contact={contact} />
+              <TurnFailureCard thread={thread} failure={failure} contact={bot} />
             ) : (
               <div className={cn('transition-opacity duration-150', editing !== null && item.id > editing && 'opacity-40')}>
                 <ItemView item={shown} scope={contact.id} agentName={agentName} joinsAbove={joined.above} joinsBelow={joined.below} spokenTexts={spokenTexts(shown, items, row.index)} writing={running && isLast} />
@@ -281,7 +288,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
   const header = (
     <>
       {thread.banner && <NoticeLine text={thread.banner} />}
-      {items.length === 0 && !running && <EmptyChatStart contact={contact} send={(text) => thread.send(text)} />}
+      {side ? <SideChatStart name={agentName} /> : items.length === 0 && !running && <EmptyChatStart contact={contact} send={(text) => thread.send(text)} />}
     </>
   )
 
@@ -289,7 +296,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
     <MessageActionsContext.Provider value={actions}>
       <MediaContext.Provider value={media}>
         <WidgetContext.Provider value={widgets}>
-          <ChatContactContext.Provider value={contact}>
+          <ChatContactContext.Provider value={bot}>
             <BotDirectoryContext.Provider value={directory}>
               <WaitingAsksContext.Provider value={waitingAsks}>
                 <AskedContext.Provider value={asked}>
@@ -323,7 +330,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                     header={header}
                     hasCapsule={statusPlace === 'capsule'}
                     waits={clearBox && (hasCards || end.asks || (liveScreen === 'computer' && thread.computerAsk !== null))}
-                    label={`Conversation with ${agentName}`}
+                    label={side ? `Side chat with ${agentName}` : `Conversation with ${agentName}`}
                   />
                 </AskedContext.Provider>
                 {pictures.viewer}
@@ -344,6 +351,10 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
  */
 function useChatActions(gateway: GatewayModel, contact: Contact, thread: ChatThread): MessageActions {
   const name = contact.name
+  const isSide = isSideChatId(contact.id)
+  // The phone's layout has no side pane to open one in.
+  const { isPhone } = useShell()
+  const takesAside = !isSide && (!isPhone || isOwnWindow())
   const decides = [thread.lastSent?.id, thread.retryReply?.id, thread.rewindUnavailable, thread.tryAgainUnavailable, thread.isAttached, thread.phase].join('|')
   return useMemo<MessageActions>(() => {
     const composer = () => composerState(gateway.id, contact.id)
@@ -367,13 +378,20 @@ function useChatActions(gateway: GatewayModel, contact: Contact, thread: ChatThr
       edit: (item) => composer().startEditing(gateway.drafts, item),
       retry: () => composer().tryAgain(thread),
       undo: () => composer().undo(thread),
-      markUnread: (item) => gateway.markUnread(contact, thread.readableItem(item.id)),
-      pins: messagePins(gateway, contact.id, (item) => (item.content.kind === 'user' ? 'You' : name)),
-      copyLink: (item) => copyChatLink(gateway, contact.id, item)
+      takeAside: takesAside
+        ? (item) => {
+            const quote = quoted(item, name)
+            startSideChat(gateway, contact, quote ? quoteOfMessage(quote.author, quote.text) : undefined)
+          }
+        : null,
+      // A side chat isn't in the list of chats, and has no address to link to.
+      markUnread: isSide ? null : (item) => gateway.markUnread(contact, thread.readableItem(item.id)),
+      pins: isSide ? null : messagePins(gateway, contact.id, (item) => (item.content.kind === 'user' ? 'You' : name)),
+      copyLink: isSide ? null : (item) => copyChatLink(gateway, contact.id, item)
     }
     // `decides` stands for what the menu's choices read from the chat.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gateway, contact, thread, name, decides])
+  }, [gateway, contact, thread, name, decides, isSide, takesAside])
 }
 
 /** Where a chat's media comes from: the Bot's files on the gateway, or images you sent from this app. */

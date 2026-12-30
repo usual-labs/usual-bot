@@ -248,6 +248,9 @@ otherwise.
   steer, interrupt with and without a queue, cancel on a started message, a retried ID, a
   disconnect with one queued, and a mid-turn snapshot. `canonical-queue*.jsonl` in
   `Web/tests/fixtures/gateway` are from that run. A message queued with images wasn't run at all.
+- Side chats were run by the app's own code on a throwaway 1.0.7 gateway: branching while the main chat replied,
+  hiding the copy, replying, the summary reaching the main chat, a second device listing both, and deleting. A
+  chat that's replying can't be deleted (`session_busy`). Not seen: Hermes's own apps with one there.
 - Goals were run the same way on a throwaway 0.23.1 gateway, with a stand-in judge: a goal set
   with `command.dispatch`, continuing by itself to done; a pause, a resume and a clear; the turn
   budget and a blocked verdict; `session.interrupt` mid-turn; a message queued and one steered

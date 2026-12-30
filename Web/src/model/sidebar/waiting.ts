@@ -9,6 +9,7 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import { isList } from '@/model/chat/connectionRequest'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { shownName, type SideChat } from '@/model/sideChats/sideChat'
 import type { RoomThread } from '@/model/rooms/RoomThread'
 
 export type WaitingAction =
@@ -28,6 +29,8 @@ export interface WaitingRow {
   /** What an approval's command does, or what to know before acting. */
   detail?: string
   action: WaitingAction
+  /** The side chat it's in, by its ID. */
+  sideChat?: string
 }
 
 /** SecretCards' title, for a row. */
@@ -50,6 +53,7 @@ export function waitingRows(model: GatewayModel, contacts: Contact[]): WaitingRo
       } else {
         const thread = model.existingThread(contact.id)
         if (thread) rows = chatRows(thread, contact)
+        for (const side of model.sideChats.needingYou(contact.id)) rows.push(...sideChatRows(side.thread, contact, side.chat))
       }
       return rows.length ? rows : [{ id: `chat/${contact.id}`, contact, title: `${contact.name} needs you`, action: { kind: 'open' } }]
     })
@@ -74,6 +78,12 @@ function chatRows(thread: ChatThread, contact: Contact): WaitingRow[] {
   const computer = thread.computerAsk
   if (computer) rows.push({ id: computer.id, contact, title: `${name} needs you at its computer`, detail: computer.why, action: { kind: 'open' } })
   return rows
+}
+
+/** A side chat's rows are its Bot's, and say which one and open it. */
+function sideChatRows(thread: ChatThread, contact: Contact, chat: SideChat): WaitingRow[] {
+  const where = `In the side chat “${shownName(chat)}”`
+  return chatRows(thread, contact).map((row) => ({ ...row, sideChat: chat.id, detail: row.detail ? `${row.detail} · ${where}` : where }))
 }
 
 function connectTitle(request: Parameters<typeof isList>[0], name: string): string {

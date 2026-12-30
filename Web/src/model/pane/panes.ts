@@ -91,6 +91,11 @@ export class Panes extends Observable {
     if (tab) for (const closed of this.closers) closed(contactId, tab)
   }
 
+  /** What a tab showed is gone, so it goes from whichever pane has it. */
+  closeEverywhere(key: string) {
+    for (const contactId of [...this.panes.keys()]) this.take(contactId, key)
+  }
+
   /** Closes the others, Space aside, with this one in view. */
   closeOthers(contactId: string, key: string) {
     for (const tab of this.of(contactId).tabs) if (tabKey(tab) !== key) this.close(contactId, tabKey(tab))
@@ -158,6 +163,8 @@ export function panesOf(model: GatewayModel): Panes {
   if (!model.isDemo) panes.load(model.id)
   model.events.on('agentMoved', ({ from, to }) => panes.renameAgent(from, to))
   model.events.on('agentForgotten', (id) => panes.forget(id))
+  model.events.on('sideChatGone', (id) => panes.closeEverywhere(tabKey({ kind: 'sideChat', id })))
+  panes.onClose((_, tab) => tab.kind === 'sideChat' && model.sideChats.putAway(tab.id))
   return panes
 }
 

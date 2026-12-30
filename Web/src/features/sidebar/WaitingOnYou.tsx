@@ -14,6 +14,7 @@ import { useShell } from '@/features/shell/ShellContext'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { type Observable, useModel } from '@/model/observable'
 import { sidebarWaitingRows, type WaitingRow } from '@/model/sidebar/waiting'
+import { isSideChatId } from '@/model/sideChats/sideChat'
 import { cn } from '@/lib/utils'
 
 /**
@@ -24,7 +25,7 @@ function useWaitingRows(gateway: GatewayModel): WaitingRow[] {
   useModel(gateway)
   const [, setVersion] = useState(0)
   const rows = sidebarWaitingRows(gateway)
-  const ids = [...new Set(rows.map((row) => row.contact.id))]
+  const ids = [...new Set(rows.map((row) => row.sideChat ?? row.contact.id))]
   const key = ids.join('\n')
   useEffect(() => {
     const sources: Observable[] = ids.flatMap((id) => {
@@ -89,7 +90,8 @@ export function WaitingSheet({ gateway, openChat, close }: { gateway: GatewayMod
   const online = gateway.isDemo || gateway.onlineLink !== null
   const open = (id: string) => {
     close()
-    openChat(id)
+    if (isSideChatId(id)) gateway.requestChat(id)
+    else openChat(id)
   }
   return (
     <Dialog {...dialog}>
@@ -148,7 +150,7 @@ function WaitingRowView({ row, online, open }: { row: WaitingRow; online: boolea
       )}
       {action.kind === 'retry' && (
         <>
-          <Button variant="outline" size="sm" className="rounded-full" onClick={() => open(row.contact.id)}>
+          <Button variant="outline" size="sm" className="rounded-full" onClick={() => open(row.sideChat ?? row.contact.id)}>
             Open
           </Button>
           <Button size="sm" className="rounded-full" disabled={!online} onClick={action.retry}>
@@ -157,7 +159,7 @@ function WaitingRowView({ row, online, open }: { row: WaitingRow; online: boolea
         </>
       )}
       {action.kind === 'open' && (
-        <Button size="sm" className="rounded-full" onClick={() => open(row.contact.id)}>
+        <Button size="sm" className="rounded-full" onClick={() => open(row.sideChat ?? row.contact.id)}>
           Open
         </Button>
       )}

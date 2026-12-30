@@ -16,6 +16,7 @@ import { withShortcut } from '@/features/shell/keyboard'
 import { cn } from '@/lib/utils'
 import type { Contact } from '@/model/contact'
 import { allTabs, chosenTab, type Pane, type PaneTab, type PaneTabKind, tabKey } from '@/model/pane/tabs'
+import type { SideChats } from '@/model/sideChats/SideChats'
 
 /** A tab and its content name each other, for screen readers. */
 export const tabIds = (key: string) => ({ tab: `pane-tab-${key}`, content: `pane-content-${key}` })
@@ -24,6 +25,7 @@ export interface PaneStripProps {
   contact: Contact
   pane: Pane
   working: Partial<Record<PaneTabKind, boolean>>
+  sideChats: SideChats
   choose: (tab: PaneTab) => void
   close: (key: string) => void
   closeOthers: (key: string) => void
@@ -37,7 +39,7 @@ export interface PaneStripProps {
   onHide: (() => void) | null
 }
 
-export function PaneStrip({ contact, pane, working, choose, close, closeOthers, move, openInWindow, additions, adding, setAdding, onHide }: PaneStripProps) {
+export function PaneStrip({ contact, pane, working, sideChats, choose, close, closeOthers, move, openInWindow, additions, adding, setAdding, onHide }: PaneStripProps) {
   const tabs = allTabs(pane)
   const chosen = tabKey(chosenTab(pane))
   const { drag, handlers } = useTabDrag({ move, open: openInWindow })
@@ -58,7 +60,8 @@ export function PaneStrip({ contact, pane, working, choose, close, closeOthers, 
           const key = tabKey(tab)
           const isSpace = tab.kind === 'space'
           const isChosen = key === chosen
-          const title = tabTitle(tab, contact, pane.tabs)
+          const title = tabTitle(tab, contact, pane.tabs, sideChats)
+          const isWorking = tab.kind === 'sideChat' ? sideChats.threads.get(tab.id)?.state.isRunning : working[tab.kind]
           const Icon = tabIcon(tab, contact)
           const menu: MenuEntry[] = [
             { kind: 'item', label: 'Open in New Window', icon: AppWindowMac, onSelect: () => openInWindow(key) },
@@ -87,7 +90,7 @@ export function PaneStrip({ contact, pane, working, choose, close, closeOthers, 
                 id={tabIds(key).tab}
                 aria-selected={isChosen}
                 aria-controls={tabIds(key).content}
-                aria-description={working[tab.kind] ? `${contact.name} is using it` : undefined}
+                aria-description={isWorking ? (tab.kind === 'sideChat' ? `${contact.name} is replying` : `${contact.name} is using it`) : undefined}
                 tabIndex={isChosen ? 0 : -1}
                 title={title}
                 className="flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-t-[9px] pl-2.5 pr-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset @[72px]:not-last:pr-7"
@@ -105,7 +108,7 @@ export function PaneStrip({ contact, pane, working, choose, close, closeOthers, 
                   }
                 }}
               >
-                {working[tab.kind] ? <span aria-hidden="true" className="mx-1 size-2 shrink-0 rounded-full bg-online" /> : <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />}
+                {isWorking ? <span aria-hidden="true" className="mx-1 size-2 shrink-0 rounded-full bg-online" /> : <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />}
                 <span className="truncate @max-[56px]:hidden">{title}</span>
               </button>
               {!isSpace && (
@@ -149,7 +152,7 @@ export function PaneStrip({ contact, pane, working, choose, close, closeOthers, 
         dragged &&
         createPortal(
           <div aria-hidden="true" className="pointer-events-none fixed z-50 max-w-60 truncate rounded-[9px] bg-floating px-3 py-1.5 text-[12.5px] text-ink shadow-float" style={{ left: drag.out.x + 12, top: drag.out.y + 8 }}>
-            Open {tabTitle(dragged, contact, pane.tabs)} in a New Window
+            Open {tabTitle(dragged, contact, pane.tabs, sideChats)} in a New Window
           </div>,
           document.body
         )}

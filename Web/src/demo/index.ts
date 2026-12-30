@@ -25,6 +25,7 @@ import '@/demo/bringOver'
 import '@/demo/finding'
 import '@/demo/sidebar'
 import '@/demo/inbox'
+import '@/demo/sideChats'
 import '@/demo/storage'
 
 export const demoGateways: GatewaySummary[] = [

@@ -3,6 +3,7 @@
  * pasted files.
  */
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { takeKeyboard } from '@/components/takeKeyboard'
 import { type AttachmentIntake, pastedFiles, takeIn } from '@/features/composer/attachments'
 import { usesTouch } from '@/features/composer/keys'
 import { isEditable } from '@/features/shell/useShortcuts'
@@ -50,17 +51,21 @@ export function useBoxFocus(field: Field, options: { phone: boolean; conversatio
   useEffect(() => {
     if (phone || usesTouch()) return
     if (document.activeElement instanceof Element && document.activeElement.closest('[data-contact-id]')) return
+    // The chat beside it is the one you opened; a side chat's box asks when it's what you wanted.
+    if (field.current?.closest('[data-typing-area]')) return
     field.current?.focus({ preventScroll: true })
   }, [field, phone, conversation])
   const previousQuotes = useRef(quoteCount)
   useEffect(() => {
-    if (quoteCount > previousQuotes.current) field.current?.focus()
+    if (quoteCount > previousQuotes.current) takeKeyboard(() => field.current?.focus())
     previousQuotes.current = quoteCount
   }, [field, quoteCount])
   useEffect(() => {
     if (focusRequests <= 0) return
-    cursorToEnd()
-    field.current?.focus()
+    takeKeyboard(() => {
+      cursorToEnd()
+      field.current?.focus()
+    })
     // Only when something asks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusRequests])
