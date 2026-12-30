@@ -143,7 +143,7 @@ function Tile({
           className={cn(
             'relative flex w-full flex-col items-center rounded-[12px] px-1 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
             // The phone opens the chat over the list, so nothing there stays selected.
-            layout === 'mac' && 'hover:bg-selection/60',
+            layout === 'mac' && 'hover:bg-selection/60 active:bg-selection',
             layout === 'mac' && (selected || drop.isOver) && 'bg-selection hover:bg-selection',
             layout === 'phone' && 'active:bg-selection',
             drag.isDragging && 'opacity-40'

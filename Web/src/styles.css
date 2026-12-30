@@ -32,6 +32,9 @@
       background-image: linear-gradient(var(--hover), var(--hover));
     }
   }
+  &:active:not(:disabled, [aria-disabled='true']) {
+    background-image: linear-gradient(var(--pressed), var(--pressed));
+  }
 }
 @utility row-fill {
   @media (hover: hover) {
@@ -39,6 +42,24 @@
       background-image: linear-gradient(var(--hover), var(--hover));
     }
   }
+  &:has(> [data-row-button]:active:not(:disabled)) {
+    background-image: linear-gradient(var(--pressed), var(--pressed));
+  }
+}
+
+/*
+ * Held down: the same grey, darker. A button with a fill, a picture or only words of its own dims instead, unless it
+ * says otherwise with `active:`. Nothing shrinks: a button's edge would leave the pointer and lose the click, and
+ * what doesn't move needs no reduced-motion version. Outside the layers, so it wins over a button's own hover.
+ */
+:is(button, [role='button'], [data-slot='button']):active:not(
+    :disabled,
+    [aria-disabled='true'],
+    .hover-fill,
+    [data-row-button],
+    [class*='active:']
+  ) {
+  filter: brightness(0.85) opacity(0.85);
 }
 
 /*
@@ -94,6 +115,7 @@
   --artwork-fill: #ffffff;
 
   --hover: color-mix(in srgb, var(--ink) 8%, transparent);
+  --pressed: color-mix(in srgb, var(--ink) 16%, transparent);
 
   --background: var(--pane);
   --foreground: var(--ink);
