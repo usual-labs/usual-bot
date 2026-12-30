@@ -50,7 +50,8 @@ export const Side = ({ children }: { children: ReactNode }) => <View style={styl
 export const Reconnecting = () => <Words tone="secondary">Reconnecting to the gateway. You can answer once it’s back.</Words>
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 22, borderCurve: 'continuous', padding: 16, gap: 12, marginTop: 12 },
+  // About the buttons' 14 and the space round them, so the two corners curve together.
+  card: { borderWidth: 1, borderRadius: 28, borderCurve: 'continuous', padding: 16, gap: 12, marginTop: 12 },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: 9 },
   title: { flex: 1, fontSize: 17, lineHeight: 22, fontWeight: '600', marginTop: -2 },
   words: { fontSize: 16, lineHeight: 22 },

@@ -135,10 +135,11 @@
   --input: #e6e6e6;
   --ring: var(--new-line);
 
-  /* Rows and highlights 12, bubbles 18, cards 20. */
+  /* Rows and highlights 12, bubbles 18, cards 20. A card in a chat is 28: about its buttons' 14 and the space round them, so the two corners curve together. */
   --radius: 12px;
   --radius-bubble: 18px;
   --radius-card: 20px;
+  --radius-chat-card: 28px;
   --bubble-max: 560px;
   --column-max: 768px;
   --chat-top: 0px;
@@ -253,6 +254,7 @@
   --radius-xl: calc(var(--radius) + 4px);
   --radius-bubble: var(--radius-bubble);
   --radius-card: var(--radius-card);
+  --radius-chat-card: var(--radius-chat-card);
   --shadow-float: var(--shadow-float);
 }
 

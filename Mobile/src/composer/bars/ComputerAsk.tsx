@@ -112,7 +112,7 @@ function Still({ still }: { still: ScreenStill }) {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 10, borderWidth: 1, borderRadius: 22, borderCurve: 'continuous', padding: 12 },
+  card: { gap: 10, borderWidth: 1, borderRadius: 28, borderCurve: 'continuous', padding: 12 },
   top: { flexDirection: 'row', gap: 12 },
   asked: { flex: 1, gap: 3 },
   title: { flexDirection: 'row', alignItems: 'flex-start', gap: 7 },

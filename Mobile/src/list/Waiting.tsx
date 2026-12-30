@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   count: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 7, alignItems: 'center', justifyContent: 'center' },
   none: { alignItems: 'center', gap: 8, paddingVertical: 48 },
   words: { fontSize: 15, lineHeight: 21, textAlign: 'center' },
-  card: { borderRadius: 22, borderCurve: 'continuous', padding: 14, gap: 12 },
+  card: { borderRadius: 28, borderCurve: 'continuous', padding: 14, gap: 12 },
   asked: { flexDirection: 'row', gap: 12 },
   asking: { flex: 1, gap: 3 },
   detail: { fontSize: 14, lineHeight: 19 },

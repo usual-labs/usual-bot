@@ -88,7 +88,7 @@ export function LiveScreen({ gateway, contact, thread, machine }: { gateway: Gat
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: 10, marginRight: sideRoom, borderWidth: 1, borderRadius: 22, borderCurve: 'continuous', padding: 12, gap: 10 },
+  card: { marginTop: 10, marginRight: sideRoom, borderWidth: 1, borderRadius: 28, borderCurve: 'continuous', padding: 12, gap: 10 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 22, paddingHorizontal: 4 },
   asked: { gap: 2, paddingHorizontal: 4 },
   picture: { width: '100%', aspectRatio: 1.6, borderRadius: 12, borderWidth: 1, overflow: 'hidden', backgroundColor: '#000000', justifyContent: 'flex-end', padding: 7 },
