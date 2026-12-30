@@ -9,30 +9,33 @@ import { createHash, createPublicKey, createVerify } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { signedIn } from '../../Mobile/scripts/offers.mjs'
 
 export const filesOf = ({ launchAsset, assets }) => [launchAsset, ...assets].map(({ url }) => basename(url))
 const headers = '/files/*\n  Cache-Control: public, max-age=31536000, immutable\n'
 
-/** Answers with what's published for each native build: `{ manifest, signature, back, past }`, by its runtime. */
+/** Answers with what's published for each native build: as `Mobile/scripts/offers.mjs` makes it, by its runtime. */
 export async function bringLive({ origin, certificate, folder }) {
   const ask = async () => {
     const answer = await fetch(`${origin}/published`)
     if (!answer.ok) throw new Error(`${origin} didn’t say what phones are offered now (${answer.status}), so publishing could take it from them. Nothing was changed.`)
     return answer.json()
   }
-  const newestIn = (published) => published.map(({ manifest }) => JSON.parse(manifest).createdAt).sort().at(-1) ?? ''
+  const newest = (answers) => answers.map(({ manifest }) => JSON.parse(manifest).createdAt).sort().at(-1) ?? ''
+  // Promoting a beta makes nothing newer, but everyone's newest is.
+  const newestIn = (published) => `${newest(published.flatMap(signedIn))} ${newest(published.filter(({ manifest }) => manifest))}`
   // For a minute or so after a deploy, parts of Cloudflare still answer with what was there before.
   const [published] = (await Promise.all(Array.from({ length: 8 }, ask))).sort((a, b) => newestIn(b).localeCompare(newestIn(a)))
 
   const byRuntime = new Map()
   for (const one of published) {
-    const signed = [one, ...(one.back ? [one.back] : [])].map(({ manifest, signature }) => {
+    const signed = signedIn(one).map(({ manifest, signature }) => {
       const [, sig] = /sig="([^"]+)"/.exec(signature ?? '') ?? []
       if (!sig || !createVerify('RSA-SHA256').update(manifest).verify(certificate, sig, 'base64')) throw new Error('What phones are offered now isn’t signed with the app’s key. Nothing was changed.')
       return JSON.parse(manifest)
     })
-    const [{ runtimeVersion: runtime }] = signed
-    if (!/^[\w-]{1,100}$/.test(runtime)) throw new Error('What phones are offered now is for no build there could be. Nothing was changed.')
+    const runtime = signed[0]?.runtimeVersion
+    if (!runtime || !/^[\w-]{1,100}$/.test(runtime)) throw new Error('What phones are offered now is for no build there could be. Nothing was changed.')
     byRuntime.set(runtime, { one, names: signed.flatMap(filesOf) })
   }
 

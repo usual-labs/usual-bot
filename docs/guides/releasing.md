@@ -38,9 +38,38 @@ your way. The Mac app's release on GitHub has every entry in full, and is where 
 
 **Only one app:** `node scripts/release.mjs iphone`, or `mac`.
 
+**Give it to beta people first:** [a beta](#a-beta), then promote it.
+
 **When it stops halfway,** or one app fails, run the line it ends with, such as
 `node scripts/release.mjs 0.24.0 mac`. It does only what's missing, under the same number, on this Mac or another: what's done is
 kept on GitHub.
+
+## A beta
+
+A beta is a release that only some get at first: those who turned on **Get beta versions** in Settings › General. Once it's good,
+everyone gets the same one, with nothing built again.
+
+```sh
+node scripts/release.mjs beta                 # the newest main, for them only; iphone or mac for one app
+node scripts/release.mjs 0.27.1 --promote     # that beta, for everyone
+```
+
+`--check` works with both. A beta that stops halfway is finished with the line it ends with, which has `beta` in it.
+
+- **It has a number like any other,** so the ones everyone gets can skip some.
+- **Something native changed?** Then the iPhone's beta is a TestFlight build, which the internal group gets whether their switch
+  is on or not. People outside it with the switch on get no more betas until that one is promoted, which sends the
+  build to Apple's review.
+- **On GitHub** the Mac's beta is a pre-release, so the download page stays on the version before. Promoting it makes it the latest,
+  with everything new since the last version everyone got.
+- **Only the newest beta can be promoted.** Did `main` move on? Promote the beta you tried, or make a new release: that
+  takes the beta's place for its testers too.
+- **A plugin that changed goes with it:** the app of whoever gets betas updates the plugin on their gateway, and Hermes restarts. Their other
+  devices, and anybody else on that gateway, then use the newer plugin. Nothing takes it back.
+- **Turning the switch off** keeps the beta until a newer version is out for everyone. Stop (below) takes a bad one back at once,
+  to the last version everyone got.
+- **The update service has to know betas:** the first quick update made with this version of the code deploys it. Until then a Mac's beta
+  reaches nobody, and the script says so.
 
 ## Quick update or TestFlight
 
@@ -51,7 +80,7 @@ is 60 days old, because a build stops opening after 90. `--testflight` asks for 
 GitHub keeps which build people have, in the note on each release's `release/iphone` status.
 
 To send iPhones something without a release, `pnpm publish-update` in `Mobile/` makes a quick update of the checkout you're in,
-under the last release's number. `--dry-run` sends nothing.
+under the last release's number. `--dry-run` sends nothing, and `--beta` sends it only to those who get betas.
 
 ## When a version is bad
 

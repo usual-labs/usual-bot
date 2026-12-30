@@ -10,9 +10,9 @@ const noon = Date.parse('2026-12-28T12:00:00Z')
 
 function set(versions = ['0.24.0', '0.24.1', '0.9.0']) {
   const DB = database()
-  const publish = (version, index = 0) =>
-    DB.prepare('INSERT INTO mac (version, url, words, made_from, at) VALUES (?, ?, ?, ?, ?)').bind(version, `https://hermes.example.com/${version}.zip`, `Words of ${version}`, 'b2', noon + index * 1000).run()
-  versions.forEach(publish)
+  const publish = (version, index = 0, table = 'mac') =>
+    DB.prepare(`INSERT INTO ${table} (version, url, words, made_from, at) VALUES (?, ?, ?, ?, ?)`).bind(version, `https://hermes.example.com/${version}.zip`, `Words of ${version}`, 'b2', noon + index * 1000).run()
+  versions.forEach((version, index) => publish(version, index))
   const env = { DB, COUNTS: { limit: async () => ({ success: true }) }, ASSETS: { fetch: async () => new Response(null, { status: 404 }) } }
   const ask = async (path) => {
     const later = []
@@ -20,8 +20,8 @@ function set(versions = ['0.24.0', '0.24.1', '0.9.0']) {
     await Promise.all(later)
     return answer
   }
-  const offered = async (version) => {
-    const answer = await ask(`/mac?version=${version}`)
+  const offered = async (version, channel = '') => {
+    const answer = await ask(`/mac?version=${version}${channel && `&channel=${channel}`}`)
     return answer.status === 204 ? null : (await answer.json()).name
   }
   const press = (what, id, app = 'mac') => versionsPage(new Request(`${origin}/versions/${what}`, { method: 'POST', headers: { origin }, body: new URLSearchParams({ app, id }) }), env, async () => true)
@@ -70,6 +70,49 @@ describe('what a Mac gets', () => {
     await press('stop', '0.24.1')
     assert.equal((await ask('/mac/0.24.1')).status, 404)
     for (const path of ['/mac', '/mac/', '/mac?version=new', '/mac/0.24', '/mac?version=0.24.1.zip']) assert.equal((await ask(path)).status, 400, path)
+  })
+})
+
+describe('a beta for the Mac', () => {
+  const withBetas = async () => {
+    const all = set(['0.24.0', '0.24.1'])
+    for (const version of ['0.25.0', '0.25.1']) await all.publish(version, 5, 'mac_betas')
+    return all
+  }
+
+  it('goes only to a Mac that asks, and stays on one that stopped asking', async () => {
+    const { offered, ask } = await withBetas()
+    assert.equal(await offered('0.24.1', 'beta'), '0.25.1')
+    assert.equal(await offered('0.24.1'), null)
+    assert.equal(await offered('0.24.0', 'other'), '0.24.1')
+    assert.equal(await offered('0.25.1'), null)
+    // The updater asks for it by number.
+    assert.equal((await ask('/mac/0.25.1')).status, 200)
+  })
+
+  it('goes back to what everyone has when it’s stopped, asked for or not', async () => {
+    const { env, offered, press, ask } = await withBetas()
+    assert.equal((await press('stop', '0.25.1')).status, 303)
+    assert.deepEqual([await offered('0.25.1', 'beta'), await offered('0.25.1')], ['0.24.1', '0.24.1'])
+    assert.equal(await offered('0.24.1', 'beta'), null)
+    await press('offer', '0.25.1')
+    assert.equal(await offered('0.24.1', 'beta'), '0.25.1')
+    await ask('/mac?version=0.25.1&count=1&channel=beta')
+    assert.deepEqual(env.DB.rows('counts').map(({ version }) => version), ['0.25.1'])
+  })
+
+  it('gives way to a newer version for everyone', async () => {
+    const { offered, publish, look } = await withBetas()
+    assert.match(await look(), /Beta<\/p><h2>Words of 0\.25\.1[\s\S]*Live<\/p><h2>Words of 0\.24\.1/)
+    await publish('0.26.0', 9)
+    assert.deepEqual([await offered('0.25.1', 'beta'), await offered('0.25.1')], ['0.26.0', '0.26.0'])
+    assert.doesNotMatch(await look(), /Beta<\/p><h2>/)
+  })
+
+  it('is missing without its table, and everyone else still gets updates', async () => {
+    const { env, offered } = set(['0.24.0', '0.24.1'])
+    await env.DB.prepare('DROP TABLE mac_betas').run()
+    assert.deepEqual([await offered('0.24.0'), await offered('0.24.0', 'beta')], ['0.24.1', '0.24.1'])
   })
 })
 

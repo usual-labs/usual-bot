@@ -23,7 +23,7 @@ export const desk = {
   hermesApp: false,
   hermesHere: null as HermesHere | null,
   extras: { packaged: true, opensAtLogin: false, loginNeedsApproval: false, extensions: [], shared: true },
-  choices: { spellCheck: true, menuBar: true, autoUpdate: true } as DesktopChoices,
+  choices: { spellCheck: true, menuBar: true, autoUpdate: true, betas: false } as DesktopChoices,
   listen,
   async fire(name: string, value?: unknown) {
     await act(async () => handlers.get(name)?.forEach((handler) => handler(value as never)))

@@ -45,7 +45,7 @@ esac`)
   // Expo's fingerprint: what's in the one file that stands for everything native.
   fake('pnpm', `case "$*" in *runtimeversion:resolve*) echo "{\\"runtimeVersion\\":\\"$(cat native.txt)\\"}" ;; esac`)
   const said = (name) => `import { appendFileSync } from 'node:fs'\nimport { releaseNumbers } from '../../scripts/release-numbers.mjs'\nappendFileSync('${log}', ['${name}', releaseNumbers().version, process.env.USUALBOT_DESKTOP_SIGN, ...process.argv.slice(2)].join(' ') + '\\n')\n`
-  for (const name of ['package', 'disk-image', 'publish-update']) write(`Desktop/scripts/${name}.mjs`, said(name))
+  for (const name of ['package', 'disk-image', 'publish-update', 'promote']) write(`Desktop/scripts/${name}.mjs`, said(name))
   for (const name of ['pages', 'publish']) write(`Mobile/scripts/${name}.mjs`, said(name))
   write('Mobile/native.txt', 'aaaa1111')
   write('Web/package.json', '{}')
@@ -84,7 +84,7 @@ esac`)
   return { root, home, git, write, fake, merge, run, asks }
 }
 
-const programsRun = (asks) => asks.flatMap((line) => /^(testflight|publish|package|disk-image|publish-update) /.exec(line)?.[1] ?? [])
+const programsRun = (asks) => asks.flatMap((line) => /^(testflight|publish|package|disk-image|publish-update|promote) /.exec(line)?.[1] ?? [])
 
 test('a release is one number for both apps, from main and not from what’s in the checkout', () => {
   const { root, git, write, run, asks } = place()
@@ -138,6 +138,74 @@ test('the iPhone gets a quick update until something native changes', () => {
   assert.deepEqual(builds.map(([, version, , native]) => [version, native]), [['0.24.0', 'aaaa1111'], ['0.24.1', 'aaaa1111'], ['0.24.2', 'aaaa1111'], ['0.24.3', 'aaaa1111'], ['0.24.4', 'bbbb2222']])
   assert.deepEqual([builds[1][4], builds[3][4]], [builds[0][2], builds[2][2]])
   assert.equal(git('worktree', 'list').split('\n').length, 1)
+})
+
+test('a beta reaches only those who ask, and everyone gets the same one once it’s promoted', () => {
+  const { git, merge, run, asks } = place()
+  merge('scripts/version.sh', `#!/bin/sh\ngit describe --tags --abbrev=0 --match 'v0.24.*' 2> /dev/null | awk -F. '{ print "0.24." $3 + 1; f = 1 } END { if (!f) print "0.24.0" }'\n`)
+  merge('scripts/changelog.sh', `#!/bin/sh\necho "• Since $(git describe --tags "$2")."\n`)
+  const since = (from = 0) => asks().slice(from)
+  const reviews = (from) => since(from).filter((line) => line.includes('beta-review.yml'))
+  assert.equal(run().status, 0)
+
+  // Something native: TestFlight, for the internal group and without Apple's review.
+  merge('Mobile/native.txt', 'bbbb2222')
+  let from = asks().length
+  const native = run(['beta'])
+  assert.equal(native.status, 0, native.said)
+  assert.match(native.said, /iPhone: Usual Bot 0\.24\.1 \(\d{12}\) is out as a beta, on TestFlight for the internal group\.\nMac: Usual Bot 0\.24\.1 \(\d{12}\) is out as a beta\./)
+  assert.deepEqual(reviews(from), [])
+  assert.match(since(from).find((line) => line.startsWith('publish-update ')), / --beta$/)
+  assert.match(since(from).join('\n'), /context=beta\/iphone[\s\S]*context=beta\/mac/)
+  assert.doesNotMatch(since(from).join('\n'), /context=release/)
+
+  // The next one runs in that build.
+  merge('app.txt', 'two\n')
+  from = asks().length
+  const quick = run(['beta'])
+  assert.match(quick.said, /iPhone: Usual Bot 0\.24\.2 \(\d{12}\) is out as a beta, as a quick update\./)
+  assert.match(since(from).find((line) => line.startsWith('publish ')), /--words=Since v0\.24\.1\. --beta --installed=\w{40}$/)
+  assert.match(run(['beta']).said, /is out already/)
+
+  // Nobody else gets one by accident, nor one that's no longer the newest.
+  const accident = run()
+  assert.equal(accident.status, 1)
+  assert.match(accident.said, /0\.24\.2 is a beta, so nothing was released.*0\.24\.2 --promote/)
+  assert.match(run(['0.24.1', '--promote']).said, /iPhone: a later version is out already\.\nMac: a later version is out already\./)
+  assert.match(run(['0.24.0', '--promote']).said, /everyone has it already/)
+  from = asks().length
+  assert.match(run(['0.24.2', '--promote', '--check']).said, /Would give everyone 0\.24\.2 for iPhone and Mac, with TestFlight build \d{12}/)
+  assert.deepEqual(programsRun(since(from)), [])
+
+  // Apple gets the build it runs in, not one of its own number.
+  const promoted = run(['0.24.2', '--promote'])
+  assert.equal(promoted.status, 0, promoted.said)
+  assert.deepEqual(programsRun(since(from)), ['publish', 'promote'])
+  assert.match(since(from).join('\n'), new RegExp(`--promote=${git('rev-parse', 'v0.24.2^{commit}')}`))
+  const [, build] = /native bbbb2222 from (\d{12})/.exec(since(from).join('\n'))
+  assert.match(reviews(from)[0], new RegExp(`build=${build} .*what_to_test=• Since v0\\.24\\.0\\.`))
+  assert.match(since(from).find((line) => line.startsWith('promote ')), /0\.24\.2 --words=Since v0\.24\.0\. --notes=/)
+  assert.equal(git('worktree', 'list').split('\n').length, 1)
+  assert.match(run().said, /is out already/)
+
+  // From here a release for everyone starts from that build, and says what's new since then.
+  merge('app.txt', 'three\n')
+  from = asks().length
+  assert.match(run(['iphone']).said, /quick update, within minutes[\s\S]*Since v0\.24\.2/)
+  assert.deepEqual(reviews(from), [])
+})
+
+test('a beta that everyone’s iPhones can take is promoted without Apple', () => {
+  const { merge, run, asks } = place()
+  merge('scripts/version.sh', `#!/bin/sh\ngit describe --tags --abbrev=0 --match 'v0.24.*' > /dev/null 2>&1 && echo 0.24.1 || echo 0.24.0\n`)
+  run(['iphone'])
+  merge('app.txt', 'two\n')
+  assert.equal(run(['beta', 'iphone']).status, 0)
+  const from = asks().length
+  const { status, said } = run(['0.24.1', '--promote'])
+  assert.equal(status, 0, said)
+  assert.match(said, /Mac: 0\.24\.1 was no beta\.[\s\S]*iPhone: Usual Bot 0\.24\.1 \(\d{12}\) is out for everyone\.\n/)
+  assert.doesNotMatch(asks().slice(from).join('\n'), /beta-review/)
 })
 
 test('without the key that signs quick updates nothing is numbered, and TestFlight still works', () => {
@@ -241,7 +309,9 @@ test('a laptop keeps what it needs in a file, and the environment wins', () => {
 })
 
 test('the command line', () => {
-  assert.deepEqual(asked(['0.24.0', 'mac', '--words=Faster']), { version: '0.24.0', only: 'mac', isCheck: false, isTestFlight: false, words: 'Faster' })
+  assert.deepEqual(asked(['0.24.0', 'mac', '--words=Faster']), { version: '0.24.0', only: 'mac', isCheck: false, isTestFlight: false, isBeta: false, isPromotion: false, words: 'Faster' })
+  assert.deepEqual([asked(['beta', 'iphone']).isBeta, asked(['0.24.0', '--promote']).isPromotion], [true, true])
+  for (const args of [['--promote'], ['beta', '0.24.0', '--promote']]) assert.throws(() => asked(args), /Say which beta/)
   for (const args of [['windows'], ['iphone', 'mac'], ['--word=x'], ['v0.24.0']]) assert.throws(() => asked(args), /Usage/)
   assert.equal(cardWords('Bug fixes and improvements'), 'Bug fixes and improvements')
   assert.deepEqual(developerIDs(certificate), [{ sha1, name: 'Developer ID Application: Example (ABCDE12345)' }])

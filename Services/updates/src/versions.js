@@ -37,7 +37,7 @@ export async function versionsPage(request, env, letIn = isLetIn, now = Date.now
     const isStop = url.pathname === '/versions/stop'
     if (!isStop && !apps[name].canOfferAgain) return new Response('Not found', { status: 404 })
     const installs = await apps[name].everyInstall(env, url, await allStops(env))
-    if (!installs.some(({ newest }) => newest.id === id)) return new Response(await page(name, `That version isn’t the newest any more, so there was nothing to ${isStop ? 'stop' : 'offer again'}.`), { status: 409, headers: safe })
+    if (!installs.some(({ newest, beta }) => newest?.id === id || beta?.newest.id === id)) return new Response(await page(name, `That version isn’t the newest any more, so there was nothing to ${isStop ? 'stop' : 'offer again'}.`), { status: 409, headers: safe })
     await (isStop ? stop : offerAgain)(env, id)
     return new Response(null, { status: 303, headers: { location: `/versions?app=${name}` } })
   }

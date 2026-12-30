@@ -2344,6 +2344,14 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 - **Releases are made on a developer's own Mac, never by GitHub** (29 December 2026). Its Macs often don't start, and a
   button there needed the signing keys, a key past the tags' ruleset and a second setup to keep working. Many pull
   requests go in one release, as often as the developers like; there's no nightly.
+- **A beta is a release that only those who ask are offered, promoted later as it is** (30 December 2026). Everyone gets the very build
+  that was tried, and nothing is built twice. The price, which the maintainer accepted: public versions skip numbers.
+  - **Never a number such as `0.27.0-beta.1`.** Macs already out refuse one, and the plugin's check reads `0.27.0-beta.1` as newer
+    than `0.27.0`, so the final plugin would never go in.
+  - **Everyone sees the switch,** with its risks beside it: the app may have problems, and the plugin on the gateway may be updated.
+  - **Leaving doesn't go back,** as an older version would have to open what a newer one saved. Only Stop does.
+  - A separate beta app was turned down: it needs its own App IDs, push and sign-in, and wouldn't try the real way updates come.
+  - Not checked on a device yet: Expo sending `channel` with both of its questions, and a promoted beta on a real iPhone and Mac.
 - **`scripts/release.mjs` makes a release, and another Mac can finish what one started.**
   What's done is kept on the commit: the number as its tag, each app as a GitHub status. Run again, it does what's
   still missing. It builds in a folder of its own, so nothing unfinished in a checkout goes out.

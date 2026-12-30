@@ -7,9 +7,9 @@ import type { PageIPC } from '../src/fromPage.js'
 import type { DesktopSettings } from '../src/settings.js'
 
 describe('the Mac’s switches', () => {
-  it('are each on until turned off', () => {
-    assert.deepEqual(choicesOf({}), { spellCheck: true, menuBar: true, autoUpdate: true })
-    assert.deepEqual(choicesOf({ menuBar: false }), { spellCheck: true, menuBar: false, autoUpdate: true })
+  it('are each on until turned off, and betas off until turned on', () => {
+    assert.deepEqual(choicesOf({}), { spellCheck: true, menuBar: true, autoUpdate: true, betas: false })
+    assert.deepEqual(choicesOf({ menuBar: false, betas: true }), { spellCheck: true, menuBar: false, autoUpdate: true, betas: true })
   })
 
   it('take only known switches, as true or false', () => {
@@ -23,8 +23,8 @@ describe('the Mac’s switches', () => {
     let settings: DesktopSettings = { autoUpdate: false }
     const applied: DesktopChoices[] = []
     startChoices(ipc, { get: () => settings, set: (change) => (settings = { ...settings, ...change }) }, (choices) => applied.push(choices))
-    assert.deepEqual(applied, [{ spellCheck: true, menuBar: true, autoUpdate: false }])
-    assert.deepEqual(await handlers.get('desktop:choose')!({ menuBar: false }), { spellCheck: true, menuBar: false, autoUpdate: false })
+    assert.deepEqual(applied, [{ spellCheck: true, menuBar: true, autoUpdate: false, betas: false }])
+    assert.deepEqual(await handlers.get('desktop:choose')!({ menuBar: false }), { spellCheck: true, menuBar: false, autoUpdate: false, betas: false })
     assert.equal(settings.menuBar, false)
     assert.equal(applied.length, 2)
     assert.deepEqual(await handlers.get('desktop:choices')!(undefined), applied[1])

@@ -9,6 +9,9 @@
 import { countVersion } from './counts.js'
 import { stoppedAt } from './stops.js'
 
+/** Whether the phone asked for betas (`Mobile/src/updates.ts`). */
+const wantsBetas = (request) => /(?:^|,\s*)channel="beta"/.test((request.headers.get('expo-extra-params') ?? '').slice(0, 500))
+
 export async function newScreens(request, env, context) {
   const url = new URL(request.url)
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Use GET', { status: 405, headers: { allow: 'GET, HEAD' } })
@@ -22,14 +25,20 @@ export async function newScreens(request, env, context) {
   const found = await env.ASSETS.fetch(new URL(`/manifests/${platform}/${runtime}.json`, url))
   // Nothing for this build.
   if (!found.ok) return nothingNew()
-  const published = await found.json()
+  const all = await found.json()
+  const current = request.headers.get('expo-current-update-id')?.toLowerCase()
+  // Whoever left betas keeps the one they have until a newer version is out for everyone, unless it's stopped. A
+  // beta is always newer than what everyone gets: publishing for everyone takes its place.
+  const isOnBeta = all.beta && JSON.parse(all.beta.manifest).id === current
+  const published = all.beta && (isOnBeta || wantsBetas(request)) ? all.beta : all
+  // Only a beta is out for this build.
+  if (!published.manifest) return nothingNew()
   const newest = JSON.parse(published.manifest)
   // Not knowing whether it's stopped is no reason to hand it out: the app asks again.
   const isStopped = (await stoppedAt(env, newest.id)) !== null
   const offered = isStopped ? published.back : published
   if (!offered) return nothingNew()
 
-  const current = request.headers.get('expo-current-update-id')?.toLowerCase()
   const { id, extra } = isStopped ? JSON.parse(offered.manifest) : newest
   // `installed`: the screens the app came with, which have an ID of their own on each phone.
   const running = current && current === request.headers.get('expo-embedded-update-id')?.toLowerCase() ? 'installed' : current

@@ -144,6 +144,7 @@ async function run(log: LogFile, settings: SettingsFile, links: LinkQueue, graph
   startChoices(ipc, settings, (choices) => {
     ownSession.setSpellCheckerEnabled(choices.spellCheck)
     mac.showMenuBarItem(choices.menuBar)
+    updates.noteBetas(choices.betas === true)
   })
   startHandOff(ipc)
   ipc.handle('desktop:zoom', 1, () => all.zoom)

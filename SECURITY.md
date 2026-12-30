@@ -57,7 +57,7 @@ releases don't get separate patches.
   Usual's relay and Apple carry them without being able to read them. The relay stores only each
   device's push token, whether it uses Apple's sandbox and wants background wakes, when it signed
   up, and hashes of its two secrets.
-- **Checking for an update sends the app's version**, and once a day a mark that lets us count how many use each
+- **Checking for an update sends the app's version**, whether you get betas, and once a day a mark that lets us count how many use each
   version. No ID, no account and nothing about your chats goes with it, and no address is stored.
 - **The Mac app is signed and notarized.** It takes an update only from the same Apple team. The iPhone app comes through
   Apple's TestFlight, and takes new screens only when they're signed with a key that isn't on our servers.

@@ -118,7 +118,7 @@ export interface DesktopAsk {
 /** `problem` and `words` are shown as they are. */
 export type DesktopAnswer = { problem: string } | { words: string } | { routines: Array<{ id: string; name: string; bot: string; botName: string }> }
 
-/** Settings › General's choices the Mac app keeps itself (Desktop/src/choices.ts). Each is on until turned off. */
+/** Settings › General's choices the Mac app keeps itself (Desktop/src/choices.ts). Each is on until turned off, but for betas. */
 export interface DesktopChoices {
   /** Red lines under misspelled words, in every window. */
   spellCheck: boolean
@@ -126,6 +126,8 @@ export interface DesktopChoices {
   menuBar: boolean
   /** A downloaded update goes in by itself once you've been away a while, not only when you quit. */
   autoUpdate: boolean
+  /** Versions that aren't out for everyone yet. An older app doesn't have it. */
+  betas?: boolean
 }
 
 export interface DesktopExtras {

@@ -1,6 +1,6 @@
 /** The two apps on `/versions`: where each one's versions are, and what the page says about it. */
 import { everyInstall } from './installs.js'
-import { everyMac } from './mac.js'
+import { compareVersions, everyMac, everyMacBeta } from './mac.js'
 
 export const apps = {
   iphone: {
@@ -24,8 +24,13 @@ export const apps = {
     noun: (count) => (count === 1 ? 'Mac' : 'Macs'),
     /** One line of versions: a Mac isn't tied to what it was first installed with. */
     async everyInstall(env, _url, stops) {
-      const [newest, ...past] = await everyMac(env)
-      return newest ? [{ runtime: null, newest, back: past.find(({ id }) => !stops.has(id)) ?? null, past }] : []
+      const [versions, betas] = await Promise.all([everyMac(env), everyMacBeta(env)])
+      const [newest = null, ...past] = versions
+      const back = (list) => list.find(({ id }) => !stops.has(id)) ?? null
+      // Once a newer version is out for everyone, a beta is past.
+      const isOut = betas.length > 0 && (!newest || compareVersions(betas[0].id, newest.id) > 0)
+      const beta = isOut ? { newest: betas[0], back: back(versions) } : null
+      return newest || beta ? [{ runtime: null, newest, back: back(past), beta, past: [...past, ...betas.slice(isOut ? 1 : 0)] }] : []
     },
     label: ({ id }) => id,
     withoutUpdate: null,
