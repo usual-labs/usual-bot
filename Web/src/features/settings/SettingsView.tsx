@@ -5,7 +5,7 @@
  * same groups as a list. The shell shows it at `/settings/:tab` over the app, with its close button and Esc.
  */
 import { Tabs as TabsPrimitive } from 'radix-ui'
-import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, CircleHelp, Lock, type LucideIcon, MessageSquareText, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
+import { AudioLines, Bell, ChartColumn, Check, ChevronLeft, ChevronRight, CircleHelp, FlaskConical, Lock, type LucideIcon, MessageSquareText, Network, Plus, Puzzle, Server, Settings } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { askHermes } from '@/features/askHermes/askHermes'
@@ -17,6 +17,7 @@ import { ConnectionSettings } from '@/features/settings/ConnectionSettings'
 import { connectionStatus } from '@/features/settings/connectionStatus'
 import { GeneralSettings } from '@/features/settings/GeneralSettings'
 import { HelpSettings } from '@/features/settings/HelpSettings'
+import { LabsSettings } from '@/features/settings/LabsSettings'
 import { PrivacySettings } from '@/features/settings/PrivacySettings'
 import { SettingsSearchField, SettingsSearchResults, useSectionJump } from '@/features/settings/SettingsSearch'
 import { UsageSettings } from '@/features/usage/UsageSettings'
@@ -35,6 +36,7 @@ const icons: Record<SettingsPage, LucideIcon> = {
   notifications: Bell,
   voice: AudioLines,
   privacy: Lock,
+  labs: FlaskConical,
   gateway: Network,
   usage: ChartColumn,
   apps: Puzzle,
@@ -61,6 +63,8 @@ function content(page: SettingsPage, isPhone: boolean): ReactNode {
       return <VoiceSettings />
     case 'privacy':
       return <PrivacySettings />
+    case 'labs':
+      return <LabsSettings />
     case 'gateway':
       return <ConnectionSettings showsGateways={!isPhone} />
     case 'usage':

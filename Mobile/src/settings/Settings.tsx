@@ -19,6 +19,7 @@ import { appsPage } from './AppsPage'
 import { GatewayPage } from './GatewayPage'
 import { GeneralPage } from './GeneralPage'
 import { helpPage } from './HelpPage'
+import { LabsPage } from './LabsPage'
 import { NotificationsPage } from './NotificationsPage'
 import { privacyPage } from './PrivacyPage'
 import { UsagePage } from './UsagePage'
@@ -33,6 +34,7 @@ export const settingsPages: Record<SettingsPage, Page> = {
   notifications: { title: settingsTitles.notifications, name: 'notifications', render: () => <NotificationsPage /> },
   voice: { title: settingsTitles.voice, name: 'voice', render: () => <VoicePage /> },
   privacy: privacyPage,
+  labs: { title: settingsTitles.labs, name: 'labs', render: () => <LabsPage /> },
   gateway: { title: settingsTitles.gateway, name: 'gateway', render: () => <GatewayPage /> },
   usage: { title: settingsTitles.usage, name: 'usage', render: () => <UsagePage /> },
   apps: appsPage,
@@ -44,6 +46,7 @@ const symbols: Record<SettingsPage, string> = {
   notifications: 'bell',
   voice: 'waveform',
   privacy: 'hand.raised',
+  labs: 'flask',
   gateway: 'server.rack',
   usage: 'chart.bar',
   apps: 'puzzlepiece',

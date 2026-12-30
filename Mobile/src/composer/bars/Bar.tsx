@@ -22,9 +22,9 @@ export function Bar({ lead, words, spoken, lines = 3, onPress, children }: { lea
 }
 
 /** A bar that opens on a tap. `aside` is beside its words while it's closed, and `button` stays. */
-export function OpeningBar({ lead, title, words, aside, spoken, hint, button, children }: { lead: Lead; title?: string; words?: string; aside?: string | null; spoken: string; hint: string; button?: ReactNode; children: ReactNode }) {
+export function OpeningBar({ lead, title, words, aside, spoken, hint, button, startsOpen = false, children }: { lead: Lead; startsOpen?: boolean; title?: string; words?: string; aside?: string | null; spoken: string; hint: string; button?: ReactNode; children: ReactNode }) {
   const theme = useTheme()
-  const [isOpen, setOpen] = useState(false)
+  const [isOpen, setOpen] = useState(startsOpen)
   return (
     <View style={[styles.bar, { backgroundColor: theme.floating, borderColor: theme.border }]}>
       <View style={styles.row}>

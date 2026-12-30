@@ -26,6 +26,7 @@ import type { NameLine } from '@/model/chat/nameLine'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useThread } from '@/model/react'
+import { useLabs } from '@/model/settings/labs'
 import { isOwnWindow } from '@/lib/ownWindow'
 import { useHold } from '@/lib/useHold'
 import { cn } from '@/lib/utils'
@@ -38,7 +39,10 @@ export function ChatHeader({ gateway, contact, members, panelShown }: { gateway:
   const finder = useLoadedFinder(contact.id)
   const hold = useHold(finder && (() => finder.open()))
   const note = useDelayedNote(linkNote(gateway.linkState, thread?.isCatchingUp ?? false))
-  const line = nameLineFor({ contact, members: members.length, thread, note, phone: shell.isPhone })
+  const { statusPlace } = useLabs()
+  // The capsule above the message box says it instead.
+  const saidElsewhere = isBot && statusPlace === 'capsule'
+  const line = saidElsewhere ? null : nameLineFor({ contact, members: members.length, thread, note, phone: shell.isPhone })
   const name = { contact, members, line, onClick: () => navigation.toggleDetails(), hint: isBot ? 'Shows routines and details' : 'Shows who’s in the room' }
 
   if (shell.isPhone) {

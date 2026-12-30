@@ -2,9 +2,11 @@
 import type { ComposerBar } from '@/features/composer/ComposerBars'
 import { usePlanLimitShown } from '@/features/usage/dismissedLimits'
 import type { ChatThread } from '@/model/chat/ChatThread'
+import { isGoalGoing } from '@/model/chat/chatStatus'
 import { backgroundWork } from '@/model/chat/runningWork'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useLabs } from '@/model/settings/labs'
 import { chatWarningText } from '@/model/usage/planLimit'
 import { openModels } from '../../profile/ModelPage'
 import { Bar, BarAction } from './Bar'
@@ -16,7 +18,9 @@ import { SideQuestions } from './SideQuestions'
 import { useUnreachable } from './useUnreachable'
 import { WorkBar } from './Work'
 
-export function useChatBars(gateway: GatewayModel, contact: Contact, thread: ChatThread): ComposerBar[] {
+/** `showsGoal`: you opened the goal from the status capsule, which holds it otherwise. */
+export function useChatBars(gateway: GatewayModel, contact: Contact, thread: ChatThread, showsGoal: boolean): ComposerBar[] {
+  const { statusPlace } = useLabs()
   const isUnreachable = useUnreachable(gateway.linkState)
   const limit = thread.planLimitWarning
   const showsLimit = usePlanLimitShown(limit)
@@ -29,12 +33,14 @@ export function useChatBars(gateway: GatewayModel, contact: Contact, thread: Cha
   if (thread.computerAsk) add('computerAsk', <ComputerAsk gateway={gateway} contact={contact} thread={thread} />)
   if (isUnreachable) add('connection', <ConnectionBar gateway={gateway} subject={`${name}’s chat`} asOf={thread.detachedAt} />)
   if (showsLimit && limit) add('planLimit', <PlanLimitBar warning={limit} words={chatWarningText(limit, name)} switchModel={thread.model && thread.modelSwitchUnavailable === null ? () => openModels(gateway, contact.id, thread) : undefined} />)
-  if (goal && goalPhase) add('goal', <GoalBar thread={thread} goal={goal} phase={goalPhase} name={name} />)
+  const isInCapsule = statusPlace === 'capsule' && isGoalGoing(goalPhase)
+  if (goal && goalPhase && (!isInCapsule || showsGoal)) add('goal', <GoalBar thread={thread} goal={goal} phase={goalPhase} name={name} startsOpen={isInCapsule} />)
   if (backgroundTasks.length > 0) {
     const names = backgroundTasks.map((task) => task.task)
     add('backgroundTasks', <Bar lead="busy" words={names.length > 1 ? `${names.length} tasks working in the background: ${names.join(' · ')}` : `Working in the background: ${names[0]}`} lines={2} />)
   }
-  if (work) add('processes', <WorkBar thread={thread} work={work} />)
+  // Labs' capsule and row say it, and open the Bot's page, which has Stop.
+  if (work && statusPlace === 'name') add('processes', <WorkBar thread={thread} work={work} />)
   // An answer to read goes near the top.
   if (sideQuestions.length > 0) add(sideQuestions.some(({ answer }) => answer.kind !== 'waiting') ? 'sideQuestionAnswered' : 'sideQuestions', <SideQuestions thread={thread} />)
   // What you wrote offline is in the chat instead.

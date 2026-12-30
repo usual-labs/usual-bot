@@ -64,9 +64,9 @@ export function BackgroundTasksBar({ tasks }: { tasks: readonly BackgroundTask[]
  * on a click. Its Stop is "Stop Goal", never "Stop": the message box's own Stop ends one reply,
  * and the goal carries on after it.
  */
-export function GoalBar({ thread, goal, phase, agentName }: { thread: ChatThread; goal: Goal; phase: GoalPhase; agentName: string }) {
+export function GoalBar({ thread, goal, phase, agentName, opened = false }: { thread: ChatThread; goal: Goal; phase: GoalPhase; agentName: string; /** Starts opened. */ opened?: boolean }) {
   useModel(thread)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(opened)
   const offline = !thread.isAttached
   const note = goalSideNote(goal, phase, offline)
   return (
@@ -157,10 +157,10 @@ registerAboveComposer({
   id: 'goal',
   order: 20,
   shows: ({ thread }) => thread.goal !== null && thread.goalPhase !== null,
-  render: ({ thread, contact }) => {
+  render: ({ thread, contact, opened }) => {
     const phase = thread.goalPhase
     // Opened in one chat, it stays closed in the next.
-    return thread.goal && phase ? <GoalBar key={contact.id} thread={thread} goal={thread.goal} phase={phase} agentName={contact.name} /> : null
+    return thread.goal && phase ? <GoalBar key={contact.id} thread={thread} goal={thread.goal} phase={phase} agentName={contact.name} opened={opened} /> : null
   }
 })
 registerAboveComposer({

@@ -6,7 +6,9 @@
  * title, so a result can open the page there. A setting only one app has says which.
  */
 
-export type SettingsPage = 'general' | 'notifications' | 'voice' | 'privacy' | 'gateway' | 'usage' | 'apps' | 'help'
+import { labsWords } from '@/model/settings/labs'
+
+export type SettingsPage = 'general' | 'notifications' | 'voice' | 'privacy' | 'labs' | 'gateway' | 'usage' | 'apps' | 'help'
 
 export type SettingsDevice = 'mac' | 'iphone'
 
@@ -15,6 +17,7 @@ export const settingsTitles: Record<SettingsPage, string> = {
   notifications: 'Notifications',
   voice: 'Voice',
   privacy: 'Privacy & Security',
+  labs: 'Labs',
   gateway: 'Gateway',
   usage: 'Usage',
   apps: 'Connect Apps',
@@ -25,7 +28,7 @@ export type SettingsGroup = 'device' | 'gateway' | 'help'
 
 /** The sidebar's (and the iPhone list's) groups, in order. */
 export const settingsGroups: ReadonlyArray<{ group: SettingsGroup; pages: readonly SettingsPage[] }> = [
-  { group: 'device', pages: ['general', 'notifications', 'voice', 'privacy'] },
+  { group: 'device', pages: ['general', 'notifications', 'voice', 'privacy', 'labs'] },
   { group: 'gateway', pages: ['gateway', 'usage', 'apps'] },
   { group: 'help', pages: ['help'] }
 ]
@@ -81,6 +84,7 @@ export const settingsEntries: readonly SettingsEntry[] = [
   entry('voice', 'On This iPhone', 'Device voice', { words: 'system voice language', only: 'iphone' }),
   entry('privacy', 'App Lock', 'Lock', { words: 'touch id face id password' }),
     entry('privacy', 'Network', 'Built-in Tailscale', { words: 'vpn tailnet', only: 'iphone' }),
+  entry('labs', labsWords.section, labsWords.statusPlace, { words: 'working typing indicator status running background experiment beta' }),
   entry('gateway', 'Worth doing', 'Update Hermes', { words: 'checkup update plugin config problems' }),
   entry('gateway', 'Gateways', 'Add Gateway', { words: 'switch sign in another' }),
   entry('gateway', 'Connection', 'Name', { words: 'rename gateway' }),

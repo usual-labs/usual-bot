@@ -7,7 +7,7 @@
  * It brings its own margins (20 px at the sides and below; 12 px on a phone, above the home bar), so
  * put it flush under the conversation.
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { botAccent } from '@/features/composer/accent'
 import { composerAccessories } from '@/features/composer/accessories'
 import { ChatDropZone } from '@/features/composer/ChatDropZone'
@@ -23,6 +23,7 @@ import { RoomComposer } from '@/features/composer/RoomComposer'
 import { StopFailedBar } from '@/features/composer/StopFailedBar'
 import { ReplyToWords } from '@/features/composer/ReplyToWords'
 import '@/features/composer/ChatModelSection'
+import { StatusCapsule } from '@/features/status/ChatStatus'
 import { useShell } from '@/features/shell/ShellContext'
 import { useShortcut } from '@/features/shell/useShortcuts'
 import { usePlanLimitShown } from '@/features/usage/dismissedLimits'
@@ -31,6 +32,7 @@ import { CallTray } from '@/features/voice/CallTray'
 import { currentCall } from '@/features/voice/currentCall'
 import { cn } from '@/lib/utils'
 import type { ChatThread } from '@/model/chat/ChatThread'
+import { isGoalGoing } from '@/model/chat/chatStatus'
 import { isPasted } from '@/model/chat/pastedText'
 import { needsConfirmation } from '@/model/chat/threadEdit'
 import { isRestartCommand } from '@/model/chat/threadRestart'
@@ -41,6 +43,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { useDraft, useGateway, useThread } from '@/model/react'
 import { roomIdOf } from '@/model/rooms/room'
+import { useLabs } from '@/model/settings/labs'
 import { chatWarningText } from '@/model/usage/planLimit'
 
 export function Composer({ gatewayId, contactId }: { gatewayId: string; contactId: string }) {
@@ -62,7 +65,7 @@ export function ComposerFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className={cn('relative w-full shrink-0', isPhone ? 'px-3 pb-[max(8px,env(safe-area-inset-bottom))]' : 'px-5 pb-4', composerFrameRoom(isPhone))}>
       <ComposerFloor />
-      <div className="mx-auto flex w-full max-w-[var(--column-max)] flex-col gap-1.5">{children}</div>
+      <div className="relative mx-auto flex w-full max-w-[var(--column-max)] flex-col gap-1.5">{children}</div>
     </div>
   )
 }
@@ -72,9 +75,19 @@ function ChatComposer({ gatewayId, contactId }: { gatewayId: string; contactId: 
   const thread = useThread(contactId)
   const draft = useDraft(contactId)
   const contact = gateway?.contact(contactId) ?? null
-  // The box waits for the chat to load.
-  if (!gateway || !thread || !draft || !contact || thread.phase !== 'ready') return null
-  return <ChatBox gateway={gateway} thread={thread} draft={draft} contact={contact} />
+  const { statusPlace } = useLabs()
+  /** The chat whose goal you opened from the capsule, which holds it otherwise. */
+  const [goalOf, setGoalOf] = useState<string | null>(null)
+  if (!gateway || !thread || !draft || !contact) return null
+  const hasCapsule = statusPlace === 'capsule'
+  const showsGoal = goalOf === contactId
+  return (
+    <>
+      {hasCapsule && <StatusCapsule key={contactId} gateway={gateway} thread={thread} showsGoal={showsGoal} toggleGoal={() => setGoalOf(showsGoal ? null : contactId)} />}
+      {/* The box waits for the chat to load. */}
+      {thread.phase === 'ready' && <ChatBox gateway={gateway} thread={thread} draft={draft} contact={contact} goal={!hasCapsule ? 'bar' : showsGoal ? 'opened' : 'inCapsule'} />}
+    </>
+  )
 }
 
 /** Words for why an edit can't go yet, or what it removes. */
@@ -83,7 +96,8 @@ function editLabel(thread: ChatThread, item: TranscriptItem): string {
   return (isLast ? null : thread.rewindUnavailable) ?? editingLabel(thread.rewindCost(item))
 }
 
-function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; thread: ChatThread; draft: DraftEntry; contact: Contact }) {
+/** `goal`: a goal that's going has its bar, has it opened, or is in the status capsule. */
+function ChatBox({ gateway, thread, draft, contact, goal }: { gateway: GatewayModel; thread: ChatThread; draft: DraftEntry; contact: Contact; goal: 'bar' | 'opened' | 'inCapsule' }) {
   const shell = useShell()
   const composer = useComposerState(gateway.id, contact.id)
   const call = useModel(currentCall)
@@ -160,7 +174,9 @@ function ChatBox({ gateway, thread, draft, contact }: { gateway: GatewayModel; t
   const accessoryProps = { gateway, contact, thread }
   for (const accessory of composerAccessories()) {
     if (accessory.shows && !accessory.shows(accessoryProps)) continue
-    bars.push({ key: accessory.id, kind: accessory.kind?.(accessoryProps) ?? accessory.id, node: <accessory.render {...accessoryProps} /> })
+    const isGoal = accessory.id === 'goal' && isGoalGoing(thread.goalPhase)
+    if (isGoal && goal === 'inCapsule') continue
+    bars.push({ key: accessory.id, kind: accessory.kind?.(accessoryProps) ?? accessory.id, node: <accessory.render {...accessoryProps} opened={isGoal && goal === 'opened'} /> })
   }
   // What you wrote offline shows in the chat instead (`OutboxBubbles`).
   if (thread.queuedOnGateway.length > 0) bars.push({ key: 'queue', kind: 'queue', node: <QueuedMessages thread={thread} /> })

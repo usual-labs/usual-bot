@@ -18,6 +18,8 @@ import type { WindowRows } from '@/model/chat/transcriptWindow'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { cn } from '@/lib/utils'
+import { StatusRow } from '@/features/status/ChatStatus'
+import { useLabs } from '@/model/settings/labs'
 import { appearedAnnouncement, type WaitingCards } from '@/features/thread/announcements'
 import { ApprovalCard } from '@/features/thread/cards/ApprovalCard'
 import { LostTurnCard } from '@/features/thread/cards/LostTurnCard'
@@ -186,6 +188,8 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
 
   /** What you wrote offline, at the end of the chat (`OutboxBubbles`). */
   const outbox = thread.outbox
+  const { statusPlace } = useLabs()
+  const hasStatusRow = statusPlace === 'row' && (items.length > 0 || running)
   /** What follows the message you're rewriting shows faded: Send replaces it. */
   const editing = composer.editing
   const renderRow = (row: Row, dates: ReadonlyMap<number, string>): ReactNode => {
@@ -194,7 +198,10 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
         // The line under the Bot's name says Working or Typing.
         return null
       case 'cards':
-        return cards
+        // Marked, for the status capsule's Show.
+        return hasCards ? <div className="contents" data-waiting-cards="">{cards}</div> : cards
+      case 'status':
+        return <StatusRow gateway={gateway} contact={contact} thread={thread} />
       case 'outbox':
         return <OutboxBubbles thread={thread} messages={outbox} />
       case 'exchange': {
@@ -259,7 +266,11 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                 <Transcript
                   items={items}
                   load={load}
-                  rows={(start, until) => [...transcriptRows(items, cardsAt, start, exchanges, keptFailures, until), ...(outbox.length > 0 && until === null ? [{ kind: 'outbox', id: -3 } as const] : [])]}
+                  rows={(start, until) => [
+                    ...transcriptRows(items, cardsAt, start, exchanges, keptFailures, until),
+                    ...(outbox.length > 0 && until === null ? [{ kind: 'outbox', id: -3 } as const] : []),
+                    ...(hasStatusRow && until === null ? [{ kind: 'status', id: -4 } as const] : [])
+                  ]}
                   counts={counts}
                   renderRow={renderRow}
                   datedItems={datedItems}
@@ -277,6 +288,7 @@ export function Conversation({ gateway, contact, thread, openFile }: { gateway: 
                   received={received}
                   earlier={earlier}
                   header={header}
+                  hasCapsule={statusPlace === 'capsule'}
                   label={`Conversation with ${agentName}`}
                 />
                 {pictures.viewer}

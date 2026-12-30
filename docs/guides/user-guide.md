@@ -1521,7 +1521,7 @@ connection or Tailscale, then choose **Try Again** to reconnect without waiting 
 
 Open **Settings** from the Usual Bot menu (⌘, on the Mac), the menu bar item, or **Settings** in the
 menu of the capsule at the foot of the sidebar. Its pages are grouped by what a change reaches: **This
-Mac** (on iPhone, this device) has General, Notifications, Voice and Privacy & Security; your gateway
+Mac** (on iPhone, this device) has General, Notifications, Voice, Privacy & Security and Labs; your gateway
 has Gateway, Usage and Connect Apps; then Help & About. On the Mac the pages
 run down a sidebar, with **Search** above them to find a setting by name and open its page there, and
 **Ask Hermes** below them. On iPhone the gear sits at the top of the list, with a dot for the
@@ -1624,6 +1624,11 @@ same groups. Preferences stay on this device.
   On iPhone, **Tailscale** has **Built-in Tailscale**, which
   reaches Hermes on your tailnet with the Tailscale app off, **Connect Again** and **Sign Out of
   Tailscale**.
+- **Labs:** things we're still trying out, which may change or go. **Show what a Bot is doing** chooses
+  where a Bot's chat says it's working, typing, running in background or needing you: **Under its
+  name**, as usual; **Above the message box**, in a capsule with **Stop** or **Show**, which also holds
+  a goal while it's going (click or tap its words for the goal's own bar); or **At the end of the
+  chat**, where its next message goes. Rooms stay as they are.
 - **Gateway:** see [Settings › Gateway](#settings--gateway) below.
 - **Usage:** see what your Bots spent over the last 7, 30 or 90 days, or how many tokens they used when
   Hermes doesn't know the cost: a bar a day, for which days were busy, and the share each Bot used. The

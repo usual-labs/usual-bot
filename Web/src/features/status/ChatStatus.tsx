@@ -1,0 +1,139 @@
+/**
+ * What a Bot is doing, in the two places Settings › Labs tries besides the line under its name: a
+ * capsule over the message box, and a row at the end of the chat. Neither moves anything as it comes
+ * and goes: the capsule floats in the room over the box, and the row keeps its place at rest.
+ */
+import { CircleAlert, CircleDashed, Hourglass, Loader2, Target, WifiOff } from 'lucide-react'
+import { ContactAvatar } from '@/components/avatar/AgentAvatar'
+import { useConnectionNoticed } from '@/features/composer/ConnectionNotice'
+import { useShellNavigation } from '@/features/shell/navigation'
+import { isInAnExchange, useChatStatus } from '@/features/status/useChatStatus'
+import { cn } from '@/lib/utils'
+import type { ChatThread } from '@/model/chat/ChatThread'
+import { type ChatStatusAction, type ChatStatusKind, isGoalGoing, statusActionWords } from '@/model/chat/chatStatus'
+import type { Contact } from '@/model/contact'
+import type { GatewayModel } from '@/model/gateway/GatewayModel'
+
+/** Each state's own shape, so colour is never the only difference. A window you aren't using holds them still (`.window-inactive`). */
+function StatusSymbol({ kind }: { kind: ChatStatusKind }) {
+  switch (kind) {
+    case 'working':
+      return <span className="size-3.5 rounded-full border-2 border-online border-t-transparent motion-safe:animate-spin" />
+    case 'typing':
+      return (
+        <span className="flex gap-[3px]">
+          {[0, 200, 400].map((delay) => (
+            <span key={delay} className="size-[5px] rounded-full bg-online motion-safe:animate-pulse" style={{ animationDelay: `${delay}ms`, animationDuration: '1.2s' }} />
+          ))}
+        </span>
+      )
+    case 'goal':
+      return <Target className="size-4 text-online" />
+    case 'goalWaiting':
+      return <Hourglass className="size-3.5 text-secondary-ink" />
+    case 'background':
+      return <CircleDashed className="size-4 text-online motion-safe:animate-spin" style={{ animationDuration: '8s' }} />
+    case 'needsYou':
+      return <CircleAlert className="size-4" />
+    case 'connecting':
+      return <Loader2 className="size-3.5 text-secondary-ink motion-safe:animate-spin" />
+    case 'noNetwork':
+      return <WifiOff className="size-3.5 text-secondary-ink" />
+  }
+}
+
+const words = 'flex min-w-0 items-center gap-2 text-[13px] leading-5 whitespace-nowrap'
+
+function StatusWords({ kind, text, detail }: { kind: ChatStatusKind; text: string; detail: string | null }) {
+  return (
+    <>
+      <span aria-hidden="true" className="flex min-w-4 shrink-0 items-center justify-center">
+        <StatusSymbol kind={kind} />
+      </span>
+      <span className="truncate font-medium">{text}</span>
+      {detail && <span className={cn('shrink-0 tabular-nums', kind !== 'needsYou' && 'text-secondary-ink')}>{detail}</span>}
+    </>
+  )
+}
+
+function useStatusAction(thread: ChatThread): (action: ChatStatusAction) => void {
+  const navigation = useShellNavigation()
+  return (action) => {
+    if (action === 'stopReply') thread.stop()
+    else if (action === 'stopGoal') thread.stopGoal()
+    // What runs is first on its profile.
+    else if (action === 'showRunning') navigation.openProfile()
+    else document.querySelector('[data-waiting-cards]')?.closest('[data-row]')?.scrollIntoView({ block: 'center' })
+  }
+}
+
+function ActionButton({ action, disabled, onPress }: { action: ChatStatusAction; disabled?: boolean; onPress: () => void }) {
+  const { title, spoken } = statusActionWords[action]
+  return (
+    <button type="button" aria-label={spoken} disabled={disabled} onClick={onPress} className="shrink-0 cursor-pointer rounded-full px-2 py-0.5 text-[13px] leading-5 font-semibold outline-none hover:bg-ink/8 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-50">
+      {title}
+    </button>
+  )
+}
+
+/**
+ * Over the message box and its bars, with the one thing to do about it. A goal that's going is in here
+ * instead of in its bar, which a click on the words opens.
+ */
+export function StatusCapsule({ gateway, thread, showsGoal, toggleGoal }: { gateway: GatewayModel; thread: ChatThread; showsGoal: boolean; toggleGoal: () => void }) {
+  const now = useChatStatus(gateway, thread)
+  const run = useStatusAction(thread)
+  // The strip above the box says more, and has Retry.
+  const isSaid = useConnectionNoticed(gateway.linkState)
+  const status = now && !(isSaid && (now.status.kind === 'noNetwork' || now.status.kind === 'connecting')) ? now.status : null
+  const hasGoal = status !== null && status.aside !== null && isGoalGoing(thread.goalPhase)
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-full z-10 mb-1.5 flex justify-center">
+      {/* Always there, so a screen reader hears it change; the time isn't news. */}
+      <span role="status" className="sr-only">
+        {status?.words}
+      </span>
+      {now && status && (
+        <div
+          data-slot="status-capsule"
+          data-status={status.kind}
+          className={cn('pointer-events-auto flex h-[30px] max-w-full items-center rounded-full border pr-1 pl-3 shadow-float', status.kind === 'needsYou' ? 'border-needs-you-ink/40 bg-needs-you-fill text-needs-you-ink' : 'border-border bg-floating text-ink', status.action === null && 'pr-3')}
+        >
+          {hasGoal ? (
+            <button type="button" aria-label={now.spoken} aria-description="Shows or hides the goal" aria-expanded={showsGoal} onClick={toggleGoal} className={cn(words, 'cursor-pointer rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50')}>
+              <StatusWords kind={status.kind} text={status.words} detail={now.detail} />
+            </button>
+          ) : (
+            <span role="img" aria-label={now.spoken} className={words}>
+              <StatusWords kind={status.kind} text={status.words} detail={now.detail} />
+            </span>
+          )}
+          {status.action && <ActionButton action={status.action} disabled={status.action === 'stopGoal' && !thread.canChangeGoal} onPress={() => run(status.action!)} />}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** After the last message, where the Bot's next one goes. What waits on you is a card there already. */
+export function StatusRow({ gateway, contact, thread }: { gateway: GatewayModel; contact: Contact; thread: ChatThread }) {
+  const now = useChatStatus(gateway, thread)
+  const run = useStatusAction(thread)
+  const shown = now && now.status.kind !== 'needsYou' && !isInAnExchange(thread, now.status) ? now : null
+  const kind = shown?.status.kind
+  return (
+    <div data-slot="status-row" data-status={kind} className="flex h-9 items-center gap-2.5">
+      {shown && (
+        <>
+          <ContactAvatar contact={contact} members={[]} size={28} showsStatus={false} />
+          <span className={cn('flex h-9 min-w-0 items-center gap-1 rounded-[18px] border px-3.5 text-ink', kind === 'background' || kind === 'noNetwork' || kind === 'connecting' ? 'border-dashed border-secondary-ink/45' : 'border-transparent bg-bubble')}>
+            <span role="img" aria-label={shown.spoken} className={words}>
+              <StatusWords kind={shown.status.kind} text={shown.status.words} detail={shown.detail} />
+            </span>
+            {shown.status.action === 'showRunning' && <ActionButton action="showRunning" onPress={() => run('showRunning')} />}
+          </span>
+        </>
+      )}
+    </div>
+  )
+}

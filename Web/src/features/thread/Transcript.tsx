@@ -63,6 +63,8 @@ export interface TranscriptProps {
   onShowDetails?: () => void
   /** Before the first message: the banner, or the hello for an empty chat. */
   header?: ReactNode
+  /** The status capsule floats over the end (Settings › Labs), which leaves it room. */
+  hasCapsule?: boolean
   label: string
 }
 
@@ -75,7 +77,7 @@ const openingLasts = 2000
 
 const everyRow: WindowRows = {}
 
-export function Transcript({ items, load, rows, counts = everyRow, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, earlier, onShowDetails, header, label }: TranscriptProps) {
+export function Transcript({ items, load, rows, counts = everyRow, renderRow, datedItems, newLine, target, onJumped, arrival, sent, received = 0, earlier, onShowDetails, header, hasCapsule = false, label }: TranscriptProps) {
   const reduced = useReducedMotion()
   const { scroll, chrome } = useConversationScroll()
   const { atEnd } = chrome
@@ -260,7 +262,7 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
         tabIndex={-1}
         className="group/conversation thin-scroll h-full overflow-x-hidden overflow-y-auto overscroll-x-contain scroll-pt-(--chat-top) outline-none [overflow-anchor:none]"
       >
-        <div ref={scroll.setContent} className="relative mx-auto flex w-full max-w-(--column-max) flex-col gap-3 px-4 pt-[calc(var(--chat-top)+16px)] pb-6 phone:gap-4 phone:px-3">
+        <div ref={scroll.setContent} className={cn('relative mx-auto flex w-full max-w-(--column-max) flex-col gap-3 px-4 pt-[calc(var(--chat-top)+16px)] phone:gap-4 phone:px-3', hasCapsule ? 'pb-10' : 'pb-6')}>
           <div ref={arrow} hidden aria-hidden="true" className="group/arrow absolute z-0 flex size-8 items-center justify-center text-secondary-ink data-armed:text-ink [&[hidden]]:hidden">
             <Reply className="size-[15px]" strokeWidth={2.5} />
           </div>
@@ -281,7 +283,7 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
       <div aria-hidden="true" className="edge-scrim-top pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--chat-top)+16px)]" />
       {/* Above the fade behind the bars and the message box. */}
       {chrome.isAway && newBelow.count > 0 && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-7 flex justify-center">
+        <div className={cn('pointer-events-none absolute inset-x-0 flex justify-center', hasCapsule ? 'bottom-12' : 'bottom-7')}>
           <NewMessagesPill
             count={newBelow.count}
             onJump={() => toLatest(true)}
@@ -293,7 +295,7 @@ export function Transcript({ items, load, rows, counts = everyRow, renderRow, da
         </div>
       )}
       {chrome.isAway && newBelow.count === 0 && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-7 flex justify-center">
+        <div className={cn('pointer-events-none absolute inset-x-0 flex justify-center', hasCapsule ? 'bottom-12' : 'bottom-7')}>
           <button
             type="button"
             aria-label="Jump to latest message"

@@ -14,6 +14,8 @@ export interface ComposerAccessoryProps {
   gateway: GatewayModel
   contact: Contact
   thread: ChatThread
+  /** Asked for by name, so it starts opened (the goal, from the status capsule). */
+  opened?: boolean
 }
 
 export interface ComposerAccessory {

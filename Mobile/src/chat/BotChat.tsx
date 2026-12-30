@@ -1,5 +1,5 @@
 /** A chat with a Bot: what's been said, and the message box. */
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
 import { composerShown } from '@/features/composer/composerState'
 import type { MessageRef } from '@/model/links/messageRef'
@@ -11,6 +11,7 @@ import type { FindEarlier } from '@/model/chat/threadEarlier'
 import { type Contact, profileOf } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
+import { useLabs } from '@/model/settings/labs'
 import { readAloudModel } from '@/model/voice/readAloud'
 import { Cards, Failure } from '../cards/Cards'
 import { ChatBox } from '../composer/ChatBox'
@@ -26,6 +27,7 @@ import { type Place, PlaceContext } from './place'
 import { Row } from './Row'
 import { type ChatRow, chatRows, chatSaid, newLineOf } from './rows'
 import { Earlier, EmptyChat, Loading, LoadFailed, Quiet } from './Start'
+import { StatusCapsule } from './Status'
 import { replyCount } from './taps'
 import { useCardsAfter, useChatFinder, useTarget, useVisit } from './visit'
 import { type WidgetChat, Widgets } from './Widget'
@@ -78,7 +80,10 @@ export function BotChat({ gateway, contact, thread, item, link, taken }: ChatPro
   const newLine = newLineOf(thread, thread.readableItems())
   const isForABot = isRunning && thread.turnIsForABot
   const said = useMemo(() => chatSaid({ items, load, newLine, cardsAt, failure, times: replyTimes, isRunning, isForABot }), [items, load, newLine, cardsAt, failure, replyTimes, isRunning, isForABot])
-  const rows = isOpen ? chatRows(thread, said, goingOut.of(id)) : nothing
+  const { statusPlace } = useLabs()
+  const rows = isOpen ? chatRows(thread, said, goingOut.of(id), statusPlace === 'row') : nothing
+  const [showsGoal, setShowsGoal] = useState(false)
+  const capsule = (showCards: () => void) => <StatusCapsule gateway={gateway} contact={contact} thread={thread} showsGoal={showsGoal} toggleGoal={() => setShowsGoal(!showsGoal)} showCards={showCards} />
   // Older messages coming in at the top aren't news.
   const received = useMemo(() => receivedCount(recent), [recent])
   const replies = useMemo(() => replyCount(recent), [recent])
@@ -115,7 +120,7 @@ export function BotChat({ gateway, contact, thread, item, link, taken }: ChatPro
           <Bots.Provider value={gateway.contacts}>
             <WaitingAsks.Provider value={asks}>
               <TheBot.Provider value={contact}>
-                <Frame chat={id} load={load} lineLoads={thread.lineLoads} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} onStart={thread.hasEarlier && !thread.earlierFailed ? loadEarlier : undefined} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} bottom={(sent) => <ChatBox onSent={sent} />} />
+                <Frame chat={id} load={load} lineLoads={thread.lineLoads} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} onStart={thread.hasEarlier && !thread.earlierFailed ? loadEarlier : undefined} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} floating={statusPlace === 'capsule' ? capsule : undefined} bottom={(sent) => <ChatBox onSent={sent} showsGoal={showsGoal} />} />
               </TheBot.Provider>
             </WaitingAsks.Provider>
           </Bots.Provider>
