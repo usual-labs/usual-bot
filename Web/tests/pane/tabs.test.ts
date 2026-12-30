@@ -1,7 +1,7 @@
 /** A chat's side pane: what opening, closing and moving a tab does, and what this device keeps of it. */
 import { describe, expect, it } from 'vitest'
 import { Panes, type PaneStore } from '@/model/pane/panes'
-import { allTabs, chosenTab, emptyPane, fileTab, type Pane, paneFrom, type PaneTab, steppedTab, tabKey, tabOfKey, withoutTab, withTab, withTabAt } from '@/model/pane/tabs'
+import { allTabs, artifactTab, chosenTab, emptyPane, fileTab, type Pane, paneFrom, type PaneTab, steppedTab, tabKey, tabOfKey, withoutSeen, withoutTab, withQuietTab, withTab, withTabAt } from '@/model/pane/tabs'
 
 const shell = (id: string): PaneTab => ({ kind: 'terminal', id })
 const keys = (pane: Pane) => allTabs(pane).map(tabKey)
@@ -47,7 +47,7 @@ describe('tabs', () => {
   })
 
   it('goes into an address and back', () => {
-    const tabs: PaneTab[] = [{ kind: 'space' }, { kind: 'profile', page: '' }, { kind: 'browser' }, { kind: 'computer' }, { kind: 'commands' }, shell('a:b'), { kind: 'sideChat', id: 'side:local-1' }, fileTab('/a b/c:d.md'), fileTab('/x.md', 'forge'), { kind: 'roomFile', id: 'att_1', name: 'a:b.png' }]
+    const tabs: PaneTab[] = [{ kind: 'space' }, { kind: 'profile', page: '' }, { kind: 'browser' }, { kind: 'computer' }, { kind: 'commands' }, shell('a:b'), { kind: 'sideChat', id: 'side:local-1' }, fileTab('/a b/c:d.md'), fileTab('/x.md', 'forge'), artifactTab('launch-board'), artifactTab('launch-board', 'forge'), { kind: 'roomFile', id: 'att_1', name: 'a:b.png' }]
     for (const tab of tabs) expect(tabOfKey(tabKey(tab)), tabKey(tab)).toEqual(tab)
     for (const key of ['', 'terminal', 'terminal:', 'file:', 'file:x', 'file::', 'room-file:a', 'other:1']) expect(tabOfKey(key), key).toBeNull()
   })
@@ -55,8 +55,29 @@ describe('tabs', () => {
   it('reads what was kept, and leaves out what it doesn’t know', () => {
     const pane = paneWith(shell('1'), fileTab('/a.md'))
     expect(paneFrom(JSON.parse(JSON.stringify({ ...pane, isOpen: true })))).toEqual({ ...pane, isOpen: true })
-    expect(paneFrom({ isOpen: true, chosen: 'artifact:1', tabs: [{ kind: 'artifact', id: '1' }, { kind: 'terminal' }, { kind: 'browser' }, { kind: 'browser' }, { kind: 'space' }] })).toEqual({ isOpen: true, chosen: 'space', tabs: [{ kind: 'browser' }] })
+    expect(paneFrom({ isOpen: true, chosen: 'poster:1', tabs: [{ kind: 'poster', id: '1' }, { kind: 'artifact', id: 'Not An ID' }, { kind: 'terminal' }, { kind: 'browser' }, { kind: 'browser' }, { kind: 'space' }] })).toEqual({ isOpen: true, chosen: 'space', tabs: [{ kind: 'browser' }] })
     expect(paneFrom('x')).toBeNull()
+  })
+})
+
+describe('a tab its Bot added', () => {
+  const board = artifactTab('launch-board')
+  const key = tabKey(board)
+
+  it('waits at the end with a dot until it’s in view', () => {
+    const quiet = withQuietTab(paneWith(shell('1')), board)
+    expect([keys(quiet), quiet.chosen, quiet.unseen]).toEqual([['space', 'terminal:1', key], 'terminal:1', [key]])
+    expect(withoutSeen({ ...quiet, isOpen: true }).unseen).toEqual([key])
+    expect(withoutSeen({ ...withTab(quiet, board), isOpen: true })).not.toHaveProperty('unseen')
+    // Chosen in a pane that's shut, it hasn't been seen.
+    expect(withoutSeen(withTab(quiet, board)).unseen).toEqual([key])
+    expect(withoutSeen(withoutTab(quiet, key))).not.toHaveProperty('unseen')
+  })
+
+  it('has none when you’re looking at it, and another when it’s opened again', () => {
+    const open = { ...paneWith(board), isOpen: true }
+    expect(withQuietTab(open, board)).toBe(open)
+    expect(withQuietTab({ ...open, chosen: 'space' }, board)).toEqual({ ...open, chosen: 'space', unseen: [key] })
   })
 })
 
@@ -110,6 +131,23 @@ describe('Panes', () => {
     expect(closed).toEqual([])
     panes.closeOthers('forge', 'terminal:3')
     expect(closed).toEqual(['forge terminal:1'])
+  })
+
+  it('comes into view for its Bot without the keys, or waits with a dot, back after a restart', () => {
+    const { panes, store } = made()
+    panes.show('forge', artifactTab('launch-board'))
+    expect([panes.shows('forge', 'artifact'), panes.takeAsked('forge', 'artifact::launch-board')]).toEqual([true, false])
+    panes.addQuietly('forge', artifactTab('signups'))
+    expect(made(store).panes.of('forge').unseen).toEqual(['artifact::signups'])
+    panes.step('forge', 1)
+    expect(panes.of('forge').unseen).toBeUndefined()
+  })
+
+  it('closes the others but for those that stay', () => {
+    const { panes } = made()
+    for (const id of ['1', '2', '3']) panes.open('forge', shell(id))
+    panes.closeOthers('forge', 'terminal:3', (tab) => tabKey(tab) === 'terminal:1')
+    expect(panes.of('forge').tabs).toEqual([shell('1'), shell('3')])
   })
 
   it('gives the keys only to a tab you just asked for', () => {

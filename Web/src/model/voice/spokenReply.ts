@@ -1,4 +1,4 @@
-import { parseWidgetDirective } from '@/model/chat/widgetDirective'
+import { drawnLineWords } from '@/model/chat/drawnLine'
 
 /** `[[audio_as_voice]]` and `[[as_document]]`: how Hermes asks for a file to be delivered, never said. */
 function isDeliveryMarker(line: string): boolean {
@@ -17,7 +17,7 @@ function isUnspoken(line: string): boolean {
     line.startsWith('@image:') ||
     line.startsWith('@file:') ||
     isDeliveryMarker(line) ||
-    parseWidgetDirective(line) !== null ||
+    drawnLineWords(line) !== null ||
     !/[\p{L}\p{N}]/u.test(line)
   )
 }

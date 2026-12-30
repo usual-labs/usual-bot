@@ -105,6 +105,16 @@ Northwind cut its Team plan from $12 to $10 a seat. The other two pages haven't 
   reply("Northwind is now $2 a seat under us on Team. Nothing to do yet; I'll tell you if Pro moves too.")
 ]
 
+/** Atlas makes two artifacts (`artifacts.ts`), whose cards show under its replies. */
+export const artifactTurns: HistoryMessage[] = [
+  user('Keep a board of everything left for the launch.'),
+  tool('make_artifact', 'Launch board', { toolCallId: 'demo-make-board', args: { id: 'launch-board', name: 'Launch board', icon: 'board' } }),
+  reply('Done. Seven things are open, and I’ll check it every hour.'),
+  user('And how are signups?'),
+  tool('make_artifact', 'Signups', { toolCallId: 'demo-make-signups', args: { id: 'signups', name: 'Signups', icon: 'chart' } }),
+  reply('Up 34% on the week before, mostly from yesterday’s post.')
+]
+
 /** Forge takes Atlas's task and writes the migration it needs your OK to run. */
 export const forgeChat: HistoryMessage[] = [
   // Another Bot's message, as Hermes stores it.

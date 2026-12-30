@@ -2,6 +2,7 @@
  * One row of `profiles.list`: a Hermes profile plus its "Bot Chat" summary. Reading is lenient
  * field by field, so one odd value never empties the whole roster.
  */
+import { artifactSentWords } from '@/model/artifacts/artifactDirective'
 import { type Contact, makeContact } from '@/model/contact'
 import { gatewayTurnPreview } from '@/model/chat/gatewayTurn'
 import { isSilenceMarker } from '@/model/chat/silence'
@@ -151,9 +152,9 @@ export function plainPreview(text: string): string {
   if (note !== null) return note
   // The Bot chose not to reply: no words, so the row falls back to the Bot's description.
   if (isSilenceMarker(text)) return ''
-  // A widget line, whole or cut short by the gateway, isn't words to read.
-  const words = text.replace(/::preview\{[^}]*\}?/g, '')
-  if (words !== text && words.trim() === '') return widgetSentWords
+  // A widget's or an artifact's line, whole or cut short by the gateway, isn't words to read.
+  const words = text.replace(/::(?:preview|artifact)\{[^}]*\}?/g, '')
+  if (words !== text && words.trim() === '') return text.includes('::artifact{') ? artifactSentWords : widgetSentWords
   // Hermes's `tts_<date>…` or Fish Audio's `fish-<hex>` (`isSpeechFile`).
   const speech = /(MEDIA:)?[`"']?(\/|~\/)\S*(tts_\d|fish-[0-9a-f])/.exec(words)
   if (speech) {

@@ -8,6 +8,7 @@ import { type AppInfo, type GatewaySummary } from '@shared/api'
 import { api } from '@/api'
 import { describeError } from '@/gateway/errors'
 import { local } from '@/lib/storage'
+import { artifactCopies } from '@/model/artifacts/copies'
 import type { AgentAlert } from '@/model/chat/cachedThread'
 import type { Contact } from '@/model/contact'
 import { Emitter } from '@/model/emitter'
@@ -325,6 +326,6 @@ export class AppModel extends Observable {
       if (typeof id === 'string' && !signedIn.includes(id)) await GatewayStore.wipe(id, this.cache)
     }
     local.setJSON(knownKey, signedIn)
-    await this.cache.keepOnly(signedIn)
+    await Promise.all([this.cache.keepOnly(signedIn), artifactCopies.keepOnly(signedIn)])
   }
 }

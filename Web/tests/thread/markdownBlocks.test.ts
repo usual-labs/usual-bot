@@ -9,6 +9,7 @@ function kinds(markdown: string): string[] {
   return parseBlocks(markdown).map((block) => {
     if (block.kind === 'markdown') return `md:${block.text}`
     if (block.kind === 'media') return `${block.voice ? 'voice' : 'media'}:${block.path}`
+    if (block.kind === 'artifact') return `artifact:${block.id}`
     return `widget:${block.directive.file}${block.directive.height ? `@${block.directive.height}` : ''}`
   })
 }

@@ -129,7 +129,8 @@ export function useShellNavigation(): ShellNavigation {
     const openTab = (tab: PaneTab) => {
       if (!openChat) return
       if (panes) panes.open(openChat.contactId, tab)
-      else if (isOwnWindow()) openInOwnWindow(tabPath(openChat.gatewayId, openChat.contactId, tab))
+      // The phone's layout has no page for an artifact.
+      else if (isOwnWindow() || tab.kind === 'artifact') openInOwnWindow(tabPath(openChat.gatewayId, openChat.contactId, tab))
     }
     return {
       openGateway: (gatewayId) => go(gatewayPath(gatewayId)),

@@ -13,6 +13,7 @@ export function LabsPage() {
         <Toggle label={labsWords.replyBubbles} isOn={labs.replyBubbles} onChange={(on) => labs.setReplyBubbles(on)} />
         <Toggle label={labsWords.clearBox} detail={labsWords.clearBoxNote} isOn={labs.clearBox} onChange={(on) => labs.setClearBox(on)} />
         <Toggle label={labsWords.liveScreen} detail={labsWords.liveScreenNote} isOn={labs.liveScreen} onChange={(on) => labs.setLiveScreen(on)} />
+        <Toggle label={labsWords.artifactWakes} detail={labsWords.artifactWakesNote} isOn={labs.artifactWakes} onChange={(on) => labs.setArtifactWakes(on)} />
         <Toggle label={labsWords.xPosts} detail={labsWords.xPostsNote('iPhone')} isOn={chats.showsXPosts} onChange={(on) => chats.set('showsXPosts', on)} />
       </Group>
     </PageScroll>

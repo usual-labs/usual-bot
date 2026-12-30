@@ -3,6 +3,7 @@
  * values: `Panes` keeps them for each chat, and an address carries one (`tabKey`) into a window of its own.
  */
 import { uuid } from '@/gateway/json'
+import { isArtifactId } from '@/model/artifacts/artifact'
 import { type Contact, profileOf } from '@/model/contact'
 
 export interface FileTab {
@@ -23,6 +24,14 @@ export interface RoomFileTab {
 
 export type ShownFile = FileTab | RoomFileTab
 
+/** A page a Bot made (`model/artifacts`). */
+export interface ArtifactTab {
+  kind: 'artifact'
+  id: string
+  /** Whose it is, where that isn't the chat's Bot: a room member's. */
+  profile?: string
+}
+
 export type PaneTab =
   /** What the Bot made and shared, or a room's files. Always there, first, and never closed. */
   | { kind: 'space' }
@@ -36,6 +45,7 @@ export type PaneTab =
   | { kind: 'terminal'; id: string }
   /** A side chat, by its ID (`sideChatId`). Any number. */
   | { kind: 'sideChat'; id: string }
+  | ArtifactTab
   | ShownFile
 
 export type PaneTabKind = PaneTab['kind']
@@ -48,6 +58,8 @@ export interface Pane {
   chosen: string
   /** In order. Space comes before them and isn't among them. */
   tabs: PaneTab[]
+  /** `tabKey` of each a Bot added that you haven't looked at. */
+  unseen?: string[]
 }
 
 export const emptyPane: Pane = { isOpen: false, chosen: 'space', tabs: [] }
@@ -61,6 +73,8 @@ export function tabKey(tab: PaneTab): string {
       return `side-chat:${tab.id}`
     case 'file':
       return `file:${tab.profile ?? ''}:${tab.path}`
+    case 'artifact':
+      return `artifact:${tab.profile ?? ''}:${tab.id}`
     case 'roomFile':
       return `room-file:${tab.id}:${tab.name}`
     default:
@@ -83,12 +97,22 @@ export function tabOfKey(key: string): PaneTab | null {
   const [first, last] = [rest.slice(0, second), rest.slice(second + 1)]
   if (second < 0 || last === '') return null
   if (kind === 'file') return fileTab(last, first || undefined)
+  if (kind === 'artifact') return isArtifactId(last) ? artifactTab(last, first || undefined) : null
   if (kind === 'room-file' && first !== '') return { kind: 'roomFile', id: first, name: last }
   return null
 }
 
 export function fileTab(path: string, profile?: string, name = path.split(/[\\/]/).filter(Boolean).pop() ?? path): FileTab {
   return { kind: 'file', name, path, ...(profile !== undefined && { profile }) }
+}
+
+export function artifactTab(id: string, profile?: string): ArtifactTab {
+  return { kind: 'artifact', id, ...(profile !== undefined && { profile }) }
+}
+
+/** The artifact `id` of the Bot `profile` as `contact`'s pane has it: its own Bot isn't said. */
+export function artifactIn(contact: Contact, profile: string, id: string): ArtifactTab {
+  return artifactTab(id, contact.kind === 'agent' && profileOf(contact) === profile ? undefined : profile)
 }
 
 /** A file as `contact`'s pane has it: its own Bot isn't said, so a file is one tab whichever way you came to it. */
@@ -114,6 +138,23 @@ export function withTab(pane: Pane, tab: PaneTab): Pane {
   const key = tabKey(tab)
   const isThere = tab.kind === 'space' || pane.tabs.some((item) => tabKey(item) === key)
   return { ...pane, chosen: key, tabs: isThere ? pane.tabs : [...pane.tabs, tab] }
+}
+
+/** `tab` added at the end behind the one in view, with a dot until you look at it. In view already, it has none. */
+export function withQuietTab(pane: Pane, tab: PaneTab): Pane {
+  const key = tabKey(tab)
+  if (pane.isOpen && tabKey(chosenTab(pane)) === key) return pane
+  const tabs = pane.tabs.some((item) => tabKey(item) === key) ? pane.tabs : [...pane.tabs, tab]
+  return { ...pane, tabs, unseen: [...(pane.unseen ?? []).filter((seen) => seen !== key), key] }
+}
+
+/** Without the dots of what's in view or gone. */
+export function withoutSeen(pane: Pane): Pane {
+  if (!pane.unseen) return pane
+  const inView = pane.isOpen ? tabKey(chosenTab(pane)) : null
+  const unseen = pane.unseen.filter((key) => key !== inView && pane.tabs.some((tab) => tabKey(tab) === key))
+  const { unseen: _, ...rest } = pane
+  return unseen.length > 0 ? { ...rest, unseen } : rest
 }
 
 /** Without the tab at `key`. The one to its right takes its place in view, else the one to its left, as in a browser. */
@@ -155,7 +196,8 @@ export function paneFrom(value: unknown): Pane | null {
     return [tab]
   })
   const chosen = typeof kept.chosen === 'string' && seen.has(kept.chosen) ? kept.chosen : 'space'
-  return { isOpen: kept.isOpen === true, chosen, tabs }
+  const unseen = Array.isArray(kept.unseen) ? kept.unseen.filter((key): key is string => typeof key === 'string') : []
+  return withoutSeen({ isOpen: kept.isOpen === true, chosen, tabs, ...(unseen.length > 0 && { unseen }) })
 }
 
 function tabFrom(value: unknown): PaneTab | null {
@@ -173,6 +215,8 @@ function tabFrom(value: unknown): PaneTab | null {
     case 'terminal':
     case 'sideChat':
       return words(id) ? { kind, id } : null
+    case 'artifact':
+      return words(id) && isArtifactId(id) ? artifactTab(id, words(profile) ? profile : undefined) : null
     case 'file':
       return words(path) ? fileTab(path, words(profile) ? profile : undefined, words(name) ? name : undefined) : null
     case 'roomFile':

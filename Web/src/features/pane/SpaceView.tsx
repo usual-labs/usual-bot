@@ -1,12 +1,14 @@
 /**
- * A Bot's Space: the files, pictures and links from its chat, newest first and each once. A room's has what
- * was shared in the room, and a Bot's its side chats too. A click opens a file as a tab beside it, and a link in the browser.
+ * A Bot's Space: the artifacts it made, then the files, pictures and links from its chat, newest first and each
+ * once, and its side chats. A room's has what was shared in the room. A click opens an artifact or a file as a
+ * tab beside it, and a link in the browser.
  */
 import { AppWindowMac, ArrowUpRight, LayoutGrid, LoaderCircle, PanelRight, X } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { IconButton } from '@/components/IconButton'
 import type { MenuEntry } from '@/components/menu'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { ArtifactTiles, useSpaceArtifacts } from '@/features/artifacts/ArtifactTiles'
 import { opensInApp } from '@/features/files/fileActions'
 import { LibraryRow } from '@/features/library/LibraryRow'
 import { useSpace } from '@/features/library/useLibrary'
@@ -34,6 +36,7 @@ export function SpaceView({ gateway, contact }: { gateway: GatewayModel; contact
   const [picked, setPicked] = useState<LibraryKind | 'sideChat' | null>(null)
   const sideChats = useModel(gateway.sideChats)
   const asides = sideChats.of(contact.id)
+  const artifacts = useSpaceArtifacts(gateway, contact)
   useEffect(() => {
     if (!isRoom && isOnline) void sideChats.refresh(contact.id)
   }, [sideChats, contact.id, isRoom, isOnline])
@@ -57,21 +60,22 @@ export function SpaceView({ gateway, contact }: { gateway: GatewayModel; contact
 
   return (
     <section aria-label={`${contact.name}’s Space`} className="flex h-full flex-col bg-pane" data-slot="space">
-      <header className="flex flex-col gap-3 px-5 pt-5 pb-2">
-        <div>
-          <h2 className="m-0 truncate text-[17px] font-semibold text-ink">{contact.name}’s Space</h2>
-          <p className="m-0 text-[13px] text-secondary-ink">{isRoom ? 'What everyone shared in this room' : `What ${contact.name} made, and what you shared`}</p>
-        </div>
-        <ToggleGroup type="single" value={shows} onValueChange={(value) => value && setPicked(value as LibraryKind | 'sideChat')} aria-label="Kind" variant="outline" size="sm">
-          {kinds.map(({ kind, title }) => (
-            <ToggleGroupItem key={kind} value={kind}>
-              {title}
-            </ToggleGroupItem>
-          ))}
-          {!isRoom && <ToggleGroupItem value="sideChat">Side Chats</ToggleGroupItem>}
-        </ToggleGroup>
-      </header>
       <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
+        <header className="flex flex-col gap-3 px-5 pt-5 pb-2">
+          <div>
+            <h2 className="m-0 truncate text-[17px] font-semibold text-ink">{contact.name}’s Space</h2>
+            <p className="m-0 text-[13px] text-secondary-ink">{isRoom ? 'What everyone shared in this room' : `What ${contact.name} made, and what you shared`}</p>
+          </div>
+          <ArtifactTiles gateway={gateway} contact={contact} artifacts={artifacts} />
+          <ToggleGroup type="single" value={shows} onValueChange={(value) => value && setPicked(value as LibraryKind | 'sideChat')} aria-label="Kind" variant="outline" size="sm">
+            {kinds.map(({ kind, title }) => (
+              <ToggleGroupItem key={kind} value={kind}>
+                {title}
+              </ToggleGroupItem>
+            ))}
+            {!isRoom && <ToggleGroupItem value="sideChat">Side Chats</ToggleGroupItem>}
+          </ToggleGroup>
+        </header>
         {shows === 'sideChat' ? (
           asides.length > 0 ? (
             <SideChatRows gateway={gateway} contact={contact} chats={asides} />
@@ -84,7 +88,7 @@ export function SpaceView({ gateway, contact }: { gateway: GatewayModel; contact
           <div role="status" aria-label={`Loading ${contact.name}’s Space`} className="flex justify-center py-10">
             <LoaderCircle className="size-4 animate-spin text-secondary-ink" aria-hidden="true" />
           </div>
-        ) : items.length === 0 ? (
+        ) : items.length === 0 && artifacts.length === 0 ? (
           <div role="status" className="flex flex-col items-center gap-1.5 px-8 py-14 text-center">
             <LayoutGrid className="mb-1 size-7 text-secondary-ink" strokeWidth={1.5} aria-hidden="true" />
             <p className="m-0 text-[15px] font-semibold text-ink">Nothing here yet</p>

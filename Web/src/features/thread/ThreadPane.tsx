@@ -17,6 +17,7 @@ import { useGateway, useThread } from '@/model/react'
 import { useShortcut } from '@/features/shell/useShortcuts'
 import { ChatFindingBars } from '@/features/thread/ChatFindBars'
 import { ChatFinder, ChatFinderContext } from '@/features/thread/chatFinder'
+import { ArtifactsIn } from '@/features/artifacts/ArtifactCard'
 import { Conversation } from '@/features/thread/Conversation'
 import { roomIdOf } from '@/model/rooms/room'
 import '@/features/thread/ChatCardBars'
@@ -41,7 +42,11 @@ export function ThreadPane({ gatewayId, contactId, header }: { gatewayId: string
           )
         }
         if (thread.phase === 'failed') return <LoadFailed text={thread.failure ?? `${contact.name}’s chat didn’t load.`} onRetry={() => thread.open()} />
-        return <Conversation gateway={gateway} contact={contact} thread={thread} openFile={openFile} />
+        return (
+          <ArtifactsIn gateway={gateway} contact={contact}>
+            <Conversation gateway={gateway} contact={contact} thread={thread} openFile={openFile} />
+          </ArtifactsIn>
+        )
       }}
     </ConversationFrame>
   )

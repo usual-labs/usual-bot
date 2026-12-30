@@ -37,6 +37,7 @@ import { ApprovalCard } from '@/features/thread/cards/ApprovalCard'
 import { PauseCard, RetryCard } from '@/features/thread/cards/RoomCards'
 import { ChatContactContext, NoticeLine, WorkingRow } from '@/features/thread/FoldedLines'
 import { WidgetContext, type WidgetChat } from '@/features/thread/InlineWidget'
+import { ArtifactsIn } from '@/features/artifacts/ArtifactCard'
 import { ItemView, type MemberAuthor, UserBubbleContent } from '@/features/thread/ItemView'
 import { MediaContext, type MediaSource } from '@/features/thread/mediaSource'
 import { usePictureViewer } from '@/features/pictures/PictureViewer'
@@ -74,7 +75,11 @@ export function RoomPane({ gatewayId, roomId, header }: { gatewayId: string; roo
           )
         }
         if (room.phase === 'failed') return <LoadFailed text={room.failure ?? `${contact.name} didn’t load.`} onRetry={() => void room.sync()} />
-        return <RoomConversation gateway={gateway} contact={contact} room={room} openFile={openFile} />
+        return (
+          <ArtifactsIn gateway={gateway} contact={contact} room={room}>
+            <RoomConversation gateway={gateway} contact={contact} room={room} openFile={openFile} />
+          </ArtifactsIn>
+        )
       }}
     </ConversationFrame>
   )

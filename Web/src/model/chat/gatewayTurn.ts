@@ -3,6 +3,7 @@
  * them with a display kind, but nobody typed them.
  */
 import { field, int, nonBlank, rows, str } from '@/gateway/json'
+import { isArtifactWake, isArtifactWakePreview } from '@/model/artifacts/artifactWake'
 import { ExchangeEnd, parseBotAnswers } from '@/model/chat/botTalk'
 import { outcomeOfFirstLine, parseProcessReport, processOutcomeTitle, processOutcomeTitles } from '@/model/chat/resultReports'
 import { isSilenceMarker } from '@/model/chat/silence'
@@ -63,6 +64,8 @@ export const resumedNotice = 'Picked up an interrupted reply'
 export const hermesNotice = 'Message from Hermes'
 
 const agentWorkFinished = 'A background helper finished'
+/** The Bot heard what you changed in its artifact. */
+const artifactChanged = 'You changed an artifact'
 const helperFailed = 'A background helper failed'
 /** A background command's notice cut before it says how the command ended. */
 const processNews = 'Background command update'
@@ -77,6 +80,7 @@ export function gatewayTurnPreview(text: string): string | null {
     const outcome = outcomeOfFirstLine(text)
     return outcome ? processOutcomeTitle(outcome) : processNews
   }
+  if (isArtifactWakePreview(text)) return artifactChanged
   if (text.startsWith(helperFailedPrefix)) return helperFailed
   if (text.startsWith(delegationPrefix)) return agentWorkFinished
   const routine = routineResult(text)
@@ -92,11 +96,11 @@ export function gatewayTurnPreview(text: string): string | null {
 }
 
 /**
- * A preview for a background command's or helpers' notice: how the Bot works, which the chat
- * leaves out of the chat.
+ * A preview for a background command's or helpers' notice, or for what you changed in an artifact: how the
+ * Bot works, which the chat leaves out.
  */
 export function isWorkPreview(preview: string): boolean {
-  return [processNews, agentWorkFinished, helperFailed, ...processOutcomeTitles].includes(preview)
+  return [processNews, agentWorkFinished, helperFailed, artifactChanged, ...processOutcomeTitles].includes(preview)
 }
 
 /**
@@ -212,6 +216,7 @@ export function gatewayTurnContent(text: string, kind: string | null | undefined
   const untyped = kind === null || kind === undefined
   if (kind === pluginCardKind || (untyped && isPluginModelLine(text))) return storedPluginCard(text, title)
   const body = withoutFooter(text)
+  if (isArtifactWake(body)) return null
   if (kind === 'process_complete' || body.startsWith(processPrefix)) {
     // The report keeps its first line: how the process ended and its exit code (`ProcessReport`).
     const report = unwrapped(body)

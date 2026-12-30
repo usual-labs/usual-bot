@@ -6,7 +6,7 @@
 import { splitAttachments } from '@/model/chat/attachment'
 import { fromRoutine } from '@/model/chat/gatewayTurn'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
-import { parseWidgetDirective } from '@/model/chat/widgetDirective'
+import { drawnLineWords } from '@/model/chat/drawnLine'
 import type { DraftQuote } from '@/model/drafts'
 
 const excerptLimit = 200
@@ -86,10 +86,10 @@ export function quoted(item: TranscriptItem, agentName: string): { author: strin
 
 /** A whole message you reply to: one line of its plain words. */
 export function quoteOfMessage(author: string, text: string, mention: string | null = null): DraftQuote {
-  // Plain words: no attachment, `MEDIA:`, widget or table lines, no Markdown marks.
+  // Plain words: no attachment, `MEDIA:`, widget, artifact or table lines, no Markdown marks.
   const kept = splitAttachments(text)
     .text.split(/\r?\n/)
-    .filter((line) => line.trim() !== '' && !line.trim().startsWith('MEDIA:') && !isDeliveryMarker(line) && parseWidgetDirective(line) === null)
+    .filter((line) => line.trim() !== '' && !line.trim().startsWith('MEDIA:') && !isDeliveryMarker(line) && drawnLineWords(line) === null)
   // A message that's only a table is quoted as its columns' names.
   const { lines, headers } = withoutTables(kept)
   const excerpt = shortened(inlinePlain(lines.length > 0 ? lines.join(' ') : headers.join(', ')))

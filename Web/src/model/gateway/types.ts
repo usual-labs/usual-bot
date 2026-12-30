@@ -14,6 +14,7 @@ import type { SharedStore } from '@/model/gateway/store'
 import type { OfflineCache } from '@/model/offline/OfflineCache'
 import type { RoomContext, RoomThread } from '@/model/rooms/RoomThread'
 import type { RoomSummary } from '@/model/rooms/room'
+import type { SocketFactory } from '@/model/screen/socket'
 
 export type ThreadFactory = (context: ThreadContext, contactId: string, cached?: CachedThread) => ChatThread
 export type RoomFactory = (context: RoomContext, summary: RoomSummary, cached?: CachedRoom) => RoomThread
@@ -25,6 +26,8 @@ export interface GatewayModelOptions {
   /** Tests pass a fake link; the demo has none. */
   makeLink?: (gatewayId: string, gateway: () => NamedGateway) => Link
   http?: GatewayHTTP | null
+  /** How its other sockets are opened: the iPhone dials them itself. */
+  openSocket?: SocketFactory
   cache?: OfflineCache
   sharedStore?: SharedStore
   /** How chats and rooms are made. The chat port fills in `ChatThread` itself, or passes a subclass here. */

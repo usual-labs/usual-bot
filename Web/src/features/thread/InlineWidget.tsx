@@ -10,13 +10,14 @@
  */
 import { AppWindow, LoaderCircle } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import { type WidgetFrameMessage, type WidgetInit, type WidgetPageMessage, widgetFramePath, widgetPingTimeoutMs, widgetSandbox, widgetThemeCSS } from '@shared/widgetFrame'
+import { type WidgetFrameMessage, type WidgetPageMessage, widgetFramePath, widgetSandbox, type WidgetTheme, widgetThemeCSS } from '@shared/widgetFrame'
 import { widgetMaxLength, type WidgetAck } from '@/model/chat/widgetIntent'
 import type { WidgetDirective } from '@/model/chat/widgetDirective'
 import { describeError } from '@/gateway/errors'
 import { loadFile } from '@/features/files/fileSource'
 import { useResolvedAppearance } from '@/theme/appearance'
 import { fileName, useMediaSource } from '@/features/thread/mediaSource'
+import { usePageFrame } from '@/features/thread/pageFrame'
 import { isReplaced } from '@/features/thread/transcriptRows'
 import { loadStep, type WidgetPhase, WidgetSession } from '@/features/thread/widgetBridge'
 import type { WidgetPlace } from '@/features/thread/MessageText'
@@ -33,10 +34,11 @@ export interface WidgetChat {
 
 export const WidgetContext = createContext<WidgetChat | null>(null)
 
-export function themeCSS(): string {
+/** The app's look now, for a page of a Bot's. */
+export function widgetTheme(): WidgetTheme {
   const style = getComputedStyle(document.documentElement)
   const value = (name: string) => style.getPropertyValue(name).trim()
-  return widgetThemeCSS({
+  return {
     dark: document.documentElement.classList.contains('dark'),
     foreground: value('--ink'),
     mutedForeground: value('--secondary-ink'),
@@ -44,8 +46,10 @@ export function themeCSS(): string {
     border: value('--border'),
     card: value('--code-fill'),
     fontSize: window.matchMedia('(max-width: 640px)').matches ? 17 : 15
-  })
+  }
 }
+
+export const themeCSS = () => widgetThemeCSS(widgetTheme())
 
 export function InlineWidget({ directive, place }: { directive: WidgetDirective; place: WidgetPlace | null }) {
   const chat = useContext(WidgetContext)
@@ -122,10 +126,7 @@ export function InlineWidget({ directive, place }: { directive: WidgetDirective;
 
 /** The page running: a frame of its own, sandboxed, that talks back only through the port it's handed. */
 function WidgetFrame({ html, attribute, name, send }: { html: string; attribute?: number; name: string; send: ((prompt: string) => Promise<WidgetAck>) | null }) {
-  const frame = useRef<HTMLIFrameElement>(null)
-  const port = useRef<MessagePort | null>(null)
   const [, setSize] = useState(0)
-  const [generation, setGeneration] = useState(0)
   const appearance = useResolvedAppearance()
   const sendRef = useRef(send)
   sendRef.current = send
@@ -138,61 +139,21 @@ function WidgetFrame({ html, attribute, name, send }: { html: string; attribute?
     },
     attribute
   )
-
-  useEffect(() => {
-    const element = frame.current
-    if (!element) return
-    let loads = 0
-    let pings = 0
-    let unanswered: ReturnType<typeof setTimeout> | undefined
-    const onLoad = () => {
-      loads += 1
-      // The frame loads again when the widget is written in, and when its page leaves for another.
-      // Only a frame still running the widget answers on its port; one that doesn't is made again,
-      // and the page it left for never gets the port.
-      if (loads > 1) {
-        pings += 1
-        clearTimeout(unanswered)
-        unanswered = setTimeout(() => setGeneration((value) => value + 1), widgetPingTimeoutMs)
-        port.current?.postMessage({ type: 'ping', id: pings } satisfies WidgetPageMessage)
-        return
-      }
-      const channel = new MessageChannel()
-      port.current?.close()
-      port.current = channel.port1
-      session.current?.reset()
-      channel.port1.onmessage = (event: MessageEvent<WidgetFrameMessage>) => {
-        if (event.data?.type === 'pong') {
-          if (event.data.id === pings) clearTimeout(unanswered)
-          return
-        }
-        session.current?.receive(event.data, (id, ack) => channel.port1.postMessage({ type: 'ack', id, ack } satisfies WidgetPageMessage))
-      }
-      const init: WidgetInit = { type: 'usualbot:init', html, css: themeCSS(), canSend: send !== null, maxLength: widgetMaxLength }
-      // An opaque origin can't be named, so '*'; only this frame's window gets it.
-      element.contentWindow?.postMessage(init, '*', [channel.port2])
-    }
-    element.addEventListener('load', onLoad)
-    return () => {
-      element.removeEventListener('load', onLoad)
-      clearTimeout(unanswered)
-      port.current?.close()
-      port.current = null
-    }
-    // A new page, or a frame made again, starts over; `send` only says whether it can talk back.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [html, generation])
+  const frame = usePageFrame<WidgetFrameMessage, WidgetPageMessage>(html, {
+    init: () => ({ type: 'usualbot:init', html, css: themeCSS(), canSend: send !== null, maxLength: widgetMaxLength }),
+    begin: () => session.current?.reset(),
+    receive: (message, say) => session.current?.receive(message, (id, ack) => say({ type: 'ack', id, ack }))
+  })
 
   // Swaps the theme in a page already running, so it keeps its state when the app turns dark.
-  useEffect(() => {
-    port.current?.postMessage({ type: 'theme', css: themeCSS() } satisfies WidgetPageMessage)
-  }, [appearance])
+  const { say } = frame
+  useEffect(() => say({ type: 'theme', css: themeCSS() }), [say, appearance])
 
   const live = session.current
   return (
     <iframe
-      key={`${generation}`}
-      ref={frame}
+      key={frame.key}
+      ref={frame.ref}
       title={`Widget ${name}`}
       src={widgetFramePath}
       sandbox={widgetSandbox}

@@ -72,10 +72,24 @@ export type WidgetPageMessage =
 export const widgetPingTimeoutMs = 2_000
 
 /**
- * The bootstrap, as one script. Every global it uses is taken before the widget's HTML is written,
- * so the widget can't swap one to see the port.
+ * What a frame's page can do besides what every one can, as pieces of the bootstrap: a widget's says its size,
+ * an artifact's has its data (`artifactFrame.ts`). They run beside `port`, `say(port, message)`, `next`, `P`,
+ * `define`, `apply` and `listen`.
  */
-const bootstrap = `(function(){
+export interface FrameParts {
+  /** More of what our page says, as `else if` branches on the message `m`. */
+  hears: string
+  /** Before the page is written: what it can call, and what's listened for. Opening the document takes away what was listened for earlier. */
+  offers: string
+  /** Once it's written. */
+  follows: string
+}
+
+/**
+ * The bootstrap, as one script. Every global it uses is taken before the page's HTML is written,
+ * so the page can't swap one to see the port.
+ */
+const bootstrap = (parts: FrameParts) => `(function(){
 "use strict";
 var apply=Reflect.apply,listen=EventTarget.prototype.addEventListener,post=MessagePort.prototype.postMessage,
 RO=window.ResizeObserver,now=Date.now,setT=setTimeout,clearT=clearTimeout,P=Promise,
@@ -93,7 +107,7 @@ var next=1,waiting={},lastTap=0,lastH=0,lastW=0;
 port.onmessage=function(e){var m=apply(dataOf,e,[]);if(!m)return;
 if(m.type==="ack"&&waiting[m.id]){var w=waiting[m.id];delete waiting[m.id];w(m.ack)}
 else if(m.type==="theme"){var s=apply(getId,document,["usual-widget-theme"]);if(s)s.textContent=String(m.css)}
-else if(m.type==="ping")say(port,{type:"pong",id:m.id})};
+else if(m.type==="ping")say(port,{type:"pong",id:m.id})${parts.hears}};
 function send(p){
 if(typeof p!=="string"||!p.trim())return P.resolve({ok:false,error:"invalid"});
 return new P(function(res){var id=next++,done=false,k;
@@ -108,7 +122,7 @@ get length(){return Object.keys(mem).length}};
 define(window,"localStorage",{value:store,configurable:true});define(window,"sessionStorage",{value:store,configurable:true})}catch(e){}
 var html=String(init.html),doctype=/^\\s*<!doctype[^>]*>/i.exec(html),head=doctype?doctype[0]:"<!doctype html>";
 var theme='<meta name="viewport" content="width=device-width,initial-scale=1"><style id="usual-widget-theme">'+String(init.css).replace(/</g,"\\\\3c ")+"</style>";
-apply(open,document,[]);apply(write,document,[head+theme]);apply(write,document,[doctype?html.slice(doctype[0].length):html]);apply(close,document,[]);
+apply(open,document,[]);apply(write,document,[head+theme]);${parts.offers}apply(write,document,[doctype?html.slice(doctype[0].length):html]);apply(close,document,[]);
 // Only a trusted event counts as a tap, which a script can't make; a click counts too, as a screen reader presses with one.
 function seen(e){if(!e.isTrusted)return;var t=now();if(t-lastTap<250)return;lastTap=t;say(port,{type:"tap"})}
 ["pointerdown","keydown","click"].forEach(function(n){apply(listen,window,[n,seen,true])});
@@ -119,7 +133,18 @@ var href=apply(getAttr,a,["href"])||"";if(href.charAt(0)==="#")return;
 // The page stays; a link you tap opens in a new tab, as a link in a message does.
 e.preventDefault();if(e.isTrusted)say(port,{type:"open",url:a.href})},false]);
 try{define(window,"open",{value:function(u){if(u)say(port,{type:"open",url:String(u)});return null},configurable:true})}catch(e){}
-// Height is the body's (the document's own is never less than the frame, so it couldn't shrink); width is the span of the body's children, so a fixed-width widget sits at its own width.
+${parts.follows}}
+})()`
+
+/** A frame's document: nothing but the bootstrap, which waits for the page. */
+export function frameHTML(title: string, parts: FrameParts): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><script>${bootstrap(parts)}</script></head><body></body></html>`
+}
+
+export const widgetFrameHTML = frameHTML('Widget', {
+  hears: '',
+  offers: '',
+  follows: `// Height is the body's (the document's own is never less than the frame, so it couldn't shrink); width is the span of the body's children, so a fixed-width widget sits at its own width.
 function size(){var b=document.body;if(!b)return;var r=apply(rect,b,[]);
 var h=Math.max(b.scrollHeight,r.bottom+scrollY+(parseFloat(style(b).marginBottom)||0));
 var L=Infinity,R=0,k=b.children;for(var i=0;i<k.length;i++){var c=apply(rect,k[i],[]);if(c.width===0&&c.height===0)continue;
@@ -127,11 +152,8 @@ if(c.left<L)L=c.left;if(c.right>R)R=c.right}
 var w=R>L?Math.ceil(R-L):0;h=Math.ceil(h);
 if(Math.abs(h-lastH)>1||Math.abs(w-lastW)>1){lastH=h;lastW=w;say(port,{type:"size",height:h,width:w})}}
 if(typeof RO==="function"){var o=new RO(size);o.observe(document.documentElement);if(document.body)o.observe(document.body)}
-apply(listen,window,["load",size]);size()}
-})()`
-
-/** The frame's document: nothing but the bootstrap, which waits for the page. */
-export const widgetFrameHTML = `<!doctype html><html><head><meta charset="utf-8"><title>Widget</title><script>${bootstrap}</script></head><body></body></html>`
+apply(listen,window,["load",size]);size()`
+})
 
 /** The app's look, under the names Hermes gives widgets (`var(--foreground)` and kin), first in the page so the page's own rules win. */
 export interface WidgetTheme {

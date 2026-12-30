@@ -9,7 +9,7 @@
  * the first paint and go in front of what the chat already shows.
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
-import { atlasChat, dated, diskTurn, forgeChat, heldQueueChat, heldQueueMessages, ledgerEarlier, opsChat, pricingReply, voiceMemoTurn, homeChats } from '@/demo/chatScenes'
+import { artifactTurns, atlasChat, dated, diskTurn, forgeChat, heldQueueChat, heldQueueMessages, ledgerEarlier, opsChat, pricingReply, voiceMemoTurn, homeChats } from '@/demo/chatScenes'
 import { richRepliesTurn, tappableTextTurn } from '@/demo/richReplies'
 import { demoDocuments, demoMedia } from '@/demo/media'
 import { picturesTurn } from '@/demo/pictures'
@@ -122,7 +122,7 @@ function showWork(model: GatewayModel, context: DemoContext) {
   // Before it, a reply with a diagram, maths, JSON and links (richReplies.ts).
   showChat(
     thread('atlas'),
-    [...dated(richRepliesTurn, ago(1440 + 60), ago(1440 + 52)), ...dated(atlasChat.slice(0, 5), ago(1440 + 20), ago(1440 + 14)), ...dated(atlasChat.slice(5), ago(16), ago(14))]
+    [...dated(richRepliesTurn, ago(1440 + 60), ago(1440 + 52)), ...dated(atlasChat.slice(0, 5), ago(1440 + 20), ago(1440 + 14)), ...dated(atlasChat.slice(5), ago(16), ago(14)), ...dated(artifactTurns, ago(13), ago(9))]
   )
   thread('atlas').sideQuestions = [
     {
@@ -350,7 +350,7 @@ function showLaunchRoom(model: GatewayModel, context: DemoContext) {
     event(
       'message.member',
       member('scribe'),
-      `The post is ready for a final read. I kept it under 600 words and led with the search demo.\nMEDIA:${demoDocuments.launchPostPath}`,
+      `The post is ready for a final read. I kept it under 600 words and led with the search demo.\nMEDIA:${demoDocuments.launchPostPath}\nHere’s who to send it to. Tick them off as you go.\n::artifact{id="press-list"}`,
       31,
       undefined,
       answering('demo-post')

@@ -5,13 +5,14 @@
  * snoozing, on the row's menu too, hides it for a while.
  */
 import { Bell, BellOff, ChevronsUpDown } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { announce } from '@/components/announce'
 import type { MenuEntry } from '@/components/menu'
 import { separator } from '@/components/menu'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useMinutes } from '@/components/useMinutes'
 import { ProfileNote, ProfileSection } from '@/features/profile/ProfileParts'
 import { SettingsSection } from '@/features/settings/parts'
 import { describeError } from '@/gateway/errors'
@@ -72,15 +73,6 @@ export function MutedMark({ gateway, contact, className }: { gateway: GatewayMod
   const rules = useModel(alertsOf(gateway))
   if (!rules.isQuiet(contact.id)) return null
   return <BellOff aria-hidden="true" className={className ?? 'size-3 shrink-0 text-secondary-ink/75'} />
-}
-
-/** `now` once a minute, so a mute's time left keeps up. */
-function useMinutes() {
-  const [, tick] = useState(0)
-  useEffect(() => {
-    const timer = setInterval(() => tick((value) => value + 1), 60_000)
-    return () => clearInterval(timer)
-  }, [])
 }
 
 /** The section in a Bot's profile and a room's details: the level, the mute and what's left of it, and whether it reaches every device. */

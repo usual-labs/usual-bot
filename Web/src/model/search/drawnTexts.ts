@@ -6,7 +6,7 @@
 import { splitAttachments } from '@/model/chat/attachment'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { isVoiceNote, splitVoiceNote } from '@/model/chat/voiceNote'
-import { parseWidgetDirective } from '@/model/chat/widgetDirective'
+import { drawnLineWords } from '@/model/chat/drawnLine'
 
 /** What a message draws; none for what Find skips: tool steps, command output and Hermes's notes. */
 export function drawnTexts(item: TranscriptItem): string[] {
@@ -85,7 +85,7 @@ export function drawnReply(markdown: string): string[] {
       continue
     }
     if (inMath) continue
-    if (line === '' || /^(?:-{3,}|\*{3,}|_{3,}|={3,})$/.test(line) || line.startsWith('MEDIA:') || line.startsWith('[[audio_as') || line === '[[as_document]]' || parseWidgetDirective(line) !== null) {
+    if (line === '' || /^(?:-{3,}|\*{3,}|_{3,}|={3,})$/.test(line) || line.startsWith('MEDIA:') || line.startsWith('[[audio_as') || line === '[[as_document]]' || drawnLineWords(line) !== null) {
       close()
       continue
     }

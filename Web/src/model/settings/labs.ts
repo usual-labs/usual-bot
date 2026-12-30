@@ -43,6 +43,8 @@ export const labsWords = {
   liveScreen: 'Bot’s screen in its chat',
   liveScreenNote: 'Uses more data.',
   xPosts: 'Posts from X',
+  artifactWakes: 'Wake a Bot after you change its artifact',
+  artifactWakesNote: 'Adds a switch to each artifact’s menu. With it on, the Bot hears about your changes five minutes after the last one, and each time costs a turn.',
   /** `device`: "Mac" or "iPhone". */
   xPostsNote: (device: string) => `X sees this ${device}’s address.`,
   shadeReplies: 'Shade long replies',
@@ -57,6 +59,7 @@ const bubblesKey = 'labs.replyBubbles'
 const clearBoxKey = 'labs.clearBox'
 const calendarKey = 'labs.routineCalendar'
 const screenKey = 'labs.liveScreen'
+const wakesKey = 'labs.artifactWakes'
 const shadesKey = 'labs.shades'
 const servicesKey = 'labs.shades.service'
 const countKey = 'labs.shades.count'
@@ -66,7 +69,7 @@ export class Labs extends Observable {
   constructor() {
     super()
     // A chat in a window of its own follows too.
-    for (const key of [placeKey, bubblesKey, clearBoxKey, calendarKey, screenKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
+    for (const key of [placeKey, bubblesKey, clearBoxKey, calendarKey, screenKey, wakesKey, shadesKey, servicesKey, countKey, fadeKey]) local.onChange(key, () => this.changed())
   }
 
   get statusPlace(): StatusPlace {
@@ -126,6 +129,17 @@ export class Labs extends Observable {
   setLiveScreen(on: boolean) {
     if (this.liveScreen === on) return
     local.set(screenKey, on ? 'on' : null)
+    this.changed()
+  }
+
+  /** Each artifact's menu offers to tell its Bot about your changes. Which ones do is kept on the gateway. */
+  get artifactWakes(): boolean {
+    return local.get(wakesKey) === 'on'
+  }
+
+  setArtifactWakes(on: boolean) {
+    if (this.artifactWakes === on) return
+    local.set(wakesKey, on ? 'on' : null)
     this.changed()
   }
 

@@ -21,7 +21,8 @@ import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { computerDoneText } from '@/model/chat/threadComputer'
 import { type BotMachine, guideURL } from '@/model/screen/setUpAsk'
 
-type Step = [pause: number, type: string, payload: Record<string, unknown>]
+/** A pause in seconds, then an event as the gateway would send it. */
+export type DemoStep = [pause: number, type: string, payload: Record<string, unknown>]
 
 function todos(read: string, check: string) {
   return {
@@ -36,7 +37,7 @@ function todos(read: string, check: string) {
 const helper = { subagent_id: 'demo-helper', goal: 'Look through the logs' }
 
 /** A turn from a pretend gateway: thinking, three tool calls (one fails, as a command that exits non-zero does), then a reply as it streams. */
-const replyScript: Step[] = [
+const replyScript: DemoStep[] = [
   [0.3, 'thinking.delta', { text: '(¬‿¬) pondering...' }],
   [0.5, 'todo.updated', todos('in_progress', 'pending')],
   [1.0, 'tool.start', { tool_id: 'demo-1', name: 'read_file', context: 'notes.md' }],
@@ -67,12 +68,12 @@ const replyScript: Step[] = [
     'and nothing else needs your attention.\n\n',
     '- The tests pass on a second run.\n',
     '- The logs are quiet.'
-  ].map((text, index): Step => [index === 0 ? 1.2 : 0.35, 'message.delta', { text }]),
+  ].map((text, index): DemoStep => [index === 0 ? 1.2 : 0.35, 'message.delta', { text }]),
   [0.3, 'message.complete', {}]
 ]
 
 /** The Bot rewrites the widget's page, with no words in the chat. */
-const widgetScript: Step[] = [
+const widgetScript: DemoStep[] = [
   [0.4, 'tool.start', { tool_id: 'widget-1', name: 'terminal', context: 'find /var/log -mtime +14' }],
   [1.0, 'tool.complete', { tool_id: 'widget-1' }],
   [0.2, 'tool.start', { tool_id: 'widget-2', name: 'write_file', context: 'work/disk.html' }],
@@ -98,16 +99,16 @@ const setUpWords: Record<BotMachine, string[]> = {
   ]
 }
 
-const setUpScript = (machine: BotMachine): Step[] => [
+const setUpScript = (machine: BotMachine): DemoStep[] => [
   [0.3, 'thinking.delta', { text: '(¬‿¬) reading...' }],
   [0.5, 'tool.start', { tool_id: 'demo-guide', name: 'web_extract', context: guideURL(machine) }],
   [1.0, 'tool.complete', { tool_id: 'demo-guide' }],
-  ...setUpWords[machine].map((text): Step => [0.4, 'message.delta', { text }]),
+  ...setUpWords[machine].map((text): DemoStep => [0.4, 'message.delta', { text }]),
   [0.3, 'message.complete', {}]
 ]
 
 /** After you did the step on its computer: it carries on there, long enough to see its screen in the chat. */
-const carryOnScript: Step[] = [
+const carryOnScript: DemoStep[] = [
   [0.6, 'tool.start', { tool_id: 'demo-look', name: 'computer_use', context: 'take a screenshot' }],
   [2.5, 'tool.complete', { tool_id: 'demo-look' }],
   [0.3, 'tool.start', { tool_id: 'demo-order', name: 'computer_use', context: 'click “Place order”' }],
@@ -134,13 +135,13 @@ export class ThreadDemo {
   }
 
   /** Plays `script` as the gateway would send it, a pause before each event. */
-  playDemoScript(this: ChatThread, script: Step[], before?: (type: string) => void) {
+  playDemoScript(this: ChatThread, script: DemoStep[], before?: (type: string, payload: Record<string, unknown>) => void) {
     let delay = 0
     for (const [pause, type, payload] of script) {
       delay += pause * 1000
       const timer = setTimeout(() => {
         this.demoTimers.delete(timer)
-        before?.(type)
+        before?.(type, payload)
         this.apply(this.demoEvent(type, payload))
       }, delay)
       this.demoTimers.add(timer)
@@ -156,6 +157,7 @@ export class ThreadDemo {
     const asked = this.state.items.findLast((item) => item.content.kind === 'user')?.content
     const machine = asked?.kind === 'user' ? (['computer', 'browser'] as const).find((one) => asked.text.includes(guideURL(one))) : undefined
     if (asked?.kind === 'user' && asked.text === computerDoneText) return this.playDemoScript(carryOnScript)
+    if (asked?.kind === 'user' && this.demoAnswers?.(asked.text)) return
     this.playDemoScript(machine ? setUpScript(machine) : replyScript)
   }
 

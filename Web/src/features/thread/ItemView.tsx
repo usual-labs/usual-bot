@@ -2,6 +2,7 @@
 import { ChevronRight, Clock, GitBranch, MessageSquare, MessagesSquare, Phone } from 'lucide-react'
 import { memo, type ReactNode, useContext, useMemo, useState } from 'react'
 import { AgentAvatar } from '@/components/avatar/AgentAvatar'
+import { ArtifactCards, CardsBelow, NamedCards } from '@/features/artifacts/ArtifactCard'
 import { messageParts } from '@/features/composer/quotes'
 import { memberColorClass, memberColorStyle, type MemberColor } from '@/features/rooms/memberColor'
 import { fileKind } from '@/features/files/fileKind'
@@ -24,13 +25,14 @@ import { Notice } from '@/features/thread/Notice'
 import { useChatPicture } from '@/features/thread/chatPicture'
 import { fileName, MediaContext, openMedia, useMediaSource } from '@/features/thread/mediaSource'
 import { useChatFinder } from '@/features/thread/chatFinder'
+import { isOnlyCards } from '@/features/thread/markdownBlocks'
 import { isOnlyPictures, MessageBody, PlainText } from '@/features/thread/MessageText'
 import { MessageRow } from '@/features/thread/MessageRow'
 import { BotAnswerLine, BotAskLine, BotMessageLine, ResultLine } from '@/features/thread/ReportLines'
 import { InBubbles } from '@/features/thread/replyBubbles'
 import { XPostCards } from '@/features/thread/XPostCard'
 import { AskedContext } from '@/features/thread/shadeMarks'
-import { isToolActivity } from '@/features/thread/transcriptRows'
+import { isToolActivity, type ShownCard } from '@/features/thread/transcriptRows'
 import { WaitingAsksContext } from '@/features/thread/transcriptContext'
 
 /** Rooms only: who wrote a member's reply. */
@@ -57,6 +59,8 @@ export interface ItemViewProps {
   author?: MemberAuthor | null
   /** Rooms only: the files that came with the message. */
   files?: ReactNode
+  /** The artifacts its turn made, for their cards under it (`cardsByRow`). */
+  cards?: readonly ShownCard[]
 }
 
 /**
@@ -89,11 +93,12 @@ export const ItemView = memo(function ItemView(props: ItemViewProps) {
   return (
     <div className={cn('flex w-full min-w-0 flex-col', !isPhone && !props.joinsAbove && 'pt-3')}>
       <ItemContent {...props} />
+      {props.cards && props.item.content.kind !== 'assistant' && <CardsBelow cards={props.cards} date={props.item.date} />}
     </div>
   )
 })
 
-function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, writing = false, author = null, files }: ItemViewProps) {
+function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = false, spokenTexts, writing = false, author = null, files, cards }: ItemViewProps) {
   const content = item.content
   const readingKey = `${scope}:${item.id}`
   switch (content.kind) {
@@ -109,10 +114,14 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
           <MessageRow item={item} text={content.text} author={agentName} isMine={false} readsAloud readingKey={readingKey}>
             {/* Each at its own width, and never wider than the row. */}
             <div className="flex w-full min-w-0 flex-col items-start gap-2">
-              <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow} bare={isOnlyPictures(content.text)} found>
-                <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} detects={!writing} said={item.date} />
-              </AgentBubble>
+              {!isOnlyCards(content.text) && (
+                <AgentBubble joinsAbove={joinsAbove} joinsBelow={joinsBelow} bare={isOnlyPictures(content.text)} found>
+                  <MessageBody text={content.text} place={{ item: item.id, author: null }} spokenTexts={spokenTexts} detects={!writing} said={item.date} />
+                </AgentBubble>
+              )}
               <XPostCards text={content.text} />
+              <NamedCards text={content.text} date={item.date} />
+              {cards && <ArtifactCards cards={cards} date={item.date} />}
             </div>
           </MessageRow>
         </div>
@@ -128,10 +137,13 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
                 {name}
               </span>
               <MemberMedia profile={author?.contact ? profileOf(author.contact) : null}>
-                <AgentBubble bare={isOnlyPictures(content.text)} found>
-                  <MessageBody text={content.text} place={{ item: item.id, author: content.id }} detects={!writing} said={item.date} />
-                </AgentBubble>
+                {!isOnlyCards(content.text) && (
+                  <AgentBubble bare={isOnlyPictures(content.text)} found>
+                    <MessageBody text={content.text} place={{ item: item.id, author: content.id }} detects={!writing} said={item.date} />
+                  </AgentBubble>
+                )}
                 <XPostCards text={content.text} />
+                <NamedCards text={content.text} date={item.date} author={content.id} />
               </MemberMedia>
             </div>
           </div>
@@ -173,11 +185,12 @@ function ItemContent({ item, scope, agentName, joinsAbove = false, joinsBelow = 
             <AgentBubble>
               <MessageBody text={content.result} place={{ item: item.id, author: null }} />
             </AgentBubble>
+            <NamedCards text={content.result} date={item.date} />
           </div>
         </MessageRow>
       )
     default:
-      // What a Bot did on the way to a reply (`isToolActivity`).
+      // What a Bot did on the way to a reply (`isToolActivity`), and an artifact, whose card is with the message before it.
       return null
   }
 }

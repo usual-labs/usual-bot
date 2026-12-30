@@ -26,7 +26,7 @@ export function isWidgetPage(directive: WidgetDirective): boolean {
 export function parseWidgetDirective(line: string): WidgetDirective | null {
   const trimmed = line.trim()
   if (!trimmed.startsWith(widgetOpening) || !trimmed.endsWith('}')) return null
-  const values = attributes(trimmed.slice(widgetOpening.length, -1))
+  const values = directiveAttributes(trimmed.slice(widgetOpening.length, -1))
   const file = values.file
   if (!file) return null
   const height = values.height === undefined ? undefined : Number.parseInt(values.height, 10)
@@ -37,7 +37,7 @@ export function parseWidgetDirective(line: string): WidgetDirective | null {
  * `key="value"`, `key='value'` or `key=value`, separated by spaces, as remark-directive reads them.
  * `#id` and `.class` shorthands mean nothing here and are skipped.
  */
-function attributes(text: string): Record<string, string> {
+export function directiveAttributes(text: string): Record<string, string> {
   const result: Record<string, string> = {}
   let rest = text
   for (;;) {

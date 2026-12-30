@@ -5,11 +5,13 @@
  */
 import type { GatewayEvent } from '@vendor/hermes/gateway-events'
 import { at, bool, field, int, nonBlank, num, str, unwrappingObjectString } from '@/gateway/json'
+import { shownArtifacts } from '@/model/artifacts/artifactDirective'
 import { type AnsweredApproval, withAnswered } from '@/model/chat/answeredApproval'
-import { parseBotAsk, readBotAskResult, botAskToolName } from '@/model/chat/botTalk'
+import { parseBotAsk, readBotAskResult, botAskToolName, startsTurn } from '@/model/chat/botTalk'
 import { readCommand } from '@/model/chat/botCommand'
 import { gatewayTurnContent, hiddenKind } from '@/model/chat/gatewayTurn'
 import { isFallback, LiveActivity } from '@/model/chat/liveActivity'
+import { type MadeArtifact, makeArtifactTool } from '@/model/chat/madeArtifacts'
 import { joinPluginUpdates, noticeWords } from '@/model/chat/noticeWords'
 import { withLiveReaction, withRowReaction, withStoredRows } from '@/model/chat/liveReaction'
 import { pluginCardFromEvent } from '@/model/chat/pluginCard'
@@ -123,6 +125,7 @@ export class ThreadState {
       }
       switch (message.role) {
         case 'user': {
+          state.keepArtifacts()
           const text = nonBlank(message.text)
           if (message.displayKind === hiddenKind && text !== undefined) state.noteHidden(text)
           const content = text === undefined ? null : gatewayTurnContent(text, message.displayKind, message.displayText)
@@ -132,7 +135,10 @@ export class ThreadState {
         case 'assistant': {
           const text = nonBlank(message.text)
           if (text !== undefined) state.append({ kind: 'assistant', text }, message.rowId ?? null, message.reactions, historyDate(message))
-          if (message.interrupted) state.append({ kind: 'notice', text: stoppedNotice }, null, [], historyDate(message))
+          if (message.interrupted) {
+            state.keepArtifacts()
+            state.append({ kind: 'notice', text: stoppedNotice }, null, [], historyDate(message))
+          }
           break
         }
         case 'tool': {
@@ -141,10 +147,13 @@ export class ThreadState {
           readCommand(step, message.args)
           // History keeps no tool's result, so a message's receipt isn't known.
           state.addStep(step, message.args, 'done', historyDate(message))
+          if (step.name === makeArtifactTool) state.live.artifacts.read(message.args)
           break
         }
       }
     }
+    // The running turn's stay with what's live, under the words still to come.
+    if (!running) state.keepArtifacts()
     for (const next of pending) state.append({ kind: 'background', task: next.task, result: next.result }, null, [], next.date)
     state.isRunning = running
     state.turnStart = state.items.length
@@ -153,6 +162,7 @@ export class ThreadState {
       const user = nonBlank(inflight.user)
       const prompt = user === undefined ? null : gatewayTurnContent(user, inflight.displayKind, inflight.displayText)
       if (prompt && !sameContent(state.items[state.items.length - 1]?.content, prompt)) {
+        state.keepArtifacts()
         state.append(prompt)
         state.turnStart = state.items.length
       }
@@ -337,6 +347,7 @@ export class ThreadState {
 
   endTurnLocally() {
     this.sealDraft()
+    this.keepArtifacts()
     this.keepProgress()
     this.finishSteps('failed')
     this.isRunning = false
@@ -379,6 +390,7 @@ export class ThreadState {
       case 'tool.start': {
         this.sealDraft()
         this.addStep(startedStep(payload, `tool-${this.nextId}`), field(payload, 'args'))
+        this.applyLive(event)
         break
       }
       case 'tool.progress':
@@ -386,6 +398,7 @@ export class ThreadState {
         break
       case 'tool.complete':
         this.completeStep(payload)
+        this.applyLive(event)
         break
       case 'message.complete': {
         const began = this.turnStart
@@ -498,6 +511,7 @@ export class ThreadState {
       const error = nonBlank(str(field(payload, 'error')))
       const said = (partial ? error : (text ?? error)) ?? replyFailed
       const words = noticeWords({ text: said })
+      this.keepArtifacts()
       // The failure card stands in for it, then the notice is all that's left: a long error goes behind it.
       this.append(words.more ? { kind: 'notice', text: replyFailed, detail: said } : { kind: 'notice', text: said })
       this.failure = failureFromComplete(payload, this.nextId - 1)
@@ -510,6 +524,7 @@ export class ThreadState {
       // may also arrive only here, with earlier lines already sealed.
       this.append({ kind: 'assistant', text })
     }
+    this.keepArtifacts()
     this.keepProgress()
     if (status === 'interrupted') {
       // Carry On only once it said something, and not when whoever stopped it goes on with it themselves (`paused`).
@@ -549,6 +564,28 @@ export class ThreadState {
 
   private get turnHasReply(): boolean {
     return this.turnItems.some((item) => item.content.kind === 'assistant')
+  }
+
+  /** What the running turn has made or changed, for cards under what it's saying: not those its words show already. */
+  get madeArtifacts(): readonly MadeArtifact[] {
+    const { list } = this.live.artifacts
+    if (list.length === 0) return list
+    const shown = this.artifactsInWords
+    return shown.size === 0 ? list : list.filter((made) => !shown.has(made.id))
+  }
+
+  /** The cards the newest turn's own words show, those still arriving included. */
+  private get artifactsInWords(): ReadonlySet<string> {
+    const said = this.items.slice(this.items.findLastIndex(startsTurn) + 1)
+    return new Set([...said.flatMap(({ content }) => (content.kind === 'assistant' ? shownArtifacts(content.text) : [])), ...shownArtifacts(this.streamed)])
+  }
+
+  /** The cards of what the turn made, under its last words and as old as they are. */
+  private keepArtifacts() {
+    if (this.live.artifacts.list.length === 0) return
+    const cards = this.live.artifacts.take(this.artifactsInWords)
+    const date = this.items[this.items.length - 1]?.date ?? null
+    for (const card of cards) this.append(card, null, [], date)
   }
 
   /** The turn's to-do list and the helpers that finished, kept in the transcript. Helpers still running stay live. */

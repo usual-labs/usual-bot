@@ -237,6 +237,7 @@ export class ChatThread extends Observable {
   /** @internal Catching up left the chat wrong once: the next open loads it in full. */ forcesFullOpen = false
   /** @internal The demo: a sent message gets a scripted reply. */ playsDemoReplies = false
   /** @internal The demo: a widget's prompt was answered. */ demoWidgetAnswered: ((prompt: string) => void) | null = null
+  /** @internal The demo: plays an answer of its own to what you sent; `false` leaves it to the usual one. */ demoAnswers: ((asked: string) => boolean) | null = null
   /** @internal The demo: messages from before the ones a chat holds. */ demoEarlier: HistoryMessage[] | null = null
   /** @internal The demo's sidebar states, before or beside a transcript. */ demoFlags: DemoThreadState | null = null
   /** @internal */ demoTimers = new Set<ReturnType<typeof setTimeout>>()

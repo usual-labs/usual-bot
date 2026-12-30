@@ -28,7 +28,7 @@ export function keepLiveDetails(loaded: ThreadState, earlier: ThreadState) {
   earlier.items.forEach((item, index) => {
     if (!isStopped(item)) return
     const anchor = anchorBefore(earlier.items, index)
-    const itemId = anchor === null ? null : find(loaded.items, anchor)
+    const itemId = anchor === null ? null : underItsCards(loaded.items, find(loaded.items, anchor))
     if (itemId === null || stoppedAfter(loaded.items, itemId)) return
     loaded.insertNotice(stoppedNotice, itemId)
   })
@@ -71,10 +71,21 @@ function kept(step: ToolStep, live: ToolStep): ToolStep {
   return next
 }
 
-/** The item before `index`, past the turn's kept to-do list, that history has too. */
+/** What a turn leaves after its last words that history has no row for. */
+const afterWords: ReadonlySet<TranscriptItem['content']['kind']> = new Set(['progress', 'voiceCall', 'artifact'])
+
+/** The last of the artifact cards that follow the item: a Stopped line goes under them. */
+function underItsCards(items: readonly TranscriptItem[], itemId: number | null): number | null {
+  if (itemId === null) return null
+  let at = items.findIndex((item) => item.id === itemId)
+  while (items[at + 1]?.content.kind === 'artifact') at += 1
+  return items[at].id
+}
+
+/** The item before `index`, past what the turn left after its words, that history has too. */
 function anchorBefore(items: readonly TranscriptItem[], index: number): Anchor | null {
   let at = index - 1
-  while (at >= 0 && (items[at].content.kind === 'progress' || items[at].content.kind === 'voiceCall')) at -= 1
+  while (at >= 0 && afterWords.has(items[at].content.kind)) at -= 1
   return at < 0 ? null : anchorOf(items[at])
 }
 

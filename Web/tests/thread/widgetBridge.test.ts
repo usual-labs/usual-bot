@@ -3,7 +3,8 @@ import { widgetFrameHTML, widgetFramePolicy, widgetThemeCSS } from '@shared/widg
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import type { WidgetAck } from '@/model/chat/widgetIntent'
 import { isReplaced, widgetSuccession } from '@/features/thread/transcriptRows'
-import { firstHeight, loadStep, openableURL, type WidgetHost, WidgetSession, type WidgetPhase } from '@/features/thread/widgetBridge'
+import { openableURL } from '@/model/chat/pageLink'
+import { firstHeight, loadStep, type WidgetHost, WidgetSession, type WidgetPhase } from '@/features/thread/widgetBridge'
 
 describe('the frame’s size', () => {
   it('starts at the height attribute, within limits', () => {
@@ -125,7 +126,7 @@ describe('messages from the page', () => {
     const { got, reply } = answers()
     widget.receive({ type: 'tap' }, reply)
     widget.receive({ type: 'send', id: 7, body: 'Hi' }, reply)
-    expect(got).toEqual([[7, { ok: false, error: 'undelivered', reason: 'room', message: 'This widget can’t send messages here.' }]])
+    expect(got).toEqual([[7, { ok: false, error: 'undelivered', reason: 'room', message: 'This page can’t send messages here.' }]])
   })
 
   it('says a prompt didn’t go when the chat couldn’t take it', async () => {
