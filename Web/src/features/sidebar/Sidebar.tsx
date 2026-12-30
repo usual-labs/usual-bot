@@ -94,7 +94,7 @@ export function Sidebar({
         )}
       </ListScroller>
 
-      <footer className={cn('relative z-10 flex shrink-0 flex-col gap-2 pt-2 pb-[9px]', isRail ? 'items-center' : 'px-2.5')}>
+      <footer className={cn('relative z-10 flex shrink-0 flex-col gap-2 pt-2 pb-(--window-foot)', isRail ? 'items-center' : 'px-2.5')}>
         {isRail && size.canLeaveRail && <IconButton size={32} label="Expand Sidebar" tip={withShortcut('Expand Sidebar', 'toggleSidebar')} icon={PanelLeft} onClick={shell.toggleSidebar} />}
         <GatewayCards gateway={gateway} isRail={isRail} />
         <MacUpdateCard isRail={isRail} />

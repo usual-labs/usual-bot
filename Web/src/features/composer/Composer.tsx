@@ -60,13 +60,14 @@ export function Composer({ gatewayId, contactId }: { gatewayId: string; contactI
 
 /**
  * The column the box sits in: as wide as the conversation's, with the box's own margins. In a wide
- * window 16 px from the bottom edge (PR #178), and the room above as `composerFrameRoom` says.
+ * window as far from the bottom edge as the sidebar's buttons (`--window-foot`), and the room above as
+ * `composerFrameRoom` says.
  */
 export function ComposerFrame({ children }: { children: React.ReactNode }) {
   const { isPhone } = useShell()
   return (
     // What shows of the chat in the frame's own room is the chat's to click.
-    <div className={cn('pointer-events-none relative w-full shrink-0', isPhone ? 'px-3 pb-[max(8px,env(safe-area-inset-bottom))]' : 'px-5 pb-4', composerFrameRoom(isPhone))}>
+    <div className={cn('pointer-events-none relative w-full shrink-0', isPhone ? 'px-3 pb-[max(8px,env(safe-area-inset-bottom))]' : 'px-5 pb-(--window-foot)', composerFrameRoom(isPhone))}>
       <ComposerFloor />
       <div className="pointer-events-auto relative mx-auto flex w-full max-w-[var(--column-max)] flex-col gap-1.5">{children}</div>
     </div>
