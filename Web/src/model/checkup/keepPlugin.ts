@@ -1,7 +1,7 @@
 /**
  * Keeps a gateway's Usual Bot plugin at the one this app was made with, by itself: an older one is
  * replaced and Hermes restarted, once nothing is running there. Decisions in decisions.md › One
- * number for every app.
+ * number for every app. It takes its time, unless someone tapped Update and is waiting for it (`hurry`).
  *
  * Only where someone said yes: an install or update from an app that says it does this pins the
  * plugin to its commit, and Hermes lists the pin (`PluginHealth.pinned`), so every device knows
@@ -33,6 +33,8 @@ export interface KeepTimes {
 }
 
 const usualTimes = (): KeepTimes => ({ lookMs: 30_000, looks: 3 + Math.floor(Math.random() * 5), doneMs: 6_000 })
+/** While someone waits for it on the update screen: two looks still, so a reply between two others isn't cut off. Tests make it short. */
+export const whileYouWait = { lookMs: 1_500, looks: 2 }
 /** After a try that failed, the next one: the Update button stays there meanwhile. */
 const againAfterMs = 24 * 3_600_000
 /** Hermes that can't say what it runs isn't asked for long. */
@@ -40,8 +42,18 @@ const asksWithoutAnswer = 3
 
 const triedKey = (gatewayId: string) => `pluginTried.${gatewayId}`
 
+/** Whether the app may replace this gateway's plugin by itself: someone said yes, and Hermes can restart. */
+export function mayKeep(checkup: GatewayCheckup): boolean {
+  const health = checkup.pluginHealth
+  return checkup.canRestart && health?.mainEnabled === true && health.pinned !== null
+}
+
+const keepers = new WeakMap<GatewayModel, PluginKeeper>()
+export const keeperOf = (model: GatewayModel): PluginKeeper | null => keepers.get(model) ?? null
+
 export class PluginKeeper {
-  private readonly times: KeepTimes
+  private readonly usual: KeepTimes
+  private isHurried = false
   private readonly stops: Array<() => void> = []
   private checkup: GatewayCheckup | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -58,10 +70,36 @@ export class PluginKeeper {
     private readonly ref: string | null = UsualPlugin.ref,
     times: Partial<KeepTimes> = {}
   ) {
-    this.times = { ...usualTimes(), ...times }
+    this.usual = { ...usualTimes(), ...times }
+    keepers.set(model, this)
     if (model.isDemo || !ref) return
     this.stops.push(model.plugin.subscribe(() => this.consider()), model.subscribe(() => this.consider()))
     this.consider()
+  }
+
+  /** Someone is waiting on the update screen: it starts within seconds of nothing running, also after a try that failed. */
+  hurry() {
+    local.set(triedKey(this.model.id), null)
+    this.owesRestart ||= this.model.plugin.restartOwed
+    this.unanswered = 0
+    this.setHurried(true)
+  }
+
+  /** They went on to their chats, where they may be about to write. */
+  relax() {
+    this.setHurried(false)
+  }
+
+  private setHurried(isHurried: boolean) {
+    if (this.isHurried !== isHurried) this.quiet = 0
+    this.isHurried = isHurried
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+    this.consider()
+  }
+
+  private get times(): KeepTimes {
+    return this.isHurried ? { ...this.usual, ...whileYouWait, lookMs: Math.min(this.usual.lookMs, whileYouWait.lookMs) } : this.usual
   }
 
   stop() {
@@ -83,8 +121,7 @@ export class PluginKeeper {
       this.checkup = gatewayCheckup(model)
       this.stops.push(this.checkup.subscribe(() => this.consider()))
     }
-    const health = this.checkup.pluginHealth
-    return this.checkup.canRestart && health?.mainEnabled === true && health.pinned !== null
+    return mayKeep(this.checkup)
   }
 
   private get triedLately(): boolean {
@@ -117,8 +154,9 @@ export class PluginKeeper {
     try {
       const running = await checkup.runningWork()
       this.unanswered = running === null ? this.unanswered + 1 : 0
-      if (running !== null && !this.owesRestart) this.model.plugin.keep({ kind: 'waiting' })
-      this.quiet = running === 0 && !isHeldHere(checkup) ? this.quiet + 1 : 0
+      const isQuiet = running === 0 && !isHeldHere(checkup)
+      if (running !== null && (!this.owesRestart || this.isHurried)) this.model.plugin.keep({ kind: 'waiting', isBusy: !isQuiet })
+      this.quiet = isQuiet ? this.quiet + 1 : 0
       if (this.quiet >= this.times.looks && this.wants) await this.update(checkup)
     } finally {
       this.isBusy = false

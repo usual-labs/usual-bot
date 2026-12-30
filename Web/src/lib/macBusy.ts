@@ -6,9 +6,11 @@ import { desktopMac } from '@/lib/desktop'
 
 const holders = new Set<object>()
 
+export const isMacBusy = () => holders.size > 0
+
 export function setMacBusy(holder: object, busy: boolean) {
-  const was = holders.size > 0
+  const was = isMacBusy()
   if (busy) holders.add(holder)
   else holders.delete(holder)
-  if (was !== holders.size > 0) desktopMac?.setBusy?.(holders.size > 0)
+  if (was !== isMacBusy()) desktopMac?.setBusy?.(isMacBusy())
 }

@@ -1796,9 +1796,10 @@ this Mac; otherwise it can't check that the iPhone reaches it.
 ### Updates
 
 **On the Mac**, Usual Bot comes from [our download page](https://l.usual.dev/mac?utm_source=user-guide) and updates itself. It looks
-for a new version soon after it opens and every hour, and downloads it in the background. A card at
-the foot of the sidebar then says it's ready: **Restart** installs it now, and after **Later** it goes
-in when you quit. **Check for Updates** in the Usual Bot menu looks right away, and the sidebar shows the download.
+for a new version soon after it opens and every hour, and downloads it in the background. Once you've left the window
+alone for half a minute, with no call or dictation on, **Update Usual Bot** fills it: **Update** installs the version now, and
+after **Not Now** it waits at the foot of the sidebar and goes in when you quit. **Check for Updates** in the Usual Bot
+menu looks right away, and the sidebar shows the download.
 Opened from its disk image, it can't update, so it offers to move itself to your Applications folder.
 
 **On iPhone**, Usual Bot comes from TestFlight and gets most new versions by itself: it looks when you
@@ -1817,7 +1818,9 @@ that needs a new install comes only once it's out for everyone. Turned off, you 
 out for everyone.
 
 The [Usual Bot plugin](#the-usual-bot-plugin) on your gateway is updated by Usual Bot too, once no Bot
-is working.
+is working. If you tapped **Update** and the new version brings a newer plugin, that starts within seconds of
+Usual Bot opening again, and the screen says what's happening: your gateway updates, Hermes restarts, and it's back.
+**Go to Chats** leaves it to finish by itself.
 
 ## Reporting a problem
 

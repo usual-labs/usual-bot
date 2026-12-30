@@ -97,7 +97,7 @@ export function UpdatesSection() {
       {choices?.betas !== undefined && <SettingsToggle label={betaWords.label} note={betaWords.detail} checked={choices.betas && !isOff} disabled={isOff} onChange={(betas) => choose({ betas })} />}
       {update.ready && (
         <SettingsActions>
-          <Button type="button" size="sm" variant="outline" onClick={update.restart}>
+          <Button type="button" size="sm" variant="outline" onClick={() => (update.ready?.isBack ? update.restart() : update.use(app))}>
             Restart to Update
           </Button>
         </SettingsActions>
