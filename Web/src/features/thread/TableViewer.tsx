@@ -1,7 +1,8 @@
 /**
- * A reply's table opened to read, over the page: a sheet on a dark scrim with Close at the top right, and
- * Zoom Out, Zoom In and Copy in a pill at the bottom. Its column names stay put while the rows scroll. The
- * keys scroll it, as they do any focused page.
+ * A reply's table opened to read, over the page: a sheet as large as the table, up to the window. Close is at
+ * the window's top right and Zoom Out, Zoom In and Copy at its bottom, not on the sheet: they stay under the
+ * pointer as a zoom changes its size, and cover no row. Its column names stay put while the rows scroll. The keys
+ * scroll it, as they do any focused page.
  */
 import { Check, Copy, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -55,7 +56,7 @@ export function TableViewer({ table, close }: { table: ShownTable; close: () => 
           const { at, x, y, beside } = press.current
           if (clickCloses({ beside: beside && event.target === event.currentTarget, zoomed: false, moved: { x: event.clientX - x, y: event.clientY - y }, pressedAt: at, quietSince: quietSince.current })) dismiss()
         }}
-        className="top-0 left-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-black/90 p-0 shadow-none sm:max-w-none wide:px-[34px] wide:pb-2 phone:bg-bubble"
+        className="top-0 left-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 bg-black/40 p-0 shadow-none sm:max-w-none phone:bg-bubble"
       >
         <DialogTitle className="sr-only">Table</DialogTitle>
         {/* A near miss on Close isn't the scrim. */}
@@ -67,23 +68,18 @@ export function TableViewer({ table, close }: { table: ShownTable; close: () => 
           </span>
         </div>
         <ContextMenu onOpenChange={(open) => !open && (quietSince.current = performance.now())}>
-          <ContextMenuTrigger asChild>
-            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[18px] bg-bubble pt-6 text-ink phone:rounded-none phone:pt-2">
-              <div ref={rows} tabIndex={0} role="region" aria-label="Table" className="message-markdown message-text expanded-table thin-scroll min-h-0 flex-1 overflow-auto px-8 pb-[76px] outline-none phone:px-4">
-                <div style={{ fontSize: `${tableZooms[level]}em` }}>
-                  <table>{table.rows}</table>
+          {/* Beside the sheet is the scrim, which closes. */}
+          <div className="pointer-events-none flex min-h-0 flex-1 items-center justify-center wide:px-[34px] phone:items-stretch">
+            <ContextMenuTrigger asChild>
+              <div className="pointer-events-auto flex max-h-full max-w-full min-w-[min(560px,100%)] flex-col overflow-hidden rounded-[18px] bg-bubble text-ink wide:pt-3 wide:shadow-float wide:ring-1 wide:ring-border phone:w-full phone:rounded-none">
+                <div ref={rows} tabIndex={0} role="region" aria-label="Table" className="message-markdown message-text expanded-table thin-scroll min-h-0 flex-1 overflow-auto px-7 pb-3 outline-none phone:px-4">
+                  <div style={{ fontSize: `${tableZooms[level]}em` }}>
+                    <table>{table.rows}</table>
+                  </div>
                 </div>
               </div>
-              <div className="absolute inset-x-0 bottom-4 flex justify-center">
-                <div className="flex items-center gap-1 rounded-full bg-bubble/85 p-1 shadow-float ring-1 ring-border backdrop-blur-md">
-                  <PillButton label="Zoom Out" icon={ZoomOut} onClick={zoomOut} disabled={level === 0} />
-                  <PillButton label="Zoom In" icon={ZoomIn} onClick={zoomIn} disabled={level === tableZooms.length - 1} />
-                  <span aria-hidden="true" className="h-5 w-px bg-secondary-ink/35" />
-                  <PillButton label={table.copied ? 'Copied' : 'Copy Table'} icon={table.copied ? Check : Copy} onClick={table.copy} />
-                </div>
-              </div>
-            </div>
-          </ContextMenuTrigger>
+            </ContextMenuTrigger>
+          </div>
           <ContextMenuContent className="min-w-52">
             <ContextMenuEntries
               entries={[
@@ -95,6 +91,16 @@ export function TableViewer({ table, close }: { table: ShownTable; close: () => 
             />
           </ContextMenuContent>
         </ContextMenu>
+        <div className="pointer-events-none flex shrink-0 justify-center p-2">
+          <div className="pointer-events-auto p-2">
+            <div className="flex items-center gap-1 rounded-full bg-bubble p-1 text-ink shadow-float ring-1 ring-border">
+              <PillButton label="Zoom Out" icon={ZoomOut} onClick={zoomOut} disabled={level === 0} />
+              <PillButton label="Zoom In" icon={ZoomIn} onClick={zoomIn} disabled={level === tableZooms.length - 1} />
+              <span aria-hidden="true" className="h-5 w-px bg-secondary-ink/35" />
+              <PillButton label={table.copied ? 'Copied' : 'Copy Table'} icon={table.copied ? Check : Copy} onClick={table.copy} />
+            </div>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   )

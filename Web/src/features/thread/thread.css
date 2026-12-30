@@ -234,17 +234,26 @@
     0 0 0 6px var(--found-border);
 }
 
-/* A table expanded (TableViewer.tsx): it fills the sheet, wrapping its cells, and its column names stay as the rows scroll. */
+/* A table expanded (TableViewer.tsx): the sheet is as wide as its columns, long cells wrap at a length that reads well,
+   and its column names stay as the rows scroll. */
 .expanded-table table {
-  min-width: 100%;
+  font-size: 1em;
 }
 .expanded-table thead th {
   position: sticky;
   top: 0;
   background: var(--bubble);
   color: var(--secondary-ink);
+  white-space: nowrap;
 }
 .expanded-table th,
 .expanded-table td {
-  padding: 0.45em 1.2em 0.45em 0;
+  /* Streamdown gives each cell a size of its own, which no zoom would change. */
+  font-size: inherit;
+  max-width: 32em;
+  padding: 0.6em 2em 0.6em 0;
+}
+.expanded-table th:last-child,
+.expanded-table td:last-child {
+  padding-right: 0;
 }

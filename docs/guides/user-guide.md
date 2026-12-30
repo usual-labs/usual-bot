@@ -413,7 +413,7 @@ sending also puts the keyboard away, and so does a tap anywhere in the chat; tap
 - **Tables.** A table in a reply sits on a card of its own, between the words before and after it,
   on the Mac as wide as the message around it: a wider table scrolls sideways in its card, and
   **Expand** shows it all. On iPhone a wider table scrolls sideways as one piece, first column
-  included. Long cells wrap; on the Mac a word is never broken: if a table's words don't fit, it
+  included. Long cells wrap, but a word is never broken: if a table's words don't fit, it
   scrolls sideways.
   Click or tap a column's name to sort by it; again to reverse, a third time for the Bot's order.
   **Copy Table** (the top-right button) copies it so it pastes as a table into a spreadsheet or
