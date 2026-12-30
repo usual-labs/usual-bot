@@ -33,6 +33,7 @@ import { NewRoomDialog } from '@/features/rooms/NewRoomDialog'
 import { RoomEditorHost } from '@/features/rooms/RoomEditing'
 import { ShellStartHosts } from '@/features/connect/StartHosts'
 import { AllRoutinesPage } from '@/features/routines/AllRoutinesPage'
+import { RoutineCalendarPage } from '@/features/routines/RoutineCalendarPage'
 // The Bot profile's Vault page registers itself when this loads.
 import '@/features/vault/VaultPage'
 // And the Allowed page.
@@ -53,6 +54,7 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { panesOf } from '@/model/pane/panes'
 import { useActiveGateway, useApp } from '@/model/react'
+import { useLabs } from '@/model/settings/labs'
 import './shell.css'
 
 const noNumbers = new Map<string, number>()
@@ -78,7 +80,8 @@ function ShellFor({ app, gateway }: { app: AppModel; gateway: GatewayModel }) {
   const navigation = useShellNavigation()
   const base = underneath(route, location.state)
   const onGateway = routeGatewayId(base) === gateway.id
-  const routines = onGateway && base.kind === 'routines' ? <AllRoutinesPage gateway={gateway} isPhone={isPhone} /> : null
+  const RoutinesPage = useLabs().routineCalendar ? RoutineCalendarPage : AllRoutinesPage
+  const routines = onGateway && base.kind === 'routines' ? <RoutinesPage gateway={gateway} isPhone={isPhone} /> : null
   const contactId = onGateway ? routeContactId(base) : route.kind === 'settings' && !isPhone ? gateway.lastChat : null
   const panes = useModel(panesOf(gateway))
   const hasPane = !isPhone && contactId !== null && panes.of(contactId).isOpen

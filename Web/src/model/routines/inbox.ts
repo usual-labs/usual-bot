@@ -162,6 +162,8 @@ export class RoutineInbox extends Observable {
   profiles = new Set<string>()
   /** The result open for reading and replying. */
   chat: InboxChat | null = null
+  /** Replies typed and not sent, by result: choosing another result keeps them. */
+  readonly drafts = new Map<string, string>()
   /** When the last read started, for reading with the roster. */
   readAt: number | null = null
   /** Told of each unread result that arrives while the app is connected. */
@@ -332,6 +334,7 @@ export class RoutineInbox extends Observable {
     this.reading = null
     this.close()
     this.pending.clear()
+    this.drafts.clear()
     this.settled = null
     this.results = []
     this.profiles = new Set()

@@ -237,10 +237,14 @@ function cronWords(cron: Cron, locale: string | undefined, clock: RoutineClock |
   }
   const hourStep = /^\*\/(\d+)$/.exec(cron.hour)
   if (cron.minute === '0' && cron.day === '*' && cron.weekday === '*' && hourStep) return `Every ${Number(hourStep[1])} hours`
+  const zone = clock ? ` ${clockName(clock, Date.now(), locale)}` : ''
+  const repeated = repeatedWords(cron, locale, zone)
+  if (repeated) return repeated
   const minute = wholeNumber(cron.minute)
-  const hour = wholeNumber(cron.hour)
-  if (minute === null || hour === null || minute >= 60 || hour >= 24) return null
-  const time = timeOfDay(hour, minute, locale) + (clock ? ` ${clockName(clock, Date.now(), locale)}` : '')
+  const hours = cron.hour.split(',').map(wholeNumber)
+  if (minute === null || minute >= 60 || hours.length > 4 || hours.some((hour) => hour === null || hour >= 24)) return null
+  const times = (hours as number[]).map((hour) => timeOfDay(hour, minute, locale))
+  const time = (times.length > 1 ? `${times.slice(0, -1).join(', ')} and ${times.at(-1)}` : times[0]) + zone
   const { day, weekday } = cron
   if (day === '*' && weekday === '*') return `Every day at ${time}`
   if (day === '*' && ['1-5', 'mon-fri', 'MON-FRI'].includes(weekday)) return `Weekdays at ${time}`
@@ -255,6 +259,39 @@ function cronWords(cron: Cron, locale: string | undefined, clock: RoutineClock |
     return `Monthly on the ${ordinal(date)} at ${time}`
   }
   return null
+}
+
+/** "Every 30 minutes, 7:00 AM–11:30 PM" for a cron that repeats within the day, with its days when those aren't all. */
+function repeatedWords(cron: Cron, locale: string | undefined, zone: string): string | null {
+  if (cron.day !== '*') return null
+  const hours = /^(?:\*|(\d+)-(\d+))(?:\/(\d+))?$/.exec(cron.hour)
+  const minutes = /^(?:(\d+)|\*(?:\/(\d+))?)$/.exec(cron.minute)
+  if (!hours || !minutes) return null
+  const from = Number(hours[1] ?? 0)
+  const to = Number(hours[2] ?? 23)
+  const hourStep = Number(hours[3] ?? 1)
+  const fixed = minutes[1] === undefined ? null : Number(minutes[1])
+  const minuteStep = Number(minutes[2] ?? 1)
+  if (from > to || to > 23 || hourStep < 1 || minuteStep < 1 || minuteStep > 59 || (fixed ?? 0) > 59) return null
+  // Some minutes of some hours: no short way to say it.
+  if (fixed === null && hourStep > 1) return null
+  const weekday = cronWeekday(cron.weekday)
+  const days =
+    cron.weekday === '*'
+      ? ''
+      : ['1-5', 'mon-fri'].includes(cron.weekday.toLowerCase())
+        ? ' on weekdays'
+        : ['0,6', '6,0', 'sat,sun'].includes(cron.weekday.toLowerCase())
+          ? ' on weekends'
+          : weekday === null
+            ? null
+            : ` on ${weekdayName(weekday, locale)}`
+  if (days === null) return null
+  const often = interval(fixed === null ? minuteStep : hourStep * 60)
+  if (hours[1] === undefined) return often + days
+  const last = to - ((to - from) % hourStep)
+  if (fixed !== null && last === from) return null
+  return `${often}${days}, ${timeOfDay(from, fixed ?? 0, locale)}–${timeOfDay(last, fixed ?? 59 - (59 % minuteStep), locale)}${zone}`
 }
 
 const ordinals = new Intl.PluralRules('en', { type: 'ordinal' })

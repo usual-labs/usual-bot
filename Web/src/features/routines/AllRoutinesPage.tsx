@@ -31,7 +31,7 @@ export const modeKey = 'routinesMode'
 type Sheet = { kind: 'new'; contactId: string } | { kind: 'routine'; contactId: string; id: string } | { kind: 'result' }
 
 /** Re-renders when any of `models` changes. */
-function useModels(models: Observable[]) {
+export function useModels(models: Observable[]) {
   const store = useMemo(
     () => ({
       subscribe: (listener: () => void) => {
@@ -150,7 +150,7 @@ export function AllRoutinesPage({ gateway: shared, isPhone }: { gateway: Gateway
 }
 
 /** A sheet for a Bot that's still there; a Bot gone meanwhile closes it. */
-function SheetFor({ group, children }: { group: RoutineGroup | undefined; children: (group: RoutineGroup) => ReactNode }) {
+export function SheetFor({ group, children }: { group: RoutineGroup | undefined; children: (group: RoutineGroup) => ReactNode }) {
   return group ? <>{children(group)}</> : null
 }
 
@@ -216,7 +216,7 @@ function BotSection({ group, create, children }: { group: RoutineGroup; create: 
 }
 
 /** Every 30 seconds while the Inbox shows: a result filed, or read somewhere else. */
-function useInboxRefresh(gateway: GatewayModel, showing: boolean) {
+export function useInboxRefresh(gateway: GatewayModel, showing: boolean) {
   useEffect(() => {
     if (!showing) return
     let stopped = false
