@@ -1,14 +1,16 @@
 import '../src/phone/globals'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native'
 import { ActionSheetIOS } from 'react-native'
 import type { MenuEntry } from '@/components/menu'
 import { rowMenuEntries } from '@/features/sidebar/rowMenu'
 import type { AppModel } from '@/model/AppModel'
+import { AppProvider } from '@/model/react'
 import App from '../App'
 import { startDemo } from '../src/brain'
 import { menuItems } from '../src/kit/Menu'
 import { icon } from '../src/kit/symbols'
-import { fitTiles } from '../src/list/PinnedTiles'
+import { ChatRow } from '../src/list/ChatRow'
+import { fitTiles, PinnedTiles } from '../src/list/PinnedTiles'
 
 let app: AppModel
 beforeEach(() => {
@@ -50,6 +52,29 @@ it('has the web’s menu for a chat, with the phone’s own words and choices', 
   const room = app.active!.sidebarContacts.find((contact) => contact.kind === 'room')!
   expect(labels(menuOf(room.id))).toEqual(expect.arrayContaining(['Rename Room', 'Delete Room']))
   expect(JSON.stringify(menuOf('forge'))).not.toContain('this browser')
+})
+
+it('opens a chat on a tap, and not when a hold for its menu ends', async () => {
+  jest.useFakeTimers()
+  try {
+    const contact = app.active!.sidebarContacts.find(({ id }) => id === 'forge')!
+    const open = jest.fn()
+    const user = userEvent.setup()
+    for (const chat of [
+      <ChatRow key="row" gateway={app.active!} contact={contact} members={[]} menu={menuOf('forge')} onOpen={open} />,
+      <PinnedTiles key="tile" contacts={[contact]} membersOf={() => []} menu={() => menuOf('forge')} onOpen={open} />
+    ]) {
+      open.mockClear()
+      const { unmount } = await render(<AppProvider app={app}>{chat}</AppProvider>)
+      await user.longPress(screen.getByText(contact.name), { duration: 800 })
+      expect(open).not.toHaveBeenCalled()
+      await user.press(screen.getByText(contact.name))
+      expect(open).toHaveBeenCalledTimes(1)
+      await unmount()
+    }
+  } finally {
+    jest.useRealTimers()
+  }
 })
 
 it('gives iOS a menu in groups, and does what was picked', () => {

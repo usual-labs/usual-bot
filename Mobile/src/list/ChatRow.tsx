@@ -1,7 +1,7 @@
 import { type ReactNode, useRef } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Swipeable, { type SwipeableMethods, SwipeDirection } from 'react-native-gesture-handler/ReanimatedSwipeable'
-import { useReducedMotion } from 'react-native-reanimated'
+import Animated, { type SharedValue, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated'
 import { announce } from '@/components/announce'
 import { hideBot } from '@/features/sidebar/botActions'
 import { previewText, rowSpeech, stamp } from '@/features/sidebar/speech'
@@ -16,7 +16,7 @@ import { markRoomRead } from '@/model/sidebar/unread'
 import { watch } from '@/model/watch/watch'
 import { ContactAvatar, UnreadBadge } from '../kit/Avatar'
 import { sayProblem } from '../kit/dialogs'
-import { Menu, type MenuEntry, showSheet } from '../kit/Menu'
+import { heldForMenu, Menu, type MenuEntry, showSheet } from '../kit/Menu'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { snoozeChoices } from './menus'
@@ -35,7 +35,7 @@ export function ChatRow({ gateway, contact, members, menu, onOpen }: { gateway: 
   return (
     <RowSwipes gateway={gateway} contact={contact}>
       <Menu entries={menu} holds onPress={onOpen} style={{ backgroundColor: theme.pane }}>
-        <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={rowSpeech(contact, preview, when, isQuiet ? alertsSummary(rules.alerts(contact.id)) : null)} style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.selection }]}>
+        <Pressable {...heldForMenu} onPress={onOpen} accessibilityRole="button" accessibilityLabel={rowSpeech(contact, preview, when, isQuiet ? alertsSummary(rules.alerts(contact.id)) : null)} style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.selection }]}>
           <ContactAvatar contact={contact} members={members} size={48} />
           <View style={styles.words}>
             <View style={styles.line}>
@@ -122,8 +122,8 @@ function RowSwipes({ gateway, contact, children }: { gateway: GatewayModel; cont
       overshootLeft={false}
       leftThreshold={actionWidth}
       animationOptions={isCalm ? { duration: 1 } : undefined}
-      renderLeftActions={leading ? () => <Actions actions={[leading]} /> : undefined}
-      renderRightActions={() => <Actions actions={trailing} />}
+      renderLeftActions={leading ? (_, moved) => <Actions actions={[leading]} side={1} moved={moved} /> : undefined}
+      renderRightActions={(_, moved) => <Actions actions={trailing} side={-1} moved={moved} />}
       // Let go past its button: that is the button.
       onSwipeableWillOpen={(direction) => direction === SwipeDirection.RIGHT && leading?.run()}
     >
@@ -132,9 +132,11 @@ function RowSwipes({ gateway, contact, children }: { gateway: GatewayModel; cont
   )
 }
 
-function Actions({ actions }: { actions: Action[] }) {
+/** Only there while the row is moved to their `side`: its menu lifts the row, and they'd be seen in its place. */
+function Actions({ actions, side, moved }: { actions: Action[]; side: 1 | -1; moved: SharedValue<number> }) {
+  const shown = useAnimatedStyle(() => ({ opacity: moved.value * side > 0 ? 1 : 0 }))
   return (
-    <View style={styles.actions} accessibilityElementsHidden>
+    <Animated.View style={[styles.actions, shown]} accessibilityElementsHidden>
       {actions.map(({ label, symbol, color, run }) => (
         <Pressable key={label} onPress={run} style={[styles.action, { backgroundColor: color }]}>
           <Symbol name={symbol} size={20} color="#ffffff" />
@@ -143,7 +145,7 @@ function Actions({ actions }: { actions: Action[] }) {
           </Text>
         </Pressable>
       ))}
-    </View>
+    </Animated.View>
   )
 }
 

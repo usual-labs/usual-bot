@@ -5,7 +5,7 @@ import { rowSpeech } from '@/features/sidebar/speech'
 import type { Contact } from '@/model/contact'
 import { unreadMarks } from '@/model/sidebar/unreadMarks'
 import { AvatarBadge, ContactAvatar, UnreadBadge } from '../kit/Avatar'
-import { Menu, type MenuEntry } from '../kit/Menu'
+import { heldForMenu, Menu, type MenuEntry } from '../kit/Menu'
 import { useTheme } from '../theme'
 
 const avatar = 88
@@ -30,7 +30,7 @@ export function PinnedTiles({ contacts, membersOf, menu, onOpen }: { contacts: C
         <View key={index} style={styles.row}>
           {row.map((contact) => (
             <Menu key={contact.id} entries={menu(contact)} holds corner={22} onPress={() => onOpen(contact)} style={{ width: tile }}>
-              <Pressable onPress={() => onOpen(contact)} accessibilityRole="button" accessibilityLabel={rowSpeech(contact, '', null)} style={({ pressed }) => [styles.tile, pressed && { backgroundColor: theme.selection }]}>
+              <Pressable {...heldForMenu} onPress={() => onOpen(contact)} accessibilityRole="button" accessibilityLabel={rowSpeech(contact, '', null)} style={({ pressed }) => [styles.tile, pressed && { backgroundColor: theme.selection }]}>
                 <View>
                   <ContactAvatar contact={contact} members={membersOf(contact)} size={avatar} showsStatus={false} />
                   <View style={{ position: 'absolute', right: inward, bottom: inward }}>

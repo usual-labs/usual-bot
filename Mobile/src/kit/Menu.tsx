@@ -10,6 +10,12 @@ import { symbolOf } from './symbols'
 
 export type { MenuEntry }
 
+/**
+ * For the `Pressable` inside a menu that `holds`: after half a second, before iOS's menu is up, letting
+ * go is no longer a tap. iOS doesn't take the finger from React Native, so it would open what's under the menu.
+ */
+export const heldForMenu = { delayLongPress: 500, onLongPress: () => {} }
+
 type Chosen = Map<string, () => void>
 
 /** `entries` as iOS's menu takes them: a separator starts a new group, and a note is a line you can't pick. */
@@ -48,7 +54,7 @@ export function Menu({
 }: {
   entries: MenuEntry[]
   title?: string
-  /** Opens on a long press; a tap is `onPress`. */
+  /** Opens on a long press; a tap is `onPress`. A `Pressable` inside takes `heldForMenu`. */
   holds?: boolean
   /** What VoiceOver says; without it, what's inside. */
   label?: string
