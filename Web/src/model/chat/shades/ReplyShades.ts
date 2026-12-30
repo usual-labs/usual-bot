@@ -45,7 +45,18 @@ const mostKept = 500
 const atOnce = 3
 /** What the person had said, cut to what the questions need. */
 const longestAsked = 2000
-const pause = 60_000
+/** How long to wait after a service couldn't answer: longer each time in a row. */
+const pauses = [2_000, 10_000, 60_000]
+/** After what only the person can put right, such as credit. Settings can try again at once. */
+const longPause = 600_000
+const passes = new Set(['unreachable', 'offline', 'busy', 'down'])
+/** A reply that's never answered isn't asked about for ever. */
+const mostTries = 5
+
+interface Wanted {
+  reply: LongReply
+  asked: () => string
+}
 
 type Ask = (service: ScoringService, request: ScoringRequest) => Promise<{ answers: ScoringAnswers }>
 /** Levels by a reply's `id`, as they're kept. */
@@ -54,14 +65,17 @@ export type KeptLevels = Record<string, string>
 export class ReplyShades extends Observable {
   /** Why the last reply couldn't be scored, for Settings. */
   problem: string | null = null
-  /** The key or its credit is no good, so nothing is asked until the person changes something. */
-  private stopped = false
   private kept = new Map<string, string>()
   private read = false
-  private readonly waiting = new Map<string, { reply: LongReply; asked: () => string }>()
+  /** The replies on screen that have no levels yet. */
+  private readonly wanted = new Map<string, Wanted>()
   private readonly asking = new Set<string>()
-  /** Replies the model wouldn't score, not asked about again until the page opens anew. */
-  private readonly refused = new Set<string>()
+  /** How often each reply couldn't be scored, for its own sake or the service's. */
+  private readonly tries = new Map<string, number>()
+  /** Pauses in a row. */
+  private paused = 0
+  /** Goes up with a new key, service or start, so an answer from before it changes nothing. */
+  private round = 0
   private timer: ReturnType<typeof setTimeout> | null = null
   private demo: (() => Promise<KeptLevels>) | null = null
 
@@ -93,20 +107,23 @@ export class ReplyShades extends Observable {
     return levels?.length === reply.outline.sentences.length ? levels : null
   }
 
-  /** Asks about `reply` when its turn comes. Returns the way to say it's off the screen. */
+  /** Asks about `reply` when its turn comes, and again if that fails. Returns the way to say it's off the screen. */
   want(reply: LongReply, asked: () => string): () => void {
-    if (this.refused.has(reply.id) || this.asking.has(reply.id)) return () => undefined
-    this.waiting.set(reply.id, { reply, asked })
+    const wanted = { reply, asked }
+    this.wanted.set(reply.id, wanted)
     // Once the rows of a chat that's opening have all said so: the newest goes first.
     queueMicrotask(() => this.next())
-    return () => this.waiting.delete(reply.id)
+    return () => {
+      if (this.wanted.get(reply.id) === wanted) this.wanted.delete(reply.id)
+    }
   }
 
-  /** After a new key, or another service. */
+  /** Starts over: after a new key, one that works again, or another service. */
   retry() {
-    if (this.timer !== null) clearTimeout(this.timer)
-    this.timer = null
-    this.stopped = false
+    this.round++
+    this.paused = 0
+    this.tries.clear()
+    this.resume()
     this.say(null)
     this.next()
   }
@@ -118,40 +135,63 @@ export class ReplyShades extends Observable {
   }
 
   private next() {
-    while (this.settings.shades !== null && !this.stopped && this.timer === null && this.asking.size < atOnce && this.waiting.size > 0) {
-      const [id, { reply, asked }] = [...this.waiting].at(-1)!
-      this.waiting.delete(id)
-      if (this.levelsOf(reply) !== null || this.asking.has(id)) continue
+    while (this.settings.shades !== null && this.timer === null && this.asking.size < atOnce) {
+      const wanted = [...this.wanted.values()].findLast(({ reply }) => !this.asking.has(reply.id) && (this.tries.get(reply.id) ?? 0) < mostTries && this.levelsOf(reply) === null)
+      if (!wanted) return
+      const { id } = wanted.reply
       this.asking.add(id)
-      void this.score(this.settings.shades, reply, asked).finally(() => {
+      void this.score(this.settings.shades, wanted).finally(() => {
         this.asking.delete(id)
         this.next()
       })
     }
   }
 
-  private async score(service: ScoringService, reply: LongReply, asked: () => string) {
+  private async score(service: ScoringService, { reply, asked }: Wanted) {
+    const { round } = this
     try {
       if (this.demo) {
         const levels = (await this.demo())[reply.id]
-        return levels ? this.keep(reply.id, levels) : void this.refused.add(reply.id)
+        return levels ? this.keep(reply.id, levels) : void this.tries.set(reply.id, mostTries)
       }
       const { answers } = await this.ask(service, scoringRequest(reply.outline, reply.text, asked().slice(0, longestAsked)))
-      this.say(null)
       const levels = levelsFrom(reply.outline, answers)
-      if (levels) this.keep(reply.id, levels.map((level) => letters[level]).join(''))
-      else this.refused.add(reply.id)
+      if (!levels) throw new ApiFailure(502, 'down', 'A reply came back only half scored.')
+      this.keep(reply.id, levels.map((level) => letters[level]).join(''))
+      if (round !== this.round) return
+      this.paused = 0
+      this.say(null)
     } catch (error) {
-      // Turned off or switched meanwhile: that failure is nobody's news.
-      if (this.settings.shades !== service) return
-      const failure = error instanceof ApiFailure ? error : null
-      this.say(failure?.message ?? 'Something went wrong. Usual Bot will try again soon.')
-      // This reply, more likely than the service.
-      if (failure?.code === 'failed' || failure?.code === 'bad_request') return void this.refused.add(reply.id)
-      this.waiting.set(reply.id, { reply, asked })
-      if (failure?.status === 401 || failure?.status === 402 || failure?.status === 423) this.stopped = true
-      else this.timer ??= setTimeout(() => this.retry(), pause)
+      if (round !== this.round) return
+      const { code, message } = error instanceof ApiFailure ? error : { code: 'down', message: 'Something went wrong.' }
+      // This reply, more likely than the service: the others go on.
+      if (code === 'failed' || code === 'bad_request') {
+        this.tries.set(reply.id, mostTries)
+        return this.say(message)
+      }
+      if (code === 'down') this.tries.set(reply.id, (this.tries.get(reply.id) ?? 0) + 1)
+      if (!passes.has(code)) {
+        this.say(message)
+        return this.pause(longPause)
+      }
+      // Our own server gone says what to do itself.
+      this.say(code === 'offline' ? message : `${message} Usual Bot will try again soon.`)
+      // Another of the same few already started it.
+      if (this.timer === null) this.pause(pauses[Math.min(this.paused++, pauses.length - 1)])
     }
+  }
+
+  private pause(time: number) {
+    this.resume()
+    this.timer = setTimeout(() => {
+      this.timer = null
+      this.next()
+    }, time)
+  }
+
+  private resume() {
+    if (this.timer !== null) clearTimeout(this.timer)
+    this.timer = null
   }
 
   private readKept() {

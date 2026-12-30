@@ -1640,7 +1640,9 @@ same groups. Preferences stay on this device.
   to use: **2** sets what matters apart from the rest, and **3** or **4** tell more apart. **Fade** is how far
   the rest fades: **Gentle**, **Medium** or **Strong**. An example under them shows both. It needs a key of
   your own for **Vercel AI Gateway** or **OpenRouter**: choose one under **Service**, press **Get a key**, then
-  paste it and press **Save**. Long replies in the chats and rooms you open then go to that service to be scored, each
+  paste it and press **Save**. Usual Bot tries the key at once with one tiny question, and either says **Working** or
+  what's wrong, such as an account without credit. **Test** tries it again later. Vercel only promises not to
+  keep replies on a paid plan or with credit you bought, so a free account's key doesn't work. Long replies in the chats and rooms you open then go to that service to be scored, each
   with your message before it, and it's asked not to keep them. It bills your account; 80 replies cost about
   one US cent when we tried it. **Remove** takes the key off this Mac.
 - **Gateway:** see [Settings › Gateway](#settings--gateway) below.

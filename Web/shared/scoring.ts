@@ -19,6 +19,12 @@ export interface ScoringRequest {
   questions: Record<string, ScoringQuestion>
 }
 
+/** What a key is tried with: as little as can be asked, and nobody's words. */
+export const testRequest: ScoringRequest = {
+  state: { said: 'The page is live.' },
+  questions: { live: { type: 'noul', instructions: 'Is the page live?' } }
+}
+
 /** By the question's name. */
 export type ScoringAnswers = Record<string, { noul?: number; probabilities?: Record<string, number> }>
 

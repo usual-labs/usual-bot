@@ -1,5 +1,6 @@
 /** Settings › Labs › Reply shading: long replies with what matters dark and the rest faded, scored with the person's own key. */
 import { useEffect, useId, useMemo, useState } from 'react'
+import { Check } from 'lucide-react'
 import { type ScoringService, scoringServices } from '@shared/scoring'
 import { announce } from '@/components/announce'
 import { Button } from '@/components/ui/button'
@@ -24,7 +25,7 @@ export function ReplyShadingSettings() {
   useEffect(() => {
     if (isOn) scoringKeys.load()
   }, [isOn])
-  // Said once: a key that's refused as it's saved, or one that stopped working since.
+  // Said once: why a key didn't work as it was tried, or why it stopped working since.
   const wrong = keys.problem ?? (hasKey ? problem : null)
   return (
     <SettingsSection
@@ -50,13 +51,15 @@ export function ReplyShadingSettings() {
           label="Service"
           value={service}
           choices={scoringServices.map(({ value, label }) => ({ value, label }))}
+          // What's being said would be about the other one.
+          disabled={keys.isTrying}
           onChange={(value) => {
             scoringKeys.forget()
             labs.setShadesService(value as ScoringService)
           }}
         />
       )}
-      {isOn && keys.saved && (hasKey ? <SavedKey service={service} label={label} /> : <KeyField key={service} service={service} label={label} />)}
+      {isOn && keys.saved && (hasKey ? <SavedKey service={service} label={label} works={keys.works === service && !wrong} /> : <KeyField key={service} service={service} label={label} />)}
       {isOn && wrong && (
         <SettingsNote tone="danger" role="alert">
           {wrong}
@@ -85,11 +88,22 @@ function Example({ count, fade }: { count: ShadeCount; fade: ShadeFade }) {
   )
 }
 
-function SavedKey({ service, label }: { service: ScoringService; label: string }) {
+function SavedKey({ service, label, works }: { service: ScoringService; label: string; works: boolean }) {
+  const { isTrying } = useModel(scoringKeys)
   return (
     <SettingsRow label="API key">
-      <span className="text-secondary-ink">Saved</span>
-      <Button type="button" size="sm" variant="outline" aria-label={`Remove the ${label} key`} onClick={() => void scoringKeys.remove(service)}>
+      {works ? (
+        <span className="flex items-center gap-1 text-online">
+          <Check className="size-4" aria-hidden="true" />
+          Working
+        </span>
+      ) : (
+        <span className="text-secondary-ink">Saved</span>
+      )}
+      <Button type="button" size="sm" variant="outline" disabled={isTrying} aria-label={`Test the ${label} key`} onClick={() => void scoringKeys.test(service).then((works) => works && announce('The key works'))}>
+        {isTrying ? 'Testing…' : 'Test'}
+      </Button>
+      <Button type="button" size="sm" variant="outline" disabled={isTrying} aria-label={`Remove the ${label} key`} onClick={() => void scoringKeys.remove(service)}>
         Remove
       </Button>
     </SettingsRow>
@@ -99,14 +113,14 @@ function SavedKey({ service, label }: { service: ScoringService; label: string }
 function KeyField({ service, label }: { service: ScoringService; label: string }) {
   const id = useId()
   const [key, setKey] = useState('')
-  const { isSaving } = useModel(scoringKeys)
+  const { isTrying } = useModel(scoringKeys)
   return (
     <form
       className="flex min-h-11 items-center gap-3 px-3.5 py-2 text-[14px] text-ink"
       onSubmit={(event) => {
         event.preventDefault()
-        if (key.trim() === '' || isSaving) return
-        void scoringKeys.save(service, key).then((taken) => taken && announce('Key saved'))
+        if (key.trim() === '' || isTrying) return
+        void scoringKeys.save(service, key).then((works) => works && announce('Key saved. It works.'))
       }}
     >
       <label htmlFor={id} className="shrink-0">
@@ -125,8 +139,8 @@ function KeyField({ service, label }: { service: ScoringService; label: string }
         onChange={(event) => setKey(event.target.value)}
         className="flex-1 text-[14px]"
       />
-      <Button type="submit" size="sm" disabled={key.trim() === '' || isSaving}>
-        {isSaving ? 'Checking…' : 'Save'}
+      <Button type="submit" size="sm" disabled={key.trim() === '' || isTrying}>
+        {isTrying ? 'Testing…' : 'Save'}
       </Button>
     </form>
   )

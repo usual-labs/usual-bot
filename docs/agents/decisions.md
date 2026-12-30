@@ -922,6 +922,12 @@ in ink and the rest in lighter greys. `Web/src/model/chat/shades/` has the rules
 - **Colour only, once the reply is written.** Nothing moves or waits for it, and a reply that can't be scored shows
   as it always did. The paragraph under the pointer is back in ink, as the lightest grey is too light to
   read comfortably (about 2.4 to 1 at Medium, 1.7 at Strong). Increase Contrast darkens them all, whatever the fade.
+- **A key is tried with a real question before it's kept.** Asking a service about the key isn't enough: a good one
+  can belong to an account without credit, or one that may not ask for nothing to be kept. Vercel allows that
+  only on a paid plan or with bought credit, and answers 403 otherwise.
+- **What fails is asked again.** After 2, 10 and then every 60 seconds when a service is busy, down or can't be reached,
+  and every 10 minutes when only the person can fix it, such as credit. A key that works again starts
+  over at once. A reply the service won't take, or that failed five times by itself, is left until then.
 - **A reply is shaded whole or not at all.** The marks are matched to the drawn words by letters and digits. A
   reply with maths can't be matched, and stays plain.
 - **Not on iPhone yet:** its Markdown view can't colour a sentence by itself. Not in the ⌥Space panel, the

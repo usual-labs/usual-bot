@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 /** Settings › Labs, and the two places it can put what a Bot is doing. */
 import { act } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api, ApiFailure } from '@/api'
 import { shadeDemo } from '@/demo/shades'
 import { replyShades } from '@/model/chat/shades/ReplyShades'
 import { labs } from '@/model/settings/labs'
+import { scoringKeys } from '@/model/settings/scoringKeys'
 import { openPage, type Page } from './openPage'
 
 afterEach(() =>
@@ -104,9 +106,39 @@ describe('reply shading', () => {
     await page.settle(10)
     await act(async () => document.querySelector<HTMLButtonElement>('[role=switch]')!.click())
     await wait(page, () => page.has('Remove the Vercel AI Gateway key'))
+    const row = () => document.querySelector('[aria-label="Test the Vercel AI Gateway key"]')?.parentElement?.textContent
+    expect(row()).toBe('API keySavedTestRemove')
+    await page.press('Test the Vercel AI Gateway key')
+    expect(row()).toBe('API keySavedTesting…Remove')
+    await wait(page, () => row() === 'API keyWorkingTestRemove')
     await page.press('Remove the Vercel AI Gateway key')
     expect(page.has('Save')).toBe(true)
     expect(document.querySelector('input[type=password]')).not.toBeNull()
+  })
+
+  it('says right away whether a key typed in works, and keeps one that doesn’t in the field', async () => {
+    shadeDemo()
+    scoringKeys.saved = { vercel: false, openrouter: false }
+    labs.setShades(true)
+    const page = await openPage('/settings/labs')
+    await wait(page, () => page.has('Save'))
+    const field = () => document.querySelector<HTMLInputElement>('input[type=password]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field(), 'made-up-key')
+      field().dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    scoringKeys.isDemo = false
+    const save = vi.spyOn(api, 'saveScoringKey').mockRejectedValueOnce(new ApiFailure(402, 'no_credit', 'Your account is out of credit.'))
+    await page.press('Save')
+    await page.settle(10)
+    expect(document.querySelector('[role=alert]')?.textContent).toBe('Your account is out of credit.')
+    expect(field().value).toBe('made-up-key')
+    save.mockResolvedValueOnce({ vercel: true, openrouter: false })
+    await page.press('Save')
+    await page.settle(10)
+    expect(save).toHaveBeenLastCalledWith('vercel', 'made-up-key')
+    expect(document.querySelector('[role=alert]')).toBeNull()
+    expect(document.querySelector('[aria-label="Test the Vercel AI Gateway key"]')?.parentElement?.textContent).toBe('API keyWorkingTestRemove')
   })
 
   it('shows what its choices do on an example, and nothing of them while it’s off', async () => {

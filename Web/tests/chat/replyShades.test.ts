@@ -154,32 +154,115 @@ describe('asking', () => {
     expect(asked).toHaveLength(0)
   })
 
-  it('stops at a refused key until there’s another', async () => {
+  const down = new ApiFailure(502, 'down', 'Vercel AI Gateway has a problem right now.')
+  const wait = (time: number) => vi.advanceTimersByTimeAsync(time)
+  /** Asks about `names`, on a clock of the test's own. */
+  const started = async (...names: string[]) => {
+    vi.useFakeTimers()
     settings.setShades(true)
     const shades = new ReplyShades(settings, ask)
-    shades.want(reply('A'), () => 'Hi')
-    await settle()
-    asked[0].answer(new ApiFailure(401, 'key_refused', 'Vercel AI Gateway refused this key.'))
-    await settle()
-    expect(shades.problem).toBe('Vercel AI Gateway refused this key.')
-    shades.want(reply('B'), () => 'Hi')
-    await settle()
-    expect(asked).toHaveLength(1)
-    settings.setShadesService('openrouter')
+    const gone = names.map((name) => shades.want(reply(name), () => 'Hi'))
+    await wait(0)
+    return { shades, gone }
+  }
+
+  it('tries again when the service has a problem: soon, then less often', async () => {
+    const { shades } = await started('A')
+    for (const [turn, pause] of [2_000, 10_000, 60_000].entries()) {
+      asked[turn].answer(down)
+      await wait(pause - 100)
+      expect(asked).toHaveLength(turn + 1)
+      expect(shades.problem).toBe('Vercel AI Gateway has a problem right now. Usual Bot will try again soon.')
+      await wait(200)
+      expect(asked).toHaveLength(turn + 2)
+    }
+    asked[3].answer(answers('kqqqqk'))
+    await wait(0)
+    expect(shades.levelsOf(reply('A'))).toBe('kppppk')
     expect(shades.problem).toBeNull()
-    expect(asked.slice(1).map(({ service }) => service)).toEqual(['openrouter', 'openrouter'])
   })
 
-  it('tries again a minute after the service couldn’t be reached', async () => {
-    settings.setShades(true)
-    const shades = new ReplyShades(settings, ask)
-    shades.want(reply('A'), () => 'Hi')
-    await settle()
-    vi.useFakeTimers()
-    asked[0].answer(new ApiFailure(502, 'unreachable', 'Couldn’t reach it.'))
-    await vi.advanceTimersByTimeAsync(59_000)
+  it('tries again for as long as it’s offline, and asks about all that waited once it isn’t', async () => {
+    const { shades } = await started('A', 'B')
+    const offline = new ApiFailure(502, 'unreachable', 'Couldn’t reach it.')
+    for (let turn = 0; turn < 10; turn++) {
+      for (const { answer } of asked) answer(offline)
+      await wait(60_000)
+    }
+    asked.at(-1)!.answer(answers('kqqqqk'))
+    asked.at(-2)!.answer(answers('kqqqqk'))
+    await wait(0)
+    expect(['A', 'B'].map((name) => shades.levelsOf(reply(name)))).toEqual(['kppppk', 'kppppk'])
+  })
+
+  it('leaves a reply that never works, and goes on with the others', async () => {
+    const { shades, gone } = await started('Bad')
+    for (let turn = 0; turn < 8; turn++) {
+      asked.at(-1)!.answer(down)
+      await wait(60_000)
+    }
+    expect(asked).toHaveLength(5)
+    shades.want(reply('Good'), () => 'Hi')
+    await wait(0)
+    expect(namesAsked().at(-1)).toBe('Good')
+    // Opened again, it still isn't asked about; with a key that works again it is.
+    gone[0]()
+    shades.want(reply('Bad'), () => 'Hi')
+    await wait(0)
+    expect(asked).toHaveLength(6)
+    shades.retry()
+    expect(namesAsked().at(-1)).toBe('Bad')
+  })
+
+  it('doesn’t try again what the service won’t take', async () => {
+    const { shades } = await started('A')
+    asked[0].answer(new ApiFailure(502, 'failed', 'Couldn’t score this.'))
+    await wait(120_000)
     expect(asked).toHaveLength(1)
-    await vi.advanceTimersByTimeAsync(2_000)
+    expect(shades.problem).toBe('Couldn’t score this.')
+  })
+
+  it('waits longer for credit, and goes on at once when a key works again', async () => {
+    const { shades } = await started('A')
+    const broke = new ApiFailure(402, 'no_credit', 'Your account is out of credit.')
+    asked[0].answer(broke)
+    await wait(599_000)
+    expect(asked).toHaveLength(1)
+    expect(shades.problem).toBe('Your account is out of credit.')
+    await wait(2_000)
     expect(asked).toHaveLength(2)
+    asked[1].answer(broke)
+    await wait(0)
+    shades.retry()
+    expect(shades.problem).toBeNull()
+    expect(asked).toHaveLength(3)
+  })
+
+  it('takes no notice of the old key once there’s a new one', async () => {
+    const { shades } = await started('A')
+    shades.retry()
+    asked[0].answer(new ApiFailure(401, 'key_refused', 'Refused.'))
+    await wait(0)
+    expect(shades.problem).toBeNull()
+    expect(asked).toHaveLength(2)
+  })
+
+  it('asks the other service once it’s chosen', async () => {
+    const { shades } = await started('A')
+    asked[0].answer(new ApiFailure(401, 'key_refused', 'Vercel AI Gateway refused this key.'))
+    await wait(0)
+    expect(shades.problem).toBe('Vercel AI Gateway refused this key.')
+    settings.setShadesService('openrouter')
+    expect(shades.problem).toBeNull()
+    expect(asked.map(({ service }) => service)).toEqual(['vercel', 'openrouter'])
+  })
+
+  it('doesn’t try again for a reply that’s off the screen', async () => {
+    const { gone } = await started('A')
+    asked[0].answer(down)
+    await wait(0)
+    gone[0]()
+    await wait(60_000)
+    expect(asked).toHaveLength(1)
   })
 })
