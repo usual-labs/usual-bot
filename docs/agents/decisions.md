@@ -2042,8 +2042,9 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
 
 - **Each Bot sets up its own, from its own chat** (the developer's call, December 2026). Before, Settings and
   Needs You asked the main Bot to do it for the others.
-- **Over a chat: the name in one pill and a call in another,** the same on both apps; on the Mac the side pane's
-  button follows. The computer and the browser are in the profile, and in the pane's +: beside the call they
+- **Over a chat on the Mac: the picture and the name with nothing around them,** then a round button each for a call
+  and the side pane. A press still opens the profile; a look on hover was turned down. The iPhone and a narrow
+  window keep the name in a pill. The computer and the browser are in the profile, and in the pane's +: beside the call they
   were tried and taken out. One pill around it all was built and
   tried too, and lost.
 - **On the Mac, words blur and fade away behind what floats over them** (`ScrollEdge`): a chat behind the pills over
@@ -2051,6 +2052,9 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   broken, a fade that ended before the box wasted the space above it, and one that stayed solid behind the pills
   read as a bar. The list or chat goes on a set distance under each (`--chat-under-box`, `--list-above`,
   `--list-below`), so nothing is measured as the box grows. The iPhone has iOS's own edge at the top of a chat.
+  Behind the Mac's bare name they blur more instead of being covered (`--chat-blur`, `--chat-dim`): sharper, a line
+  at its height read as part of it, and covered it looked too dark. Without blur (Reduce Transparency, Increase
+  Contrast) they are covered.
   Only an edge with something under it blurs (`scrollEdges.ts`): a live blur has the window drawn again with every
   frame of a working Bot's spinner, and four of them at once cost 16% of a core, in front and doing nothing. A
   headless browser doesn't show that; the app in `painting` mode (`Desktop/scripts/launch.mjs`) does.

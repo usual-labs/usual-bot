@@ -6,7 +6,10 @@
 import '@/components/scrollEdge.css'
 import { cn } from '@/lib/utils'
 
-/** `side`: the edge the words leave by, where they're gone. */
+/**
+ * `side`: the edge the words leave by, where they're gone. Three optional CSS variables: `--fade`, how much of it
+ * they take to get there; `--dim`, how much the page covers them there, 1 for wholly; `--blur`, how much they blur.
+ */
 export function ScrollEdge({ side, className }: { side: 'top' | 'bottom'; className?: string }) {
   return (
     <div aria-hidden="true" data-side={side} className={cn('scroll-edge', className)}>

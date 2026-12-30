@@ -120,6 +120,9 @@
   --bubble-max: 560px;
   --column-max: 768px;
   --chat-top: 0px;
+  --chat-fade: 100%;
+  --chat-dim: 1;
+  --chat-blur: 6px;
   /* How far a chat goes on under its message box: past where it has faded, and short of the box's bottom. */
   --chat-under-box: 60px;
   /* From the window's bottom to the message box and to the sidebar's buttons: the same for both. */
