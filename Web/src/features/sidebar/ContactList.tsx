@@ -294,7 +294,7 @@ export function ContactList({ gateway, layout, query, selected, onOpen: open, on
 
   const snoozedBlock: SidebarBlock = { id: 'snoozed', section: null, contacts: snoozed, isPinned: false, needsYou: false, unreadCount: snoozed.reduce((total, contact) => total + contact.unreadCount, 0), hasMarkedUnread: snoozed.some((contact) => contact.isMarkedUnread === true) }
   const pill = jump && (
-    <div className={cn('pointer-events-none sticky z-10 flex justify-center py-2.5', jump.isBelow ? 'bottom-0' : 'top-0')}>
+    <div className={cn('pointer-events-none sticky z-10 flex justify-center py-2.5', jump.isBelow ? 'bottom-(--list-below,0px)' : 'top-(--list-above,0px)')}>
       <UnreadPill jump={jump} compact={layout === 'rail'} onClick={() => scrollTo(jump.target)} />
     </div>
   )
@@ -449,6 +449,8 @@ function useRowsOnScreen(element: HTMLDivElement | null): Set<string> {
     if (!element || typeof IntersectionObserver === 'undefined') return
     let scroller: HTMLElement | null = element.parentElement
     while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+    const padding = scroller && getComputedStyle(scroller)
+    const margin = `${-(Number.parseFloat(padding?.scrollPaddingTop ?? '') || 0)}px 0px ${-(Number.parseFloat(padding?.scrollPaddingBottom ?? '') || 0)}px`
     const now = new Set<string>()
     const observer = new IntersectionObserver(
       (entries) => {
@@ -460,7 +462,8 @@ function useRowsOnScreen(element: HTMLDivElement | null): Set<string> {
         }
         setShown(new Set(now))
       },
-      { root: scroller }
+      // What floats over the list hides a row as well as its end does.
+      { root: scroller, rootMargin: margin }
     )
     // Rows come and go as chats move, fold and filter; a row whose text changes stays watched.
     const watched = new Set<HTMLElement>()

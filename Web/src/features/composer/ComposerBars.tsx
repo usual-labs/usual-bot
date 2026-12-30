@@ -9,6 +9,7 @@
  */
 import { ChevronDown } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
+import { ScrollEdge } from '@/components/ScrollEdge'
 import { cn } from '@/lib/utils'
 
 /**
@@ -131,14 +132,18 @@ function BarStrip({ bars }: { bars: readonly ComposerBar[] }) {
  * phone.
  */
 export function composerFrameRoom(phone: boolean): string {
-  return phone ? 'pt-2' : 'pt-7 has-[[data-composer-bar]:not(:empty)]:pt-2'
+  return cn('pt-(--box-room)', phone ? '[--box-room:8px]' : '[--box-room:28px] has-[[data-composer-bar]:not(:empty)]:[--box-room:8px]')
 }
 
 /**
- * The pane's colour from the frame's top fading out over 24 px of the conversation's end, so the
- * chat fades out behind the bars and box rather than stopping at a line. Clicks and scrolls go
- * through to the conversation.
+ * The chat goes on under the bars and the box (`--chat-under-box`) and is gone just behind the first of them.
+ * Below that the pane is solid, so nothing shows between two bars. The scroll bar beside it stays clear.
  */
 export function ComposerFloor() {
-  return <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-6 h-6 bg-linear-to-b from-pane/0 to-pane" />
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute top-[calc(var(--box-room)-12px)] right-3 bottom-0 left-0">
+      <ScrollEdge side="bottom" className="top-0 h-10" />
+      <div className="absolute inset-x-0 top-10 bottom-0 bg-pane" />
+    </div>
+  )
 }

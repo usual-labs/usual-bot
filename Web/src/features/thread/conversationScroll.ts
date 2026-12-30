@@ -5,6 +5,7 @@
  * `EndFollower` decides from numbers alone; `ConversationScroller` reads them from the page.
  */
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
+import { watchEdges } from '@/components/scrollEdges'
 
 export interface Viewport {
   /** How far the content is scrolled. */
@@ -166,9 +167,16 @@ export class ConversationScroller {
     this.publish()
   }
 
-  /** What a floating header covers at the top. */
-  private get covered(): number {
-    return this.scroller ? Number.parseFloat(getComputedStyle(this.scroller).scrollPaddingTop) || 0 : 0
+  /** What a floating header covers at the top, and the message box at the bottom. */
+  private get covered(): { top: number; bottom: number } {
+    if (!this.scroller) return { top: 0, bottom: 0 }
+    const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(this.scroller)
+    return { top: Number.parseFloat(scrollPaddingTop) || 0, bottom: Number.parseFloat(scrollPaddingBottom) || 0 }
+  }
+
+  /** Where the message box begins to cover the page, on screen. */
+  get bottomInSight(): number {
+    return this.scroller ? this.scroller.getBoundingClientRect().bottom - this.covered.bottom : 0
   }
 
   /** Opens with `element` in the middle of what's in sight, or at the end when that's nearer. */
@@ -191,7 +199,7 @@ export class ConversationScroller {
   /** Where the page is scrolled to with `element` in the middle, or from its top when it's taller than the page. */
   private centered(element: HTMLElement, { height }: Viewport): number {
     const { covered } = this
-    return this.topOf(element) - covered - Math.max((height - covered - element.offsetHeight) / 2, 16)
+    return this.topOf(element) - covered.top - Math.max((height - covered.top - covered.bottom - element.offsetHeight) / 2, 16)
   }
 
   /** How far the content goes on below what's shown. */
@@ -313,5 +321,6 @@ export function useConversationScroll(): { scroll: ConversationScroller; chrome:
   const chrome = useSyncExternalStore(scroll.subscribe, scroll.getChrome)
   useLayoutEffect(() => scroll.rowsChanged())
   useEffect(() => scroll.watch(), [scroll])
+  useEffect(() => (scroll.element ? watchEdges(scroll.element) : undefined), [scroll])
   return { scroll, chrome }
 }

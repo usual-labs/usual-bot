@@ -9,6 +9,7 @@ import { ArrowDown, Reply } from 'lucide-react'
 import { type ReactNode, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { announce } from '@/components/announce'
 import { RowBoundary } from '@/components/RowBoundary'
+import { ScrollEdge } from '@/components/ScrollEdge'
 import { useReducedMotion } from '@/features/shell/navigation'
 import type { TranscriptItem } from '@/model/chat/transcriptItem'
 import { TranscriptWindow, windowPage, windowPress, type WindowRows } from '@/model/chat/transcriptWindow'
@@ -261,16 +262,17 @@ export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow
   const later = found ? built.hasLater(items) : hasLater
   const shown = rows(from, later ? built.end(items) : null)
   return (
-    <div className="relative h-full min-h-0">
+    // A layer of its own: the page goes on under the message box, and nothing in it may show over that.
+    <div className="relative isolate h-full min-h-0">
       <div
         ref={scroll.setScroller}
         role="log"
         aria-label={label}
         aria-live="off"
         tabIndex={-1}
-        className="thin-scroll h-full overflow-x-hidden overflow-y-auto overscroll-x-contain scroll-pt-(--chat-top) outline-none [overflow-anchor:none]"
+        className="thin-scroll h-[calc(100%+var(--chat-under-box))] overflow-x-hidden overflow-y-auto overscroll-x-contain scroll-pt-(--chat-top) scroll-pb-(--chat-under-box) outline-none [overflow-anchor:none]"
       >
-        <div ref={scroll.setContent} className={cn('relative mx-auto flex w-full max-w-(--column-max) flex-col gap-3 px-4 pt-[calc(var(--chat-top)+16px)] phone:gap-4 phone:px-3', hasCapsule ? 'pb-10' : 'pb-6')}>
+        <div ref={scroll.setContent} className={cn('relative mx-auto flex w-full max-w-(--column-max) flex-col gap-3 px-4 pt-[calc(var(--chat-top)+16px)] phone:gap-4 phone:px-3', hasCapsule ? 'pb-[calc(var(--chat-under-box)+40px)]' : 'pb-[calc(var(--chat-under-box)+24px)]')}>
           <div ref={arrow} hidden aria-hidden="true" className="group/arrow absolute z-0 flex size-8 items-center justify-center text-secondary-ink data-armed:text-ink [&[hidden]]:hidden">
             <Reply className="size-[15px]" strokeWidth={2.5} />
           </div>
@@ -288,8 +290,8 @@ export function Transcript({ items, load, lineLoads = 0, rows, counts = everyRow
           })}
         </div>
       </div>
-      <div aria-hidden="true" className="edge-scrim-top pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--chat-top)+16px)]" />
-      {/* Above the fade behind the bars and the message box. */}
+      <ScrollEdge side="top" className="top-0 h-[calc(var(--chat-top)+16px)]" />
+      {/* Above the fade at the message box (`ComposerFloor`). */}
       {chrome.isAway && (
         <div className={cn('pointer-events-none absolute inset-x-0 flex justify-center', hasCapsule ? 'bottom-12' : 'bottom-7')}>
           {ask.isBelow ? (

@@ -14,6 +14,7 @@ import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
 import { ContactList } from '@/features/sidebar/ContactList'
 import { GatewayCards } from '@/features/sidebar/GatewayCards'
+import { ListScroller } from '@/features/sidebar/ListScroller'
 import { MacUpdateCard } from '@/features/sidebar/MacUpdateCard'
 import { SidebarFooter } from '@/features/sidebar/SidebarFooter'
 import { FilterButton } from '@/features/sidebar/SidebarFilter'
@@ -60,7 +61,7 @@ export function Sidebar({
       style={{ width: size.width }}
     >
       {/* Its empty left holds the Mac app's traffic lights, and dragging it moves that window. */}
-      <div className={cn('desktop-drag flex h-[54px] shrink-0 items-center', isRail ? 'justify-center' : 'justify-end px-2.5')}>
+      <div className={cn('desktop-drag relative z-10 flex h-[54px] shrink-0 items-center', isRail ? 'justify-center' : 'justify-end px-2.5')}>
         {!isRail && (
           <div className="flex items-center gap-0.5 rounded-full bg-floating p-0.5 shadow-float">
             <IconButton look="plain" size={32} label="Collapse Sidebar" tip={withShortcut('Collapse Sidebar', 'toggleSidebar')} icon={PanelLeft} onClick={shell.toggleSidebar} />
@@ -71,7 +72,7 @@ export function Sidebar({
         )}
       </div>
 
-      <nav aria-label="Chat list" className="thin-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+      <ListScroller room="[--list-above:54px] [--list-below:44px]">
         {contacts.length ? (
           <ContactList
             gateway={gateway}
@@ -91,9 +92,9 @@ export function Sidebar({
         ) : (
           !isRail && <EmptyList gateway={gateway} />
         )}
-      </nav>
+      </ListScroller>
 
-      <footer className={cn('flex shrink-0 flex-col gap-2 pt-2 pb-[9px]', isRail ? 'items-center' : 'px-2.5')}>
+      <footer className={cn('relative z-10 flex shrink-0 flex-col gap-2 pt-2 pb-(--window-foot)', isRail ? 'items-center' : 'px-2.5')}>
         {isRail && size.canLeaveRail && <IconButton size={32} label="Expand Sidebar" tip={withShortcut('Expand Sidebar', 'toggleSidebar')} icon={PanelLeft} onClick={shell.toggleSidebar} />}
         <GatewayCards gateway={gateway} isRail={isRail} />
         <MacUpdateCard isRail={isRail} />

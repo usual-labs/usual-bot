@@ -154,9 +154,9 @@ function page(heights: Array<number | number[]>) {
 
 describe('the line it opens at', () => {
   afterEach(() => vi.unstubAllGlobals())
-  // What covers the top comes from the page's style.
-  const open = (heights: number[], line: number) => {
-    vi.stubGlobal('getComputedStyle', () => ({ scrollPaddingTop: '100px' }))
+  // What covers the top and the bottom comes from the page's style.
+  const open = (heights: number[], line: number, underBox = 0) => {
+    vi.stubGlobal('getComputedStyle', () => ({ scrollPaddingTop: '100px', scrollPaddingBottom: `${underBox}px` }))
     const chat = page(heights)
     chat.scroll.open(chat.rows[line] as unknown as HTMLElement)
     return { chat, at: chat.at(chat.rows[line]) }
@@ -164,6 +164,12 @@ describe('the line it opens at', () => {
 
   it('is in the middle of what the header leaves', () => {
     expect(open([600, 600, 20, 900], 2).at).toBe(290)
+  })
+
+  it('is higher by half of what goes on under the message box', () => {
+    const { chat, at } = open([600, 600, 20, 900], 2, 60)
+    expect(at).toBe(260)
+    expect(chat.scroll.bottomInSight).toBe(440)
   })
 
   it('is lower when what’s new ends before the page does', () => {

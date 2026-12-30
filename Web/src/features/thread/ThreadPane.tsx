@@ -63,7 +63,7 @@ export function ConversationFrame({ gatewayId, contactId, header, children }: { 
   }
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col">
+    <div data-edges className="relative flex h-full min-h-0 flex-col">
       {header}
       <div className="relative min-h-0 flex-1">
         <ChatFinderContext.Provider value={finder}>
