@@ -21,7 +21,9 @@ import type { Routine } from '@/model/routines/routine'
 import type { RoutineList } from '@/model/routines/RoutineList'
 import type { RoutineRun } from '@/model/routines/run'
 import type { MissingSkill, TemplateRoutine } from '@/model/routines/template'
-import { Fact } from '@/features/profile/ProfileParts'
+import { AgentAvatar } from '@/components/avatar/AgentAvatar'
+import type { Contact } from '@/model/contact'
+import { Fact, RowSwitch } from '@/features/profile/ProfileParts'
 import { SheetForm, SheetSection } from '@/features/profile/SheetForm'
 import { RoutineEditor } from '@/features/routines/RoutineEditor'
 import { nextRunWords, optionsWords, resultsWords, routineStatus, scheduleWords, separator } from '@/features/routines/routineWords'
@@ -34,12 +36,15 @@ export function RoutineDetail({
   list: shared,
   id,
   agentName,
+  contact,
   created,
   close
 }: {
   list: RoutineList
   id: string
   agentName: string
+  /** Its Bot, pictured beside the name where the page shows every Bot's. */
+  contact?: Contact
   /** Just made from a template, to say so above it. */
   created?: TemplateRoutine
   close: () => void
@@ -57,13 +62,14 @@ export function RoutineDetail({
   }
   if (page.kind === 'editing') return <RoutineEditor list={list} routine={routine} agentName={agentName} done={() => setPage({ kind: 'overview' })} />
   if (page.kind === 'run') return <RunPage list={list} routine={routine} run={page.run} agentName={agentName} back={() => setPage({ kind: 'overview' })} />
-  return <Overview list={list} routine={routine} agentName={agentName} created={created} close={close} openRun={(run) => setPage({ kind: 'run', run })} edit={() => setPage({ kind: 'editing' })} />
+  return <Overview list={list} routine={routine} agentName={agentName} contact={contact} created={created} close={close} openRun={(run) => setPage({ kind: 'run', run })} edit={() => setPage({ kind: 'editing' })} />
 }
 
 function Overview({
   list,
   routine,
   agentName,
+  contact,
   created,
   close,
   openRun,
@@ -72,6 +78,7 @@ function Overview({
   list: RoutineList
   routine: Routine
   agentName: string
+  contact?: Contact
   created?: TemplateRoutine
   close: () => void
   openRun: (run: RoutineRun) => void
@@ -109,7 +116,12 @@ function Overview({
     }
   }
   return (
-    <SheetForm title={routine.name} action={{ title: 'Done', perform: close }}>
+    <SheetForm
+      title={routine.name}
+      action={{ title: 'Done', perform: close }}
+      leading={contact && <AgentAvatar contact={{ ...contact, activity: 'idle' }} size={24} showsStatus={false} />}
+      accessory={!routine.isFinished && <RowSwitch label="On" checked={routine.isOn} onChange={(on) => list.setOn(on, routine)} />}
+    >
       {created && <CreatedFromTemplate made={created} agentName={agentName} />}
       <SheetSection>
         <div className="flex flex-col gap-3">
@@ -182,6 +194,11 @@ function Overview({
             <p className={outcome.succeeded ? 'text-secondary-ink' : 'text-danger'}>{outcome.message}</p>
           ) : (
             !routine.isOn && !routine.isFinished && <p className="text-secondary-ink">It’s paused. Running it now turns it back on.</p>
+          )}
+          {list.problem && (
+            <p className="text-danger" role="alert">
+              {list.problem}
+            </p>
           )}
           {deleteProblem && (
             <p className="text-danger" role="alert">

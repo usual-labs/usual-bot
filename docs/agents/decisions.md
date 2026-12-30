@@ -1608,12 +1608,17 @@ What each app does with its own system's notifications is in [mac.md](mac.md) an
   "completed"}` with the count so far, so a gateway that stores updates as they come keeps it readable.
   Continuity is sent as the whole `context_from` list, so other routines it reads from stay.
 - **Where they are.** Each Bot's profile has its routines in both apps. The Mac also has one page for every
-  Bot's (Go › Routines, ⇧⌘R, and the footer's menu) with List, Week and Inbox, in the chat's place rather
-  than as a sidebar row, so the sidebar's roles stay chats only. The iPhone has no such page, no week and no
-  Inbox, by the maintainer's decision. The week is a day-by-day list rather than a seven-column grid: it
-  fits a narrow page and VoiceOver. Its times are worked out on the device
-  (`Web/src/model/routines/week.ts`), as Hermes would from each schedule; a schedule it can't read shows
-  only its next run.
+  Bot's (Go › Routines, ⇧⌘R, and the footer's menu) with Calendar and Inbox, in the chat's place rather
+  than as a sidebar row, so the sidebar's roles stay chats only. The iPhone has no such page, no calendar and
+  no Inbox, by the maintainer's decision.
+- **The calendar has parts of the day, not hours:** a run is a moment with no known length, so an hour grid is
+  mostly empty. It replaced a list by Bot and a day-by-day week; a page too narrow for seven columns keeps
+  the day-by-day list. A routine that runs more than four times in a day is one bar over its days, or an
+  hourly one would fill the week. Those with nothing in the week shown are listed under it, so each routine is
+  somewhere on the page. Times are worked out on the device (`Web/src/model/routines/week.ts`), as Hermes would
+  from each schedule; a schedule it can't read shows only its next run.
+- **Of the past it shows only today's last run of each routine.** Earlier runs take a call per routine
+  (`/api/cron/jobs/{id}/runs`), and a past time from the schedule isn't proof it ran.
 - **Run Now doesn't hold the routine.** The trigger route answers when the run ends, but the list reads
   `live_execution` (every 5 s while a run goes, 30 s otherwise), so a run started by its schedule or another
   device shows as running and can be stopped like one started here.

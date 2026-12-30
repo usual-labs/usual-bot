@@ -1261,14 +1261,18 @@ button (or Esc, or ⌘[) returns to the profile.
     one that only ran a script shows the start of what it printed.
   - You can still ask the Bot in the chat, for example "every Monday at 9, check our dependencies".
 - **Every Bot's routines** are in one place on the Mac: **Routines** in the sidebar capsule's menu (or
-  Go › Routines, ⇧⌘R) opens them in the chat's place. They aren't on iPhone. **List** groups them by
-  Bot, the soonest to run first, and says at the top when any went wrong last time. **Week** shows the
-  next seven days, each with the routines that run on it and when; one that runs often shows how many
-  times. A routine opens over the page, and a Bot's **New Routine** starts a new one for it.
-- **The Inbox** sits beside List and Week, on a gateway with Hermes 0.23.6 or later. It holds the
+  Go › Routines, ⇧⌘R) opens them in the chat's place. They aren't on iPhone. **Calendar** shows a week from
+  today, with each run under **Morning**, **Afternoon** or **Evening** and its Bot's picture; the arrows go on
+  to later weeks. One that runs more than four times a day is a bar under **All day** instead. Of today's
+  earlier runs you see each routine's last one, in grey, or in red if it went wrong. Click a routine
+  to open it, and switch it off there. Below the week are those that don't run in it and the paused ones,
+  with their switches. **New Routine** asks which Bot it's for; click an empty place in the week to start one
+  on that day.
+- **The Inbox** sits beside Calendar, on a gateway with Hermes 0.23.6 or later. It holds the
   results of routines set to send to the Inbox, every Bot's, newest first: the routine, its Bot,
-  when it ran and how it went in a line, unread in bold, with how many are unread beside its name.
-  Opening a result marks it read on every device; **Mark as Unread** is in its menu. **Reply** under a
+  when it ran and how it went in a line, unread in bold, with how many are unread beside its name. A
+  routine's earlier results of the same day are folded under its newest. A result opens beside the list,
+  where **Open Routine** goes to the routine it's from. Opening a result marks it read on every device; **Mark as Unread** is in its menu. **Reply** under a
   result carries that run on as a chat with its Bot, as Hermes's own app does: the reply and the
   Bot's answer show there, not in the Bot's chat. A result still running can't be replied to until it
   ends. While Usual Bot is open, a new result notifies you. On the Mac the notification opens the

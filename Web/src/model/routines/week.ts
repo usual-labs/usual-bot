@@ -1,5 +1,5 @@
 /**
- * When routines run over the coming days, for the Routines page's Week. Worked out here from each schedule,
+ * When a routine runs, for the Routines page's calendar (`calendar.ts`). Worked out here from each schedule,
  * as Hermes would: a cron expression on the routine's clock, an interval from its next run, a one-off at
  * its next run. A schedule this can't read shows only its next run.
  *
@@ -7,21 +7,6 @@
  */
 import { deviceZone, type RoutineClock, wallClock, zoneOffset } from '@/model/routines/clock'
 import { isOneOff, type Routine } from '@/model/routines/routine'
-
-/** One routine on one day. */
-export interface WeekEntry {
-  routineId: string
-  /** Its first run that day, in ms. */
-  first: number
-  /** How many times it runs that day: more than a few show as a count, not as times. */
-  count: number
-}
-
-/** One day of the week, its entries in time order. `start` is its midnight on the browser's clock. */
-export interface WeekDay {
-  start: number
-  entries: WeekEntry[]
-}
 
 interface WallDate {
   year: number
@@ -61,29 +46,11 @@ function startOf(clock: RoutineClock, date: WallDate): number {
   return Date.UTC(date.year, date.month - 1, date.day)
 }
 
-/** The runs of `routines` over `count` days from the start of `now`'s day on `zone`, the browser's. Paused and finished routines don't run. */
-export function weekDays(routines: Routine[], now = Date.now(), count = 7, zone = deviceZone()): WeekDay[] {
+/** Midnight on `zone`, the device's, of `count` days and the one after them, starting `skip` days after `now`'s. */
+export function dayStarts(now: number, count: number, zone = deviceZone(), skip = 0): number[] {
   const device: RoutineClock = { kind: 'zone', id: zone }
-  const today = dateOn(device, now)
-  const starts = Array.from({ length: count + 1 }, (_, offset) => startOf(device, addDays(today, offset)))
-  const end = starts[count]!
-  const byDay = new Map<number, WeekEntry[]>()
-  for (const routine of routines) {
-    if (!routine.isOn || routine.isFinished) continue
-    const runs = runTimes(routine, now, end, device)
-    const grouped = new Map<number, number[]>()
-    for (const at of runs) {
-      const day = startOf(device, dateOn(device, at))
-      grouped.set(day, [...(grouped.get(day) ?? []), at])
-    }
-    for (const [day, dayRuns] of grouped) {
-      byDay.set(day, [...(byDay.get(day) ?? []), { routineId: routine.id, first: Math.min(...dayRuns), count: dayRuns.length }])
-    }
-  }
-  return starts.slice(0, count).map((start) => ({
-    start,
-    entries: (byDay.get(start) ?? []).sort((a, b) => a.first - b.first || a.routineId.localeCompare(b.routineId))
-  }))
+  const first = addDays(dateOn(device, now), skip)
+  return Array.from({ length: count + 1 }, (_, offset) => startOf(device, addDays(first, offset)))
 }
 
 /** Run times of `routine` from `now` until `end`, at most `limit`. `device`: the clock of one that doesn't say its own. */
@@ -92,7 +59,10 @@ export function runTimes(routine: Routine, now: number, end: number, device: Rou
   const every = intervalMinutes(text)
   if (every !== null && every > 0 && routine.nextRun !== undefined) {
     const runs: number[] = []
-    for (let at = routine.nextRun; at < end && runs.length < limit; at += every * 60_000) if (at >= now) runs.push(at)
+    const step = every * 60_000
+    // Straight to the first from `now`: a week far ahead is many steps away.
+    const first = routine.nextRun + Math.max(0, Math.ceil((now - routine.nextRun) / step)) * step
+    for (let at = first; at < end && runs.length < limit; at += step) runs.push(at)
     return runs
   }
   const cron = isOneOff(routine) ? null : parseCronFields(routine.schedule)
