@@ -95,13 +95,12 @@ function placeOver(words: SelectedWords): Place | null {
   const bounds = range.getBoundingClientRect()
   const inside = (range.startContainer.parentElement?.closest('main') ?? document.documentElement).getBoundingClientRect()
   if (bounds.width === 0 || bounds.bottom < inside.top || bounds.top > inside.bottom) return null
-  let end = bounds.right
-  if (selection.focusNode) {
-    const focus = document.createRange()
-    focus.setStart(selection.focusNode, selection.focusOffset)
-    const at = focus.getBoundingClientRect()
-    if (at.height > 0) end = at.left
-  }
+  const selected = selection.getRangeAt(0)
+  const backwards = selection.focusNode === selected.startContainer && selection.focusOffset === selected.startOffset
+  const focus = range.cloneRange()
+  focus.collapse(backwards)
+  const at = focus.getBoundingClientRect()
+  const end = at.height > 0 ? at.left : bounds.right
   return { words, left: Math.min(Math.max(end - buttonWidth / 2, bounds.left - 8), inside.right - buttonWidth - 8), top: Math.max(bounds.top - buttonHeight - 4, inside.top + 8) }
 }
 
