@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import Swipeable, { type SwipeableMethods, SwipeDirection } from 'react-native-gesture-handler/ReanimatedSwipeable'
 import Animated, { type SharedValue, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated'
 import { announce } from '@/components/announce'
-import { hideBot } from '@/features/sidebar/botActions'
 import { previewText, rowSpeech, stamp } from '@/features/sidebar/speech'
 import { type Contact, hasUnread } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
@@ -15,14 +14,14 @@ import { snoozesOf } from '@/model/sidebar/snoozes'
 import { markRoomRead } from '@/model/sidebar/unread'
 import { watch } from '@/model/watch/watch'
 import { ContactAvatar, UnreadBadge } from '../kit/Avatar'
-import { sayProblem } from '../kit/dialogs'
 import { heldForMenu, Menu, type MenuEntry, showSheet } from '../kit/Menu'
 import { Symbol } from '../Symbol'
 import { useTheme } from '../theme'
 import { snoozeChoices } from './menus'
 
 export const rowHeight = 73
-const actionWidth = 76
+const actionWidth = 72
+const actionCircle = 44
 
 export function ChatRow({ gateway, contact, members, menu, onOpen }: { gateway: GatewayModel; contact: Contact; members: Contact[]; menu: MenuEntry[]; onOpen: () => void }) {
   const theme = useTheme()
@@ -74,7 +73,7 @@ interface Action {
   run: () => void
 }
 
-/** Read or Unread to the right, which a full swipe does at once; Hide, Snooze or Bring Back, and Pin to the left. The same choices as its menu, where VoiceOver has them. */
+/** Read or Unread to the right, which a full swipe does at once; Snooze or Bring Back, and Pin to the left. Its menu has these too, for VoiceOver, and the rest. */
 function RowSwipes({ gateway, contact, children }: { gateway: GatewayModel; contact: Contact; children: ReactNode }) {
   const theme = useTheme()
   const swipe = useRef<SwipeableMethods>(null)
@@ -102,7 +101,6 @@ function RowSwipes({ gateway, contact, children }: { gateway: GatewayModel; cont
       : null
 
   const trailing: Action[] = []
-  if (isBot && gateway.botEditingUnavailable === null) trailing.push({ label: 'Hide', symbol: 'eye.slash', color: '#6b6b6b', run: did('hide', () => void hideBot(gateway, contact).catch((error: unknown) => sayProblem('Couldn’t hide that Bot', error))) })
   if (contact.snoozedUntil !== undefined) {
     const wake = () => {
       snoozesOf(gateway).wake(contact.id)
@@ -132,19 +130,37 @@ function RowSwipes({ gateway, contact, children }: { gateway: GatewayModel; cont
   )
 }
 
-/** Only there while the row is moved to their `side`: its menu lifts the row, and they'd be seen in its place. */
 function Actions({ actions, side, moved }: { actions: Action[]; side: 1 | -1; moved: SharedValue<number> }) {
-  const shown = useAnimatedStyle(() => ({ opacity: moved.value * side > 0 ? 1 : 0 }))
   return (
-    <Animated.View style={[styles.actions, shown]} accessibilityElementsHidden>
-      {actions.map(({ label, symbol, color, run }) => (
-        <Pressable key={label} onPress={run} style={[styles.action, { backgroundColor: color }]}>
-          <Symbol name={symbol} size={20} color="#ffffff" />
-          <Text style={styles.actionWords} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-            {label}
-          </Text>
-        </Pressable>
+    <View style={styles.actions} accessibilityElementsHidden>
+      {actions.map((action, index) => (
+        <RoundAction key={action.label} action={action} side={side} moved={moved} before={side > 0 ? index : actions.length - 1 - index} />
       ))}
+    </View>
+  )
+}
+
+/**
+ * A circle with its word under it, which grows as the row uncovers it, after the `before` ones nearer the edge.
+ * It's gone while the row is in place: the row's menu lifts it, and the circle would be seen there.
+ */
+function RoundAction({ action: { label, symbol, color, run }, side, moved, before }: { action: Action; side: 1 | -1; moved: SharedValue<number>; before: number }) {
+  const theme = useTheme()
+  const isCalm = useReducedMotion()
+  const shown = useAnimatedStyle(() => {
+    const uncovered = Math.min(1, Math.max(0, (moved.value * side) / actionWidth - before))
+    return { opacity: uncovered, transform: [{ scale: isCalm ? 1 : 0.5 + uncovered / 2 }] }
+  })
+  return (
+    <Animated.View style={[styles.action, shown]}>
+      <Pressable onPress={run} style={({ pressed }) => [styles.actionPress, pressed && styles.pressed]}>
+        <View style={[styles.circle, { backgroundColor: color }]}>
+          <Symbol name={symbol} size={20} color="#ffffff" />
+        </View>
+        <Text style={[styles.actionWords, { color: theme.secondary }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+          {label}
+        </Text>
+      </Pressable>
     </Animated.View>
   )
 }
@@ -159,6 +175,9 @@ const styles = StyleSheet.create({
   role: { flexShrink: 100, borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 7, paddingVertical: 1 },
   preview: { flex: 1, fontSize: 15.5, lineHeight: 20 },
   actions: { flexDirection: 'row' },
-  action: { width: actionWidth, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  actionWords: { color: '#ffffff', fontSize: 13 }
+  action: { width: actionWidth },
+  actionPress: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  pressed: { opacity: 0.6 },
+  circle: { width: actionCircle, height: actionCircle, borderRadius: actionCircle / 2, alignItems: 'center', justifyContent: 'center' },
+  actionWords: { fontSize: 12 }
 })
