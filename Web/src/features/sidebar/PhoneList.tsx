@@ -12,6 +12,7 @@ import { SearchResults } from '@/features/search/SearchResults'
 import { LibraryButton } from '@/features/library/LibraryView'
 import { ContactList } from '@/features/sidebar/ContactList'
 import { linkDotClass } from '@/features/sidebar/GatewayStatusButton'
+import { GatewayCards } from '@/features/sidebar/GatewayCards'
 import { EmptyList, NewButton } from '@/features/sidebar/Sidebar'
 import { useWorthDoingCount, WorthDoingMark } from '@/features/settings/gateway/WorthDoingRow'
 import { FilterButton } from '@/features/sidebar/SidebarFilter'
@@ -57,6 +58,9 @@ export function PhoneList({ gateway, selected }: { gateway: GatewayModel; select
       <h1 className="sr-only">Chats</h1>
 
       <nav aria-label="Chat list" className="thin-scroll min-h-0 flex-1 overflow-y-auto pb-4">
+        <div className="flex flex-col gap-2 px-4 pb-2 empty:hidden">
+          <GatewayCards gateway={gateway} />
+        </div>
         {contacts.length ? (
           <ContactList
             gateway={gateway}

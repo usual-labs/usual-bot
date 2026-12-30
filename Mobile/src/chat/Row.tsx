@@ -7,6 +7,7 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import type { QueuedMessage } from '@/model/chat/queuedMessage'
 import { canChangeUnsent } from '@/model/chat/threadOutbox'
 import type { BotMachine } from '@/model/screen/setUpAsk'
+import { useLabs } from '@/model/settings/labs'
 import { Tally } from '@/model/watch/watch'
 import { Files } from '../files/source'
 import { BotAvatar } from '../kit/Avatar'
@@ -17,10 +18,12 @@ import { Symbol } from '../Symbol'
 import { inkOf, useTheme } from '../theme'
 import { IsMember, useSideRoom } from './Bubble'
 import { Said, Titled, wordsOf, Yours } from './Bubbles'
+import { EndNotes } from './EndNotes'
 import { GoingRow } from './GoingRow'
 import { LiveScreen } from './LiveScreen'
 import { Code, Exchange, Fold, Line, Report, Took, Working } from './Lines'
 import { usePlace } from './place'
+import { NotSaidYet, QueuedBubbles } from './Queued'
 import { Reply } from './Reply'
 import { type Author, type ChatRow, type ItemRow, sameRow } from './rows'
 import { StatusRow } from './Status'
@@ -65,6 +68,10 @@ export const Row = memo(
         return <TheStatus />
       case 'screen':
         return <TheScreen machine={row.machine} />
+      case 'notes':
+        return <EndNotes />
+      case 'queue':
+        return <QueuedBubbles />
       case 'sending': {
         const files = row.message.files ?? []
         return (
@@ -251,13 +258,21 @@ function TalkRow({ row }: { row: Extract<ChatRow, { kind: 'exchange' }> }) {
 function Unsent({ message, failed, words }: { message: QueuedMessage; failed: boolean; words: string }) {
   const theme = useTheme()
   const { thread } = usePlace()
+  const { clearBox } = useLabs()
   if (!thread) return null
   const entries = unsentMenu(thread, message, failed)
   return (
     <View style={[styles.row, styles.unsent]}>
-      <View style={{ opacity: failed ? 1 : 0.6 }}>
-        <Yours text={message.text} />
-      </View>
+      {clearBox && !failed ? (
+        // As the queue is, which is in the chat too then.
+        <NotSaidYet>
+          <Text style={{ color: theme.ink, fontSize: 16, lineHeight: 22 }}>{message.text}</Text>
+        </NotSaidYet>
+      ) : (
+        <View style={{ opacity: failed ? 1 : 0.6 }}>
+          <Yours text={message.text} />
+        </View>
+      )}
       <Menu entries={entries} label={`${words}. ${message.text}`} disabled={entries.length === 0}>
         <View style={styles.state}>
           <Text style={{ flexShrink: 1, fontSize: 13, textAlign: 'right', color: failed ? theme.danger : theme.secondary }}>{words}</Text>

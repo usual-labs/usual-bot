@@ -13,6 +13,7 @@ import { withShortcut } from '@/features/shell/keyboard'
 import { useShellNavigation } from '@/features/shell/navigation'
 import { useShell } from '@/features/shell/ShellContext'
 import { ContactList } from '@/features/sidebar/ContactList'
+import { GatewayCards } from '@/features/sidebar/GatewayCards'
 import { MacUpdateCard } from '@/features/sidebar/MacUpdateCard'
 import { SidebarFooter } from '@/features/sidebar/SidebarFooter'
 import { FilterButton } from '@/features/sidebar/SidebarFilter'
@@ -94,6 +95,7 @@ export function Sidebar({
 
       <footer className={cn('flex shrink-0 flex-col gap-2 pt-2 pb-[9px]', isRail ? 'items-center' : 'px-2.5')}>
         {isRail && size.canLeaveRail && <IconButton size={32} label="Expand Sidebar" tip={withShortcut('Expand Sidebar', 'toggleSidebar')} icon={PanelLeft} onClick={shell.toggleSidebar} />}
+        <GatewayCards gateway={gateway} isRail={isRail} />
         <MacUpdateCard isRail={isRail} />
         <SidebarFooter app={app} gateway={gateway} compact={isRail} width={size.width} />
       </footer>

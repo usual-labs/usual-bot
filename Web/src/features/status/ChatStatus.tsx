@@ -7,12 +7,14 @@ import { CircleAlert, CircleDashed, Hourglass, Loader2, Target, WifiOff } from '
 import { ContactAvatar } from '@/components/avatar/AgentAvatar'
 import { useConnectionNoticed } from '@/features/composer/ConnectionNotice'
 import { useShellNavigation } from '@/features/shell/navigation'
+import { runningList } from '@/features/status/runningList'
 import { isInAnExchange, useChatStatus } from '@/features/status/useChatStatus'
 import { cn } from '@/lib/utils'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import { type ChatStatusAction, type ChatStatusKind, isGoalGoing, statusActionWords } from '@/model/chat/chatStatus'
 import type { Contact } from '@/model/contact'
 import type { GatewayModel } from '@/model/gateway/GatewayModel'
+import { useLabs } from '@/model/settings/labs'
 
 /** Each state's own shape, so colour is never the only difference. A window you aren't using holds them still (`.window-inactive`). */
 function StatusSymbol({ kind }: { kind: ChatStatusKind }) {
@@ -56,11 +58,13 @@ function StatusWords({ kind, text, detail }: { kind: ChatStatusKind; text: strin
   )
 }
 
-function useStatusAction(thread: ChatThread): (action: ChatStatusAction) => void {
+function useStatusAction(thread: ChatThread, chat: string): (action: ChatStatusAction) => void {
   const navigation = useShellNavigation()
+  const { clearBox } = useLabs()
   return (action) => {
     if (action === 'stopReply') thread.stop()
     else if (action === 'stopGoal') thread.stopGoal()
+    else if (action === 'showRunning' && clearBox) runningList.show(chat)
     // What runs is first on its profile.
     else if (action === 'showRunning') navigation.openProfile()
     else document.querySelector('[data-waiting-cards]')?.closest('[data-row]')?.scrollIntoView({ block: 'center' })
@@ -80,11 +84,13 @@ function ActionButton({ action, disabled, onPress }: { action: ChatStatusAction;
  * Over the message box and its bars, with the one thing to do about it. A goal that's going is in here
  * instead of in its bar, which a click on the words opens.
  */
-export function StatusCapsule({ gateway, thread, showsGoal, toggleGoal }: { gateway: GatewayModel; thread: ChatThread; showsGoal: boolean; toggleGoal: () => void }) {
+export function StatusCapsule({ gateway, chat, thread, showsGoal, toggleGoal }: { gateway: GatewayModel; chat: string; thread: ChatThread; showsGoal: boolean; toggleGoal: () => void }) {
   const now = useChatStatus(gateway, thread)
-  const run = useStatusAction(thread)
+  const run = useStatusAction(thread, chat)
   // The strip above the box says more, and has Retry.
-  const isSaid = useConnectionNoticed(gateway.linkState)
+  const { clearBox } = useLabs()
+  const isNoticed = useConnectionNoticed(gateway.linkState)
+  const isSaid = isNoticed && !clearBox
   const status = now && !(isSaid && (now.status.kind === 'noNetwork' || now.status.kind === 'connecting')) ? now.status : null
   const hasGoal = status !== null && status.aside !== null && isGoalGoing(thread.goalPhase)
   return (
@@ -118,7 +124,7 @@ export function StatusCapsule({ gateway, thread, showsGoal, toggleGoal }: { gate
 /** After the last message, where the Bot's next one goes. What waits on you is a card there already. */
 export function StatusRow({ gateway, contact, thread }: { gateway: GatewayModel; contact: Contact; thread: ChatThread }) {
   const now = useChatStatus(gateway, thread)
-  const run = useStatusAction(thread)
+  const run = useStatusAction(thread, contact.id)
   const shown = now && now.status.kind !== 'needsYou' && !isInAnExchange(thread, now.status) ? now : null
   const kind = shown?.status.kind
   return (

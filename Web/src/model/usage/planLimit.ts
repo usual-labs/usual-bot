@@ -155,6 +155,18 @@ export function roomWarningText(warning: PlanLimitWarning, members: string[], no
   return reset ? `${limit} limit is used up, so ${names} can’t reply until ${reset}.` : `${limit} limit is used up, so ${names} can’t reply.`
 }
 
+/** The most Bots a card names. */
+const mostNamed = 3
+
+/** The same on a card for the whole gateway: "91% of weekly limit used", and under it whose it is, who it stops and when it resets. */
+export function limitCardWords(warning: PlanLimitWarning, members: string[], now = Date.now()): { title: string; detail: string } {
+  const reset = resetText(warning.limit, now)
+  const names = andList.format(members.length > mostNamed ? [...members.slice(0, mostNamed - 1), `${members.length - mostNamed + 1} more`] : members)
+  if (isUsedUp(warning.limit)) return { title: `${warning.provider}’s ${limitName(warning.limit)} limit is used up`, detail: reset ? `${names} can reply again ${reset}.` : `${names} can’t reply.` }
+  const percent = Math.min(99, Math.floor(warning.limit.usedPercent))
+  return { title: `${percent}% of ${limitName(warning.limit)} limit used`, detail: `${warning.provider}, for ${names}.${reset ? ` Resets ${reset}.` : ''}` }
+}
+
 /** Model and provider of a `model.options` answer, as a chat or a Bot's default runs on. */
 export function parseModelOptions(result: unknown): { providers: ModelProvider[]; provider?: string; model?: string } {
   const value = isObject(result) ? result : {}

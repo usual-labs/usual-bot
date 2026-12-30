@@ -1661,6 +1661,17 @@ same groups. Preferences stay on this device.
   the live view. The browser's last page stays after the reply, until your next message or **Hide**. When the Bot needs you at its computer, the same card says **Action needed**, with **I’m
   Done** and **Open Screen** (**Take Over** on iPhone). It's off unless you turn it on, on each device, and
   uses more data. A Bot that browses in the cloud has no picture to show.
+  **Nothing above the message box** moves the [bars](#bars-above-the-message-box) elsewhere, on each device. It's
+  off unless you turn it on.
+  - **In the chat, at its end:** messages waiting to send, as dashed bubbles under **Queued**, each with **Edit**,
+    **Send Now** and **Remove**; side questions; the Bot asking for you at its computer; a **Stop** that failed;
+    and a goal that stopped, with **Continue**, or is done.
+  - **At the top of the chat:** a button such as **3 running**, or **Goal**, which lists the goal, `/bg` tasks and what the Bot left
+    running.
+  - **By your chats:** no connection to your gateway, and a plan limit that's nearly used, once for every Bot on
+    it. A chat that hides the list shows a Wi-Fi mark at its top while there's no connection.
+
+  When you've scrolled up and something below waits on you, the button that takes you down says **Needs you**.
   **Posts from X** shows a post a reply links to as a card. It's on unless you turn it off; your device asks X
   for the post, so X sees its address.
 

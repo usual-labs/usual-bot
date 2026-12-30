@@ -5,6 +5,7 @@ import { composerShown } from '@/features/composer/composerState'
 import type { MessageRef } from '@/model/links/messageRef'
 import { appearedAnnouncement, type WaitingCards } from '@/features/thread/announcements'
 import { receivedCount } from '@/features/thread/NewMessagesPill'
+import { useChatEnd } from '@/features/thread/useChatEnd'
 import { cardsIndex, widgetSuccession } from '@/features/thread/transcriptRows'
 import type { ChatThread } from '@/model/chat/ChatThread'
 import type { FindEarlier } from '@/model/chat/threadEarlier'
@@ -85,9 +86,12 @@ export function BotChat({ gateway, contact, thread, item, link, taken, asked }: 
   const newLine = newLineOf(thread, thread.readableItems())
   const isForABot = isRunning && thread.turnIsForABot
   const said = useMemo(() => chatSaid({ items, load, newLine, cardsAt, failure, times: replyTimes, isRunning, isForABot }), [items, load, newLine, cardsAt, failure, replyTimes, isRunning, isForABot])
-  const { statusPlace } = useLabs()
+  const { statusPlace, clearBox } = useLabs()
+  const end = useChatEnd(id, thread)
   const liveScreen = useLiveScreen(phoneHub(useApp()), gateway, contact, thread)
-  const rows = isOpen ? chatRows(thread, said, goingOut.of(id), statusPlace === 'row', liveScreen) : nothing
+  const rows = isOpen ? chatRows(thread, said, goingOut.of(id), statusPlace === 'row', liveScreen, end) : nothing
+  const hasCards = Object.values(waiting).some((count) => count > 0)
+  const asksAt = !clearBox ? null : hasCards ? 'cards' : end.asks ? 'notes' : thread.computerAsk && liveScreen === 'computer' ? 'screen' : null
   const [showsGoal, setShowsGoal] = useState(false)
   const capsule = (showCards: () => void) => <StatusCapsule gateway={gateway} contact={contact} thread={thread} showsGoal={showsGoal} toggleGoal={() => setShowsGoal(!showsGoal)} showCards={showCards} />
   // Older messages coming in at the top aren't news.
@@ -126,7 +130,7 @@ export function BotChat({ gateway, contact, thread, item, link, taken, asked }: 
           <Bots.Provider value={gateway.contacts}>
             <WaitingAsks.Provider value={asks}>
               <TheBot.Provider value={contact}>
-                <Frame chat={id} load={load} lineLoads={thread.lineLoads} asked={asked} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} onStart={thread.hasEarlier && !thread.earlierFailed ? loadEarlier : undefined} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} floating={statusPlace === 'capsule' ? capsule : undefined} bottom={(sent) => <ChatBox onSent={sent} showsGoal={showsGoal} />} />
+                <Frame chat={id} asksAt={asksAt} load={load} lineLoads={thread.lineLoads} asked={asked} rows={rows} renderRow={(row) => <Row row={row} special={special} />} received={received} replies={replies} isRunning={isRunning} showDetails={showDetails} target={target} onJumped={onJumped} marks={marks} header={header} onStart={thread.hasEarlier && !thread.earlierFailed ? loadEarlier : undefined} top={<FindBars gateway={gateway} contact={contact} finder={finder} />} floating={statusPlace === 'capsule' ? capsule : undefined} bottom={(sent) => <ChatBox onSent={sent} showsGoal={showsGoal} />} />
               </TheBot.Provider>
             </WaitingAsks.Provider>
           </Bots.Provider>

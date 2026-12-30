@@ -34,6 +34,7 @@ import { useAskToUpdate } from '../updates'
 import { noteOpening } from '../watch/opening'
 import { ChatRow } from './ChatRow'
 import { CrashCard } from './CrashCard'
+import { GatewayCards } from './GatewayCards'
 import { renameSection, sectionMenu } from './menus'
 import { LinkPill } from './LinkPill'
 import { MessageResults } from './MessageResults'
@@ -142,6 +143,7 @@ function Chats({ gateway, query }: { gateway: GatewayModel; query: string }) {
           isSearching ? undefined : (
             <>
               {!gateway.isDemo && <CrashCard />}
+              <GatewayCards gateway={gateway} />
               <WaitingEntry gateway={gateway} />
               {isFiltering && kept.length > 0 && <FilterBar />}
             </>

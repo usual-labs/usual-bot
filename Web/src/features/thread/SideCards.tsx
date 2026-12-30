@@ -18,9 +18,9 @@ import { MessageMarkdown } from '@/features/thread/MessageText'
 const glass = 'bg-floating shadow-float'
 
 /** A side question and its answer: the Bot keeps working and the answer stays out of the conversation. ✕ dismisses it. */
-export function SideQuestionCard({ question, onDismiss }: { question: SideQuestion; onDismiss: () => void }) {
+export function SideQuestionCard({ question, isInChat = false, onDismiss }: { question: SideQuestion; /** Outlined, as it stays out of the conversation. */ isInChat?: boolean; onDismiss: () => void }) {
   return (
-    <section aria-label="Side question" className={cn('flex flex-col gap-2 rounded-[18px] px-4 py-3', glass)}>
+    <section aria-label="Side question" className={cn('flex flex-col gap-2 rounded-[18px] px-4 py-3', isInChat ? 'bot-side border-[1.5px] border-dashed border-secondary-ink/60 phone:max-w-(--bubble-max)' : glass)}>
       <div className="flex items-baseline gap-2">
         <span className="shrink-0 text-[12px] font-semibold text-secondary-ink">Side question</span>
         <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{question.question}</span>
@@ -33,7 +33,7 @@ export function SideQuestionCard({ question, onDismiss }: { question: SideQuesti
         </p>
       )}
       {question.answer.kind === 'answered' && (
-        <div className="thin-scroll max-h-56 overflow-y-auto">
+        <div className={cn(!isInChat && 'thin-scroll max-h-56 overflow-y-auto')}>
           <MessageMarkdown text={question.answer.text} />
         </div>
       )}
@@ -127,7 +127,7 @@ function GoalMark({ phase }: { phase: GoalPhase }) {
   }
 }
 
-function GoalButton({ thread, action }: { thread: ChatThread; action: GoalAction }) {
+export function GoalButton({ thread, action }: { thread: ChatThread; action: GoalAction }) {
   // Continue starts a reply, so it waits for the one that's running.
   const ready = thread.canChangeGoal && (action !== 'carryOn' || !thread.state.isRunning)
   const run = () => {

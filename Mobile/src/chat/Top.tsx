@@ -13,13 +13,17 @@ import type { GatewayModel } from '@/model/gateway/GatewayModel'
 import { useModel } from '@/model/observable'
 import { useThread } from '@/model/react'
 import { useLabs } from '@/model/settings/labs'
+import { headerWork } from '@/model/chat/chatPlaces'
 import { calls } from '../call/current'
+import { useUnreachable } from '../composer/bars/useUnreachable'
 import { ContactAvatar, WorkingDot } from '../kit/Avatar'
+import { ConnectionMark } from '../list/GatewayCards'
 import { openProfile } from '../profile/BotProfile'
 import { openRoomDetails } from '../rooms/RoomDetails'
 import { HeaderButton, headerButton, PillGlass } from '../kit/HeaderButton'
 import { useAskedAhead } from '../screen/ways'
 import { useTheme } from '../theme'
+import { RunningButton, runningWidth } from './Running'
 
 /**
  * The whole bar after Back, as its title. The call isn't an item at the bar's end: iOS scrolls the chat to its
@@ -30,11 +34,21 @@ export function ChatTop({ gateway, contact, thread }: { gateway: GatewayModel; c
   const isBot = contact.kind === 'agent'
   // Back and the space iOS leaves after it, and the bar's margin.
   const whole = Math.max(width - (16 + 44 + 12) - 16, 0)
+  useModel(gateway)
+  useModel(thread)
+  const { clearBox } = useLabs()
+  const isUnreachable = useUnreachable(gateway.linkState)
+  // What sits over the message box otherwise (`chatPlaces.ts`).
+  const work = clearBox && thread ? headerWork(thread) : null
+  const buttons = [clearBox && isUnreachable ? headerButton.size : 0, work ? runningWidth(work) : 0, isBot ? headerButton.size : 0].filter((size) => size > 0)
+  const room = buttons.reduce((left, size) => left - size - headerButton.gap, whole)
   return (
     // As wide as there's room for, with the name at its start: one as wide as its words was centred,
     // and moved as they changed.
     <View style={[styles.top, { width: whole }]}>
-      <ChatName gateway={gateway} contact={contact} thread={thread} room={isBot ? Math.max(whole - (headerButton.size + headerButton.gap), 0) : whole} />
+      <ChatName gateway={gateway} contact={contact} thread={thread} room={Math.max(room, 0)} />
+      {clearBox && isUnreachable && <ConnectionMark gateway={gateway} />}
+      {work && thread && <RunningButton thread={thread} work={work} name={contact.name} />}
       {isBot && <CallButton gateway={gateway} contact={contact} />}
     </View>
   )

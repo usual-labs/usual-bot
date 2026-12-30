@@ -13,6 +13,7 @@ import type { ChatThread } from '@/model/chat/ChatThread'
 import type { Goal, GoalPhase } from '@/model/chat/goal'
 import { elapsedMinutes, replyWords, spokenMinutes, typingWords } from '@/model/chat/nameLine'
 import { backgroundWords, backgroundWork, type RunningWork } from '@/model/chat/runningWork'
+import { labs } from '@/model/settings/labs'
 
 export type ChatStatusKind = 'noNetwork' | 'connecting' | 'needsYou' | 'working' | 'typing' | 'goal' | 'goalWaiting' | 'background'
 
@@ -39,7 +40,7 @@ export const statusActionWords: Record<ChatStatusAction, { title: string; spoken
 export interface StatusFacts {
   link: LinkNote | null
   needsYou: boolean
-  /** What waits on you is a card in the chat, which can be shown. The Bot asking to use your computer is a bar. */
+  /** What waits on you is a card in the chat, which can be shown. The Bot asking you to its computer is a bar, unless Settings › Labs keeps those off the message box. */
   hasCard: boolean
   /** The chat is being summed up. */
   isMakingRoom: boolean
@@ -91,7 +92,7 @@ export function statusOf(thread: ChatThread, link: LinkNote | null): ChatStatus 
   return chooseStatus({
     link,
     needsYou: thread.needsYou,
-    hasCard: cards > 0 || thread.connection !== null,
+    hasCard: cards > 0 || thread.connection !== null || (labs.clearBox && thread.computerAsk !== null),
     isMakingRoom: thread.isCompressing,
     reply: thread.state.isRunning ? replyWords(thread.state) : null,
     goal: thread.goal,

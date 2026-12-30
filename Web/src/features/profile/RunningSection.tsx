@@ -52,7 +52,7 @@ function useRunTime(since: number | null | undefined): string | null {
 
 const joined = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ')
 
-function ProcessRow({ thread, process, isAlone }: { thread: ChatThread; process: BackgroundProcess; isAlone: boolean }) {
+export function ProcessRow({ thread, process, isAlone }: { thread: ChatThread; process: BackgroundProcess; isAlone: boolean }) {
   const [open, setOpen] = useState(false)
   const time = useRunTime(process.startedAt)
   const name = processName(process)
@@ -72,7 +72,7 @@ function ProcessRow({ thread, process, isAlone }: { thread: ChatThread; process:
   )
 }
 
-function HelperRow({ thread, helper, isAlone }: { thread: ChatThread; helper: Helper; isAlone: boolean }) {
+export function HelperRow({ thread, helper, isAlone }: { thread: ChatThread; helper: Helper; isAlone: boolean }) {
   const [open, setOpen] = useState(false)
   const time = useRunTime(helper.startedAt)
   // A gateway that can't stop or show a helper: what it's doing, and nothing to open.
